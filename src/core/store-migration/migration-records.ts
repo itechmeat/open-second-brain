@@ -62,6 +62,8 @@ import {
   returnedRetiredDeviceIds,
   sharedSettings,
   switchedDevices,
+  switchesAround,
+  wroteBesideFiles,
   type PartitionCut,
 } from "../store/switch-facts.ts";
 
@@ -137,30 +139,6 @@ export function unseenSettingsShards(store: HeldStore): UnseenSettingsShards {
   return { unreadable: unreadable.toSorted(), partial: partial.toSorted() };
 }
 
-/** The human switch records a device wrote about itself, around one of its records. */
-interface AroundRecord {
-  /** The latest before the record, in fold order. */
-  readonly last: StoreRecord | undefined;
-  /** The first after it. */
-  readonly next: StoreRecord | undefined;
-}
-
-/** The switch records of every device, read once, by a record of the device. */
-function switchesAround(store: HeldStore): (record: StoreRecord) => AroundRecord {
-  const marks = new Map<string, StoreRecord[]>();
-  for (const record of sharedSettings(store)) {
-    if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
-    if (record.body["device"] !== record.device || !isHuman(record)) continue;
-    marks.set(record.device, [...(marks.get(record.device) ?? []), record]);
-  }
-  for (const list of marks.values()) list.sort(compareRecords);
-  return (record) => {
-    const own = marks.get(record.device) ?? [];
-    const next = own.find((mark) => compareRecords(mark, record) >= 0);
-    return { last: own.findLast((mark) => compareRecords(mark, record) < 0), next };
-  };
-}
-
 /**
  * A predicate over records: whether the device that wrote one was switched
  * to the store when it wrote it (its latest own human `device-switched` or
@@ -203,11 +181,7 @@ export function writtenWhere(store: HeldStore & { readonly device: string }): Wr
       migratedMark(record) === null &&
       around(record).last?.kind === DEVICE_SWITCHED_KIND &&
       (back === undefined || compareRecords(record, back) > 0),
-    besideFiles: (record) => {
-      const { last, next } = around(record);
-      if (last?.kind === DEVICE_SWITCHED_KIND) return false;
-      return record.device === store.device || next?.kind === DEVICE_SWITCHED_KIND;
-    },
+    besideFiles: (record) => wroteBesideFiles(record, around(record), store.device),
   };
 }
 
@@ -973,7 +947,7 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
     return (
       "Let sync finish, then run the migration again. A last line that stays cut off holds " +
       "nothing up any more one hour after its file last changed on this machine; a record whose " +
-      "text is missing holds the files up until the text is here, and the next run names its file."
+      "text is missing holds the files up until the text is here."
     );
   }
   if (wait.cutLine === true) {

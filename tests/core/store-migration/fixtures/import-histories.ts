@@ -20,6 +20,7 @@ import {
   STORE_DUAL_WRITE_ENV,
 } from "../../../../src/core/store/constants.ts";
 import { foldPreferences } from "../../../../src/core/store/fold-preferences.ts";
+import { REPAIR_UNDO_KIND } from "../../../../src/core/store/repair-records.ts";
 import { moveLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { openStoreMigration } from "../../../../src/core/store-migration/index.ts";
@@ -79,7 +80,7 @@ const GONE = null;
 const HIDDEN = null;
 
 const OTHER = "Brain/notes/gulls.md";
-const RULE = "Brain/preferences/pref-terns.md";
+export const RULE = "Brain/preferences/pref-terns.md";
 const PINNED = "Brain/pinned.md";
 const PRIVATE = "visibility: private\n";
 
@@ -200,6 +201,23 @@ const ruleStateCopied =
         repair: { rule: "rule-states-follow-rules", version: "1", run: "run", key: "pref-terns" },
       },
     });
+/** The owner takes back every copy of the state of the rule. */
+const ruleCopiesUndone: Step = (m) =>
+  void appendRecord(m.store(), {
+    partition: "shared",
+    stream: "events",
+    kind: REPAIR_UNDO_KIND,
+    agent: "tester",
+    body: {
+      authority: "human",
+      rule: "rule-states-follow-rules",
+      target: "pref-terns",
+      voids: m
+        .records()
+        .filter((record) => record.body["repair"] !== undefined)
+        .map(({ id }) => id),
+    },
+  });
 /** What a person says of the rule, in a record of its own. */
 const ruleSetByPerson =
   (fields: Record<string, unknown>): Step =>
@@ -478,6 +496,20 @@ export const PAGES: ReadonlyArray<Row> = [
     // The text of a person stands over one that does not say a person wrote it, whichever is later.
     history: one(fromFile(), person(stores(STORE)), left(FILE, AFTER)),
     stands: STORE,
+    says: OLDER,
+  },
+
+  {
+    name: "from a file of a person, then edited in the file without a mark",
+    history: one(fromFile(BY_PERSON), left(FILE, AFTER)),
+    stands: FIRST,
+    says: OLDER,
+  },
+  {
+    name: "from a file of a person, then made private in the file without a mark of one",
+    history: one(fromFile(BY_PERSON), left(FILE, AFTER, PRIVATE)),
+    see: pageAndRemote,
+    stands: [FIRST, HIDDEN],
     says: OLDER,
   },
 
@@ -1106,6 +1138,16 @@ export const RULES: ReadonlyArray<Row> = [
     history: one(ruleFromFile(), ruleStateCopied("retired"), ruleLeft(FILE, BEFORE)),
     stands: `${FILE}, retired`,
     says: OLDER_RULE,
+  },
+  {
+    name: "retired by a record in a part of the store that is not here, its copied state taken back, with an old file",
+    history: one(
+      ruleFromFile(),
+      ruleStateCopied("retired"),
+      ruleCopiesUndone,
+      ruleLeft(FILE, BEFORE),
+    ),
+    stands: `${FILE}, confirmed`,
   },
   {
     name: "retired by a record in a part of the store that is not here, its state copied, with a later file",

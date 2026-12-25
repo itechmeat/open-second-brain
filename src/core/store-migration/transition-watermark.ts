@@ -80,15 +80,16 @@ export class LeftFileNotes {
     private readonly vault: string,
     private readonly tree: string = vault,
   ) {
-    this.notes = readLeftFiles(dir, vault, tree);
+    // Whole: a stopped removal has moved some of the files out of the tree.
+    this.notes = readLeftFiles(dir, vault, null);
   }
 
   /** Note `files` beside those noted before; what was noted of the files `takenIn` now is over. */
   add(
-    files: Partial<Pick<LeftFiles, "older" | "private" | "early">>,
+    files: Partial<Pick<LeftFiles, "older" | "private" | "early" | "told">>,
     takenIn: ReadonlySet<string> = new Set(),
   ): void {
-    const noted = (of: "older" | "private" | "early"): ReadonlyArray<string> => {
+    const noted = (of: "older" | "private" | "early" | "told"): ReadonlyArray<string> => {
       const before = this.notes[of].filter((file) => of === "early" || !takenIn.has(file));
       return [...new Set([...before, ...(files[of] ?? [])])].toSorted();
     };
@@ -97,6 +98,7 @@ export class LeftFileNotes {
       older: noted("older"),
       private: noted("private"),
       early: noted("early"),
+      told: noted("told"),
     });
   }
 
@@ -116,6 +118,11 @@ export class LeftFileNotes {
     this.write({ ...this.notes, early: [] });
   }
 
+  /** The files older than what the store holds, named before or not. */
+  older(): ReadonlyArray<string> {
+    return [...this.notes.older, ...this.notes.told];
+  }
+
   /** What a result says of them. */
   report(): {
     readonly older_than_store?: ReadonlyArray<string>;
@@ -132,7 +139,8 @@ export class LeftFileNotes {
 
   /** A person is told of these files: the next run does not name them again. */
   named(): void {
-    this.write({ ...this.notes, older: [], private: [] });
+    const told = [...new Set([...this.notes.told, ...this.notes.older])].toSorted();
+    this.write({ ...this.notes, older: [], private: [], told });
   }
 
   private write(notes: LeftFiles): void {

@@ -87,10 +87,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/origin-channel.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/path-safety.ts",
       "until": "core/fs claims this file and the import uses its door"
     },
@@ -296,10 +292,6 @@
     },
     {
       "imports": "core/store/switch-facts.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/ulid.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

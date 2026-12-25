@@ -5,8 +5,17 @@
  * pages are files it is a file. A path no entry of the store can have is
  * refused before the session exists.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { openNotes, type WriteSessionEnvelope } from "../../../src/core/brain/notes/index.ts";
@@ -39,6 +48,7 @@ import {
 import { LaneEntryWithheldError } from "../../../src/core/store/lane-reach-guard.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
@@ -119,6 +129,10 @@ const commit = (
 
 const textAt = (e: LaneEnv, target: string): string | null =>
   readLaneText(e.vault, join(e.vault, target));
+
+/** How many records the store holds of the pages in the lane of {@link SOURCE}; a session is one of another lane. */
+const sourceRecords = (e: LaneEnv): number =>
+  e.laneRecords().filter(({ body }) => body["lane"] === "sources").length;
 
 /** A file an earlier release left at `target`, which no list reads on a store machine. */
 function leaveFile(e: LaneEnv, target: string, text: string): string {
@@ -600,7 +614,7 @@ describe("a page of a write session on a store machine", () => {
       body: { text: "Of another machine." },
     }).path;
     const whole = readFileSync(shard, "utf8");
-    const before = e.laneRecords().length;
+    const before = sourceRecords(e);
     writeFileSync(shard, `not json\n${whole}`);
     for (const intent of ["create", "merge", "overwrite"] as const) {
       const { session_id } = open(e, SOURCE, { intent });
@@ -611,10 +625,66 @@ describe("a page of a write session on a store machine", () => {
     expect(() => submit(e, session_id, page("the pier"))).toThrow(WriteSessionRequestError);
     expect(textAt(e, SOURCE)).toBeNull();
     writeFileSync(shard, whole);
+    // No refused submit wrote anything.
+    expect(sourceRecords(e)).toBe(before);
     // The refused submit left the session open.
     expect(submit(e, session_id, page("the pier")).status).toBe("done");
     expect(readFileSync(path, "utf8")).toContain("the north shore");
-    expect(before).toBe(0);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a file that cannot be read is left alone until it can", () => {
+    const e = env("store");
+    const path = removedOverFile(e, SOURCE, page("the north shore"), false);
+    const before = sourceRecords(e);
+    const { session_id } = open(e, SOURCE, { intent: "merge" });
+    chmodSync(path, 0o000);
+    try {
+      expect(() => submit(e, session_id, page("the pier"))).toThrow("cannot be read in full");
+      const create = open(e, SOURCE);
+      expect(() => submit(e, create.session_id, page("the pier"))).toThrow(
+        "Make the file readable",
+      );
+    } finally {
+      chmodSync(path, 0o644);
+    }
+    expect(sourceRecords(e)).toBe(before);
+    expect(submit(e, session_id, page("the pier")).status).toBe("done");
+    expect(readFileSync(path, "utf8")).toContain("the north shore");
+  });
+
+  test("text an editor saves as the file is looked at stays", () => {
+    const e = env("store");
+    const path = removedOverFile(e, SOURCE, page("the north shore"));
+    const { session_id } = open(e, SOURCE, { requireReview: true });
+    expect(submit(e, session_id, page("the pier")).status).toBe("needs-review");
+    const stat = fs.statSync;
+    let saved = false;
+    // The save lands right after the look at the time of the file.
+    const spy = spyOn(fs, "statSync").mockImplementation(((
+      at: string,
+      options?: fs.StatSyncOptions,
+    ) => {
+      const seen = stat(at, options);
+      if (at === path && !saved) {
+        saved = true;
+        writeFileSync(path, page("the reef"));
+      }
+      return seen;
+    }) as typeof fs.statSync);
+    const approve = (): WriteSessionEnvelope =>
+      approveSession(
+        e.vault,
+        { sessionId: session_id, now: NOW, policy: testRulePolicy },
+        defaultConfigPath(),
+      );
+    try {
+      expect(approve).toThrow("changed while the commit was being prepared");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(saved).toBe(true);
+    expect(approve().errors.map((x) => x.code)).toEqual(["target-exists"]);
+    expect(readFileSync(path, "utf8")).toBe(page("the reef"));
   });
 
   test("a caller below local reach neither opens nor commits onto a reserved waiting file", () => {
@@ -645,6 +715,45 @@ describe("a page of a write session on a store machine", () => {
     const report = removedOverFile(e, "Brain/reports/terns.md", page("the cove"));
     expect(below(() => commit(e, "Brain/reports/terns.md", page("the pier"))).status).toBe("done");
     expect(readFileSync(report, "utf8")).toBe(page("the pier"));
+  });
+
+  test("a caller below local reach gets one answer for a reserved waiting file that is the page", () => {
+    const e = env("store");
+    const kept = page("the cove", "visibility: private\n");
+    const panels = "Brain/decisions/panels/where-terns-nest.md";
+    const below = <T>(fn: () => T): T => withPrivateWithheld(true, fn);
+    const panel = below(() =>
+      openPanelSession(e.vault, {
+        readDeviceId,
+        agent: "tester",
+        topic: "Where terns nest",
+        personas: ["technical"],
+        targetPath: panels,
+        now: NOW,
+      }),
+    );
+    below(() => submit(e, panel.session_id, "They need open sand."));
+    const created = below(() => open(e, SOURCE));
+    const parked = below(() => open(e, SOURCE, { requireReview: true }));
+    below(() => submit(e, parked.session_id, page("the pier")));
+    // Files the store never held arrive after the sessions were opened.
+    const files = [leaveFile(e, SOURCE, kept), leaveFile(e, panels, kept)];
+    const attempts = [
+      () => submit(e, created.session_id, page("the pier")),
+      () => submit(e, panel.session_id, "Keep the shore closed in spring."),
+      () =>
+        approveSession(
+          e.vault,
+          { sessionId: parked.session_id, now: NOW, policy: testRulePolicy },
+          defaultConfigPath(),
+        ),
+    ];
+    for (const attempt of attempts) {
+      expect(() => below(attempt)).toThrow(LaneEntryWithheldError);
+    }
+    // None of them counted as an attempt.
+    expect(listWriteSessions(e.vault, NOW).map(({ attempts: made }) => made)).toEqual([0, 0, 0]);
+    for (const path of files) expect(readFileSync(path, "utf8")).toBe(kept);
   });
 
   test("a waiting file gets the time of now when only another machine's clock is ahead", () => {

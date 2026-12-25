@@ -38,10 +38,10 @@ export interface StoreMigrationRollbackGroup
     Pick<typeof import("./rollback.ts"), "RollbackRefusedError"> {}
 
 /** The removal of the legacy tree. */
-export interface StoreMigrationRemovalGroup extends Pick<
-  typeof import("./removal-outcome.ts"),
-  "removeLegacy"
-> {}
+export interface StoreMigrationRemovalGroup
+  extends
+    Pick<typeof import("./removal-outcome.ts"), "removeLegacy">,
+    Pick<typeof import("./removal.ts"), "RemovalStoppedError"> {}
 
 /** The release of a gate a run that is gone left behind. */
 export interface StoreMigrationGateGroup extends Pick<
@@ -296,8 +296,14 @@ export function openStoreMigration(): StoreMigrationHandle {
       };
     },
     async removal(): Promise<StoreMigrationRemovalGroup> {
-      const removalOutcome = await import("./removal-outcome.ts");
-      return { removeLegacy: removalOutcome.removeLegacy };
+      const [removalOutcome, removal] = await Promise.all([
+        import("./removal-outcome.ts"),
+        import("./removal.ts"),
+      ]);
+      return {
+        removeLegacy: removalOutcome.removeLegacy,
+        RemovalStoppedError: removal.RemovalStoppedError,
+      };
     },
     async gate(): Promise<StoreMigrationGateGroup> {
       const quiesce = await import("./quiesce.ts");

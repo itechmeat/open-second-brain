@@ -81,7 +81,12 @@ import {
   type Authority,
   type EvidenceResult,
 } from "./constants.ts";
-import { repairOf, withoutVoidedRepairs } from "./repair-records.ts";
+import {
+  foldRepairUndos,
+  REPAIR_UNDO_KIND,
+  repairOf,
+  withoutVoidedRepairs,
+} from "./repair-records.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
 import {
@@ -251,6 +256,17 @@ export function inFoldOrder(prepared: ReadonlyArray<StoreRecord>): ReadonlyArray
   return prepared.some((record) => copiedFrom(record) !== null)
     ? prepared.toSorted(foldOrder)
     : prepared;
+}
+
+/** Whether the owner takes repairs back with `record`. */
+export const isRepairUndo = (record: StoreRecord): boolean => record.kind === REPAIR_UNDO_KIND;
+
+/** `records` as {@link foldPreferences} reads them beside `undos`: without the repairs these take back. */
+export function withoutUndoneRepairs(
+  records: ReadonlyArray<StoreRecord>,
+  undos: ReadonlyArray<StoreRecord>,
+): ReadonlyArray<StoreRecord> {
+  return withoutVoidedRepairs(records, foldRepairUndos(undos));
 }
 
 /** The fields a set offers: a state record or copy offers only its state fields. */

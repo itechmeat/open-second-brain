@@ -27,6 +27,7 @@
  * candidate.
  */
 
+import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import { isRecordRelPath } from "../record-path.ts";
 import { AUTHORITY_FIELD } from "../store-engine/index.ts";
 import { MIGRATED_FIELD, type Authority } from "./constants.ts";
@@ -40,7 +41,9 @@ import {
   type RegisterEntry,
   type RejectedRecord,
 } from "./fold.ts";
+import { foldPlace } from "./fold-preferences.ts";
 import { LEDGER_NAME_RE } from "./store-paths.ts";
+import { ulidTime } from "./ulid.ts";
 
 export const LANE_ENTRY_KIND = "lane-entry";
 export const LANE_ENTRY_REMOVE_KIND = "lane-entry-remove";
@@ -294,4 +297,84 @@ export function migratedMark(record: StoreRecord): MigratedMark | null {
     parts: count,
     vault: parseJournalVault(vault),
   };
+}
+
+// ----- A file of the vault beside what the store holds ----------------------------
+//
+// The rule the import of late writes decides by. A writer that finds a file the
+// store has not taken in asks the same functions, so it decides as the import will.
+
+/**
+ * Whether a legacy page records a human decision: it was written through
+ * the CLI (`origin_channel: cli`, the channel `authorityFromOrigin` reads
+ * as human), or it is pinned, which only the CLI-only `o2b brain pin` sets.
+ */
+export function pageRecordsHumanDecision(frontmatter: Readonly<Record<string, unknown>>): boolean {
+  return frontmatter[ORIGIN_CHANNEL_FIELD] === ORIGIN_CHANNEL.cli || frontmatter["pinned"] === true;
+}
+
+/** The weakest authority: a record that carries it wins over no text a person or an agent wrote. */
+export const EARLIER_VERSION: Authority = "model";
+
+/** The field that names an earlier version's own authority. */
+export const ACTED_BY = "acted_by";
+
+/** Whether an import wrote `record` as an earlier version. */
+export function keptAsEarlier(record: StoreRecord): boolean {
+  return (
+    migratedMark(record) !== null &&
+    recordAuthority(record) === EARLIER_VERSION &&
+    ACTED_BY in record.body
+  );
+}
+
+/**
+ * `records` of one key, in fold order, without the earlier versions. The first
+ * one is no earlier version of anything: the store held nothing of the page
+ * when it came in beside a missing text.
+ */
+export function withoutEarlierVersions(
+  records: ReadonlyArray<StoreRecord>,
+): ReadonlyArray<StoreRecord> {
+  return records.filter((record, i) => i === 0 || !keptAsEarlier(record));
+}
+
+/**
+ * When the machine that wrote `record` wrote it, by its own clock. A record
+ * of a machine whose store holds later ones takes their time and one more
+ * step; its id keeps the time of the machine (`FORMAT.md`, `id`). A copy of
+ * the state of a rule counts from the record it copies.
+ */
+function ownMs(record: StoreRecord): number {
+  return Math.min(foldPlace(record).hlc.physical, ulidTime(record.id));
+}
+
+/**
+ * When `entry` was written, which is never before what it replaced: the clock
+ * of its machine may be behind. Times after `now` prove nothing.
+ */
+export function writtenMs<V>(
+  { record }: RegisterEntry<V>,
+  history: ReadonlyArray<RegisterEntry<V>>,
+  now: number,
+): number {
+  const at = history.findIndex((entry) => entry.record === record);
+  const before = history.slice(0, Math.max(at, 0)).map((entry) => ownMs(entry.record));
+  return Math.max(ownMs(record), ...before.filter((ms) => ms <= now));
+}
+
+/**
+ * The time (ms) up to which the winning `removal` stands over a file: one
+ * written before it stays removed. No file is under a removal that came from
+ * a file itself or that its machine wrote while its pages were files
+ * (`besideFiles`), and every file is under one a person made.
+ */
+export function removalStandsUntil<V>(
+  removal: RegisterEntry<V>,
+  history: ReadonlyArray<RegisterEntry<V>>,
+  besideFiles: (record: StoreRecord) => boolean,
+  now: number,
+): number {
+  if (migratedMark(removal.record) !== null || besideFiles(removal.record)) return -Infinity;
+  return removal.authority === "human" ? Infinity : writtenMs(removal, history, now);
 }

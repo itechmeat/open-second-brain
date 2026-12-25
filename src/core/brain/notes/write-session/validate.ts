@@ -41,10 +41,11 @@ import {
   heldInStore,
   laneTargetRefusal,
   leftFileAt,
+  leftFileWithheld,
 } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
 import { lanePlaceOf } from "../../../store/lane-paths.ts";
-import { textAtReach } from "../../../store/lane-reach-guard.ts";
+import { LaneEntryWithheldError, textAtReach } from "../../../store/lane-reach-guard.ts";
 import type { ExistingTargetInfo, WriteSessionError } from "./types.ts";
 
 export { ARTIFACT_MAX_BYTES } from "../../../paths/index.ts";
@@ -257,8 +258,8 @@ export interface SessionTarget {
    * - `file`: the file, on a machine whose pages are files.
    * - `waiting`: a file the store has not taken in, the only copy of its
    *   page. A commit goes into it, so the import brings the page along.
-   * - `unknown`: a file, and a part of the store that could tell which of
-   *   the others it is cannot be read. Nothing may be committed.
+   * - `unknown`: a file, and either it or a part of the store that could
+   *   tell which of the others it is cannot be read. Nothing may be committed.
    */
   readonly kind: "free" | "entry" | "file" | "waiting" | "unknown";
   /**
@@ -268,8 +269,10 @@ export interface SessionTarget {
   readonly occupied: boolean;
   /** When the page of a waiting file was removed from the store, in milliseconds. */
   readonly removedAt: number | null;
-  /** The text there, a waiting file's also when it holds no page; `null` when free. */
+  /** The text there, a waiting file's also when it holds no page; `null` when free or unknown. */
   readonly read: () => string | null;
+  /** Whether the page would stay removed after the import of a file with this text (`WaitingFile`). */
+  readonly staysRemoved?: (text: string) => boolean;
 }
 
 const FREE_TARGET: SessionTarget = Object.freeze({
@@ -281,20 +284,37 @@ const FREE_TARGET: SessionTarget = Object.freeze({
 
 /** The one answer to what a session would create, merge onto or replace at `absolute`. */
 export function sessionTargetAt(vault: string, absolute: string): SessionTarget {
-  const read = (): string => readFileSync(absolute, "utf8");
   if (!heldInStore(vault, absolute) || lanePlaceOf(brainRelOf(vault, absolute)) === null) {
     return existsSync(absolute)
-      ? { kind: "file", occupied: true, removedAt: null, read }
+      ? {
+          kind: "file",
+          occupied: true,
+          removedAt: null,
+          read: () => readFileSync(absolute, "utf8"),
+        }
       : FREE_TARGET;
   }
   const text = readLaneText(vault, absolute);
   if (text !== null) return { kind: "entry", occupied: true, removedAt: null, read: () => text };
   const left = leftFileAt(vault, absolute);
   if (left === null || left.state === "history") return FREE_TARGET;
-  if (left.state === "unknown") return { kind: "unknown", occupied: false, removedAt: null, read };
-  const { removedAt } = left;
-  const occupied = removedAt === null || statSync(absolute).mtimeMs >= removedAt;
-  return { kind: "waiting", occupied, removedAt, read };
+  if (left.state === "unknown") return { ...FREE_TARGET, kind: "unknown" };
+  const { text: waiting, isPage, removedAt, staysRemoved } = left;
+  return { kind: "waiting", occupied: isPage, removedAt, read: () => waiting, staysRemoved };
+}
+
+/**
+ * Below local reach, refuse with the fixed answer a target where a file the
+ * caller may not see waits for the import, before anything is said of it.
+ */
+export function assertWaitingFileAtReach(
+  vault: string,
+  absolute: string,
+  { kind }: Pick<SessionTarget, "kind"> = sessionTargetAt(vault, absolute),
+): void {
+  if ((kind === "waiting" || kind === "unknown") && leftFileWithheld(absolute)) {
+    throw new LaneEntryWithheldError();
+  }
 }
 
 /**

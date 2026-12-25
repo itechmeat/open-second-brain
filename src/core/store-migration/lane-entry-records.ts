@@ -16,15 +16,15 @@
 
 import { isPrivateFrontmatter, isPrivatePageFile } from "../store/dual-write-records.ts";
 import { lanePrivacyRow, rawToKeep } from "../store/lane-raw.ts";
-import { laneEntryRecord, STANDING_RULE_LANE } from "../store/lane-records.ts";
+import {
+  laneEntryRecord,
+  pageRecordsHumanDecision,
+  STANDING_RULE_LANE,
+} from "../store/lane-records.ts";
 import { opaqueFields } from "../store/operation-privacy.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import type { LegacyItem, RecordFromItem } from "./destinations.ts";
-import {
-  LEGACY_SEED_AUTHORITY,
-  LegacyItemShapeError,
-  pageRecordsHumanDecision,
-} from "./row-records.ts";
+import { LEGACY_SEED_AUTHORITY, LegacyItemShapeError } from "./row-records.ts";
 
 /** Fields of an entry that are stamps and ids, never page references. */
 const ENTRY_OPAQUE_FIELDS = opaqueFields("slug", "date", "valid_from", "content_hash", "revision");

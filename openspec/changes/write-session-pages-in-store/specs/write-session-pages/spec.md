@@ -38,8 +38,13 @@ A session that answers `done` SHALL have written its page where the lists and th
 
 #### Scenario: The store cannot be read in full
 
-- **WHEN** a file lies at the target, the store shows no page there, and a part of the store cannot be read
+- **WHEN** a file lies at the target, the store shows no page there, and the file or a part of the store cannot be read
 - **THEN** the commit is refused with `target-unsettled`, the file is unchanged, and the session can be submitted again
+
+#### Scenario: A removed page is created with a text it had before
+
+- **WHEN** the store took that text in from a file, an agent removed the page, another file is left, and a session creates the page with that text
+- **THEN** the page is in the store, and it is the page after the import too
 
 #### Scenario: A private file below local reach
 

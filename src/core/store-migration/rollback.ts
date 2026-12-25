@@ -1258,9 +1258,14 @@ export function rollbackMigration(
           for (const path of changedOutsideImport(vault, extracted.brainRoot)) {
             if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
           }
-          // The restore writes the store's later text over the first, and the
-          // others wait for a text of the store, so no record has theirs.
-          const notRestored = [...filesKeptAsEarlier(store), ...(late.waiting_for_store ?? [])];
+          // The restore writes what the store holds over the older ones, and the
+          // others wait for a text of the store, so no record has theirs. Of a
+          // rule only a part can be older, which no record of it tells.
+          const notRestored = [
+            ...filesKeptAsEarlier(store),
+            ...new LeftFileNotes(dir, vault).older(),
+            ...(late.waiting_for_store ?? []),
+          ];
           for (const rel of new Set(notRestored)) {
             const path = join(vault, rel);
             if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));

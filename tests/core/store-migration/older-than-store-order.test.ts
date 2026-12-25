@@ -5,20 +5,22 @@
  * store. A person's removal stands unless it was certainly made while that
  * machine still kept its pages in files.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   chmodSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
 
-import { removedLines } from "../../../src/cli/brain/verbs/migrate-store-forms.ts";
+import { removedLines, runRemoveLegacy } from "../../../src/cli/brain/verbs/migrate-store-forms.ts";
 import { renderOutcome } from "../../../src/cli/brain/verbs/migrate-store.ts";
+import { AUTO_LEGACY_REMOVAL_ENV, defaultConfigPath } from "../../../src/core/config.ts";
 import { BRAIN_SNAPSHOTS_REL } from "../../../src/core/brain/paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { PREFERENCE_SET_KIND, STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
@@ -56,9 +58,15 @@ import {
   text,
   write,
 } from "./fixtures/left-files.ts";
-import { AUTO_MIGRATION_ENV, endHistory } from "./fixtures/import-histories.ts";
+import { AUTO_MIGRATION_ENV, endHistory, RULE, RULES } from "./fixtures/import-histories.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { LEGACY_ARCHIVE_DIR, migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import {
+  LEGACY_ARCHIVE_DIR,
+  migrateStore,
+  removeLegacy,
+  rollback,
+  runAutoLegacyRemoval,
+} from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
 
 const { runAutoTransition } = await openStoreMigration().transition();
@@ -432,9 +440,29 @@ describe("what the import reads of the store", () => {
     expect([second.waiting, second.named, read(m)]).toEqual([[], [PAGE], text(STORE)]);
   });
 
-  test.skipIf(CHMOD_CANNOT_DENY)(
-    "a file of a known page waits while a shard of the store cannot be read",
-    () => {
+  const WINDOWS = process.platform === "win32";
+  const UNREADABLE: ReadonlyArray<[string, boolean, (shard: string) => () => void]> = [
+    [
+      "may not be read",
+      CHMOD_CANNOT_DENY,
+      (shard) => {
+        chmodSync(shard, 0o000);
+        return () => chmodSync(shard, 0o600);
+      },
+    ],
+    [
+      "is a link",
+      WINDOWS,
+      (shard) => {
+        const aside = `${shard}.aside`;
+        renameSync(shard, aside);
+        symlinkSync(aside, shard);
+        return () => renameSync(aside, shard);
+      },
+    ],
+  ];
+  for (const [how, skipped, hide] of UNREADABLE)
+    test.skipIf(skipped)(`a file of a known page waits while a shard of the store ${how}`, () => {
       const [a, b] = switchedAndNext();
       a.use();
       file(a, PAGE, text("the cove"), -3 * HOUR);
@@ -446,15 +474,26 @@ describe("what the import reads of the store", () => {
       sync(b, a);
       const [shard] = filesBelow(join(a.storeRoot, "shared", "events", "dev-b"));
       file(a, PAGE, text(FILE), -HOUR);
-      chmodSync(shard!, 0o000);
+      const show = hide(shard!);
       try {
         const first = lateImport(a, false);
         expect([first.waiting, first.named]).toEqual([[PAGE], []]);
       } finally {
-        chmodSync(shard!, 0o600);
+        show();
       }
       const second = lateImport(a);
       expect([second.waiting, second.named, read(a)]).toEqual([[], [PAGE], text(STORE)]);
+    });
+
+  test.each(["and by a person before", "alone"])(
+    "a rollback copies a rule of which a part is older aside, named by it %s",
+    (by) => {
+      const { history } = RULES.find(({ name }) => name.startsWith("rewritten in the store by a"))!;
+      const m = history() as Machine;
+      const left = readFileSync(join(m.vault, RULE), "utf8");
+      if (by !== "alone") expect(lateImport(m).named).toEqual([RULE]);
+      const { legacy_tree_kept: kept } = rollback(m.vault);
+      expect(readFileSync(join(kept!, RULE), "utf8")).toBe(left);
     },
   );
 
@@ -464,8 +503,8 @@ describe("what the import reads of the store", () => {
     expect(readFileSync(join(kept!, PAGE), "utf8")).toBe(text(FILE));
   });
 
-  test("a removal that finds a file waiting in the archive puts the tree back, and names the file once it is imported", async () => {
-    const { m, arrives } = waitingFile();
+  /** A removal of `m` that was stopped once the tree lay in its archive. */
+  function stoppedRemoval(m: Machine): void {
     const store = m.store();
     const archive = join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, "2026-11-08T10-00-00-000Z");
     mkdirSync(archive, { recursive: true });
@@ -474,7 +513,71 @@ describe("what the import reads of the store", () => {
       join(migrationDir(store), "removal.json"),
       `${JSON.stringify({ vault: m.vault, at: "2026-11-08T10:00:00.000Z", archive })}\n`,
     );
-    expect(() => removeLegacy(m.vault)).toThrow(/^1 file\(s\) .* wait .*; the tree was put back/);
+  }
+
+  /** The error of a removal that must refuse, and what the command shows of the next one. */
+  async function refusedRemoval(m: Machine) {
+    const { RemovalStoppedError } = await openStoreMigration().removal();
+    let error: unknown;
+    try {
+      removeLegacy(m.vault);
+    } catch (thrown) {
+      error = thrown;
+    }
+    if (!(error instanceof RemovalStoppedError)) throw new Error("not refused", { cause: error });
+    const shown: string[] = [];
+    const spy = spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      shown.push(String(chunk));
+      return true;
+    });
+    try {
+      expect(await runRemoveLegacy(m.vault, defaultConfigPath(), false, false)).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+    return { error, shown: shown.join("") };
+  }
+
+  test("what is read of a refused removal that ran by itself holds no name and no number of files", () => {
+    const { m } = waitingFile();
+    process.env[AUTO_LEGACY_REMOVAL_ENV] = "true";
+    process.env[AUTO_MIGRATION_ENV] = "true";
+    try {
+      const state = runAutoLegacyRemoval(m.vault);
+      expect(state?.outcome).toBe("refused");
+      expect(state?.reason).toMatch(/^files .* wait .*; nothing was moved/);
+      expect(JSON.stringify(state)).not.toContain("terns");
+      expect(state?.reason).not.toMatch(/\d/);
+    } finally {
+      delete process.env[AUTO_LEGACY_REMOVAL_ENV];
+    }
+  });
+
+  test("a resumed removal names the files a stopped run had noted, and those that came since", () => {
+    const NEXT = "Brain/notes/gulls.md";
+    const a = switched();
+    for (const rel of [PAGE, NEXT]) write(a, text(STORE), rel);
+    file(a, PAGE, text(FILE), -HOUR);
+    byItself(a);
+    stoppedRemoval(a);
+    file(a, NEXT, text(FILE), -HOUR);
+    const { deviceStateDir } = a.store();
+    const lies = join(deviceStateDir, LEGACY_ARCHIVE_DIR, "2026-11-08T10-00-00-000Z", PAGE);
+    expect(readFileSync(lies, "utf8")).toBe(text(FILE));
+    const done = removeLegacy(a.vault);
+    if (!done.removed) throw new Error(`not removed: ${done.reason}`);
+    expect(done.older_than_store).toEqual([NEXT, PAGE]);
+  });
+
+  test("a removal that finds a file waiting in the archive puts the tree back, and names the file once it is imported", async () => {
+    const { m, arrives } = waitingFile();
+    stoppedRemoval(m);
+    const { error, shown } = await refusedRemoval(m);
+    expect(error.message).toMatch(/^files .* wait .*; the tree was put back/);
+    expect(error.message).not.toMatch(/terns|\d/);
+    expect(error.waiting).toEqual([PAGE]);
+    // The command a person runs names them beside the message.
+    expect(shown).toContain(`  ${PAGE}\n`);
     expect(readFileSync(join(m.vault, PAGE), "utf8")).toBe(text(FILE));
     m.use();
     expect(m.records().some((r) => r.kind === "legacy-tree-removed")).toBe(false);

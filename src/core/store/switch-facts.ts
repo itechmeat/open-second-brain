@@ -114,6 +114,45 @@ export function switchedDevices(records: Iterable<StoreRecord>): Set<string> {
   return out;
 }
 
+/** The human switch records a device wrote about itself, around one of its records. */
+export interface AroundRecord {
+  /** The latest before the record, in fold order. */
+  readonly last: StoreRecord | undefined;
+  /** The first after it. */
+  readonly next: StoreRecord | undefined;
+}
+
+/** The switch records of every device, read once, by a record of the device. */
+export function switchesAround(store: ReadableStore): (record: StoreRecord) => AroundRecord {
+  const marks = new Map<string, StoreRecord[]>();
+  for (const record of sharedSettings(store)) {
+    if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
+    if (record.body["device"] !== record.device || !isHuman(record)) continue;
+    marks.set(record.device, [...(marks.get(record.device) ?? []), record]);
+  }
+  for (const list of marks.values()) list.sort(compareRecords);
+  return (record) => {
+    const own = marks.get(record.device) ?? [];
+    const next = own.find((mark) => compareRecords(mark, record) >= 0);
+    return { last: own.findLast((mark) => compareRecords(mark, record) < 0), next };
+  };
+}
+
+/**
+ * Whether the machine of `record` certainly kept its pages in files when it
+ * wrote it. The machine `device` knows all of its own switch records; of
+ * another one the switch record may still be on its way, so only a switch
+ * that followed the record proves it.
+ */
+export function wroteBesideFiles(
+  record: StoreRecord,
+  { last, next }: AroundRecord,
+  device: string | null,
+): boolean {
+  if (last?.kind === DEVICE_SWITCHED_KIND) return false;
+  return record.device === device || next?.kind === DEVICE_SWITCHED_KIND;
+}
+
 /**
  * Whether `deviceId` has switched to the store: the store holds its own
  * `device-switched` record, not undone by a later `device-unswitched`.

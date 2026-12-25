@@ -407,6 +407,8 @@ export interface LeftFiles {
   readonly older: ReadonlyArray<string>;
   /** Open, and taken in as private because the page is; not yet named to a person. */
   readonly private: ReadonlyArray<string>;
+  /** Older than what the store holds, and named to a person: a rollback still keeps them aside. */
+  readonly told: ReadonlyArray<string>;
   /** Taken in at the weakest authority, because a text of the store that may be of the page is missing. */
   readonly early: ReadonlyArray<string>;
   /** Left out of the store by the last import, until a text of the store has arrived. */
@@ -418,8 +420,9 @@ export interface LeftFiles {
  * (`transition-watermark.ts`). A file that is no longer in `tree`, where the
  * files of the vault lie, is left out: there is nothing to look at. Of one taken
  * in beside a missing text the store may still have to say what became of it.
+ * With no `tree` every noted file is there.
  */
-export function readLeftFiles(dir: string, vault: string, tree: string = vault): LeftFiles {
+export function readLeftFiles(dir: string, vault: string, tree: string | null = vault): LeftFiles {
   const noted = readVaultFile<Partial<Record<keyof LeftFiles, unknown>>>(
     dir,
     LEFT_FILES_FILE,
@@ -430,10 +433,11 @@ export function readLeftFiles(dir: string, vault: string, tree: string = vault):
     return Array.isArray(list) ? list.filter((name) => typeof name === "string") : [];
   };
   const there = (of: keyof LeftFiles): string[] =>
-    names(of).filter((name) => existsSync(join(tree, name)));
+    names(of).filter((name) => tree === null || existsSync(join(tree, name)));
   return {
     older: there("older"),
     private: there("private"),
+    told: there("told"),
     early: names("early"),
     waiting: there("waiting"),
   };

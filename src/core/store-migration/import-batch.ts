@@ -41,20 +41,26 @@ import {
   type RegisterEntry,
 } from "../store/fold.ts";
 import {
+  ACTED_BY,
+  EARLIER_VERSION,
+  keptAsEarlier,
   LANE_ENTRY_KIND,
   LANE_ENTRY_REMOVE_KIND,
   laneEntryKey,
   migratedMark,
+  removalStandsUntil,
+  withoutEarlierVersions,
+  writtenMs,
 } from "../store/lane-records.ts";
 import {
-  foldPlace,
   inFoldOrder,
+  isRepairUndo,
   isStateOnlyRecord,
   PREFERENCE_STATE_FIELDS,
   preferenceRecordAuthority,
   RETIRE_ONLY_FIELDS,
+  withoutUndoneRepairs,
 } from "../store/fold-preferences.ts";
-import { ulidTime } from "../store/ulid.ts";
 import { rawToKeep } from "../store/lane-raw.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -143,21 +149,6 @@ interface Planned {
   readonly sums: string[];
   /** Part index to the input appended for it. */
   readonly writes: Array<{ readonly part: number; readonly input: AppendInput }>;
-}
-
-/** The weakest authority: a record that carries it wins over no text a person or an agent wrote. */
-const EARLIER_VERSION: Authority = "model";
-
-/** The field that names an earlier version's own authority. */
-const ACTED_BY = "acted_by";
-
-/** Whether an import wrote `record` as an earlier version. */
-function keptAsEarlier(record: StoreRecord): boolean {
-  return (
-    migratedMark(record) !== null &&
-    recordAuthority(record) === EARLIER_VERSION &&
-    ACTED_BY in record.body
-  );
 }
 
 /** The state of a rule: fields that only make sense together, and no words of it. */
@@ -278,11 +269,11 @@ const ARRIVING_MS = 60 * 60 * 1000;
 
 /**
  * How the items of an import are written beside what the store holds of
- * them. The store holds a later text of an item when what stands there was
+ * them. The store holds a later text of an item when what stands there is a
+ * text of a page or the pinned context of a stronger authority, imported or
+ * not, against which the file would lose whenever it was written; or when it was
  * not imported and
  *
- *  - is a text of a page or the pinned context of a stronger authority, which
- *    the file would lose against whenever it was written;
  *  - is a text, and the store alone holds this page (it was never taken from
  *    a file), or the text is not older than the file;
  *  - is a removal by a person, or one by an agent after the file was
@@ -447,7 +438,9 @@ class StoreTexts {
         this.absent.set(`${shard} ${line.offset}`, { shard, offset: line.offset });
         return;
       }
-      if (partition !== "private" && migratedMark(record) !== null) return;
+      // Of what files brought, only a text of a person can stand over another file.
+      const fromFile = partition !== "private" && migratedMark(record) !== null;
+      if (fromFile && recordAuthority(record) !== "human") return;
       const key = textKey(record.kind, record.body);
       if (key !== null) this.known.add(key);
     });
@@ -457,13 +450,20 @@ class StoreTexts {
     // The modification time can be the one the other machine gave the shard.
     const arrives = device !== this.ctx.store.device && scan.pendingTailBytes > 0;
     if (arrives && Date.now() - Number(ctimeMs) < ARRIVING_MS) this.pendAll();
+    // A link in the place of a shard is refused without an error, and is not read.
+    if (scan.diagnostics.some(({ kind }) => kind === "not-a-file")) {
+      this.read.delete(path);
+      this.pendAll();
+    }
   }
 
   private held(wanted: ReadonlySet<string>): Map<string, Held> {
     const out = new Map<string, Held>();
     if (wanted.size === 0) return out;
+    const undos: StoreRecord[] = [];
     forEachHeldRecord(this.ctx.store, (partition, record, pending) => {
       if (pending) return;
+      if (isRepairUndo(record)) undos.push(record);
       const key = textKey(record.kind, record.body);
       if (key === null || !wanted.has(key)) return;
       const same = out.get(key) ?? { records: [], inPrivate: new Set() };
@@ -471,6 +471,13 @@ class StoreTexts {
       if (partition === "private") same.inPrivate.add(record.id);
       out.set(key, same);
     });
+    for (const [key, same] of out) {
+      // The fold of the rules reads a repair the owner took back as never written.
+      if (subjectOf(same.records[0]!.kind) !== RULE) continue;
+      const records = withoutUndoneRepairs(same.records, undos);
+      if (records.length === 0) out.delete(key);
+      else out.set(key, { ...same, records: [...records] });
+    }
     return out;
   }
 }
@@ -514,12 +521,11 @@ function saysTheSame(says: Offered["says"], registers: RegisterSet<string>): boo
 /** How `item` is placed beside `held`, the records of its key. */
 function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const fileMs = item.writtenMs;
-  // The first one is no earlier version of anything: the store held nothing of
-  // the page when it came in beside a missing text.
   const records = inFoldOrder(prepareRecords(held.records).records);
-  const offered = records
-    .filter((record, i) => i === 0 || !keptAsEarlier(record))
-    .map((record) => ({ record, says: proposed(record) }));
+  const offered = withoutEarlierVersions(records).map((record) => ({
+    record,
+    says: proposed(record),
+  }));
   const names = new Set([WHOLE, ...offered.flatMap(({ says }) => [...(says?.keys() ?? [])])]);
   const now = Date.now();
   const registers = new RegisterSet<string>();
@@ -539,8 +545,7 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const stands = (name: string): boolean => {
     const { winner, history } = registers.get(name)!;
     if (winner.value === TOMBSTONE) {
-      if (migratedMark(winner.record) !== null || where.besideFiles(winner.record)) return false;
-      return winner.authority === "human" || writtenMs(winner, history, now) > fileMs;
+      return removalStandsUntil(winner, history, where.besideFiles, now) > fileMs;
     }
     if (name === WHOLE && winner.value !== EXISTS && outranks(winner)) return true;
     const brought = broughtBy(winner, history);
@@ -589,30 +594,6 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
       ? { open: live }
       : {}),
   };
-}
-
-/**
- * When the machine that wrote `record` wrote it, by its own clock. A record
- * of a machine whose store holds later ones takes their time and one more
- * step; its id keeps the time of the machine (`FORMAT.md`, `id`). A copy of
- * the state of a rule counts from the record it copies.
- */
-function ownMs(record: StoreRecord): number {
-  return Math.min(foldPlace(record).hlc.physical, ulidTime(record.id));
-}
-
-/**
- * When `entry` was written, which is never before what it replaced: the clock
- * of its machine may be behind. Times after `now` prove nothing.
- */
-function writtenMs(
-  { record }: RegisterEntry<string>,
-  history: ReadonlyArray<RegisterEntry<string>>,
-  now: number,
-): number {
-  const at = history.findIndex((entry) => entry.record === record);
-  const before = history.slice(0, Math.max(at, 0)).map((entry) => ownMs(entry.record));
-  return Math.max(ownMs(record), ...before.filter((ms) => ms <= now));
 }
 
 /** The entry that brought the value of `winner`: later ones only repeat it. */

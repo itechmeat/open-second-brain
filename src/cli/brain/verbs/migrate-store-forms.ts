@@ -58,7 +58,10 @@ export async function runRemoveLegacy(
   force: boolean,
   json: boolean,
 ): Promise<number> {
-  const { removeLegacy, describeBytes } = await openStoreMigration().groups("removal", "sizes");
+  const { removeLegacy, describeBytes, RemovalStoppedError } = await openStoreMigration().groups(
+    "removal",
+    "sizes",
+  );
   let result;
   try {
     result = removeLegacy(vault, {
@@ -67,7 +70,13 @@ export async function runRemoveLegacy(
       ...(await removalOperations()),
     });
   } catch (exc) {
-    return failWith("remove the legacy tree", exc);
+    const code = failWith("remove the legacy tree", exc);
+    // The message goes to places where a file may not be named, so the names stand apart.
+    const waiting = exc instanceof RemovalStoppedError ? exc.waiting : [];
+    if (waiting.length > 0) {
+      process.stderr.write(`${waiting.length} file(s) wait:\n  ${waiting.join("\n  ")}\n`);
+    }
+    return code;
   }
   // Nothing of the tree is left to remove: the state the command exists
   // for holds, so it succeeds, and names the cohort as a removal does.
@@ -241,8 +250,8 @@ export async function runRollback(
         ? []
         : [
             "warning: some legacy files could not be read, an interrupted rollback had left " +
-              "them cut short, they were changed since, or the brain store held a later text; what " +
-              "stood there is " +
+              "them cut short, they were changed since, the brain store held a later text, or they " +
+              "waited for a text of the brain store and were never imported; what stood there is " +
               `kept in ${result.legacy_tree_kept} ` +
               "(a later copy, if one was needed, is beside it with a number added)",
           ]),

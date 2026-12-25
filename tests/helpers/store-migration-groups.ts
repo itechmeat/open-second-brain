@@ -25,6 +25,7 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   },
   removal: {
     "./removal-outcome.ts": ["removeLegacy"],
+    "./removal.ts": ["RemovalStoppedError"],
   },
   gate: {
     "./quiesce.ts": ["MigrationGateBusyError", "forceReleaseGate"],

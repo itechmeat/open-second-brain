@@ -445,7 +445,10 @@ function replacedFolderClause(replaced: string | undefined): string {
   return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
 }
 
-/** A removal that stopped after a move, with the folder of the versions the move replaced. */
+/**
+ * A removal that stopped with the tree in the vault or partly moved, and the
+ * folder of the versions a move replaced.
+ */
 export class RemovalStoppedError extends Error {
   override readonly name = "RemovalStoppedError";
   private readonly reason: string;
@@ -455,6 +458,8 @@ export class RemovalStoppedError extends Error {
     summary: string,
     readonly replaced: string | undefined,
     cause?: unknown,
+    /** The files that wait for a text of the store: never in the message, which others read too. */
+    readonly waiting: ReadonlyArray<string> = [],
   ) {
     super(summary + replacedFolderClause(replaced), cause === undefined ? undefined : { cause });
     this.reason = summary;
@@ -887,11 +892,10 @@ export function removeLegacyTree(
 }
 
 /** Why the tree stays while files of it wait; `state` says what became of the tree. */
-function waitingRefusal(waiting: ReadonlyArray<string>, state: string): string {
+function waitingRefusal(state: string): string {
   return (
-    `${waiting.length} file(s) of the legacy tree wait for a text of the brain store that has ` +
-    `not arrived (${waiting.slice(0, 5).join(", ")}); ${state}. Let sync finish and ` +
-    "run the removal again, or remove the tree anyway with --force"
+    `files of the legacy tree wait for a text of the brain store that has not arrived; ${state}. ` +
+    "Let sync finish and run the removal again, or remove the tree anyway with --force"
   );
 }
 
@@ -979,7 +983,10 @@ function removeUnderGate(
     );
   }
   const waiting = transition.waiting_for_store ?? [];
-  if (waiting.length > 0 && !forced) throw new Error(waitingRefusal(waiting, left));
+  if (waiting.length > 0 && !forced) {
+    const replaced = resumed === null ? undefined : replacedKept(vault, resumed.archive, catalogue);
+    throw new RemovalStoppedError(waitingRefusal(left), replaced, undefined, waiting);
+  }
   // No check refuses a resumed removal from here on: the folder of versions
   // an earlier run displaced is named without its rebuildable files.
   if (resumed !== null) progress.archive = resumed.archive;
@@ -1047,7 +1054,7 @@ function removeUnderGate(
     );
   }
   /** Refuse once the tree is back; what became of the archive is told with the reason. */
-  const stopAndPutBack = (reason: string): never => {
+  const stopAndPutBack = (reason: string, files?: ReadonlyArray<string>): never => {
     let archiveLeft: unknown;
     putBack(vault, archive, journal, catalogue, options, (error) => {
       archiveLeft = error;
@@ -1056,6 +1063,7 @@ function removeUnderGate(
       reason + (archiveLeft === undefined ? "" : `\n${errorMessage(archiveLeft)}`),
       replacedKept(vault, archive, catalogue),
       archiveLeft,
+      files,
     );
   };
   // A legacy writer that opened a file before the move keeps appending to
@@ -1071,7 +1079,7 @@ function removeUnderGate(
   // A line of the store can have arrived without its text while the tree moved.
   const waitingNow = final.waiting_for_store ?? [];
   if (waitingNow.length > 0 && !forced) {
-    stopAndPutBack(waitingRefusal(waitingNow, "the tree was put back"));
+    stopAndPutBack(waitingRefusal("the tree was put back"), waitingNow);
   }
   const skipped = dropRebuildable(vault, archive, catalogue);
   const replaced = replacedKept(vault, archive, catalogue);
@@ -1125,7 +1133,7 @@ function removeUnderGate(
     stopped,
     tree_already_left: treeLeft,
     imported: transition.imported + final.imported,
-    // The second import names what the first one noted as well.
+    // The second import names what the first one, and a stopped run, noted as well.
     ...(final.older_than_store === undefined ? {} : { older_than_store: final.older_than_store }),
     ...(final.kept_private === undefined ? {} : { kept_private: final.kept_private }),
     ...(waitingNow.length === 0 ? {} : { waiting_for_store: waitingNow }),

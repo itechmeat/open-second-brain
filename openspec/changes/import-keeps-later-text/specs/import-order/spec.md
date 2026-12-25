@@ -91,11 +91,17 @@ While the store holds a line of a page, a rule or the pinned context whose text 
 - **WHEN** a shard of the store cannot be read while a file of a known page is imported
 - **THEN** the file is named as waiting, and the first import after the shard can be read decides
 
-#### Scenario: Old files are removed or rolled back beside such a line
+#### Scenario: Old files are removed beside such a line
 
 - **WHEN** a file waits for a text of the store and its machine removes the old files from the vault
 - **THEN** the files stay in the vault or go back into it, unless the removal was forced, whose result names the file
-- **AND** a rollback copies the waiting file aside and names the folder
+- **AND** the reason of the refusal names no file and no number of files
+
+#### Scenario: A rollback beside a file that waits
+
+- **WHEN** a file waits because the last line of a shard has no end, and its machine is rolled back
+- **THEN** the rollback copies the file aside and names the folder
+- **AND** beside a line whose text is missing, or a shard that cannot be read, the rollback is refused and nothing is restored
 
 #### Scenario: A machine migrates beside such a line
 

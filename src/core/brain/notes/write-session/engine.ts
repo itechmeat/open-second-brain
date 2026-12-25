@@ -39,6 +39,7 @@ import { BRAIN_LOG_EVENT_KIND } from "../../../paths/index.ts";
 import { createWriteSession, readWriteSession, saveWriteSession } from "./store.ts";
 import { heldPanelDefaultNameAtReach } from "./panel-target.ts";
 import {
+  assertWaitingFileAtReach,
   buildCorrectionPrompt,
   inspectExistingTarget,
   sessionTargetAt,
@@ -56,11 +57,7 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import {
-  heldInStore,
-  leftFileWithheld,
-  textKeepingPrivacy,
-} from "../../../store/lane-entry-store.ts";
+import { heldInStore, textKeepingPrivacy } from "../../../store/lane-entry-store.ts";
 import { withLaneLock, writeLaneText } from "../../../store/lane-pages.ts";
 import {
   KEEP_PRIVATE_PART,
@@ -254,6 +251,7 @@ export function submitToSession(
   // become one since the open) refuses with the fixed answer before any
   // record of this submit - a failed attempt or the parked step - is saved.
   assertLaneWriteAtReach(vault, [join(vault, session.targetPath)]);
+  assertWaitingFileAtReach(vault, join(vault, session.targetPath));
 
   // Collision guard runs at COMMIT time, not just open time: the target
   // may have appeared between open and submit (another device, another
@@ -484,8 +482,9 @@ function targetNotWritten(code: string, message: string): WriteSessionRequestErr
 function targetUnsettled(targetPath: string): WriteSessionRequestError {
   return targetNotWritten(
     "target-unsettled",
-    `a file lies at ${targetPath}, and the brain store cannot be read in full, so whether it holds ` +
-      "that page is not known; nothing was written. Let sync finish, or see `o2b brain doctor`, " +
+    `a file lies at ${targetPath}, and that file or the brain store cannot be read in full, so ` +
+      "whether the store holds its page is not known; nothing was written. Make the file " +
+      "readable, let sync finish, or see `o2b brain doctor`, " +
       "and submit again",
   );
 }
@@ -551,21 +550,24 @@ export function commitArtifact(
   // the second sees what the first committed.
   const commit = (): "taken" | "page" | "waiting" => {
     const target = sessionTargetAt(vault, absolute);
+    assertWaitingFileAtReach(vault, absolute, target);
     if (target.kind === "unknown") throw targetUnsettled(session.targetPath);
     if (session.intent === "create" && target.occupied) return "taken";
-    const waits = target.kind === "waiting";
-    if (waits && leftFileWithheld(absolute)) throw new LaneEntryWithheldError();
     const held = target.read();
     let text = body;
     if (session.intent === "merge" && target.occupied) {
       const mark = `<!-- o2b:ws-merge ${session.id} -->`;
       text = `${(held ?? "").replace(/\s+$/u, "")}\n\n${mark}\n\n${body}`;
     } else assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
-    if (!waits) {
+    const waits = target.kind === "waiting";
+    const kept = waits ? textKeepingPrivacy(vault, absolute, text) : text;
+    // With a text the import took in before, or one of less authority than the
+    // removal, the page would stay removed: the store takes it, later than the file.
+    if (!waits || target.staysRemoved?.(kept) === true) {
       // Through the page store of the lanes: the page is an entry of the store
       // where this machine keeps its pages there, and a file elsewhere, so the
       // lists and the search that read the lane find it on both.
-      writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
+      writeLaneText(vault, absolute, kept, { exclusive: session.intent === "create" });
       return "page";
     }
     // The commit goes into the file, so the import of any machine brings it
@@ -575,7 +577,7 @@ export function commitArtifact(
     // come from a machine whose clock is ahead. Some file systems keep a time
     // in steps of two seconds.
     const least = target.removedAt === null ? 0 : target.removedAt + 2_000;
-    atomicWriteFileSync(absolute, textKeepingPrivacy(vault, absolute, text), {
+    atomicWriteFileSync(absolute, kept, {
       expectBefore: held,
       ...(Date.now() < least ? { writtenAt: new Date(least) } : {}),
     });

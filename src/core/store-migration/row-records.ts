@@ -21,7 +21,7 @@ import { BRAIN_PENDING_REL } from "../brain/path-constants.ts";
 import { continuityRowRecord } from "../audit/continuity/store.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { RECEIPT_OPAQUE_FIELDS } from "../brain/idempotency-ledger.ts";
-import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
+import { pageRecordsHumanDecision } from "../store/lane-records.ts";
 import {
   LOG_CHAIN_FIELDS,
   logEventPrivacyContent,
@@ -262,15 +262,6 @@ function vaultRelDir(vault: string, path: string): string {
 function preferenceId(page: Extract<LegacyItem, { shape: "page" }>): string {
   const stem = basename(page.path, ".md");
   return `pref-${stem.replace(/^(pref|ret)-/, "")}`;
-}
-
-/**
- * Whether a legacy page records a human decision: it was written through
- * the CLI (`origin_channel: cli`, the channel `authorityFromOrigin` reads
- * as human), or it is pinned, which only the CLI-only `o2b brain pin` sets.
- */
-export function pageRecordsHumanDecision(frontmatter: Readonly<Record<string, unknown>>): boolean {
-  return frontmatter[ORIGIN_CHANNEL_FIELD] === ORIGIN_CHANNEL.cli || frontmatter["pinned"] === true;
 }
 
 const DERIVED = new Set(DERIVED_FIELDS);
