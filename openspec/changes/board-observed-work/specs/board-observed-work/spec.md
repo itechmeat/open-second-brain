@@ -84,7 +84,7 @@ A card from observed work SHALL be named only after a request the transcript mar
 
 ### Requirement: The card follows the work
 
-A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository the work touched, all as the transcript stood when the worker read it; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
+A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and none of its files has uncommitted changes in any working tree the work touched, as the transcript stood when it was read; its evidence SHALL be the commit's subject. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
 
 #### Scenario: Work is committed
 
@@ -123,7 +123,7 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 
 ### Requirement: What was not checked is not called done
 
-A card from observed work SHALL NOT go to Done while a child card is open, when the work changed a file of another repository, which is not asked, when a commit of the session is in another repository it works in, or when git does not know a linked working tree of the work any more. When the work changed more files than its record names, no file of the checkout SHALL have uncommitted changes. When its session ended it SHALL go to To do with a note that names the cause. Files in no repository SHALL be left out.
+A card from observed work SHALL NOT go to Done while a child card is open, when the work changed a file or made a commit in another repository, or when git does not know a linked working tree of the work any more. When the work changed more files than its record names, no file of the checkout SHALL have uncommitted changes. When its session ended the card SHALL go to To do with a note that names the cause. Files in no repository SHALL be left out.
 
 #### Scenario: Work in two repositories
 
