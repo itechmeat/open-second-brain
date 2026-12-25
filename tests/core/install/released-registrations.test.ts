@@ -354,11 +354,11 @@ describe("a hooks file of 2.6.4 whose time says nothing", () => {
 
 test("a kept registration of a host with a JSON file is named too, when its command lacks the flags", () => {
   const file = join(home, ".cursor", "mcp.json");
-  // A half registration, which an update completes.
+  // A half registration, which a forced update completes.
   put(file, '{ "mcpServers": { "open-second-brain": {} } }', INSTALLED);
   const root = join(home, "package");
   const registry = env({ origin: { kind: "registry", root, version: "2.6.4" } });
-  expect(update("cursor", { env: registry }).status).toBe("applied");
+  expect(update("cursor", { env: registry, force: true }).status).toBe("applied");
   const flagged = read(file);
   const servers = JSON.parse(flagged) as { mcpServers: Record<string, { args: string[] }> };
   for (const server of Object.values(servers.mcpServers)) {

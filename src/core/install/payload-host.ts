@@ -29,10 +29,17 @@
  * reports no drift.
  */
 
-import { INSTALL_TARGET_ID, type InstallTargetId, deriveRuntimeAgentName } from "../paths/index.ts";
+import { basename } from "node:path";
+
+import {
+  INSTALL_TARGET_ID,
+  type InstallTargetId,
+  bunStartFlags,
+  deriveRuntimeAgentName,
+} from "../paths/index.ts";
 import { buildPayload } from "./payload.ts";
 import { installSettingsSource, resolveInstallToolProfile } from "./settings.ts";
-import type { InstallEnv, McpPayload, McpServerEntry } from "./types.ts";
+import type { InstallEnv, McpPayload, McpServerEntry, RegisteredCommand } from "./types.ts";
 import type { ResolvedInstallSetting } from "./settings.ts";
 
 /** Names the runtime the generated entry was written for. */
@@ -234,68 +241,128 @@ export function expectedPayloadFromEnv(env: InstallEnv, target: InstallTargetId)
   );
 }
 
-/**
- * Strict structural equality over JSON-shaped values. Used by adapters
- * with a custom on-disk entry shape (`serializeEntry`) to compare the
- * current entry against the re-serialized canonical payload: any added,
- * removed, or changed field counts as drift, matching the
- * "drift via payload re-construction" model.
- */
-export function deepJsonEquals(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) {
-      if (!deepJsonEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  if (
-    a !== null &&
-    b !== null &&
-    typeof a === "object" &&
-    typeof b === "object" &&
-    !Array.isArray(a) &&
-    !Array.isArray(b)
-  ) {
-    const ka = Object.keys(a as Record<string, unknown>).toSorted();
-    const kb = Object.keys(b as Record<string, unknown>).toSorted();
-    if (ka.length !== kb.length) return false;
-    for (let i = 0; i < ka.length; i++) {
-      if (ka[i] !== kb[i]) return false;
-      const k = ka[i]!;
-      if (!deepJsonEquals((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  return false;
+/** `value` as JSON with the keys of every object in one order. */
+export function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, part: unknown) =>
+    part !== null && typeof part === "object" && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+      : part,
+  );
 }
 
-export function payloadKeyEquals(
-  current: Record<string, unknown> | undefined,
-  expected: McpServerEntry,
-): boolean {
-  if (!current) return false;
-  if (current["command"] !== expected.command) return false;
-  const args = current["args"];
-  if (!Array.isArray(args) || args.length !== expected.args.length) return false;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] !== expected.args[i]) return false;
-  }
-  const env = current["env"];
-  if (expected.env) {
-    if (!env || typeof env !== "object") return false;
-    const e = env as Record<string, unknown>;
-    const expectedKeys = Object.keys(expected.env).toSorted();
-    const actualKeys = Object.keys(e).toSorted();
-    if (expectedKeys.length !== actualKeys.length) return false;
-    for (const k of expectedKeys) {
-      if (e[k] !== expected.env[k]) return false;
-    }
-  } else if (env !== undefined) {
-    return false;
+/** Names the brain a registered server works with. */
+const VAULT_FLAG = "--vault";
+/** The flag of the server with the few tools that write, which takes no value. */
+const WRITER_FLAG = "--writer-only";
+/** The flags of `o2b mcp` a registration holds with a value. */
+const VALUE_FLAGS: ReadonlySet<string> = new Set([VAULT_FLAG, TOOL_PROFILE_FLAG, HOST_TARGET_FLAG]);
+
+/** The variables a version of ours writes into an entry, and no other. */
+export const OWN_VARIABLES: ReadonlyArray<string> = Object.freeze([
+  "VAULT_AGENT_NAME",
+  "VAULT_TIMEZONE",
+  "OPEN_SECOND_BRAIN_CONFIG",
+  "NoDefaultCurrentDirectoryInExePath",
+]);
+
+/** A file of ours that Bun is started on, with the folder of the package before it. */
+const ENTRY_FILE_RE =
+  /^([^-].*)[\\/](?:src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts|bin[\\/]o2b\.js)$/;
+
+/**
+ * What stands after the file of ours in the arguments of Bun; null when it
+ * is started on another file, or with a flag no version of ours gives it.
+ */
+function afterEntryFile(args: ReadonlyArray<string>): ReadonlyArray<string> | null {
+  const at = args.findIndex((arg) => ENTRY_FILE_RE.test(arg));
+  if (args[0] !== "run" || at < 1) return null;
+  const [, root = ""] = ENTRY_FILE_RE.exec(args[at]!)!;
+  // The file of another machine or an older version may lie elsewhere; its form is one of these.
+  const platform = root.includes("\\") ? "win32" : "linux";
+  const flags = args.slice(1, at).join("\n");
+  const own = flags === "" || flags === bunStartFlags(root, platform).join("\n");
+  return own ? args.slice(at + 1) : null;
+}
+
+/** Whether a version of ours can have written this command, whatever the values of its flags are. */
+export function ownCommand(command: string, args: ReadonlyArray<string>): boolean {
+  const bun = /^bun[\w-]*(?:\.exe)?$/.test(basename(command.replaceAll("\\", "/")));
+  let own: ReadonlyArray<string> | null = args;
+  if (bun) own = afterEntryFile(args);
+  else if (command === "cmd" && args.slice(0, 3).join(" ") === "/d /c o2b") own = args.slice(3);
+  else if (command !== "o2b") return false;
+  if (own?.[0] !== "mcp") return false;
+  for (let at = 1; at < own.length; at += 1) {
+    if (own[at] === WRITER_FLAG) continue;
+    if (!VALUE_FLAGS.has(own[at]!) || own[at + 1] === undefined) return false;
+    at += 1;
   }
   return true;
+}
+
+/** The brain the first of `servers` that names one works with. */
+export function vaultNamedBy(servers: Iterable<{ readonly args?: unknown }>): string | undefined {
+  for (const { args } of servers) {
+    if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) continue;
+    const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
+    if (typeof vault === "string") return vault;
+  }
+  return undefined;
+}
+
+/**
+ * An entry as every host is compared: the program, its arguments and its
+ * variables, an empty list of which counts as none, and under `other`
+ * whatever else stands in it, a value that is no entry included.
+ */
+export interface PlainEntry {
+  readonly command?: unknown;
+  readonly args?: unknown;
+  readonly env?: unknown;
+  readonly other?: unknown;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isEmptyObject = (value: unknown): boolean =>
+  isObject(value) && Object.keys(value).length === 0;
+
+/** `value` as a {@link PlainEntry}, without the keys the host keeps in it itself. */
+export function plainEntry(value: unknown, hostKeys: ReadonlyArray<string> = []): PlainEntry {
+  if (!isObject(value)) return { other: value };
+  const { command, args, env, ...rest } = value;
+  const other = Object.fromEntries(Object.entries(rest).filter(([key]) => !hostKeys.includes(key)));
+  return {
+    command,
+    args,
+    ...(env === undefined || isEmptyObject(env) ? {} : { env }),
+    ...(isEmptyObject(other) ? {} : { other }),
+  };
+}
+
+/** Whether a version of ours can have written `entry`: its command and its variables, and nothing else. */
+export function ownEntry({ command, args, env = {}, other }: PlainEntry): boolean {
+  return (
+    other === undefined &&
+    typeof command === "string" &&
+    Array.isArray(args) &&
+    args.every((arg) => typeof arg === "string") &&
+    ownCommand(command, args) &&
+    isObject(env) &&
+    Object.entries(env).every(
+      ([name, value]) => OWN_VARIABLES.includes(name) && typeof value === "string",
+    )
+  );
+}
+
+/** The programs `entries` start, with their arguments; an entry that is no command starts none. */
+export function startedCommands(
+  entries: Readonly<Record<string, PlainEntry>>,
+): ReadonlyArray<RegisteredCommand> {
+  return Object.values(entries).flatMap(({ command, args }) =>
+    typeof command === "string" && command !== ""
+      ? [{ command, args: Array.isArray(args) ? args.map(String) : [] }]
+      : [],
+  );
 }

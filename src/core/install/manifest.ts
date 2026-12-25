@@ -23,6 +23,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
@@ -85,16 +86,22 @@ function readManifestAt(path: string): Manifest {
   return { schema_version: 1, installs };
 }
 
+/**
+ * Keep `entry` as the record of its target. A record that says the same
+ * already is not written again, whatever hash of the payload it holds
+ * beside that when `entry` names none.
+ */
 export function recordEntry(env: InstallEnv, entry: ManifestEntry): void {
   const current = readManifest(env.vault);
-  const next: Manifest = {
+  const before = current.installs[entry.target];
+  const next = { ...entry, origin: env.origin ?? installOrigin() };
+  // As the file holds it, where a member without a value is not there.
+  const same = JSON.stringify({ ...next, payload_hash: next.payload_hash ?? before?.payload_hash });
+  if (isDeepStrictEqual(JSON.parse(same), before)) return;
+  writeManifest(env.vault, {
     schema_version: 1,
-    installs: {
-      ...current.installs,
-      [entry.target]: { ...entry, origin: env.origin ?? installOrigin() },
-    },
-  };
-  writeManifest(env.vault, next);
+    installs: { ...current.installs, [entry.target]: next },
+  });
 }
 
 /** The vault of an install that names none: a store-only install. */
@@ -141,9 +148,10 @@ function ensureDir(dir: string): void {
 }
 
 /*
- * Whether the text of a registration was changed by hand since it was
- * written, for a host whose file is compared as text: the
- * `[mcp_servers.*]` tables of Grok Build and of Codex, and Grok's hooks.
+ * Whether what stands of ours in the file of a host was changed by hand
+ * since it was written. The `[mcp_servers.*]` tables of Grok Build and of
+ * Codex, Grok's hooks and the block of Aider are compared as text, the
+ * entries of a JSON file by what they say (`entriesPart` in `json-merge.ts`).
  *
  * The entry keeps a hash of what was written (`written`), so any later
  * change shows. An entry of a version that kept no hash is judged by the

@@ -1,18 +1,24 @@
 /**
- * Safe merge of O2B's two `mcpServers` keys into an existing JSON
- * config file (Cursor, opencode, kiro, Gemini CLI, Copilot CLI fallback).
+ * O2B's two entries in the JSON config file of a host (Cursor, opencode,
+ * kiro, Gemini CLI, Copilot CLI fallback): what they say, whether they were
+ * changed by hand, and their safe merge into the file and out of it.
  *
  * Invariants:
  *   - User-authored keys (other than the two O2B names) are preserved
  *     byte-for-byte at the JSON-value level. Stringification uses the
  *     same indentation detected from the original.
- *   - O2B keys land in insertion order at the end of the chosen
- *     top-level object (`mcpServers` by default).
+ *   - An O2B entry that is there keeps its place and the keys the host
+ *     keeps in it; a new one lands at the end of the chosen top-level
+ *     object (`mcpServers` by default).
+ *   - A text whose entries already say what they should is returned as it
+ *     is, whatever its layout.
  *   - Empty / whitespace-only input yields a minimal valid document.
- *   - Malformed JSON throws `JsonMergeError` with the original parse
- *     error attached.
+ *   - Malformed JSON, and a top-level key that holds something other than
+ *     an object, throw `JsonMergeError`.
  */
 
+import type { WrittenPart } from "./manifest.ts";
+import { ownEntry, plainEntry, sortedJson, type PlainEntry } from "./payload-host.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
 
 export class JsonMergeError extends Error {
@@ -27,18 +33,101 @@ export class JsonMergeError extends Error {
 
 export const O2B_KEY_FULL = "open-second-brain";
 export const O2B_KEY_WRITER = "open-second-brain-writer";
+const OUR_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 const DEFAULT_TOP_KEY = "mcpServers";
 
-export interface MergeOpts {
-  /** Top-level object key under which MCP servers live. Default `mcpServers`. */
-  readonly topLevelKey?: string;
+/** How one host writes an entry, and what it keeps in one itself. */
+export interface EntryForm {
   /**
    * Maps the canonical `McpServerEntry` to the runtime's on-disk entry
    * shape. Default emits `{command, args, env?}` (Cursor, kiro,
    * Gemini CLI). opencode injects `{type, command: [bin, ...args],
-   * environment?, enabled}` here.
+   * environment?}` here.
    */
   readonly serializeEntry?: (entry: McpServerEntry) => Record<string, unknown>;
+  /** The way back: `command`, `args` and `env` of an entry on disk, and every other key as it is. */
+  readonly readEntry?: (entry: Record<string, unknown>) => Record<string, unknown>;
+  /**
+   * The keys the host documents and its user may set in an entry. A write
+   * keeps them, and no comparison looks at them.
+   */
+  readonly hostKeys?: ReadonlyArray<string>;
+  /** Host keys written into an entry that was not there before. */
+  readonly newEntryKeys?: Readonly<Record<string, unknown>>;
+}
+
+export interface MergeOpts extends EntryForm {
+  /** Top-level object key under which MCP servers live. Default `mcpServers`. */
+  readonly topLevelKey?: string;
+}
+
+type Block = Readonly<Record<string, unknown>>;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** The servers in `text` under the top-level key, null when the file has none yet. */
+export function serversIn(text: string, opts: MergeOpts = {}): Block | null {
+  return blockOf(parseRoot(text), opts.topLevelKey ?? DEFAULT_TOP_KEY);
+}
+
+function blockOf(root: Record<string, unknown>, topKey: string): Block | null {
+  const block = root[topKey];
+  if (block === undefined) return null;
+  if (isObject(block)) return block;
+  throw new JsonMergeError(`${topKey} is not a JSON object`);
+}
+
+/** Our entries in `block`, by name, each as {@link plainEntry} compares it. */
+export function plainEntries(
+  block: Block | null,
+  form: EntryForm = {},
+): Readonly<Record<string, PlainEntry>> {
+  const read = (value: unknown) =>
+    isObject(value) && form.readEntry !== undefined ? form.readEntry(value) : value;
+  return Object.fromEntries(
+    OUR_KEYS.filter((key) => block !== null && Object.hasOwn(block, key)).map((key) => [
+      key,
+      plainEntry(read(block![key]), form.hostKeys),
+    ]),
+  );
+}
+
+/** The entries of `payload` as `form` writes them. */
+export function writtenEntries(payload: McpPayload, form: EntryForm): Record<string, Block> {
+  const serialize = form.serializeEntry ?? serializeEntry;
+  return { [O2B_KEY_FULL]: serialize(payload.full), [O2B_KEY_WRITER]: serialize(payload.writer) };
+}
+
+const textOf = (entries: Readonly<Record<string, PlainEntry>>): string =>
+  Object.keys(entries).length === 0 ? "" : sortedJson(entries);
+
+/**
+ * Our entries in `block` for the rule of a hand edit (`editedByHand` in
+ * `manifest.ts`), their hash kept under `name`. Both must be there, and
+ * be ones a version of ours can have written, to count as ours unrecorded.
+ */
+export function entriesPart(
+  name: string,
+  block: Block | null,
+  payload: McpPayload,
+  form: EntryForm = {},
+): WrittenPart {
+  const present = plainEntries(block, form);
+  return {
+    name,
+    present: textOf(present),
+    next: textOf(plainEntries(writtenEntries(payload, form), form)),
+    ours: () =>
+      Object.keys(present).length === OUR_KEYS.length && Object.values(present).every(ownEntry),
+  };
+}
+
+/** The entry to write over `before`: ours, and what the host keeps in it. */
+export function entryOver(before: unknown, entry: Block, form: EntryForm = {}): Block {
+  if (!isObject(before)) return { ...entry, ...form.newEntryKeys };
+  const kept = Object.entries(before).filter(([key]) => form.hostKeys?.includes(key) === true);
+  return { ...entry, ...Object.fromEntries(kept) };
 }
 
 export function mergeMcpServers(
@@ -47,58 +136,47 @@ export function mergeMcpServers(
   opts: MergeOpts = {},
 ): string {
   const topKey = opts.topLevelKey ?? DEFAULT_TOP_KEY;
-  const trimmed = current.trim();
-  const root: Record<string, unknown> = trimmed.length === 0 ? {} : parseJson(current);
-
-  const existing = root[topKey];
-  const block: Record<string, unknown> =
-    existing && typeof existing === "object" && !Array.isArray(existing)
-      ? { ...(existing as Record<string, unknown>) }
-      : {};
-
-  // Preserve insertion order: user keys first (without our two), then ours.
-  const serialize = opts.serializeEntry ?? serializeEntry;
-  delete block[O2B_KEY_FULL];
-  delete block[O2B_KEY_WRITER];
-  block[O2B_KEY_FULL] = serialize(payload.full);
-  block[O2B_KEY_WRITER] = serialize(payload.writer);
-
-  root[topKey] = block;
-
-  const indent = detectIndent(current) ?? 2;
-  return JSON.stringify(root, null, indent) + "\n";
+  const root = parseRoot(current);
+  const block = blockOf(root, topKey);
+  const { present, next } = entriesPart("", block, payload, opts);
+  if (present === next) return current;
+  const merged = { ...block };
+  for (const [key, entry] of Object.entries(writtenEntries(payload, opts))) {
+    merged[key] = entryOver(merged[key], entry, opts);
+  }
+  return serialized({ ...root, [topKey]: merged }, current);
 }
 
 export function removeMcpServers(current: string, opts: MergeOpts = {}): string {
   const topKey = opts.topLevelKey ?? DEFAULT_TOP_KEY;
-  if (current.trim().length === 0) return current;
-  const root = parseJson(current);
-  const existing = root[topKey];
-  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
-    const block = { ...(existing as Record<string, unknown>) };
-    delete block[O2B_KEY_FULL];
-    delete block[O2B_KEY_WRITER];
-    root[topKey] = block;
-  }
-  const indent = detectIndent(current) ?? 2;
-  return JSON.stringify(root, null, indent) + "\n";
+  const root = parseRoot(current);
+  const block = root[topKey];
+  // A value that is no object holds nothing of ours, and stays.
+  if (!isObject(block) || !OUR_KEYS.some((key) => Object.hasOwn(block, key))) return current;
+  const left = { ...block };
+  for (const key of OUR_KEYS) delete left[key];
+  return serialized({ ...root, [topKey]: left }, current);
 }
 
-function parseJson(text: string): Record<string, unknown> {
+function serialized(root: Record<string, unknown>, before: string): string {
+  return JSON.stringify(root, null, detectIndent(before) ?? 2) + "\n";
+}
+
+/** The object a config file holds; an empty one for an empty file. */
+export function parseRoot(text: string): Record<string, unknown> {
   // Strip a leading UTF-8 BOM if the editor saved one. `JSON.parse` does
   // not accept BOM at the head of input — silently dropping it lets the
   // adapter survive files saved by Windows-side editors.
   const stripped = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  if (stripped.trim().length === 0) return {};
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(stripped);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new JsonMergeError("expected JSON object at root, got " + typeof parsed);
-    }
-    return parsed as Record<string, unknown>;
+    parsed = JSON.parse(stripped);
   } catch (e) {
-    if (e instanceof JsonMergeError) throw e;
     throw new JsonMergeError("failed to parse JSON: " + (e as Error).message, e);
   }
+  if (isObject(parsed)) return parsed;
+  throw new JsonMergeError("expected JSON object at root, got " + typeof parsed);
 }
 
 function serializeEntry(e: McpServerEntry): Record<string, unknown> {
@@ -114,13 +192,13 @@ function serializeEntry(e: McpServerEntry): Record<string, unknown> {
 
 /**
  * Best-effort indent detection. Looks at the first indented JSON line.
- * Returns the indent width in spaces, or `null` if not detectable.
+ * Returns the indent itself, or `null` if not detectable.
  */
-function detectIndent(text: string): number | null {
+function detectIndent(text: string): string | null {
   const lines = text.split("\n");
   for (const line of lines) {
-    const m = /^( +)\S/.exec(line);
-    if (m) return m[1]!.length;
+    const m = /^([ \t]+)\S/.exec(line);
+    if (m) return m[1]!;
   }
   return null;
 }

@@ -7,8 +7,9 @@
  * `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/`) beneath the `mcp` key,
  * each entry shaped `{type: "local", command: [bin, ...args],
  * environment?, enabled}`. The V2 docs replace the `enabled` field with
- * `disabled`, so an entry written at the native `mcp.servers` shape
- * carries `disabled: false` and never `enabled`.
+ * `disabled`, so a new entry at the native `mcp.servers` shape carries
+ * `disabled: false` and never `enabled`. The switch is the user's from
+ * then on, and a write keeps it.
  *
  * V2 hosts read the native `mcp.servers` shape and `.jsonc` config
  * files. The choice is a property of the on-disk file, not of the
@@ -19,37 +20,35 @@
  * install can never report drift against itself. Files bearing JSONC
  * syntax (comments or trailing commas) are edited through the vendored
  * token-offset editor (`../jsonc.ts`) so operator comments survive
- * byte-for-byte; plain JSON at the V1 shape keeps the shared json-merge
- * body exactly as before. When only `opencode.jsonc` exists it is the
+ * byte-for-byte; plain JSON at the V1 shape goes through the shared merge
+ * of `../json-merge.ts`. When only `opencode.jsonc` exists it is the
  * resolved config path; when both (or neither) exist, `opencode.json`
  * wins, so a fresh install still creates the V1 file both host
  * generations read.
  *
- * An existing healthy top-level registration is NOT migrated when
- * `mcp.servers` appears: V2 hosts keep reading a legacy declaration, so
- * migration would churn every install for zero benefit. The first
- * `--check` after such a shape change reports drift once and the first
- * re-apply is refused through the user-modified-block guard - the
- * operator forces it, and that re-apply cleans our own shadowed legacy
- * copies (never user keys) from the top-level block.
+ * An existing healthy top-level registration is NOT migrated by itself
+ * when `mcp.servers` appears: V2 hosts keep reading a legacy declaration.
+ * `--check` then reports drift, and the next update or install moves our
+ * own copies (never user keys) out of the top-level block, the user's
+ * switch with them, unless they were changed by hand.
  *
  * Releases up to v1.3.0 wrote `~/.config/opencode/mcp.json` with an
- * `mcpServers` key — a file opencode never reads. `apply` migrates our
- * two keys out of that file (and deletes it when nothing else is left)
- * so stale registrations do not shadow the real one in operator
- * debugging sessions.
+ * `mcpServers` key, a file opencode never reads. `apply` moves our two
+ * entries out of that file (and deletes it when nothing else is left).
+ * It is read and judged before the first write, like the main file.
  */
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   HOST_FILE_WRITE,
-  atomicWriteFileSync,
   hostFileExists,
-  removeTreeSync,
+  moveAside,
+  readHostFile,
+  replaceHostFile,
 } from "../../fs-atomic.ts";
-import { createJsonMcpAdapter } from "./_json-mcp.ts";
+import { ENTRIES, createJsonMcpAdapter, keptByUser, naming, partEdited } from "./_json-mcp.ts";
 import {
   JsoncEditError,
   hasJsoncSyntax,
@@ -57,14 +56,34 @@ import {
   removeJsoncEntry,
   setJsoncEntry,
 } from "../jsonc.ts";
-import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import {
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
+  entriesPart,
+  entryOver,
+  mergeMcpServers,
+  parseRoot,
+  plainEntries,
+  removeMcpServers,
+  serversIn,
+  writtenEntries,
+  type EntryForm,
+} from "../json-merge.ts";
+import {
+  assertManifestWritable,
+  otherBrain,
+  recordEntry,
+  readManifest,
+  removeEntry,
+  writtenHash,
+} from "../manifest.ts";
 import { OPENCODE_PLUGIN_FILENAME, installedPluginContent } from "../opencode-plugin-asset.ts";
 import {
-  deepJsonEquals,
   expectedPayloadFromEnv,
   payloadForHost,
   payloadWithRuntimeIdentity,
+  startedCommands,
+  vaultNamedBy,
 } from "../payload-host.ts";
 import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../host-probe.ts";
 import { defaultRegistry } from "../registry.ts";
@@ -79,6 +98,7 @@ import {
   type ManifestEntry,
   type McpPayload,
   type McpServerEntry,
+  type OtherBrain,
   type UninstallResult,
   type VerifyResult,
 } from "../types.ts";
@@ -90,6 +110,7 @@ const JSONC_FILENAME = "opencode.jsonc";
 const V2_SHAPE_PATH: ReadonlyArray<string> = Object.freeze(["mcp", "servers"]);
 /** The legacy registration path this adapter shipped first. */
 const V1_SHAPE_PATH: ReadonlyArray<string> = Object.freeze(["mcp"]);
+const OUR_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 const FIX_HINT = "o2b install --target opencode --apply";
 
 function opencodeDir(env: InstallEnv): string {
@@ -126,40 +147,41 @@ function legacyConfigPath(env: InstallEnv): string {
 }
 
 /**
- * Canonical `McpServerEntry` → opencode `mcp` entry, V1 shape. opencode
- * takes the full argv as one `command` array and calls the env map
- * `environment`; `enabled: true` is explicit so an operator toggling the
- * server off shows up as drift instead of silently staying off after
- * re-apply.
+ * How opencode writes an entry. It takes the full argv as one `command`
+ * array and calls the env map `environment`. Its own keys are those of a
+ * local server in its schema (https://opencode.ai/config.json) and in the
+ * docs of the V2 shape (https://opencode.ai/docs/mcp-servers/).
  */
-export function serializeOpencodeEntry(entry: McpServerEntry): Record<string, unknown> {
-  return {
+const ENTRY_FORM: EntryForm = {
+  serializeEntry: ({ command, args, env }: McpServerEntry) => ({
     type: "local",
-    command: [entry.command, ...entry.args],
-    ...(entry.env && Object.keys(entry.env).length > 0 ? { environment: { ...entry.env } } : {}),
-    enabled: true,
-  };
-}
+    command: [command, ...args],
+    ...(env && Object.keys(env).length > 0 ? { environment: { ...env } } : {}),
+  }),
+  readEntry: ({ type, command, environment, args, env, ...rest }) => ({
+    ...rest,
+    // Another type, a program that is no list and the names of other hosts are not of this form.
+    ...(type === "local" ? {} : { type }),
+    ...(args === undefined && env === undefined ? {} : { foreign: { args, env } }),
+    ...(Array.isArray(command) ? { command: command[0], args: command.slice(1) } : { command }),
+    env: environment,
+  }),
+  hostKeys: ["cwd", "enabled", "disabled", "timeout", "codemode", "protocol", "pool"],
+};
 
-/**
- * The same entry at the native V2 shape. The V2 field list replaces V1's
- * `enabled` with `disabled` ("Use `disabled`, not an `enabled` field"),
- * so a V2 entry never carries `enabled`; `disabled: false` is written
- * explicitly so an operator toggling the server off shows up as drift
- * instead of silently staying off after re-apply.
- */
-export function serializeOpencodeEntryV2(entry: McpServerEntry): Record<string, unknown> {
+/** The V1 shape, where the switch of a new entry is `enabled`. */
+const V1_FORM = { ...ENTRY_FORM, topLevelKey: "mcp", newEntryKeys: { enabled: true } };
+/** The V2 shape, whose docs say "Use `disabled`, not an `enabled` field". */
+const V2_FORM = { ...ENTRY_FORM, newEntryKeys: { disabled: false } };
+
+/** What the user set in an entry of the V1 shape, as a V2 entry says it. */
+function hostKeysMoved(entry: unknown): Record<string, unknown> | undefined {
+  if (entry === null || typeof entry !== "object") return undefined;
+  const { cwd, enabled, disabled } = entry as Record<string, unknown>;
   return {
-    type: "local",
-    command: [entry.command, ...entry.args],
-    ...(entry.env && Object.keys(entry.env).length > 0 ? { environment: { ...entry.env } } : {}),
-    disabled: false,
+    ...(cwd === undefined ? {} : { cwd }),
+    disabled: enabled === false || disabled === true,
   };
-}
-
-/** The entry serializer the resolved config shape takes. */
-function serializerFor(v2: boolean): (entry: McpServerEntry) => Record<string, unknown> {
-  return v2 ? serializeOpencodeEntryV2 : serializeOpencodeEntry;
 }
 
 /**
@@ -169,6 +191,7 @@ function serializerFor(v2: boolean): (entry: McpServerEntry) => Record<string, u
  * or a named refusal (apply, uninstall).
  */
 interface ConfigState {
+  readonly path: string;
   readonly exists: boolean;
   readonly raw: string;
   /** The text carries comments or trailing commas: only the editor may rewrite it. */
@@ -176,37 +199,25 @@ interface ConfigState {
   /** The file carries an `mcp.servers` object: the native V2 shape is the target. */
   readonly v2: boolean;
   readonly parsed: Record<string, unknown> | null;
+  /** Why `parsed` is null, with the file named. */
+  readonly problem?: Error;
 }
-
-const ABSENT_CONFIG: ConfigState = Object.freeze({
-  exists: false,
-  raw: "",
-  jsonc: false,
-  v2: false,
-  parsed: null,
-});
 
 function resolveConfigState(env: InstallEnv): ConfigState {
   const path = configPath(env);
-  let raw: string;
+  const absent = { path, exists: false, raw: "", jsonc: false, v2: false, parsed: {} };
+  if (!hasFile(path)) return absent;
+  let raw = "";
+  let jsonc = false;
   try {
-    raw = readFileSync(path, "utf8");
-  } catch {
-    return ABSENT_CONFIG;
+    raw = readHostFile(path);
+    jsonc = hasJsoncSyntax(raw);
+    const parsed = jsonc ? parseJsoncObject(raw) : naming(path, () => parseRoot(raw));
+    return { path, exists: true, raw, jsonc, v2: shapeIsV2(parsed), parsed };
+  } catch (e) {
+    const problem = refusable(e, path);
+    return { path, exists: true, raw, jsonc, v2: false, parsed: null, problem };
   }
-  let parsed: Record<string, unknown> | null = null;
-  try {
-    parsed = parseJsoncObject(raw);
-  } catch {
-    parsed = null;
-  }
-  return {
-    exists: true,
-    raw,
-    jsonc: hasJsoncSyntax(raw),
-    v2: shapeIsV2(parsed),
-    parsed,
-  };
 }
 
 /**
@@ -275,15 +286,6 @@ function blockIsAbsent(parsed: Record<string, unknown>, shapePath: ReadonlyArray
   return false;
 }
 
-/**
- * The editor route owns every write whose file carries JSONC syntax or
- * whose shape is the native V2 key. Plain JSON at the V1 shape keeps
- * the shared json-merge body byte-for-byte.
- */
-function routesThroughEditor(state: ConfigState): boolean {
-  return state.jsonc || state.v2;
-}
-
 function hasO2bKeyIn(block: Record<string, unknown> | null): boolean {
   // Own-property checks: whether the file carries our keys is a question
   // about the block itself, and an `in` test would read a prototype
@@ -301,32 +303,6 @@ function hasO2bKeyAnywhere(parsed: Record<string, unknown>): boolean {
   );
 }
 
-function canonicalUnderShape(
-  parsed: Record<string, unknown>,
-  shapePath: ReadonlyArray<string>,
-  payload: McpPayload,
-): boolean {
-  const block = blockAtPath(parsed, shapePath);
-  if (block === null) return false;
-  const serialize = serializerFor(shapePath === V2_SHAPE_PATH);
-  if (!Object.hasOwn(block, O2B_KEY_FULL) || !Object.hasOwn(block, O2B_KEY_WRITER)) return false;
-  return (
-    deepJsonEquals(block[O2B_KEY_FULL], serialize(payload.full)) &&
-    deepJsonEquals(block[O2B_KEY_WRITER], serialize(payload.writer))
-  );
-}
-
-/** Canonical for the guard means the target shape matches AND, on V2, no shadowed legacy copies of ours remain. */
-function canonicalForGuard(
-  parsed: Record<string, unknown>,
-  v2: boolean,
-  payload: McpPayload,
-): boolean {
-  if (!canonicalUnderShape(parsed, v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH, payload)) return false;
-  if (v2 && hasO2bKeyIn(blockAtPath(parsed, V1_SHAPE_PATH))) return false;
-  return true;
-}
-
 /** The payload as this target's config must hold it: host dimensions, then the runtime-identity rule. */
 function payloadForOpencode(payload: McpPayload, env: InstallEnv): McpPayload {
   return payloadWithRuntimeIdentity(payloadForHost("opencode", payload, env), "opencode");
@@ -337,113 +313,107 @@ function expectedPayloadForOpencode(env: InstallEnv): McpPayload {
   return payloadWithRuntimeIdentity(expectedPayloadFromEnv(env, "opencode"), "opencode");
 }
 
-function ownedKeysFor(shapePath: ReadonlyArray<string>): ReadonlyArray<string> {
-  const prefix = shapePath.join(".");
-  return [`${prefix}.${O2B_KEY_FULL}`, `${prefix}.${O2B_KEY_WRITER}`];
-}
-
-function fileMtimeMs(path: string): number | null {
-  try {
-    return statSync(path).mtimeMs;
-  } catch {
-    return null;
-  }
-}
-
-function readFileConfig(path: string): string {
-  try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return "";
-  }
-}
-
 function refusable(e: unknown, path: string): Error {
   if (e instanceof JsoncEditError) return new JsoncEditError(`${path}: ${e.message}`);
   return e instanceof Error ? e : new JsoncEditError(`${path}: ${String(e)}`);
 }
 
-function applyViaEditor(
-  env: InstallEnv,
-  rawPayload: McpPayload,
-  opts: ApplyOpts,
-  state: ConfigState,
-): ApplyResult {
-  const path = configPath(env);
-  if (state.parsed === null) {
-    // Ambiguous or malformed config: refused unchanged, named, no
-    // partial write.
-    throw new JsoncEditError(`${path}: config file is not parseable as JSON or JSONC`);
-  }
-  const payload = payloadForOpencode(rawPayload, env);
-  const manifestEntry = readManifest(env.vault).installs["opencode"];
-  // Safety net, editor route: if the on-disk content differs from
-  // canonical AND mtime is newer than manifest.applied_at AND the user
-  // didn't pass --force, refuse. Key presence is checked across BOTH
-  // shapes so a host-side shape change on an install we own counts as a
-  // modification - the one-time drift the docs describe.
-  if (
-    manifestEntry &&
-    !canonicalForGuard(state.parsed, state.v2, payload) &&
-    hasO2bKeyAnywhere(state.parsed) &&
-    !opts.force
-  ) {
-    const appliedAt = Date.parse(manifestEntry.applied_at);
-    const mtime = fileMtimeMs(path) ?? 0;
-    if (Number.isFinite(appliedAt) && mtime > appliedAt + 1000) {
-      throw new InstallError(
-        `opencode: ${path} appears hand-edited after the last install ` +
-          `(mtime newer than manifest applied_at). Refusing to overwrite.`,
-        "opencode",
-        "user-modified-block",
-        "re-run with --force to overwrite, or run `o2b uninstall --target opencode --apply` first",
-      );
-    }
-  }
-  const shapePath = state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
-  const serialize = serializerFor(state.v2);
-  let next = state.raw;
+/** The servers of the shape the file has, the empty map where the key is not there yet. */
+function targetBlock({ path, parsed, v2 }: ConfigState): Record<string, unknown> {
+  const shapePath = v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
+  const block = blockAtPath(parsed!, shapePath);
+  if (block !== null) return block;
+  if (blockIsAbsent(parsed!, shapePath)) return {};
+  throw new JsoncEditError(`${path}: ${shapePath.join(".")} is not a JSON object`);
+}
+
+/** Our entries the V2 shape shadows: those under the top-level key of the V1 shape. */
+function shadowedBlock({ parsed, v2 }: ConfigState): Record<string, unknown> {
+  return (v2 && blockAtPath(parsed!, V1_SHAPE_PATH)) || {};
+}
+
+/** The text of the config file with our two entries in it, `state.raw` when they are there. */
+function nextConfig(state: ConfigState, payload: McpPayload): string {
+  const { path, v2, jsonc, raw } = state;
+  const block = targetBlock(state);
+  if (!jsonc && !v2) return naming(path, () => mergeMcpServers(raw, payload, V1_FORM));
+  const form = v2 ? V2_FORM : V1_FORM;
+  const shapePath = v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
+  const shadowed = shadowedBlock(state);
+  const { present, next } = entriesPart(ENTRIES, block, payload, form);
+  let text = raw;
   try {
-    next = setJsoncEntry(next, shapePath, O2B_KEY_FULL, serialize(payload.full));
-    next = setJsoncEntry(next, shapePath, O2B_KEY_WRITER, serialize(payload.writer));
-    if (state.v2) {
-      // Our own shadowed copies under the legacy top-level key would
-      // outlive the write; they are ours to clean, user keys stay.
-      next = removeJsoncEntry(next, V1_SHAPE_PATH, O2B_KEY_FULL);
-      next = removeJsoncEntry(next, V1_SHAPE_PATH, O2B_KEY_WRITER);
+    for (const [key, entry] of present === next
+      ? []
+      : Object.entries(writtenEntries(payload, form))) {
+      const before = Object.hasOwn(block, key) ? block[key] : hostKeysMoved(shadowed[key]);
+      text = setJsoncEntry(text, shapePath, key, entryOver(before, entry, form));
     }
+    // Our own shadowed copies under the legacy top-level key would
+    // outlive the write; they are ours to clean, user keys stay.
+    if (v2) for (const key of OUR_KEYS) text = removeJsoncEntry(text, V1_SHAPE_PATH, key);
   } catch (e) {
     throw refusable(e, path);
   }
-  const contentChanged = next !== state.raw;
-  if (!opts.dryRun && contentChanged) {
-    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
-  }
+  return text;
+}
 
-  // Re-apply with byte-identical content: keep the previous
-  // `applied_at` so the user-modified-block detector continues to
-  // compare disk mtime against the actual install moment.
-  const existing = readManifest(env.vault).installs["opencode"];
-  const appliedAt = !contentChanged && existing ? existing.applied_at : env.now.toISOString();
-  const manifest: ManifestEntry = {
-    target: "opencode",
-    applied_at: appliedAt,
-    operation: "json-merge",
-    config_path: path,
-    owned_keys: ownedKeysFor(shapePath),
-  };
-  if (!opts.dryRun && (contentChanged || !existing)) {
-    recordEntry(env, manifest);
+/** The name the old file is judged under; no version of ours recorded a hash of it. */
+const OLD_FILE = "mcp.json";
+
+/** The old `mcp.json`, when it holds an entry of ours. */
+interface OldFile {
+  readonly path: string;
+  readonly raw: string;
+  readonly servers: Readonly<Record<string, unknown>>;
+}
+
+function readOldFile(env: InstallEnv): OldFile | null {
+  const path = legacyConfigPath(env);
+  if (!hostFileExists(path)) return null;
+  const raw = readHostFile(path);
+  // A file without our name is not ours to read, whatever it holds.
+  if (!raw.includes(O2B_KEY_FULL)) return null;
+  const servers = naming(path, () => serversIn(raw));
+  return servers !== null && hasO2bKeyIn(servers) ? { path, raw, servers } : null;
+}
+
+/** What is to be done about the old file, or null; one that cannot be read is an error of `apply`. */
+function oldFileNote(env: InstallEnv): string | null {
+  try {
+    const old = readOldFile(env);
+    return old && `our entries also sit in ${old.path}, which opencode does not read`;
+  } catch (e) {
+    return (e as Error).message;
   }
+}
+
+/** The old file without our entries, null when nothing else is in it. */
+function withoutOurs({ raw, servers }: OldFile): string | null {
+  const others = Object.keys(servers).some((key) => key !== O2B_KEY_FULL && key !== O2B_KEY_WRITER);
+  return others || Object.keys(parseRoot(raw)).length > 1 ? removeMcpServers(raw) : null;
+}
+
+/** Our entries where opencode reads them, those of the V1 shape in a V2 file included. */
+function entriesRead(state: ConfigState) {
+  if (state.parsed === null) return {};
+  const shapePath = state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
   return {
-    target: "opencode",
-    manifest,
-    steps_executed: opts.dryRun || !contentChanged ? 0 : 1,
+    ...plainEntries(shadowedBlock(state), ENTRY_FORM),
+    ...plainEntries(blockAtPath(state.parsed, shapePath), ENTRY_FORM),
   };
 }
 
-function verifyViaEditor(env: InstallEnv): VerifyResult {
-  const path = configPath(env);
+/** The brain our entries name, wherever they stand. */
+function namedVault(state: ConfigState, old: OldFile | null): string | undefined {
+  return (
+    vaultNamedBy(Object.values(entriesRead(state))) ??
+    vaultNamedBy(Object.values(plainEntries(old?.servers ?? null)))
+  );
+}
+
+function verifyConfig(env: InstallEnv, state: ConfigState): VerifyResult {
+  const { path, parsed, v2 } = state;
   const stored = readManifest(env.vault).installs["opencode"];
   if (!stored) {
     return {
@@ -453,7 +423,7 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
       fix_hint: null,
     };
   }
-  if (!existsSync(path)) {
+  if (!state.exists) {
     return {
       target: "opencode",
       status: "drift",
@@ -461,10 +431,7 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
       fix_hint: FIX_HINT,
     };
   }
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = parseJsoncObject(readFileConfig(path));
-  } catch {
+  if (parsed === null) {
     return {
       target: "opencode",
       status: "drift",
@@ -472,8 +439,6 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
       fix_hint: FIX_HINT,
     };
   }
-  const v2 = shapeIsV2(parsed);
-  const serialize = serializerFor(v2);
   const shapeKey = (v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH).join(".");
   const block = blockAtPath(parsed, v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH);
   if (block === null) {
@@ -496,11 +461,8 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
       fix_hint: FIX_HINT,
     };
   }
-  const expected = expectedPayloadForOpencode(env);
-  if (
-    !deepJsonEquals(block[O2B_KEY_FULL], serialize(expected.full)) ||
-    !deepJsonEquals(block[O2B_KEY_WRITER], serialize(expected.writer))
-  ) {
+  const part = entriesPart(ENTRIES, block, expectedPayloadForOpencode(env), ENTRY_FORM);
+  if (part.present !== part.next) {
     return {
       target: "opencode",
       status: "drift",
@@ -508,27 +470,19 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
       fix_hint: FIX_HINT,
     };
   }
-  // Apply treats our leftover copies under the legacy top-level key as
-  // non-canonical in a V2 file (the guard refuses to count them clean,
-  // and re-apply removes them), so verify must not call the same state
-  // ok: the file an operator would get from re-apply is not the file on
-  // disk.
-  if (v2) {
-    const legacy = blockAtPath(parsed, V1_SHAPE_PATH);
-    const shadowed =
-      legacy === null
-        ? []
-        : [O2B_KEY_FULL, O2B_KEY_WRITER].filter((key) => Object.hasOwn(legacy, key));
-    if (shadowed.length > 0) {
-      return {
-        target: "opencode",
-        status: "drift",
-        details: [
-          `${path}: legacy top-level copies of ${shadowed.join(", ")} remain beside the native mcp.servers entries`,
-        ],
-        fix_hint: FIX_HINT,
-      };
-    }
+  // Apply removes our leftover copies under the legacy top-level key of a
+  // V2 file, so verify must not call the same state ok: the file an
+  // operator would get from re-apply is not the file on disk.
+  const shadowed = OUR_KEYS.filter((key) => Object.hasOwn(shadowedBlock(state), key));
+  if (shadowed.length > 0) {
+    return {
+      target: "opencode",
+      status: "drift",
+      details: [
+        `${path}: legacy top-level copies of ${shadowed.join(", ")} remain beside the native mcp.servers entries`,
+      ],
+      fix_hint: FIX_HINT,
+    };
   }
   // The same host-probe composition the shared body applies: the file
   // was compared and matches, so a refuting probe reads as a host that
@@ -555,11 +509,12 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
   };
 }
 
-function uninstallViaEditor(
+function uninstallConfig(
   env: InstallEnv,
+  state: ConfigState,
   opts: ApplyOpts & { fromSnippet?: boolean },
 ): UninstallResult {
-  const path = configPath(env);
+  const { path, raw, jsonc } = state;
   const stored = readManifest(env.vault).installs["opencode"];
   const skipped: Array<readonly [string, string]> = [];
   const removed_keys: string[] = [];
@@ -578,43 +533,40 @@ function uninstallViaEditor(
     if (!opts.dryRun) removeEntry(env.vault, "opencode");
     return { target: "opencode", removed_keys, removed_paths, skipped };
   }
-  const raw = readFileConfig(path);
-  if (parseJsoncObjectSafe(raw) === null) {
-    throw new JsoncEditError(`${path}: config file is not parseable as JSON or JSONC`);
-  }
+  if (state.parsed === null) throw state.problem!;
   // Remove what is ours under either shape, exactly: user keys are
   // never touched, and an absent key is a byte-identical no-op.
-  let next = raw;
-  try {
-    for (const shapePath of [V2_SHAPE_PATH, V1_SHAPE_PATH]) {
-      for (const key of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
-        const after = removeJsoncEntry(next, shapePath, key);
-        if (after !== next) {
-          removed_keys.push(`${shapePath.join(".")}.${key}`);
-          next = after;
-        }
-      }
+  for (const shapePath of [V2_SHAPE_PATH, V1_SHAPE_PATH]) {
+    const block = blockAtPath(state.parsed, shapePath) ?? {};
+    for (const key of OUR_KEYS) {
+      if (Object.hasOwn(block, key)) removed_keys.push(`${shapePath.join(".")}.${key}`);
     }
-  } catch (e) {
-    throw refusable(e, path);
   }
-  if (!opts.dryRun && next !== raw) {
-    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
+  let next = raw;
+  if (!jsonc && !state.v2) next = removeMcpServers(raw, V1_FORM);
+  else {
+    try {
+      for (const shapePath of [V2_SHAPE_PATH, V1_SHAPE_PATH]) {
+        for (const key of OUR_KEYS) next = removeJsoncEntry(next, shapePath, key);
+      }
+    } catch (e) {
+      throw refusable(e, path);
+    }
   }
+  const copy = opts.dryRun
+    ? null
+    : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: raw });
   if (!opts.dryRun) removeEntry(env.vault, "opencode");
-  return { target: "opencode", removed_keys, removed_paths, skipped };
+  return {
+    target: "opencode",
+    removed_keys,
+    removed_paths,
+    skipped,
+    ...(copy !== null && { copies: [copy] }),
+  };
 }
 
-function parseJsoncObjectSafe(raw: string): Record<string, unknown> | null {
-  try {
-    return parseJsoncObject(raw);
-  } catch {
-    return null;
-  }
-}
-
-function detectViaEditor(env: InstallEnv, state: ConfigState): DetectResult {
-  const path = configPath(env);
+function detectConfig({ path, ...state }: ConfigState): DetectResult {
   if (!state.exists) {
     return {
       target: "opencode",
@@ -636,8 +588,7 @@ function detectViaEditor(env: InstallEnv, state: ConfigState): DetectResult {
   const block = blockAtPath(state.parsed, shapePath);
   if (block === null) {
     // An ABSENT key is a config that has never heard of us - the same
-    // verdict base.detect reaches for identical plain-JSON content
-    // (readMcpBlock's `?? {}`). Reporting drift here would make
+    // verdict the other JSON hosts get. Reporting drift here would make
     // `o2b update`, which skips only not-installed targets, perform a
     // full install into an opencode that was never installed. Only a
     // PRESENT-but-non-object block is drift.
@@ -689,7 +640,7 @@ function detectViaEditor(env: InstallEnv, state: ConfigState): DetectResult {
 }
 
 function editorPlanStep(state: ConfigState, rawPayload: McpPayload, env: InstallEnv): InstallStep {
-  const path = configPath(env);
+  const { path } = state;
   const shapeKey = (state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH).join(".");
   const preserved = state.jsonc ? " (JSONC comments preserved)" : "";
   // The PREVIEW prints the args that will actually be written, the same
@@ -703,36 +654,6 @@ function editorPlanStep(state: ConfigState, rawPayload: McpPayload, env: Install
       `${O2B_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
       `${O2B_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`,
   };
-}
-
-/**
- * Best-effort removal of our keys from the legacy `mcp.json`. Never
- * throws: a malformed or absent file is left as-is — migration is an
- * opportunistic cleanup, not a gate on the real install.
- */
-function migrateLegacyMcpJson(env: InstallEnv, opts: ApplyOpts): void {
-  const path = legacyConfigPath(env);
-  if (opts.dryRun || !existsSync(path)) return;
-  try {
-    const raw = readFileSync(path, "utf8");
-    const parsed: unknown = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return;
-    const root = parsed as Record<string, unknown>;
-    const servers = root["mcpServers"];
-    if (servers === null || typeof servers !== "object" || Array.isArray(servers)) return;
-    const block = servers as Record<string, unknown>;
-    if (!(O2B_KEY_FULL in block) && !(O2B_KEY_WRITER in block)) return;
-    delete block[O2B_KEY_FULL];
-    delete block[O2B_KEY_WRITER];
-    const fileIsEmpty = Object.keys(block).length === 0 && Object.keys(root).length === 1;
-    if (fileIsEmpty) {
-      rmSync(path);
-      return;
-    }
-    atomicWriteFileSync(path, JSON.stringify(root, null, 2) + "\n", HOST_FILE_WRITE);
-  } catch {
-    // Unreadable or unparseable legacy file: not ours to interpret.
-  }
 }
 
 function pluginPath(env: InstallEnv): string {
@@ -754,15 +675,12 @@ function readPluginCopy(path: string): string | null {
   }
 }
 
+/** The parts opencode shares with the other JSON hosts: the plan of a plain file, and the static facts. */
 const base = createJsonMcpAdapter({
   target: "opencode",
   label: "opencode",
-  topLevelKey: "mcp",
   resolveConfigPath: configPath,
-  // The shared body serves only the plain-JSON V1 route (the editor
-  // route owns every JSONC or V2-shaped file), so the V1 entry shape is
-  // the right serialization here.
-  serializeEntry: serializeOpencodeEntry,
+  ...V1_FORM,
   runtimeIdentity: true,
   postNotes: ["Restart opencode to load the new MCP servers and the Open Second Brain plugin."],
 });
@@ -771,16 +689,24 @@ export const opencodeAdapter = {
   ...base,
 
   detect(env: InstallEnv): DetectResult {
-    const state = resolveConfigState(env);
-    return routesThroughEditor(state) ? detectViaEditor(env, state) : base.detect(env);
+    const found = detectConfig(resolveConfigState(env));
+    if (found.status !== "not-installed") return found;
+    const path = legacyConfigPath(env);
+    const recorded = readManifest(env.vault).installs["opencode"];
+    // A record of the file opencode reads: what is left in the old one was
+    // taken out there by the user, and is no install.
+    if (recorded !== undefined && recorded.config_path !== path) return found;
+    const note = oldFileNote(env);
+    return note === null ? found : { ...found, status: "drift", configPath: path, notes: [note] };
   },
 
   plan(payload: McpPayload, env: InstallEnv): InstallPlan {
     const basePlan = base.plan(payload, env);
     const state = resolveConfigState(env);
-    const steps = routesThroughEditor(state)
-      ? [editorPlanStep(state, payload, env), ...basePlan.steps.slice(1)]
-      : [...basePlan.steps];
+    const steps =
+      state.jsonc || state.v2
+        ? [editorPlanStep(state, payload, env), ...basePlan.steps.slice(1)]
+        : [...basePlan.steps];
     steps.push({
       kind: "file-copy",
       path: pluginPath(env),
@@ -797,58 +723,83 @@ export const opencodeAdapter = {
     return { ...basePlan, steps };
   },
 
-  apply(plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+  apply(_plan: InstallPlan, rawPayload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
+    // Everything is read and judged before the first write.
     const state = resolveConfigState(env);
-    const result = routesThroughEditor(state)
-      ? applyViaEditor(env, payload, opts, state)
-      : base.apply(plan, payload, env, opts);
-    migrateLegacyMcpJson(env, opts);
+    if (state.parsed === null) throw state.problem!;
+    const old = readOldFile(env);
+    const payload = payloadForOpencode(rawPayload, env);
+    const next = nextConfig(state, payload);
+    const edited = opts.force
+      ? { config: false, old: false }
+      : editedFiles(env, state, old, payload);
+    const ours = Object.keys(entriesRead(state)).length > 0;
+    const kept = [...(edited.config ? [state.path] : []), ...(edited.old ? [old!.path] : [])];
+    // Beside an edited old file only entries that are there already are written.
+    if (edited.config || (edited.old && !ours)) throw keptByUser(base.target, kept);
+
+    const copies: string[] = [];
+    let steps = 0;
+    const replace = (
+      path: string,
+      before: string,
+      text: string | null,
+      write = HOST_FILE_WRITE,
+    ) => {
+      if (opts.dryRun || text === before) return;
+      const copy = replaceHostFile(path, text, { ...write, expectBefore: before });
+      if (copy !== null) copies.push(copy);
+      steps += 1;
+    };
+    replace(state.path, state.raw, next);
+    if (old !== null && !edited.old) replace(old.path, old.raw, withoutOurs(old));
 
     const plugin = pluginPath(env);
-    let pluginWritten = 0;
-    if (!opts.dryRun) {
-      const expected = installedPluginContent();
-      const current = readPluginCopy(plugin);
-      if (current !== expected) {
-        // A stray directory or special file at the plugin path must not
-        // abort the install; clear it before the atomic write.
-        if (current === null && existsSync(plugin)) {
-          rmSync(plugin, { recursive: true, force: true });
-        }
-        const dir = dirname(plugin);
-        if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-        atomicWriteFileSync(plugin, expected);
-        pluginWritten = 1;
-      }
-      // The write path records ownership of the two JSON keys; extend
-      // the entry with the plugin file so verify and uninstall track it
-      // too.
-      const stored = readManifest(env.vault).installs[result.manifest.target] ?? result.manifest;
-      const manifest = { ...stored, owned_paths: [plugin] };
-      recordEntry(env, manifest);
-      return {
-        ...result,
-        manifest,
-        steps_executed: result.steps_executed + pluginWritten,
-      };
-    }
-    return result;
+    let present = readPluginCopy(plugin);
+    // A stray directory or special file at the plugin path must not abort
+    // the install; it gets another name beside it.
+    if (!opts.dryRun && present === null && existsSync(plugin)) copies.push(moveAside(plugin));
+    present ??= "";
+    // The product's own file, readable like any other plugin.
+    replace(plugin, present, installedPluginContent(), {});
+
+    const stored = readManifest(env.vault).installs["opencode"];
+    const shapePath = state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
+    const manifest: ManifestEntry = {
+      target: "opencode",
+      applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
+      operation: "json-merge",
+      config_path: state.path,
+      owned_keys: OUR_KEYS.map((key) => `${shapePath.join(".")}.${key}`),
+      owned_paths: [plugin],
+      written: { [ENTRIES]: writtenHash(entriesPart(ENTRIES, null, payload, ENTRY_FORM).next) },
+    };
+    if (!opts.dryRun) recordEntry(env, manifest);
+    if (kept.length > 0) throw keptByUser(base.target, kept, copies);
+    return {
+      target: "opencode",
+      manifest,
+      steps_executed: steps,
+      ...(copies.length > 0 && { copies }),
+    };
   },
 
   verify(env: InstallEnv): VerifyResult {
-    const state = resolveConfigState(env);
-    const baseResult = routesThroughEditor(state) ? verifyViaEditor(env) : base.verify(env);
+    const baseResult = verifyConfig(env, resolveConfigState(env));
     if (baseResult.status !== "ok") return baseResult;
+    const note = oldFileNote(env);
+    if (note !== null) {
+      return { target: base.target, status: "drift", details: [note], fix_hint: FIX_HINT };
+    }
     const plugin = pluginPath(env);
-    const fixHint = "o2b install --target opencode --apply";
     const current = readPluginCopy(plugin);
     if (current === null) {
       return {
         target: base.target,
         status: "drift",
         details: [`plugin file missing, unreadable, or not a regular file: ${plugin}`],
-        fix_hint: fixHint,
+        fix_hint: FIX_HINT,
       };
     }
     if (current !== installedPluginContent()) {
@@ -856,32 +807,71 @@ export const opencodeAdapter = {
         target: base.target,
         status: "drift",
         details: [`plugin file differs from the bundled version: ${plugin}`],
-        fix_hint: fixHint,
+        fix_hint: FIX_HINT,
       };
     }
     return baseResult;
   },
 
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    let old: OldFile | null = null;
+    try {
+      old = readOldFile(env);
+    } catch {
+      // `apply` names the file; no brain is known from it here.
+    }
+    return otherBrain(env.vault, base.target, namedVault(resolveConfigState(env), old));
+  },
+
+  registeredCommands(env: InstallEnv) {
+    return startedCommands(entriesRead(resolveConfigState(env)));
+  },
+
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
     assertManifestWritable(env.vault, opts);
-    const state = resolveConfigState(env);
-    const result = routesThroughEditor(state)
-      ? uninstallViaEditor(env, opts)
-      : base.uninstall(env, opts);
+    const result = uninstallConfig(env, resolveConfigState(env), opts);
     const plugin = pluginPath(env);
-    if (existsSync(plugin)) {
-      try {
-        if (!opts.dryRun) removeTreeSync(plugin);
-        return { ...result, removed_paths: [...result.removed_paths, plugin] };
-      } catch (e) {
-        return {
-          ...result,
-          skipped: [...result.skipped, [plugin, `could not remove: ${(e as Error).message}`]],
-        };
+    if (!existsSync(plugin)) return result;
+    try {
+      const copies = [...(result.copies ?? [])];
+      if (!opts.dryRun) {
+        const isFile = lstatSync(plugin).isFile();
+        const copy = isFile ? replaceHostFile(plugin, null, {}) : moveAside(plugin);
+        if (copy !== null) copies.push(copy);
       }
+      return {
+        ...result,
+        removed_paths: [...result.removed_paths, plugin],
+        ...(copies.length > 0 && { copies }),
+      };
+    } catch (e) {
+      return {
+        ...result,
+        skipped: [...result.skipped, [plugin, `could not remove: ${(e as Error).message}`]],
+      };
     }
-    return result;
   },
 };
+
+/** Which of the two files hold entries of ours that were changed by hand. */
+function editedFiles(
+  env: InstallEnv,
+  state: ConfigState,
+  old: OldFile | null,
+  payload: McpPayload,
+): { readonly config: boolean; readonly old: boolean } {
+  const named = namedVault(state, old);
+  const edited = (
+    name: string,
+    block: Readonly<Record<string, unknown>> | null,
+    form?: EntryForm,
+  ) => partEdited(env.vault, base.target, named, entriesPart(name, block, payload, form));
+  return {
+    config:
+      edited(ENTRIES, targetBlock(state), ENTRY_FORM) ||
+      edited(ENTRIES, shadowedBlock(state), ENTRY_FORM),
+    old: edited(OLD_FILE, old?.servers ?? null),
+  };
+}
 
 defaultRegistry.register(opencodeAdapter);

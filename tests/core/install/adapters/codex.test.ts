@@ -113,6 +113,14 @@ function install(installEnv: InstallEnv = env()): void {
   codexAdapter.apply(codexAdapter.plan(p, installEnv), p, installEnv, applyOpts());
 }
 
+/** `tables` with their arguments in the layout the Codex CLI gives them. */
+function inCodexLayout(tables: string): string {
+  return tables.replace(/^args = \[(.*)\]$/gm, (_, list: string) => {
+    const args = JSON.parse(`[${list}]`) as string[];
+    return `args = [\n${args.map((arg) => `    '${arg}',\n`).join("")}]`;
+  });
+}
+
 /** Unrelated tables a real `~/.codex/config.toml` carries. */
 const FOREIGN_TOML = [
   'model = "gpt-5-codex"',
@@ -407,11 +415,7 @@ describe("codex adapter — the CLI is absent", () => {
     test("it is told apart in the layout the Codex CLI gives the arguments", () => {
       install();
       installTheirs();
-      const ours = readFileSync(configPath(), "utf8");
-      const literal = ours.replace(/^args = \[(.*)\]$/gm, (_, list: string) => {
-        const args = JSON.parse(`[${list}]`) as string[];
-        return `args = [\n${args.map((arg) => `    '${arg}',\n`).join("")}]`;
-      });
+      const literal = inCodexLayout(readFileSync(configPath(), "utf8"));
       expect(literal).toContain(`'${second}'`);
       writeFileSync(configPath(), literal);
       expect(codexAdapter.otherBrain!(env())).toMatchObject({ vault: second });
@@ -434,10 +438,7 @@ describe("codex adapter — the CLI is absent", () => {
       const { installs } = readManifest(second);
       const { written: _, ...entry } = installs["codex"]!;
       recordEntry(at(), { ...entry, operation: "subprocess" });
-      writeFileSync(
-        configPath(),
-        readFileSync(configPath(), "utf8").replace(/^args = /gm, "enabled = true\nargs = "),
-      );
+      writeFileSync(configPath(), inCodexLayout(readFileSync(configPath(), "utf8")));
       install();
       expect(codexAdapter.otherBrain!(env())).toBeUndefined();
       expect(codexAdapter.verify(env()).status).toBe("ok");

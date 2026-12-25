@@ -74,6 +74,12 @@ export interface InstallEnv {
    * name without it (`./settings.ts`).
    */
   readonly loadInstallBlockSafe?: InstallBlockReader;
+  /**
+   * Work on the file the record of a host names, where the file depends on
+   * the folder a command runs in. An update sets it; an install chooses the
+   * file anew.
+   */
+  readonly recordedFiles?: boolean;
 }
 
 /** The read of the `install:` block, supplied by the caller of a run. */
@@ -145,6 +151,8 @@ export interface ApplyResult {
   readonly target: string;
   readonly manifest: ManifestEntry;
   readonly steps_executed: number;
+  /** The copies of the host's files as they were before, absolute; absent when no file changed. */
+  readonly copies?: ReadonlyArray<string>;
 }
 
 export interface UninstallResult {
@@ -152,6 +160,8 @@ export interface UninstallResult {
   readonly removed_keys: ReadonlyArray<string>;
   readonly removed_paths: ReadonlyArray<string>;
   readonly skipped: ReadonlyArray<readonly [string, string]>;
+  /** The copies of the host's files as they were before, absolute; absent when no file changed. */
+  readonly copies?: ReadonlyArray<string>;
 }
 
 export interface VerifyResult {
@@ -181,6 +191,9 @@ export interface SessionPathsResult {
   /** The declared roots, resolved against `env`, in declared order. */
   readonly roots: ReadonlyArray<ResolvedSessionRoot>;
 }
+
+/** A program the entry of a host starts. */
+export type RegisteredCommand = Pick<McpServerEntry, "command" | "args">;
 
 /** Another brain than the one asked about, and what its own record says of the host. */
 export interface OtherBrain {
@@ -214,6 +227,11 @@ export interface InstallAdapter {
    */
   otherBrain?(env: InstallEnv): OtherBrain | undefined;
   /**
+   * The programs our entries in the file of the host start, as they stand
+   * there now. A host without this member starts none from a file.
+   */
+  registeredCommands?(env: InstallEnv): ReadonlyArray<RegisteredCommand>;
+  /**
    * Where this runtime keeps its session logs, or `null` when it keeps
    * none.
    *
@@ -242,6 +260,8 @@ export class InstallError extends Error {
       | "platform-unsupported"
       | "other",
     public readonly hint?: string,
+    /** The copies of the files that were changed all the same, as in {@link ApplyResult}. */
+    public readonly copies?: ReadonlyArray<string>,
   ) {
     super(message);
     this.name = "InstallError";

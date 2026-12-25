@@ -25,13 +25,27 @@
  * the JSON-merge body. The interface stays the same.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
+import {
+  HOST_FILE_WRITE,
+  atomicWriteFileSync,
+  hostFileExists,
+  readHostFile,
+  replaceHostFile,
+} from "../../fs-atomic.ts";
 import { insertManagedBlock, removeManagedBlock } from "../managed-block.ts";
 import { hasManagedBlock, extractManagedBlock } from "../../paths/index.ts";
-import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import {
+  assertManifestWritable,
+  otherBrain,
+  recordEntry,
+  readManifest,
+  removeEntry,
+  writtenHash,
+  type WrittenPart,
+} from "../manifest.ts";
 import {
   InstallError,
   type ApplyOpts,
@@ -42,6 +56,7 @@ import {
   type InstallPlan,
   type ManifestEntry,
   type McpPayload,
+  type OtherBrain,
   type UninstallResult,
   type VerifyResult,
   type SessionPathsResult,
@@ -51,11 +66,18 @@ import { defaultRegistry } from "../registry.ts";
 // The sidecar snapshot logic is shared with the live session-bracketing
 // wrapper (E1) so the static and wrapped paths render byte-identical sidecars.
 import { renderAiderSidecar, resolveAiderSidecarPath } from "./aider-wrapper.ts";
+import { keptByUser, partEdited } from "./_json-mcp.ts";
 
 const TARGET = "aider";
 const LABEL = "Aider";
+const FIX_HINT = `o2b install --target ${TARGET} --apply`;
+/** The name the hash of our block is kept under. */
+const BLOCK = "block";
+const SIDECAR_FILE = "aider-context.md";
 
 function resolveConfPath(env: InstallEnv): string {
+  const recorded = env.recordedFiles && readManifest(env.vault).installs[TARGET]?.config_path;
+  if (recorded) return recorded;
   if (env.env["AIDER_CONFIG"]) return env.env["AIDER_CONFIG"];
   const local = join(env.cwd, ".aider.conf.yml");
   if (existsSync(local)) return local;
@@ -84,14 +106,6 @@ function readSafe(path: string): string {
   }
 }
 
-function fileMtimeMs(path: string): number | null {
-  try {
-    return statSync(path).mtimeMs;
-  } catch {
-    return null;
-  }
-}
-
 function renderManagedBody(sidecarPath: string): string {
   return [
     "# Open Second Brain — agent context.",
@@ -103,9 +117,38 @@ function renderManagedBody(sidecarPath: string): string {
   ].join("\n");
 }
 
-function ensureParent(path: string): void {
-  const parent = dirname(path);
-  if (!existsSync(parent)) mkdirSync(parent, { recursive: true });
+/** What stands between our markers, "" for no block; an empty block is a line end. */
+function blockText(raw: string): string {
+  const body = extractManagedBlock(raw);
+  return body === null ? "" : `${body}\n`;
+}
+
+/** The context file our block names. */
+function sidecarIn(block: string): string | undefined {
+  return /^ {2}- (.+)$/m.exec(block)?.[1];
+}
+
+/** The vault whose context file our block names. */
+function vaultOf(block: string, env: InstallEnv): string | undefined {
+  const sidecar = sidecarIn(block);
+  if (sidecar === undefined) return undefined;
+  const vault = dirname(dirname(sidecar));
+  return resolveAiderSidecarPath({ ...env, vault }, {}) === sidecar ? vault : undefined;
+}
+
+/** Our block for the rule of a hand edit; `sidecar` is the context file it is to name. */
+function blockPart(present: string, sidecar: string): WrittenPart {
+  const named = sidecarIn(present);
+  return {
+    name: BLOCK,
+    present,
+    next: renderManagedBody(sidecar),
+    // Every version wrote these lines; only the folder of the context file differs.
+    ours: () =>
+      named !== undefined &&
+      basename(named) === SIDECAR_FILE &&
+      present === renderManagedBody(named),
+  };
 }
 
 export const aiderAdapter: InstallAdapter = {
@@ -168,54 +211,44 @@ export const aiderAdapter: InstallAdapter = {
     assertManifestWritable(env.vault, opts);
     const conf = resolveConfPath(env);
     const sidecar = resolveSidecarPath(env, opts);
+    const raw = readHostFile(conf);
+    const part = blockPart(blockText(raw), sidecar);
+    if (!opts.force && partEdited(env.vault, TARGET, vaultOf(part.present, env), part)) {
+      throw keptByUser(TARGET, [conf]);
+    }
+
+    let steps = 0;
+    let copy: string | null = null;
+    const context = renderAiderSidecar(env, payload);
+    // The product's own file in the vault, rendered anew each time.
+    if (!opts.dryRun && readSafe(sidecar) !== context) {
+      atomicWriteFileSync(sidecar, context);
+      steps += 1;
+    }
+    if (!opts.dryRun && part.present !== part.next) {
+      const next = insertManagedBlock(raw, part.next);
+      copy = replaceHostFile(conf, next, { ...HOST_FILE_WRITE, expectBefore: raw });
+      steps += 1;
+    }
+
     const stored = readManifest(env.vault).installs[TARGET];
-
-    // user-modified-block safety net
-    if (stored && existsSync(conf) && !opts.force) {
-      const raw = readSafe(conf);
-      const current = extractManagedBlock(raw);
-      const expected = renderManagedBody(sidecar);
-      if (current !== null && current.trim() !== expected.trim()) {
-        const appliedAt = Date.parse(stored.applied_at);
-        const mtime = fileMtimeMs(conf) ?? 0;
-        if (Number.isFinite(appliedAt) && mtime > appliedAt + 1000) {
-          throw new InstallError(
-            `aider: ${conf} appears hand-edited after the last install ` +
-              `(managed block diverges from canonical content).`,
-            TARGET,
-            "user-modified-block",
-            "re-run with --force to overwrite, or run `o2b uninstall --target aider --apply` first",
-          );
-        }
-      }
-    }
-
-    // Render sidecar
-    const sidecarContent = renderAiderSidecar(env, payload);
-    if (!opts.dryRun) {
-      ensureParent(sidecar);
-      atomicWriteFileSync(sidecar, sidecarContent);
-    }
-
-    // Insert managed block
-    const confRaw = existsSync(conf) ? readFileSync(conf, "utf8") : "";
-    const nextConf = insertManagedBlock(confRaw, renderManagedBody(sidecar));
-    if (!opts.dryRun) {
-      ensureParent(conf);
-      atomicWriteFileSync(conf, nextConf, HOST_FILE_WRITE);
-    }
-
     const manifest: ManifestEntry = {
       target: TARGET,
-      applied_at: env.now.toISOString(),
+      applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
       operation: "managed-block",
       config_path: conf,
       owned_paths: [sidecar],
       owned_block_marker: "# >>> open-second-brain managed >>>",
+      written: { [BLOCK]: writtenHash(part.next) },
     };
     if (!opts.dryRun) recordEntry(env, manifest);
 
-    return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 2 };
+    return {
+      target: TARGET,
+      manifest,
+      steps_executed: steps,
+      ...(copy !== null && { copies: [copy] }),
+    };
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
@@ -227,6 +260,7 @@ export const aiderAdapter: InstallAdapter = {
     const conf = stored?.config_path ?? resolveConfPath(env);
     const skipped: Array<readonly [string, string]> = [];
     const removed_paths: string[] = [];
+    let copy: string | null = null;
 
     if (!stored && !opts.fromSnippet) {
       throw new InstallError(
@@ -239,10 +273,12 @@ export const aiderAdapter: InstallAdapter = {
 
     // Remove managed block from conf file
     if (hostFileExists(conf)) {
-      const raw = readFileSync(conf, "utf8");
+      const raw = readHostFile(conf);
       if (hasManagedBlock(raw)) {
         const next = removeManagedBlock(raw);
-        if (!opts.dryRun) atomicWriteFileSync(conf, next, HOST_FILE_WRITE);
+        if (!opts.dryRun) {
+          copy = replaceHostFile(conf, next, { ...HOST_FILE_WRITE, expectBefore: raw });
+        }
       } else {
         skipped.push([conf, "no managed block present"]);
       }
@@ -262,7 +298,18 @@ export const aiderAdapter: InstallAdapter = {
     }
 
     if (!opts.dryRun) removeEntry(env.vault, TARGET);
-    return { target: TARGET, removed_keys: [], removed_paths, skipped };
+    return {
+      target: TARGET,
+      removed_keys: [],
+      removed_paths,
+      skipped,
+      ...(copy !== null && { copies: [copy] }),
+    };
+  },
+
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    const block = blockText(readSafe(resolveConfPath(env)));
+    return otherBrain(env.vault, TARGET, vaultOf(block, env));
   },
 
   verify(env: InstallEnv): VerifyResult {
@@ -281,7 +328,7 @@ export const aiderAdapter: InstallAdapter = {
         target: TARGET,
         status: "drift",
         details: [`config file missing: ${conf}`],
-        fix_hint: "o2b install --target aider --apply",
+        fix_hint: FIX_HINT,
       };
     }
     const raw = readSafe(conf);
@@ -290,17 +337,26 @@ export const aiderAdapter: InstallAdapter = {
         target: TARGET,
         status: "drift",
         details: [`managed block absent from ${conf}`],
-        fix_hint: "o2b install --target aider --apply",
+        fix_hint: FIX_HINT,
       };
     }
     const sidecarPaths = stored.owned_paths ?? [];
+    const written = renderManagedBody(sidecarPaths[0] ?? resolveSidecarPath(env, {}));
+    if (blockText(raw) !== written) {
+      return {
+        target: TARGET,
+        status: "drift",
+        details: [`${conf}: the managed block differs from what the install wrote`],
+        fix_hint: FIX_HINT,
+      };
+    }
     for (const p of sidecarPaths) {
       if (!existsSync(p)) {
         return {
           target: TARGET,
           status: "drift",
           details: [`sidecar context file missing: ${p}`],
-          fix_hint: "o2b install --target aider --apply",
+          fix_hint: FIX_HINT,
         };
       }
       // Refuse to report ok if the sidecar is suspiciously empty.
@@ -309,7 +365,7 @@ export const aiderAdapter: InstallAdapter = {
           target: TARGET,
           status: "drift",
           details: [`sidecar context file is empty: ${p}`],
-          fix_hint: "o2b install --target aider --apply",
+          fix_hint: FIX_HINT,
         };
       }
     }

@@ -26,10 +26,10 @@
  * oldest supported Bun), so its refusal is no proof that the file is broken.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, readHostFile, replaceHostFile } from "../../fs-atomic.ts";
 import { UnsupportedPlatformError } from "../../paths/index.ts";
 import type { InstallTargetId } from "../../paths/index.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers, ownHooks } from "../grok-asset.ts";
@@ -37,6 +37,7 @@ import {
   hasMcpServers,
   mcpServerTables,
   ownServerTables,
+  parsedServerTables,
   removeMcpServers,
   serverTablesVault,
   upsertMcpServers,
@@ -52,7 +53,12 @@ import {
   writingEntries,
   writtenHash,
 } from "../manifest.ts";
-import { expectedPayloadFromEnv, payloadForHost } from "../payload-host.ts";
+import {
+  expectedPayloadFromEnv,
+  payloadForHost,
+  plainEntry,
+  startedCommands,
+} from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import { installSettingsSource, resolveInstallHookTimeoutSeconds } from "../settings.ts";
 import { InstallError } from "../types.ts";
@@ -126,7 +132,7 @@ function hookTimeoutSeconds(env: InstallEnv): number {
 /** Compute the target config.toml + hooks content for the current env/payload. */
 function desired(rawPayload: McpPayload, env: InstallEnv): DesiredState {
   const currentToml = readHostFile(configPath(env));
-  const currentHooks = readFileOrEmpty(hooksPath(env));
+  const currentHooks = readHostFile(hooksPath(env));
   // The same host transform `syncState` re-computes from the env alone,
   // so an applied install is in sync with what verification expects.
   const payload = payloadForHost(TARGET, rawPayload, env);
@@ -152,11 +158,13 @@ function editedParts(
   entries: ReadonlyArray<ManifestEntry>,
 ): ReadonlySet<string> {
   const tables = mcpServerTables(state.currentToml, SERVER_NAMES);
-  // Nothing of ours is recorded or left: the install begins anew.
-  if (entries.length === 0 || (tables === "" && state.currentHooks === "")) return new Set();
+  // Nothing of ours is left: the install begins anew.
+  if (tables === "" && state.currentHooks === "") return new Set();
+  const begins = entries.length === 0;
   const changedLater = () =>
+    !begins &&
     statSync(hooksPath(env)).mtimeMs >
-    Math.max(...entries.map((entry) => Date.parse(entry.applied_at))) + WRITE_ALLOWANCE_MS;
+      Math.max(...entries.map((entry) => Date.parse(entry.applied_at))) + WRITE_ALLOWANCE_MS;
   const parts = [
     {
       name: TABLES,
@@ -171,11 +179,17 @@ function editedParts(
       ours: () => ownHooks(state.currentHooks, state.hooksContent, changedLater),
     },
   ];
-  return new Set(parts.filter((part) => editedByHand(part, entries)).map((part) => part.name));
+  // Without a record a text that is not there was not written yet, not taken out.
+  const there = parts.filter((part) => !begins || part.present !== "");
+  return new Set(there.filter((part) => editedByHand(part, entries)).map((part) => part.name));
 }
 
 /** The refusal that names each kept file; the other one is up to date by then. */
-function keptError(edited: ReadonlySet<string>, env: InstallEnv): InstallError {
+function keptError(
+  edited: ReadonlySet<string>,
+  env: InstallEnv,
+  copies: ReadonlyArray<string>,
+): InstallError {
   const files = [
     ...(edited.has(TABLES) ? [configPath(env)] : []),
     ...(edited.has(HOOKS) ? [hooksPath(env)] : []),
@@ -187,6 +201,7 @@ function keptError(edited: ReadonlySet<string>, env: InstallEnv): InstallError {
     "user-modified-block",
     `keep hooks of your own in another file of ${dirname(hooksPath(env))}, and re-run with ` +
       "--force to write ours again",
+    copies,
   );
 }
 
@@ -268,20 +283,17 @@ export const grokAdapter = {
       [HOOKS]: writtenHash(state.hooksContent),
     };
 
+    const copies: string[] = [];
     let steps = 0;
-    if (!opts.dryRun && !edited.has(TABLES) && state.nextToml !== state.currentToml) {
-      const cfg = configPath(env);
-      if (!existsSync(dirname(cfg))) mkdirSync(dirname(cfg), { recursive: true });
-      atomicWriteFileSync(cfg, state.nextToml, HOST_FILE_WRITE);
+    const replace = (path: string, before: string, next: string, write = HOST_FILE_WRITE) => {
+      if (opts.dryRun || next === before) return;
+      const copy = replaceHostFile(path, next, { ...write, expectBefore: before });
+      if (copy !== null) copies.push(copy);
       steps += 1;
-    }
-    if (!opts.dryRun && !edited.has(HOOKS) && state.hooksContent !== state.currentHooks) {
-      const hp = hooksPath(env);
-      if (!existsSync(dirname(hp))) mkdirSync(dirname(hp), { recursive: true });
-      // The product's own file, not the host's: uninstall deletes it whole.
-      atomicWriteFileSync(hp, state.hooksContent);
-      steps += 1;
-    }
+    };
+    if (!edited.has(TABLES)) replace(configPath(env), state.currentToml, state.nextToml);
+    // The product's own file, not the host's: uninstall deletes it whole.
+    if (!edited.has(HOOKS)) replace(hooksPath(env), state.currentHooks, state.hooksContent, {});
     if (edited.size > 0) {
       // Without a record of its own the brain goes on from the one that wrote the text.
       const [before] = entries;
@@ -291,12 +303,13 @@ export const grokAdapter = {
         const hashes = { ...before.written, ...Object.fromEntries(fresh) };
         recordEntry(env, { ...before, written: hashes });
       }
-      throw keptError(edited, env);
+      throw keptError(edited, env, copies);
     }
 
+    const stored = readManifest(env.vault).installs[TARGET];
     const entry: ManifestEntry = {
       target: TARGET,
-      applied_at: env.now.toISOString(),
+      applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
       operation: "managed-block",
       config_path: configPath(env),
       owned_keys: [...SERVER_NAMES],
@@ -304,7 +317,12 @@ export const grokAdapter = {
       written,
     };
     if (!opts.dryRun) recordEntry(env, entry);
-    return { target: TARGET, manifest: entry, steps_executed: steps };
+    return {
+      target: TARGET,
+      manifest: entry,
+      steps_executed: steps,
+      ...(copies.length > 0 && { copies }),
+    };
   },
 
   verify(env: InstallEnv): VerifyResult {
@@ -326,24 +344,39 @@ export const grokAdapter = {
     return otherBrain(env.vault, TARGET, namedVault(readFileOrEmpty(configPath(env))));
   },
 
+  registeredCommands(env: InstallEnv) {
+    const tables = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+    const servers = Object.entries(parsedServerTables(tables, SERVER_NAMES));
+    return startedCommands(
+      Object.fromEntries(servers.map(([name, server]) => [name, plainEntry(server)])),
+    );
+  },
+
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
     assertManifestWritable(env.vault, opts);
     const removedKeys: string[] = [];
     const removedPaths: string[] = [];
     const skipped: Array<readonly [string, string]> = [];
+    const copies: string[] = [];
+    const keep = (copy: string | null): void => {
+      if (copy !== null) copies.push(copy);
+    };
 
     const cfg = configPath(env);
     const currentToml = readHostFile(cfg);
     if (SERVER_NAMES.some((n) => currentToml.includes(`[mcp_servers.${n}]`))) {
       const next = removeMcpServers(currentToml, [...SERVER_NAMES]).replace(/\s*$/, "") + "\n";
-      if (!opts.dryRun) atomicWriteFileSync(cfg, next === "\n" ? "" : next, HOST_FILE_WRITE);
+      if (!opts.dryRun) {
+        const write = { ...HOST_FILE_WRITE, expectBefore: currentToml };
+        keep(replaceHostFile(cfg, next === "\n" ? "" : next, write));
+      }
       removedKeys.push(...SERVER_NAMES);
     }
 
     const hp = hooksPath(env);
     if (existsSync(hp)) {
       try {
-        if (!opts.dryRun) rmSync(hp, { force: true });
+        if (!opts.dryRun) keep(replaceHostFile(hp, null));
         removedPaths.push(hp);
       } catch (e) {
         skipped.push([hp, `could not remove: ${(e as Error).message}`]);
@@ -351,7 +384,13 @@ export const grokAdapter = {
     }
 
     if (!opts.dryRun && skipped.length === 0) removeEntry(env.vault, TARGET);
-    return { target: TARGET, removed_keys: removedKeys, removed_paths: removedPaths, skipped };
+    return {
+      target: TARGET,
+      removed_keys: removedKeys,
+      removed_paths: removedPaths,
+      skipped,
+      ...(copies.length > 0 && { copies }),
+    };
   },
 
   /**

@@ -12,6 +12,11 @@
  *     The exact fallback path is the one Copilot CLI consults at startup
  *     when its CLI is not used to register the server.
  *
+ * Servers that are registered already stay on the path they were found on.
+ * The file is judged and copied like the file of every JSON host. What the
+ * CLI registered it cannot read back, so that is registered anew each time
+ * and no copy exists.
+ *
  * The subprocess seam is injectable via `setCopilotRunner` so tests
  * can drive both branches deterministically.
  *
@@ -27,10 +32,9 @@
 
 import { callerSpawnEnv } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, hostFileExists, readHostFile, replaceHostFile } from "../../fs-atomic.ts";
 import {
   handshakeNote,
   hostProbeEnvironment,
@@ -39,9 +43,31 @@ import {
   probeRefutedVerdict,
   probeRefutes,
 } from "../host-probe.ts";
-import { mergeMcpServers, removeMcpServers, O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { expectedPayloadFromEnv, payloadForHost, payloadKeyEquals } from "../payload-host.ts";
-import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import {
+  entriesPart,
+  mergeMcpServers,
+  plainEntries,
+  removeMcpServers,
+  serversIn,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
+  type EntryForm,
+} from "../json-merge.ts";
+import {
+  expectedPayloadFromEnv,
+  payloadForHost,
+  startedCommands,
+  vaultNamedBy,
+} from "../payload-host.ts";
+import {
+  assertManifestWritable,
+  otherBrain,
+  recordEntry,
+  readManifest,
+  removeEntry,
+  writtenHash,
+} from "../manifest.ts";
+import { ENTRIES, keptByUser, naming, partEdited, serversOnDisk } from "./_json-mcp.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
@@ -51,9 +77,9 @@ import {
   type InstallAdapter,
   type InstallEnv,
   type InstallPlan,
-  type ManifestEntry,
   type McpPayload,
   type McpServerEntry,
+  type OtherBrain,
   type UninstallResult,
   type VerifyResult,
   type SessionPathsResult,
@@ -62,6 +88,25 @@ import { sessionPathsFor } from "../session-paths.ts";
 
 const TARGET = INSTALL_TARGET_ID.copilotCli;
 const LABEL = "GitHub Copilot CLI";
+const FIX_HINT = `o2b install --target ${TARGET} --apply`;
+const SERVER_NAMES: ReadonlyArray<string> = [O2B_KEY_FULL, O2B_KEY_WRITER];
+
+/**
+ * An entry of the file. The keys are those of "Local server configuration
+ * fields" that are not ours:
+ * https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
+ */
+const ENTRY_FORM: EntryForm = {
+  hostKeys: [
+    "type",
+    "tools",
+    "cwd",
+    "timeout",
+    "deferTools",
+    "disableToolCache",
+    "slowConnectionThresholdMs",
+  ],
+};
 
 // ---------- Injectable subprocess runner ----------
 
@@ -171,9 +216,28 @@ function fallbackPath(env: InstallEnv): string {
   return join(base, "github-copilot", "mcp.json");
 }
 
-function ensureParent(path: string): void {
-  const dir = dirname(path);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+/** The file this host is read from: the recorded one where the caller works on what is recorded. */
+function filePath(env: InstallEnv): string {
+  const stored = env.recordedFiles ? readManifest(env.vault).installs[TARGET] : undefined;
+  return stored?.fallback_file ?? fallbackPath(env);
+}
+
+/** Our entries in the file; none when it cannot be read. */
+function entriesInFile(env: InstallEnv) {
+  const found = serversOnDisk(ENTRY_FORM, filePath(env));
+  return "problem" in found ? {} : plainEntries(found.servers, ENTRY_FORM);
+}
+
+/**
+ * Whether the servers are, or are to be, registered through the CLI. A file
+ * that holds them, or that cannot be read, keeps the file path.
+ */
+function usesCli(env: InstallEnv): boolean {
+  if (!activeRunner.available()) return false;
+  const recorded = readManifest(env.vault).installs[TARGET]?.operation === "subprocess";
+  if (recorded && activeRunner.list(env).names.length > 0) return true;
+  const found = serversOnDisk(ENTRY_FORM, filePath(env));
+  return "servers" in found && Object.keys(plainEntries(found.servers, ENTRY_FORM)).length === 0;
 }
 
 function addArgs(name: string, entry: McpServerEntry): string[] {
@@ -185,16 +249,11 @@ function addArgs(name: string, entry: McpServerEntry): string[] {
   return args;
 }
 
-interface ApplyOutcome {
-  readonly viaCli: boolean;
-  readonly fallbackFile: string | null;
-}
-
 function applyViaCli(
   env: InstallEnv,
   payload: McpPayload,
   stderr: NodeJS.WriteStream | NodeJS.WritableStream,
-): { ok: boolean; reason?: string } {
+): boolean {
   // best-effort remove
   for (const name of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
     activeRunner.run(["mcp", "remove", name], env);
@@ -206,27 +265,51 @@ function applyViaCli(
     const r = activeRunner.run(addArgs(name, entry), env);
     if (r.exitCode !== 0) {
       stderr.write(`copilot mcp add failed for ${name} (exit ${r.exitCode}): ${r.stderr.trim()}\n`);
-      return { ok: false, reason: r.stderr.trim() || `exit ${r.exitCode}` };
+      return false;
     }
   }
-  return { ok: true };
+  stderr.write(
+    "copilot-cli: registered through `copilot mcp add`; what was registered before cannot be " +
+      "read, so no copy of it was made\n",
+  );
+  return true;
 }
 
-function applyViaFile(
-  env: InstallEnv,
-  payload: McpPayload,
-  stderr: NodeJS.WriteStream | NodeJS.WritableStream,
-  dryRun: boolean,
-): string {
-  const path = fallbackPath(env);
-  const current = existsSync(path) ? readFileSync(path, "utf8") : "";
-  const merged = mergeMcpServers(current, payload);
-  if (!dryRun) {
-    ensureParent(path);
-    atomicWriteFileSync(path, merged, HOST_FILE_WRITE);
+/**
+ * Merge the servers into the file. Refuses entries that were changed by
+ * hand unless forced, and writes nothing over ones that are current.
+ */
+function applyViaFile(env: InstallEnv, payload: McpPayload, opts: ApplyOpts): ApplyResult {
+  const path = filePath(env);
+  const raw = readHostFile(path);
+  const servers = naming(path, () => serversIn(raw));
+  const part = entriesPart(ENTRIES, servers, payload, ENTRY_FORM);
+  const named = vaultNamedBy(Object.values(plainEntries(servers, ENTRY_FORM)));
+  if (!opts.force && partEdited(env.vault, TARGET, named, part)) {
+    throw keptByUser(TARGET, [path]);
   }
-  stderr.write(`copilot-cli: wrote MCP config to ${path} (file-fallback mode)\n`);
-  return path;
+  const merged = mergeMcpServers(raw, payload, ENTRY_FORM);
+  const changed = merged !== raw;
+  let copy: string | null = null;
+  if (changed && !opts.dryRun) {
+    copy = replaceHostFile(path, merged, { ...HOST_FILE_WRITE, expectBefore: raw });
+    opts.stderr.write(`copilot-cli: wrote MCP config to ${path} (file-fallback mode)\n`);
+  }
+  const stored = readManifest(env.vault).installs[TARGET];
+  return {
+    target: TARGET,
+    manifest: {
+      target: TARGET,
+      applied_at: !changed && stored ? stored.applied_at : env.now.toISOString(),
+      operation: "json-merge",
+      config_path: path,
+      fallback_file: path,
+      owned_keys: SERVER_NAMES.map((name) => `mcpServers.${name}`),
+      written: { [ENTRIES]: writtenHash(part.next) },
+    },
+    steps_executed: opts.dryRun || !changed ? 0 : 1,
+    ...(copy !== null && { copies: [copy] }),
+  };
 }
 
 /**
@@ -254,16 +337,18 @@ function uninstallViaFile(
   env: InstallEnv,
   dryRun: boolean,
   storedPath?: string | null,
-): { path: string; touched: boolean } {
+): { path: string; touched: boolean; copy: string | null } {
   // Prefer the path recorded at install time; only fall back to env-derived
   // resolution when the manifest entry didn't carry one. This keeps
   // uninstall deterministic across XDG_CONFIG_HOME / HOME changes.
   const path = storedPath ?? fallbackPath(env);
-  if (!hostFileExists(path)) return { path, touched: false };
-  const current = readFileSync(path, "utf8");
-  const next = removeMcpServers(current);
-  if (!dryRun && next !== current) atomicWriteFileSync(path, next, HOST_FILE_WRITE);
-  return { path, touched: next !== current };
+  if (!hostFileExists(path)) return { path, touched: false, copy: null };
+  const current = readHostFile(path);
+  const next = naming(path, () => removeMcpServers(current));
+  const copy = dryRun
+    ? null
+    : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: current });
+  return { path, touched: next !== current, copy };
 }
 
 // ---------- adapter ----------
@@ -294,40 +379,22 @@ export const copilotCliAdapter: InstallAdapter = {
             notes: ["copilot CLI present; only one of the two O2B MCP servers registered"],
           };
         }
-        return { target: TARGET, status: "not-installed", configPath: null, notes: [] };
       }
     }
-    const fb = fallbackPath(env);
-    if (existsSync(fb)) {
-      try {
-        const parsed = JSON.parse(readFileSync(fb, "utf8")) as Record<string, unknown>;
-        const block = (parsed["mcpServers"] ?? {}) as Record<string, unknown>;
-        const has = (n: string) => n in block;
-        if (has(O2B_KEY_FULL) && has(O2B_KEY_WRITER)) {
-          return {
-            target: TARGET,
-            status: "installed",
-            configPath: fb,
-            notes: ["file-fallback: both O2B keys present"],
-          };
-        }
-        if (has(O2B_KEY_FULL) || has(O2B_KEY_WRITER)) {
-          return {
-            target: TARGET,
-            status: "drift",
-            configPath: fb,
-            notes: ["file-fallback: partial O2B keys"],
-          };
-        }
-      } catch {
-        // parse error → drift
-        return {
-          target: TARGET,
-          status: "drift",
-          configPath: fb,
-          notes: ["fallback file not valid JSON"],
-        };
-      }
+    const fb = filePath(env);
+    const found = serversOnDisk(ENTRY_FORM, fb);
+    if ("problem" in found) {
+      return { target: TARGET, status: "drift", configPath: fb, notes: [found.problem] };
+    }
+    const present = SERVER_NAMES.filter((name) => Object.hasOwn(found.servers, name));
+    if (present.length > 0) {
+      const both = present.length === SERVER_NAMES.length;
+      return {
+        target: TARGET,
+        status: both ? "installed" : "drift",
+        configPath: fb,
+        notes: [`file-fallback: ${both ? "both O2B keys present" : "partial O2B keys"}`],
+      };
     }
     return {
       target: TARGET,
@@ -339,8 +406,7 @@ export const copilotCliAdapter: InstallAdapter = {
 
   plan(payload: McpPayload, env: InstallEnv): InstallPlan {
     void payload;
-    const cliAvailable = activeRunner.available();
-    if (cliAvailable) {
+    if (usesCli(env)) {
       return {
         target: TARGET,
         steps: [
@@ -348,6 +414,20 @@ export const copilotCliAdapter: InstallAdapter = {
             kind: "subprocess",
             path: null,
             preview: `copilot mcp remove ${O2B_KEY_FULL}; copilot mcp remove ${O2B_KEY_WRITER}; copilot mcp add ${O2B_KEY_FULL} ...; copilot mcp add ${O2B_KEY_WRITER} ...`,
+          },
+        ],
+        postNotes: ["copilot CLI present"],
+      };
+    }
+    if (activeRunner.available()) {
+      const path = filePath(env);
+      return {
+        target: TARGET,
+        steps: [
+          {
+            kind: "json-merge",
+            path,
+            preview: `write to ${path}, where the servers are registered`,
           },
         ],
         postNotes: ["copilot CLI present"],
@@ -374,34 +454,31 @@ export const copilotCliAdapter: InstallAdapter = {
     // Same transform `verify` re-computes below, so a fresh install
     // compares against the bytes it just registered.
     const payload = payloadForHost(TARGET, rawPayload, env);
-    let outcome: ApplyOutcome;
-    if (activeRunner.available()) {
-      const r = opts.dryRun ? { ok: true } : applyViaCli(env, payload, opts.stderr);
-      if (r.ok) {
-        outcome = { viaCli: true, fallbackFile: null };
-      } else {
-        const file = opts.dryRun
-          ? fallbackPath(env)
-          : applyViaFile(env, payload, opts.stderr, false);
-        outcome = { viaCli: false, fallbackFile: file };
+    let result: ApplyResult | null = null;
+    if (usesCli(env)) {
+      const recorded = readManifest(env.vault).installs[TARGET]?.operation === "subprocess";
+      // The CLI names what it has and not what it says: one of the two gone
+      // is the only change by hand that can be seen.
+      if (recorded && !opts.force && activeRunner.list(env).names.length === 1) {
+        throw keptByUser(TARGET, ["the registry of the copilot CLI"]);
       }
-    } else {
-      const file = applyViaFile(env, payload, opts.stderr, opts.dryRun);
-      outcome = { viaCli: false, fallbackFile: file };
+      if (opts.dryRun || applyViaCli(env, payload, opts.stderr)) {
+        result = {
+          target: TARGET,
+          manifest: {
+            target: TARGET,
+            applied_at: env.now.toISOString(),
+            operation: "subprocess",
+            config_path: null,
+            fallback_file: null,
+          },
+          steps_executed: opts.dryRun ? 0 : 1,
+        };
+      }
     }
-
-    const manifest: ManifestEntry = {
-      target: TARGET,
-      applied_at: env.now.toISOString(),
-      operation: outcome.viaCli ? "subprocess" : "json-merge",
-      config_path: outcome.fallbackFile,
-      fallback_file: outcome.fallbackFile,
-      ...(outcome.viaCli
-        ? {}
-        : { owned_keys: [`mcpServers.${O2B_KEY_FULL}`, `mcpServers.${O2B_KEY_WRITER}`] }),
-    };
-    if (!opts.dryRun) recordEntry(env, manifest);
-    return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };
+    result ??= applyViaFile(env, payload, opts);
+    if (!opts.dryRun) recordEntry(env, result.manifest);
+    return result;
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
@@ -410,6 +487,7 @@ export const copilotCliAdapter: InstallAdapter = {
     const removed_keys: string[] = [];
     const removed_paths: string[] = [];
     const skipped: Array<readonly [string, string]> = [];
+    const copies: string[] = [];
 
     if (!stored && !opts.fromSnippet) {
       throw new InstallError(
@@ -437,11 +515,12 @@ export const copilotCliAdapter: InstallAdapter = {
         failed = failures.length > 0;
       }
     } else {
-      const { path, touched } = uninstallViaFile(
+      const { path, touched, copy } = uninstallViaFile(
         env,
         opts.dryRun,
         stored?.fallback_file ?? stored?.config_path ?? null,
       );
+      if (copy !== null) copies.push(copy);
       if (touched) {
         removed_keys.push(`mcpServers.${O2B_KEY_FULL}`, `mcpServers.${O2B_KEY_WRITER}`);
       } else {
@@ -453,7 +532,22 @@ export const copilotCliAdapter: InstallAdapter = {
     // `manifest-missing` and demands `--force-from-snippet` for a server
     // the host still has. grok already guards this; this adapter did not.
     if (!opts.dryRun && !failed) removeEntry(env.vault, TARGET);
-    return { target: TARGET, removed_keys, removed_paths, skipped };
+    return {
+      target: TARGET,
+      removed_keys,
+      removed_paths,
+      skipped,
+      ...(copies.length > 0 && { copies }),
+    };
+  },
+
+  /** Only of the file: the CLI lists names, not what it starts. */
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    return otherBrain(env.vault, TARGET, vaultNamedBy(Object.values(entriesInFile(env))));
+  },
+
+  registeredCommands(env: InstallEnv) {
+    return startedCommands(entriesInFile(env));
   },
 
   verify(env: InstallEnv): VerifyResult {
@@ -511,74 +605,41 @@ export const copilotCliAdapter: InstallAdapter = {
     }
     // file-fallback path
     const path = stored.fallback_file ?? fallbackPath(env);
-    if (!existsSync(path)) {
-      return {
-        target: TARGET,
-        status: "drift",
-        details: [`fallback file missing: ${path}`],
-        fix_hint: "o2b install --target copilot-cli --apply",
-      };
+    const drift = (detail: string): VerifyResult => ({
+      target: TARGET,
+      status: "drift",
+      details: [detail],
+      fix_hint: FIX_HINT,
+    });
+    if (!hostFileExists(path)) return drift(`fallback file missing: ${path}`);
+    const found = serversOnDisk(ENTRY_FORM, path);
+    if ("problem" in found) return drift(found.problem);
+    if (!SERVER_NAMES.every((name) => Object.hasOwn(found.servers, name))) {
+      return drift(`${path}: missing O2B keys`);
     }
-    // Outside the try: a setting that cannot be read is no fault of the file.
     const expected = expectedPayloadFromEnv(env, TARGET);
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-      const block = (parsed["mcpServers"] ?? {}) as Record<string, unknown>;
-      if (
-        payloadKeyEquals(
-          block[O2B_KEY_FULL] as Record<string, unknown> | undefined,
-          expected.full,
-        ) &&
-        payloadKeyEquals(
-          block[O2B_KEY_WRITER] as Record<string, unknown> | undefined,
-          expected.writer,
-        )
-      ) {
-        // The file is right. Whether the host READ it is the probe's
-        // question, and a host that answers and does not list the servers
-        // has not loaded the file the operator just verified.
-        if (probeRefutes(probe)) {
-          const verdict = probeRefutedVerdict({
-            target: TARGET,
-            label: LABEL,
-            artifactMatches: true,
-          });
-          return {
-            target: TARGET,
-            status: verdict.status,
-            details: [`${path}: matches the canonical payload, but ${handshakeNote(probe)}`],
-            fix_hint: verdict.fixHint,
-          };
-        }
-        return {
-          target: TARGET,
-          status: "ok",
-          details: [`${path}: both keys present (${handshakeNote(probe)})`],
-          fix_hint: null,
-        };
-      }
-      if (block[O2B_KEY_FULL] && block[O2B_KEY_WRITER]) {
-        return {
-          target: TARGET,
-          status: "drift",
-          details: [`${path}: O2B keys differ from canonical payload`],
-          fix_hint: "o2b install --target copilot-cli --apply",
-        };
-      }
+    const part = entriesPart(ENTRIES, found.servers, expected, ENTRY_FORM);
+    if (part.present !== part.next) {
+      return drift(`${path}: O2B keys differ from canonical payload`);
+    }
+    // The file is right. Whether the host READ it is the probe's
+    // question, and a host that answers and does not list the servers
+    // has not loaded the file the operator just verified.
+    if (probeRefutes(probe)) {
+      const verdict = probeRefutedVerdict({ target: TARGET, label: LABEL, artifactMatches: true });
       return {
         target: TARGET,
-        status: "drift",
-        details: [`${path}: missing O2B keys`],
-        fix_hint: "o2b install --target copilot-cli --apply",
-      };
-    } catch {
-      return {
-        target: TARGET,
-        status: "drift",
-        details: [`${path}: not valid JSON`],
-        fix_hint: "o2b install --target copilot-cli --apply",
+        status: verdict.status,
+        details: [`${path}: matches the canonical payload, but ${handshakeNote(probe)}`],
+        fix_hint: verdict.fixHint,
       };
     }
+    return {
+      target: TARGET,
+      status: "ok",
+      details: [`${path}: both keys present (${handshakeNote(probe)})`],
+      fix_hint: null,
+    };
   },
 
   /**

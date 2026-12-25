@@ -22,12 +22,8 @@
  * string-array `args`, and an optional inline-table `env`.
  */
 
-import { basename } from "node:path";
-
-import { HOST_TARGET_FLAG, TOOL_PROFILE_FLAG } from "./payload-host.ts";
-
-/** Names the brain a registered server works with. */
-const VAULT_FLAG = "--vault";
+import { OWN_VARIABLES, ownCommand, vaultNamedBy } from "./payload-host.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 
 export interface GrokMcpEntry {
   readonly command: string;
@@ -117,18 +113,20 @@ export function mcpServerTables(toml: string, names: ReadonlyArray<string>): str
 }
 
 /**
- * Ensure the config text declares exactly the given servers: drop any existing
- * copies of our tables, then append fresh ones. Idempotent - re-running with
- * the same entries returns byte-identical text.
+ * Ensure the config text declares exactly the given servers: a text whose
+ * tables are these already is returned as it is, wherever they stand in it;
+ * otherwise existing copies are dropped and fresh ones appended.
  */
 export function upsertMcpServers(
   toml: string,
   entries: Readonly<Record<string, GrokMcpEntry>>,
 ): string {
-  const base = removeMcpServers(toml, Object.keys(entries)).replace(/\s*$/, "");
   const tables = Object.entries(entries)
     .map(([name, entry]) => serializeMcpServerTable(name, entry).trimEnd())
     .join("\n\n");
+  const names = Object.keys(entries);
+  if (mcpServerTables(toml, names) === tables) return toml;
+  const base = removeMcpServers(toml, names).replace(/\s*$/, "");
   return (base.length > 0 ? `${base}\n\n` : "") + tables + "\n";
 }
 
@@ -140,8 +138,9 @@ export function hasMcpServers(
   toml: string,
   entries: Readonly<Record<string, GrokMcpEntry>>,
 ): boolean {
-  return Object.entries(entries).every(([name, entry]) =>
-    toml.includes(serializeMcpServerTable(name, entry).trimEnd()),
+  return Object.entries(entries).every(
+    ([name, entry]) =>
+      mcpServerTables(toml, [name]) === serializeMcpServerTable(name, entry).trimEnd(),
   );
 }
 
@@ -149,31 +148,10 @@ export function hasMcpServers(
 const OWN_TABLE_RE =
   /^\[mcp_servers\.([\w-]+)\]\ncommand = (".*")\nargs = (\[.*\])(?:\nenv = \{ (.+) \})?$/;
 
-/** The variables a version of ours writes into a table, and no other. */
-const OWN_ENV_RE =
-  /^(?:(?:VAULT_AGENT_NAME|VAULT_TIMEZONE|OPEN_SECOND_BRAIN_CONFIG|NoDefaultCurrentDirectoryInExePath) = "(?:[^"\\]|\\.)*"(?:, |$))+$/;
-
-const ENTRY_FILE_RE = /^[^-].*[\\/](?:src[\\/]cli[\\/]main\.ts|bin[\\/]o2b\.js)$/;
-
-/** The flags of `o2b mcp` a registration holds: one alone, the others with a value. */
-const WRITER_FLAG = "--writer-only";
-const VALUE_FLAGS: ReadonlySet<string> = new Set([VAULT_FLAG, TOOL_PROFILE_FLAG, HOST_TARGET_FLAG]);
-
-/** Whether a version that wrote no start flags wrote this command. */
-function ownCommand(command: string, args: ReadonlyArray<string>): boolean {
-  const bun = /^bun[\w-]*(?:\.exe)?$/.test(basename(command.replaceAll("\\", "/")));
-  let own = args;
-  if (bun && args[0] === "run" && ENTRY_FILE_RE.test(args[1] ?? "")) own = args.slice(2);
-  else if (command === "cmd" && args.slice(0, 3).join(" ") === "/d /c o2b") own = args.slice(3);
-  else if (command !== "o2b") return false;
-  if (own[0] !== "mcp") return false;
-  for (let at = 1; at < own.length; at += 1) {
-    if (own[at] === WRITER_FLAG) continue;
-    if (!VALUE_FLAGS.has(own[at]!) || own[at + 1] === undefined) return false;
-    at += 1;
-  }
-  return true;
-}
+/** The variables of a table, each of ours, as {@link serializeMcpServerTable} writes them. */
+const OWN_ENV_RE = new RegExp(
+  `^(?:(?:${OWN_VARIABLES.join("|")}) = "(?:[^"\\\\]|\\\\.)*"(?:, |$))+$`,
+);
 
 function parsedJson(text: string): unknown {
   try {
@@ -203,22 +181,26 @@ export function ownServerTables(text: string, names: ReadonlyArray<string>): boo
 }
 
 /**
- * The brain the commands of the tables name, if they name one. Read as
- * TOML: a host lays out what it writes itself in its own way, a Windows
- * path between single quotes for one.
+ * The named tables as TOML reads them, whoever laid them out; empty when
+ * the text is none. A host writes a Windows path between single quotes,
+ * for one.
  */
-export function serverTablesVault(text: string): string | undefined {
-  let servers: Record<string, { args?: unknown }>;
+export function parsedServerTables(
+  text: string,
+  names: ReadonlyArray<string>,
+): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+  let servers: Record<string, Record<string, unknown>>;
   try {
-    const parsed = Bun.TOML.parse(text) as { mcp_servers?: typeof servers };
-    servers = parsed.mcp_servers ?? {};
+    servers = (Bun.TOML.parse(text) as { mcp_servers?: typeof servers }).mcp_servers ?? {};
   } catch {
-    return undefined;
+    return {};
   }
-  for (const { args } of Object.values(servers)) {
-    if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) continue;
-    const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
-    if (typeof vault === "string") return vault;
-  }
-  return undefined;
+  return Object.fromEntries(
+    names.filter((name) => Object.hasOwn(servers, name)).map((name) => [name, servers[name]!]),
+  );
+}
+
+/** The brain the commands of the tables {@link mcpServerTables} found name, if they name one. */
+export function serverTablesVault(text: string): string | undefined {
+  return vaultNamedBy(Object.values(parsedServerTables(text, [O2B_KEY_FULL, O2B_KEY_WRITER])));
 }

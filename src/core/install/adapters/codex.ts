@@ -52,15 +52,22 @@
  */
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
+import {
+  HOST_FILE_WRITE,
+  atomicWriteFileSync,
+  readHostFile,
+  replaceHostFile,
+  withHostCopy,
+} from "../../fs-atomic.ts";
 import { codexHome as resolveCodexHome } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
 import {
   hasMcpServers,
   mcpServerTables,
   ownServerTables,
+  parsedServerTables,
   removeMcpServers,
   serverTablesVault,
   upsertMcpServers,
@@ -83,11 +90,17 @@ import {
   removeEntry,
   writingEntries,
   writtenHash,
+  type WrittenPart,
 } from "../manifest.ts";
 import {
   expectedPayloadFromEnv,
+  ownEntry,
   payloadForHost,
   payloadWithRuntimeIdentity,
+  plainEntry,
+  sortedJson,
+  startedCommands,
+  type PlainEntry,
 } from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
@@ -153,7 +166,8 @@ export interface CodexRunner {
 const defaultRunner: CodexRunner = {
   available(): boolean {
     try {
-      return Bun.which("codex") !== null;
+      // The path `run` starts it from, which may have changed since this process began.
+      return Bun.which("codex", { PATH: process.env["PATH"] ?? "" }) !== null;
     } catch {
       return false;
     }
@@ -286,26 +300,45 @@ function undeclared(toml: string): string {
 
 /** The name the hash of our tables is kept under, in the mode that writes the file itself. */
 const TABLES = "config.toml";
+/** The name the hash of what our tables say is kept under, where the Codex CLI laid them out. */
+const ENTRIES = "entries";
 
 /** Our two tables as this build writes them. */
 function tablesFor(payload: McpPayload): string {
   return mcpServerTables(upsertMcpServers("", codexMcpServers(payload)), SERVER_NAMES);
 }
 
+/** What our tables say, whoever laid them out. */
+function entriesIn(tables: string): Readonly<Record<string, PlainEntry>> {
+  const servers = Object.entries(parsedServerTables(tables, SERVER_NAMES));
+  return Object.fromEntries(servers.map(([name, server]) => [name, plainEntry(server)]));
+}
+
+/** {@link entriesIn} as one text; the tables themselves where they are no TOML. */
+function entriesText(tables: string): string {
+  const entries = entriesIn(tables);
+  return Object.keys(entries).length === 0 ? tables : sortedJson(entries);
+}
+
 /**
- * Whether the tables this build wrote were changed by hand since. Tables
- * the Codex CLI wrote are not judged: their layout is its own.
+ * Our tables in the file for the rule of a hand edit: as text where this
+ * build wrote them, by what they say where the Codex CLI did or no record
+ * tells. A key the user added to a table counts, since `codex mcp add`
+ * would drop it.
  */
-function tablesEdited(env: InstallEnv, payload: McpPayload): boolean {
-  const present = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
-  if (present === "") return false;
-  const entries = writingEntries(env.vault, TARGET, serverTablesVault(present));
-  // The last one is of the brain the tables name, where that is another one.
-  const wrote = entries.at(-1);
-  if (wrote === undefined || wrote.operation === "subprocess") return false;
-  const ours = () => ownServerTables(present, SERVER_NAMES);
-  const part = { name: TABLES, present, next: tablesFor(payload), ours };
-  return editedByHand(part, entries);
+function tablesPart(
+  tables: string,
+  payload: McpPayload,
+  wrote: ManifestEntry | undefined,
+): WrittenPart {
+  const next = tablesFor(payload);
+  if (wrote !== undefined && wrote.operation !== "subprocess") {
+    const ours = () => ownServerTables(tables, SERVER_NAMES);
+    return { name: TABLES, present: tables, next, ours };
+  }
+  const entries = Object.values(entriesIn(tables));
+  const ours = () => entries.length === SERVER_NAMES.length && entries.every(ownEntry);
+  return { name: ENTRIES, present: entriesText(tables), next: entriesText(next), ours };
 }
 
 /** `codex mcp add <name> [--env K=V ...] -- <command> <args...>`. */
@@ -338,33 +371,25 @@ function applyViaCli(
   return true;
 }
 
+/** Write the two tables into the file itself. */
 function applyViaFile(
   env: InstallEnv,
   payload: McpPayload,
   stderr: NodeJS.WriteStream | NodeJS.WritableStream,
-  dryRun: boolean,
 ): void {
   const path = configPath(env);
-  const next = upsertMcpServers(readFileOrEmpty(path), codexMcpServers(payload));
-  if (!dryRun) {
-    const dir = dirname(path);
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
-  }
+  const current = readHostFile(path);
+  const next = upsertMcpServers(current, codexMcpServers(payload));
+  const expectBefore = current === "" && !existsSync(path) ? null : current;
+  atomicWriteFileSync(path, next, { ...HOST_FILE_WRITE, expectBefore });
   stderr.write(`codex: wrote the MCP servers to ${path} (file-fallback mode)\n`);
 }
 
-/**
- * Strip our two tables, leaving every other section untouched. Returns
- * whether the file carried any of them.
- */
-function stripOurTables(env: InstallEnv, dryRun: boolean): boolean {
-  const path = configPath(env);
-  const current = readHostFile(path);
-  if (declaredServers(current).length === 0) return false;
+/** The text of the file without our two tables, or null when it holds none. */
+function withoutOurTables(current: string): string | null {
+  if (declaredServers(current).length === 0) return null;
   const next = removeMcpServers(current, SERVER_NAMES).replace(/\s*$/, "");
-  if (!dryRun) atomicWriteFileSync(path, next.length > 0 ? `${next}\n` : "", HOST_FILE_WRITE);
-  return true;
+  return next.length > 0 ? `${next}\n` : "";
 }
 
 // ---------- Adapter ----------
@@ -452,39 +477,57 @@ export const codexAdapter: InstallAdapter = {
   apply(_plan: InstallPlan, rawPayload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const payload = codexPayload(rawPayload, env);
-    if (!opts.force && tablesEdited(env, payload)) {
+    const path = configPath(env);
+    const current = readHostFile(path);
+    const tables = mcpServerTables(current, SERVER_NAMES);
+    const stored = readManifest(env.vault).installs[TARGET];
+    const entries = writingEntries(env.vault, TARGET, serverTablesVault(tables));
+    // The last one is of the brain the tables name, where that is another one.
+    const part = tablesPart(tables, payload, entries.at(-1));
+    if (!opts.force && tables !== "" && editedByHand(part, entries)) {
       throw new InstallError(
-        `${TARGET}: our tables in ${configPath(env)} were changed by hand after the last ` +
+        `${TARGET}: our tables in ${path} were changed by hand after the last ` +
           "install. Refusing to overwrite.",
         TARGET,
         "user-modified-block",
         "re-run with --force to overwrite",
       );
     }
-    let viaCli: boolean;
-    if (activeRunner.available()) {
-      viaCli = opts.dryRun ? true : applyViaCli(env, payload, opts.stderr);
-      if (!viaCli && !opts.dryRun) applyViaFile(env, payload, opts.stderr, false);
-    } else {
-      viaCli = false;
-      applyViaFile(env, payload, opts.stderr, opts.dryRun);
+
+    const cli = activeRunner.available();
+    const upToDate =
+      part.present === part.next &&
+      (cli || stored?.operation === "subprocess" || tables === tablesFor(payload));
+    let viaCli = upToDate && stored ? stored.operation === "subprocess" : cli;
+    let copy: string | null = null;
+    if (!upToDate && !opts.dryRun) {
+      copy = withHostCopy(path, () => {
+        viaCli = cli && applyViaCli(env, payload, opts.stderr);
+        if (!viaCli) applyViaFile(env, payload, opts.stderr);
+      });
     }
 
+    // What the CLI laid out is known only from the file it wrote.
+    const registered = viaCli ? mcpServerTables(readHostFile(path), SERVER_NAMES) : "";
+    const written: ManifestEntry["written"] | "" = viaCli
+      ? registered && { [ENTRIES]: writtenHash(entriesText(registered)) }
+      : { [TABLES]: writtenHash(tablesFor(payload)) };
     const manifest: ManifestEntry = {
       target: TARGET,
-      applied_at: env.now.toISOString(),
+      applied_at: upToDate && stored ? stored.applied_at : env.now.toISOString(),
       operation: viaCli ? "subprocess" : "managed-block",
-      config_path: configPath(env),
+      config_path: path,
       owned_keys: [...SERVER_NAMES],
-      ...(viaCli
-        ? {}
-        : {
-            fallback_file: configPath(env),
-            written: { [TABLES]: writtenHash(tablesFor(payload)) },
-          }),
+      ...(viaCli ? {} : { fallback_file: path }),
+      ...(written && { written }),
     };
     if (!opts.dryRun) recordEntry(env, manifest);
-    return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };
+    return {
+      target: TARGET,
+      manifest,
+      steps_executed: opts.dryRun || upToDate ? 0 : 1,
+      ...(copy !== null && { copies: [copy] }),
+    };
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
@@ -501,6 +544,8 @@ export const codexAdapter: InstallAdapter = {
     const removed_keys: string[] = [];
     const removed_paths: string[] = [];
     const skipped: Array<readonly [string, string]> = [];
+    const path = configPath(env);
+    let copy: string | null = null;
     // A skip is not a failure. "No O2B tables declared" means there was
     // nothing left to remove, which is a completed uninstall; only a
     // removal this build attempted and could not carry out may keep the
@@ -513,25 +558,33 @@ export const codexAdapter: InstallAdapter = {
         // two removals would take out.
         removed_keys.push(...SERVER_NAMES);
       } else {
-        for (const name of SERVER_NAMES) {
-          const result = activeRunner.run(codexHome(env), ["mcp", "remove", name]);
-          if (result.exitCode === 0) removed_keys.push(name);
-          else {
-            skipped.push([name, `codex mcp remove exited ${result.exitCode}`]);
-            failed = true;
+        copy = withHostCopy(path, () => {
+          for (const name of SERVER_NAMES) {
+            const result = activeRunner.run(codexHome(env), ["mcp", "remove", name]);
+            if (result.exitCode === 0) removed_keys.push(name);
+            else {
+              skipped.push([name, `codex mcp remove exited ${result.exitCode}`]);
+              failed = true;
+            }
           }
-        }
+        });
       }
-    } else if (stripOurTables(env, opts.dryRun)) {
+    } else {
       // Also the repair path for a subprocess install whose CLI has since
       // left the machine: the registration is in a file either way. The
       // file is reported as a touched path, exactly as grok reports its
       // hooks file - an uninstall that changed a file and named none left
       // the operator nothing to check.
-      removed_keys.push(...SERVER_NAMES);
-      removed_paths.push(configPath(env));
-    } else {
-      skipped.push([configPath(env), "no O2B tables declared"]);
+      const current = readHostFile(path);
+      const next = withoutOurTables(current);
+      if (next === null) skipped.push([path, "no O2B tables declared"]);
+      else {
+        if (!opts.dryRun) {
+          copy = replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: current });
+        }
+        removed_keys.push(...SERVER_NAMES);
+        removed_paths.push(path);
+      }
     }
 
     // Dropping the manifest entry after a FAILED removal is what makes the
@@ -539,7 +592,18 @@ export const codexAdapter: InstallAdapter = {
     // `manifest-missing` and demands `--force-from-snippet` for a server
     // that is still registered. grok already guards this; codex did not.
     if (!opts.dryRun && !failed) removeEntry(env.vault, TARGET);
-    return { target: TARGET, removed_keys, removed_paths, skipped };
+    return {
+      target: TARGET,
+      removed_keys,
+      removed_paths,
+      skipped,
+      ...(copy !== null && { copies: [copy] }),
+    };
+  },
+
+  registeredCommands(env: InstallEnv) {
+    const tables = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+    return startedCommands(entriesIn(tables));
   },
 
   otherBrain(env: InstallEnv): OtherBrain | undefined {

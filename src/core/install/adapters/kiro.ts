@@ -21,6 +21,8 @@ export const kiroAdapter = createJsonMcpAdapter({
   target: "kiro",
   label: "kiro",
   resolveConfigPath: configPath,
+  // Beside `command`, `args` and `env`: https://kiro.dev/docs/mcp/configuration/
+  hostKeys: ["disabled", "autoApprove", "disabledTools", "requestTimeout", "timeout", "timeoutMs"],
   postNotes: ["Restart kiro to load the new MCP servers."],
 });
 

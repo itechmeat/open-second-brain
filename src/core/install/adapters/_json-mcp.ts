@@ -2,12 +2,14 @@
  * Shared adapter body for runtimes that consume MCP servers via a JSON
  * config file with a top-level object (default `mcpServers`). Cursor,
  * kiro, Gemini CLI follow the default shape; opencode reuses the same
- * body with a custom top-level key and entry shape.
+ * body with a custom top-level key and entry shape. What stands under our
+ * two names is judged by what it says (`../json-merge.ts`): current, ours
+ * and stale, or changed by hand and kept until `--force`.
  *
  * Per-target specifics (config path, top-level key, post-install notes)
  * are injected via `JsonMcpAdapterSpec`. The body itself owns
- * idempotency, drift detection, manifest I/O, and the
- * user-modified-block safety net.
+ * idempotency, drift detection and manifest I/O, and it keeps the bytes
+ * of the file from before each change (`replaceHostFile`).
  *
  * What `verify` here can and cannot prove: it compares the on-disk config
  * against the canonical payload. It does not, and cannot from this side,
@@ -16,34 +18,40 @@
  * to make that ambiguity invisible.
  */
 
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname } from "node:path";
-
-import {
-  HOST_FILE_WRITE,
-  atomicWriteFileSync,
-  hostFileExists,
-  readHostFile,
-} from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, hostFileExists, readHostFile, replaceHostFile } from "../../fs-atomic.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import { redactStructured } from "../../redactor.ts";
 import type { InstallTargetId } from "../../paths/index.ts";
 import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../host-probe.ts";
 import {
+  entriesPart,
   mergeMcpServers,
+  plainEntries,
   removeMcpServers,
+  serversIn,
   JsonMergeError,
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
+  type MergeOpts,
 } from "../json-merge.ts";
 import {
-  deepJsonEquals,
   expectedPayloadFromEnv,
   payloadForHost,
-  payloadKeyEquals,
   payloadWithRuntimeIdentity,
+  startedCommands,
+  vaultNamedBy,
 } from "../payload-host.ts";
-import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import {
+  assertManifestWritable,
+  editedByHand,
+  otherBrain,
+  recordEntry,
+  readManifest,
+  removeEntry,
+  writingEntries,
+  writtenHash,
+  type WrittenPart,
+} from "../manifest.ts";
 import {
   InstallError,
   type ApplyOpts,
@@ -54,36 +62,18 @@ import {
   type InstallPlan,
   type ManifestEntry,
   type McpPayload,
-  type McpServerEntry,
+  type OtherBrain,
   type SessionPathsResult,
   type UninstallResult,
   type VerifyResult,
 } from "../types.ts";
 import { sessionPathsFor } from "../session-paths.ts";
 
-export interface JsonMcpAdapterSpec {
+/** The top-level key, the shape of an entry and the keys of the host in it are those of the merge. */
+export interface JsonMcpAdapterSpec extends MergeOpts {
   /** The runtime this spec installs into; becomes `InstallAdapter.target`. */
   readonly target: InstallTargetId;
   readonly label: string;
-  /** Top-level key under which MCP servers live. Default `mcpServers`. */
-  readonly topLevelKey?: string;
-  /**
-   * Maps the canonical `McpServerEntry` to the runtime's on-disk entry
-   * shape. Default emits `{command, args, env?}`. Adapters whose runtime
-   * uses a different schema (opencode: `{type, command: [bin, ...args],
-   * environment?, enabled}`) inject the mapping here.
-   */
-  readonly serializeEntry?: (entry: McpServerEntry) => Record<string, unknown>;
-  /**
-   * Compares an on-disk entry against the canonical payload for
-   * idempotency and drift detection. Defaults to `payloadKeyEquals`
-   * when `serializeEntry` is absent, and to strict structural equality
-   * against `serializeEntry(expected)` when it is present.
-   */
-  readonly entryEquals?: (
-    current: Record<string, unknown> | undefined,
-    expected: McpServerEntry,
-  ) => boolean;
   /** Resolves the absolute path to the runtime's config file. */
   resolveConfigPath(env: InstallEnv): string;
   /** Extra notes attached to `detect.notes` / plan output. */
@@ -136,14 +126,50 @@ function expectedPayloadForSpec(spec: JsonMcpAdapterSpec, env: InstallEnv): McpP
   return identifyPayload(spec, expectedPayloadFromEnv(env, spec.target));
 }
 
-function readFileOrEmpty(path: string): string {
+/** The name the hash of our entries is kept under. */
+export const ENTRIES = "entries";
+
+/** `run`, whose refusal of the JSON in the file at `path` names that file. */
+export function naming<T>(path: string, run: () => T): T {
   try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return "";
+    return run();
+  } catch (e) {
+    if (e instanceof JsonMergeError) throw new JsonMergeError(`${path}: ${e.message}`, e);
+    throw e;
   }
 }
 
+/** The refusal of an update or an install that names the files it keeps; `copies` are of others it wrote. */
+export function keptByUser(
+  target: InstallTargetId,
+  files: ReadonlyArray<string>,
+  copies?: ReadonlyArray<string>,
+): InstallError {
+  return new InstallError(
+    `${target}: ${files.join(" and ")} appears hand-edited after the last install: our entry ` +
+      "there was changed or removed. Refusing to overwrite.",
+    target,
+    "user-modified-block",
+    `re-run with --force to overwrite, or run \`o2b uninstall --target ${target} --apply\` first`,
+    copies,
+  );
+}
+
+/**
+ * Whether our entries, or our block, in the file of a host were changed by
+ * hand. None there at all is no edit: an install begins anew, and an update
+ * has left the host alone before it asks.
+ */
+export function partEdited(
+  vault: string,
+  target: InstallTargetId,
+  named: string | undefined,
+  part: WrittenPart,
+): boolean {
+  return part.present !== "" && editedByHand(part, writingEntries(vault, target, named));
+}
+
+/** The object in the text of a config file, for a preview; null when it is none. */
 function parseJsonObject(raw: string): Record<string, unknown> | null {
   const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
   if (text.trim().length === 0) return {};
@@ -156,92 +182,20 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-function readMcpBlock(
-  root: Record<string, unknown>,
-  topKey: string,
-): Record<string, unknown> | null {
-  const block = root[topKey] ?? {};
-  if (block === null || typeof block !== "object" || Array.isArray(block)) return null;
-  return block as Record<string, unknown>;
-}
-
-function fileMtimeMs(path: string): number | null {
+/** The servers in the file of the host, or why it has none that can be read. */
+export function serversOnDisk(
+  spec: MergeOpts,
+  path: string,
+): { readonly servers: Readonly<Record<string, unknown>> } | { readonly problem: string } {
   try {
-    return statSync(path).mtimeMs;
-  } catch {
-    return null;
+    return { servers: serversIn(readHostFile(path), spec) ?? {} };
+  } catch (e) {
+    if (e instanceof JsonMergeError) {
+      const why = e.cause === undefined ? e.message : "config file is not valid JSON";
+      return { problem: `${path}: ${why}` };
+    }
+    return { problem: `config file cannot be read: ${(e as Error).message}` };
   }
-}
-
-interface OnDiskState {
-  readonly exists: boolean;
-  readonly canonical: boolean;
-  readonly full: Record<string, unknown> | undefined;
-  readonly writer: Record<string, unknown> | undefined;
-  readonly raw: string;
-  readonly mtimeMs: number | null;
-}
-
-function readOnDisk(spec: JsonMcpAdapterSpec, env: InstallEnv, payload: McpPayload): OnDiskState {
-  const path = spec.resolveConfigPath(env);
-  if (!existsSync(path)) {
-    return {
-      exists: false,
-      canonical: false,
-      full: undefined,
-      writer: undefined,
-      raw: "",
-      mtimeMs: null,
-    };
-  }
-  const raw = readFileOrEmpty(path);
-  const topKey = spec.topLevelKey ?? "mcpServers";
-  const parsed = parseJsonObject(raw);
-  if (parsed === null) {
-    return {
-      exists: true,
-      canonical: false,
-      full: undefined,
-      writer: undefined,
-      raw,
-      mtimeMs: fileMtimeMs(path),
-    };
-  }
-  const block = readMcpBlock(parsed, topKey);
-  if (block === null) {
-    return {
-      exists: true,
-      canonical: false,
-      full: undefined,
-      writer: undefined,
-      raw,
-      mtimeMs: fileMtimeMs(path),
-    };
-  }
-  const full = block[O2B_KEY_FULL] as Record<string, unknown> | undefined;
-  const writer = block[O2B_KEY_WRITER] as Record<string, unknown> | undefined;
-  const equals = resolveEntryEquals(spec);
-  const canonical = equals(full, payload.full) && equals(writer, payload.writer);
-  return { exists: true, canonical, full, writer, raw, mtimeMs: fileMtimeMs(path) };
-}
-
-/**
- * Resolution order for the entry comparator: explicit `entryEquals`
- * wins; a spec with only `serializeEntry` gets strict structural
- * equality against the re-serialized canonical entry; the default
- * shape keeps the historical `payloadKeyEquals` semantics (extra
- * top-level entry keys tolerated).
- */
-function resolveEntryEquals(
-  spec: JsonMcpAdapterSpec,
-): (current: Record<string, unknown> | undefined, expected: McpServerEntry) => boolean {
-  if (spec.entryEquals) return spec.entryEquals;
-  const serialize = spec.serializeEntry;
-  if (serialize) {
-    return (current, expected) =>
-      current !== undefined && deepJsonEquals(current, serialize(expected));
-  }
-  return payloadKeyEquals;
 }
 
 /**
@@ -276,19 +230,25 @@ function planDiff(
   payload: McpPayload,
   path: string,
 ): { diff: string } | null {
-  const raw = readFileOrEmpty(path);
+  const raw = readHostFile(path);
   let merged: string;
   try {
-    merged = mergeMcpServers(raw, payload, {
-      topLevelKey: spec.topLevelKey ?? "mcpServers",
-      ...(spec.serializeEntry ? { serializeEntry: spec.serializeEntry } : {}),
-    });
+    merged = mergeMcpServers(raw, payload, spec);
   } catch (e) {
     if (e instanceof JsonMergeError) return null;
     throw e;
   }
   if (merged === raw) return null;
   return { diff: renderUnifiedDiff(redactDiffSide(raw), redactDiffSide(merged), path) };
+}
+
+/** Whether the file is there; one that cannot be looked at counts, and its read says why. */
+function isThere(path: string): boolean {
+  try {
+    return hostFileExists(path);
+  } catch {
+    return true;
+  }
 }
 
 export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
@@ -301,7 +261,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
     detect(env: InstallEnv): DetectResult {
       const path = spec.resolveConfigPath(env);
       const baseNotes = [...(spec.notes ?? [])];
-      if (!existsSync(path)) {
+      if (!isThere(path)) {
         return {
           target: spec.target,
           status: "not-installed",
@@ -309,27 +269,17 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           notes: [...baseNotes, "config file missing"],
         };
       }
-      const raw = readFileOrEmpty(path);
-      const parsed = parseJsonObject(raw);
-      if (parsed === null) {
+      const found = serversOnDisk(spec, path);
+      if ("problem" in found) {
         return {
           target: spec.target,
           status: "drift",
           configPath: path,
-          notes: [...baseNotes, "config file is not valid JSON"],
+          notes: [...baseNotes, found.problem],
         };
       }
-      const block = readMcpBlock(parsed, topKey);
-      if (block === null) {
-        return {
-          target: spec.target,
-          status: "drift",
-          configPath: path,
-          notes: [...baseNotes, `${topKey} is not a JSON object`],
-        };
-      }
-      const hasFull = O2B_KEY_FULL in block;
-      const hasWriter = O2B_KEY_WRITER in block;
+      const hasFull = Object.hasOwn(found.servers, O2B_KEY_FULL);
+      const hasWriter = Object.hasOwn(found.servers, O2B_KEY_WRITER);
       if (!hasFull && !hasWriter) {
         return {
           target: spec.target,
@@ -385,71 +335,37 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       assertManifestWritable(env.vault, opts);
       const path = spec.resolveConfigPath(env);
       const payload = payloadForSpec(spec, rawPayload, env);
-      const onDisk = readOnDisk(spec, env, payload);
-      const manifestEntry = readManifest(env.vault).installs[spec.target];
-
-      // Safety net: if the on-disk content differs from canonical AND
-      // mtime is newer than manifest.applied_at AND user didn't pass
-      // --force, refuse. This catches hand-edits.
-      if (
-        manifestEntry &&
-        onDisk.exists &&
-        !onDisk.canonical &&
-        // Mixed: file exists but O2B keys are not exactly canonical.
-        // If at least one O2B key is present, treat as potentially
-        // hand-edited.
-        (onDisk.full !== undefined || onDisk.writer !== undefined) &&
-        !opts.force
-      ) {
-        const appliedAt = Date.parse(manifestEntry.applied_at);
-        const mtime = onDisk.mtimeMs ?? 0;
-        if (Number.isFinite(appliedAt) && mtime > appliedAt + 1000) {
-          throw new InstallError(
-            `${spec.target}: ${path} appears hand-edited after the last install ` +
-              `(mtime newer than manifest applied_at). Refusing to overwrite.`,
-            spec.target,
-            "user-modified-block",
-            "re-run with --force to overwrite, or run `o2b uninstall --target " +
-              spec.target +
-              " --apply` first",
-          );
-        }
+      const raw = readHostFile(path);
+      const servers = naming(path, () => serversIn(raw, spec));
+      const part = entriesPart(ENTRIES, servers, payload, spec);
+      const named = vaultNamedBy(Object.values(plainEntries(servers, spec)));
+      if (!opts.force && partEdited(env.vault, spec.target, named, part)) {
+        throw keptByUser(spec.target, [path]);
       }
 
-      const merged = mergeMcpServers(onDisk.raw, payload, {
-        topLevelKey: topKey,
-        ...(spec.serializeEntry ? { serializeEntry: spec.serializeEntry } : {}),
-      });
-      const contentChanged = merged !== onDisk.raw;
-      if (!opts.dryRun && contentChanged) {
-        ensureParent(path);
-        atomicWriteFileSync(path, merged, HOST_FILE_WRITE);
-      }
+      const merged = mergeMcpServers(raw, payload, spec);
+      const contentChanged = merged !== raw;
+      const copy = opts.dryRun
+        ? null
+        : replaceHostFile(path, merged, { ...HOST_FILE_WRITE, expectBefore: raw });
 
-      // Re-apply with byte-identical content: keep the previous
-      // `applied_at` so the user-modified-block detector continues to
-      // compare disk mtime against the actual install moment, not the
-      // current wall clock.
       const existing = readManifest(env.vault).installs[spec.target];
-      const appliedAt = !contentChanged && existing ? existing.applied_at : env.now.toISOString();
-      const origin = env.origin;
-      const originChanged =
-        origin !== undefined && JSON.stringify(existing?.origin) !== JSON.stringify(origin);
       const manifest: ManifestEntry = {
         target: spec.target,
-        applied_at: appliedAt,
+        // The moment of the last write, which a run that writes nothing leaves.
+        applied_at: !contentChanged && existing ? existing.applied_at : env.now.toISOString(),
         operation: "json-merge",
         config_path: path,
         owned_keys: [`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`],
+        written: { [ENTRIES]: writtenHash(part.next) },
       };
-      if (!opts.dryRun && (contentChanged || !existing || originChanged)) {
-        recordEntry(env, manifest);
-      }
+      if (!opts.dryRun) recordEntry(env, manifest);
 
       return {
         target: spec.target,
         manifest,
         steps_executed: opts.dryRun || !contentChanged ? 0 : 1,
+        ...(copy !== null && { copies: [copy] }),
       };
     },
 
@@ -478,13 +394,31 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       }
 
       const raw = readHostFile(path);
-      const next = removeMcpServers(raw, { topLevelKey: topKey });
-      if (!opts.dryRun && next !== raw) {
-        atomicWriteFileSync(path, next, HOST_FILE_WRITE);
-      }
+      const next = naming(path, () => removeMcpServers(raw, spec));
+      const copy = opts.dryRun
+        ? null
+        : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: raw });
       removed_keys.push(`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`);
       if (!opts.dryRun) removeEntry(env.vault, spec.target);
-      return { target: spec.target, removed_keys, removed_paths, skipped };
+      return {
+        target: spec.target,
+        removed_keys,
+        removed_paths,
+        skipped,
+        ...(copy !== null && { copies: [copy] }),
+      };
+    },
+
+    otherBrain(env: InstallEnv): OtherBrain | undefined {
+      const found = serversOnDisk(spec, spec.resolveConfigPath(env));
+      if ("problem" in found) return undefined;
+      const named = vaultNamedBy(Object.values(plainEntries(found.servers, spec)));
+      return otherBrain(env.vault, spec.target, named);
+    },
+
+    registeredCommands(env: InstallEnv) {
+      const found = serversOnDisk(spec, spec.resolveConfigPath(env));
+      return "problem" in found ? [] : startedCommands(plainEntries(found.servers, spec));
     },
 
     /**
@@ -507,57 +441,24 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           fix_hint: null,
         };
       }
-      if (!existsSync(path)) {
-        return {
-          target: spec.target,
-          status: "drift",
-          details: [`config file missing: ${path}`],
-          fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
-        };
+      const drift = (detail: string): VerifyResult => ({
+        target: spec.target,
+        status: "drift",
+        details: [detail],
+        fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
+      });
+      if (!isThere(path)) return drift(`config file missing: ${path}`);
+      const found = serversOnDisk(spec, path);
+      if ("problem" in found) return drift(found.problem);
+      const missing = [O2B_KEY_FULL, O2B_KEY_WRITER].filter(
+        (key) => !Object.hasOwn(found.servers, key),
+      );
+      if (missing.length > 0) {
+        return drift(missing.map((key) => `${key} key missing`).join("; "));
       }
-      const raw = readFileOrEmpty(path);
-      const parsed = parseJsonObject(raw);
-      if (parsed === null) {
-        return {
-          target: spec.target,
-          status: "drift",
-          details: [`config file is not valid JSON: ${path}`],
-          fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
-        };
-      }
-      const block = readMcpBlock(parsed, topKey);
-      if (block === null) {
-        return {
-          target: spec.target,
-          status: "drift",
-          details: [`${topKey} is not a JSON object: ${path}`],
-          fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
-        };
-      }
-      const hasFull = O2B_KEY_FULL in block;
-      const hasWriter = O2B_KEY_WRITER in block;
-      if (!hasFull || !hasWriter) {
-        return {
-          target: spec.target,
-          status: "drift",
-          details: [
-            `${hasFull ? "" : O2B_KEY_FULL + " key missing; "}${hasWriter ? "" : O2B_KEY_WRITER + " key missing"}`.trim(),
-          ],
-          fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
-        };
-      }
-      const expected = expectedPayloadForSpec(spec, env);
-      const equals = resolveEntryEquals(spec);
-      if (
-        !equals(block[O2B_KEY_FULL] as Record<string, unknown> | undefined, expected.full) ||
-        !equals(block[O2B_KEY_WRITER] as Record<string, unknown> | undefined, expected.writer)
-      ) {
-        return {
-          target: spec.target,
-          status: "drift",
-          details: [`${path}: O2B keys differ from canonical payload`],
-          fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
-        };
+      const part = entriesPart(ENTRIES, found.servers, expectedPayloadForSpec(spec, env), spec);
+      if (part.present !== part.next) {
+        return drift(`${path}: O2B keys differ from canonical payload`);
       }
       // The config matches. What that is EVIDENCE of depends on the host,
       // and the fact table is what decides: a target whose `RUNTIME_FACTS`
@@ -594,9 +495,4 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       };
     },
   };
-}
-
-function ensureParent(path: string): void {
-  const dir = dirname(path);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 }

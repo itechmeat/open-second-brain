@@ -30,6 +30,7 @@ import {
   type Stats,
 } from "node:fs";
 
+import { moveAside } from "../../fs-atomic.ts";
 import {
   InstallError,
   type ApplyOpts,
@@ -142,6 +143,7 @@ export const piAdapter: InstallAdapter = {
     }
 
     const stat = lstatOrNull(target);
+    const copies: string[] = [];
     if (stat) {
       if (stat.isSymbolicLink()) {
         // Resolve the link target relative to the symlink's directory so
@@ -150,7 +152,9 @@ export const piAdapter: InstallAdapter = {
         const current = resolve(dirname(target), readlinkSync(target));
         const canonicalSource = resolve(source);
         if (current === canonicalSource) {
-          const manifest = buildManifest(env, target);
+          const stored = readManifest(env.vault).installs[TARGET];
+          const fresh = buildManifest(env, target);
+          const manifest = stored ? { ...fresh, applied_at: stored.applied_at } : fresh;
           if (!opts.dryRun) recordEntry(env, manifest);
           return { target: TARGET, manifest, steps_executed: 0 };
         }
@@ -164,7 +168,8 @@ export const piAdapter: InstallAdapter = {
             "re-run with --force to overwrite, or move the existing directory aside",
           );
         }
-        if (!opts.dryRun) rmSync(target, { recursive: true, force: true });
+        // The user's own folder: it gets another name beside the link.
+        if (!opts.dryRun) copies.push(moveAside(target));
       }
     }
 
@@ -175,7 +180,12 @@ export const piAdapter: InstallAdapter = {
 
     const manifest = buildManifest(env, target);
     if (!opts.dryRun) recordEntry(env, manifest);
-    return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };
+    return {
+      target: TARGET,
+      manifest,
+      steps_executed: opts.dryRun ? 0 : 1,
+      ...(copies.length > 0 && { copies }),
+    };
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {

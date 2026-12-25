@@ -5,7 +5,7 @@ import { Writable } from "node:stream";
 import { bunStartFlags, MissingOperationError } from "../paths/index.ts";
 import type { Registry } from "./registry.ts";
 import { buildPayload } from "./payload.ts";
-import { payloadAsWritten } from "./payload-host.ts";
+import { payloadAsWritten, sortedJson } from "./payload-host.ts";
 import { InstallError } from "./types.ts";
 import type {
   ApplyOpts,
@@ -15,6 +15,7 @@ import type {
   InstallStepKind,
   ManifestEntry,
   McpPayload,
+  RegisteredCommand,
   VerifyResult,
 } from "./types.ts";
 import { readManifest, recordEntry } from "./manifest.ts";
@@ -29,6 +30,8 @@ export interface UpdateTargetResult {
   readonly kind?: InstallStepKind | "user-modified-block";
   /** The brain the host works with, when the update leaves the host to it. */
   readonly brain?: string;
+  /** The copies of the host's files as they were before, absolute; absent when no file changed. */
+  readonly copies?: ReadonlyArray<string>;
 }
 
 export interface UpdateResult {
@@ -41,19 +44,8 @@ export interface UpdateOptions {
   readonly target: string | null;
 }
 
-function sortedReplacer(_key: string, value: unknown): unknown {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value as Record<string, unknown>).toSorted()) {
-      out[key] = (value as Record<string, unknown>)[key];
-    }
-    return out;
-  }
-  return value;
-}
-
 function computePayloadHash(payload: McpPayload): string {
-  return createHash("sha256").update(JSON.stringify(payload, sortedReplacer)).digest("hex");
+  return createHash("sha256").update(sortedJson(payload)).digest("hex");
 }
 
 function targetList(registry: Registry, target: string | null): ReadonlyArray<InstallAdapter> {
@@ -94,18 +86,35 @@ function payloadOf(env: InstallEnv): McpPayload {
   });
 }
 
-/** Whether an update would leave the registration as it is because it was changed by hand. */
-function keptByHand(adapter: InstallAdapter, env: InstallEnv): boolean {
+/** What an update of `adapter` would record, without writing: it refuses what a real one refuses. */
+function dryRunOf(adapter: InstallAdapter, env: InstallEnv): ManifestEntry {
   const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
   const opts: ApplyOpts = { dryRun: true, force: false, stdout: silent, stderr: silent };
+  const plan = { target: adapter.target, steps: [], postNotes: [] };
+  return adapter.apply(plan, payloadOf(env), env, opts).manifest;
+}
+
+/** Whether an update would leave the registration as it is because it was changed by hand. */
+function keptByHand(adapter: InstallAdapter, env: InstallEnv): boolean {
   try {
-    // A dry run writes nothing and refuses what a real one refuses.
-    adapter.apply({ target: adapter.target, steps: [], postNotes: [] }, payloadOf(env), env, opts);
+    dryRunOf(adapter, env);
     return false;
   } catch (exc) {
     if (exc instanceof InstallError) return exc.kind === "user-modified-block";
     throw exc;
   }
+}
+
+/** Keep the hash of a registration that is up to date, where an earlier version kept none. */
+function recordMissingHash(
+  adapter: InstallAdapter,
+  previous: ManifestEntry,
+  env: InstallEnv,
+  opts: UpdateOptions,
+): void {
+  if (opts.dryRun || previous.written !== undefined) return;
+  const { written } = dryRunOf(adapter, env);
+  if (written !== undefined) recordEntry(env, { ...previous, written });
 }
 
 /** A registration that is not the one this version writes. */
@@ -118,6 +127,8 @@ export interface DriftedRegistration {
   readonly unprotected: boolean;
   /** The brain the host works with, when it is another one with a record of its own. */
   readonly brain?: string;
+  /** The programs a registration kept as the user changed it starts; absent for one an update writes. */
+  readonly commands?: ReadonlyArray<RegisteredCommand>;
 }
 
 /** From `run` to the file of ours it starts, in a hook command and in a list of arguments. */
@@ -155,10 +166,11 @@ const UNPROTECTED_NOTE =
  */
 export function driftedRegistrations(
   registry: Registry,
-  env: InstallEnv,
+  given: InstallEnv,
 ): ReadonlyArray<DriftedRegistration> {
+  const env = { ...given, recordedFiles: true };
   const { installs } = readManifest(env.vault);
-  return registry.list().flatMap((adapter) => {
+  return registry.list().flatMap((adapter): DriftedRegistration[] => {
     if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
     const other = adapter.otherBrain?.(env);
     if (other !== undefined) {
@@ -168,15 +180,25 @@ export function driftedRegistrations(
         { target: adapter.target, reason, byHand: false, unprotected: true, brain: other.vault },
       ];
     }
-    const reason = registrationDrift(adapter, installs[adapter.target], env);
-    if (reason === null) return [];
+    const commands = adapter.registeredCommands?.(env) ?? [];
+    const drift = registrationDrift(adapter, installs[adapter.target], env);
+    // One made through the command line of the host may still be read in its file.
+    const readable = installs[adapter.target]!.operation === "subprocess" && commands.length > 0;
+    if (drift === null && !readable) return [];
     const byHand = keptByHand(adapter, env);
+    if (drift === null && !byHand) return [];
+    const reason = drift ?? "our entries were changed by hand";
     const unprotected = byHand && startsWithoutFlags(installs[adapter.target]);
-    return [{ target: adapter.target, reason, byHand, unprotected }];
+    return [{ target: adapter.target, reason, byHand, unprotected, ...(byHand && { commands }) }];
   });
 }
 
-export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptions): UpdateResult {
+export function runUpdate(
+  registry: Registry,
+  given: InstallEnv,
+  opts: UpdateOptions,
+): UpdateResult {
+  const env = { ...given, recordedFiles: true };
   const manifest = readManifest(env.vault);
   const results: UpdateTargetResult[] = [];
 
@@ -253,48 +275,47 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
       });
       continue;
     }
-    if (
-      previous?.operation !== "subprocess" &&
-      previous?.payload_hash === currentHash &&
-      !drifted &&
-      !opts.force
-    ) {
-      results.push({ target: adapter.target, status: "up-to-date", reason: "payload unchanged" });
-      continue;
-    }
-    // A subprocess host owns registration bytes we cannot compare with the
-    // generated payload. Its verification proves presence only, so refresh it.
-    if (
-      previous?.origin?.kind === "registry" &&
-      previous.operation !== "subprocess" &&
-      previous.payload_hash === undefined &&
-      !opts.force &&
-      adapter.verify(env).status === "ok"
-    ) {
-      results.push({
-        target: adapter.target,
-        status: "up-to-date",
-        reason: "registry registration verified",
-      });
-      continue;
-    }
-    const plan = adapter.plan(payload, env);
-
-    if (opts.dryRun) {
-      results.push({ target: adapter.target, status: "would-apply", postNotes: plan.postNotes });
-      continue;
-    }
-
-    const applyOpts: ApplyOpts = {
-      dryRun: false,
-      force: opts.force,
-      stdout: process.stdout,
-      stderr: process.stderr,
+    const upToDate = (reason: string): void => {
+      results.push({ target: adapter.target, status: "up-to-date", reason });
     };
-
     try {
-      const applyResult = adapter.apply(plan, payload, env, applyOpts);
-      recordEntry(env, { ...applyResult.manifest, payload_hash: currentHash });
+      if (previous !== undefined && previous.operation !== "subprocess" && !opts.force) {
+        if (previous.payload_hash === currentHash && !drifted) {
+          recordMissingHash(adapter, previous, env, opts);
+          upToDate("payload unchanged");
+          continue;
+        }
+        if (
+          previous.origin?.kind === "registry" &&
+          previous.payload_hash === undefined &&
+          adapter.verify(env).status === "ok"
+        ) {
+          recordMissingHash(adapter, previous, env, opts);
+          upToDate("registry registration verified");
+          continue;
+        }
+      }
+      // A subprocess host owns registration bytes we cannot compare with the
+      // generated payload. Its verification proves presence only, so refresh it.
+      const plan = adapter.plan(payload, env);
+      const { postNotes } = plan;
+      if (opts.dryRun) {
+        results.push({ target: adapter.target, status: "would-apply", postNotes });
+        continue;
+      }
+      const applyOpts: ApplyOpts = {
+        dryRun: false,
+        force: opts.force,
+        stdout: process.stdout,
+        stderr: process.stderr,
+      };
+      const { steps_executed, copies, ...applied } = adapter.apply(plan, payload, env, applyOpts);
+      recordEntry(env, { ...applied.manifest, payload_hash: currentHash });
+      if (steps_executed === 0) upToDate("nothing to change");
+      else {
+        const done = { target: adapter.target, status: "applied", postNotes } as const;
+        results.push(copies === undefined ? done : { ...done, copies });
+      }
     } catch (exc) {
       if (exc instanceof InstallError) {
         const open = exc.kind === "user-modified-block" && startsWithoutFlags(previous);
@@ -304,14 +325,12 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
           error: open ? `${exc.message} ${UNPROTECTED_NOTE}` : exc.message,
           hint: exc.hint,
           kind: exc.kind === "user-modified-block" ? "user-modified-block" : undefined,
+          ...(exc.copies !== undefined && exc.copies.length > 0 && { copies: exc.copies }),
         });
       } else {
         results.push({ target: adapter.target, status: "error", error: (exc as Error).message });
       }
-      continue;
     }
-
-    results.push({ target: adapter.target, status: "applied", postNotes: plan.postNotes });
   }
 
   return { targets: results };

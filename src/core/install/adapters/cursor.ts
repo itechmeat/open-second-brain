@@ -23,6 +23,8 @@ export const cursorAdapter = createJsonMcpAdapter({
   target: "cursor",
   label: "Cursor",
   resolveConfigPath: configPath,
+  // Beside `command`, `args` and `env`: https://cursor.com/docs/mcp
+  hostKeys: ["type", "envFile"],
   postNotes: ["Restart the Cursor app to load the new MCP servers."],
   notes: ["scope: user-global (~/.cursor/mcp.json)"],
 });

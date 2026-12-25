@@ -234,7 +234,7 @@ describe("a registration an earlier version wrote", () => {
     const env = makeEnv();
     const options = { dryRun: false, force: false, target: null };
     writeFileSync(join(home, ".grok", "config.toml"), "[mcp_servers.open-second-brain]\n");
-    expect(runUpdate(reg, env, options).targets[0]!.status).toBe("applied");
+    expect(runUpdate(reg, env, { ...options, force: true }).targets[0]!.status).toBe("applied");
     for (const file of files()) {
       const text = readFileSync(file, "utf8");
       expect(text).toMatch(FLAGS);

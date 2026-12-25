@@ -1055,6 +1055,147 @@ export interface AtomicCreateExclusiveOptions {
   readonly mode?: number;
 }
 
+/** A copy of a file that is about to change could not be made, so nothing was changed. */
+export class HostCopyError extends Error {
+  constructor(file: string, why: string, options?: { readonly cause?: unknown }) {
+    super(`no copy of ${file} could be made (${why}), so it was left as it is`, options);
+    this.name = "HostCopyError";
+  }
+}
+
+/** Names tried for one copy: `<file>.bak.<ms>`, then `-2`, `-3` and so on. */
+const HOST_COPY_ATTEMPTS = 128;
+
+/**
+ * The first name beside `file` that `take` could give what is kept of it.
+ * `take` answers false for a name that is in use, and is never asked to
+ * replace one.
+ */
+function keptBeside(file: string, take: (kept: string) => boolean): string {
+  const base = `${file}.bak.${Date.now()}`;
+  for (let attempt = 1; attempt <= HOST_COPY_ATTEMPTS; attempt += 1) {
+    const kept = attempt === 1 ? base : `${base}-${attempt}`;
+    try {
+      if (take(kept)) return kept;
+    } catch (err) {
+      throw new HostCopyError(file, (err as Error).message, { cause: err });
+    }
+  }
+  throw new HostCopyError(file, `${HOST_COPY_ATTEMPTS} names are in use`);
+}
+
+/**
+ * Write `bytes` into a new private file `copy`; false when the name is in
+ * use. Without a hard link, which some file systems lack.
+ */
+function createCopy(copy: string, bytes: Uint8Array): boolean {
+  let fd: number;
+  try {
+    fd = openSync(copy, "wx", PRIVATE_MODE);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === FILE_EXISTS_CODE) return false;
+    throw err;
+  }
+  try {
+    writeAll(fd, bytes);
+    fsyncSync(fd);
+  } catch (err) {
+    closeSync(fd);
+    unlinkWithRetry(copy);
+    throw err;
+  }
+  closeSync(fd);
+  return true;
+}
+
+/** The bytes of `file`, null when there is none. */
+function bytesOf(file: string): Buffer | null {
+  try {
+    return readFileSync(file);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+/**
+ * Run `change`, which may change the file of a host at `path`, with the
+ * bytes from before kept in a copy beside it, for a link beside the file it
+ * names. Returns the path of the copy, or null when the bytes stayed equal
+ * and the copy was taken away again. A copy that cannot be made stops the
+ * change.
+ */
+export function withHostCopy(path: string, change: () => void): string | null {
+  const file = linkedFile(path);
+  const before = bytesOf(file);
+  if (before === null) {
+    change();
+    return null;
+  }
+  const copy = keptBeside(file, (kept) => createCopy(kept, before));
+  const unchanged = (): boolean => bytesOf(file)?.equals(before) === true;
+  try {
+    change();
+  } catch (err) {
+    // A file another program changed meanwhile was not changed here.
+    if (isFileDrift(err) || unchanged()) {
+      unlinkWithRetry(copy);
+      throw err;
+    }
+    throw new Error(`${(err as Error).message}; ${file} as it was before is kept at ${copy}`, {
+      cause: err,
+    });
+  }
+  if (!unchanged()) return copy;
+  unlinkWithRetry(copy);
+  return null;
+}
+
+/**
+ * Give the file of a host at `path` the text `next`, or remove it for
+ * null, with the bytes from before kept beside it ({@link withHostCopy}).
+ * Returns the path of the copy; null when there was no file, or when it
+ * already holds `next` and nothing was written.
+ *
+ * `expectBefore` is the text the caller read, as {@link readHostFile} gives
+ * it: empty also stands for no file. Without it whatever is there now is
+ * replaced.
+ */
+export function replaceHostFile(
+  path: string,
+  next: string | null,
+  opts: AtomicWriteOptions = HOST_FILE_WRITE,
+): string | null {
+  const file = opts.followLink === true ? linkedFile(path) : path;
+  const present = bytesOf(file);
+  const read = opts.expectBefore;
+  const expectBefore = read === "" && present === null ? null : read;
+  if (expectBefore !== undefined) assertExpectedBefore(file, expectBefore);
+  if (next === null ? present === null : present?.equals(Buffer.from(next, "utf8")) === true) {
+    return null;
+  }
+  return withHostCopy(file, () => {
+    if (next !== null) {
+      atomicWriteFileSync(file, next, { ...opts, expectBefore });
+      return;
+    }
+    if (expectBefore !== undefined) assertExpectedBefore(file, expectBefore);
+    unlinkWithRetry(path);
+  });
+}
+
+/**
+ * Take what stands at `path`, a folder for one, out of the way of a file of
+ * ours: it gets a name of its own beside it, which is returned.
+ */
+export function moveAside(path: string): string {
+  return keptBeside(path, (kept) => {
+    if (lstatSync(kept, { throwIfNoEntry: false }) !== undefined) return false;
+    renameWithRetry(path, kept);
+    return true;
+  });
+}
+
 /** The longest file name common file systems take, in bytes. */
 const NAME_MAX_BYTES = 255;
 

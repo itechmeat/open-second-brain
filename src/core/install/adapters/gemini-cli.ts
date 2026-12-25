@@ -17,6 +17,9 @@ export const geminiCliAdapter = createJsonMcpAdapter({
   target: "gemini-cli",
   label: "Google Gemini CLI",
   resolveConfigPath: configPath,
+  // Beside `command`, `args` and `env`:
+  // https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md
+  hostKeys: ["cwd", "timeout", "trust", "includeTools", "excludeTools"],
   postNotes: ["Start `gemini` to load the registered MCP servers."],
 });
 
