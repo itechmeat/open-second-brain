@@ -7,7 +7,7 @@
  */
 
 import type { BacklinkIndex, BacklinkIndexPort } from "../link-graph/index.ts";
-import { readerRefView } from "../artifact-ref-view.ts";
+import { type ArtifactRefView, readerRefView } from "../artifact-ref-view.ts";
 import { brainDirs } from "../paths.ts";
 import { isBrainArtifactId } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
@@ -40,9 +40,9 @@ export const brokenBacklinkCheck: DoctorCheck = {
     // Brain layer naturally has no backlinks, and `buildBacklinkIndex`
     // would already return an empty map, but we save the parse pass.
     if (knownBasenames.size === 0) return;
-    const index = buildIndex(vault, uncertain, belowLocal, policy);
-    if (index === null) return;
     const view = readerRefView(vault, readableBelowLocal(ctx), belowLocal);
+    const index = buildIndex(vault, uncertain, view, belowLocal, policy);
+    if (index === null) return;
     const targets = view.filtersNothing
       ? [...index]
       : [...index].toSorted(([a], [b]) => compareCodeUnits(a, b));
@@ -91,11 +91,16 @@ const BACKLINK_SITE = "brain.doctor.brokenBacklinks";
 function buildIndex(
   vault: string,
   uncertain: DoctorUncertainEntry[],
+  refs: ArtifactRefView,
   withholdsPrivate: boolean,
   policy: BacklinkIndexPort,
 ): BacklinkIndex | null {
   try {
-    return policy.buildBacklinkIndex(vault, undefined, { policy, withholdsPrivate });
+    return policy.buildBacklinkIndex(vault, undefined, {
+      policy,
+      withholdsPrivate,
+      ...(refs.filtersNothing ? {} : { refs }),
+    });
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     reportSweptFailure(

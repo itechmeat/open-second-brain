@@ -1,0 +1,11 @@
+--- a/src/core/dream/queue/rollup-work.ts
++++ b/src/core/dream/queue/rollup-work.ts
+@@ -130,7 +130,7 @@
+   // private after the answer was accepted, or after the note was written.
+   const isPrivate = item.partition === "private" || inputPrivate(item, context);
+   const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>
+-    existing?.["written_by_item"] === item.id && (!isPrivate || isPrivateFrontmatter(existing));
++    existing?.["written_by_item"] === item.id;
+   if (inStore) {
+     const existing = readLanePage(vault, abs, context.place.configPath)?.frontmatter;
+     if (done(existing)) return [target];

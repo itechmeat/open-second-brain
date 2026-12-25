@@ -47,7 +47,8 @@ import {
   normaliseWikilinkTarget,
 } from "../wikilink.ts";
 import { storeLogDays } from "../../audit/log-days.ts";
-import { withoutPrivateEntries } from "../log-events-at-reach.ts";
+import type { ArtifactRefView } from "../artifact-ref-view.ts";
+import { logEntriesAtReach, withoutPrivateEntries } from "../log-events-at-reach.ts";
 import { listLogShardFiles, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";
 
@@ -152,6 +153,12 @@ export interface BacklinkIndexOptions {
   /** The page view of the preference and signal folds. */
   readonly policy: AliasPagePolicy;
   readonly withholdsPrivate?: boolean;
+  /**
+   * The reader's view: a page it hides references nothing, and neither does a
+   * log event that names one. Whoever answers a reader below local reach out
+   * of this index passes it.
+   */
+  readonly refs?: ArtifactRefView;
 }
 
 /** The index build and the page view it reads, as a synchronous caller receives them. */
@@ -195,7 +202,7 @@ export function buildBacklinkIndex(
   const push = (target: string, ref: BacklinkRef): void => {
     // The SOURCE decides visibility: a ref names the artifact that wrote
     // it, so publishing one publishes that artifact's id.
-    if (!view.visible(ref.source)) return;
+    if (!view.visible(ref.source) || opts.refs?.visible(ref.source) === false) return;
     const parsed = parseWikilinkRich(target);
     const bare = parsed.target;
     if (!bare) return;
@@ -231,7 +238,7 @@ export function buildBacklinkIndex(
   };
 
   const fail = (row: BacklinkParseFailure): void => {
-    if (!view.visible(row.source)) return;
+    if (!view.visible(row.source) || opts.refs?.visible(row.source) === false) return;
     unparsed.push(Object.freeze(row));
   };
 
@@ -245,7 +252,7 @@ export function buildBacklinkIndex(
   collectSignals(pagesOf(dirs.inbox), push, fail);
   collectSignals(pagesOf(dirs.processed), push, fail);
   collectSignals(pagesOf(dirs.archived), push, fail);
-  collectLog(vault, dirs.log, push, fail, opts.withholdsPrivate === true);
+  collectLog(vault, dirs.log, push, fail, opts);
 
   // Freeze each entry's array so downstream callers can't mutate the
   // shared index.
@@ -415,7 +422,7 @@ function collectLog(
   dir: string,
   push: (target: string, ref: BacklinkRef) => void,
   fail: (row: BacklinkParseFailure) => void,
-  withholdsPrivate: boolean,
+  { withholdsPrivate, refs }: BacklinkIndexOptions,
 ): void {
   // Store-only (task 2.10): the log is the store's `log-event` records.
   const stored = storeLogDays(vault);
@@ -441,7 +448,8 @@ function collectLog(
     }
     // Below local reach an event of the store's `private` partition
     // references nothing (`withholdsPrivate`).
-    for (const e of withoutPrivateEntries(entries, withholdsPrivate)) {
+    const shown = withoutPrivateEntries(entries, withholdsPrivate === true);
+    for (const e of refs === undefined ? shown : logEntriesAtReach(refs, shown)) {
       // Walk every payload value, pulling wikilink targets out of
       // scalar fields and string arrays alike. We don't whitelist
       // which fields can carry references — the payload key becomes

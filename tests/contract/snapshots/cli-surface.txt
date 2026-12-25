@@ -828,7 +828,7 @@ brain ideas
   summary Ranked next-direction candidates from open loops
   flag --json boolean inherited
 brain entity
-  summary Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge
+  summary Canonical entity registry: set, get, list, relate, archive, distinct, prune, lexicon, merge
   flag --json boolean inherited
 brain session-hook
   summary Capture runtime lifecycle hook payloads

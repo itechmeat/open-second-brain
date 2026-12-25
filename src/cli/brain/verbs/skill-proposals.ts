@@ -1,6 +1,6 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import {
   resolveSkillsDir,
@@ -705,6 +705,7 @@ function rewriteScore(argv: string[]): number {
           candidateScore: selection.candidateRate,
           heldoutScore: heldoutScores.length > 0 ? passedRateOf(heldoutScores) : 1,
           incumbentVersion: incumbent.version,
+          skillsRoot: dirname(dirname(incumbent.path)),
         });
         if (result.outcome !== "created") {
           throw new CliError(

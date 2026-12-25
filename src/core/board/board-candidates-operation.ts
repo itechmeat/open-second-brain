@@ -606,6 +606,7 @@ export function boardCandidatesOperation(deps: BoardWorkDeps): DreamWorkOperatio
     closedPredecessor: "release",
     text: true,
     deviceBound: true,
+    checksInputItself: true,
     serve: serveCandidates,
     // Every answer reaches apply, which ends one it cannot apply in the one terminal path.
     validate: () => null,

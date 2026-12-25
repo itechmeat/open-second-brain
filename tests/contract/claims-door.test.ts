@@ -92,7 +92,14 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["MergeFrontmatterTieredOptions"],
   },
   "./entities/index-builder.ts": {
-    values: ["ENTITY_CONFLICT_KIND", "buildEntityIndex", "conflictClaimants", "entityIndexOver"],
+    values: [
+      "ENTITY_CONFLICT_KIND",
+      "buildEntityIndex",
+      "conflictClaimants",
+      "entityIndexOver",
+      "heldApart",
+      "heldApartIds",
+    ],
     types: ["EntityIndex"],
   },
   "./entities/label-hygiene.ts": {
@@ -108,6 +115,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./entities/not-same.ts": { values: ["recordNotSame", "setEntitiesApart"], types: [] },
   "./entities/page-merge.ts": {
     values: ["EntityMergeError", "applyEntityMerge", "entityMergePlanHash", "planEntityMerge"],
     types: ["EntityMergePlan"],
@@ -313,6 +321,7 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
       "buildEntityIndex",
       "conflictClaimants",
       "entityIndexOver",
+      "heldApart",
     ],
     "./entities/label-hygiene.ts": ["findMalformedEntityLabels"],
     "./entities/person-nicknames.ts": ["PERSON_NICKNAMES_ARTIFACT_REL"],
@@ -333,7 +342,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/text/index.ts": ["normalizeSchemaToken", "readLabels"],
 };
 
-const MEMBER_COUNT = 143;
+const MEMBER_COUNT = 147;
 const TYPE_COUNT = 37;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
 /** The compiler codes of an import of a name a module does not export. */

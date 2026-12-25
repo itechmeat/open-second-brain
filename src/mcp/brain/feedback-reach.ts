@@ -31,5 +31,5 @@ export function preferenceSlugHeldInPrivate(
     return storePreferenceIdIsKnownPrivate(`pref-${slug}`, configPath);
   }
   const path = preferencePathOf(vault, slug);
-  return existsSync(path) && isPrivatePageFile(path);
+  return existsSync(path) && isPrivatePageFile(path, vault);
 }

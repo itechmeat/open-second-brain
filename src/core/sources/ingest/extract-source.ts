@@ -10,10 +10,13 @@
  * section (`## Parts` or `## Table`); for every other source nothing.
  */
 
+import { resolve } from "node:path";
+
 import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
+import { inheritedVisibility } from "../../store/private-page.ts";
 import { matchFrontmatterBlock, parseReservedFrontmatter } from "../../vault.ts";
-import { stripPrivateAfterCodes, stripSignInSecrets } from "../../redactor.ts";
+import { stripSignInSecrets } from "../../redactor.ts";
 import { isSourceHidden, readSourceOrigin, SourceTrustError } from "../intake/source-trust.ts";
 import { INTAKE_TRUST, type IntakeTrust, sourceContentHashFrontmatter } from "../../text/index.ts";
 import { extractHtml, type HtmlExtractResult, renderPartsSection } from "./extract-html.ts";
@@ -34,6 +37,7 @@ import {
   type TableNoteRendered,
   type TableNoteResult,
   type TableNoteSkipped,
+  visibleTableText,
 } from "./table-note.ts";
 
 /** What the dispatch made of one source's bytes. */
@@ -139,6 +143,12 @@ function withoutLeadingFrontmatter(bytes: Uint8Array): {
   return { bytes: bytes.subarray(skipped), skipped };
 }
 
+/** The length of a leading frontmatter block of `text`, with the byte-order mark before it. */
+function headLength(text: string): number {
+  const mark = text.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
+  return mark + (matchFrontmatterBlock(text.slice(mark))?.length ?? 0);
+}
+
 /**
  * The text of the source at `path` as it is archived: that of a table with
  * the cells its names declare credentials replaced
@@ -150,10 +160,8 @@ export function archivableSourceText(path: string, bytes: Uint8Array): string {
   const text = UTF8_LENIENT.decode(bytes);
   const format = sourceFormatOf(path);
   if (format === null || !isTableFormat(format)) return stripSignInSecrets(text);
-  const visible = stripPrivateAfterCodes(text);
-  const mark = visible.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
-  const body = visible.slice(mark);
-  const head = mark + (matchFrontmatterBlock(body)?.length ?? 0);
+  const visible = visibleTableText(path, text, headLength);
+  const head = headLength(visible);
   return stripSignInSecrets(
     visible.slice(0, head) + hideTableCredentials(path, visible.slice(head)),
   );
@@ -271,7 +279,11 @@ export function deriveSourceSection(
     [SOURCE_FORMAT_FRONTMATTER_KEY]: format,
     ...sourceContentHashFrontmatter(origin.contentHash),
   };
-  const visibility = sourceVisibility(origin.bytes);
+  const visibility = inheritedVisibility(
+    resolve(vault, source),
+    vault,
+    sourceVisibility(origin.bytes),
+  );
   const reach = visibility.length > 0 ? { visibility } : {};
   const extraction = extractSource(source, origin.bytes);
   if ("html" in extraction) {

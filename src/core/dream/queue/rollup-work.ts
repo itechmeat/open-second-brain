@@ -38,6 +38,8 @@ import {
 import type { StorePartition } from "../../store-engine/index.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { readPreferences, readRetired } from "../../store/read/preferences.ts";
+import { configuredStore, readEntitiesOf } from "../../store/read/store-entities.ts";
+import { isStoreOnly } from "../../store/store-only.ts";
 import {
   lanePagesInStore,
   laneVaultRoot,
@@ -225,7 +227,23 @@ function factPrivacy(context: DreamWorkContext): (id: string) => boolean {
  */
 function inputPrivate(item: DreamWorkItem, context: DreamWorkContext): boolean {
   if (rungOf(item) === "fact") return item.body.evidence.some(factPrivacy(context));
-  return currentInput(item, context)?.partition === "private";
+  const input = currentInput(item, context);
+  // What cannot be read in full may hide the record that makes it private.
+  return input?.unavailable === true || input?.partition === "private";
+}
+
+/**
+ * Whether the facts can be read in full now. A part of the store that cannot
+ * be read, or a record whose body is not there yet, hides facts that a
+ * summary would take for removed ones; both are named in `unreadable`. A body
+ * set aside as lost is not waited for.
+ */
+function factsReadable({ vault, place }: DreamWorkContext): boolean {
+  const { configPath } = place;
+  if (vault !== null && !isStoreOnly({ vault, configPath })) return true;
+  const store = configuredStore(configPath);
+  if (store === null) return false;
+  return readEntitiesOf(store).unreadable.length === 0;
 }
 
 /** The input of an item a private fact or a private lower item stands behind now. */
@@ -257,12 +275,17 @@ function privateBehind(
   return false;
 }
 
+/**
+ * What a summary is written from, as the store holds it now: the set of its
+ * sources, not their words, so a fact written again changes nothing.
+ */
 function currentInput(
   item: DreamWorkItem,
   context: DreamWorkContext,
 ): ReturnType<DreamWorkOperation["currentInput"]> {
-  const rung = item.body.payload["tier"];
-  if (rung === "fact") {
+  const unavailable = { unavailable: true, input_hash: item.body.input_hash } as const;
+  if (!factsReadable(context)) return unavailable;
+  if (rungOf(item) === "fact") {
     const facts = factIndex(context);
     const kept = item.body.evidence.filter((id) => facts.has(id));
     if (kept.length === 0) return null;
@@ -274,6 +297,7 @@ function currentInput(
     };
   }
   const state = readDreamWork(context.store);
+  if (state.unreadable.length > 0) return unavailable;
   const resolve = (id: string): string => {
     const seen = new Set<string>();
     let current = id;
@@ -286,7 +310,10 @@ function currentInput(
       current = successor.successor;
     }
   };
-  const evidence = [...new Set(item.body.evidence.map(resolve))];
+  // A lower item that was closed and not replaced has no summary to build on.
+  const evidence = [...new Set(item.body.evidence.map(resolve))].filter(
+    (id) => state.items.get(id)?.state !== "closed",
+  );
   if (evidence.length === 0) return null;
   // A successor that is not here went to a partition this device does not hold.
   const unseen = evidence.some((id) => !item.body.evidence.includes(id) && !state.items.has(id));

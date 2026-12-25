@@ -17,7 +17,7 @@ import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { logEntryAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { logEntryAtReach, recordRefs, recordShown } from "../../core/brain/log-events-at-reach.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import {
@@ -36,10 +36,18 @@ import {
 import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.ts";
 import { withoutPrivateParts } from "../../core/redactor.ts";
 import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
+import {
+  CHECKOUT_FIELDS,
+  matchFrontmatterBlock,
+  TRANSPORT_REACH,
+  type TransportReach,
+} from "../../core/paths/index.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
+import type { RuleShown } from "../../core/rules/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
+import type { RecordAtReach, RuleReads } from "./record-at-reach.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import {
   readableAtContextReach,
@@ -78,11 +86,14 @@ export function sourceRefShown(ctx: ServerContext): SourceShown {
   );
 }
 
-/** The links of the texts a bundle puts together for this caller. See {@link shownLinks}. */
-export function sourceLinksShown(ctx: ServerContext): ShownLinks {
-  return shownLinks(
-    recordedSources(ctx.vault, readableAtContextReach(ctx), requestRefView(ctx), sourceReach(ctx)),
-  );
+/**
+ * The links of the texts a bundle puts together for this caller, whose pages
+ * are read from `vault`. See {@link shownLinks}.
+ */
+export function sourceLinksShown(ctx: ServerContext, vault: string = ctx.vault): ShownLinks {
+  const reach = sourceReach(ctx);
+  const refs = readerRefView(vault, readableAtContextReachOrUndefined(ctx), reach.belowLocal);
+  return shownLinks(recordedSources(vault, readableAtContextReach(ctx), refs, reach));
 }
 
 /**
@@ -99,6 +110,58 @@ export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | un
     sourceReach(ctx),
   );
   return (ref) => verdict(ref) === "withheld";
+}
+
+const CHECKOUT_KEYS = Object.values(CHECKOUT_FIELDS).join("|");
+
+/** A line of front matter that holds a {@link CHECKOUT_FIELDS} value. */
+const CHECKOUT_LINE_RE = new RegExp(`^(?:${CHECKOUT_KEYS}):.*(?:\\n|$)`, "gmu");
+
+/** Such a field in a text whose lines were made one. */
+const CHECKOUT_PAIR_RE = new RegExp(`(?:${CHECKOUT_KEYS}):[^\\S\\n]*\\S+[^\\S\\n]?`, "gu");
+
+/** What a window puts before a text it cut. */
+const CUT_START_RE = /^(\s*(?:…|\.{3})\s*)([\s\S]*)$/u;
+
+/** How much of what follows a cut field is compared with the page. */
+const CUT_CONTEXT = 12;
+
+const flat = (text: string): string => text.replace(/\s+/gu, " ").trim();
+
+/**
+ * `text` of `page` for a reader below local reach: without what the page keeps
+ * in a private region, and without the state of the checkout in its front matter.
+ */
+export function textFromAfar(text: string, page: string): string {
+  const shown = withoutPrivateParts(text, page);
+  const head = page.slice(0, matchFrontmatterBlock(page)?.length ?? 0);
+  const held = (head.match(CHECKOUT_LINE_RE) ?? []).map(flat);
+  if (held.length === 0) return shown;
+  // A card has all its words on one line. What it holds of these fields goes
+  // word by word where the value is not the one the page has now.
+  return held
+    .reduce((left, field) => left.replaceAll(`${field} `, ""), withoutCutField(shown, held, page))
+    .replace(CHECKOUT_LINE_RE, "")
+    .replace(CHECKOUT_PAIR_RE, "");
+}
+
+/** `text` without the end of one of the `held` fields of `page` that a window begins in. */
+function withoutCutField(text: string, held: ReadonlyArray<string>, page: string): string {
+  const whole = flat(page);
+  const [, mark, cut] = CUT_START_RE.exec(text) ?? [];
+  if (mark === undefined || cut === undefined) return text;
+  for (const field of held) {
+    for (let from = 0; from < field.length; from++) {
+      const end = field.slice(from).trimStart();
+      if (!cut.startsWith(end)) continue;
+      const rest = cut.slice(end.length);
+      // The words after it tell the field from a text that only begins alike.
+      if (whole.includes(flat(`${field} ${flat(rest).slice(0, CUT_CONTEXT)}`))) {
+        return mark + rest;
+      }
+    }
+  }
+  return text;
 }
 
 /**
@@ -118,7 +181,8 @@ export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | un
  * fence's origin attribute naming the derived provenance. What the page
  * holds in a private region is taken out first: a body is often a slice
  * of its page, and only the page tells whether the slice starts or ends
- * inside a region.
+ * inside a region. So is the state of the checkout a page was written in, which
+ * is told on this machine only.
  *
  * The fence lives inside the field the text was read from, so no output
  * schema changes; a reference the request's view withholds never
@@ -155,12 +219,72 @@ export function deliveryView(
       // Windows separators a caller's spelling carries so the probe
       // names the same page on every host.
       const origin = pageOriginForDelivery(vault, posixRel(rel), cache);
-      return shapeStoredTextForDelivery(withoutPrivateParts(text, pageOf(posixRel(rel))), {
+      return shapeStoredTextForDelivery(textFromAfar(text, pageOf(posixRel(rel))), {
         treatment: storedTextTreatment(origin),
         origin: deliveryOriginLabel(origin),
       }).text;
     },
   };
+}
+
+/**
+ * How the records of one request are served: their texts through the delivery
+ * binding and, below local reach, their fields through {@link RecordAtReach}.
+ */
+export interface RecordDelivery {
+  readonly shape: ReturnType<typeof deliveryView>["shape"];
+  /** `null` at local reach, where a record is served as it is stored. */
+  readonly records: RecordAtReach | null;
+}
+
+/**
+ * The {@link RecordDelivery} of one request whose log rows `refs` judges.
+ * `vault` is the root the records are read from, `served` the vault the
+ * request serves, `null` with none.
+ */
+export async function recordDelivery(
+  ctx: ServerContext,
+  refs: ArtifactRefView,
+  vault: string,
+  served: string | null = vault,
+): Promise<RecordDelivery> {
+  const { reach, shape } = deliveryView(ctx);
+  if (reach === TRANSPORT_REACH.local) return { shape, records: null };
+  const { recordAtReach } = await import("./record-at-reach.ts");
+  const links = sourceLinksShown(ctx, vault);
+  return { shape, records: await recordAtReach(links, refs, vault, served) };
+}
+
+/**
+ * What gives the rules of a digest the figures a reader below local reach may
+ * see. At local reach there is nothing to give and the digest shows the stored
+ * ones.
+ */
+export async function rulesShown(
+  local: boolean,
+  refs: ArtifactRefView,
+  vault: string | null,
+): Promise<{ readonly ruleShown?: RuleShown }> {
+  if (local) return {};
+  const { rulesAtReach } = await import("./record-at-reach.ts");
+  return { ruleShown: await rulesAtReach(refs, vault) };
+}
+
+/**
+ * `policy` for a pass whose findings follow from how the rules were used: below
+ * local reach it is given the uses this caller may see and their figures.
+ */
+export async function rulesCountedFor<T extends RuleReads>(
+  ctx: ServerContext,
+  policy: T,
+): Promise<T> {
+  const reach = contextReach(ctx);
+  if (reach === TRANSPORT_REACH.local) return policy;
+  const { countedRuleReads } = await import("./record-at-reach.ts");
+  const vault = contextVault(ctx);
+  // With no vault every page is a store record and no owner gate is set.
+  const refs = vault === null ? reachView(vault, reach) : requestRefView(ctx);
+  return countedRuleReads(refs, vault, policy);
 }
 
 /**
@@ -259,9 +383,9 @@ export function eventsAtReach(
 }
 
 /**
- * May this caller read the record `id` names, under every spelling it
- * answers to? A record refused here is answered as an absent one.
+ * May this caller read the record `id` names, judged by the page that
+ * answers to it? A record refused here is answered as an absent one.
  */
 export function recordReadable(refs: ArtifactRefView, id: string): boolean {
-  return refs.row(...recordRefs(id));
+  return recordShown(refs, id);
 }

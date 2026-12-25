@@ -836,7 +836,10 @@ async function brainDream(argv: string[]): Promise<number> {
     ok(
       `model_work: ${work.produced} produced, ${asked} asked, ${work.waiting} waiting, ` +
         `${work.applied} applied, ${work.abstained} abstained` +
-        (work.waiting > 0 ? " (the dream work queue says why they wait)" : ""),
+        (work.skipped !== undefined ? `, ${work.skipped} left out (input changed or gone)` : "") +
+        (work.waiting > 0
+          ? " (the dream work queue lists them, the doctor names store data that has not arrived)"
+          : ""),
     );
   }
   if (summary.judgment === "elsewhere") {

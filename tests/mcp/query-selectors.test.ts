@@ -393,13 +393,18 @@ describe("memories by id", () => {
     put(join(vault, "sig-2026-05-01-dot.md"), "Open\n");
     const rule = readFileSync(join(preferences, `${PREF_RESERVED}.md`), "utf8");
     put(join(preferences, "pref-door.md"), opened(rule));
-    const signals = JSON.stringify(await outcome(REMOTE, { topic: TOPIC }));
-    const rules = JSON.stringify(await outcome(REMOTE, { topic: "reserved" }));
+    const byTopic = [
+      await outcome(REMOTE, { topic: TOPIC }),
+      await outcome(REMOTE, { topic: "reserved" }),
+    ];
+    const [signals, rules] = byTopic.map((answer) => JSON.stringify(answer));
     // The other tests read the same brain.
     for (const page of made) rmSync(page);
+    // Both are answers, not refusals, which would hold no words either.
+    expect(byTopic).toMatchObject([{ mode: "topic" }, { mode: "topic" }]);
     // Their text would be shaped for the private page.
-    expect(signals + rules).not.toContain("Open words of");
-    expect(signals + rules).not.toContain("Principle of reserved");
+    expect(`${signals}${rules}`).not.toContain("Open words of");
+    expect(`${signals}${rules}`).not.toContain("Principle of reserved");
   });
 
   test("a lapsed signal and a processed one are found, a corrected one is not", async () => {

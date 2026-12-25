@@ -339,7 +339,7 @@ export function writePreferenceTxn(
           private: () =>
             storeOnly
               ? (storePreferenceEntry(slug, options.configPath)?.private ?? true)
-              : isPrivatePageFile(result.path),
+              : isPrivatePageFile(result.path, vault),
         },
         { now: audit.now?.() ?? new Date() },
       );

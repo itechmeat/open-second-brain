@@ -52,9 +52,12 @@ import {
   requirePolicyOperations,
   withConfigFile,
 } from "../../paths/index.ts";
+import { lstatSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { toPosix, vaultRelative } from "../../path-safety.ts";
+import { pathIsInside, toPosix, vaultRelative } from "../../path-safety.ts";
+import { insideWithheldSkill, pageMark, skillFolderMark } from "../../vault.ts";
+import { SKILL_FILE_NAME } from "../path-constants.ts";
 import { lookAtDirectory } from "../../fs/index.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 
@@ -119,7 +122,12 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { readableBelowLocal, storeCheck, storeOpenFailureDetail } from "./store-check.ts";
+import {
+  readableBelowLocal,
+  storeCheck,
+  storeOpenFailureDetail,
+  withholdsPrivate,
+} from "./store-check.ts";
 import { requireStoreSideReads, runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
@@ -631,9 +639,10 @@ function runDoctorPass(
   // its three directory reads have to be able to report. Resolved before
   // any check runs, an unreadable `Brain/preferences` or a `Brain/log`
   // that is a regular file ended the pass with no findings at all.
+  const nameable = nameableBelowLocal(vault, opts);
   const findings: DoctorFindings = {
     issues: [],
-    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
+    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable, nameable)),
   };
   const ctx = resolveContext(vault, opts, findings.uncertain, configPath);
   for (const check of doctorChecks(opts.installationChecks ?? installationChecks())) {
@@ -678,8 +687,9 @@ function runDoctorPass(
 
   // Partition by severity. Stable sort preserves discovery order which
   // is convenient for tests asserting on `path`+`code`.
-  const warnings = findings.issues.filter((i) => i.severity === "warning");
-  const errors = findings.issues.filter((i) => i.severity === "error");
+  const issues = nameable === undefined ? findings.issues : findings.issues.filter(nameable);
+  const warnings = issues.filter((i) => i.severity === "warning");
+  const errors = issues.filter((i) => i.severity === "error");
 
   // v0.10.16 trust layer. Each computation is best-effort: a failure
   // in a helper must not poison the legacy warning / error stream.
@@ -795,9 +805,10 @@ function runArchivedTreePass(
   opts: RunDoctorOptions,
   configPath: string,
 ): RunDoctorResult {
+  const nameable = nameableBelowLocal(vault, opts);
   const findings: DoctorFindings = {
     issues: [],
-    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
+    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable, nameable)),
   };
   let config;
   try {
@@ -861,8 +872,9 @@ function runArchivedTreePass(
       /* doctor never throws */
     }
   }
-  const warnings = findings.issues.filter((i) => i.severity === "warning");
-  const errors = findings.issues.filter((i) => i.severity === "error");
+  const issues = nameable === undefined ? findings.issues : findings.issues.filter(nameable);
+  const warnings = issues.filter((i) => i.severity === "warning");
+  const errors = issues.filter((i) => i.severity === "error");
   const verificationCounts = verificationCountsOf(vault, opts);
   return Object.freeze({
     warnings: Object.freeze(warnings),
@@ -942,12 +954,44 @@ const PAGE_EXT = ".md";
 function uncertainAdmission(
   vault: string,
   readable: ((rel: string) => boolean) | undefined,
+  nameable: ((entry: { readonly path?: string }) => boolean) | undefined,
 ): UncertainAdmission | undefined {
-  if (readable === undefined) return undefined;
+  if (readable === undefined) return nameable;
   return (entry) =>
-    entry.path === undefined ||
-    !entry.path.endsWith(PAGE_EXT) ||
-    readable(toPosix(relative(vault, resolve(vault, entry.path))));
+    (nameable === undefined || nameable(entry)) &&
+    (entry.path === undefined ||
+      !entry.path.endsWith(PAGE_EXT) ||
+      readable(toPosix(relative(vault, resolve(vault, entry.path)))));
+}
+
+/**
+ * Below local reach, whether a finding may name its path; `undefined` at local
+ * reach, where every finding may. The page rule judges pages alone, and two
+ * other paths tell of what is withheld: a folder or a file of a withheld
+ * skill, and a link, whose target may be one. A link is named only when it
+ * leads to an open skill or an open note.
+ */
+function nameableBelowLocal(
+  vault: string,
+  opts: RunDoctorOptions,
+): ((entry: { readonly path?: string }) => boolean) | undefined {
+  if (!withholdsPrivate(opts)) return undefined;
+  const inWithheldSkill = insideWithheldSkill(vault);
+  return ({ path }) => {
+    if (path === undefined) return true;
+    const abs = resolve(vault, path);
+    if (!pathIsInside(abs, vault)) return true;
+    if (inWithheldSkill(join(abs, SKILL_FILE_NAME))) return false;
+    try {
+      const at = lstatSync(abs, { throwIfNoEntry: false });
+      if (at?.isSymbolicLink() !== true) return true;
+      if (statSync(abs).isDirectory()) return skillFolderMark(abs) === "open";
+      return abs.endsWith(PAGE_EXT) && pageMark(abs) === "open";
+    } catch {
+      // A link to nowhere, or a place that cannot be looked at.
+      return false;
+    }
+  };
 }
 
 /**
@@ -1096,6 +1140,7 @@ const DOCTOR_READ_MEMBERS = Object.freeze([
   "findMalformedEntityLabels",
   "findOversizedContinuityRows",
   "forecastStorageUsage",
+  "heldApart",
   "heldChunkDocCensus",
   "isNameablePlace",
   "isPersonCategory",

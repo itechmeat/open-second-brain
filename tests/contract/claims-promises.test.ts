@@ -24,13 +24,25 @@ import {
 } from "../helpers/unicode-samples.ts";
 
 const {
+  EntityMergeError,
   computeTruthStateWithConflicts,
   currentTruth,
+  entityLexicalAliasCandidates,
   listEntities,
   normalizeEntityName,
+  planEntityMerge,
+  setEntitiesApart,
   truthAt,
   upsertEntity,
-} = await openClaims().groups("claimGraph", "entities", "entityNames", "truth");
+} = await openClaims().groups(
+  "claimGraph",
+  "entities",
+  "entityLexicon",
+  "entityMerge",
+  "entityNames",
+  "entityPairs",
+  "truth",
+);
 
 const mkTemp = tempDirs();
 const SEED = 20261220;
@@ -306,6 +318,37 @@ describe("promise 2: truth at an instant follows validity", () => {
 });
 
 describe("promise 3: one entity per identity", () => {
+  test("two entities recorded as not the same are neither nominated nor merged until it is taken back", () => {
+    const vault = vaultWithSchema("o2b-claims-promise-3-apart-");
+    const now = new Date("2026-11-02T10:00:00Z");
+    for (const name of ["Ada Lovelace", "Ada K. Lovelace"]) {
+      upsertEntity(vault, {
+        category: "people",
+        name,
+        agent: "tester",
+        now,
+        platformDirsEnv: processDirsEnv(),
+      });
+    }
+    const apart = (undo: boolean) =>
+      setEntitiesApart(vault, { a: "Ada Lovelace", b: "Ada K. Lovelace", undo, now });
+    const nominated = () => entityLexicalAliasCandidates(vault, { threshold: 0.6 }).length;
+    const plan = () =>
+      planEntityMerge(
+        vault,
+        { keep: "Ada Lovelace", drop: "Ada K. Lovelace" },
+        { bypassEntityGuard: true },
+      );
+
+    expect(nominated()).toBe(1);
+    expect(apart(false).changed).toBe(true);
+    expect(nominated()).toBe(0);
+    expect(plan).toThrow(EntityMergeError);
+    expect(apart(true).changed).toBe(true);
+    expect(nominated()).toBe(1);
+    expect(plan).not.toThrow();
+  });
+
   const quoteSamples = [
     "'",
     "\u02BC",

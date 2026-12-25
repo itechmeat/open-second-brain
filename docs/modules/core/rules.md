@@ -10,7 +10,7 @@ The refusal vocabulary of a write with its error `WriteRefusedError` and the key
 
 The note mirror, its outcome table and the report composer of a mirror live in `src/core/brain/log.ts`, the appender the mirror writes through; the `mirror` group of the rules handle holds the signal mirror and the namespace resolver only, and the door exports no type `MirrorOutcome`.
 
-The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file. The groups `documentDeny` and `editHistory` repeat a member of `gates` and of `lifecycle` for the command that needs nothing else of them.
+The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file. The groups `documentDeny`, `evidenceFigures` and `editHistory` repeat a member of `gates`, of `checks` and of `lifecycle` for the caller that needs nothing else of them.
 
 The group `personRules` repeats three members of `subjects` over the one file that declares them, for a page about the person. The names of the view's pages and the checks of a page path are facts of `core/paths`, whose door exports them; no group of the rules handle holds them.
 
@@ -28,7 +28,7 @@ The module writes the preference, preference-evidence and preference-remove reco
 
 1. Retiring keeps the rule and keeps it retired: no retirement, merge, supersede, tombstone or expiry removes its words or evidence; only a forget or a create over the retired rule does, and a retired rule becomes non-retired only through a later write of the owner, a write issued by a device that had not folded an agent or model retirement, or a create of its slug.
 2. The owner's decision stands: on every device that folds the owner's record of a rule's status, subject or words, no write at agent or model authority to the same incarnation changes that field, in any delivery order.
-3. A merge counts each evidence record of the dropped rule once on the device that writes it, interrupted and retried there, and never retires a pinned rule into an unpinned one.
+3. A merge counts each evidence record of the dropped rule once on the device that writes it, interrupted and retried there, never retires a pinned rule into an unpinned one, and never leaves a number, a date in digits or a name of two or more capitalised words of the dropped rule out of the kept one unless its caller accepts that; the first word of a sentence is not compared.
 4. A chain walk names a live tip only when it is one: a dangling successor reports `resolvedAll` false, and a cycle or exhausted depth reports `cycle` true.
 5. A state record carries no words, never makes a rule exist or brings back one a removal ended on any device, and loses to the record it comes from wherever both are read.
 6. The strike gate refuses an agent's rule about the person whose words the owner did not write exactly at the documented strike window and limit, never refuses the owner's writes, classifications or an equal classification, and counts the authenticated strike identity.

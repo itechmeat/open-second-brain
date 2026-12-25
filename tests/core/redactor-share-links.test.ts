@@ -89,6 +89,89 @@ test("a share link whose id looks like a token loses its fragment with token red
   }
 });
 
+test("a Proton Pass link keeps no key when a token takes a part of its path, in every spelling", async () => {
+  const mixed = fakeCredential("a1B2c3D4", "e5F6g7H8", "i9J0k1L2");
+  const spellings: ReadonlyArray<(link: string) => string> = [
+    (link) => link,
+    encodeURIComponent,
+    (link) => link.replaceAll("/", "\\/"),
+  ];
+  await fc.assert(
+    fc.property(
+      fc.constantFrom("s", "secure-link"),
+      fc.constantFrom("", "abc_", `${mixed}abc_`),
+      fc.stringMatching(/^[A-Za-z0-9]{0,14}(?:[-_][A-Za-z0-9]{1,26})?$/),
+      fc.constantFrom("", "/", "?a=b"),
+      fc.constantFrom(...spellings),
+      key,
+      (path, before, after, query, spelled, secret) => {
+        const address = `https://pass.proton.me/${path}/${before}${mixed}${after}${query}`;
+        const out = redactRawOutput(`see ${spelled(`${address}#${secret}`)} now`, {
+          redactTokens: true,
+        });
+        expect(out).not.toContain(VALUE_CORE);
+        expect(out).toMatch(/pass\.proton\..*(?:#|%23|%)\*{3}REDACTED\*{3} now$/);
+        expect(redactRawOutput(out, { redactTokens: true })).toBe(out);
+      },
+    ),
+    { numRuns: REDACTION_RUNS },
+  );
+  // The path itself goes for a token: from the last word of the older form on.
+  const out = redactRawOutput(`https://pass.proton.me/secure-link/${mixed}Wq3x#${VALUE_CORE}`, {
+    redactTokens: true,
+  });
+  expect(out).toBe(
+    `https://pass.proton.me/secure-${REDACTION_PLACEHOLDER}#${REDACTION_PLACEHOLDER}`,
+  );
+});
+
+test("a share link with a query keeps its address up to the first sign, encoded or not", async () => {
+  await fc.assert(
+    fc.property(
+      fc.constantFrom(
+        "https://keepersecurity.com/vault/share",
+        "https://share.1password.com/s",
+        "https://pass.proton.me/s/abcdef",
+        "https://pass.proton.me/secure-link/abcdef",
+      ),
+      fc.constantFrom(
+        "?x=1",
+        "/?x=1&y=",
+        `?x=${fakeCredential("a1B2c3D4", "e5F6g7H8", "i9J0k1L2")}`,
+      ),
+      key,
+      fc.constantFrom("", "?x=1#more", "%3Fx%3D1%23more"),
+      fc.boolean(),
+      (address, query, secret, behind, encoded) => {
+        const start = `${address}${query}#`;
+        const text = encoded ? encodeURIComponent(start) : start;
+        const out = redactRawOutput(`see ${text}${secret}${behind} now`);
+        expect(out).toBe(`see ${text}${REDACTION_PLACEHOLDER} now`);
+        const hidden = redactRawOutput(`see ${text}${secret}${behind} now`, { redactTokens: true });
+        expect(hidden).not.toContain(VALUE_CORE);
+        expect(hidden).not.toContain("more");
+      },
+    ),
+    { numRuns: REDACTION_RUNS },
+  );
+});
+
+test("a share link with two signs hides what stands behind each of them", () => {
+  const first = fakeCredential("q7Zz", "81kk", "Wm");
+  for (const address of [
+    "pass.proton.me/s/abcdef?x=1",
+    "keepersecurity.com/vault/share?x=1",
+    "share.1password.com/s?x=1",
+  ]) {
+    for (const sign of ["#", "%23"]) {
+      const text = `https://${address}%23${first})and${sign}${VALUE_CORE}`;
+      const out = redactRawOutput(text);
+      expect(out).not.toContain(first);
+      expect(out).not.toContain(VALUE_CORE);
+    }
+  }
+});
+
 test("a share link in a redirect parameter and in any field of a tree loses its fragment", async () => {
   await fc.assert(
     fc.property(

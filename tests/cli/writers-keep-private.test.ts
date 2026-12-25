@@ -50,8 +50,10 @@ afterEach(() => {
 
 /** Commands that meet a closed page or a private region on their own; each must succeed. */
 const MEETS_PRIVATE: ReadonlyArray<Argv> = [
+  ["brain", "entity", "set", "person", "Open Person"],
   ...CLOSED_WORDS.flatMap((word): Argv[] => [
     ["brain", "entity", "set", "person", `${word} person`, "--alias", `${word}-new`],
+    ["brain", "entity", "distinct", "Open Person", `${word} person`],
     ["brain", "entity", "archive", `${word} person`],
     ["brain", "entity", "archive", `${word} person`, "--restore"],
   ]),
@@ -166,7 +168,9 @@ test.each([...LAYOUTS])("no command shows a private word, pages kept as %s", asy
     const result = await runCli(
       argv.map((arg) => arg.replace("{vault}", vault).replace("{dir}", dir)),
       {
-        ...(stdin === undefined ? { subprocess: false } : { stdin }),
+        // `attest` reads a passphrase from stdin: a child process gets an empty one,
+        // this process could hold an open pipe and wait for ever.
+        ...(stdin === undefined ? { subprocess: argv[1] === "attest" } : { stdin }),
         env: home,
       },
     );

@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { buildEntityIndex } from "../../../src/core/claims/entities/index-builder.ts";
 import { entityIdentityKey } from "../../../src/core/claims/entities/canonical.ts";
@@ -36,6 +37,8 @@ import { writeLanePage } from "../../../src/core/store/lane-pages.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { recordingEmbedder } from "../../helpers/embedding-recorder.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+
+const { setEntitiesApart } = await openClaims().entityPairs();
 
 /** The configured provider of the search lane, bound as entry code binds it. */
 const resolveConfiguredProvider: ResolveEntityDedupEmbedder = (vault, opts) =>
@@ -115,6 +118,23 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
     expect(entityIdentityKey("org", "Google Inc")).toBe(keyInc);
     const after = buildEntityIndex(vault);
     expect(after.entities.map((e) => readFileSync(e.path, "utf8"))).toEqual(raw);
+  });
+
+  test("a pair held apart is not named, the other pairs of its entities are", async () => {
+    const names = ["Google LLC", "Google Inc", "Google Ltd"];
+    for (const name of names) seed("org", name);
+    setEntitiesApart(vault, { a: "Google LLC", b: "Google Inc", now: NOW });
+    const result = await detectEntityAliasCandidates(vault, {
+      resolveConfiguredProvider,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: fixedVectorProvider(Object.fromEntries(names.map((name) => [name, [1, 0, 0]]))),
+    });
+    expect(result.method).toBe("embedding");
+    expect(result.candidates.map((c) => [c.name_a, c.name_b].toSorted().join(" / "))).toEqual([
+      "Google Inc / Google Ltd",
+      "Google LLC / Google Ltd",
+    ]);
   });
 
   test("distinct entities below the threshold are not surfaced", async () => {

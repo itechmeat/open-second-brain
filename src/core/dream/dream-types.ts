@@ -193,6 +193,8 @@ export interface DreamRunSummary {
     readonly applied: number;
     /** Closed-question answers applied that decided nothing (below their threshold). */
     readonly abstained: number;
+    /** Accepted answers left out right before their write because what they were written from changed or is gone; absent when none was. Topic planning closes its own and does not count them here. */
+    readonly skipped?: number;
     /** Requests the decision model was asked before the pass, per closed operation. */
     readonly asked?: Readonly<Record<string, number>>;
   };
@@ -358,6 +360,8 @@ export interface DreamQueuePass {
   readonly queue: DreamQueue;
   produced: number;
   applied: number;
+  /** Accepted answers left out because their input changed or is gone; absent until one is. */
+  skipped?: number;
   /** Closed-question answers topic planning applied that decided nothing. */
   abstained: number;
   /** What the front door produced and asked before the pass (`decide-auto.ts`). */

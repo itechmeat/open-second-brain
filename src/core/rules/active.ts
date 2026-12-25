@@ -42,6 +42,8 @@ import { dirname, posix } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
 import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
+import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
+import type { RuleShown } from "./confidence.ts";
 import { computeMostApplied, type MostAppliedEntry } from "./most-applied.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 
@@ -132,6 +134,13 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
    * events of the store's `private` partition. Never reaches the write.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * The reader's view of the log: a use beside a page it hides is not among
+   * the most-applied counts. Never reaches the write.
+   */
+  readonly refs?: ArtifactRefView;
+  /** Gives a rule as this reader may see it. Never reaches the write. */
+  readonly ruleShown?: RuleShown;
 }
 
 /** Who is reading the shared digest: the two read-time narrowings. */
@@ -140,6 +149,10 @@ export interface ActiveReaderOptions {
   readonly policy: ActivePolicy;
   /** See {@link RenderActiveOptions.readable}. */
   readonly readable?: (rel: string) => boolean;
+  /** See {@link RenderActiveOptions.refs}. */
+  readonly refs?: ArtifactRefView;
+  /** See {@link RenderActiveOptions.ruleShown}. */
+  readonly ruleShown?: RuleShown;
   /** See {@link RenderActiveOptions.agentScope}. */
   readonly agentScope?: string;
   /**
@@ -216,10 +229,15 @@ function renderActiveAt(
   const now = opts.now ?? new Date();
 
   const readable = opts.readable ?? READ_EVERYTHING;
-  const preferences = filterExpired(
+  const { ruleShown } = opts;
+  const stored = filterExpired(
     readActivePreferences(vault, opts.agentScope, readable, opts.configPath, opts.policy),
     { now: expirationNow ?? now },
   );
+  const preferences =
+    ruleShown === undefined ? stored : stored.map((preference) => ruleShown(preference));
+  // Only the id, the reason and the date of a retired rule are rendered:
+  // nothing `ruleShown` would change.
   const retiredRecent = readRecentlyRetired(
     vault,
     RECENTLY_RETIRED_COUNT,
@@ -274,6 +292,7 @@ function renderActiveAt(
     windowDays,
     limit,
     withholdsPrivate: opts.withholdsPrivate === true,
+    ...(opts.refs !== undefined ? { refs: opts.refs } : {}),
   });
 
   const body = renderBody({
@@ -342,6 +361,8 @@ export function renderActiveForReader(
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(generatedAt !== null ? { generatedAt } : {}),
     withholdsPrivate: opts.restricted === true,
+    ...(opts.refs !== undefined ? { refs: opts.refs } : {}),
+    ...(opts.ruleShown !== undefined ? { ruleShown: opts.ruleShown } : {}),
     policy: opts.policy,
     configPath,
   });

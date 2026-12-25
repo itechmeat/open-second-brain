@@ -6,8 +6,16 @@
 import { describe, expect, test } from "bun:test";
 
 import { safeContinuityPayload } from "../../src/core/audit/continuity/redaction.ts";
-import { redactRawOutput, stripSignInSecrets } from "../../src/core/redactor.ts";
-import { hideTableCredentials } from "../../src/core/sources/ingest/table-note.ts";
+import {
+  redactRawOutput,
+  stripPrivateAndSignIn,
+  stripSignInSecrets,
+  stripSignInSecretsIn,
+} from "../../src/core/redactor.ts";
+import {
+  hideTableCredentials,
+  visibleTableText,
+} from "../../src/core/sources/ingest/table-note.ts";
 import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
 
 const SMALLER_INPUT = 256 * 1024;
@@ -25,6 +33,9 @@ const REDACTOR_ROWS: ReadonlyArray<Row> = [
   ["token-shaped labels", repeated("sk-a-password_key=x ")],
   ["share hosts without a key", repeated("send.bitwarden.com/#%2F%2F%2F%2F")],
   ["share links that start again in the query", repeated("share.1password.com/s?")],
+  ["cut share links that go on", repeated("pass.proton.***REDACTED***%")],
+  ["cut paths of share links", repeated("pass.proton.me/secure-***REDACTED***?a%")],
+  ["share links with an encoded query", repeated("share.1password.com/s%3F")],
   ["cookie names that run on", repeated("cookie-")],
   ["cookie names with no separator", repeated("cookie")],
   ["cookie lines with no value", repeated("Cookie\n")],
@@ -58,6 +69,15 @@ const SIGN_IN_ROWS: ReadonlyArray<Row> = [
   ["marks in every piece", (n) => `https://example.com/login${repeated("?token=,a")(n)}`],
   ["hosts that never bind a code", repeated("@a.b.c.d.e.f.g.h #")],
   ["names in brackets", repeated("otp (OTP) ")],
+  ["login links with a value", repeated("https://a.b/login?token=abc123 ")],
+];
+
+/** Texts with private regions: each region, link and cell is passed once. */
+const PRIVATE_ROWS: ReadonlyArray<Row> = [
+  ["regions and links", repeated("<private>otp</private> https://a.b/login?token=abc123\n")],
+  ["regions that never close", repeated("<private>otp\n")],
+  ["regions in cells", repeated('"<private>otp</private>\n482913",b\n')],
+  ["regions over cells", repeated("<private>a,b\n</private>,")],
 ];
 
 const TABLE_ROWS: ReadonlyArray<Row> = [
@@ -86,6 +106,8 @@ const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string)
     (text) => redactRawOutput(text, { redactTokens: true, maxInput: Infinity }),
   ],
   ["sign-in strip", SIGN_IN_ROWS, stripSignInSecrets],
+  ["private and sign-in strip", PRIVATE_ROWS, stripPrivateAndSignIn],
+  ["private parts of a table", PRIVATE_ROWS, (text) => visibleTableText("a.csv", text)],
   [
     "stored row",
     ROW_ROWS,
@@ -94,6 +116,19 @@ const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string)
   ],
   ["settings table", TABLE_ROWS, (text) => hideTableCredentials("a.csv", text)],
 ];
+
+test(
+  "a nested value stays linear",
+  () => {
+    const nested = (levels: number): unknown => {
+      let value: unknown = "otp";
+      for (let level = 0; level < levels; level++) value = [value];
+      return value;
+    };
+    expectLinear(nested, (value) => void stripSignInSecretsIn(value), 16_000);
+  },
+  LINEAR_TEST_TIMEOUT_MS,
+);
 
 for (const [group, rows, work] of GROUPS) {
   describe(`${group}: a hostile input stays linear`, () => {

@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "schedule": "removed-while-down",
+  "initial": "waiting",
+  "maxSteps": 10,
+  "steps": ["accept", "crash", "remove", "restart", "beginApply"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "began": "none",
+        "idx": 0,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "waiting"
+      }
+    },
+    {
+      "action": "accept",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "accept",
+        "began": "none",
+        "idx": 1,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "crash",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "crash",
+        "began": "none",
+        "idx": 2,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": false,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "remove",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "remove",
+        "began": "none",
+        "idx": 3,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "gone",
+        "stoppedAfterNote": false,
+        "up": false,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "restart",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "restart",
+        "began": "none",
+        "idx": 4,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "gone",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "beginApply",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "beginApply",
+        "began": "gone",
+        "idx": 5,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "done",
+        "records": 0,
+        "reserved": false,
+        "source": "gone",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "closed"
+      }
+    }
+  ]
+}

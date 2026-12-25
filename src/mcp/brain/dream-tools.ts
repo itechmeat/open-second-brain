@@ -25,6 +25,7 @@ import {
 } from "../../core/dream/index.ts";
 import { openInstall } from "../../core/install/index.ts";
 import { collectBetweenSteps } from "../../core/runtime/index.ts";
+import { rulesCountedFor } from "./reach-events.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";
 import { openMaintenance } from "../../core/maintenance/index.ts";
@@ -204,8 +205,9 @@ export async function toolBrainDream(
     throw new MCPError(INVALID_PARAMS, DREAM_LOCAL_REACH_ONLY);
   }
   const { loadDreamOperations, loadDreamStatusOperations } = await door.operations();
+  // Below local reach the preview counts the uses the caller may see.
   const [operations, { decisions }] = await Promise.all([
-    loadDreamOperations(),
+    loadDreamOperations().then((loaded) => rulesCountedFor(ctx, loaded)),
     loadDreamStatusOperations(),
   ]);
   const previewScope = previewReadable !== undefined ? { previewReadable } : {};

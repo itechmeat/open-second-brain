@@ -72,12 +72,16 @@ import { protectionStore } from "../../store/read/protection-store.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import {
   entryRecord,
+  holderAuthority,
   isPrivateEntry,
+  laneSkillJudge,
   legacyPagePrivate,
+  replacedShared,
   storeEntries,
   storeEntry,
   storedEntryPrivate,
 } from "../../store/lane-entry-store.ts";
+import { wholeLaneStoreFold } from "../../store/lane-fold-cache.ts";
 import { brainRelOfEntry, lanePlaceOf } from "../../store/lane-paths.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { storeWrite } from "../../store/store-write.ts";
@@ -662,22 +666,38 @@ export function memoryPatchRecords(
       }
       // A stored entry keeps the partition it lives in (`located`): a
       // lifecycle change of a shared entry must reach a device that holds
-      // only `shared`, whatever the lane's private-when-held rule says.
+      // only `shared`, whatever the lane's private-when-held rule says. One
+      // that is private by now leaves `shared` with this write, by the
+      // tombstone that is dropped when the entry stays there.
       if (target.inStore) {
+        const isPrivate =
+          storedEntryPrivate(vault, target.abs, configPath) ||
+          laneSkillJudge(vault, wholeLaneStoreFold(configPath), configPath)(target.abs);
         return [
-          entryRecord(
-            vault,
-            target.abs,
-            fields,
-            target.body,
-            storedEntryPrivate(vault, target.abs),
-            "located",
-          ),
+          ...replacedShared(vault, target.abs, configPath),
+          entryRecord(vault, target.abs, fields, target.body, isPrivate, "located"),
         ];
       }
       const isPrivate =
-        legacyPagePrivate(vault, target.abs) || isPrivateEntry(vault, fields, target.body);
-      return [entryRecord(vault, target.abs, fields, target.body, isPrivate)];
+        legacyPagePrivate(vault, target.abs, configPath) ||
+        isPrivateEntry(vault, fields, target.body, undefined, configPath);
+      return [
+        ...replacedShared(vault, target.abs, configPath),
+        entryRecord(
+          vault,
+          target.abs,
+          fields,
+          target.body,
+          isPrivate,
+          "judged",
+          undefined,
+          undefined,
+          // As strong as the tombstone before it, which keeps the standing of
+          // the record it replaces.
+          holderAuthority(vault, wholeLaneStoreFold(configPath), target.abs),
+          configPath,
+        ),
+      ];
     }
     case "file":
       return [];
@@ -821,7 +841,8 @@ export function assertPatchesApply(
         }
       }
     } else if (target.kind === "lane") {
-      const [record] = memoryPatchRecords(vault, target, patch, authority, configPath);
+      // The entry comes last, behind the tombstone of one it replaces.
+      const record = memoryPatchRecords(vault, target, patch, authority, configPath).at(-1);
       if (record === undefined || record.body["authority"] === "human") continue;
       const place = lanePlaceOf(target.rel.slice(BRAIN_ROOT_REL.length + 1));
       if (place === null) continue;
