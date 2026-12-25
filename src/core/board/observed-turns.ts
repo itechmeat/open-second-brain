@@ -35,8 +35,8 @@ const EDIT_TOOLS: Readonly<Record<string, string>> = Object.freeze({
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
 /** One word of a command; a quoted part of it can hold spaces. */
 const SHELL_WORD = String.raw`(?:"[^"]*"|'[^']*'|[^\s;&|"'])+`;
-/** `git`, also by its path. */
-const GIT_PROGRAM = String.raw`["']?(?:[^\s;&|("']*[\\/])?git(?:\.exe)?["']?`;
+/** `git`, also by its path; bare, or in a pair of quotes. */
+const GIT_PROGRAM = String.raw`(?:(?:[^\s;&|("']*[\\/])?git(?:\.exe)?|"(?:[^"]*[\\/])?git(?:\.exe)?"|'(?:[^']*[\\/])?git(?:\.exe)?')`;
 /** An option, with or without a value of its own. */
 const GIT_OPTION = String.raw`\s+-${SHELL_WORD}(?:\s+(?!-|commit(?:\s|$))${SHELL_WORD})?`;
 /** The most options read before `commit`: a search that begins at every `git` stays short. */

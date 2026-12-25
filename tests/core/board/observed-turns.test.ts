@@ -94,6 +94,9 @@ describe("which calls are work", () => {
       ["git -c 'user.name=First Last' -C sub commit", true],
       ["/usr/bin/git commit -m x", true],
       ['& "C:\\Program Files\\Git\\cmd\\git.exe" commit -m x', true],
+      ["& 'C:\\Program Files\\Git\\cmd\\git.exe' commit -m x", true],
+      ['"git" commit -m x', true],
+      ['grep "git commit -m" docs', false],
       ["/opt/mygit commit", false],
       ['git -c alias.x="log commit" status', false],
     ] as const) {
@@ -121,6 +124,8 @@ test("a command is searched for git commit in time that grows with its length", 
     `git -c "${"git -a ".repeat(20_000)}`,
     `git${" ".repeat(100_000)}log`,
     `${"/".repeat(100_000)}log`,
+    `"${"/ ".repeat(50_000)}log`,
+    `${' "/'.repeat(50_000)}log`,
   ];
   for (const command of long) at.session.call("Bash", { command });
   const began = performance.now();
