@@ -188,9 +188,9 @@ the JSON:
 
 | Outcome       | When                                                                                                                             | `setup` | `--check` | `doctor --readiness` |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | -------------------- |
-| `ok`          | It lists every tool this version serves for the same arguments and settings                                                      | `0`     | `0`       | `0`                  |
+| `passed`      | It lists every tool this version serves for the same arguments and settings                                                      | `0`     | `0`       | `0`                  |
 | `failed`      | A tool is missing (up to ten are named), or the program is absent, ends early or answers with something that is not the protocol | `5`     | `5`       | `1`                  |
-| no answer     | It started and did not answer in time                                                                                            | `5`     | `5`       | `6`                  |
+| `failed`, no answer | It started and did not answer in time                                                                                            | `5`     | `5`       | `6`                  |
 | `not checked` | It could not be tried: an address, an entry that is switched off or cannot be read, a host that keeps its servers elsewhere      | -       | -         | -                    |
 
 `not checked` always names the reason and never changes the exit code. A tool

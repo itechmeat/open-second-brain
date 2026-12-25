@@ -597,7 +597,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["renameSync", "rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; callers pass guarded targets and no vault path is built here.",
+        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; `replaceHostFile` writes or removes the settings file of an agent host outside the vault, only after a copy of it stands beside it, and removes a copy nothing needed; callers pass guarded targets and no vault path is built here.",
     },
     "src/core/fs-lock.ts": {
       calls: ["rmdirSync", "unlinkSync"],
@@ -610,18 +610,6 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "uninstall removes the generated aider context sidecar and drops the host configuration block it owns; the sidecar is a rendered template at `<vault>/.open-second-brain/aider-context.md`, outside Brain, and holds no Brain page or user record.",
-    },
-    "src/core/install/adapters/grok.ts": {
-      calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
-      reason:
-        "uninstall removes the host hooks file that the adapter itself created in the Grok configuration directory; the file lives outside the vault and its removal follows the recorded install.",
-    },
-    "src/core/install/adapters/opencode.ts": {
-      calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
-      reason:
-        "removes the host MCP configuration file once the adapter's block was the only content, and the plugin file it owns, on uninstall or when a stray directory or special file sits at the plugin path during install; all three live under the host configuration directory outside the vault.",
     },
     "src/core/install/adapters/pi.ts": {
       calls: ["rmSync"],

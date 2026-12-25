@@ -43,6 +43,8 @@ export type { HarnessId } from "./harness.ts";
 export {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
   PLUGIN_HOST_ID,
   PLUGIN_HOST_IDS,
   SETUP_HOST_ID,

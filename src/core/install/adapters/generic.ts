@@ -16,7 +16,7 @@
 import { writeFileSync } from "node:fs";
 
 import { assertManifestWritable, recordEntry, removeEntry, readManifest } from "../manifest.ts";
-import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../paths/index.ts";
 import type {
   ApplyOpts,
   ApplyResult,

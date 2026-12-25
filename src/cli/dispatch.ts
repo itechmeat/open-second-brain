@@ -1566,6 +1566,22 @@ export async function resolveMcpLaunch(
   };
 }
 
+/** The tool surface of a server started this way. */
+async function toolSurfaceOf(
+  launch: Pick<
+    Extract<McpLaunch, { kind: "serve" }>,
+    "scope" | "serverName" | "capabilityWindow" | "hostTarget"
+  >,
+) {
+  const { evaluateToolSurface } = await import("../mcp/tools.ts");
+  return evaluateToolSurface({
+    scope: launch.scope,
+    serverName: launch.serverName,
+    window: launch.capabilityWindow,
+    hostTarget: launch.hostTarget,
+  });
+}
+
 /**
  * The tools a server of this version lists when it is started as
  * `o2b mcp <args>` in `env`, or null when it refuses that start. Every
@@ -1576,7 +1592,6 @@ async function expectedTools(
   args: ReadonlyArray<string>,
   env: Readonly<Record<string, string>>,
 ): Promise<ReadonlyArray<string> | null> {
-  const { evaluateToolSurface } = await import("../mcp/tools.ts");
   const machine = processDirsEnv();
   const config = configPathFromEnv({ ...machine, env });
   const connection = { id: "connection-check", env: { ...env }, cwd: machine.home };
@@ -1585,12 +1600,7 @@ async function expectedTools(
       // The file of the arguments counts over that of the environment.
       const launch = await resolveMcpLaunch(["--config", config, ...args], () => {});
       if (typeof launch === "number" || launch.kind !== "serve") return null;
-      const { tools } = evaluateToolSurface({
-        scope: launch.scope,
-        serverName: launch.serverName,
-        window: launch.capabilityWindow,
-        hostTarget: launch.hostTarget,
-      });
+      const { tools } = await toolSurfaceOf(launch);
       return tools.filter((tool) => tool.hidden !== true).map((tool) => tool.name);
     } catch (exc) {
       // A server started this way ends with the same words.
@@ -1916,13 +1926,7 @@ export async function runMcpProbe(args: {
     return 1;
   }
   try {
-    const { evaluateToolSurface } = await import("../mcp/tools.ts");
-    const evaluated = evaluateToolSurface({
-      scope: args.scope,
-      serverName: args.serverName,
-      window: args.capabilityWindow,
-      hostTarget: args.hostTarget,
-    });
+    const evaluated = await toolSurfaceOf(args);
     if (args.json) {
       process.stdout.write(
         JSON.stringify(

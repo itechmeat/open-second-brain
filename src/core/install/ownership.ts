@@ -613,6 +613,16 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
+    "src/cli/install/install.ts",
+    "it hands the home folder to the check of a connection, which starts the registered server " +
+      "there as the host would; it builds no path from it and writes nothing there",
+  ],
+  [
+    "src/cli/setup.ts",
+    "it hands the home folder to the check of a connection, as `o2b install --check` does; it " +
+      "builds no path from it and writes nothing there",
+  ],
+  [
     "src/core/paths/host-memory-facts.ts",
     "it resolves the `~` of an import in a CLAUDE.md only to learn which file Claude Code reads " +
       "there; that file is read and compared, and nothing outside the vault is written",

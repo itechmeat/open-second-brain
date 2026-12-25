@@ -18,6 +18,7 @@
  */
 
 import { readHostFile } from "../fs-atomic.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../paths/index.ts";
 import type { WrittenPart } from "./manifest.ts";
 import { ownEntry, plainEntry, sortedJson, type PlainEntry } from "./payload-host.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
@@ -32,8 +33,7 @@ export class JsonMergeError extends Error {
   }
 }
 
-export const O2B_KEY_FULL = "open-second-brain";
-export const O2B_KEY_WRITER = "open-second-brain-writer";
+export { O2B_KEY_FULL, O2B_KEY_WRITER };
 const OUR_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 const DEFAULT_TOP_KEY = "mcpServers";
 /** The name the hash of our entries is kept under. */
