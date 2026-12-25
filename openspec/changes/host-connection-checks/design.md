@@ -82,7 +82,7 @@ For Claude Code only, and only while `AGENTS.md` of the vault carries the manage
 
 1. The audit looks at the three names in the vault, and in every folder above it except the root of the file system, never at `~/.claude/CLAUDE.md`. The folders above are looked at only when Claude Code is present, that is `claude` is on the path or its settings folder exists: a user of another host has no reason to repair a file outside the vault. A file that carries the block, or that imports a file with the block, makes the contract seen. An import is resolved from the folder of its file, `~`, absolute paths, drive letters, letters beyond ASCII and spaces after a backslash included, up to four steps, outside code spans and fenced blocks.
 2. Otherwise every file found is named with status fail and the way out. For a file in the vault: a line that imports `AGENTS.md`, printed in the form Claude Code reads. For a file above it: the setting "Project instructions" that reads both, because an import there would reach every project below.
-3. The setting is read from the user's `settings.json` under `CLAUDE_CONFIG_DIR`, or `~/.claude`. `claude-md-and-agents-md` clears the row. `claude-md` and `managed-only` fail and name the setting, whatever files exist, unless a file that is read carries the block.
+3. The setting is read from the user's `settings.json` under `CLAUDE_CONFIG_DIR`, or `~/.claude`. `claude-md-and-agents-md` clears the row. `claude-md` and `managed-only` fail and name the setting, whatever files exist, unless a file that is read carries the block. The built-in plugin that reads `AGENTS.md`, switched off there (`enabledPlugins["cc-plugin-agents-md@builtin"]: false`, `agents-md@builtin` before 2.1.285), counts as `claude-md` and is named.
 4. A file that a pattern of `claudeMdExcludes` covers, in the user's settings or in the two settings files of the vault, is not read by Claude Code, and whether it still hides `AGENTS.md` is not documented. Its row says so and does not change the result.
 5. When only `AGENTS.md` carries the contract, `claude --version` is asked: below 2.1.277 is a failure that names the minimum. No `claude` on the path: no row. No answer or another text: unknown.
 6. A linked file keeps its status and gets one more sentence: the file tools of Claude Code refuse to write through a link. It is neither followed nor changed.
@@ -92,7 +92,11 @@ The list of files that are only read is a constant of its own. `HOST_INSTRUCTION
 
 ### D6. Hidden skills of Claude Code
 
-`src/core/install/skill-visibility.ts`, the readiness probe `host_skills`: `claude plugin list --json` is asked. Our plugin with `enabled: false`: every shipped skill is named, with the command that enables it. A shipped skill folder missing under `installPath`: that skill is named. No installation of ours: no row for Claude Code. Any other answer: unknown. Every other registered host gets one line that says "unknown" and why. Its status is `skipped`, because `o2b doctor --readiness` ends with 6 for a row of status unknown and would then never be clean.
+`src/core/install/skill-visibility.ts`, the readiness probe `host_skills`: `claude plugin list --json` is asked. Our plugin with `enabled: false`: every shipped skill is named, with the command that enables it. A shipped skill folder missing under `readFromFolder`, the folder a plugin is loaded from in place, or else under `installPath`: that skill is named. No installation of ours: no row for Claude Code. Any other answer, and a plugin with load errors: unknown.
+
+The list holds the installations of every project, and `enabled` follows from the settings of the folder the command is started in, so it is asked in the vault. For the vault count the installations without a `projectPath` and those whose `projectPath` is the vault; one of another project does not. Where several count, a skill missing in all of them is named, and one missing in some is unknown, because which copy is loaded is not documented.
+
+Every other registered host gets one line that says "unknown" and why. Its status is `skipped`, because `o2b doctor --readiness` ends with 6 for a row of status unknown and would then never be clean.
 
 ### D7. launchd
 

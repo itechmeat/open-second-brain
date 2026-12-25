@@ -653,11 +653,13 @@ export function auditClaudeCodeInstructions(
   const files = claudeCodeMemoryFiles(scope);
 
   const none = setting.files === CLAUDE_CODE_INSTRUCTION_FILES.managedOnly;
-  const both = setting.files === CLAUDE_CODE_INSTRUCTION_FILES.both;
+  const off = setting.pluginOff !== null;
+  const both = !off && setting.files === CLAUDE_CODE_INSTRUCTION_FILES.both;
   const seen = !none && files.some((file) => file.state === "carries");
   const undecided = !none && !seen && files.some((file) => UNDECIDED_STATES.has(file.state));
   const missed = undecided ? "undecided" : "hidden";
-  const agentsRead = !none && setting.files !== CLAUDE_CODE_INSTRUCTION_FILES.claudeOnly;
+  const settingOff = none || setting.files === CLAUDE_CODE_INSTRUCTION_FILES.claudeOnly;
+  const agentsRead = !off && !settingOff;
   const contract =
     `${agents.path} ` +
     (agents.finding === WRITEBACK_CONTRACT_FINDING.conforming
@@ -676,13 +678,23 @@ export function auditClaudeCodeInstructions(
   }
   if (!agentsRead && !seen) {
     const importing = join(scope.vault, CLAUDE_CODE_MEMORY_FILES[0]!);
+    const causes: string[] = [];
+    const fixes: string[] = [];
+    if (off) {
+      causes.push(`the plugin "${setting.pluginOff}", which reads AGENTS.md, is switched off`);
+      fixes.push(`switch "${setting.pluginOff}" on in /plugin of Claude Code`);
+    }
+    if (settingOff) {
+      causes.push(`the setting "Project instructions" is ${setting.files}`);
+      fixes.push(SETTING_FIX);
+    }
     rows.push({
       path: setting.path,
       outcome: missed,
       detail:
-        `the setting "Project instructions" is ${setting.files} in ${setting.path}, so the ` +
+        `${causes.join(" and ")} in ${setting.path}, so the ` +
         `${CLAUDE_CODE_HOST} host does not read AGENTS.md, while ${contract}; fix: ` +
-        SETTING_FIX +
+        fixes.join(" and ") +
         (none ? "" : `, or ${importFix(importing, agents.path)}`),
     });
   }
@@ -915,21 +927,31 @@ function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
     : null;
 }
 
-/** The setting "Project instructions" of the user; `files` is `null` when it cannot be read. */
+/**
+ * The setting "Project instructions" of the user, `files` being `null` when it
+ * cannot be read, and the built-in plugin that acts on it when the user has
+ * switched it off.
+ */
 function readInstructionSetting(settingsFolder: string): {
   readonly path: string;
   readonly files: ClaudeCodeInstructionFiles | null;
+  readonly pluginOff: string | null;
 } {
   const path = join(settingsFolder, CLAUDE_CODE_SETTINGS_FILES[0]!);
   const settings = readClaudeCodeSettings(path);
-  if (settings === null) return { path, files: null };
+  if (settings === null) return { path, files: null, pluginOff: null };
+  const enabled = recordOf(settings["enabledPlugins"]);
+  const pluginOff =
+    CLAUDE_CODE_INSTRUCTION_PLUGINS.find((plugin) => enabled?.[plugin] === false) ?? null;
   const plugins = recordOf(settings["pluginConfigs"]);
   const value = CLAUDE_CODE_INSTRUCTION_PLUGINS.map(
     (plugin) => recordOf(recordOf(plugins?.[plugin])?.["options"])?.["instructionFiles"],
   ).find((found) => found !== undefined);
-  if (value === undefined) return { path, files: CLAUDE_CODE_INSTRUCTION_FILES.either };
+  if (value === undefined) {
+    return { path, files: CLAUDE_CODE_INSTRUCTION_FILES.either, pluginOff };
+  }
   const known = Object.values(CLAUDE_CODE_INSTRUCTION_FILES).find((files) => files === value);
-  return { path, files: known ?? null };
+  return { path, files: known ?? null, pluginOff };
 }
 
 /** A native path with the forward slashes of an import and of a pattern. */

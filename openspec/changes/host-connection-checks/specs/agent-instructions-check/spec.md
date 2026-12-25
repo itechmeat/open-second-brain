@@ -47,7 +47,7 @@ The folders above the vault SHALL be looked at only where Claude Code is present
 
 ### Requirement: The setting of Claude Code decides
 
-The report SHALL read the setting "Project instructions" from the user's settings of Claude Code. When it makes Claude Code read both files, the report SHALL NOT fail for a hiding file. When it keeps Claude Code from reading `AGENTS.md`, and nothing it reads carries the block, the report SHALL fail and name the setting.
+The report SHALL read the setting "Project instructions" from the user's settings of Claude Code. When it makes Claude Code read both files, the report SHALL NOT fail for a hiding file. When it keeps Claude Code from reading `AGENTS.md`, or the built-in plugin that reads it is switched off there, and nothing Claude Code reads carries the block, the report SHALL fail and name the setting or the plugin.
 
 #### Scenario: The user chose to read both
 
@@ -58,6 +58,11 @@ The report SHALL read the setting "Project instructions" from the user's setting
 
 - **WHEN** the setting is `claude-md` and no `CLAUDE.md` exists
 - **THEN** the report fails and names the setting
+
+#### Scenario: The plugin that reads AGENTS.md is switched off
+
+- **WHEN** `enabledPlugins` of the user's settings turns that plugin off and no `CLAUDE.md` carries the block
+- **THEN** the report fails and names the plugin
 
 ### Requirement: A Claude Code that cannot read AGENTS.md is named
 

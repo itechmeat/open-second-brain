@@ -234,6 +234,26 @@ describe("the setting of Claude Code", () => {
     expect(outcomes()).toEqual([["hidden", settings()]]);
   });
 
+  test("the reader of AGENTS.md switched off counts as claude-md, whatever the setting says", () => {
+    const off = (plugin: string, value: unknown = false): string =>
+      JSON.stringify({
+        ...(JSON.parse(setting("claude-md-and-agents-md")) as object),
+        enabledPlugins: { [plugin]: value },
+      });
+    for (const plugin of ["cc-plugin-agents-md@builtin", "agents-md@builtin"]) {
+      put(settings(), off(plugin));
+      expect([plugin, outcomes()]).toEqual([plugin, [["hidden", settings()]]]);
+      expect(audit()!.rows[0]!.detail).toContain(`"${plugin}"`);
+      const file = put(join(vault, "CLAUDE.md"), "@AGENTS.md\n");
+      expect([plugin, outcomes()]).toEqual([plugin, []]);
+      rmSync(file);
+      put(settings(), off(plugin, true));
+      expect([plugin, outcomes()]).toEqual([plugin, []]);
+    }
+    put(settings(), off("other@builtin"));
+    expect(outcomes()).toEqual([]);
+  });
+
   test("settings that cannot be read are said to be so, and the default judges the files", () => {
     const file = put(join(vault, "CLAUDE.md"), FREE_TEXT);
     for (const text of ["{ not json", "[]", setting("another value"), setting(1)]) {
