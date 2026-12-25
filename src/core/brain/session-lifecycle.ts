@@ -230,7 +230,7 @@ export interface CaptureSessionLifecycleResult {
    * (`end`).
    */
   readonly recorded?: "event" | "end";
-  /** Only for an event with an id: the session runs again after this event. */
+  /** Only for an event with an id: the session, or another of its launcher's name, runs again. */
   readonly resumed?: boolean;
 }
 
@@ -380,6 +380,7 @@ export async function captureSessionLifecycleEvent(
     return await captureNamedEvent({
       vault,
       sessionId: normalized.sessionId,
+      writerSession: writerOrigin({ env: opts.env }).writerSession,
       now,
       options,
       nothing: nothingCaptured(normalized, "capture"),

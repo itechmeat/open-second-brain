@@ -39,6 +39,8 @@ interface Line {
   readonly atMs: number;
   readonly event: string;
   readonly session: string;
+  /** The stamp of the launcher's name its session ran under. */
+  readonly writer?: string;
   readonly id?: string;
   readonly bytes?: number;
   readonly partition?: "shared" | "private";
@@ -52,10 +54,11 @@ const NOON = Date.UTC(2026, 9, 14, 12);
 /** The end of a month, so the ten minutes before an event can lie in the month before. */
 const MIDNIGHT = Date.UTC(2026, 10, 1);
 
-const bodyOf = ({ event, session, id, bytes }: Line): Record<string, string> => ({
+const bodyOf = ({ event, session, writer, id, bytes }: Line): Record<string, string> => ({
   agent: "a",
   event,
   session_id: session,
+  ...(writer === undefined ? {} : { writer_session: writer }),
   ...(id === undefined ? {} : { event_id: id }),
   ...(bytes === undefined ? {} : { transcript_bytes: String(bytes) }),
 });
@@ -121,7 +124,12 @@ for (const [machine, write] of Object.entries(MACHINES)) {
     ...end(minutes, more),
     event: "SessionStart",
   });
-  const NOTHING = { byEventId: false, endedWithin: false, resumedAfter: false };
+  const NOTHING = {
+    byEventId: false,
+    endedWithin: false,
+    resumedAfter: false,
+    relaunchedAfter: false,
+  };
 
   describe(`the lifecycle line of an event on a ${machine} machine`, () => {
     test("is found by its id, also when it was written long after the event", () => {
@@ -176,6 +184,24 @@ for (const [machine, write] of Object.entries(MACHINES)) {
       expect(ask([start(3 * 24 * 60)]).resumedAfter).toBe(true);
     });
 
+    test("a later session of the same launcher's name is another one, and runs under that name", () => {
+      const next = { session: "other", writer: "name" };
+      const asked = { writerSession: "name" };
+      expect(ask([start(1, next)], asked)).toEqual({ ...NOTHING, relaunchedAfter: true });
+      // The end and the start of `/clear` lie in one second.
+      expect(ask([start(0, next)], asked)).toEqual({ ...NOTHING, relaunchedAfter: true });
+      // It lies between no two firings of this session's end.
+      expect(ask([start(1, next), end(2)], asked)).toEqual({
+        ...NOTHING,
+        endedWithin: true,
+        relaunchedAfter: true,
+      });
+      for (const line of [start(-1, next), end(1, next), start(1, { ...next, writer: "own" })]) {
+        expect(ask([line], asked)).toEqual(NOTHING);
+      }
+      expect(ask([start(1, next)])).toEqual(NOTHING);
+    });
+
     test("of two lines in one second the later one counts", () => {
       expect(ask([end(-1), start(-1)]).endedWithin).toBe(false);
       expect(ask([start(-1), end(-1)]).endedWithin).toBe(true);
@@ -224,6 +250,7 @@ for (const [machine, write] of Object.entries(MACHINES)) {
               byEventId: lines.some((l) => l.id === "me"),
               endedWithin: endedBefore || endedAfter,
               resumedAfter: ofSession.some((l) => l.atMs > eventMs && l.event !== "SessionEnd"),
+              relaunchedAfter: false,
             };
             expect(found).toEqual(expected);
             if (expected.byEventId) seen.byId += 1;
@@ -259,5 +286,10 @@ test("a line behind more records than the first read takes is found", () => {
   const { vault, configPath } = made;
   const at = new Date(NOON);
   const found = findLifecycleLine({ vault, configPath }, { eventId: "me", sessionId: "s", at });
-  expect(found).toEqual({ byEventId: true, endedWithin: true, resumedAfter: false });
+  expect(found).toEqual({
+    byEventId: true,
+    endedWithin: true,
+    resumedAfter: false,
+    relaunchedAfter: false,
+  });
 });

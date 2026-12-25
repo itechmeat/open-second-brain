@@ -580,7 +580,12 @@ describe("the parts of a session end", () => {
       endParts: async (entry, given) => {
         calls.push({ endParts: given });
         expect(waitingIn(outbox)).toHaveLength(1);
-        return endOutcome(entry, { name: "", othersAt: () => [], resumed: () => false });
+        return endOutcome(entry, {
+          name: "",
+          othersAt: () => [],
+          resumed: () => false,
+          relaunched: () => false,
+        });
       },
     };
     return { calls, steps };

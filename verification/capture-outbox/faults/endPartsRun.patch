@@ -1,6 +1,6 @@
 --- a/src/core/delivery/anticipatory-queue.ts
 +++ b/src/core/delivery/anticipatory-queue.ts
-@@ -693,7 +693,7 @@
+@@ -723,7 +723,7 @@
    try {
      const result = await steps.capture(entry, context);
      if (result.refused) return "refused";
@@ -8,4 +8,4 @@
 +    return "done";
      // Asked again: the session may have been resumed since the capture looked.
      const resumed = result.resumed || context.resumed();
-     return await steps.endParts(entry, { ...result, resumed });
+     return await steps.endParts(entry, { ...result, resumed: resumed || context.relaunched() });

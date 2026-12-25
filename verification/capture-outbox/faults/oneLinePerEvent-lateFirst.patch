@@ -1,6 +1,6 @@
 --- a/src/core/brain/lifecycle/lifecycle-line.ts
 +++ b/src/core/brain/lifecycle/lifecycle-line.ts
-@@ -132,7 +132,7 @@
+@@ -141,7 +141,7 @@
    // A line knows its second only: one of the event's own second counts as before it.
    const second = Math.floor(query.at.getTime() / SECOND_MS) * SECOND_MS;
    const after = others.filter((line) => line.atMs > second);

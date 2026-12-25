@@ -396,6 +396,11 @@ export interface CaptureContext {
    * The entries that already left the outbox are the log's to know.
    */
   readonly resumed: () => boolean;
+  /**
+   * Whether a later entry that is no end was recorded under the launcher's
+   * name of this one: the lines on the pulse board are that session's now.
+   */
+  readonly relaunched: () => boolean;
 }
 
 /** What the outbox reads of the result of a capture (`captureSessionLifecycleEvent`). */
@@ -583,7 +588,15 @@ function readSlot({ form }: Tools, path: string): ReadCaptureEntry | null {
   }
 }
 
-function contextOf(dir: string, slot: Slot): CaptureContext {
+/** The launcher's name of the main session `entry` was recorded in. */
+function launcherOf(entry: ReadCaptureEntry | null): string | undefined {
+  if (entry?.kind !== "entry") return undefined;
+  const { settings } = entry.entry;
+  if (settings["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child") return undefined;
+  return settings["OPEN_SECOND_BRAIN_SESSION_ID"] ?? undefined;
+}
+
+function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry): CaptureContext {
   const othersAt = (): number[] => {
     if (slot.session === null) return [];
     return [...slotsIn(dir), ...slotsIn(join(dir, CAPTURE_PARKED_DIR))]
@@ -592,7 +605,24 @@ function contextOf(dir: string, slot: Slot): CaptureContext {
       .map((other) => other.at)
       .toSorted((a, b) => a - b);
   };
-  return { name: slot.name, othersAt, resumed: () => othersAt().some((at) => at > slot.at) };
+  const relaunched = (): boolean => {
+    const launcher = launcherOf({ kind: "entry", entry });
+    if (launcher === undefined) return false;
+    return [dir, join(dir, CAPTURE_PARKED_DIR)].some((folder) =>
+      slotsIn(folder).some(
+        ({ kind, at, name }) =>
+          kind === "event" &&
+          at > slot.at &&
+          launcherOf(readSlot(tools, join(folder, name))) === launcher,
+      ),
+    );
+  };
+  return {
+    name: slot.name,
+    othersAt,
+    resumed: () => othersAt().some((at) => at > slot.at),
+    relaunched,
+  };
 }
 
 /** An entry claimed for one attempt; `release` gives up its lock. */
@@ -696,7 +726,7 @@ async function captureEntry(
     if (slot.kind !== "end") return "done";
     // Asked again: the session may have been resumed since the capture looked.
     const resumed = result.resumed || context.resumed();
-    return await steps.endParts(entry, { ...result, resumed });
+    return await steps.endParts(entry, { ...result, resumed: resumed || context.relaunched() });
   } catch (error) {
     if (await waitsForItsPlace(error)) return "refused";
     throw error;
@@ -731,7 +761,7 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
   if (apart !== null) claim.release();
   let release: (() => void) | null = apart === null ? claim.release : null;
   try {
-    const context = contextOf(run.dir, slot);
+    const context = contextOf(run.tools, run.dir, slot, entry);
     let outcome: CaptureOutcome | "gone" | { readonly failure: unknown };
     try {
       outcome =
@@ -893,7 +923,7 @@ export async function captureClaimedEntry(
     const read = readSlot(tools, join(dir, slot.name));
     if (read === null) return "gone";
     if (read.kind !== "entry") throw new Error("a claimed event is no longer readable");
-    return await captureEntry(steps, read.entry, slot, contextOf(dir, slot));
+    return await captureEntry(steps, read.entry, slot, contextOf(tools, dir, slot, read.entry));
   } finally {
     release();
   }

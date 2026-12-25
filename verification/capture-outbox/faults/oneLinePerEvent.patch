@@ -1,6 +1,6 @@
 --- a/src/core/brain/lifecycle/lifecycle-line.ts
 +++ b/src/core/brain/lifecycle/lifecycle-line.ts
-@@ -134,7 +134,7 @@
+@@ -143,7 +143,7 @@
    const after = others.filter((line) => line.atMs > second);
    const neighbours = [others.findLast((line) => line.atMs <= second), after[0]];
    return {
@@ -8,4 +8,4 @@
 +    byEventId: false,
      endedWithin: neighbours.some((line) => line !== undefined && isSameEnd(line, query, second)),
      resumedAfter: after.some((line) => line.event !== SESSION_END_EVENT),
-   };
+     // Another session's start in the second of this end lies behind it: `/clear` does both at once.

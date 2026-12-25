@@ -171,6 +171,11 @@ A host SHALL start one hook of Open Second Brain at a session end. The capture, 
 - **WHEN** a session is resumed while its earlier end still waits in the outbox
 - **THEN** the end is captured and the pulse lines of the running session stay
 
+#### Scenario: The next session has the launcher's name of the one that ended
+
+- **WHEN** an end is captured after another session under the same launcher's name has begun, by the outbox or by the log
+- **THEN** the pulse lines under that name stay, and the focus of the session that ended is cleared
+
 #### Scenario: A new session right after a cleared one
 
 - **WHEN** handoff notes are on and a session is cleared

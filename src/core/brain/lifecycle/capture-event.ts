@@ -60,6 +60,7 @@ interface NamedEventOptions {
 interface NamedEventResult {
   readonly refused: boolean;
   readonly line: "written" | "none";
+  /** Also when only a session of the same launcher's name runs, which keeps no focus. */
   readonly resumed: boolean;
   readonly recorded?: "event" | "end";
 }
@@ -68,6 +69,7 @@ interface NamedEventResult {
 export interface EventCaptureParts<Result extends { readonly event: string }> {
   readonly vault: string;
   readonly sessionId: string | undefined;
+  readonly writerSession: string | undefined;
   readonly now: Date;
   readonly options: NamedEventOptions;
   /** The result of an event of which nothing was captured. */
@@ -90,6 +92,7 @@ export async function captureNamedEvent<Result extends { readonly event: string 
   let lasting: unknown;
   let line: "written" | "none" = "none";
   let resumed = options.resumed === true;
+  let relaunched = false;
 
   const tell = (error: unknown): boolean => {
     if (isTemporaryRefusal(error)) {
@@ -125,12 +128,14 @@ export async function captureNamedEvent<Result extends { readonly event: string 
       {
         eventId: options.eventId,
         sessionId: parts.sessionId,
+        writerSession: parts.writerSession,
         at: parts.now,
         transcriptBytes: options.transcriptBytes,
         othersAt: options.othersAt,
       },
     );
     resumed ||= found.resumedAfter;
+    relaunched = found.relaunchedAfter;
     if (found.byEventId) recorded = "event";
     else if (found.endedWithin && nothing.event === SESSION_END_EVENT) recorded = "end";
     if (recorded === undefined) result = await parts.capture(event);
@@ -145,7 +150,7 @@ export async function captureNamedEvent<Result extends { readonly event: string 
     ...result,
     refused,
     line,
-    resumed,
+    resumed: resumed || relaunched,
     ...(recorded === undefined ? {} : { recorded }),
   };
 }

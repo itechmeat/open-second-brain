@@ -66,6 +66,8 @@ export interface LifecycleLineQuery {
   readonly eventId: string;
   /** Its session, when the host named one. */
   readonly sessionId?: string | undefined;
+  /** The stamp its lines carry when a launcher named the session (`writer_session`). */
+  readonly writerSession?: string | undefined;
   /** The time of the event. */
   readonly at: Date;
   /** For an end: the size of the transcript when it fired, when it had one. */
@@ -90,6 +92,11 @@ export interface LifecycleLineFound {
   readonly endedWithin: boolean;
   /** The session has a later line that is no end: it runs again. */
   readonly resumedAfter: boolean;
+  /**
+   * Another session under the launcher's name of this one has a later line
+   * that is no end: what is kept under that name is its own by now.
+   */
+  readonly relaunchedAfter: boolean;
 }
 
 /** One lifecycle line as far as the question reads it. */
@@ -101,6 +108,8 @@ interface LifecycleLine {
   readonly event: unknown;
   readonly eventId: unknown;
   readonly ofSession: boolean;
+  /** Of another session with the same `writer_session`. */
+  readonly ofLauncher: boolean;
   readonly transcriptBytes: number | undefined;
 }
 
@@ -137,6 +146,10 @@ function answerOf(
     byEventId: lines.some((line) => line.eventId === query.eventId),
     endedWithin: neighbours.some((line) => line !== undefined && isSameEnd(line, query, second)),
     resumedAfter: after.some((line) => line.event !== SESSION_END_EVENT),
+    // Another session's start in the second of this end lies behind it: `/clear` does both at once.
+    relaunchedAfter: lines.some(
+      (line) => line.ofLauncher && line.atMs >= second && line.event !== SESSION_END_EVENT,
+    ),
   };
 }
 
@@ -166,7 +179,11 @@ function lineOf(
   const fields = body as Readonly<Record<string, unknown>>;
   const eventId = fields[LIFECYCLE_EVENT_ID_FIELD];
   const ofSession = query.sessionId !== undefined && fields["session_id"] === query.sessionId;
-  if (eventId !== query.eventId && !ofSession) return null;
+  const ofLauncher =
+    !ofSession &&
+    query.writerSession !== undefined &&
+    fields["writer_session"] === query.writerSession;
+  if (eventId !== query.eventId && !ofSession && !ofLauncher) return null;
   const bytes = fields[LIFECYCLE_TRANSCRIPT_BYTES_FIELD];
   return {
     atMs,
@@ -174,6 +191,7 @@ function lineOf(
     event: fields["event"],
     eventId,
     ofSession,
+    ofLauncher,
     transcriptBytes: bytes === undefined ? undefined : Number(bytes),
   };
 }

@@ -250,6 +250,41 @@ describe("an end that is told more than once, or was none", () => {
     expect(whole(at)).toEqual({ ...ONCE, events: ["SessionEnd", "SessionStart", "SessionEnd"] });
   });
 
+  describe("a session that starts under the launcher's name of the one that ended", () => {
+    const NAMED = { OPEN_SECOND_BRAIN_SESSION_ID: "ending" };
+    const first = (at: CaptureMachine) => ({ ...end(at), session_id: "first" });
+    const next = (at: CaptureMachine) =>
+      event(at, "SessionStart", { session_id: "second", source: "clear" });
+
+    test.each([
+      ["waits behind the end", {}],
+      ["was captured before the end", { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" }],
+    ])("and %s keeps the lines, which are its own by then", async (_, how) => {
+      const at = machine();
+      const release = holdWorkerLock(at);
+      await runHook(at, first(at), { env: NAMED });
+      await runHook(at, next(at), { env: { ...NAMED, ...how } });
+      release();
+      await runHook(at, null, WORKER);
+      expect(events(at).toSorted()).toEqual(["SessionEnd", "SessionStart"]);
+      expect(shown(at)).toEqual(["ending", "staying"]);
+      expect(gaps(at)).toEqual([GAP]);
+      expect(waitingIn(at.outbox)).toEqual([]);
+    });
+
+    test("does not count when it is a child or has another name", async () => {
+      const at = machine();
+      const release = holdWorkerLock(at);
+      await runHook(at, first(at), { env: NAMED });
+      await runHook(at, next(at), { env: { ...NAMED, OPEN_SECOND_BRAIN_SESSION_ROLE: "child" } });
+      await runHook(at, next(at), { env: { OPEN_SECOND_BRAIN_SESSION_ID: "another" } });
+      release();
+      await runHook(at, null, WORKER);
+      expect(shown(at)).toEqual(["staying"]);
+      expect(waitingIn(at.outbox)).toEqual([]);
+    });
+  });
+
   test("an installed hooks file that still names three commands leaves what one leaves", async () => {
     const at = machine();
     const release = holdWorkerLock(at);

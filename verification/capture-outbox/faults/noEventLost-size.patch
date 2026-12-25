@@ -1,6 +1,6 @@
 --- a/src/core/brain/lifecycle/lifecycle-line.ts
 +++ b/src/core/brain/lifecycle/lifecycle-line.ts
-@@ -144,7 +144,6 @@
+@@ -157,7 +157,6 @@
  function isSameEnd(line: LifecycleLine, query: LifecycleLineQuery, second: number): boolean {
    if (line.event !== SESSION_END_EVENT) return false;
    if (Math.abs(line.atMs - second) > REPEATED_END_MS) return false;

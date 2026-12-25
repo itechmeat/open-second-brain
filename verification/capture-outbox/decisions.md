@@ -97,6 +97,12 @@ or behind the other one, with one exception, named in the third assumption below
 7. Two ends without a transcript whose start was lost cannot be told apart.
 8. The two ends of different runs lie within ten minutes of each other. Farther
    apart the time alone tells them, so this is the harder case.
+9. The model has one session. A launcher can name several in a row, and they share
+   their lines on the pulse board. A later event of such a session that is no end is,
+   for the pulse part, the step `resume`: it waits, was parked or has its line. For
+   whether an end is a second firing it is nobody's event, since that asks for the
+   session of the host. `tests/hooks/session-end-worker.test.ts` holds the first and
+   `tests/core/brain/lifecycle-line.test.ts` the second.
 
 ## Initial states
 
