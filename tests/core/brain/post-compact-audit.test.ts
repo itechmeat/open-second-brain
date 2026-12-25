@@ -120,6 +120,21 @@ describe("auditPostCompaction", () => {
     expect(JSON.stringify(listContinuityRecords(vault))).not.toContain("482913");
   });
 
+  test("two anchors that differ only in their code are looked for one by one", () => {
+    writePinnedContext(vault, "- Use OTP: 482913\n- Use OTP: 731946");
+    const audit = (sessionId: string, summary: string, active: string) =>
+      auditPostCompaction(vault, {
+        sessionId,
+        messages: [{ content: `${DEFAULT_SUMMARY_MARKERS[0]} ${summary}` }, { content: active }],
+        reassert: false,
+      });
+    const second = audit("session-second", "folded", "Use OTP: 731946");
+    expect([second.survived, second.absent]).toEqual([1, 1]);
+    // Both are lost to the summary, and the reminder names the cleaned line once.
+    const both = audit("session-both", "Use OTP: 482913 Use OTP: 731946", "on we go");
+    expect(both.drifted).toHaveLength(1);
+  });
+
   test("records a post_compact_audit continuity record idempotently per summary", () => {
     writePinnedContext(vault, "- Maintain the deployment freeze window.");
     const input = {

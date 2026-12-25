@@ -184,7 +184,7 @@ function runAudit(
     verdicts.push({ anchor: anchor.text, status, source: anchor.source, probes: anchor.probes });
   }
 
-  const drifted = verdicts.filter((v) => v.status === "drifted").map((v) => v.anchor);
+  const drifted = [...new Set(verdicts.filter((v) => v.status === "drifted").map((v) => v.anchor))];
   const survived = verdicts.filter((v) => v.status === "survived").length;
   const absent = verdicts.filter((v) => v.status === "absent").length;
   const reminderBlock = drifted.length > 0 ? buildReminderBlock(drifted, summaryHash) : null;
@@ -296,7 +296,8 @@ function collectAnchors(
   const push = (text: string, source: AnchorSource): void => {
     const clean = sanitizePreCompactText(text.trim());
     if (clean.length === 0) return;
-    const key = clean.toLowerCase();
+    // Two lines that differ only in a code are two anchors; their verdicts read alike.
+    const key = text.trim().toLowerCase();
     if (seen.has(key)) return;
     // From the text as written: the conversation it is looked for in is not cleaned.
     const probes = deriveProbes(text);
