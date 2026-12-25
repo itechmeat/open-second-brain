@@ -1479,7 +1479,9 @@ describe("probeClientVersions", () => {
         `setTimeout(() => {}, ${hangMs});`,
       ].join("\n");
       const v = await probeClientVersions(
-        versionsOpts(() => askClient([process.execPath, "-e", source], budgetMs)),
+        versionsOpts(() =>
+          askClient([process.execPath, "-e", source], budgetMs, { env: process.env }),
+        ),
       );
       expect(v.rows![0]!.status).toBe(READINESS_STATUS.unknown);
       expect(v.rows![0]!.detail).toContain("timed out");
@@ -1515,7 +1517,11 @@ describe("probeClientVersions", () => {
     // child answered - the ask must settle on the child's exit and read
     // what stdout buffered, not on the pipe closing.
     const v = await probeClientVersions(
-      versionsOpts(() => askClient(["sh", "-c", "printf 'codex-cli 9.9.9\\n'; sleep 5 &"], 1000)),
+      versionsOpts(() =>
+        askClient(["sh", "-c", "printf 'codex-cli 9.9.9\\n'; sleep 5 &"], 1000, {
+          env: process.env,
+        }),
+      ),
     );
     expect(v.status).toBe(READINESS_STATUS.pass);
     expect(v.rows![0]!.status).toBe(READINESS_STATUS.pass);

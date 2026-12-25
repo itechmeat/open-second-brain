@@ -1369,11 +1369,11 @@ const CLIENT_VERSION_MAX_LENGTH = 200;
  */
 export async function askClient(
   argv: ReadonlyArray<string>,
-  timeoutMs: number = DEFAULT_READINESS_TIMEOUT_MS,
-  how: ClientAsk & { readonly env?: Readonly<Record<string, string | undefined>> } = {},
+  timeoutMs: number,
+  how: ClientAsk & { readonly env: Readonly<Record<string, string | undefined>> },
 ): Promise<{ exitCode: number; stdout: string }> {
   const { AGENT_PROGRAMS, endTree, programInvocation } = await loadAgentPrograms();
-  const env = how.env ?? process.env;
+  const { env } = how;
   const program = AGENT_PROGRAMS.findProgram(argv[0]!, env);
   if (program === null) {
     throw Object.assign(new Error(`${argv[0]} was not found`), { code: "ENOENT" });
