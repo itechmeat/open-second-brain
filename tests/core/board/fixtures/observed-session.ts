@@ -210,7 +210,10 @@ export class Session {
         turnOver: kind === "turn-over",
         sessionEnded: kind === "end",
       },
-      observedContext(this.clock, over),
+      observedContext(this.clock, {
+        settings: { vault: this.env.vault, config: "config" },
+        ...over,
+      }),
     );
   }
 }
@@ -240,7 +243,7 @@ export function observedContext(
 
 /** The run of the worker after an event of a session that makes no card. */
 export function otherEvent(
-  env: Pick<StoreEnv, "vault">,
+  env: { readonly vault: string | null },
   clock: Clock,
   over: Partial<ObservedContext> = {},
 ): Promise<ObservedAnswer> {

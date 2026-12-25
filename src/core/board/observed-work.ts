@@ -702,7 +702,9 @@ async function makeCard(
   if (!("quote" in checked)) return { failure: checked.reason };
   const folder = join(piece.checkout.topLevel, piece.folder);
   const from = existsSync(folder) ? folder : piece.checkout.topLevel;
-  const project = resolveBoardProject(from, run.vault, {
+  // The vault of this session: the event that brought the look may be of another one.
+  const { vault, standIn } = record.settings;
+  const project = resolveBoardProject(from, standIn === true ? null : vault, {
     reach: "local",
     homeDir: context.homeDir,
     boardHost: context.boardHost,

@@ -65,6 +65,8 @@ export interface WorkPiece {
 /** The settings a session was captured under: they say which of its messages may be read. */
 export interface ObservedSettings {
   readonly vault: string;
+  /** The session had no vault: `vault` only names the place its rules are looked for in. */
+  readonly standIn?: true;
   readonly config: string;
 }
 

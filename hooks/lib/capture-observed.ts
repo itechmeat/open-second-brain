@@ -105,7 +105,11 @@ async function observe(
     homeDir: homedir(),
     source: await boardStoreSource(configPath),
     boardHost: BOARD_HOST,
-    settings: { vault: target.vault, config: configPath },
+    settings: {
+      vault: target.vault,
+      ...(target.hasVault ? {} : { standIn: true }),
+      config: configPath,
+    },
     host: {
       readTranscript: readOn,
       readTurnAt,

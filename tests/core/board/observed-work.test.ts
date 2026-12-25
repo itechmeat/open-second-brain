@@ -698,6 +698,28 @@ test("the project of a card is that of the folder of the first changed file, els
   }
 });
 
+test("the project of a card is asked of the vault of its session, not of the one that is looking", async () => {
+  for (const [settings, project, looking] of [
+    [{}, "shop", null],
+    [{ standIn: true }, null, "/vault/other"],
+  ] as const) {
+    const at = setup();
+    at.repository.write("packages/shop/port.ts", "old");
+    linkProject(at.repository.path("packages/shop"), at.e.vault);
+    at.session.ask("fix the port of the shop");
+    at.session.edit(at.repository, "packages/shop/port.ts");
+    // oxlint-disable-next-line no-await-in-loop -- one store after the other
+    await at.session.event("prompt", {
+      settings: { vault: at.e.vault, config: "config", ...settings },
+    });
+    at.clock.tick(HOUR);
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await otherEvent({ vault: looking }, at.clock);
+    expect(only().project ?? null).toBe(project);
+    at.e.cleanup();
+  }
+});
+
 test("a card with an open child is not closed; it is once the child is", async () => {
   const at = setup();
   await worked(at);
