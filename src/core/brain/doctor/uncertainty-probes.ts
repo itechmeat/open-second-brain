@@ -119,19 +119,20 @@ export const vaultMarkerProbe: DoctorCheck = {
     const { vault, configPath } = ctx;
     const notice = vaultMarkerAbsentNotice(vault);
     if (notice === null) return;
+    // Below local reach only that the marker is missing, and the store is not
+    // asked: a finding left out would tell of it as well.
+    const plain = withholdsPrivate(ctx);
     // A folder without settings beside a store has its own finding, whose
     // command writes the marker too (`config-checks.ts`).
     if (
-      !withholdsPrivate(ctx) &&
+      !plain &&
       !existsSync(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE)) &&
       storeSetAside({ vault, configPath }) !== null
     ) {
       return;
     }
-    const beside = unmarkedBesideStore({ vault, configPath });
-    // Below local reach only that the marker is missing: nothing of the store.
-    const plain = beside === null || (beside.detail !== null && withholdsPrivate(ctx));
-    const message = plain ? notice.detail : beside.detail;
+    const beside = plain ? null : unmarkedBesideStore({ vault, configPath });
+    const message = beside === null ? notice.detail : beside.detail;
     if (message === null) return;
     pushUncertain(uncertain, {
       code: notice.code,

@@ -244,16 +244,18 @@ function collectRuntimeNoticesJudged(
       if (absent !== null) {
         // A folder without settings beside a store with records: `o2b brain
         // init` would only fill it, and the migration writes the marker too.
+        // Below local reach the store is not asked at all: a notice left out
+        // would tell of it as much as one that names it.
+        const plain = opts.withholdsPrivate === true;
         const aside =
-          opts.withholdsPrivate === true ||
-          existsSync(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE))
+          plain || existsSync(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE))
             ? null
             : storeSetAside({ vault, configPath });
-        const beside = aside === null ? unmarkedBesideStore({ vault, configPath }) : null;
+        const beside = plain || aside !== null ? null : unmarkedBesideStore({ vault, configPath });
         const detail =
           aside !== null
             ? describeStoreSetAside(aside)
-            : beside === null || (beside.detail !== null && opts.withholdsPrivate === true)
+            : beside === null
               ? absent.detail
               : beside.detail;
         if (detail !== null) {
