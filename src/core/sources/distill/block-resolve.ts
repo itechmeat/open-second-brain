@@ -157,13 +157,11 @@ export function indexBlocks(source: string): BlockIndex {
       const standalone = STANDALONE_MARKER_RE.exec(line);
       if (standalone !== null) {
         // Lines of this run above the marker, else the whole segment above.
-        const above =
-          offset > 0
-            ? seg.text.slice(0, offset)
-            : segIndex > 0
-              ? segments[segIndex - 1]!.text
-              : null;
-        if (above !== null && above.length > 0) define(standalone[1]!, () => above.join("\n"));
+        // Cut when it is looked up: a copy for every mark of a long run of
+        // marks would take memory with the square of their number.
+        const above = offset > 0 ? seg.text : (segments[segIndex - 1]?.text ?? []);
+        const end = offset > 0 ? offset : above.length;
+        if (end > 0) define(standalone[1]!, () => above.slice(0, end).join("\n"));
         return;
       }
       const trailing = TRAILING_MARKER_RE.exec(line);

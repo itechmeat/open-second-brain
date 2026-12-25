@@ -2494,14 +2494,17 @@ The full rules are in [the MCP reference](mcp.md#source-distillation).
 
 The success line keeps its earlier form for a clean run over a local source
 and gains suffixes in this order: ` [untrusted_source]` when the page is
-in the untrusted lane, ` [bounded-local]` when an excerpt was stored, and
+in the untrusted lane, ` [bounded-local]` when an excerpt was stored,
 ` [quotes verified:V unquoted:U]` when spans were checked, where `V` is the
 number of spans verified in a block or in the source and `U` the number
-unquoted. `--json` adds `capture_scope` (always: `full-local`,
+unquoted, and ` [blocks cited:C/N]` when the source has marked blocks, `N` of
+them, of which the claims cite `C`. `--json` adds `capture_scope` (always: `full-local`,
 `bounded-local` or `url-only`) and, when spans were checked, `quotes`:
 `checked`, `verified_in_block`, `verified_in_source`, `unquoted`,
 `unpaired`, `findings` (each `{ claim, outcome, span }`, capped at 25 with
-`total`, `returned` and `truncated`).
+`total`, `returned` and `truncated`), and for marked blocks `coverage`:
+`blocks`, `cited`, `percent`, `uncited` (the first 50 ids), `uncited_total`
+and `unknown`.
 
 ### Non-Markdown sources (since v1.69.0)
 

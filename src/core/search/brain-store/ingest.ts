@@ -11,13 +11,16 @@
 
 import { posix } from "node:path";
 
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
+import { boundaryToMs, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { sha256Hex } from "../../integrity/index.ts";
 import { STORE_FORMAT_VERSION } from "../../store-engine/index.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
 import { chunkMarkdown } from "../chunker.ts";
 import { expandTextForDenseScriptFts } from "../dense-script-tokenizer.ts";
 import { extractEntities } from "../entities.ts";
+import { resolveEventAnchor } from "../event-anchor.ts";
+import { SIGNAL_KIND } from "../../store/constants.ts";
+import { LANE_ENTRY_KIND } from "../../store/lane-records.ts";
 import type { Store } from "../store.ts";
 import {
   clearStoreTables,
@@ -32,6 +35,7 @@ import {
   type StoredRecord,
 } from "../store/brain-records.ts";
 import type { ChunkInput } from "../store/chunks.ts";
+import type { DocumentInput } from "../store/documents.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 import {
   SEARCHABLE_STORE_STREAMS,
@@ -117,6 +121,40 @@ function withoutReplaced(record: StoreRecord, replaced: ReadonlySet<string>): St
   return { ...record, body };
 }
 
+/** The body fields that hold the frontmatter of a page one record keeps whole. */
+const PAGE_FIELDS_OF_KIND: ReadonlyMap<string, string> = new Map([
+  [LANE_ENTRY_KIND, "fields"],
+  [SIGNAL_KIND, "frontmatter"],
+]);
+
+type StatedDates = Required<
+  Pick<DocumentInput, "authoredAt" | "eventAnchor" | "eventTimeMinMs" | "eventTimeMaxMs">
+>;
+
+/**
+ * The dates a page states of itself, in the columns the same page fills as a
+ * file: when it was written, and the window it is valid in. A record of
+ * another kind, or a page that states none, is judged by its record's time. A
+ * rule is one of those: it is kept in parts, and the part that ends its
+ * validity is not the one that holds its words. A signal is judged by the dates
+ * it was captured with: a date given to it later is another record.
+ */
+function statedDates(record: StoreRecord): StatedDates {
+  const field = PAGE_FIELDS_OF_KIND.get(record.kind);
+  const held = field === undefined ? undefined : record.body[field];
+  const { authored_at, valid_from, valid_until } = (held ?? {}) as Record<string, unknown>;
+  const window = resolveEventAnchor({ valid_from, valid_until }, "");
+  // As stated, one still to come included: the ranker judges the column each
+  // time it reads it, and an unchanged record is not read here again.
+  const authored = boundaryToMs(authored_at);
+  return {
+    authoredAt: authored === null ? null : Math.floor(authored / 1000),
+    eventAnchor: window,
+    eventTimeMinMs: window?.startMs ?? null,
+    eventTimeMaxMs: window?.endMs ?? null,
+  };
+}
+
 function indexText(
   store: Store,
   config: ResolvedSearchConfig,
@@ -135,7 +173,7 @@ function indexText(
     mtime: physicalSeconds(record.hlc),
     size: Buffer.byteLength(content),
     pageType: null,
-    eventAnchor: null,
+    ...statedDates(record),
     // A private-partition record is reserved exactly like a page that
     // declares `visibility: private`.
     visibility: shard.partition === "private" ? [REMOTE_DENY_VISIBILITY_TOKEN] : [],

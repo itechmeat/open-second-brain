@@ -56,7 +56,9 @@ import type {
 } from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
+  SessionBindingPolicy,
   SessionSubmitPolicy,
+  SourcePageLookup,
   BasenameReadPolicy,
   MarkerScanPolicy,
   NoteAttributePolicy,
@@ -335,15 +337,35 @@ export async function policyGroups<K extends PolicyGroupName>(
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
 }
 
-/** The schema pack read and the write binding check the submit of a write session reads. */
-export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
+/**
+ * The lookup of the page a source already has. It loads the ingest, so only a
+ * session whose text calls itself a source page asks for it
+ * (`sessionNamesSourcePage`).
+ */
+export async function sourcePageLookup(): Promise<SourcePageLookup> {
+  const { primarySourcePage } = await import("../../core/sources/ingest/ingest.ts");
+  return (vault, claim) => primarySourcePage(vault, claim);
+}
+
+/** The write binding check and the source page lookup the commit of a write session reads. */
+export async function sessionBindingOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionBindingPolicy> {
   const { checkWriteBinding } = await policyGroups("binding");
+  return { checkWriteBinding, primarySourcePage };
+}
+
+/** What the submit of a write session reads: the operations of its commit and the schema pack read. */
+export async function sessionSubmitOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionSubmitPolicy> {
+  const binding = await sessionBindingOperations(primarySourcePage);
   const claims = await (
     await import("../../core/claims/index.ts")
   )
     .openClaims()
     .groups("schemaPack");
-  return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+  return { ...binding, loadSchemaPack: claims.loadSchemaPack };
 }
 
 /** The view folder guard of a command that writes a path its input names. */
