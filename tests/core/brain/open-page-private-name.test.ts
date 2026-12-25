@@ -228,7 +228,7 @@ describe("a visibility the reader cannot read", () => {
     ["visibility: [team]", ["team"]],
     ["title: Plain", undefined],
   ] as const) {
-    test(`a writer that replaces the page gets it: ${head.replace("\n", ", ")}`, () => {
+    test(`a writer that replaces the page gets it: ${head.replaceAll("\n", ", ")}`, () => {
       write("Daily/n.md", `---\n${head}\n---\nbody\n`);
       const [fields, body] = readPageToReplace(join(vault, "Daily/n.md"));
       expect(fields["visibility"]).toEqual(visibility as unknown as string[]);

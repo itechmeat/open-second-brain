@@ -18,8 +18,8 @@ pinHome("o2b-write-back-");
 const makeTemp = tempDirs();
 const { local, remote } = TRANSPORT_REACH;
 
-const SECRET = "zzkeptwordzz";
-const REGION = `<private>\n${SECRET} and more\n</private>`;
+const WORD = "zzkeptwordzz";
+const REGION = `<private>\n${WORD} and more\n</private>`;
 const HEAD = "---\nplace: <private>zzkeptwordzz street</private>\nkind: trip\n---\n";
 const TRIP = `# Trip\n\nBook the hotl.\n\n${REGION}\n\nPack a coat.\n`;
 const SHOWN = "# Trip\n\nBook the hotel.\n\n***PRIVATE***\n\nPack a coat.\n";
@@ -62,7 +62,7 @@ async function call(reach: TransportReach, name: string, args: Args): Promise<An
 function addRegions(): string[] {
   return markdownFiles(join(at.vault, "Brain")).map((abs) => {
     const text = readFileSync(abs, "utf8");
-    if (!text.includes(SECRET)) writeFileSync(abs, `${text}\n${REGION}\n`);
+    if (!text.includes(WORD)) writeFileSync(abs, `${text}\n${REGION}\n`);
     return abs;
   });
 }
@@ -71,7 +71,7 @@ function expectHeld({ text, refused }: Answer): void {
   expect(refused, text).toBe(true);
   expect(text).toContain("private_parts_held");
   expect(text).toContain("marked private");
-  expect(text).not.toContain(SECRET);
+  expect(text).not.toContain(WORD);
 }
 
 describe("below local reach", () => {
@@ -134,7 +134,7 @@ describe("below local reach", () => {
       "the pinned text, in part",
       "brain_pinned_context",
       { operation: "write", content: "first" },
-      { operations: [{ op: "replace", find: SECRET.slice(0, 6), replace: "" }] },
+      { operations: [{ op: "replace", find: WORD.slice(0, 6), replace: "" }] },
     ],
   ])("%s is not written again", async (_, name, first, second) => {
     const made = await call(remote, name, first);
@@ -153,7 +153,7 @@ describe("below local reach", () => {
     await call(local, "brain_pinned_context", { operation: "write", content: "open" });
     addRegions();
     const [present, absent] = await Promise.all(
-      [SECRET, "zznowhere"].map((find) =>
+      [WORD, "zznowhere"].map((find) =>
         call(remote, "brain_pinned_context", {
           operations: [{ op: "replace", find, replace: "" }],
         }),
@@ -200,16 +200,16 @@ describe("below local reach", () => {
     const page = "Brain/decisions/decision-go.md";
     const marked = read(page).replace(
       new RegExp(`^${field}: .*$`, "m"),
-      `${field}: "seen <private>${SECRET}</private>"`,
+      `${field}: "seen <private>${WORD}</private>"`,
     );
-    expect(marked).toContain(SECRET);
+    expect(marked).toContain(WORD);
     writeFileSync(join(at.vault, page), marked);
     expectHeld(await call(remote, "brain_decision", change));
     expect(read(page)).toBe(marked);
     // The rating alone replaces no text.
     const rated = await call(remote, "brain_decision", { action: "rate", slug: "go", rating: 5 });
     expect(rated.refused, rated.text).toBe(false);
-    expect(read(page)).toContain(SECRET);
+    expect(read(page)).toContain(WORD);
   });
 
   const QUOTE = "I will send the plan";
