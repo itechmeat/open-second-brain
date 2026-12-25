@@ -46,16 +46,26 @@
  * signal forgotten (`signal-removed`), tombstoned or staged, a
  * preference or lane entry tombstoned. A removal that is bookkeeping (a
  * moved lane entry's old place, a merged preference) hides no name.
+ *
+ * The text a later version replaced leaves the index as well
+ * ({@link replacedText}): the store keeps every version of a page as a
+ * record of its own, and a search is a reader of what holds now. The
+ * versions stay in the store, where the history readers and an undo find
+ * them, and in the `records` table, where the change probe counts them.
  */
 
 import { isTombstoned, normalizeChainLink } from "../../paths/index.ts";
 import {
+  PINNED_CLEAR_KIND,
+  PINNED_SET_KIND,
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
   SIGNAL_KIND,
 } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store-engine/index.ts";
+import { prepareRecords, type StoreRecord, type StoreStream } from "../../store-engine/index.ts";
+import { authorityRank, recordAuthority, RegisterSet, TOMBSTONE } from "../../store/fold.ts";
+import { REPAIR_UNDO_KIND } from "../../store/repair-records.ts";
 import { foldPreferences } from "../../store/fold-preferences.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../../store/fold-signals.ts";
 import {
@@ -65,9 +75,7 @@ import {
 } from "../../store/lane-records.ts";
 import { brainRelOfEntry } from "../../store/lane-paths.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { isVoidingFoldInput, voidedRecordIds } from "../../store/removal-backlog.ts";
-
-export { isVoidingFoldInput as isForgettingFoldInput };
+import { voidedRecordIds } from "../../store/removal-backlog.ts";
 
 const FOLD_KINDS: ReadonlySet<string> = new Set([
   SIGNAL_KIND,
@@ -80,9 +88,68 @@ const FOLD_KINDS: ReadonlySet<string> = new Set([
   PREFERENCE_EVIDENCE_KIND,
 ]);
 
-/** Whether records of `kind` are read by the forgetting folds (`isVoidingFoldInput` by kind). */
-export function isForgettingFoldKind(kind: string): boolean {
-  return FOLD_KINDS.has(kind);
+/**
+ * The correction and addition of a line of the human view, and the topic
+ * kinds that carry text or decide which text holds. Named here, not
+ * imported: both modules lie above this one, and
+ * `tests/core/search/brain-store-replaced-topics.test.ts` holds the reading
+ * below to their folds.
+ */
+const VIEW_CORRECTION_KIND = "view-correction";
+const VIEW_ADDITION_KIND = "view-addition";
+/** The key a view page gives a line the user added: this and the addition's record id. */
+const ADDITION_KEY_PREFIX = "add:";
+const TOPIC_CREATE = "topic-create";
+const TOPIC_RENAME = "topic-rename";
+const TOPIC_GOAL = "topic-goal";
+const TOPIC_ITEMS: ReadonlySet<string> = new Set([
+  "decision",
+  "open-question",
+  "log-entry",
+  "milestone",
+]);
+const TOPIC_DONE = "milestone-done";
+const TOPIC_RESOLVED = "question-resolved";
+const TOPIC_SPLIT = "split";
+const TOPIC_UNDO = "undo";
+
+/** The kinds the folds of this file read, by the stream they are written to. */
+const KINDS_OF_STREAM: ReadonlyMap<string, ReadonlySet<string>> = new Map<
+  StoreStream,
+  ReadonlySet<string>
+>([
+  [
+    "events",
+    new Set([
+      ...FOLD_KINDS,
+      PINNED_SET_KIND,
+      PINNED_CLEAR_KIND,
+      VIEW_CORRECTION_KIND,
+      VIEW_ADDITION_KIND,
+      REPAIR_UNDO_KIND,
+    ]),
+  ],
+  [
+    "topics",
+    new Set([
+      TOPIC_CREATE,
+      TOPIC_RENAME,
+      TOPIC_GOAL,
+      ...TOPIC_ITEMS,
+      TOPIC_DONE,
+      TOPIC_RESOLVED,
+      TOPIC_SPLIT,
+      TOPIC_UNDO,
+    ]),
+  ],
+]);
+
+/** The streams whose records {@link isFoldInput} can name. */
+export const FOLD_STREAMS: ReadonlyArray<string> = Object.freeze([...KINDS_OF_STREAM.keys()]);
+
+/** Whether the folds that decide what the index holds read records of `kind` in `stream`. */
+export function isFoldInput(stream: string, kind: string): boolean {
+  return KINDS_OF_STREAM.get(stream)?.has(kind) === true;
 }
 
 const SIGNAL_KINDS: ReadonlySet<string> = new Set([
@@ -92,45 +159,8 @@ const SIGNAL_KINDS: ReadonlySet<string> = new Set([
 ]);
 const LANE_KINDS: ReadonlySet<string> = new Set([LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND]);
 
-/** The on-disk frontmatter key of the lifecycle status (`tombstone-read.ts`). */
-const LIFECYCLE_STATUS_KEY = "_status";
-
-/** The normalised key a preference's fields carry it under. */
-const NORMALISED_STATUS_KEY = "status";
-
-/** The lifecycle status that forgets an entity. */
-const TOMBSTONED = "tombstoned";
-
-/** The `signal-state` moves that put a signal into, or take it out of, write approval. */
-const APPROVAL_STATES: ReadonlySet<unknown> = new Set(["staged", "approved", "rejected"]);
-
-/** The two body fields an entity's frontmatter travels in: a capture's and a change's. */
-const FRONTMATTER_FIELDS = ["frontmatter", "fields"] as const;
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * Whether `record` sets or clears a lifecycle status of its entity: its
- * captured frontmatter or its changed fields name `_status` (any value,
- * a `null` clearing it included), or carry `status: tombstoned`. A pass
- * that reads one must fold the entity again, as a pass that reads a
- * tombstone does: it may forget the entity, or bring a forgotten one back.
- * A preference's ordinary `status` changes (confirmed, retired) are not
- * marks, or every preference write would fold the store again. A staged
- * capture and a move into or out of write approval are marks too.
- */
-export function carriesLifecycleMark(record: StoreRecord): boolean {
-  if (!isVoidingFoldInput(record)) return false;
-  if (record.kind === SIGNAL_KIND && record.body["staged"] === true) return true;
-  if (record.kind === SIGNAL_STATE_KIND && APPROVAL_STATES.has(record.body["state"])) return true;
-  for (const field of FRONTMATTER_FIELDS) {
-    const value = record.body[field];
-    if (!isPlainObject(value)) continue;
-    if (LIFECYCLE_STATUS_KEY in value || value[NORMALISED_STATUS_KEY] === TOMBSTONED) return true;
-  }
-  return false;
 }
 
 /**
@@ -315,4 +345,296 @@ export function namesForgottenEntity(text: string, refs: ForgottenRefs): boolean
     if ((word.includes("/") || word.includes("\\")) && refs.paths.has(pathKey(word))) return true;
   }
   return false;
+}
+
+/**
+ * What of a record's text a later version replaced: the body fields
+ * (`title`, `fields.principle`), or `null` when nothing the record says
+ * holds any more.
+ */
+export type ReplacedFields = ReadonlySet<string> | null;
+
+/** Collects, per record, the text fields it offers and those that no longer hold. */
+class VersionedText {
+  readonly #registers = new RegisterSet<string>();
+  readonly #proposals = new Set<string>();
+  readonly #partOf = new Map<string, string>();
+  readonly #said = new Map<string, Set<string>>();
+  readonly #gone = new Map<string, Set<string> | null>();
+
+  /** `record` says something at `field`; `holds` tells whether it is what is shown now. */
+  say(record: StoreRecord, field: string, holds: boolean): void {
+    const said = this.#said.get(record.id) ?? new Set();
+    this.#said.set(record.id, said.add(field));
+    if (holds) return;
+    const gone = this.#gone.get(record.id);
+    if (gone !== null) this.#gone.set(record.id, (gone ?? new Set()).add(field));
+  }
+
+  /** Nothing of `record` holds. */
+  drop(record: StoreRecord): void {
+    this.#gone.set(record.id, null);
+  }
+
+  /**
+   * `record` offers its `field` as the value of the register `key`, or
+   * takes the value away (`null`). Records without an authority offer
+   * nothing, as in every fold.
+   */
+  offer(key: string, record: StoreRecord, field: string | null): void {
+    const authority = recordAuthority(record);
+    if (authority === null) return;
+    this.#registers.offer(key, { record, authority, value: field ?? TOMBSTONE });
+  }
+
+  /** The offers `key` loses after its winner are shown as proposals, so they hold. */
+  keepProposals(key: string): void {
+    this.#proposals.add(key);
+  }
+
+  /** What `key` holds is shown only while the register `whole` holds a value. */
+  partOf(key: string, whole: string): void {
+    this.#partOf.set(key, whole);
+  }
+
+  result(): ReadonlyMap<string, ReplacedFields> {
+    for (const key of this.#registers.keys()) {
+      const { winner, history } = this.#registers.get(key)!;
+      const at = this.#proposals.has(key) ? history.indexOf(winner) : history.length;
+      const whole = this.#partOf.get(key);
+      const shown = whole === undefined || this.#registers.get(whole)?.removed === false;
+      for (const [i, offer] of history.entries()) {
+        if (offer.value === TOMBSTONE) continue;
+        this.say(offer.record, offer.value, shown && (offer === winner || i > at));
+      }
+    }
+    const out = new Map<string, ReplacedFields>();
+    for (const [id, gone] of this.#gone) {
+      out.set(id, gone === null || gone.size === this.#said.get(id)?.size ? null : gone);
+    }
+    return out;
+  }
+}
+
+/** A record with the partition it was read from. */
+export interface PartitionedRecord {
+  readonly record: StoreRecord;
+  readonly partition: string;
+}
+
+/**
+ * What a later version replaced, by record id: the search index holds the
+ * text a reader of the brain sees now and no other. Only records with
+ * something replaced are in the map. The folds are the readers' own:
+ *
+ *  - a page (a lane entry): the winning record holds, every other one of
+ *    the entry does not;
+ *  - a rule: a field holds where the fold reads it from;
+ *  - a signal: the latest capture, each frontmatter field as last changed;
+ *  - the pinned context: the winner of the register this machine shows,
+ *    `private` as soon as it holds a record there, else `shared`;
+ *  - a topic: its title, description and goal, the text of each item, a
+ *    milestone's evidence and a question's answer while the item is there,
+ *    with undone records read as never written. A goal kept as a proposal is shown, so it holds;
+ *  - a line of the human view the user reworded, added or deleted.
+ *
+ * Records of a kind no fold replaces (a log event, evidence, a move of a
+ * signal) are history and stay whole.
+ */
+export function replacedText(
+  input: ReadonlyArray<PartitionedRecord>,
+): ReadonlyMap<string, ReplacedFields> {
+  const text = new VersionedText();
+  // A record found in both partitions is indexed, and shown, from its private copy.
+  const isPrivate = new Set(input.filter((r) => r.partition === "private").map((r) => r.record.id));
+  const { records } = prepareRecords(input.map((r) => r.record));
+  lanesReplaced(records, text);
+  preferencesReplaced(records, text);
+  signalsReplaced(records, text);
+  pinnedReplaced(records, isPrivate, text);
+  viewLinesReplaced(records, text);
+  topicsReplaced(records, text);
+  return text.result();
+}
+
+function lanesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText): void {
+  const lanes = foldLaneEntries(records.filter((r) => LANE_KINDS.has(r.kind)));
+  for (const state of lanes.entries.values()) {
+    for (const { record } of state.history) {
+      if (record.kind === LANE_ENTRY_KIND && record.id !== state.winner) text.drop(record);
+    }
+  }
+}
+
+function preferencesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText): void {
+  const inputs = records.filter((r) => FOLD_KINDS.has(r.kind) || r.kind === REPAIR_UNDO_KIND);
+  for (const state of foldPreferences(inputs).preferences.values()) {
+    for (const record of state.history) {
+      if (record.kind !== PREFERENCE_SET_KIND) continue;
+      for (const [name, value] of Object.entries(record.body["fields"] as object)) {
+        if (value !== null) {
+          text.say(record, `fields.${name}`, state.fieldWinners[name] === record.id);
+        }
+      }
+    }
+  }
+}
+
+function signalsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText): void {
+  const fold = foldSignals(records.filter((r) => SIGNAL_KINDS.has(r.kind)));
+  for (const { signal, history } of fold.signals.values()) {
+    const changedBy = new Map<string, string>();
+    for (const record of history) {
+      const fields = record.body["fields"];
+      if (record.kind !== SIGNAL_STATE_KIND || !isPlainObject(fields)) continue;
+      for (const name of Object.keys(fields)) changedBy.set(name, record.id);
+    }
+    for (const record of history) {
+      if (record.kind === SIGNAL_KIND) {
+        if (record.id !== signal.id) {
+          text.drop(record);
+          continue;
+        }
+        text.say(record, "id", true);
+        const frontmatter = record.body["frontmatter"];
+        for (const name of isPlainObject(frontmatter) ? Object.keys(frontmatter) : []) {
+          text.say(record, `frontmatter.${name}`, !changedBy.has(name));
+        }
+        continue;
+      }
+      if (record.body["state"] !== undefined) text.say(record, "state", true);
+      const fields = record.body["fields"];
+      for (const [name, value] of isPlainObject(fields) ? Object.entries(fields) : []) {
+        if (value !== null) text.say(record, `fields.${name}`, changedBy.get(name) === record.id);
+      }
+    }
+  }
+}
+
+function pinnedReplaced(
+  records: ReadonlyArray<StoreRecord>,
+  isPrivate: ReadonlySet<string>,
+  text: VersionedText,
+): void {
+  const pins = records.filter(
+    (r) =>
+      recordAuthority(r) !== null &&
+      (r.kind === PINNED_CLEAR_KIND ||
+        (r.kind === PINNED_SET_KIND && typeof r.body["content"] === "string")),
+  );
+  const shownPrivate = pins.some((r) => isPrivate.has(r.id));
+  for (const r of pins) {
+    if (isPrivate.has(r.id) !== shownPrivate) text.drop(r);
+    else text.offer("pinned", r, r.kind === PINNED_CLEAR_KIND ? null : "content");
+  }
+}
+
+function viewLinesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText): void {
+  for (const r of records) {
+    if (r.kind === VIEW_ADDITION_KIND) {
+      if (typeof r.body["text"] === "string") {
+        text.offer(`view\u0000${ADDITION_KEY_PREFIX}${r.id}`, r, "text");
+      }
+    } else if (r.kind === VIEW_CORRECTION_KIND) {
+      const { page, key, hidden } = r.body;
+      if (typeof page !== "string" || typeof key !== "string") continue;
+      if (hidden !== true && typeof r.body["text"] !== "string") continue;
+      // An added line keeps its key when its page moves; any other key is the page's own.
+      const line = key.startsWith(ADDITION_KEY_PREFIX) ? key : `${page}\u0000${key}`;
+      text.offer(`view\u0000${line}`, r, hidden === true ? null : "text");
+    }
+  }
+}
+
+/** The topic records an undo of at least their own authority voids; an undo can be undone. */
+function undoneRecords(records: ReadonlyArray<StoreRecord>): ReadonlySet<string> {
+  const byId = new Map(records.map((r) => [r.id, r]));
+  const undos = new Map<string, StoreRecord[]>();
+  for (const r of records) {
+    const target = r.body["record"];
+    if (r.kind !== TOPIC_UNDO || typeof target !== "string") continue;
+    undos.set(target, [...(undos.get(target) ?? []), r]);
+  }
+  const known = new Map<string, boolean>();
+  const visiting = new Set<string>();
+  const undone = (id: string): boolean => {
+    const answer = known.get(id);
+    if (answer !== undefined) return answer;
+    // A cycle, which only a forged undo makes, is cut where it closes.
+    if (visiting.has(id)) return false;
+    visiting.add(id);
+    const target = byId.get(id);
+    const rank = target === undefined ? 0 : authorityRank(recordAuthority(target)!);
+    const result = (undos.get(id) ?? []).some(
+      (u) => authorityRank(recordAuthority(u)!) >= rank && !undone(u.id),
+    );
+    visiting.delete(id);
+    known.set(id, result);
+    return result;
+  };
+  return new Set(records.filter((r) => undone(r.id)).map((r) => r.id));
+}
+
+function topicsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText): void {
+  const kinds = KINDS_OF_STREAM.get("topics")!;
+  const topical = records.filter(
+    (r) => kinds.has(r.kind) && r.topic !== null && recordAuthority(r) !== null,
+  );
+  const undone = undoneRecords(topical);
+  // An item is named by its topic: the one that first recorded it, or the
+  // one a split gave it to.
+  const itemKind = new Map<string, string>();
+  const keysOfItem = new Map<string, string[]>();
+  const owner = new RegisterSet<string>();
+  const own = (topic: string, item: string): string => `${topic}\u0000${item}`;
+  const itemKey = (topic: string, item: string): string | null => {
+    if (itemKind.has(own(topic, item))) return own(topic, item);
+    return (keysOfItem.get(item) ?? []).find((k) => owner.get(k)?.value === topic) ?? null;
+  };
+  for (const r of topical) {
+    const topic = r.topic!;
+    const authority = recordAuthority(r)!;
+    if (undone.has(r.id)) {
+      if (r.kind !== TOPIC_UNDO) text.drop(r);
+      continue;
+    }
+    if (r.kind === TOPIC_CREATE || r.kind === TOPIC_RENAME || r.kind === TOPIC_GOAL) {
+      for (const field of ["title", "description", "goal"]) {
+        const value = r.body[field];
+        if (value !== null && typeof value !== "string") continue;
+        const key = `${field}\u0000${topic}`;
+        text.offer(key, r, value === null ? null : field);
+        if (field === "goal") text.keepProposals(key);
+      }
+    } else if (TOPIC_ITEMS.has(r.kind)) {
+      const removed = r.body["removed"] === true;
+      if (!removed && typeof r.body["text"] !== "string") continue;
+      const item = typeof r.body["item"] === "string" ? r.body["item"] : r.id;
+      const key = itemKey(topic, item) ?? own(topic, item);
+      if (!itemKind.has(key)) {
+        itemKind.set(key, r.kind);
+        keysOfItem.set(item, [...(keysOfItem.get(item) ?? []), key]);
+        owner.offer(key, { record: r, authority, value: topic });
+      } else if (itemKind.get(key) !== r.kind) continue;
+      text.offer(`item\u0000${key}`, r, removed ? null : "text");
+    } else if (r.kind === TOPIC_DONE || r.kind === TOPIC_RESOLVED) {
+      const [names, says] =
+        r.kind === TOPIC_DONE ? ["milestone", "evidence"] : ["question", "answer"];
+      const said = typeof r.body[says!] === "string";
+      // What only proposes the completion or the resolution replaces nothing.
+      if (authority === "model" || (r.kind === TOPIC_DONE && authority !== "human" && !said)) {
+        continue;
+      }
+      const item = String(r.body[names!]);
+      const whole = itemKey(topic, item) ?? own(topic, item);
+      const key = `${r.kind}\u0000${whole}`;
+      text.offer(key, r, said ? says! : null);
+      text.partOf(key, `item\u0000${whole}`);
+    } else if (r.kind === TOPIC_SPLIT && typeof r.body["into"] === "string") {
+      for (const item of Array.isArray(r.body["items"]) ? r.body["items"] : []) {
+        const key = itemKey(topic, String(item));
+        if (key !== null) owner.offer(key, { record: r, authority, value: r.body["into"] });
+      }
+    }
+  }
 }

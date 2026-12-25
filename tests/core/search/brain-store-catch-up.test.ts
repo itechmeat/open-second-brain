@@ -8,12 +8,19 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 
-import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
-import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
+import {
+  STORE_CATCH_UP_INTERVAL_ENV,
+  STORE_FOLD_CLEANUP_KEY,
+  STORE_LEFT_OUT_KEY,
+} from "../../../src/core/search/brain-store/constants.ts";
+import {
+  catchUpBrainStore,
+  forgetCatchUpState,
+} from "../../../src/core/search/brain-store/catch-up.ts";
 import { brainChanges } from "../../../src/core/search/brain-store/changes.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
-import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
-import { indexVault } from "../../../src/core/search/indexer.ts";
+import { rewriteRecordText, storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
+import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -376,5 +383,133 @@ describe("an index shared by both modes", () => {
     });
     await indexVault(unsure);
     expect(await recordCount(unsure)).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * An index an earlier release built holds the text of every version. The
+ * first search on the store takes the replaced texts out, without a
+ * rebuild: the texts that hold keep their chunks, and with them their
+ * embeddings.
+ */
+describe("replaced texts an index still holds", () => {
+  const write = (kind: string, body: Record<string, unknown>): StoreRecord =>
+    appendRecord(fx.open(LOCAL_DEVICE), {
+      partition: "shared",
+      stream: "events",
+      kind,
+      agent: "t",
+      body: { authority: "agent", ...body },
+    }).record;
+  const page = (entry: string, text: string): StoreRecord =>
+    write("lane-entry", { lane: "sources", entry, fields: { title: entry }, text });
+  const rule = (fields: Record<string, unknown>): StoreRecord =>
+    write("preference-set", { preference: "pref-terns", fields });
+
+  /** Write the whole text of `records` into the index, then change its state. */
+  async function holdWhole(
+    config: ResolvedSearchConfig,
+    records: ReadonlyArray<StoreRecord>,
+    state: (index: Store) => void,
+  ): Promise<void> {
+    const index = await Store.open(config, { mode: "write" });
+    try {
+      const { shard } = index.rawQuery<{ shard: string }>("SELECT shard FROM records LIMIT 1")[0]!;
+      const place = { key: shard, partition: "shared", stream: "events", ledger: null } as const;
+      for (const record of records) rewriteRecordText(index, config, record, place, undefined);
+      state(index);
+    } finally {
+      await index.close();
+    }
+    forgetCatchUpState(config.dbPath);
+  }
+  /** What an earlier release left: every record whole, nothing said of versions. */
+  const asBuiltEarlier = (config: ResolvedSearchConfig, records: ReadonlyArray<StoreRecord>) =>
+    holdWhole(config, records, (index) => index.deleteState(STORE_LEFT_OUT_KEY));
+
+  async function chunkIds(config: ResolvedSearchConfig): Promise<Map<string, number[]>> {
+    const index = await Store.open(config, { mode: "read" });
+    try {
+      const out = new Map<string, number[]>();
+      for (const row of index.rawQuery<{ path: string; id: number }>(
+        "SELECT d.path AS path, c.id AS id FROM documents d " +
+          "JOIN chunks c ON c.document_id = d.id ORDER BY c.id",
+      )) {
+        out.set(row.path, [...(out.get(row.path) ?? []), row.id]);
+      }
+      return out;
+    } finally {
+      await index.close();
+    }
+  }
+
+  async function hits(config: ResolvedSearchConfig, query: string, selfHeal = true) {
+    const outcome = await search(config, {
+      query,
+      limit: 20,
+      selfHeal,
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    return outcome.results.filter((r) => r.content.includes(query)).length;
+  }
+
+  const path = (r: StoreRecord): string => storeRecordPath("shared", r.id);
+
+  test("leave it at the first search after an update, and the others keep their chunks", async () => {
+    const old = page("tern", "says oldword");
+    const now = page("tern", "says newword");
+    const other = page("crane", "says craneword");
+    const oldRule = rule({ principle: "oldword", scope: "keepword" });
+    const newRule = rule({ principle: "newword" });
+    const config = fx.config();
+    await reindexVault(config);
+    await asBuiltEarlier(config, [old, now, other, oldRule, newRule]);
+    const before = await chunkIds(config);
+    expect(before.has(path(old))).toBe(true);
+
+    expect(await hits(config, "oldword")).toBe(0);
+    const after = await chunkIds(config);
+    expect(after.has(path(old))).toBe(false);
+    for (const kept of [now, other, newRule]) {
+      expect(after.get(path(kept))).toEqual(before.get(path(kept))!);
+    }
+    expect(await hits(config, "newword")).toBe(2);
+    expect(await hits(config, "keepword")).toBe(1);
+    // Cured once: a later look finds nothing to do and opens nothing for writing.
+    expect(await catchUpBrainStore(config)).toMatchObject({
+      skipped: null,
+      shardsRead: 0,
+      removed: 0,
+    });
+  });
+
+  test("are left out of the answer of a search that may not write the index", async () => {
+    const records = [
+      page("tern", "says oldword"),
+      page("tern", "says newword"),
+      rule({ principle: "oldword", scope: "sandword" }),
+      rule({ principle: "newword" }),
+    ];
+    const config = fx.config();
+    await reindexVault(config);
+    await asBuiltEarlier(config, records);
+    expect(await hits(config, "oldword", false)).toBe(0);
+    // The whole record waits for the pass that writes its text anew.
+    expect(await hits(config, "sandword", false)).toBe(0);
+    expect(await hits(config, "newword", false)).toBe(2);
+    expect((await chunkIds(config)).has(path(records[0]!))).toBe(true);
+  });
+
+  test("leave it at the next pass when the one that read the new version stopped", async () => {
+    const old = page("tern", "says oldword");
+    page("tern", "says newword");
+    const config = fx.config();
+    await reindexVault(config);
+    // What such a pass leaves: every shard read, the old text still there, the fold owed.
+    await holdWhole(config, [old], (index) => index.setState(STORE_FOLD_CLEANUP_KEY, "1"));
+    expect((await chunkIds(config)).has(path(old))).toBe(true);
+    expect(await catchUpBrainStore(config)).toMatchObject({ skipped: null, shardsRead: 0 });
+    expect((await chunkIds(config)).has(path(old))).toBe(false);
   });
 });

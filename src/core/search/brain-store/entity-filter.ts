@@ -6,10 +6,11 @@
  * takes them out when a catch-up meets their tombstone, mark or staging,
  * but between a catch-up's commits and its end-of-pass fold, between two
  * catch-ups, and on an index built by an older binary, it can still hold
- * one. So every ranked record of a fold the forgetting reads (a signal's,
- * a preference's, a lane entry's, their tombstones included) is checked
- * against the same rule over the store as it is now
- * (`storeRecordVisibility`, cached until an `events` shard changes): it
+ * one. So every ranked record of a kind the folds read (`isFoldInput`: a
+ * signal's, a preference's, a lane entry's, a pin's, a topic's, their
+ * tombstones included) is checked against the same rule over the store as
+ * it is now (`storeRecordVisibility`, cached until a shard they read
+ * changes): it
  * stays only when the store holds it whole and the rule does not hide it.
  * Everything not known to be visible fails closed: a store that cannot be
  * read, a record row that cannot be looked up, a body still pending, a
@@ -20,21 +21,30 @@
  * link to it, never a bare word it shares with one): the record the user
  * forgot must not stay findable through the events that name it. When
  * the store cannot be read, a log event fails closed like a fold record.
+ * A part of the store that cannot be read hides the records of its own
+ * stream only (`StoreVisibility.gaps`): a damaged topic line does not take
+ * the pages and rules out of the answers.
  *
- * Records of every other kind (decisions, topics, ledger rows) pass: no
- * tombstone, mark or approval applies to them.
+ * The same check holds a replaced version back (`forgotten.ts`,
+ * `replacedText`): a record of which nothing holds any more is not shown,
+ * and one of which some fields were replaced is shown only when the index
+ * left those fields out of its text.
+ *
+ * Records of a kind no fold reads (evidence, ledger rows) pass: no
+ * tombstone, mark, approval or later version applies to them.
  */
 
 import type { Store } from "../store.ts";
 import { getRecord } from "../store/brain-records.ts";
 import { storeRecordVisibility, type StoreVisibility } from "./catch-up.ts";
+import { leftOutFields } from "./ingest.ts";
 import { LOG_EVENT_KIND } from "../../store/constants.ts";
 import { STORE_PARTITIONS } from "../../store-engine/index.ts";
 import {
   isStoreRecordPath,
   STORE_RECORD_PATH_PREFIX,
 } from "../../sources/provenance/store-record-path.ts";
-import { isForgettingFoldKind, namesForgottenEntity, noForgottenRefs } from "./forgotten.ts";
+import { isFoldInput, namesForgottenEntity, noForgottenRefs } from "./forgotten.ts";
 
 /** The record id of a store record path (`.brain-store/<partition>/<id>`). */
 function recordIdOf(path: string): string {
@@ -54,23 +64,27 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
     visibility = store === null ? null : storeRecordVisibility(store);
     return visibility;
   };
+  let leftOut: ReturnType<typeof leftOutFields> | undefined;
   const db = index.brainRecordsConnection();
   return (path: string): boolean => {
     if (!isStoreRecordPath(path)) return true;
     const id = recordIdOf(path);
     let kind: string;
+    let stream: string;
     let documentId: number | null;
     try {
       const row = getRecord(db, id);
       if (row === null) return false;
       kind = row.kind;
+      stream = row.stream;
       documentId = row.documentId;
     } catch {
       return false;
     }
     if (kind === LOG_EVENT_KIND) {
       const v = visible();
-      if (v === null) return false;
+      // The entities a log event names are of the `events` stream.
+      if (v === null || v.gaps.has("events")) return false;
       if (noForgottenRefs(v.hiddenRefs) || documentId === null) return true;
       try {
         const text = index
@@ -82,9 +96,15 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
         return false;
       }
     }
-    if (!isForgettingFoldKind(kind)) return true;
+    if (!isFoldInput(stream, kind)) return true;
     const v = visible();
-    return v !== null && v.known.has(id) && !v.hidden.has(id);
+    if (v === null || v.gaps.has(stream) || !v.known.has(id) || v.hidden.has(id)) return false;
+    const replaced = v.replaced.get(id);
+    if (replaced === undefined) return true;
+    if (replaced === null) return false;
+    leftOut ??= leftOutFields(index);
+    const out = leftOut.get(id);
+    return out !== undefined && [...replaced].every((field) => out.has(field));
   };
 }
 

@@ -236,6 +236,33 @@ export function recordIdsOfShard(db: Database, shard: string): string[] {
     .map((r) => r.id);
 }
 
+/** What the settling of versions asks of a row (`brain-store/catch-up.ts`). */
+export type RecordTextRow = Pick<StoredRecord, "id" | "partition" | "documentId" | "bodyPending">;
+
+/** The rows of `streams`, by record id. */
+export function recordTextRows(
+  db: Database,
+  streams: ReadonlyArray<string>,
+): Map<string, RecordTextRow> {
+  const rows = db
+    .query<Pick<RecordSqlRow, "id" | "partition" | "document_id" | "body_pending">, [string]>(
+      `SELECT id, partition, document_id, body_pending FROM ${RECORDS_TABLE} ` +
+        "WHERE stream IN (SELECT value FROM json_each(?))",
+    )
+    .all(JSON.stringify(streams));
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        id: r.id,
+        partition: r.partition,
+        documentId: r.document_id,
+        bodyPending: r.body_pending === 1,
+      },
+    ]),
+  );
+}
+
 /** Delete a record row, keeping its sequence as the floor the next sequence starts above. */
 export function deleteRecordRow(db: Database, id: string): void {
   db.transaction(() => {
@@ -348,15 +375,4 @@ export function documentSources(
     .all(JSON.stringify([...new Set(documentIds)]));
   for (const row of rows) out.set(row.id, row.source);
   return out;
-}
-
-/** Whether the index holds any record of `kind` (one indexed row is enough). */
-export function holdsRecordKind(db: Database, kind: string): boolean {
-  return (
-    db
-      .query<{ n: number }, [string]>(
-        `SELECT EXISTS(SELECT 1 FROM ${RECORDS_TABLE} WHERE kind = ?) AS n`,
-      )
-      .get(kind)!.n === 1
-  );
 }

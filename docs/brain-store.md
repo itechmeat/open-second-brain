@@ -2256,6 +2256,24 @@ answer too, so a forgotten record's name is not found through the log; a
 bare word an event shares with a forgotten page's name hides nothing; the log itself
 keeps the event as the audit trail.
 
+The store keeps every version of a page, a rule, a topic, the pinned
+context and a line of the human view as a record of its own. A search
+finds the text a reader sees now: what a later version replaced is left
+out of the index, field by field, and a search refuses it while an index
+still holds it. The new text of a page you made private is found on this
+machine only, and its earlier shared text by nobody. The earlier versions
+themselves stay in the store, the log keeps its events, and an undo brings
+the text it restores back into the search. A goal or an answer a model
+proposed for a topic stays findable beside yours, as the topic itself
+shows it. An index an earlier release built is brought in line by the
+first search on this machine or by a rebuild, whichever comes first, and
+the stored embeddings of every text that stays are kept.
+
+While a line or a file of the pages, rules and pins cannot be read, a search
+shows none of them and no log event, because the version that counts, or a
+removal, may be in it; topics are searched as before. A damaged part of the
+topics hides the topics only.
+
 To forget one record on a switched machine, tombstone it: `o2b brain
 lifecycle tombstone <target> --reason <text>` (or the `brain_lifecycle`
 tool), where the target is the record's legacy path, its bare id or
