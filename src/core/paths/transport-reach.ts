@@ -98,35 +98,6 @@ export function resolvedTransportReach(reach: TransportReach | undefined): Trans
  */
 export const MAINTENANCE_LANE_REACH: TransportReach = TRANSPORT_REACH.local;
 
-/** Set while the request running now may only read (see {@link runAsReader}). */
-const readerRequest = new AsyncLocalStorage<boolean>();
-
-/**
- * Run `fn` as the work of a request that may only read when `reading`, and
- * as it is otherwise. What a first use keeps for later (the device id and
- * the installation secret of the machine's configuration, a page seeded
- * with its default, the record of a background index run) asks
- * {@link readerRequestRuns} and keeps nothing for such a request, so no
- * reader below it needs a parameter of its own. Holds across awaits.
- */
-export function runAsReader<T>(reading: boolean, fn: () => T): T {
-  return reading ? readerRequest.run(true, fn) : fn();
-}
-
-/**
- * Run `fn` outside the scope of {@link runAsReader}: for the one record a
- * request that may only read adds all the same, the ledger of paid model
- * calls, which a machine without a device id could not write.
- */
-export function runAsRecorder<T>(fn: () => T): T {
-  return readerRequest.run(false, fn);
-}
-
-/** Whether the work running now belongs to a request that may only read. */
-export function readerRequestRuns(): boolean {
-  return readerRequest.getStore() === true;
-}
-
 /** A host name as the lists of hosts spell it: lower case, an IPv6 address without its brackets. */
 function plainHost(hostname: string): string {
   return hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -182,4 +153,33 @@ export function endpointLeavesMachine(
   if (!baseUrl || !URL.canParse(baseUrl)) return true;
   const { hostname } = new URL(baseUrl);
   return !isLoopbackAddress(hostname) || proxyMayApply(env, plainHost(hostname));
+}
+
+/** Set while the request running now may only read (see {@link runAsReader}). */
+const readerRequest = new AsyncLocalStorage<boolean>();
+
+/**
+ * Run `fn` as the work of a request that may only read when `reading`, and
+ * as it is otherwise. What a first use keeps for later (the device id and
+ * the installation secret of the machine's configuration, a page seeded
+ * with its default, the record of a background index run) asks
+ * {@link readerRequestRuns} and keeps nothing for such a request, so no
+ * reader below it needs a parameter of its own. Holds across awaits.
+ */
+export function runAsReader<T>(reading: boolean, fn: () => T): T {
+  return reading ? readerRequest.run(true, fn) : fn();
+}
+
+/**
+ * Run `fn` outside the scope of {@link runAsReader}: for the one record a
+ * request that may only read adds all the same, the ledger of paid model
+ * calls, which a machine without a device id could not write.
+ */
+export function runAsRecorder<T>(fn: () => T): T {
+  return readerRequest.run(false, fn);
+}
+
+/** Whether the work running now belongs to a request that may only read. */
+export function readerRequestRuns(): boolean {
+  return readerRequest.getStore() === true;
 }

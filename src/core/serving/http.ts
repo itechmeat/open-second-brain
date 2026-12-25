@@ -315,14 +315,10 @@ async function handleHttpRequest(
   // Origin, so rejecting any non-loopback Host/Origin blocks the rebind even
   // when the socket is loopback-bound.
   if (!hostAllowed(req, boundHost)) {
-    res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Forbidden: Host not allowed\n");
-    return;
+    return refuse(req, res, 403, "Forbidden: Host not allowed\n");
   }
   if (!originAllowed(req, boundHost)) {
-    res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Forbidden: Origin not allowed\n");
-    return;
+    return refuse(req, res, 403, "Forbidden: Origin not allowed\n");
   }
 
   // Health endpoint: an unauthenticated liveness probe (still behind the Host
@@ -355,13 +351,10 @@ async function handleHttpRequest(
   // and it is said with a code a client retries rather than one it reads
   // as a protocol error.
   if (drain.draining) {
-    res.writeHead(503, {
-      "content-type": "text/plain; charset=utf-8",
+    return refuse(req, res, 503, "Service Unavailable: the MCP transport is shutting down\n", {
       connection: "close",
       "retry-after": "1",
     });
-    res.end("Service Unavailable: the MCP transport is shutting down\n");
-    return;
   }
 
   // Credential resolution (write-side-trust, Task 7): the vault's token
@@ -371,13 +364,10 @@ async function handleHttpRequest(
   // token from an unknown one.
   const auth = authenticateHttpRequest(mcp, apiKey, configTokensRequired, boundHost, stderr, req);
   if (auth.refused) {
-    refuseUnauthorized(res);
-    return;
+    return refuseUnauthorized(req, res);
   }
   if (req.method !== "POST") {
-    res.writeHead(405, { allow: "POST", "content-type": "text/plain; charset=utf-8" });
-    res.end("Method Not Allowed\n");
-    return;
+    return refuse(req, res, 405, "Method Not Allowed\n", { allow: "POST" });
   }
 
   let raw: string;
@@ -423,8 +413,7 @@ async function handleHttpRequest(
       ? authenticateHttpRequest(mcp, apiKey, configTokensRequired, boundHost, stderr, req)
       : auth;
   if (current.refused) {
-    refuseUnauthorized(res);
-    return;
+    return refuseUnauthorized(req, res);
   }
   // `HttpAuth.identity` is null for an anonymous request; the server's
   // parameter is optional, and the two nulls are the same fact spelled
@@ -460,9 +449,8 @@ function presentedCredential(req: IncomingMessage): string | undefined {
 }
 
 /** The one answer of every credential that does not authenticate, or is missing. */
-function refuseUnauthorized(res: ServerResponse): void {
-  res.writeHead(401, { "content-type": "text/plain; charset=utf-8" });
-  res.end("Unauthorized\n");
+function refuseUnauthorized(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  return refuse(req, res, 401, "Unauthorized\n");
 }
 
 /** The per-request answer of one HTTP request's credential check. */
@@ -761,6 +749,54 @@ function constantTimeEqual(a: string, b: string): boolean {
   const da = createHash("sha256").update(a).digest();
   const db = createHash("sha256").update(b).digest();
   return timingSafeEqual(da, db);
+}
+
+/** The longest a refused request's body is waited for once the refusal is out. */
+const REFUSED_BODY_WAIT_MS = 1_000;
+
+/**
+ * Refuse a request, read or not. The answer goes out whole at once,
+ * and the connection stays until the body has arrived too: a socket closed
+ * over bytes nobody read is reset, and the reset can reach a client that is
+ * still sending before the answer does (on Windows it discards the answer),
+ * so the client reports a broken connection in place of the refusal. The
+ * body is thrown away as it comes, up to the size of the largest request
+ * and for {@link REFUSED_BODY_WAIT_MS} at most.
+ */
+async function refuse(
+  req: IncomingMessage,
+  res: ServerResponse,
+  status: number,
+  text: string,
+  headers: Record<string, string> = {},
+): Promise<void> {
+  res.writeHead(status, {
+    ...headers,
+    "content-type": "text/plain; charset=utf-8",
+    "content-length": String(Buffer.byteLength(text)),
+  });
+  // Nothing is on its way any more once the body has been read.
+  if (req.readableEnded) {
+    res.end(text);
+    return;
+  }
+  res.write(text);
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, REFUSED_BODY_WAIT_MS);
+    const done = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    let total = 0;
+    req.on("data", (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) done();
+    });
+    req.once("end", done);
+    req.once("error", done);
+    res.once("close", done);
+  });
+  res.end();
 }
 
 async function readBody(req: IncomingMessage): Promise<string> {

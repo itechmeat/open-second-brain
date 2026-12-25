@@ -1987,12 +1987,25 @@ const COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)";
 const COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
 
 /** The same where the name, or its end, was in a private region: the value stands right behind it. */
-const PRIVATE_COOKIE_NAME_RE = new RegExp(
-  `(?:^|;)\\s{0,64}[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`,
-);
+const PRIVATE_COOKIE_NAME = `[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`;
+const PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}${PRIVATE_COOKIE_NAME}`);
 
-/** The next pair of a cookie, from the `;` before it. */
-const NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
+/** The names a reading of the cookies knows: where a cookie starts, and its next pair from a `;` on. */
+interface CookieNames {
+  readonly starts: ReadonlyArray<RegExp>;
+  readonly next: RegExp;
+}
+
+/** The names that can be read. */
+const PLAIN_NAMES: CookieNames = {
+  starts: [COOKIE_PAIR_RE],
+  next: new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y"),
+};
+/** Those, and the names a private region held. */
+const PRIVATE_NAMES_TOO: CookieNames = {
+  starts: [COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME_RE],
+  next: new RegExp(`;[ \\t]{0,64}(?:${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`, "y"),
+};
 
 /** The word of a cookie header or list: a whole word, or right after an escaped line break. */
 const COOKIE_WORD_RE =
@@ -2130,11 +2143,11 @@ function quoteBefore(text: string, at: number): OpenQuote | null {
 }
 
 /** Whether a cookie starts at `at`; read up to `limit`, a line break or the window's end. */
-function cookieStartsAt(text: string, at: number, limit: number): boolean {
+function cookieStartsAt(text: string, at: number, limit: number, names: CookieNames): boolean {
   const window = text.slice(at, Math.min(limit, at + COOKIE_WINDOW));
   const line = window.search(/[\r\n]/);
   const value = line === -1 ? window : window.slice(0, line);
-  return COOKIE_PAIR_RE.test(value) || PRIVATE_COOKIE_NAME_RE.test(value);
+  return names.starts.some((start) => start.test(value));
 }
 
 /** The longest object read as the value of a cookie; browsers keep no longer cookie. */
@@ -2172,18 +2185,17 @@ function objectEnd(text: string, at: number): number {
 /**
  * Where an unquoted cookie ends: with its line, at an escaped line break
  * (a header inside a JSON string), at a quote that closes the string around
- * it, or, as one `word` of a command, at white space no further pair
- * follows.
+ * it, or, from `wordFrom` on, at white space no further pair follows.
  */
-function bareCookieEnd(text: string, from: number, word: boolean): number {
+function bareCookieEnd(text: string, from: number, wordFrom: number, names: CookieNames): number {
   let at = from;
   let tries = OPEN_OBJECTS_MAX;
   while (at < text.length) {
     const char = text[at]!;
     if (char === "\n" || char === "\r") return at;
-    if (word && (char === " " || char === "\t")) return at;
+    if (at >= wordFrom && (char === " " || char === "\t")) return at;
     if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r")) return at;
-    const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
+    const pair = char === ";" ? matchAt(names.next, text, at) : null;
     if (pair !== null) {
       at += pair[0].length;
       continue;
@@ -2203,7 +2215,7 @@ function bareCookieEnd(text: string, from: number, word: boolean): number {
     if (close !== -1) at = close + open.escapes + 1;
     else if (
       /^(?:$|[\s,:)\]}>|&\\])/.test(text.slice(open.start, open.start + 1)) ||
-      (text[open.start] === ";" && matchAt(NEXT_COOKIE_PAIR_RE, text, open.start) === null)
+      (text[open.start] === ";" && matchAt(names.next, text, open.start) === null)
     ) {
       return at;
     } else at = open.start;
@@ -2259,13 +2271,13 @@ function hideQuoted(text: string, out: Rewriter, open: OpenQuote, from: number):
 }
 
 /** The cookies among the strings of the array at `at` (`"set-cookie": ["a=b", "c=d"]`). */
-function hideCookieArray(text: string, out: Rewriter, from: number): number {
+function hideCookieArray(text: string, out: Rewriter, from: number, names: CookieNames): number {
   let at = from;
   for (;;) {
     at += matchAt(/\s{0,256}/y, text, at)?.[0].length ?? 0;
     const open = quoteAt(text, at);
     if (open === null) return at;
-    if (cookieStartsAt(text, open.start, text.length)) {
+    if (cookieStartsAt(text, open.start, text.length, names)) {
       at = hideQuoted(text, out, open, open.start);
     } else {
       const close = quoteClose(text, open, text.length);
@@ -2330,8 +2342,25 @@ function hideCookieList(text: string, out: Rewriter, from: number): number {
   return at;
 }
 
+/**
+ * From where white space ends the header value `value` that starts at `at`: never
+ * where a name of it can be read. Where only a private part says that there is
+ * one, the words behind the first word after it may be a sentence.
+ */
+function cookieWordFrom(value: string, at: number): number {
+  const line = value.split(/[\r\n]/, 1)[0]!;
+  const name = COOKIE_PAIR_RE.test(line) ? null : PRIVATE_COOKIE_NAME_RE.exec(line);
+  return name === null ? Number.POSITIVE_INFINITY : at + name.index + name[0].length;
+}
+
 /** The cookie of a header or a key whose word ends at `from`; returns where reading goes on. */
-function hideCookieHeader(text: string, out: Rewriter, word: number, from: number): number {
+function hideCookieHeader(
+  text: string,
+  out: Rewriter,
+  word: number,
+  from: number,
+  names: CookieNames,
+): number {
   const closing = quoteAt(text, from);
   const sign = matchAt(
     closing === null ? COOKIE_SIGN_RE : COOKIE_KEY_SIGN_RE,
@@ -2344,31 +2373,31 @@ function hideCookieHeader(text: string, out: Rewriter, word: number, from: numbe
   // quotes opens the string the whole header stands in.
   const around = closing === null ? quoteBefore(text, word) : null;
   if (around !== null) {
-    return cookieStartsAt(text, at, text.length) ? hideQuoted(text, out, around, at) : from;
+    return cookieStartsAt(text, at, text.length, names) ? hideQuoted(text, out, around, at) : from;
   }
   if (sign[1] === ",") at += matchAt(COOKIE_ENTRY_VALUE_RE, text, at)?.[0].length ?? 0;
-  if (text[at] === "[") return hideCookieArray(text, out, at + 1);
+  if (text[at] === "[") return hideCookieArray(text, out, at + 1, names);
   const open = quoteAt(text, at);
   if (open !== null) {
-    return cookieStartsAt(text, open.start, text.length)
+    return cookieStartsAt(text, open.start, text.length, names)
       ? hideQuoted(text, out, open, open.start)
       : from;
   }
-  if (sign[1] === "," || !cookieStartsAt(text, at, text.length)) return from;
+  if (sign[1] === "," || !cookieStartsAt(text, at, text.length, names)) return from;
   // `a.cookie:hover[lang=en]` is a selector, `cookie = a==b` a comparison.
   const start = text.slice(at, at + COOKIE_WINDOW);
   if (sign[0] === ":" && /^[^=]*\[/.test(start)) return from;
   if (sign[1] !== ":" && /^[^=]*==/.test(start)) return from;
   if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start)) return from;
-  const end = bareCookieEnd(text, at, false);
+  const end = bareCookieEnd(text, at, cookieWordFrom(start, at), names);
   // On a line of its own the value is quoted, as every `key: value` is: bare, the
   // placeholder would not parse as YAML.
-  const quote = sign[1] === ":" && end === lineEnd(text, at) ? '"' : "";
+  const quote = sign[1] === ":" && /^(?:$|[\r\n])/.test(text.slice(end, end + 1)) ? '"' : "";
   out.hide(at, end, `${quote}${PLACEHOLDER}${quote}`);
   return end;
 }
 
-function redactCookieHeaders(text: string): string {
+function redactCookieHeaders(text: string, names: CookieNames): string {
   const out = new Rewriter(text);
   COOKIE_WORD_RE.lastIndex = 0;
   for (;;) {
@@ -2376,7 +2405,7 @@ function redactCookieHeaders(text: string): string {
     if (word === null) return out.done();
     const from = word.index + word[0].length;
     if (word[1] === undefined) {
-      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from);
+      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from, names);
       continue;
     }
     const list = matchAt(COOKIE_LIST_HEAD_RE, text, from);
@@ -2385,7 +2414,7 @@ function redactCookieHeaders(text: string): string {
 }
 
 /** The entries of an archive that name the cookie after its value. */
-function redactCookieValuesFirst(text: string): string {
+function redactCookieValuesFirst(text: string, names: CookieNames): string {
   const out = new Rewriter(text);
   COOKIE_VALUE_FIRST_RE.lastIndex = 0;
   for (;;) {
@@ -2395,7 +2424,7 @@ function redactCookieValuesFirst(text: string): string {
     const open = { quote: head[1]!.at(-1)!, escapes: head[1]!.length - 1, start };
     const close = quoteClose(text, open, text.length);
     if (close === -1 || matchAt(COOKIE_NAME_AFTER_RE, text, close) === null) continue;
-    if (!cookieStartsAt(text, start, close)) continue;
+    if (!cookieStartsAt(text, start, close, names)) continue;
     out.hide(start, close, PLACEHOLDER);
     COOKIE_VALUE_FIRST_RE.lastIndex = close;
   }
@@ -2416,7 +2445,7 @@ function otherProgramAt(text: string, at: number): boolean {
  * flag of many programs, so it is read only behind `curl` in the same
  * command. A value without `=` is the name of a file.
  */
-function redactCookieFlags(text: string): string {
+function redactCookieFlags(text: string, names: CookieNames): string {
   const out = new Rewriter(text);
   let curl = false;
   COOKIE_FLAG_RE.lastIndex = 0;
@@ -2434,10 +2463,13 @@ function redactCookieFlags(text: string): string {
       const open = quoteAt(text, at);
       const end =
         open === null
-          ? bareCookieEnd(text, at, true)
+          ? bareCookieEnd(text, at, at, names)
           : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
       const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
-      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop))
+      if (
+        !text.slice(at, stop).includes("=") &&
+        !cookieStartsAt(text, open?.start ?? at, stop, names)
+      )
         continue;
       if (open !== null) at = hideQuoted(text, out, open, open.start);
       else {
@@ -2452,19 +2484,29 @@ function redactCookieFlags(text: string): string {
 /** Every reading of a login cookie, over what the rules for labelled values left. */
 function redactCookies(text: string): string {
   if (!/cookie|curl/i.test(text)) return text;
-  return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
+  const read = (part: string, names: CookieNames): string =>
+    redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(part, names), names), names);
+  // The names that can be read come first: a private name never takes the start
+  // of a cookie that they hide.
+  const plain = read(text, PLAIN_NAMES);
+  return plain.includes(PRIVATE_REGION_PLACEHOLDER) ? read(plain, PRIVATE_NAMES_TOO) : plain;
 }
 
 /** A key or header name that carries a cookie. */
 const COOKIE_NAME_RE = /^(?:[A-Za-z0-9]+[-_.])*(?:Set[-_]?)?Cookie2?$/i;
 
-/** Whether `value` under the name `name` is a cookie: one string with a pair in it. */
+/**
+ * Whether `value` under the name `name` is a cookie: one string with a pair in
+ * it, read as it stands or without its private regions, which can hold the name.
+ */
 function isCookieValue(name: unknown, value: unknown): boolean {
   return (
     typeof name === "string" &&
     COOKIE_NAME_RE.test(name) &&
     typeof value === "string" &&
-    cookieStartsAt(stripPrivateRegions(value), 0, value.length + PRIVATE_REGION_PLACEHOLDER.length)
+    [value, stripPrivateRegions(value)].some((text) =>
+      cookieStartsAt(text, 0, text.length, PRIVATE_NAMES_TOO),
+    )
   );
 }
 
@@ -3239,6 +3281,17 @@ export function redactStructured(
     return out;
   };
 
+  const scanLeaf = (value: string): string => {
+    // Truncation comes from the scan, never from a substring test on the
+    // output: a leaf is free to quote the marker verbatim, and reading
+    // the answer back out of the text let such a leaf release at any
+    // size with its unscanned tail silently dropped.
+    const scan = scanRawOutput(value, opts);
+    if (scan.text !== value) redacted = true;
+    if (scan.truncated) truncated = true;
+    return scan.text;
+  };
+
   const walk = (
     value: unknown,
     location: string,
@@ -3253,10 +3306,13 @@ export function redactStructured(
       return PLACEHOLDER;
     }
     if (typeof value === "string" && /<private\b/i.test(value)) {
-      // Before the look for a path: the close tag holds a slash.
+      // Before the look for a path: the close tag holds a slash. A text that
+      // was no path with the region is none without it: its secrets are hidden.
       const bare = stripPrivateRegions(value);
       redacted = true;
-      return walk(bare, location, false, underIdentifierKey);
+      return underIdentifierKey || isPathLikeValue(value)
+        ? walk(bare, location, false, underIdentifierKey)
+        : scanLeaf(bare);
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
       // Checked, never collapsed: see the identifier section above.
@@ -3283,16 +3339,7 @@ export function redactStructured(
       if (cleaned !== value) redacted = true;
       return cleaned;
     }
-    if (typeof value === "string") {
-      // Truncation comes from the scan, never from a substring test on the
-      // output: a leaf is free to quote the marker verbatim, and reading
-      // the answer back out of the text let such a leaf release at any
-      // size with its unscanned tail silently dropped.
-      const scan = scanRawOutput(value, opts);
-      if (scan.text !== value) redacted = true;
-      if (scan.truncated) truncated = true;
-      return scan.text;
-    }
+    if (typeof value === "string") return scanLeaf(value);
     if (Array.isArray(value)) {
       // An item taken as a flag's value is no flag of its own: the item
       // after it is no value.

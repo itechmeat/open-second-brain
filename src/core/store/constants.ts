@@ -465,18 +465,25 @@ const isOneOf = (names: ReadonlyArray<string>, word: string | null | undefined):
 /**
  * The owner's verb that `words`, the ones after the program, run, or null.
  * `null` stands for a word its reader does not know, which is no word of a
- * verb.
+ * verb. `valuesMaySplit` says that the reader dropped the quotes, so that
+ * the value of a flag may be several of the words, or none.
  */
-export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound | null {
+export function ownerVerbIn(
+  words: ReadonlyArray<string | null>,
+  valuesMaySplit = false,
+): OwnerVerbFound | null {
   for (const entry of OWNER_VERBS) {
     const last = entry.words.length - 1;
     const names = entry.words[last]!;
     if (!entry.words.slice(0, last).every((place, at) => isOneOf(place, words[at]))) continue;
-    // The first word that is no flag is the subcommand itself: nothing behind it can be. Behind
-    // a flag that may take a value, and a word its reader does not know, any later one may be.
+    // The first word that is no flag and no flag's value is the subcommand itself: nothing behind
+    // it can be. Behind a word its reader does not know, a flag's value too, any later one may be.
     let place = last;
-    while (entry.flagsBeforeLast && words[place]?.startsWith("--") && !takesNextWord(words[place]))
-      place += 1;
+    while (entry.flagsBeforeLast && words[place]?.startsWith("--")) {
+      const valued = takesNextWord(words[place]);
+      if (valued && (valuesMaySplit || words[place + 1] === null)) break;
+      place += valued ? 2 : 1;
+    }
     const open = entry.flagsBeforeLast && (words[place] === null || words[place]?.startsWith("--"));
     const end = words.findIndex(
       (word, at) => (at === place || (at > place && open)) && isOneOf(names, word),

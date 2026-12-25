@@ -45,3 +45,7 @@
 - [x] 43. The refusal with its code from the tools that make a page from a source; the outcome and the rationale of a decision, the title, description and goal of a topic; pinned text changed around a private part on this machine.
 - [x] 44. A private part inside or beside a login cookie or another secret, taken out in either order; a line cut from a page after its secrets were hidden; a field without white space.
 - [x] 45. The file that says what the vault is for, private as a whole and with a private part, in `brain_context` and in the test over all tools, resources and the answer to a new connection.
+- [x] 46. A field that is a path only without its private part, a cookie whose pair stands in one, and the end of a header whose names are all private; a generated test with a fixed seed over secrets with private parts in and around them.
+- [x] 47. A file that is no text, in the tag reports of `brain_hygiene` for a remote reader.
+- [x] 48. The names of cookies that can be read come before private names, so that a private name takes no cookie from them.
+- [x] 49. A token that may only read, asked over the same tools and resources as any other remote reader.

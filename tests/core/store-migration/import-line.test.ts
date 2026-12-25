@@ -125,6 +125,13 @@ test("the line is written once, before the first record of the import", () => {
   );
   expect(snapshot!.payload["import_event"]).toBe("store-migration-import");
   expect(begun!.payload["snapshot"]).toBe(snapshot!.payload["run_id"]);
+  // Ids this machine made and nothing of a page: a reader on another machine is shown the line.
+  const { agent: _agent, origin_channel: _channel, ...told } = begun!.payload;
+  expect(told).toEqual({
+    run_id: expect.stringMatching(/^migrate-\d{8}T\d{9}Z$/u),
+    snapshot: snapshot!.payload["run_id"],
+  });
+  expect(told["snapshot"]).toMatch(/^[\w-]+$/u);
 });
 
 test("a line that cannot be written stops the run before it imports", () => {
