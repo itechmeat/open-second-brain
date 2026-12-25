@@ -284,9 +284,12 @@ function afterEntryFile(args: ReadonlyArray<string>): ReadonlyArray<string> | nu
   return own ? args.slice(at + 1) : null;
 }
 
+/** The names of Bun itself. Any other, `bun-with-proxy` for one, is a program of the user. */
+const BUN_RE = /^bun(?:-debug|-profile)?(?:\.exe)?$/;
+
 /** Whether a version of ours can have written this command, whatever the values of its flags are. */
 export function ownCommand(command: string, args: ReadonlyArray<string>): boolean {
-  const bun = /^bun[\w-]*(?:\.exe)?$/.test(basename(command.replaceAll("\\", "/")));
+  const bun = BUN_RE.test(basename(command.replaceAll("\\", "/")));
   let own: ReadonlyArray<string> | null = args;
   if (bun) own = afterEntryFile(args);
   else if (command === "cmd" && args.slice(0, 3).join(" ") === "/d /c o2b") own = args.slice(3);
