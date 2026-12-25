@@ -36,8 +36,8 @@ This release repairs many ways in which an edit, a file or a setting could be lo
    - `o2b brain payload gc` exits 1 and removes nothing while a place that may name a payload cannot be read.
    - `o2b brain freeze` and `o2b brain unfreeze` exit 0 when the change took hold and only its log entry could not be written.
    - `brain_pulse` answers `refused`, no longer `ok` with a warning, when a call held only a display name and nothing was recorded.
-   - `o2b search reindex` exits 1 and keeps the index as it was when notes it holds cannot be read. A rebuild that runs unattended and should go on without them needs `--skip-unreadable`.
    - A command line that would name two different configuration files is refused.
+   - `o2b search reindex` exits 1 and keeps the index as it was when notes it holds cannot be read. A rebuild that runs unattended and should go on without them needs `--skip-unreadable`.
 9. **Move settings out of a project's `.env`.** Open Second Brain no longer reads a `.env` file of the folder it is started in. If you kept `VAULT_DIR` or another setting there, export the variable in your shell, write it into the configuration file, or start the command with `BUN_OPTIONS="--env-file=<file>"` (Bun 1.2.15 or newer).
 10. **Have the commands your agent hosts start written again.** This concerns Grok Build and every host you connected from an install of the npm registry. Run `o2b update`, or for one host `o2b install --target <host> --apply`, with `--yes` where no terminal can ask you. `o2b doctor` names a host that still has the commands of an earlier version. If the update exits 4, it kept a file that was changed after the install, and commands in it can still read the settings files of a project: `o2b update --target <host> --force` writes our commands there again. A change you made to them yourself is then gone, and you can make it anew.
 11. **After an install from the npm registry, run `o2b install-cli` once.** It puts `o2b`, `o2b-mcp`, `o2b-hook` and `vault-log` into `~/.local/bin` (`%USERPROFILE%\.local\bin` on Windows), and started from there they read no settings file of the folder you are in. That folder must stand before the one of npm or Bun on your `PATH`.
@@ -115,7 +115,6 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 
 **The brain store and the search index**
 
-- **Notes under a folder that cannot be read stay in the search index.** A folder without permission, or a disk that was away, looked like deleted notes, and the next run removed them from the index with their embeddings. Now they stay, and `o2b search index` and `o2b search status` name the path. `o2b search reindex` stops before it computes anything when it would lose such notes, exits 1 and leaves the index as it was; `--skip-unreadable` rebuilds without them. An unmounted disk that leaves an empty folder behind still looks like deleted notes.
 - **A machine stays on its brain store.** This concerns a machine that uses the store and has not recorded it, such as a second machine of a synced vault where `o2b init` never ran. It reads the store only while the vault has no `Brain/` folder, and `o2b index`, `o2b brain init` and `o2b brain migrate-store` made that folder. After that the records in the store were not found, and new ones went to files.
   - `o2b index` writes nothing on such a machine, says so and exits 0.
   - `o2b brain init` creates nothing where the store holds records, is used by another machine or cannot be read. It exits 1 and names the reason, or `o2b init --vault`, which connects the machine to the store.
@@ -125,6 +124,7 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **The doctor says how a machine stands to its store.** `store-not-connected` names `o2b init --vault`, where the advice used to be `o2b brain init`, the command that hid the store. `store-set-aside` names `o2b brain migrate-store`, and `store-unreadable` gives the reason. Where `Brain/_brain.yaml` is missing, the doctor, `o2b status --json` and `o2b brain upgrade --dry-run` no longer promise that the next start migrates the vault. A machine that has not migrated is no longer told that nothing reads its files, and a `Brain` link whose target is missing is named as that.
 - **A rebuild of the search index never costs the only good copy of stored embeddings.** Embeddings can cost money to compute again. A previous index is removed only when another one that passes its check holds at least as many, and a damaged index no longer pushes out a sound one. When both names for a previous index are taken and neither may go, the rebuild is refused before it computes anything, and it names the command that helps, as `o2b search status` does. Until now every rebuild could be refused then, also where one of the two could go.
 - **A search at the wrong moment no longer breaks a rebuild.** A search that opened the index just as the new one took its place could stop the rebuild with `could not swap its index in`, or leave an empty file there, after which every search failed until the next rebuild. The search now opens the new index, and after a killed rebuild the previous one comes back. On Windows a rebuild can still be refused while searches never let go of the index; the index stays as it was, and the rebuild works once they pause.
+- **Notes under a folder that cannot be read stay in the search index.** A folder without permission, or a disk that was away, looked like deleted notes, and the next run removed them from the index with their embeddings. Now they stay, and `o2b search index` and `o2b search status` name the path. `o2b search reindex` stops before it computes anything when it would lose such notes, exits 1 and leaves the index as it was; `--skip-unreadable` rebuilds without them. An unmounted disk that leaves an empty folder behind still looks like deleted notes.
 
 **Pages and notes**
 
@@ -194,8 +194,6 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 
 ### Changed
 
-- **A long query is searched by its question.** With semantic search on, a query of 500 characters or more, or one longer than the input window of the embedding model, is embedded by its last question, else its last sentence, else its end. Instructions an agent puts in front no longer decide which notes are near. The word search still uses the whole query, and the answer says what was done. A text longer than the window now keeps its end, no longer its beginning.
-- **`properties` and `comments` after `o2b search` are commands now.** To search for one of these words alone, run `o2b search query properties` or `o2b search query comments`.
 - **Many commands, hooks and agent tools start with less code.** Among them are `o2b status`, `o2b brain status`, `o2b brain pulse list`, `o2b search`, the list of triggers, the vitals, the live explorer and the hooks that run on every tool call. The digest and the status no longer read the store again for every rule. Some commands load more than in 2.6.4, among them `o2b --help`, `o2b doctor`, `o2b brain today`, `o2b brain board show` and `o2b brain digest`.
 - **A sentence end of any script ends a sentence.** The recall budget, the first sentence of a pulse summary read aloud and the passage a contradiction check quotes are cut at every mark Unicode counts as a sentence end, so text in more scripts is no longer cut in the middle of a word.
 - **For contributors: a new import of an inner file is refused.** The boundary check now covers every file under `src/core` that no declared module holds. A command, a tool server, a hook or the OpenClaw plugin that starts to use such a file outside its list in `boundaries/callers` goes to the door of the module that owns it, and the check names that door. After a listed file moved or was cut, `bun run boundaries:update -- --base origin/main` carries its line along.
@@ -222,6 +220,9 @@ This release repairs many ways in which an edit, a file or a setting could be lo
   | `src/core/brain/permissions` | `src/core/brain/policy/permissions` |
 
   Many of the single files that lay directly in `src/core/brain` moved too, most of them to `src/core/rules`, `src/core/delivery`, `src/core/dream`, `src/core/claims` and `src/core/audit`.
+
+- **A long query is searched by its question.** With semantic search on, a query of 500 characters or more, or one longer than the input window of the embedding model, is embedded by its last question, else its last sentence, else its end. Instructions an agent puts in front no longer decide which notes are near. The word search still uses the whole query, and the answer says what was done. A text longer than the window now keeps its end, no longer its beginning.
+- **`properties` and `comments` after `o2b search` are commands now.** To search for one of these words alone, run `o2b search query properties` or `o2b search query comments`.
 
 ## [2.6.4] - 2026-12-12
 

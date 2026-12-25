@@ -45,8 +45,8 @@ Order: 1, 2 and 3 are built one after another, because they share `indexer.ts`, 
 
 ## 7. Records and acceptance
 
-- [ ] 7.1 `docs/cli-reference.md`, `docs/mcp.md`, `docs/modules/core/search.md`, `docs/catalog/search.json` (the verbs and the tool join existing features), `CHANGELOG.md` under Unreleased.
-- [ ] 7.2 `plugins/hermes/_schemas.py` when the description or input schema of `brain_search` or `brain_context_pack` changed; the Python plugin tests with this checkout first on `PATH`.
-- [ ] 7.3 `bun run catalog:build`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`, the OpenClaw bundle when its bytes change.
-- [ ] 7.4 In a scratch home: a folder without permission through refresh, status, rebuild and `--skip-unreadable`; a card and the expand of its section; March and April; both listings; a pack with the budget it named.
-- [ ] 7.5 Times on 10,000 notes before and after: refresh without changes, query, listing.
+- [x] 7.1 `docs/cli-reference.md`, `docs/mcp.md`, `docs/modules/core/search.md`, `docs/catalog/search.json` (the verbs and the tool join existing features), `CHANGELOG.md` under Unreleased.
+- [x] 7.2 `plugins/hermes/_schemas.py` when the description or input schema of `brain_search` or `brain_context_pack` changed; the Python plugin tests with this checkout first on `PATH`.
+- [x] 7.3 `bun run catalog:build`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`, the OpenClaw bundle when its bytes change.
+- [x] 7.4 In a scratch home: a folder without permission through refresh, status, rebuild and `--skip-unreadable`; a card and the expand of its section; March and April; both listings; a pack with the budget it named.
+- [x] 7.5 Times on 10,000 notes before and after: refresh without changes, query, listing.
