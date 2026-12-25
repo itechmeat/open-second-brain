@@ -185,8 +185,8 @@ class World {
     stands: Promise<void> | null;
     /** What the run read of each session. */
     read: ReadonlyMap<string, Snapshot>;
-    /** Whether the run read the board again behind the last transcript it read. */
-    inSecondHalf: () => boolean;
+    /** Whether the run was stopped where it read the board again behind a transcript. */
+    stoppedInSecondHalf: () => boolean;
   } {
     const { host, source } = observedContext(this.#clock);
     let reached!: () => void;
@@ -203,6 +203,7 @@ class World {
     };
     let reads = 0;
     let readsOfLook = 0;
+    let stoppedLate = false;
     const snapshots = new Map<string, Snapshot>();
     const over: Partial<ObservedContext> = {
       source: {
@@ -210,7 +211,10 @@ class World {
         get foldTopics() {
           reads += 1;
           readsOfLook += 1;
-          if (typeof kind === "object" && reads === kind.stoppedAt) throw new StoppedError();
+          if (typeof kind === "object" && reads === kind.stoppedAt) {
+            stoppedLate = readsOfLook > 1;
+            throw new StoppedError();
+          }
           return source.foldTopics;
         },
       },
@@ -244,7 +248,7 @@ class World {
       over,
       stands: typeof kind === "string" && kind !== "whole" ? stands : null,
       read: snapshots,
-      inSecondHalf: () => readsOfLook > 1,
+      stoppedInSecondHalf: () => stoppedLate,
     };
   }
   #letGo: () => void = () => {};
@@ -254,7 +258,7 @@ class World {
     start: (over: Partial<ObservedContext>) => Promise<ObservedAnswer>,
   ): Promise<void> {
     // One worker is late at a time: another one that would be runs to its end.
-    const { over, stands, read, inSecondHalf } = this.#hostFor(
+    const { over, stands, read, stoppedInSecondHalf } = this.#hostFor(
       this.#late !== null && typeof kind === "string" ? "whole" : kind,
     );
     this.#ran = read;
@@ -263,9 +267,7 @@ class World {
       const names = answer.failed.map(({ reason }) => reason);
       const other = names.filter((name) => name !== "StoppedError");
       this.#failures.push(...other);
-      if (typeof kind === "object" && inSecondHalf() && names.length > other.length) {
-        this.reached.add("stopped");
-      }
+      if (stoppedInSecondHalf()) this.reached.add("stopped");
     });
     if (stands === null) {
       await run;

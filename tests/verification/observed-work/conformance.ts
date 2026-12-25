@@ -143,10 +143,13 @@ export class ConformanceSession {
 
   async cleanup(): Promise<void> {
     try {
-      for (const n of this.#held) {
-        // oxlint-disable-next-line no-await-in-loop -- one worker after the other
-        await workerOf(n).ask({ cmd: "stop" });
-      }
+      // Each is told, whatever another one answers: one that goes on waiting would
+      // take the first command of the next session for its own.
+      const stops = await Promise.allSettled(
+        [...this.#held].map((n) => workerOf(n).ask({ cmd: "stop" })),
+      );
+      const failed = stops.find((stop) => stop.status === "rejected");
+      if (failed !== undefined) throw failed.reason;
     } finally {
       this.#held.clear();
       this.#env.cleanup();
