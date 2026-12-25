@@ -56,6 +56,7 @@
 
 import { isTombstoned, normalizeChainLink } from "../../paths/index.ts";
 import {
+  DERIVED_FIELDS,
   PINNED_CLEAR_KIND,
   PINNED_SET_KIND,
   PREFERENCE_EVIDENCE_KIND,
@@ -63,10 +64,15 @@ import {
   PREFERENCE_SET_KIND,
   SIGNAL_KIND,
 } from "../../store/constants.ts";
-import { prepareRecords, type StoreRecord, type StoreStream } from "../../store-engine/index.ts";
+import {
+  isUlid,
+  prepareRecords,
+  type StoreRecord,
+  type StoreStream,
+} from "../../store-engine/index.ts";
 import { authorityRank, recordAuthority, RegisterSet, TOMBSTONE } from "../../store/fold.ts";
 import { REPAIR_UNDO_KIND } from "../../store/repair-records.ts";
-import { foldPreferences } from "../../store/fold-preferences.ts";
+import { foldPreferences, PREFERENCE_STATE_FIELDS } from "../../store/fold-preferences.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../../store/fold-signals.ts";
 import {
   foldLaneEntries,
@@ -112,6 +118,19 @@ const TOPIC_DONE = "milestone-done";
 const TOPIC_RESOLVED = "question-resolved";
 const TOPIC_SPLIT = "split";
 const TOPIC_UNDO = "undo";
+
+/**
+ * The fields of a rule or a signal that say where it stands (its status,
+ * its dates, its counts and what backs it) and nothing in words. One that
+ * changed takes nothing out of the text of an earlier version whose words
+ * still hold, so that text keeps its stored embedding.
+ */
+const STANDING_FIELDS: ReadonlySet<string> = new Set(
+  [...PREFERENCE_STATE_FIELDS, ...DERIVED_FIELDS].flatMap((name) => [
+    `fields.${name}`,
+    `frontmatter.${name}`,
+  ]),
+);
 
 /** The kinds the folds of this file read, by the stream they are written to. */
 const KINDS_OF_STREAM: ReadonlyMap<string, ReadonlySet<string>> = new Map<
@@ -348,9 +367,9 @@ export function namesForgottenEntity(text: string, refs: ForgottenRefs): boolean
 }
 
 /**
- * What of a record's text a later version replaced: the body fields
- * (`title`, `fields.principle`), or `null` when nothing the record says
- * holds any more.
+ * What of a record's text a later version replaced: the body fields that
+ * hold words (`title`, `fields.principle`), or `null` when nothing the
+ * record says holds any more.
  */
 export type ReplacedFields = ReadonlySet<string> | null;
 
@@ -410,7 +429,12 @@ class VersionedText {
     }
     const out = new Map<string, ReplacedFields>();
     for (const [id, gone] of this.#gone) {
-      out.set(id, gone === null || gone.size === this.#said.get(id)?.size ? null : gone);
+      if (gone === null || gone.size === this.#said.get(id)?.size) {
+        out.set(id, null);
+        continue;
+      }
+      const words = [...gone].filter((field) => !STANDING_FIELDS.has(field));
+      if (words.length > 0) out.set(id, new Set(words));
     }
     return out;
   }
@@ -439,7 +463,9 @@ export interface PartitionedRecord {
  *  - a line of the human view the user reworded, added or deleted.
  *
  * Records of a kind no fold replaces (a log event, evidence, a move of a
- * signal) are history and stay whole.
+ * signal) are history and stay whole. So is a record its readers reject as
+ * malformed: it replaces nothing. The topic records given here are those
+ * the topics take ({@link isTakenTopicRecord}).
  */
 export function replacedText(
   input: ReadonlyArray<PartitionedRecord>,
@@ -543,6 +569,89 @@ function viewLinesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedT
       const line = key.startsWith(ADDITION_KEY_PREFIX) ? key : `${page}\u0000${key}`;
       text.offer(`view\u0000${line}`, r, hidden === true ? null : "text");
     }
+  }
+}
+
+/** Longest title, text of any other field and scope of a topic record, in characters. */
+const TOPIC_TITLE_MAX = 200;
+const TOPIC_TEXT_MAX = 4000;
+const TOPIC_SCOPE_MAX = 200;
+const TOPIC_ITEM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const TOPIC_LOG_CLASSES: ReadonlyArray<unknown> = [
+  "correction",
+  "decision",
+  "blocker",
+  "reframing",
+  "rejected",
+  "note",
+  "routine",
+];
+
+const isItemId = (value: unknown): boolean =>
+  typeof value === "string" && TOPIC_ITEM_ID_RE.test(value);
+const isTopicText = (value: unknown, max = TOPIC_TEXT_MAX): value is string =>
+  typeof value === "string" && value.trim() !== "" && value.length <= max;
+const isTopicLine = (value: unknown, max = TOPIC_TEXT_MAX): boolean =>
+  isTopicText(value, max) && !/[\r\n]/.test(value);
+const isListOf = (value: unknown, holds: (v: unknown) => boolean): boolean =>
+  Array.isArray(value) && value.length > 0 && value.every(holds);
+const isTopicScope = (value: unknown): boolean =>
+  value === "personal" ||
+  (isTopicLine(value, TOPIC_SCOPE_MAX) && /^project:.*\S/.test(value as string));
+
+/**
+ * Whether the topics take `record`: a record they reject shows nothing, so
+ * it replaces nothing either. The rule is `topicBodyRejection` of the
+ * topics module, for the kinds read here; the test named above holds the
+ * two together over malformed records.
+ */
+export function isTakenTopicRecord({ kind, topic, body }: StoreRecord): boolean {
+  if (topic === null || !isUlid(topic)) return false;
+  const absentOr = (field: string, holds: (v: unknown) => boolean): boolean =>
+    body[field] === undefined || holds(body[field]);
+  const lineOrNull = (v: unknown): boolean => v === null || isTopicLine(v);
+  const textOrNull = (v: unknown): boolean => v === null || isTopicText(v);
+  if (TOPIC_ITEMS.has(kind)) {
+    if (body["removed"] === true) return isItemId(body["item"]);
+    if (!absentOr("item", isItemId) || !isTopicText(body["text"])) return false;
+    if (kind === "log-entry") {
+      return TOPIC_LOG_CLASSES.includes(body["class"]) && absentOr("reason", isTopicText);
+    }
+    const isServed = (v: unknown): boolean => Array.isArray(v) && v.every(isItemId);
+    return kind !== "decision" || absentOr("serves", isServed);
+  }
+  switch (kind) {
+    case TOPIC_CREATE:
+      return (
+        isTopicLine(body["title"], TOPIC_TITLE_MAX) &&
+        isTopicScope(body["scope"]) &&
+        absentOr("description", lineOrNull) &&
+        absentOr("goal", textOrNull)
+      );
+    case TOPIC_RENAME:
+      return (
+        (body["title"] !== undefined || body["description"] !== undefined) &&
+        absentOr("title", (v) => isTopicLine(v, TOPIC_TITLE_MAX)) &&
+        absentOr("description", lineOrNull)
+      );
+    case TOPIC_GOAL:
+      return textOrNull(body["goal"]);
+    case TOPIC_DONE:
+      return isItemId(body["milestone"]) && absentOr("evidence", isTopicText);
+    case TOPIC_RESOLVED:
+      return isItemId(body["question"]) && absentOr("answer", isTopicText);
+    case TOPIC_UNDO:
+      return isUlid(body["record"]);
+    case TOPIC_SPLIT:
+      return (
+        isUlid(body["into"]) &&
+        body["into"] !== topic &&
+        (body["items"] !== undefined || body["records"] !== undefined) &&
+        absentOr("items", (v) => isListOf(v, isItemId)) &&
+        absentOr("records", (v) => isListOf(v, isUlid))
+      );
+    default:
+      return false;
   }
 }
 

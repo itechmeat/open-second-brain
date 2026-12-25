@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import {
   STORE_CATCH_UP_INTERVAL_ENV,
   STORE_FOLD_CLEANUP_KEY,
+  STORE_FOLD_SETTLED_KEY,
   STORE_LEFT_OUT_KEY,
 } from "../../../src/core/search/brain-store/constants.ts";
 import {
@@ -19,7 +20,11 @@ import {
 } from "../../../src/core/search/brain-store/catch-up.ts";
 import { brainChanges } from "../../../src/core/search/brain-store/changes.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
-import { rewriteRecordText, storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
+import {
+  rewriteRecordText,
+  storeRecordPath,
+  type RecordPlace,
+} from "../../../src/core/search/brain-store/ingest.ts";
 import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
@@ -35,6 +40,20 @@ import {
   REMOTE_DEVICE,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { seededRandom } from "../store/fixtures/fold-records.ts";
+import {
+  createTopic,
+  indexedTexts,
+  randomWrite,
+  storeWriter,
+  streamOf,
+  T0,
+  wordOf,
+  wordsIn,
+  wordsOf,
+  type Written,
+} from "./fixtures/current-text.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let fx: StoreIndexFixture;
@@ -414,9 +433,14 @@ describe("replaced texts an index still holds", () => {
   ): Promise<void> {
     const index = await Store.open(config, { mode: "write" });
     try {
-      const { shard } = index.rawQuery<{ shard: string }>("SELECT shard FROM records LIMIT 1")[0]!;
-      const place = { key: shard, partition: "shared", stream: "events", ledger: null } as const;
-      for (const record of records) rewriteRecordText(index, config, record, place, undefined);
+      for (const record of records) {
+        const [row] = index.rawQuery<{ shard: string; stream: "events" | "topics" }>(
+          `SELECT shard, stream FROM records WHERE id = '${record.id}'`,
+        );
+        if (row === undefined) continue;
+        const place = { key: row.shard, partition: "shared", stream: row.stream, ledger: null };
+        rewriteRecordText(index, config, record, place as RecordPlace, undefined);
+      }
       state(index);
     } finally {
       await index.close();
@@ -425,7 +449,32 @@ describe("replaced texts an index still holds", () => {
   }
   /** What an earlier release left: every record whole, nothing said of versions. */
   const asBuiltEarlier = (config: ResolvedSearchConfig, records: ReadonlyArray<StoreRecord>) =>
-    holdWhole(config, records, (index) => index.deleteState(STORE_LEFT_OUT_KEY));
+    holdWhole(config, records, (index) => {
+      index.deleteState(STORE_LEFT_OUT_KEY);
+      index.deleteState(STORE_FOLD_SETTLED_KEY);
+    });
+
+  /**
+   * What a server of an earlier release that still runs leaves behind when
+   * it reads `records` first: their whole text, the reading marks moved on,
+   * and what this release says of versions as it was before.
+   */
+  async function readByEarlierRelease(
+    config: ResolvedSearchConfig,
+    records: ReadonlyArray<StoreRecord>,
+  ): Promise<void> {
+    const keys = [STORE_LEFT_OUT_KEY, STORE_FOLD_SETTLED_KEY];
+    const before = await Store.open(config, { mode: "read" });
+    const said = keys.map((key) => before.getState(key));
+    await before.close();
+    await catchUpBrainStore(config);
+    await holdWhole(config, records, (index) => {
+      keys.forEach((key, i) => {
+        if (said[i] === null) index.deleteState(key);
+        else index.setState(key, said[i]!);
+      });
+    });
+  }
 
   async function chunkIds(config: ResolvedSearchConfig): Promise<Map<string, number[]>> {
     const index = await Store.open(config, { mode: "read" });
@@ -488,18 +537,127 @@ describe("replaced texts an index still holds", () => {
     const records = [
       page("tern", "says oldword"),
       page("tern", "says newword"),
-      rule({ principle: "oldword", scope: "sandword" }),
+      rule({ principle: "staleword", scope: "sandword" }),
       rule({ principle: "newword" }),
     ];
     const config = fx.config();
     await reindexVault(config);
     await asBuiltEarlier(config, records);
     expect(await hits(config, "oldword", false)).toBe(0);
-    // The whole record waits for the pass that writes its text anew.
-    expect(await hits(config, "sandword", false)).toBe(0);
+    // What still holds of a record is not lost with the part that was replaced.
+    expect(await hits(config, "sandword", false)).toBe(1);
     expect(await hits(config, "newword", false)).toBe(2);
     expect((await chunkIds(config)).has(path(records[0]!))).toBe(true);
   });
+
+  test.each(["holds a damaged line", ...(CHMOD_CANNOT_DENY ? [] : ["cannot be opened"])])(
+    "are looked for once while a file %s, not at every search",
+    async (state) => {
+      const old = page("tern", "says oldword");
+      const config = fx.config();
+      await reindexVault(config);
+      const late = remoteRecord("Another device's decision", NOV_2026);
+      const shard = remoteShard();
+      fs.mkdirSync(dirname(shard), { recursive: true });
+      fs.writeFileSync(shard, `${line(late)}this line is no record\n`);
+      await catchUpBrainStore(config);
+      if (state === "cannot be opened") fs.chmodSync(shard, 0o000);
+      page("tern", "says newword");
+      await catchUpBrainStore(config);
+      const open = spyOn(fs, "openSync");
+      try {
+        expect(await catchUpBrainStore(config)).toMatchObject({ skipped: null, shardsRead: 0 });
+        const opened = open.mock.calls.map((call) => String(call[0]));
+        // Neither the store nor, for a pass that writes, the lock of the index.
+        expect(opened.filter((p) => p.startsWith(fx.parent))).toEqual([]);
+      } finally {
+        open.mockRestore();
+        fs.chmodSync(shard, 0o644);
+      }
+      expect(await hits(config, "oldword")).toBe(0);
+      expect(await hits(config, "newword")).toBe(1);
+      expect((await chunkIds(config)).has(path(old))).toBe(false);
+    },
+  );
+
+  test("leave it after a server of an earlier release read the new version first", async () => {
+    const oldPage = page("tern", "says oldword");
+    rule({ principle: "staleword", scope: "sandword" });
+    const config = fx.config();
+    await reindexVault(config);
+    expect(await hits(config, "oldword")).toBe(1);
+
+    const later = [page("tern", "says newword"), rule({ principle: "newword" })];
+    await readByEarlierRelease(config, [oldPage, ...later]);
+    for (const heal of [false, true, false]) {
+      expect(await hits(config, "newword", heal)).toBe(2);
+      expect(await hits(config, "sandword", heal)).toBe(1);
+      expect(await hits(config, "oldword", heal)).toBe(0);
+    }
+    expect(await hits(config, "staleword")).toBe(0);
+    expect((await chunkIds(config)).has(path(oldPage))).toBe(false);
+    expect(await catchUpBrainStore(config)).toMatchObject({ skipped: null, shardsRead: 0 });
+
+    await readByEarlierRelease(config, [rule({ status: "retired" })]);
+    expect(await hits(config, "newword")).toBe(2);
+    expect(await hits(config, "sandword")).toBe(1);
+  });
+
+  test("a change of a rule's status keeps the chunk of its words", async () => {
+    const words = rule({ principle: "ternword", scope: "sandword", status: "confirmed" });
+    const config = fx.config();
+    await reindexVault(config);
+    await catchUpBrainStore(config);
+    const before = (await chunkIds(config)).get(path(words))!;
+    expect(before.length).toBe(1);
+    rule({ status: "retired", retired_at: "2026-11-02" });
+    rule({ status: "confirmed", retired_at: null, confidence: 0.4, applied_count: 3 });
+    expect(await hits(config, "ternword")).toBe(1);
+    expect((await chunkIds(config)).get(path(words))).toEqual(before);
+    // A word replaced beside it is another matter: the text is written anew.
+    rule({ scope: "gullword" });
+    expect(await hits(config, "sandword")).toBe(0);
+    expect((await chunkIds(config)).get(path(words))).not.toEqual(before);
+  });
+
+  test.each([21, 22, 23, 24, 25, 26])(
+    "seed %i: the readers' words are found when an earlier release reads the store in between",
+    async (seed) => {
+      const rng = seededRandom(seed);
+      const put = storeWriter(fx);
+      const written: Written[] = [{ record: put(createTopic(wordOf(0))), partition: "shared" }];
+      const config = fx.config();
+      await reindexVault(config);
+      let read = 0;
+      for (let n = 1; n <= 40; n++) {
+        const w = { ...randomWrite(rng, n), partition: "shared" as const };
+        const at = T0 + 1_000_000 + Math.floor(rng() * 100_000);
+        written.push({ record: put(w, LOCAL_DEVICE, at), partition: "shared" });
+        if (rng() < 0.1) {
+          const stream = streamOf(w.kind);
+          const shard = shardPath(fx.root, "shared", { stream }, LOCAL_DEVICE, "2026-11");
+          fs.appendFileSync(shard, "this line is no record\n");
+        }
+        const turn = rng();
+        if (turn > 0.3) continue;
+        if (turn < 0.2) {
+          const seen = written.slice(read).map((e) => e.record);
+          await readByEarlierRelease(config, seen);
+        }
+        read = written.length;
+        const { shown } = wordsOf(written);
+        for (const word of shown) {
+          expect([word, await hits(config, word, turn > 0.1)]).not.toEqual([word, 0]);
+        }
+      }
+      await catchUpBrainStore(config);
+      const { shown, rejected } = wordsOf(written);
+      const texts = await indexedTexts(config);
+      expect(wordsIn([...texts.values()])).toEqual(
+        [...new Set([...shown, ...rejected])].toSorted(),
+      );
+    },
+  );
 
   test("leave it at the next pass when the one that read the new version stopped", async () => {
     const old = page("tern", "says oldword");

@@ -24,6 +24,7 @@
  * store into the staging file before the swap ({@link ingestStoreInto}).
  */
 
+import { sha256Hex } from "../../integrity/index.ts";
 import { MissingOperationError } from "../../paths/index.ts";
 import { accessSync, constants as fsConstants, lstatSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -66,13 +67,14 @@ import {
   STORE_CATCH_UP_INTERVAL_ENV,
   STORE_CATCH_UP_INTERVAL_MS,
   STORE_FOLD_CLEANUP_KEY,
-  STORE_LEFT_OUT_KEY,
+  STORE_FOLD_SETTLED_KEY,
 } from "./constants.ts";
 import {
   FOLD_STREAMS,
   forgetting,
   type ForgottenRefs,
   isFoldInput,
+  isTakenTopicRecord,
   type PartitionedRecord,
   type ReplacedFields,
   replacedText,
@@ -139,8 +141,14 @@ interface ProcessState {
    * it triggers a write pass again only once it changes.
    */
   pendingBlobs: ReadonlyMap<string, FileStat | null>;
-  /** The index owes a fold an earlier pass did not finish (`STORE_FOLD_CLEANUP_KEY`), or its first one. */
+  /** The index owes a fold ({@link foldOwed}). */
   cleanupOwed: boolean;
+  /**
+   * What the store looked like to a fold that left the debt because a file
+   * cannot be read ({@link visibilityInputs}): nothing is gained by
+   * another one before that changes. Null when there is no such fold.
+   */
+  owedFor: string | null;
 }
 
 const states = new Map<string, ProcessState>();
@@ -183,6 +191,7 @@ function stateFor(config: ResolvedSearchConfig, store: IndexedStore): ProcessSta
     known: null,
     pendingBlobs: new Map(),
     cleanupOwed: false,
+    owedFor: null,
   };
   states.set(config.dbPath, fresh);
   return fresh;
@@ -241,17 +250,44 @@ function peekIndex(
     if (readSchemaVersion(db) !== LATEST_SCHEMA_VERSION || !hasBrainRecordTables(db)) return null;
     // Not looked at yet: a blob already present triggers one pass.
     const pendingBlobs = new Map(pendingBlobPaths(store, db).map((p) => [p, null] as const));
-    const state = (key: string): string | undefined =>
+    const marks = readWatermarks(db);
+    const state = (key: string): string | null =>
       db.query<{ value: string }, [string]>("SELECT value FROM index_state WHERE key = ?").get(key)
-        ?.value;
-    // An index that never told versions apart owes the same fold.
-    const owed = state(STORE_FOLD_CLEANUP_KEY) === "1" || state(STORE_LEFT_OUT_KEY) === undefined;
-    return { known: knownFrom(readWatermarks(db)), pendingBlobs, cleanupOwed: owed };
+        ?.value ?? null;
+    return { known: knownFrom(marks), pendingBlobs, cleanupOwed: foldOwed(db, marks, state) };
   } catch {
     return null;
   } finally {
     closeDatabase(db);
   }
+}
+
+/**
+ * How far the shards the folds read are indexed, and which of their bodies
+ * are still awaited (`STORE_FOLD_SETTLED_KEY`).
+ */
+function foldPosition(db: Database, marks: ReadonlyMap<string, StoreWatermark>): string {
+  const read = [...marks.values()]
+    .filter((m) => FOLD_STREAMS.includes(m.shard.split("/")[1]!))
+    .map((m) => `${m.shard}:${m.identity}:${m.size}:${m.mtimeMs}:${m.offset}:${m.prefixHash}`);
+  const awaited = pendingRecords(db)
+    .filter((r) => isFoldInput(r.stream, r.kind))
+    .map((r) => r.id);
+  return sha256Hex([...read.toSorted(), "", ...awaited.toSorted()].join("\n"));
+}
+
+/**
+ * Whether the index owes the fold that settles every record: a pass read
+ * records and did not finish, or the index stands elsewhere than where a
+ * fold last left it. One no shard was ever read into owes none.
+ */
+function foldOwed(
+  db: Database,
+  marks: ReadonlyMap<string, StoreWatermark>,
+  state: (key: string) => string | null,
+): boolean {
+  if (state(STORE_FOLD_CLEANUP_KEY) === "1") return true;
+  return marks.size > 0 && state(STORE_FOLD_SETTLED_KEY) !== foldPosition(db, marks);
 }
 
 interface SyncTotals {
@@ -524,13 +560,11 @@ export interface StoreVisibility {
   /** What later versions replaced of the records' texts (`forgotten.ts`, `replacedText`). */
   readonly replaced: ReadonlyMap<string, ReplacedFields>;
   /**
-   * The streams with a gap the folds cannot see past: a shard that could
-   * not be opened or read at all (permissions, a sharing violation), that
-   * is no regular file (a link or special file replaced it), or that holds
-   * a corrupt line that is neither torn nor quarantined. A tombstone, a
-   * mark, an approval or a later version may sit in the gap, so nothing of
-   * such a stream is decided and none of its records is shown. No fold
-   * reads two streams, so a gap in one says nothing of the other.
+   * The streams of which a file is missing from what the folds read: it
+   * could not be opened or read at all (permissions, a sharing violation),
+   * or is no regular file (a link or special file replaced it). Nothing of
+   * such a stream is decided anew. No fold reads two streams, so a gap in
+   * one says nothing of the other.
    */
   readonly gaps: ReadonlySet<string>;
 }
@@ -538,6 +572,8 @@ export interface StoreVisibility {
 /** What {@link forgottenInShards} read. */
 interface ForgettingRead extends StoreVisibility {
   readonly records: ReadonlyArray<PlacedRecord>;
+  /** The shards that could not be read at all. */
+  readonly failed: ReadonlyArray<ShardStat>;
   /**
    * `<partition root>\0<sha>` of the blob of every fold record whose body
    * is a blob, arrived (`blob`) or not (`pending`): each is an input of
@@ -553,12 +589,14 @@ interface ForgettingRead extends StoreVisibility {
  * record by record, keeping only what the folds read: the `events` stream
  * also holds every other kind of the store's history. Never throws for a
  * shard it cannot read: that shard is a gap ({@link StoreVisibility.gaps}).
+ * A topic record the topics reject is known and decides nothing.
  */
 function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>): ForgettingRead {
   const slim: PartitionedRecord[] = [];
   const records: PlacedRecord[] = [];
   const spilledBlobs: Array<{ key: string; pending: boolean }> = [];
   const gaps = new Set<string>();
+  const failed: ShardStat[] = [];
   for (const shard of shards) {
     if (!isFoldShard(shard)) continue;
     const partitionRoot = partitionDir(store.root, shard.partition);
@@ -567,7 +605,9 @@ function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>
       read = scanShard(shard.path, { partitionRoot }, (r) => {
         if (!isFoldInput(shard.stream, r.record.kind)) return;
         const pending = r.bodyState === "pending";
-        slim.push({ record: slimForFold(r.record), partition: shard.partition });
+        if (shard.stream !== "topics" || pending || isTakenTopicRecord(r.record)) {
+          slim.push({ record: slimForFold(r.record), partition: shard.partition });
+        }
         records.push({ id: r.record.id, shard, offset: r.offset, pending });
         if (r.bodyState !== "inline") {
           spilledBlobs.push({ key: `${partitionRoot}\0${r.record.sum}`, pending });
@@ -575,17 +615,11 @@ function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>
       });
     } catch {
       gaps.add(shard.stream);
+      failed.push(shard);
       continue;
     }
-    if (
-      read.diagnostics.some(
-        (d) =>
-          d.kind === "not-a-file" ||
-          (d.kind === "corrupt-line" && d.torn !== true && d.quarantined !== true),
-      )
-    ) {
-      gaps.add(shard.stream);
-    }
+    // A corrupt line is no gap: the other lines decide, as for every reader.
+    if (read.diagnostics.some((d) => d.kind === "not-a-file")) gaps.add(shard.stream);
   }
   const { ids, refs } = forgetting(slim.map((r) => r.record));
   return {
@@ -594,6 +628,7 @@ function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>
     known: new Set(records.filter((r) => !r.pending).map((r) => r.id)),
     replaced: replacedText(slim),
     records,
+    failed,
     gaps,
     spilledBlobs,
   };
@@ -605,11 +640,11 @@ function isFoldShard(shard: ShardStat): boolean {
 }
 
 /**
- * Whether a fold read saw every stream whole. The owed-fold flag
- * (`STORE_FOLD_CLEANUP_KEY`) is cleared, and a read kept for the next one,
- * only then. A stream with a gap is left as the index holds it and stays
- * owed, so a later catch-up settles it once the gap is gone; a search
- * shows none of its records meanwhile (`entity-filter.ts`).
+ * Whether a fold read every file of its streams. The owed-fold flag
+ * (`STORE_FOLD_CLEANUP_KEY`) is cleared only then. A stream with a gap is
+ * left as the index holds it and stays owed, so a later catch-up settles it
+ * once the gap is gone. A corrupt line is no gap: waiting for it would
+ * hold back every later version for good.
  */
 function foldComplete(read: ForgettingRead): boolean {
   return read.gaps.size === 0;
@@ -620,9 +655,16 @@ function oweFold(index: Store): void {
   if (index.getState(STORE_FOLD_CLEANUP_KEY) !== "1") index.setState(STORE_FOLD_CLEANUP_KEY, "1");
 }
 
-/** The owed fold is paid: cleared only by a fold whose read was complete. */
-function settleFold(index: Store, outcome: FoldOutcome): void {
-  if (outcome.complete) index.deleteState(STORE_FOLD_CLEANUP_KEY);
+/** Nothing is owed: every record is settled as far as the shards are indexed. */
+function settleFold(index: Store): void {
+  const db = index.brainRecordsConnection();
+  const position = foldPosition(db, readWatermarks(db));
+  db.transaction(() => {
+    if (index.getState(STORE_FOLD_SETTLED_KEY) !== position) {
+      index.setState(STORE_FOLD_SETTLED_KEY, position);
+    }
+    index.deleteState(STORE_FOLD_CLEANUP_KEY);
+  })();
 }
 
 /** The streams the folds read of which a shard name, in a held partition, is no regular file. */
@@ -797,10 +839,10 @@ function sameFields(
 }
 
 /**
- * The last complete fold read per store root, with every input of the cold
- * read it came from ({@link visibilityInputs}). The fold that ends a
- * catch-up leaves it here, so the search that follows a write does not
- * read the store a second time.
+ * The last fold read per store root, with every input of the cold read it
+ * came from ({@link visibilityInputs}). The fold that ends a catch-up
+ * leaves it here, so the search that follows a write does not read the
+ * store a second time.
  *
  * THE INVARIANT: a cached visibility answer is served only if a cold read
  * now would give the same answer or fail closed. A cold read
@@ -811,20 +853,23 @@ function sameFields(
  *     ledger (a quarantined line reads differently);
  *  2. the set of shard names of the streams the folds read, regular or not (a name that is no
  *     regular file is a gap, added to what the cache answers);
- *  3. each listed shard's identity, size and mtime (its bytes);
- *  4. each listed shard's readability (a shard that cannot be opened now
- *     is a gap even with its stat unchanged);
+ *  3. each listed shard's identity, size and mtime (its bytes, a corrupt
+ *     line among them);
+ *  4. whether each listed shard can be opened (one that cannot is a gap
+ *     even with its stat unchanged);
  *  5. every blob that supplies a fold input, present or absent: the body
  *     of a spilled record is read from it, and one that appears or goes
  *     changes what the folds see.
  *
- * Inputs 2 to 5 are checked on every hit; inputs 1 and 3 form the stamp.
+ * Inputs 2 and 5 are checked on every hit; inputs 1, 3 and 4 form the stamp.
  * A read is cached only when the blob stamps taken right after it still
  * describe what it read (every pending blob still absent, every arrived
  * one still present), so a blob that moved during the read never vouches
- * for it. Cost: the check is one directory listing per device folder, one
- * stat and one access check per shard and two `lstat`s per spilled fold
- * blob, against a full read of every such shard for a cold read.
+ * for it, and only when every shard it failed to read is one that cannot
+ * be opened: any other failure may pass at the next read. Cost: the check
+ * is one directory listing per device folder, one stat and one access check
+ * per shard and two `lstat`s per spilled fold blob, against a full read of
+ * every such shard for a cold read.
  */
 const visibilityCache = new Map<
   string,
@@ -836,31 +881,30 @@ const visibilityCache = new Map<
   }
 >();
 
-/** Inputs 1 and 3 of the cold read ({@link visibilityCache}), as one stamp. */
-function visibilityInputs(store: IndexedStore, shards: ReadonlyArray<ShardStat>): string {
+/** Inputs 1, 3 and 4 of the cold read ({@link visibilityCache}), as one stamp. */
+function visibilityInputs(store: IndexedStore, listed: ReadonlyArray<ShardStat>): string {
   return [
     store.partitions.join(","),
     `quarantine=${quarantineStamp(store.root)}`,
-    ...shards.map((s) => `${s.key}:${s.identity}:${s.size}:${s.mtimeMs}`).toSorted(),
+    ...listed
+      .filter(isFoldShard)
+      .map((s) => `${s.key}:${s.identity}:${s.size}:${s.mtimeMs}:${canOpen(s.path)}`)
+      .toSorted(),
   ].join("\n");
 }
 
-/** Input 4: whether every shard of `paths` can be opened for reading now. */
-function shardsReadable(paths: ReadonlyArray<string>): boolean {
-  for (const path of paths) {
-    try {
-      accessSync(path, fsConstants.R_OK);
-    } catch {
-      return false;
-    }
+function canOpen(path: string): boolean {
+  try {
+    accessSync(path, fsConstants.R_OK);
+    return true;
+  } catch {
+    return false;
   }
-  return true;
 }
 
 /**
  * What the folds read in the shards among `shards`, from the cache only
  * under its invariant ({@link visibilityCache}), otherwise from the store.
- * A complete read is kept for the next one.
  */
 function readFolds(store: IndexedStore, listed: ReadonlyArray<ShardStat>): ForgettingRead {
   const shards = listed.filter(isFoldShard);
@@ -869,16 +913,13 @@ function readFolds(store: IndexedStore, listed: ReadonlyArray<ShardStat>): Forge
   if (
     cached !== undefined &&
     cached.stamp === stamp &&
-    // Input 4: a cold read of an unreadable shard has a gap, so the cache
-    // must not answer for it.
-    shardsReadable(shards.map((s) => s.path)) &&
     blobStamps(cached.blobs).join("\n") === cached.blobsStamp
   ) {
     return cached.value;
   }
   visibilityCache.delete(store.root);
   const read = forgottenInShards(store, shards);
-  if (!foldComplete(read)) return read;
+  if (read.failed.some((shard) => canOpen(shard.path))) return read;
   // Input 5, stamped right after the read. It vouches for the read only
   // when it still says what the read saw: each pending blob absent, each
   // arrived one present; otherwise the answer is served but not kept.
@@ -982,11 +1023,9 @@ function syncShardsInPass(
     ...(onShard !== undefined ? { progress: onShard } : {}),
     ...(preScan !== undefined ? { skip: preScan.hidden, replaced: preScan.replaced } : {}),
   };
+  // Asked before this pass moves the marks.
+  const owedBefore = foldOwed(db, marks, (key) => index.getState(key));
   try {
-    // An index no shard was ever read into has no text of an earlier version.
-    if (marks.size === 0 && index.getState(STORE_LEFT_OUT_KEY) === null) {
-      writeLeftOut(index, new Map());
-    }
     const orphans: Orphans = new Map();
     const present = new Set<string>();
     // Every shard read from its start this pass (the orphan settling skips
@@ -1016,11 +1055,8 @@ function syncShardsInPass(
     // of a page with the version that replaced it (`forgotten.ts`): a pass
     // that read any record of those folds, or lost one, owes the fold that
     // decides again. Owed before the watermarks move, so a pass that stops
-    // in between leaves it to the next one. An index that never told
-    // versions apart owes it too.
-    if (totals.foldRead + settled.removed > 0 || index.getState(STORE_LEFT_OUT_KEY) === null) {
-      oweFold(index);
-    }
+    // in between leaves it to the next one.
+    if (owedBefore || totals.foldRead + settled.removed > 0) oweFold(index);
     // Watermarks move only once the orphans are settled: a pass that
     // stops before that reads the same shards again next time, and a
     // shard whose orphans could not be settled keeps its old watermark
@@ -1049,6 +1085,7 @@ function syncShardsInPass(
     // One fold for the whole pass, once every body that arrived is whole:
     // it takes out what is forgotten or replaced and brings back what holds
     // again (a mark or a removal undone).
+    let complete = true;
     if (index.getState(STORE_FOLD_CLEANUP_KEY) === "1") {
       const outcome = settleRecords(index, config, store, true);
       totals.removed += outcome.removed;
@@ -1061,8 +1098,9 @@ function syncShardsInPass(
       // blob that arrived after the revival read it as pending would
       // otherwise read as already seen, and the record would stay pending.
       for (const path of outcome.pendingBlobs) totals.pendingBlobs.set(path, null);
-      settleFold(index, outcome);
+      complete = outcome.complete;
     }
+    if (complete) settleFold(index);
   } finally {
     // Whatever was already written moves the revision, even when a later
     // shard throws: the next pass finds those shards level and changes
@@ -1201,10 +1239,16 @@ export async function catchUpBrainStore(
       state.known = peek.known;
       state.pendingBlobs = peek.pendingBlobs;
       state.cleanupOwed = peek.cleanupOwed;
+      state.owedFor = null;
     }
-    // A forgetting fold an earlier pass owed and did not finish is run
-    // before any early return.
-    if (!state.cleanupOwed && !blobMoved(state.pendingBlobs) && unchanged(state.known, shards)) {
+    // A fold an earlier pass owed and did not finish is run before any
+    // early return, unless it would meet the same unreadable file.
+    if (
+      unchanged(state.known, shards) &&
+      !blobMoved(state.pendingBlobs) &&
+      (!state.cleanupOwed ||
+        (state.owedFor !== null && state.owedFor === visibilityInputs(store, shards)))
+    ) {
       return { skipped: null, ...NOTHING };
     }
     if (isWriterLockHeld(config.dbPath)) return { skipped: "locked", ...NOTHING };
@@ -1214,6 +1258,8 @@ export async function catchUpBrainStore(
       state.known = knownFrom(readWatermarks(index.brainRecordsConnection()));
       state.pendingBlobs = totals.pendingBlobs;
       state.cleanupOwed = index.getState(STORE_FOLD_CLEANUP_KEY) === "1";
+      const last = visibilityCache.get(store.root);
+      state.owedFor = last !== undefined && last.value.gaps.size > 0 ? last.stamp : null;
       return {
         skipped: null,
         shardsRead: totals.shardsRead,

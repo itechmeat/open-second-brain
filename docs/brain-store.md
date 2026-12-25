@@ -2259,20 +2259,23 @@ keeps the event as the audit trail.
 The store keeps every version of a page, a rule, a topic, the pinned
 context and a line of the human view as a record of its own. A search
 finds the text a reader sees now: what a later version replaced is left
-out of the index, field by field, and a search refuses it while an index
-still holds it. The new text of a page you made private is found on this
+out of the index, field by field. The new text of a page you made private is found on this
 machine only, and its earlier shared text by nobody. The earlier versions
 themselves stay in the store, the log keeps its events, and an undo brings
 the text it restores back into the search. A goal or an answer a model
 proposed for a topic stays findable beside yours, as the topic itself
 shows it. An index an earlier release built is brought in line by the
 first search on this machine or by a rebuild, whichever comes first, and
-the stored embeddings of every text that stays are kept.
+the stored embeddings of every text that stays are kept. A server of an
+earlier release that still runs after an update may read new versions into
+the index; the next search of this release brings it in line again.
 
-While a line or a file of the pages, rules and pins cannot be read, a search
-shows none of them and no log event, because the version that counts, or a
-removal, may be in it; topics are searched as before. A damaged part of the
-topics hides the topics only.
+A damaged line hides nothing else: the lines that can be read decide what a
+search on this machine finds, as they decide what the pages show, and a
+malformed record replaces no valid one. While a whole file of the pages,
+rules and pins cannot be opened, a search shows none of them and no log
+event, because a removal may be in it. While a file of the topics cannot be
+opened, topics are found as the index last held them.
 
 To forget one record on a switched machine, tombstone it: `o2b brain
 lifecycle tombstone <target> --reason <text>` (or the `brain_lifecycle`

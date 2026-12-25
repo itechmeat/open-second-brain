@@ -10,17 +10,21 @@ A later version of a rule may change its scope and keep its principle. The recor
 
 ## Decision 3. The index says what was left out
 
-The list of the fields left out is kept in the state table of the index. Without the list, the index is one of an earlier release and owes one pass over the store. That pass removes or shortens documents and computes no embedding for a text that stays, so no rebuild is needed.
+The list of the fields left out is kept in the state table of the index. Beside it stands how far the files were indexed when a pass last settled every record. Where the index has moved on since, or never said so, it owes one pass over the store. That is the case for an index of an earlier release, and for one a server of an earlier release, still running after the update, has read new records into. The pass removes or shortens documents and computes no embedding for a text that stays, so no rebuild is needed.
+
+A field that says where a rule stands (its status, its dates, its counts) holds no words. A later value does not shorten the earlier record, or every change of a status would write the text of the rule anew and compute its embedding again.
 
 ## Decision 4. A search checks again
 
-A search that may not write to the index, or that runs before the pass, still reads the folds and refuses replaced text. A record of which only a part was replaced is shown only when the index says that the part was left out.
+A search that may not write to the index, or that runs before the pass, still reads the folds and refuses a record of which nothing holds. A record of which only a part was replaced is shown, also while the index still holds that part: losing the text that holds is worse than showing one that was replaced for the moment until the pass.
 
 ## Decision 5. Every order of arrival ends the same
 
 A version can arrive before the one it replaced, a file can arrive cut and grow later, and a long body can arrive after its record. So a pass that read any record the folds read, or lost one, owes the fold again. The debt is written into the index before the pass moves its reading marks, and it is cleared by a fold that ran to the end, so a pass that stopped is made good by the next one.
 
-A part of the store that cannot be read may hold the version that counts. Nothing of its stream is decided then, none of its records is shown, and the debt stays. The folds never read two streams together, so a damaged line among the topics leaves the pages and the rules as they are.
+A damaged line decides nothing and holds nothing up: the lines that can be read decide, as they do for every reader of the brain, and a pass over them is complete. Waiting for the damaged line would hide a whole stream for good. A record its readers reject as malformed replaces nothing for the same reason.
+
+A file that cannot be opened at all is another matter, because it may be back at any moment. The debt stays, and the pass is repeated when the files have changed. Until then the pages and rules are not shown, since the file may hold a removal, and the topics are shown as the index holds them.
 
 ## Decision 6. What stays findable on purpose
 

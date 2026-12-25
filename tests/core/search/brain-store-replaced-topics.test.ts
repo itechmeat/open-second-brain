@@ -25,6 +25,34 @@ const ITEMS = ["i1", "i2"];
 const ITEM_KINDS = { decision: "d", "open-question": "q", "log-entry": "l", milestone: "m" };
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
 
+/** Records the topics reject: each breaks one rule of its kind, and `bad` is what it would say. */
+const MALFORMED: ReadonlyArray<(bad: string, item: string) => [string, Record<string, unknown>]> = [
+  (bad) => ["topic-create", { title: bad, scope: "somewhere" }],
+  (bad) => ["topic-create", { title: bad, scope: "project: " }],
+  (bad) => ["topic-create", { title: "", scope: "personal", goal: bad }],
+  (bad) => ["topic-create", { title: bad, scope: "personal", description: `${bad}\nmore` }],
+  (bad) => ["topic-rename", { title: `${bad}\nmore` }],
+  (bad) => ["topic-rename", { title: bad.padEnd(201, "-") }],
+  (bad) => ["topic-rename", { title: null, description: bad }],
+  (bad) => ["topic-rename", { title: bad, authority: "nobody" }],
+  () => ["topic-goal", {}],
+  () => ["topic-goal", { goal: " " }],
+  (bad) => ["topic-goal", { goal: bad.padEnd(4001, "-") }],
+  (bad, item) => ["log-entry", { item: `l${item}`, text: bad, class: "unheard" }],
+  (bad, item) => ["log-entry", { item: `l${item}`, text: bad, class: "note", reason: "" }],
+  (bad, item) => ["decision", { item: `d${item}`, text: bad, serves: "m1" }],
+  (bad, item) => ["decision", { item: `d${item}`, text: bad, serves: ["no id"] }],
+  (_, item) => ["open-question", { item: `q${item}`, text: 7 }],
+  (_, item) => ["milestone", { item: `m${item}`, removed: true, authority: 1 }],
+  (_, item) => ["milestone", { item: `m ${item}`, removed: true }],
+  (bad, item) => ["milestone-done", { milestone: [`m${item}`], evidence: bad }],
+  (_, item) => ["milestone-done", { milestone: `m${item}`, evidence: "" }],
+  (_, item) => ["question-resolved", { question: `q${item}`, answer: 7 }],
+  (_, item) => ["split", { into: "nowhere", items: [`d${item}`] }],
+  () => ["split", { into: seededUlid(seededRandom(9), T), items: [] }],
+  () => ["undo", { record: "nothing" }],
+];
+
 /**
  * Every topic with every item, then random records over them; each text
  * names its record. A seed has its own topics and texts, so the histories
@@ -97,6 +125,10 @@ function history(seed: number): StoreRecord[] {
       },
       () => add(topic, "undo", { authority, record: pick(rng, out.slice(base - 2)).id }),
       () => add(topic, "undo", { authority, record: pick(rng, out.slice(base - 2)).id }),
+      () => {
+        const [bad, body] = pick(rng, MALFORMED)(`itemx${seed}x${n}x`, pick(rng, ITEMS));
+        add(topic, bad, { authority: "human", ...body });
+      },
     ])();
   }
   return out;
@@ -111,6 +143,12 @@ function shownTexts(records: ReadonlyArray<StoreRecord>): Set<string> {
   return new Set(
     topics.flatMap((t) => textsIn([t.title, t.description, t.goal, t.goalProposals, t.items])),
   );
+}
+
+/** The texts of the records the fold rejects: they replace nothing, and nothing replaces them. */
+function rejectedTexts(records: ReadonlyArray<StoreRecord>): Set<string> {
+  const rejected = new Set(foldTopics(records).rejected.map((r) => r.id));
+  return new Set(records.filter((r) => rejected.has(r.id)).flatMap((r) => textsIn(r.body)));
 }
 
 /** An answer or evidence only a decision model gave proposes; it replaces nothing and stays. */
@@ -154,14 +192,22 @@ describe("the topic texts the index holds", () => {
     expect(items.some((i) => i.done?.evidence != null)).toBe(true);
     expect(items.some((i) => i.resolved?.answer != null)).toBe(true);
     expect(folds.some((f) => [...f.topics.keys()].some((t) => f.movedAway(t, "di1")))).toBe(true);
-    expect(folds.every((f) => f.rejected.length === 0)).toBe(true);
+    const id = seededUlid(seededRandom(3), T);
+    const rejected = MALFORMED.map((form, i) => {
+      const [kind, body] = form("bad", "i1");
+      const rng = seededRandom(i);
+      return foldTopics([
+        rec({ rng, physical: T, topic: id, kind, body: { authority: "human", ...body } }),
+      ]).rejected.length;
+    });
+    expect(rejected).toEqual(MALFORMED.map(() => 1));
   });
 
   test.each(SEEDS)("seed %i: are those the fold shows", (seed) => {
     const records = history(seed);
-    const proposed = proposedOnly(records);
+    const apart = new Set([...proposedOnly(records), ...rejectedTexts(records)]);
     const own = new RegExp(`x${seed}x\\d+x$`);
-    const kept = indexed.filter((text) => own.test(text) && !proposed.has(text));
+    const kept = indexed.filter((text) => own.test(text) && !apart.has(text));
     expect(kept.toSorted()).toEqual([...shownTexts(records)].toSorted());
   });
 });

@@ -7,4 +7,5 @@
 - [x] 2.1 Test each kind of text, live and rebuilt, and an undo, a private page and a weaker author.
 - [x] 2.2 Hold the rule to the readers' folds over generated histories, and a caught-up index to a rebuilt one.
 - [x] 2.3 Hold the index to a rebuilt one when files arrive in pieces and in any order, and after a pass that stopped.
-- [x] 2.4 Bring `docs/brain-store.md` and the changelog in line.
+- [x] 2.4 Hold the search to the readers with a process of an earlier release in between, with damaged lines and with malformed records.
+- [x] 2.5 Bring `docs/brain-store.md` and the changelog in line.

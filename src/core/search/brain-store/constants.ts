@@ -74,11 +74,18 @@ export const STORE_FOLD_CLEANUP_KEY = "store_fold_cleanup_owed";
  * `index_state` key of the body fields the index left out of a record's
  * text because a later version replaced them (`forgotten.ts`,
  * `replacedText`): JSON, record id to field paths. A record it does not
- * name holds its whole text. An index without the key was built before
- * versions were told apart: the next catch-up folds the store once and
- * settles every record.
+ * name holds its whole text.
  */
 export const STORE_LEFT_OUT_KEY = "store_left_out_fields";
+
+/**
+ * `index_state` key of how far the shards the folds read were indexed, and
+ * which of their bodies were still awaited, when a fold last settled every
+ * record. A pass that finds another state owes that fold: the index was
+ * built before versions were told apart, or a process of such a release,
+ * which moves the reading marks and settles nothing, read records since.
+ */
+export const STORE_FOLD_SETTLED_KEY = "store_fold_settled_at";
 
 /** `index_state` key of the index generation the change probe's watermarks are bound to. */
 export const STORE_INDEX_GENERATION_KEY = "store_index_generation";

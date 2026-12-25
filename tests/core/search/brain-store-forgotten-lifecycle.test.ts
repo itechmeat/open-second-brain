@@ -866,7 +866,6 @@ test("a fold read with a gap in a shard neither revives, removes nor settles", a
   await catchUpBrainStore(config, { force: true });
   // A read that cannot see the tombstone does not bring the signal back.
   expect(await indexed(config, id)).toBe(false);
-  // Search shows no fold record while the gap lasts.
   expect(await found(config, "smew reservoir")).not.toContain(storeRecordPath("shared", id));
 });
 

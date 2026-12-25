@@ -32,7 +32,11 @@ import {
 } from "../store/brain-records.ts";
 import type { ChunkInput } from "../store/chunks.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
-import { SEARCHABLE_STORE_STREAMS, STORE_LEFT_OUT_KEY } from "./constants.ts";
+import {
+  SEARCHABLE_STORE_STREAMS,
+  STORE_FOLD_SETTLED_KEY,
+  STORE_LEFT_OUT_KEY,
+} from "./constants.ts";
 import { STORE_RECORD_PATH_PREFIX } from "../../sources/provenance/store-record-path.ts";
 import { renderRecordText } from "./record-text.ts";
 import { isFoldInput, type ReplacedFields } from "./forgotten.ts";
@@ -287,5 +291,6 @@ export function purgeStoreRecords(store: Store): number | null {
   clearStoreTables(db);
   // What it says is of the texts just removed; the next store is folded anew.
   store.deleteState(STORE_LEFT_OUT_KEY);
+  store.deleteState(STORE_FOLD_SETTLED_KEY);
   return paths.length;
 }

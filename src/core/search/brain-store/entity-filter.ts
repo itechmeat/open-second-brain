@@ -21,14 +21,17 @@
  * link to it, never a bare word it shares with one): the record the user
  * forgot must not stay findable through the events that name it. When
  * the store cannot be read, a log event fails closed like a fold record.
- * A part of the store that cannot be read hides the records of its own
- * stream only (`StoreVisibility.gaps`): a damaged topic line does not take
- * the pages and rules out of the answers.
+ * While a file of `events` cannot be read at all, a removal may be in it,
+ * and nothing of that stream is shown. No removal the user made is among
+ * the topics, so those stay found as the index holds them. A corrupt line
+ * takes nothing out of the answers: the other lines decide, as for every
+ * reader on this machine. (It may have marked an entity private; no store
+ * record is shown below local reach, `sources/provenance/reach-read.ts`.)
  *
  * The same check holds a replaced version back (`forgotten.ts`,
- * `replacedText`): a record of which nothing holds any more is not shown,
- * and one of which some fields were replaced is shown only when the index
- * left those fields out of its text.
+ * `replacedText`): a record of which nothing holds any more is not shown.
+ * One of which a part was replaced is shown, also while the index still
+ * holds that part: what still holds must not be lost with it.
  *
  * Records of a kind no fold reads (evidence, ledger rows) pass: no
  * tombstone, mark, approval or later version applies to them.
@@ -37,7 +40,6 @@
 import type { Store } from "../store.ts";
 import { getRecord } from "../store/brain-records.ts";
 import { storeRecordVisibility, type StoreVisibility } from "./catch-up.ts";
-import { leftOutFields } from "./ingest.ts";
 import { LOG_EVENT_KIND } from "../../store/constants.ts";
 import { STORE_PARTITIONS } from "../../store-engine/index.ts";
 import {
@@ -64,7 +66,6 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
     visibility = store === null ? null : storeRecordVisibility(store);
     return visibility;
   };
-  let leftOut: ReturnType<typeof leftOutFields> | undefined;
   const db = index.brainRecordsConnection();
   return (path: string): boolean => {
     if (!isStoreRecordPath(path)) return true;
@@ -98,13 +99,9 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
     }
     if (!isFoldInput(stream, kind)) return true;
     const v = visible();
-    if (v === null || v.gaps.has(stream) || !v.known.has(id) || v.hidden.has(id)) return false;
-    const replaced = v.replaced.get(id);
-    if (replaced === undefined) return true;
-    if (replaced === null) return false;
-    leftOut ??= leftOutFields(index);
-    const out = leftOut.get(id);
-    return out !== undefined && [...replaced].every((field) => out.has(field));
+    if (v === null || (stream === "events" && v.gaps.has(stream))) return false;
+    if (v.hidden.has(id) || v.replaced.get(id) === null) return false;
+    return v.known.has(id) || v.gaps.has(stream);
   };
 }
 

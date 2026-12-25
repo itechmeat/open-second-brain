@@ -41,19 +41,34 @@ On a machine whose brain is in the store, a search and every answer built on it 
 - **WHEN** the file that holds the later version is gone
 - **THEN** the text it had replaced is found again
 
-#### Scenario: A part of the store cannot be read
+#### Scenario: A line is damaged
 
-- **WHEN** a line among the topics is damaged
-- **THEN** no topic is found until it can be read, and pages, rules and the pinned context are found as before
+- **WHEN** a line among the records is damaged
+- **THEN** a search on this machine finds what the readers show from the other lines, and a later search does not read the store again for it
+
+#### Scenario: A record its readers reject
+
+- **WHEN** a malformed record of a topic, a page, a rule or a pin follows a valid one
+- **THEN** the text of the valid one is still found
+
+#### Scenario: The status of a rule changes
+
+- **WHEN** only the status, a date or a count of a rule changes
+- **THEN** its words are found and keep their stored embedding
 
 ### Requirement: An index of an earlier release is brought in line without a rebuild
 
-The first search on such an index SHALL leave the replaced text out of the index, and SHALL keep the stored embeddings of every text that stays. A search that may not write to the index SHALL refuse replaced text.
+The first search on such an index SHALL leave the replaced text out of the index, and SHALL keep the stored embeddings of every text that stays. The same SHALL hold after a process of an earlier release has read records into the index. A search that may not write to the index SHALL refuse a record of which nothing holds, and SHALL show one of which a part still holds.
 
 #### Scenario: The first search after an update
 
 - **WHEN** an index that holds every version is searched for a replaced word
 - **THEN** nothing is found, and the pieces of the current texts keep their stored embeddings
+
+#### Scenario: A server of an earlier release still runs
+
+- **WHEN** it reads a new version of a rule or a page into the index before a process of this release does
+- **THEN** the next search finds the current words and the fields that still hold, and not the replaced ones
 
 ### Requirement: History stays where it is read as history
 
