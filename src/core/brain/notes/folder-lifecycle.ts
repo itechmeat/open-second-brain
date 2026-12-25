@@ -83,13 +83,11 @@
 import { pathIdentity, sameIdentity } from "../../fs/index.ts";
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   rmdirSync,
   statSync,
-  unlinkSync,
   type Dirent,
   type Stats,
 } from "node:fs";
@@ -130,6 +128,7 @@ import {
   BASENAME_REWRITE,
   namesSameEntry,
   relocateFileBytes,
+  takeBackName,
   unreadAtReach,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
@@ -539,20 +538,6 @@ function withoutSuffix(relPath: string): string {
 function statOrNull(target: string): Stats | null {
   try {
     return statSync(target);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * `lstatSync`, or `null` when the NAME is not there or cannot be read.
- * Unlike `statSync`/`existsSync` this judges the name itself, so a
- * symlink whose target is gone - a name this call created and then
- * reported as failed - still counts as present and can be dropped.
- */
-function lstatOrNull(target: string): Stats | null {
-  try {
-    return lstatSync(target);
   } catch {
     return null;
   }
@@ -1261,44 +1246,25 @@ export async function folderLifecycle(
     // undoing them would unlink destination names - new destructive
     // behavior no gate covers. The report names the split instead.
     for (const move of planned) {
+      let created = false;
+      const onCreated = (): void => {
+        created = true;
+      };
       try {
-        (input.relocate ?? relocateFileBytes)(move.fromAbs, move.toAbs, move.toRel, move.sameEntry);
+        const relocate = input.relocate ?? relocateFileBytes;
+        relocate(move.fromAbs, move.toAbs, move.toRel, move.sameEntry, onCreated);
         moved.push({ from: move.fromRel, to: move.toRel });
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
         failedDestinations.push(move.toRel);
-        // A fault AFTER the destination name was created - a linked name
-        // (same inode) or a cross-device copy the fallback wrote - leaves
-        // bytes at `toRel` while the report is about to say this path
-        // "never moved". The source name still holds the original bytes
-        // whenever it exists, so the extra destination name is dropped
-        // before the failure is reported; if even that fails, the
-        // failure says so. The name is judged with LSTAT, not
-        // `existsSync`: a name that dangles - a link whose target the
-        // new depth cannot see - is still a name this call created, and
-        // following the link would see nothing and leave it standing.
-        // A source that no longer exists means the unlink SUCCEEDED and
-        // a later step threw - the file moved, and the destination name
-        // is the only copy, so it stays. And a destination this call
-        // never created is never this operation's to drop: the
-        // pre-flight cleared the name, so `destination_occupied` means a
-        // foreign file appeared there between the check and the link,
-        // and unlinking it would delete bytes this operation did not
-        // write.
-        const occupied = err instanceof NoteLifecycleError && err.code === "destination_occupied";
-        if (!move.sameEntry && !occupied && lstatOrNull(move.toAbs) !== null) {
-          if (existsSync(move.fromAbs)) {
-            try {
-              unlinkSync(move.toAbs);
-            } catch (cleanup) {
-              reason +=
-                `; the destination name ${move.toRel} was written before the fault and ` +
-                `could not be dropped either (${cleanup instanceof Error ? cleanup.message : String(cleanup)})`;
-            }
-          } else {
-            reason += `; the destination name ${move.toRel} holds the moved bytes`;
-          }
-        }
+        // A fault AFTER the destination name was created leaves bytes at
+        // `toRel` while the report is about to say this path "never moved",
+        // so the name is taken back, or the failure says why it stays. A
+        // destination this move never created is never this operation's to
+        // drop: the pre-flight cleared the name, so a file there is another
+        // writer's, whatever the move failed on (an occupied name, a source
+        // another writer holds, a state folder that takes no lock).
+        if (created) reason += takeBackName(move.fromAbs, move.toAbs, move.toRel);
         moveFailures.push({ path: move.fromRel, reason });
       }
     }

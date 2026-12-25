@@ -878,7 +878,8 @@ export function readPageForEdit(path: string): string {
 /**
  * Change fields, and with `body` the text, of the page at `path` in place
  * ({@link editFrontmatterText}). `body` gets the page's trimmed text as it
- * is now. Returns whether the page changed.
+ * is now. Returns whether the page changed. `hold` as in
+ * {@link writeEditedPage}.
  *
  * @throws {FrontmatterEditError} when the page is left as it was.
  */
@@ -886,22 +887,50 @@ export function editPageFrontmatter(
   path: string,
   changes: FrontmatterChanges,
   body?: (current: string) => string,
+  hold?: PageHold,
 ): boolean {
   const raw = readPageForEdit(path);
   return writeEditedPage(
     path,
     raw,
     editFrontmatterText(raw, changes, body?.(parseFrontmatterText(raw)[1])),
+    hold,
   );
 }
 
-/** Write `next` over a page that still holds `raw`; false when they are equal. */
-export function writeEditedPage(path: string, raw: string, next: string): boolean {
+/**
+ * Runs the write of the page at `path` while its other writers wait
+ * (`withNoteLock` of `store/local-lock.ts`), or throws an error with the
+ * code `ELOCKED` and does not run it.
+ */
+export type PageHold = <T>(path: string, write: () => T) => T;
+
+/**
+ * Write `next` over a page that still holds `raw`; false when they are
+ * equal. A writer of a page that others change too, a vault note above
+ * all, passes `hold`: the comparison and the write then run under it.
+ */
+export function writeEditedPage(
+  path: string,
+  raw: string,
+  next: string,
+  hold: PageHold = (_path, write) => write(),
+): boolean {
   try {
-    return atomicWriteFileSync(path, next, { expectBefore: raw, skipIfUnchanged: true });
+    return hold(path, () =>
+      atomicWriteFileSync(path, next, { expectBefore: raw, skipIfUnchanged: true }),
+    );
   } catch (err) {
-    if (!(err instanceof FileDriftError)) throw err;
-    throw new FrontmatterEditError("the page changed while it was being edited", { cause: err });
+    if (err instanceof FileDriftError) {
+      throw new FrontmatterEditError("the page changed while it was being edited", { cause: err });
+    }
+    if ((err as NodeJS.ErrnoException | null)?.code === "ELOCKED") {
+      throw new FrontmatterEditError(
+        "another writer holds the page; nothing was written, try again shortly",
+        { cause: err },
+      );
+    }
+    throw err;
   }
 }
 

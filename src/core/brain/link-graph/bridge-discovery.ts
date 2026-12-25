@@ -24,6 +24,7 @@ import { basename, join, relative, resolve } from "node:path";
 
 import type { LinkGraphStore } from "./graph-store.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
 import { isoSecondAt, MAINTENANCE_LANE_REACH, resolveNotePathIn } from "../../paths/index.ts";
@@ -463,7 +464,9 @@ export function acceptBridge(
 
   const next = [...items, link];
   const related = next.length === 1 ? next[0]! : next;
-  ofSource(() => writeEditedPage(sourceAbs, raw, editFrontmatterText(raw, { related })));
+  ofSource(() =>
+    writeEditedPage(sourceAbs, raw, editFrontmatterText(raw, { related }), withNoteLock),
+  );
   return Object.freeze({ changed: true, related: Object.freeze(next) });
 }
 

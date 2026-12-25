@@ -21,6 +21,7 @@ import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import type { VaultScopeRules } from "../policy/index.ts";
 import type { WikilinkRetargetPolicy, WikilinkWalkPolicy } from "./note-walk.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
 import { codeRegions } from "../wikilink.ts";
@@ -547,9 +548,20 @@ export function retargetWikilinks(
       .join("");
     if (next === raw) continue;
     try {
-      atomicWriteFileSync(file.abs, next);
-      rewritten.push(file.rel);
+      const wrote = withNoteLock(file.abs, () => {
+        // The walk may have read this note long ago; text another writer
+        // gave it since then is kept, and its links are rewritten too.
+        const held = readFileSync(file.abs, "utf8");
+        const text = held === raw ? next : rewriteText(held);
+        if (text === null || text === held) return false;
+        return atomicWriteFileSync(file.abs, text, { expectBefore: held });
+      });
+      if (wrote) rewritten.push(file.rel);
     } catch (err) {
+      // Gone since the walk read it: it links to nothing any more.
+      if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT" && !existsSync(file.abs)) {
+        continue;
+      }
       failed.push({ path: file.rel, reason: err instanceof Error ? err.message : String(err) });
     }
   }

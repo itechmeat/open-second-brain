@@ -6,15 +6,24 @@
  * return results instead of forcing the user to run `o2b search reindex` /
  * `o2b search index`.
  */
-import { test, expect, beforeEach, afterEach } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
+import {
+  openSearch,
+  type ResolvedSearchConfig,
+  SearchError,
+} from "../../../src/core/search/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
+import { denyReads } from "../../helpers/deny-reads.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+
+const { healIndex } = await openSearch().groups("maintenance");
 
 let vault: string;
 let dbPath: string;
@@ -87,4 +96,112 @@ test("a genuinely empty vault returns empty results, not an error", async () => 
   const config = makeConfig({ vault, dbPath });
   const outcome = await search(config, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.length).toBe(0);
+});
+
+const change = (...statements: string[]) => {
+  const db = new Database(dbPath);
+  for (const statement of statements) db.run(statement);
+  db.close();
+};
+const setState = (key: string, value: string) =>
+  change(
+    `INSERT OR REPLACE INTO index_state (key, value, updated_at) VALUES ('${key}', '${value}', 0)`,
+  );
+
+describe("a repair that could not read a folder", () => {
+  let config: ResolvedSearchConfig;
+  let restore: () => void;
+  let said: string[];
+  let quiet: { mockRestore(): void };
+
+  beforeEach(async () => {
+    config = makeConfig({ vault, dbPath });
+    for (const name of ["one", "two"]) writeMd(vault, `Projects/${name}.md`, `# ${name}\n\nfox\n`);
+    await indexVault(config);
+    restore = () => {};
+    said = [];
+    quiet = spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      said.push(args.map(String).join(" "));
+    });
+  });
+
+  afterEach(() => {
+    quiet.mockRestore();
+    restore();
+  });
+
+  async function indexed(): Promise<string[]> {
+    const store = await Store.open(config, { mode: "read" });
+    try {
+      return [...store.listDocuments().keys()].toSorted();
+    } finally {
+      await store.close();
+    }
+  }
+
+  const unusable: ReadonlyArray<readonly [string, () => void]> = [
+    ["is missing", () => rmSync(dbPath)],
+    ["is no database", () => writeFileSync(dbPath, "only bytes, no database. ".repeat(400))],
+    ["was written by a newer program", () => setState("schema_version", "9999")],
+    ["lacks a table", () => change("DROP TABLE links")],
+    ["carries a recorded fault", () => setState("integrity_fault", "{}")],
+    [
+      "cannot be upgraded in place",
+      () => {
+        setState("schema_version", "1");
+        change("DROP TABLE documents", "CREATE TABLE documents (id INTEGER)");
+      },
+    ],
+  ];
+  for (const [what, damage] of unusable) {
+    test(`publishes what it could read when the index ${what}, and names the folder`, async () => {
+      damage();
+      restore = denyReads([join(vault, "Projects")]);
+      const outcome = await healIndex(config);
+      if (outcome.kind !== "rebuilt") throw new Error(`not rebuilt: ${outcome.kind}`);
+      expect(outcome.stats.unread?.map((u) => u.path)).toEqual(["Projects"]);
+      expect(outcome.stats.errors.map((e) => e.path)).toEqual(["Projects"]);
+      expect(said.join("\n")).toContain("Projects");
+      expect(await indexed()).toEqual(["Notes/foo.md"]);
+    });
+  }
+
+  test("keeps an index that answers, refuses the rebuild and lets new notes in", async () => {
+    setState("chunker_version", "1");
+    writeMd(vault, "Notes/new.md", "# New\n\nA fox that came later.\n");
+    restore = denyReads([join(vault, "Projects")]);
+
+    const refusal = await healIndex(config).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    if (!(refusal instanceof SearchError)) throw new Error(`not refused: ${String(refusal)}`);
+    expect(refusal.code).toBe("INDEX_SOURCE_UNREADABLE");
+    // The message reaches tool answers and a record in the vault.
+    expect(refusal.message).toContain("2 note(s)");
+    expect(refusal.message).not.toContain("Projects");
+    expect(await indexed()).toEqual([
+      "Notes/foo.md",
+      "Notes/new.md",
+      "Projects/one.md",
+      "Projects/two.md",
+    ]);
+
+    // The index still needs its rebuild, and gets it once the folder is back.
+    restore();
+    restore = () => {};
+    expect((await healIndex(config)).kind).toBe("rebuilt");
+    expect((await healIndex(config)).kind).toBe("current");
+  });
+
+  test("names the failure of the refresh and still refuses", async () => {
+    setState("chunker_version", "1");
+    change(
+      "CREATE TRIGGER refuse_notes BEFORE INSERT ON documents BEGIN SELECT RAISE(ABORT, 'no room'); END",
+      "CREATE TRIGGER refuse_state BEFORE UPDATE ON index_state BEGIN SELECT RAISE(ABORT, 'no room'); END",
+    );
+    restore = denyReads([join(vault, "Projects")]);
+    await expect(healIndex(config)).rejects.toMatchObject({ code: "INDEX_SOURCE_UNREADABLE" });
+    expect(said.join("\n")).toContain("after its refused rebuild failed");
+  });
 });

@@ -1,6 +1,6 @@
 --- a/src/core/store/fold-preferences.ts
 +++ b/src/core/store/fold-preferences.ts
-@@ -354,7 +354,7 @@
+@@ -381,7 +381,7 @@
      const retirement = offers[decided]!;
      const ends = offers.findIndex(
        (offer, at) =>

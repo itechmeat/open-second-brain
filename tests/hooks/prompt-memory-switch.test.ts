@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
@@ -28,6 +28,7 @@ import { openSearch } from "../../src/core/search/index.ts";
 import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { hookNames } from "../helpers/hook-names.ts";
+import { homeConfig } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
@@ -189,9 +190,9 @@ const LANES: ReadonlyArray<Lane> = [
     says: "Ship the parser",
     seed: async () => {
       const { upsertEntity } = await openClaims().entities();
-      const config = join(root, "home", ".config", "open-second-brain");
-      mkdirSync(config, { recursive: true });
-      writeFileSync(join(config, "config.yaml"), "counterparty_brief_triggers: meet, call\n");
+      const config = homeConfig(join(root, "home"));
+      mkdirSync(dirname(config), { recursive: true });
+      writeFileSync(config, "counterparty_brief_triggers: meet, call\n");
       const { entity } = upsertEntity(vault, {
         category: "people",
         name: "Ada Lovelace",

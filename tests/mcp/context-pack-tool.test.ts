@@ -373,8 +373,15 @@ describe("brain_context_pack tool — round trip", () => {
     expect(trim.tokens_saved).toBeGreaterThan(0);
     // The dropped tail item names the new skip reason on the wire.
     expect(out["skipped"]).toEqual([
-      { id: "pref-tail-e", tokens: expect.any(Number), reason: "tail-trim" },
+      {
+        id: "pref-tail-e",
+        path: expect.stringMatching(/pref-pref-tail-e\.md$/),
+        tokens: expect.any(Number),
+        reason: "tail-trim",
+      },
     ]);
+    expect(out["truncated"]).toBe(false);
+    expect(out).not.toHaveProperty("minimum_budget");
     const items = out["items"] as Array<{ id: string }>;
     expect(items.map((i) => i.id)).toEqual([
       "pref-tail-a",
@@ -791,6 +798,56 @@ describe("brain_context_pack tool — remote reach", () => {
       "unresolved tension (open) involves injected memory pref-public",
     ]);
     expect(out["tokens_used"]).toBe(items.reduce((n, i) => n + i.tokens, 0));
+  });
+});
+
+describe("brain_context_pack tool — what the budget left out", () => {
+  function writeRule(slug: string, day: number, extra = ""): void {
+    writeFileSync(
+      join(vault, "Brain", "preferences", `pref-${slug}.md`),
+      `---\nid: pref-${slug}\ntopic: t\nprinciple: rule ${slug}\ntier: core\n${extra}created_at: 2026-05-0${day}T00:00:00Z\n---\n\n${"word ".repeat(40)}\n`,
+    );
+  }
+
+  async function packAt(
+    reach: "local" | "remote",
+    maxTokens: number,
+  ): Promise<Record<string, unknown>> {
+    const server = new MCPServer({ vault, configPath }, { reach });
+    await initialize(server);
+    return callPack(server, { max_tokens: maxTokens });
+  }
+
+  test("a skipped entry has the path an item has, and the named budget holds all", async () => {
+    for (const [index, slug] of ["a", "b", "c"].entries()) writeRule(slug, 9 - index);
+    const out = await packAt("local", 110);
+    const skipped = out["skipped"] as ReadonlyArray<{ id: string; path: string }>;
+    expect(skipped.map((s) => s.id)).toEqual(["pref-c"]);
+    expect(out["truncated"]).toBe(true);
+    const whole = await packAt("local", out["minimum_budget"] as number);
+    expect(whole["skipped"]).toEqual([]);
+    expect(whole["truncated"]).toBe(false);
+    expect(whole).not.toHaveProperty("minimum_budget");
+    const items = whole["items"] as ReadonlyArray<{ id: string; path: string }>;
+    expect(items.find((i) => i.id === "pref-c")!.path).toBe(skipped[0]!.path);
+  });
+
+  test("a withheld page moves no figure of a remote caller's pack", async () => {
+    for (const [index, slug] of ["a", "b", "c"].entries()) writeRule(slug, 7 - index);
+    const remoteAt = async () => [await packAt("remote", 110), await packAt("remote", 10_000)];
+    const before = await remoteAt();
+    expect(before.map((out) => out["truncated"])).toEqual([true, false]);
+    expect(before[0]!["minimum_budget"]).toEqual(expect.any(Number));
+    const localBefore = await packAt("local", 110);
+    expect(localBefore["minimum_budget"]).toBe(before[0]!["minimum_budget"]);
+
+    // One ranked ahead of every open page, one behind them.
+    writeRule("withheld-new", 9, "visibility: [private]\n");
+    writeRule("withheld-old", 1, "visibility: [private]\n");
+    expect(await remoteAt()).toEqual(before);
+    // The control: the pages are there, and the machine's own caller counts them.
+    const local = await packAt("local", 110);
+    expect(local["minimum_budget"]).toBeGreaterThan(localBefore["minimum_budget"] as number);
   });
 });
 

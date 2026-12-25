@@ -1730,12 +1730,15 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   text, a query is embedded. It applies the caller's reach and the
   price gate before any provider exists (a caller that is not local,
   under a positive `embedding_cost_gate_usd`, on an unpriced model, is
-  refused), then fits the query, instruction prefix included, to the
+  refused), then takes of a query of 500 characters or more, or of one
+  longer than the window, the last question, else the last sentence,
+  else the end, and fits that part, instruction prefix included, to the
   effective input window: `embedding_input_window_tokens`, then the
   curated model table, then unknown, which cuts nothing. The cut is at a
   code-point boundary under the ceiling token estimate, so it never sends
-  more than the window and treats every language alike. A refused or cut
-  query is disclosed by trail code (`semantic-cost-unpriced`,
+  more than the window and treats every language alike; the end is kept.
+  A refused, shortened or cut query is disclosed by trail code
+  (`semantic-cost-unpriced`, `semantic-query-shortened`,
   `semantic-query-truncated`, and `semantic-query-empty-fit` when the
   instruction prefix alone fills the window). A refused answer is never
   cached; a cut one is cached under a key that carries the effective
@@ -2161,7 +2164,7 @@ The Brain core stays deterministic - no LLM ever runs inside it. The write-sessi
 
 A calling agent opens a session and receives a JSON envelope: what to generate (`prompt`), what shape it must satisfy (`schema_hints`), and what already occupies the target (`existing` with byte length, content hash, and first heading). The agent generates and submits; the Brain validates fail-closed. A failing submit returns machine-readable `{code, path, message}` errors plus a compact correction prompt - and the session keeps its state, so the agent fixes and resubmits without losing the target, the schema, or its attempt budget (default 3, then terminal `failed`). A clean submit commits atomically, or parks at `needs-review` when the session was opened with the operator gate. Sessions are plain JSON files under `Brain/.sessions/write/` with lazy TTL: they survive process restarts, sync with the vault, and expire on read instead of by daemon.
 
-Three rules are enforced at the commit boundary, not by convention: `create` intent never overwrites an existing file, `merge` appends a session-stamped delimited section without touching existing bytes, and a target outside the agent page lanes (`sources/`, `reports/`, `distillations/`, `notes/`, `decisions/panels/` under `Brain/`) is refused before a session even opens, then again at commit against where the bytes actually land. Every terminal transition - committed, failed, abandoned, approved - lands exactly one `write-session` audit event in the Brain log.
+Three rules are enforced at the commit boundary, not by convention: `create` intent never overwrites an existing page, `merge` appends a session-stamped delimited section without touching existing bytes, and a target outside the agent page lanes (`sources/`, `reports/`, `distillations/`, `notes/`, `decisions/panels/` under `Brain/`) is refused before a session even opens, then again at commit against where the bytes actually land. The committed page is a page of its lane: a record of the brain store on a machine whose brain is there, a file under `Brain/` elsewhere, and in both cases the lists and the search find it. Where the store holds no page but a file an earlier release left lies at the target, the file may be the only copy of its text: unless the store certainly took that text in before, the commit is refused with `target-unsettled`, nothing is written, and the same submit goes on once `o2b brain migrate-store` has settled the file. On a store machine a path that no record can have, such as a lane folder in another letter case, is refused with `target-unnamed`. Every terminal transition - committed, failed, abandoned, approved - lands exactly one `write-session` audit event in the Brain log.
 
 The decision panel is the first consumer of the kernel: persona steps (operator-curated personas, or the built-in technical / strategic / risk / user-experience set; a custom persona is a note under `Brain/personas/` before the store switch and a store record after it, curated with `o2b brain panel persona-set` and `persona-remove`) walk in declared order, the synthesis step sees every accepted answer, and the committed decision note under `Brain/decisions/panels/` records who argued what through which lens. The Brain contributes sequencing, validation, and the commit; every word of analysis comes from the calling agent.
 

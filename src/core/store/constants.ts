@@ -609,3 +609,26 @@ export const DUAL_WRITE_STATUS_FILE = "dual-write.json";
 
 /** The agent a store operation of a person names when no agent name resolves. */
 export const FALLBACK_AGENT_NAME = "o2b-migrate-store";
+
+/**
+ * Group C — derived fields that get a `_` prefix in the on-disk
+ * shape (dream-rewritten state, see §24). Parser accepts both
+ * `name` and `_name`; writer always emits `_name`. Listed once so
+ * both `parsePreference`, `parseRetired`, and the migration helper
+ * share the same list — a follow-up adding a derived field updates
+ * exactly this constant.
+ */
+export const DERIVED_FIELDS: ReadonlyArray<string> = Object.freeze([
+  "status",
+  "confirmed_at",
+  "last_evidence_at",
+  "applied_count",
+  "violated_count",
+  "confidence",
+  "confidence_value",
+  "evidenced_by",
+  "contradicted_by",
+  "lifecycle",
+  "revision",
+  "content_hash",
+]);

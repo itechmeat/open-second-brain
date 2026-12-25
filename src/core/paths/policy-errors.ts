@@ -200,6 +200,8 @@ export type NoteLifecycleErrorCode =
   | "reference_scan_incomplete"
   /** The destination is already occupied. */
   | "destination_occupied"
+  /** Another writer on this machine held the source longer than a write waits for it. */
+  | "note_busy"
   /** Source and destination are the same path. */
   | "destination_unchanged"
   /** A move whose destination directory sits inside the source subtree. */
@@ -217,10 +219,13 @@ export type NoteLifecycleErrorCode =
 
 export class NoteLifecycleError extends Error {
   readonly code: NoteLifecycleErrorCode;
-  constructor(code: NoteLifecycleErrorCode, message: string) {
+  /** The note a `note_busy` is about, relative to the vault. */
+  readonly path: string | undefined;
+  constructor(code: NoteLifecycleErrorCode, message: string, path?: string) {
     super(message);
     this.name = "NoteLifecycleError";
     this.code = code;
+    this.path = path;
   }
 }
 
@@ -348,6 +353,9 @@ export type WriteBatchErrorCode =
   // The note holds other bytes than when this batch read it. A retry reads
   // it again. `operations_written` says how many operations stand.
   | "target_changed"
+  // Another writer on this machine held the note longer than a write waits
+  // for it. `operations_written` as above.
+  | "note_busy"
   // nothing-writes-silently, unit B. The target was read and the
   // frontmatter scanner reported a line it could not express as a
   // key/value pair or a list item, so that line is absent from the parsed

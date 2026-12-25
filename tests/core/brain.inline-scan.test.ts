@@ -212,6 +212,38 @@ describe("scanInline", () => {
     );
   });
 
+  test("names a marker it stored and could not mark because the note changed meanwhile", async () => {
+    const principle = "@o2b feedback negative topic=gone principle=p";
+    const kept = "@o2b feedback negative topic=kept principle=q";
+    const notePath = writeMd("Daily/2026-05-16.md", `${principle}\n${kept}\n`);
+    const result = await scanInline(tmp, {
+      policy: {
+        ...testRulePolicy,
+        writeSignal: (...args) => {
+          const written = testRulePolicy.writeSignal(...args);
+          // The author rewords the first marker while the scan stores it.
+          writeFileSync(notePath, `${principle}, reworded\n${kept}\n`);
+          return written;
+        },
+      },
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
+    expect(result.created).toBe(2);
+    expect(result.errors).toEqual([
+      {
+        path: notePath,
+        message: expect.stringMatching(/^feedback marker at line 1 was stored as sig-/),
+      },
+    ]);
+    const after = readFileSync(notePath, "utf8");
+    expect(after).toContain(`${principle}, reworded\n`);
+    expect(after).toMatch(/^@o2b✓ \[\[sig-.*-kept\]\]/m);
+  });
+
   test("is idempotent on second run (rewritten markers ignored)", async () => {
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=idemp principle=p\n");
     const first = await scanInline(tmp, {

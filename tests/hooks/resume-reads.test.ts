@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, chmodSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { RESUME_EVENTS_TAIL_BYTES, readResumeFacts } from "../../hooks/lib/resume-reads.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
@@ -15,7 +15,12 @@ import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { bodyChecksum, partitionDir } from "../../src/core/store-engine/index.ts";
-import { parseLanePage, removeLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import {
+  lanePageExists,
+  parseLanePage,
+  removeLanePage,
+  writeLanePage,
+} from "../../src/core/store/lane-pages.ts";
 import { sessionKey } from "../../src/core/text/index.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -77,29 +82,48 @@ const read = (over: "store" | "vault", vault: string, now = new Date()) =>
     project: "app-one",
   });
 
+/** Append records of `body`, one for each of `times`, to the shard of `device` for this month. */
+function appendRecords(
+  root: string,
+  device: string,
+  kind: string,
+  body: Record<string, unknown>,
+  times: ReadonlyArray<number>,
+): void {
+  const sum = bodyChecksum(body);
+  const lines = times.map(
+    (at) =>
+      `${JSON.stringify({
+        v: 1,
+        id: newUlid(at),
+        hlc: `${at}.0`,
+        device,
+        agent: "t",
+        kind,
+        scope: null,
+        topic: null,
+        sum,
+        body,
+      })}\n`,
+  );
+  const month = new Date(times[0]!).toISOString().slice(0, 7);
+  const shard = join(partitionDir(root, "shared"), "events", device, `${month}.jsonl`);
+  mkdirSync(dirname(shard), { recursive: true });
+  appendFileSync(shard, lines.join(""));
+}
+
 /** More than a start reads of one shard, appended to that of `device` for this month. */
 function growShard(root: string, device: string): void {
   const text = "x".repeat(2 * 1024);
-  const body = { text };
-  const sum = bodyChecksum(body);
   const at = Date.now() + 1000;
-  const line = (i: number): string =>
-    `${JSON.stringify({
-      v: 1,
-      id: newUlid(at + i),
-      hlc: `${at + i}.0`,
-      device,
-      agent: "t",
-      kind: "note",
-      scope: null,
-      topic: null,
-      sum,
-      body,
-    })}\n`;
   const lines = Math.ceil(RESUME_EVENTS_TAIL_BYTES / text.length) + 1;
-  const month = new Date(at).toISOString().slice(0, 7);
-  const shard = join(partitionDir(root, "shared"), "events", device, `${month}.jsonl`);
-  appendFileSync(shard, Array.from({ length: lines }, (_, i) => line(i)).join(""));
+  appendRecords(
+    root,
+    device,
+    "note",
+    { text },
+    Array.from({ length: lines }, (_, i) => at + i),
+  );
 }
 
 describe("the reads of a session start", () => {
@@ -127,6 +151,23 @@ describe("the reads of a session start", () => {
       { session: sessionKey("session-a"), request: null },
     ]);
     expect(records.map((record) => record.request)).toContain("the plan of another");
+  });
+
+  test("a removed handoff stays hidden when an import brings its file in as an earlier version", () => {
+    const { vault, storeRoot } = machine("store");
+    const path = handoff(vault, "session-a", "the removed plan");
+    const [fields, text] = parseLanePage(vault, path);
+    removeLanePage(vault, path, SNAPSHOT_GATE);
+    // The removal stands before the part that is read, the import after it.
+    growShard(storeRoot, DEVICE);
+    const entry = basename(path, ".md");
+    const body = { authority: "model", acted_by: "agent", lane: "handoffs", entry, fields, text };
+    const migrated = { run: "run-b", key: `file ${entry}` };
+    appendRecords(storeRoot, OTHER, "lane-entry", { ...body, migrated }, [Date.now() + 60_000]);
+    expect(lanePageExists(vault, path)).toBe(false);
+    expect(read("store", vault).records).toMatchObject([
+      { private: true, request: null, session: sessionKey("session-a") },
+    ]);
   });
 
   test("with a shard of the pages that cannot be read no handoff is shown", () => {

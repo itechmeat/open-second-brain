@@ -175,7 +175,14 @@ export interface RangeFilterInput {
 export interface RangeFilterOutcome {
   readonly keywordHits: KeywordHit[];
   readonly semanticHits: SemanticHit[];
-  readonly warnings: string[];
+  /**
+   * Warnings that each name one page. The filter runs before the caller's
+   * own filters, so a page is named to the caller only once they admit it
+   * (`admitOutsideRange` in `post-rank.ts`).
+   */
+  readonly warnings: ReadonlyArray<{ readonly page: HydratedChunk; readonly text: string }>;
+  /** What the text search found and the range took out, in rank order; not admitted either. */
+  readonly dropped: ReadonlyArray<HydratedChunk>;
 }
 
 /**
@@ -195,7 +202,8 @@ function anchorDropWarning(path: string, source: EventAnchorSource): string {
  */
 export function filterCandidatesInRange(input: RangeFilterInput): RangeFilterOutcome {
   const { hydrated, timeRange, validityWindowFor, inferredEventTimeSourceFor } = input;
-  const warnings: string[] = [];
+  const warnings: Array<RangeFilterOutcome["warnings"][number]> = [];
+  const dropped: HydratedChunk[] = [];
   const warnedInvalid = new Set<string>();
   const warnedDropped = new Set<string>();
   const inRange = (chunkId: number): boolean => {
@@ -204,7 +212,8 @@ export function filterCandidatesInRange(input: RangeFilterInput): RangeFilterOut
     const window = validityWindowFor(h.path);
     if (window?.invalid === true && !warnedInvalid.has(h.path)) {
       warnedInvalid.add(h.path);
-      warnings.push(`validity: unparseable valid_from/valid_until in ${h.path}; using mtime`);
+      const text = `validity: unparseable valid_from/valid_until in ${h.path}; using mtime`;
+      warnings.push({ page: h, text });
     }
     const kept = eventTimeInRange(window, h.mtime, timeRange);
     // A candidate removed on the strength of a date this tool INFERRED
@@ -215,14 +224,21 @@ export function filterCandidatesInRange(input: RangeFilterInput): RangeFilterOut
       const source = inferredEventTimeSourceFor(h.path);
       if (source !== null) {
         warnedDropped.add(h.path);
-        warnings.push(anchorDropWarning(h.path, source));
+        warnings.push({ page: h, text: anchorDropWarning(h.path, source) });
       }
     }
     return kept;
   };
+  const keywordInRange = (hit: KeywordHit): boolean => {
+    const kept = inRange(hit.chunkId);
+    const h = hydrated.get(hit.chunkId);
+    if (!kept && h !== undefined) dropped.push(h);
+    return kept;
+  };
   return {
-    keywordHits: input.keywordHits.filter((h) => inRange(h.chunkId)),
+    keywordHits: input.keywordHits.filter(keywordInRange),
     semanticHits: input.semanticHits.filter((h) => inRange(h.chunkId)),
     warnings,
+    dropped,
   };
 }

@@ -148,19 +148,21 @@ function matchesAll(fm: Record<string, unknown>, filters: PropertyFilterMap): bo
 
 function matchesAny(value: unknown, accepted: ReadonlyArray<string>): boolean {
   const acceptedSet = new Set(accepted);
-  if (Array.isArray(value)) {
-    for (const v of value) {
-      if (typeof v !== "string") continue;
-      if (acceptedSet.has(v)) return true;
-    }
-    return false;
-  }
-  if (typeof value === "string") return acceptedSet.has(value);
-  // Numeric / boolean frontmatter scalars: compare against the string
-  // form so a filter `priority=3` works even when the parser kept the
-  // value as a number.
-  if (typeof value === "number" || typeof value === "boolean") {
-    return acceptedSet.has(String(value));
-  }
-  return false;
+  return filterableValues(value).some((v) => acceptedSet.has(v));
+}
+
+/**
+ * The strings a filter can name to match a frontmatter value, empty when
+ * none can. The filter compares with them and the listing of the
+ * properties counts by them, so a count equals the pages the filter admits.
+ *
+ * A list counts by its string elements. A number or a boolean is compared
+ * in its string form, so a filter `priority=3` works even when the parser
+ * kept the value as a number.
+ */
+export function filterableValues(value: unknown): ReadonlyArray<string> {
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
+  if (typeof value === "string") return [value];
+  if (typeof value === "number" || typeof value === "boolean") return [String(value)];
+  return [];
 }

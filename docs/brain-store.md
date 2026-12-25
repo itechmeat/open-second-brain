@@ -1547,7 +1547,7 @@ reuses the id of a rule forgotten there. That state never makes a rule
 exist, so it never brings back a rule another machine forgot. So a
 retired rule leaves `rules.md` and About me, a
 rule confirmed later appears, and the confirmed count of `o2b brain
-status` matches the rules on `rules.md`. The content repair
+status` matches the rules on `rules.md`. Since 2.7.0 the content repair
 `rule-states-follow-rules` carries the state an earlier release left in
 the private partition for a shared rule to the shared one
 ([updating.md](updating.md), "Upgrading from 2.6.4").
@@ -2260,6 +2260,27 @@ answer too, so a forgotten record's name is not found through the log; a
 bare word an event shares with a forgotten page's name hides nothing; the log itself
 keeps the event as the audit trail.
 
+The store keeps every version of a page, a rule, a topic, the pinned
+context and a line of the human view as a record of its own. A search
+finds the text a reader sees now: what a later version replaced is left
+out of the index, field by field. The new text of a page you made private is found on this
+machine only, and its earlier shared text by nobody. The earlier versions
+themselves stay in the store, the log keeps its events, and an undo brings
+the text it restores back into the search. A goal or an answer a model
+proposed for a topic stays findable beside yours, as the topic itself
+shows it. An index an earlier release built is brought in line by the
+first search on this machine or by a rebuild, whichever comes first, and
+the stored embeddings of every text that stays are kept. A server of an
+earlier release that still runs after an update may read new versions into
+the index; the next search of this release brings it in line again.
+
+A damaged line hides nothing else: the lines that can be read decide what a
+search on this machine finds, as they decide what the pages show, and a
+malformed record replaces no valid one. While a whole file of the pages,
+rules and pins cannot be opened, a search shows none of them and no log
+event, because a removal may be in it. While a file of the topics cannot be
+opened, topics are found as the index last held them.
+
 To forget one record on a switched machine, tombstone it: `o2b brain
 lifecycle tombstone <target> --reason <text>` (or the `brain_lifecycle`
 tool), where the target is the record's legacy path, its bare id or
@@ -2355,6 +2376,14 @@ and doctor say which one it is and what to run:
   folder of the vault. To keep a store of its own here, without the records
   of that machine, run `o2b store device retire <device-id> --force`. Then
   run the migration again.
+- **The log of the other machine ends in a cut line.** That line may be the
+  one that says that a migration began there. Mostly sync is still bringing
+  the rest. If the line stays as it is, the machine was stopped while it
+  wrote it: run `o2b brain migrate-store` there if it began to migrate, or
+  `o2b brain note` with any text if it did not, and let sync bring the log.
+  For a machine that will never sync again, run `o2b store device retire
+  <device-id> --force` here. An empty log, and one that cannot be read, are
+  not waited for, so let sync finish first.
 - **Two machines were both stopped during their migration.** One goes on
   and the other waits for it: first the one that may have imported
   something, then the one that began earlier. A migration writes a line in
@@ -2424,6 +2453,61 @@ from where the last import stopped, once the lines read before check out
 unchanged. Any other change (a line edited in the middle, a file replaced
 by a shorter one) is read whole, as before. The migration leaves the
 first such record, so the first import after the switch is quick too.
+
+A migration or an import never puts a file over what was written in the
+store after it. This holds for a page, a rule and the pinned context:
+
+- A page that was written in the store and never came from a file keeps its
+  text, whatever file lies at its path.
+- For a page the store took from a file before, the later one wins: the text
+  of the store, or the file when it was edited after that text. The time of a
+  file is its modification time, so keep it when you copy a vault. A text a
+  person wrote in the store also stands over a later file that does not say a
+  person wrote it (`origin_channel: cli` in its head).
+- A page a person removed in the store stays removed. One an agent removed
+  comes back only with a file written after the removal.
+- Of a rule the words and the state are looked at apart. A rule you retired
+  in the store stays retired when an older copy of its file is imported.
+- A page that is private in the store stays private, whatever its file says.
+  When its text becomes the current one and the file has no such mark, the
+  report names the file (`kept_private` with `--json`).
+- A private file makes the page in the store private, also when its text is
+  the older one.
+
+Sync can bring the line of a large page before its text, or a line before its
+end. Until the text is here, the files of that kind (pages, rules or the
+pinned context) stay out of the store, and the report names them
+(`waiting_for_store` with `--json`). Run the command again once sync has
+finished. A page the store holds nothing of comes in at once, and gives way if
+the missing text turns out to be its own. If a text is lost for good, the
+report has the command that gives its record up on this machine
+(`o2b store shard quarantine`, for a record of 7 days or more), after which
+the files come in (`missing_texts` with `--json`). A last line that stays cut
+off holds the files back for one hour after its file last changed on this
+machine. A file of the store that cannot be read holds them back too, until its
+permissions are repaired. A machine that still works from its files does not
+switch to the store meanwhile, and giving a record up does not change that: a
+migration needs every text of the store. The command says what is missing, and
+a migration that runs by itself tries again at the next start.
+
+The text of a file that does not win is in the store as an earlier version
+of the page, and the file itself stays where it is. The report of
+`o2b brain migrate-store` names each such file (`older_than_store` with
+`--json`), unless it says the same as the store. An import or a migration that ran by itself is read by nobody, so
+the next `o2b brain migrate-store` names its files too, once, and doctor names
+them until then (`files-older-than-store`); it also names the files that wait
+(`files-wait-for-store`), and not those kept private. To make its text the current one, write it into the page. Saving
+the file again with the same content does nothing: each content of a file is
+imported once.
+
+Two things cannot be told. The times come from the clocks of two machines, so
+changes that lie closer together than the clocks differ can be taken in the
+wrong order: a page written on a machine whose clock is hours ahead stands over
+a file you edited in those hours. The other machines are not affected by that
+clock. And a page that was written in the store keeps its text also when
+you edited a file at its path later on a machine that still works from files:
+some sync tools give a file the time of its arrival, so its time does not
+prove an edit. The report names that file too.
 
 A switched machine never writes into the legacy tree. Doctor on every
 switched machine names the devices still on the legacy layout
@@ -3253,7 +3337,7 @@ that come from the store, the migration and the view:
 | `store-not-connected` | The vault has no `Brain/` folder and there is a brain store, but this machine has not recorded that it uses the store. It finds the records there only while the folder stays absent. | Run `o2b init --vault <path>`. If the vault is not the intended one, correct the configured path instead. |
 | `store-set-aside` | The vault's store holds records this machine does not read: a `Brain/` folder is there, without its settings file or with nothing recorded in it, and this machine has not switched. | Run `o2b brain migrate-store`. It imports what the folder holds and switches this machine to the store. If the machine keeps its memory in files and `Brain/_brain.yaml` was lost, restore that file instead. |
 | `store-unreadable` | The vault has no `Brain/` folder, and its store has not arrived in full or cannot be read, so it is not known whether the brain is there. The finding names the reason. | Let sync finish, or repair what the finding names. Do not create a `Brain/` folder meanwhile. |
-| `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
+| `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A store that is there and cannot be opened is an error, so `o2b brain doctor` exits 1; a root that may not be used is a warning. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
 | `store-partition-lost` | A partition this machine has held (it opened or initialised it here) no longer shows its `store.json`. The store is not opened: every protection fails closed and every store write is refused, because the partition's records cannot be read. | Restore that partition's `store.json` from sync or a backup. To stop holding `private` on this machine on purpose, stop syncing its folder, remove the folder, then run `o2b store partition leave private` (it needs `shared/store.json`, so restore `shared` first when both are lost); `shared` can only be restored. |
 | `store-clock-damaged` | The saved clock of this device does not read as a clock (a disk error, a hand edit). Every store write on this machine is refused, because a new record could order before an earlier one. | Run `o2b store clock restore`. It sets the clock from the records on this machine and the wall clock, keeps the damaged file beside it, and names what it did not count; see [A damaged clock](#a-damaged-clock). |
 | `store-clock-unreadable` | The file of the saved clock is there and cannot be read. Every store write on this machine is refused. | Make the file readable for the account; when that is not possible, put it aside and run `o2b store clock restore`. |
@@ -3277,6 +3361,8 @@ that come from the store, the migration and the view:
 | `store-migration-failed` | The last automatic migration attempt on this machine failed; the finding gives the reason and when the next automatic attempt is due. | Fix the cause the reason names and wait for the next start, or run `o2b brain migrate-store` yourself. |
 | `legacy-devices-pending` | This machine switched, but the named devices still write the legacy tree. | Migrate each named machine, and retire the ones that are gone with `o2b store device retire <device-id>`. |
 | `sync-conflict-copies-kept` | The migration kept sync conflict copies that differ from their originals (another version of a record or a single document) in its backup and imported none of them. Advice: nothing waits on it. | Look at the copies in the folder the finding names, copy what you want into the brain, then delete the list file it names. |
+| `files-older-than-store` | An import or a migration that ran by itself found files of the vault that are older than what the store holds. Advice: the store's text stands, theirs is kept as an earlier version. | Run `o2b brain migrate-store`, which lists them all and ends the advice; write a text you miss into its page. |
+| `files-wait-for-store` | Files of the vault are not in the store yet, because a text the store names has not arrived on this machine. Advice. | Let sync finish, then run `o2b brain migrate-store`. |
 | `legacy-tree-reappeared` | A `Brain/` folder is back in the vault after the legacy tree was removed. | Stop the writer the finding names and move the folder out of the vault. |
 | `migration-done-twice` | Two devices each ran the first migration of this vault, before either completion record had synced, so items both imported are in the store twice. | Nothing is lost and both records stay. Migrate every other machine only after one completion record has synced. |
 | `view-writer-silent` | The view writer has published nothing for more than 3 days. | Run `o2b view writer --here` on the machine that should render the view, with `--force` if the old writer is unreachable. |

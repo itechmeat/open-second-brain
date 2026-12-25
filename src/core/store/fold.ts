@@ -55,7 +55,7 @@ export function isAuthority(value: unknown): value is Authority {
  * when the field is missing or names no authority. It is never inferred
  * from the agent name.
  */
-export function recordAuthority(record: StoreRecord): Authority | null {
+export function recordAuthority(record: Pick<StoreRecord, "body">): Authority | null {
   const value = record.body[AUTHORITY_FIELD];
   return isAuthority(value) ? value : null;
 }

@@ -47,6 +47,8 @@ export function serializeSearchCard(c: SearchCard): Record<string, unknown> {
     // surviving card was folded from. Absent, never null, when nothing
     // was merged - the card carries the key only in that case.
     ...(c.duplicatePointers !== undefined ? { duplicate_pointers: c.duplicatePointers } : {}),
+    ...(c.headingPath !== undefined ? { heading_path: c.headingPath } : {}),
+    ...(c.dates !== undefined ? { dates: c.dates } : {}),
   };
 }
 

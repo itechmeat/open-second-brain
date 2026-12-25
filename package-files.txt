@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9761728 bytes
-# Maximum unpacked size: 33610459 bytes
+# Maximum packed size: 9781823 bytes
+# Maximum unpacked size: 33691954 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -31,11 +31,6 @@ hooks/lib/automated-run.ts
 hooks/lib/backlog-nudge-state.ts
 hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
-hooks/lib/capture-audit.ts
-hooks/lib/capture-leftovers.ts
-hooks/lib/capture-observed.ts
-hooks/lib/capture-suppressed.ts
-hooks/lib/capture-worker.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
 hooks/lib/device-audit-dir.ts
@@ -52,14 +47,12 @@ hooks/lib/process-ceiling.ts
 hooks/lib/pulse-ask-check.ts
 hooks/lib/pulse-watch-start.ts
 hooks/lib/resume-reads.ts
-hooks/lib/session-end-part.ts
 hooks/lib/session-state.ts
 hooks/lib/settled-writes.ts
 hooks/lib/standing-block.ts
 hooks/lib/stdin.ts
 hooks/lib/stop-advisory-handover.ts
 hooks/lib/transcript.ts
-hooks/lib/waiting-ends.ts
 hooks/log-catchup.ts
 hooks/nav-inject.ts
 hooks/neighbour-updates.ts
@@ -398,6 +391,7 @@ src/cli/search-cron-template.ts
 src/cli/search.ts
 src/cli/search/helpers.ts
 src/cli/search/outcome-render.ts
+src/cli/search/verbs/annotations.ts
 src/cli/search/verbs/check.ts
 src/cli/search/verbs/event-anchor-backfill.ts
 src/cli/search/verbs/expand.ts
@@ -541,9 +535,6 @@ src/core/board/intake.ts
 src/core/board/machine-settings.ts
 src/core/board/module.json
 src/core/board/normalise.ts
-src/core/board/observed-record.ts
-src/core/board/observed-turns.ts
-src/core/board/observed-work.ts
 src/core/board/obsidian.ts
 src/core/board/open.ts
 src/core/board/permissions.ts
@@ -676,8 +667,6 @@ src/core/brain/import-census.ts
 src/core/brain/import-claude-memory.ts
 src/core/brain/intent-review.ts
 src/core/brain/ledger-shards.ts
-src/core/brain/lifecycle/capture-event.ts
-src/core/brain/lifecycle/lifecycle-line.ts
 src/core/brain/link-graph/alias-index.ts
 src/core/brain/link-graph/backlinks.ts
 src/core/brain/link-graph/bridge-discovery.ts
@@ -1081,7 +1070,6 @@ src/core/delivery/anticipatory-cache.ts
 src/core/delivery/anticipatory-prune.ts
 src/core/delivery/anticipatory-queue.ts
 src/core/delivery/attention-flows.ts
-src/core/delivery/capture-entry.ts
 src/core/delivery/context-density.ts
 src/core/delivery/context-lanes.ts
 src/core/delivery/context-pack-evidence.ts
@@ -1607,6 +1595,7 @@ src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
 src/core/search/activation/types.ts
 src/core/search/activity-line.ts
+src/core/search/annotations.ts
 src/core/search/attestation-index-stamp.ts
 src/core/search/authored-at.ts
 src/core/search/belief-semantic-load.ts
@@ -2122,7 +2111,6 @@ src/core/store/test-isolation.ts
 src/core/store/ulid.ts
 src/core/store/vault-of-store.ts
 src/core/store/verified-prefixes.ts
-src/core/store/write-refusal.ts
 src/core/strings.ts
 src/core/surface/descriptor.ts
 src/core/surface/lexical-score.ts

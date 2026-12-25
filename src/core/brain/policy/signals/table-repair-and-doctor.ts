@@ -222,6 +222,20 @@ export const REPAIR_AND_DOCTOR_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     autoRepairable: false,
   },
   {
+    // The run lists every such file, and the advice ends with it.
+    code: "files-older-than-store",
+    issueClass: "vault files older than what the brain store holds",
+    nextCommand: "o2b brain migrate-store",
+    autoRepairable: false,
+  },
+  {
+    // The run lists them, and imports those whose missing text has arrived.
+    code: "files-wait-for-store",
+    issueClass: "vault files waiting for a text of the brain store",
+    nextCommand: "o2b brain migrate-store",
+    autoRepairable: false,
+  },
+  {
     // No device of the migration cohort is pending any more (change
     // stale-device-retirement): the removal is the owner's command.
     code: "legacy-tree-can-leave",

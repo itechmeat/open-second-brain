@@ -62,6 +62,7 @@ import {
   returnedRetiredDeviceIds,
   sharedSettings,
   switchedDevices,
+  switchesAround,
   type PartitionCut,
 } from "../store/switch-facts.ts";
 
@@ -145,20 +146,46 @@ export function unseenSettingsShards(store: HeldStore): UnseenSettingsShards {
  * dual-written copy of a legacy item.
  */
 export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) => boolean {
-  const marks = new Map<string, StoreRecord[]>();
-  for (const record of sharedSettings(store)) {
-    if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
-    if (record.body["device"] !== record.device || !isHuman(record)) continue;
-    marks.set(record.device, [...(marks.get(record.device) ?? []), record]);
-  }
-  for (const list of marks.values()) list.sort(compareRecords);
-  return (record) => {
-    let last: StoreRecord | undefined;
-    for (const mark of marks.get(record.device) ?? []) {
-      if (compareRecords(mark, record) >= 0) break;
-      last = mark;
-    }
-    return last?.kind === DEVICE_SWITCHED_KIND;
+  const around = switchesAround(sharedSettings(store));
+  return (record) => around(record).last?.kind === DEVICE_SWITCHED_KIND;
+}
+
+/** Where the records of a store were written, as far as its switch records tell. */
+export interface WrittenWhere {
+  /**
+   * The store alone holds what the record says: it was not imported, its
+   * machine was switched when it wrote it, and no machine has rolled back
+   * since: a rollback writes the store into the files again, and from there
+   * on the files say what the pages hold.
+   */
+  readonly storeAlone: (record: StoreRecord) => boolean;
+  /**
+   * The machine of the record certainly kept its pages in files when it
+   * wrote it. A machine knows all of its own switch records; of another
+   * one the switch record may still be on its way, so only a switch that
+   * followed the record proves it.
+   */
+  readonly besideFiles: (record: StoreRecord) => boolean;
+}
+
+/** {@link WrittenWhere} for `store`, its switch records read once. */
+export function writtenWhere(store: HeldStore & { readonly device: string }): WrittenWhere {
+  const settings = sharedSettings(store);
+  const around = switchesAround(settings);
+  const back = settings
+    .filter((r) => r.kind === DEVICE_UNSWITCHED_KIND && isHuman(r))
+    .toSorted(compareRecords)
+    .at(-1);
+  return {
+    storeAlone: (record) =>
+      migratedMark(record) === null &&
+      around(record).last?.kind === DEVICE_SWITCHED_KIND &&
+      (back === undefined || compareRecords(record, back) > 0),
+    besideFiles: (record) => {
+      const { last, next } = around(record);
+      if (last?.kind === DEVICE_SWITCHED_KIND) return false;
+      return record.device === store.device || next?.kind === DEVICE_SWITCHED_KIND;
+    },
   };
 }
 
@@ -432,6 +459,11 @@ export interface CutWait {
    */
   readonly onlyLogged?: boolean;
   /**
+   * Set with `unfinished` when nothing names a migration of `firstMachines`:
+   * their log ends here in a cut line that may be the one that does.
+   */
+  readonly cutLine?: boolean;
+  /**
    * Set with `marker` when only the marks of imported records name the
    * vault, and no migration is on record.
    */
@@ -442,6 +474,12 @@ export interface CutWait {
   readonly noTree?: boolean;
   /** Set with `marker` when the marker left its vault with the legacy tree: sync does not bring it. */
   readonly markerLeft?: boolean;
+  /**
+   * The files of the vault that may be older than a text of the store that
+   * has not arrived here. What the migration could import before it met them
+   * is in the store.
+   */
+  readonly files?: ReadonlyArray<string>;
   /** Per device whose record's cut is not held in full, how many of its entries are missing. */
   readonly missingByDevice?: ReadonlyMap<string, number>;
 }
@@ -665,7 +703,7 @@ function fileStampOf(path: string): string | null {
 export const RUN_STAGE = Object.freeze({
   /** It may have imported: records of it are here, or the log says that its import began. */
   importing: 0,
-  /** Its release never wrote when an import began, so its mark leaves that open. */
+  /** Its release never wrote when an import began, or that line may be on its way: open. */
   unsaid: 1,
   /** It took its snapshot, and the log would say so if it had begun to import. */
   prepared: 2,
@@ -678,6 +716,11 @@ export interface LoggedRun {
   readonly device: string;
   /** Set for this device when it has no run on record: it was set up again, or its state is lost. */
   readonly noRunHere?: boolean;
+  /**
+   * Set when a line cut at the end of the log is all there is: it may be the
+   * one that says that the device took its snapshot, or any other.
+   */
+  readonly cutLine?: boolean;
   readonly lines: ReadonlyArray<{
     /** Epoch ms, or null when the line carries no readable time. */
     readonly at: number | null;
@@ -828,8 +871,18 @@ export function firstMachineWait(
 ): CutWait {
   const cut = cutWait(store, cache);
   if (cut.missing.length > 0) return cut;
-  const unfinished = unfinishedMigrations(store, runs);
-  if (unfinished.length === 0) return cut;
+  // What is known to have begun decides first. A cut line may be of no
+  // migration at all, so it puts this machine ahead of no other either.
+  const unfinished = unfinishedMigrations(
+    store,
+    runs.filter((run) => run.cutLine !== true),
+  );
+  if (unfinished.length === 0) {
+    if (!runs.some((run) => run.cutLine === true)) return cut;
+    const cutLogs = unfinishedMigrations(store, runs);
+    if (cutLogs.length === 0) return cut;
+    return { ...cut, firstMachines: cutLogs, unfinished: true, cutLine: true };
+  }
   const { newest, uncertain } = newestRecordOfEachDevice(store);
   const onlyLogged = !unfinished.some((device) => newest.has(device) || uncertain.has(device));
   return {
@@ -852,6 +905,19 @@ const markerCopyOf = (storeId: string): string =>
 /** What `wait` waits for, as one sentence. */
 export function describeWait(wait: CutWait): string {
   const from = wait.firstMachines.join(", ") || "another device";
+  if (wait.files !== undefined) {
+    // Without their names or number: this sentence is also read where a private one may not be.
+    return (
+      "files of the vault wait, because a record of the brain store has not arrived in full and " +
+      "may be a later one of them."
+    );
+  }
+  if (wait.cutLine === true) {
+    return (
+      `waiting for the rest of the log of ${from}: it ends here in a line that is not whole, ` +
+      "which may be the one that says that a migration of the vault into a brain store began there."
+    );
+  }
   if (wait.onlyLogged === true) {
     return (
       `waiting for the records of ${from}: the log of this vault says that it began to migrate ` +
@@ -881,6 +947,25 @@ export function describeWait(wait: CutWait): string {
  */
 export function waitAdvice(wait: CutWait, storeId: string): string {
   const from = wait.firstMachines.join(", ") || "the other device";
+  if (wait.files !== undefined) {
+    return (
+      "Let sync finish, then run the migration again. A last line that stays cut off holds " +
+      "nothing up any more one hour after its file last changed on this machine; a record whose " +
+      "text is missing holds the files up until the text is here."
+    );
+  }
+  if (wait.cutLine === true) {
+    return (
+      "If sync is still bringing the log, run the migration again once it is here. If the line " +
+      `stays as it is, ${from} was stopped while it wrote it: run \`o2b brain migrate-store\` ` +
+      "there if it began to migrate, and `o2b brain note` with any text if it did not. After " +
+      "either its log no longer ends there. Let sync bring the log, then run the migration " +
+      "again. If that device will never sync again, run " +
+      "`o2b store device retire <device-id> --force` here, then run the migration again. Retire " +
+      "no other: what it imported and has not arrived is imported again here, and is in the " +
+      "store twice if it arrives after all."
+    );
+  }
   if (wait.onlyLogged === true) {
     return (
       "If sync is still bringing the store's files, run the migration again once they are here. " +
@@ -935,7 +1020,7 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
   );
 }
 
-/** A machine that may not import yet; nothing was imported. */
+/** A machine that may not import yet; nothing was imported, unless its wait names `files`. */
 export class MigrationWaitingError extends Error {
   override readonly name = "MigrationWaitingError";
   constructor(

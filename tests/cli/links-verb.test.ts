@@ -3,13 +3,15 @@
  * CLI surface over the wikilink format kernel.
  */
 
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { cmdBrainLinks } from "../../src/cli/brain/verbs/links.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { holdNote, withStepBeforeLock } from "../helpers/held-note.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -64,6 +66,92 @@ test("--write applies the full-path rewrite", async () => {
   const after = readFileSync(join(vault, "Brain", "notes", "index.md"), "utf8");
   expect(after).toContain("[[Brain/notes/alpha]]");
   expect(after).toContain("[[beta]]"); // ambiguous, untouched
+});
+
+test("--write names a note another writer holds, leaves it and exits 1", async () => {
+  const index = join(vault, "Brain", "notes", "index.md");
+  const before = readFileSync(index, "utf8");
+  const release = holdNote(index);
+  try {
+    const args = ["brain", "links", "normalize", "--mode", "full", "--write"];
+    const waits = { ...env(), OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "40" };
+    const r = await runCli([...args, "--json"], { env: waits });
+    expect(r.returncode).toBe(1);
+    const parsed = JSON.parse(r.stdout) as {
+      ok: boolean;
+      total_changed: number;
+      left_as_is: Array<{ path: string; reason: string }>;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.total_changed).toBe(0);
+    expect(parsed.left_as_is.map((note) => note.path)).toEqual(["Brain/notes/index.md"]);
+    expect(parsed.left_as_is[0]!.reason).toContain("another writer");
+    const text = await runCli(args, { env: waits });
+    expect(text.returncode).toBe(1);
+    expect(text.stdout).toContain("Brain/notes/index.md: left as it is");
+    expect(readFileSync(index, "utf8")).toBe(before);
+  } finally {
+    release();
+  }
+});
+
+describe("--write on a note that changed after it was read", () => {
+  const index = (): string => join(vault, "Brain", "notes", "index.md");
+
+  /** The answer of the command, with `step` run right before it takes the lock of the note. */
+  async function normalizedAfter(step: () => void): Promise<{
+    ok: boolean;
+    total_changed: number;
+    files: Array<{ path: string; changed: number; ambiguous: string[] }>;
+  }> {
+    let out = "";
+    const before = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
+    const spy = spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out += String(chunk);
+      return true;
+    });
+    try {
+      await withStepBeforeLock(index(), step, () =>
+        cmdBrainLinks(["normalize", "--mode", "full", "--write", "--json"]),
+      );
+    } finally {
+      spy.mockRestore();
+      if (before === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+      else process.env["OPEN_SECOND_BRAIN_CONFIG"] = before;
+    }
+    return JSON.parse(out);
+  }
+
+  test("reports the links of the text it wrote", async () => {
+    const answer = await normalizedAfter(() => writeFileSync(index(), "Only [[beta]] now.\n"));
+    expect(answer).toMatchObject({ ok: true, total_changed: 0 });
+    expect(answer.files).toEqual([
+      { path: "Brain/notes/index.md", changed: 0, ambiguous: ["beta"] },
+    ]);
+    expect(readFileSync(index(), "utf8")).toBe("Only [[beta]] now.\n");
+  });
+
+  test("goes on when the note is gone", async () => {
+    const answer = await normalizedAfter(() => rmSync(index()));
+    expect(answer).toMatchObject({ ok: true, total_changed: 0, files: [] });
+  });
+
+  test("goes on when a later note is gone before its turn", async () => {
+    const later = join(vault, "Brain", "notes", "zeta.md");
+    writeFileSync(later, "See [[alpha]].\n");
+    const answer = await normalizedAfter(() => rmSync(later));
+    expect(answer).toMatchObject({ ok: true, total_changed: 1 });
+  });
+
+  test("keeps the folder of a private note off a page that was opened meanwhile", async () => {
+    const mark = "---\nvisibility: private\n---\n";
+    writeFileSync(join(vault, "Brain", "notes", "alpha.md"), `${mark}# Alpha\n`);
+    writeFileSync(index(), `${mark}See [[alpha]].\n`);
+    const answer = await normalizedAfter(() => writeFileSync(index(), "See [[alpha]] now.\n"));
+    expect(answer.total_changed).toBe(0);
+    expect(readFileSync(index(), "utf8")).toBe("See [[alpha]] now.\n");
+  });
 });
 
 test("config key supplies the default mode; unknown --mode fails", async () => {

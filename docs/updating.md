@@ -1157,10 +1157,12 @@ embedding_price_usd_per_mtok: 0
 lane, and recall feedback on such a search no longer moves the learned
 weights.
 
-**Declare the input window of an uncurated model.** A query longer than
-the model's input window is now cut to it before the embed and the trail
-records `semantic-query-truncated`. For a model the curated table does
-not list the window is unknown and nothing is cut; set
+**Declare the input window of an uncurated model.** Of a query longer
+than the model's input window, and of any query of 500 characters or more,
+the last question is embedded, else the last sentence, else the end
+(`semantic-query-shortened`). A part that is still longer than the window is
+cut to it (`semantic-query-truncated`). For a model the curated table does
+not list the window is unknown and nothing is cut to it; set
 `embedding_input_window_tokens` to the model's window (in its own
 tokens) so long queries are cut and disclosed instead of truncated or
 refused silently by the server. The key is refused for the `local`
@@ -2227,9 +2229,9 @@ The repairs of the releases since 2.6.3:
 - `rule-subjects-follow-rules` (since 2.6.4): a subject that sits in
   `private` for a rule the shared partition holds is copied to `shared`,
   where the pages read it; see "Upgrading to 2.6.4".
-- `rule-states-follow-rules`: the state of a rule the shared partition
-  holds (retired, confirmed, and when) that sits in `private` is copied to
-  `shared`, where the pages read it; see "Upgrading from 2.6.4".
+- `rule-states-follow-rules` (since 2.7.0): the state of a rule the shared
+  partition holds (retired, confirmed, and when) that sits in `private` is
+  copied to `shared`, where the pages read it; see "Upgrading from 2.6.4".
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
 - `topics-by-project`: topics an earlier release made, and every topic

@@ -95,6 +95,12 @@ export const STORE_MIGRATION_FAILED_CODE = "store-migration-failed";
 /** The migration kept sync conflict copies in its backup, not imported (advice). */
 export const SYNC_COPIES_KEPT_CODE = "sync-conflict-copies-kept";
 
+/** Files of the vault that an import found older than what the store holds (advice). */
+export const FILES_OLDER_THAN_STORE_CODE = "files-older-than-store";
+
+/** Files of the vault that wait for a text of the store that has not arrived (advice). */
+export const FILES_WAIT_FOR_STORE_CODE = "files-wait-for-store";
+
 /** Two devices each ran the first migration of this vault (D11: one first machine). */
 export const MIGRATION_DONE_TWICE_CODE = "migration-done-twice";
 
@@ -222,6 +228,41 @@ function keptCopiesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
       "them and copy what you want into the brain. Nothing is waiting on them; remove " +
       `${ctx.policy.syncCopiesListPath(dir)} once you have looked, and this advice goes away.`,
   });
+}
+
+/** How many of the files left in the vault one finding names. */
+const LEFT_FILES_NAMED = 5;
+
+/** The advice on the files the imports of this machine left beside what the store holds. */
+function leftFilesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
+  const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
+  if (store === null || !deviceSwitchedHere(store, store.device)) return;
+  const left = ctx.policy.readLeftFiles(ctx.policy.migrationDir(store), ctx.vault);
+  // Below local reach a path can name a private page, and the count says
+  // what the caller cannot read.
+  const which = (files: ReadonlyArray<string>): string => {
+    if (withholdsPrivate(ctx)) return "";
+    const more = files.length > LEFT_FILES_NAMED ? ", ..." : "";
+    return ` (${files.length}: ${files.slice(0, LEFT_FILES_NAMED).join(", ")}${more})`;
+  };
+  if (left.older.length > 0) {
+    out.uncertain.push({
+      code: FILES_OLDER_THAN_STORE_CODE,
+      message:
+        "files of the vault are older than what the brain store holds, so the text of the store " +
+        `stands and theirs is kept there as an earlier version${which(left.older)}. Run ` +
+        `\`${MIGRATE_STORE_COMMAND}\` on this machine to list them all; the advice goes away with it.`,
+    });
+  }
+  if (left.waiting.length > 0) {
+    out.uncertain.push({
+      code: FILES_WAIT_FOR_STORE_CODE,
+      message:
+        "files of the vault wait outside the brain store, because a text the store names has not " +
+        `arrived on this machine${which(left.waiting)}. Run \`${MIGRATE_STORE_COMMAND}\` on this ` +
+        "machine to list them all and to try again.",
+    });
+  }
 }
 
 /** The two transition findings: devices still on the legacy layout, and a tree that came back. */
@@ -526,6 +567,7 @@ export const migrationCheck: DoctorCheck = {
       doubleFirstFinding(ctx, out);
       transitionFindings(ctx, out);
       keptCopiesFinding(ctx, out);
+      leftFilesFinding(ctx, out);
     });
     relocationFinding(ctx, out);
     const m = migrationAvailability({ vault: ctx.vault, configPath: ctx.configPath });

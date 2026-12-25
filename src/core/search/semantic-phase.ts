@@ -16,9 +16,10 @@ import { classifyEmbeddingError } from "./embeddings/openai-compat.ts";
 import { makeProvider } from "./embeddings/provider.ts";
 import {
   prepareQueryEmbed,
-  queryEmbedCutMessage,
   queryEmbedEmptyFitMessage,
   queryEmbedRefusalMessage,
+  queryEmbedShortenedMessage,
+  type LaneText,
 } from "./embeddings/query-embed.ts";
 import {
   embeddingTextLeavesMachine,
@@ -129,6 +130,12 @@ export async function runSemanticPhase(
   opts: {
     limit: number;
     pathPrefix: string | undefined;
+    /**
+     * The text the search prepared for this lane, when it is not the query:
+     * its expansion, or the lanes the caller declared. The query-embed
+     * gateway decides which of the two is sent.
+     */
+    readonly laneText?: LaneText;
     /** Chunk-kind pushdown (recall-quality, C4); absent leaves it unfiltered. */
     readonly kind?: "page" | "section";
     /** Promoted property pushdown (recall-quality, C4); absent leaves it unfiltered. */
@@ -245,7 +252,7 @@ export async function runSemanticPhase(
   // nothing. The explicit arm throws, like every other condition above
   // that stops a lane the caller asked for by name; the implicit arm
   // degrades by code and the lane is not attempted.
-  const prepared = prepareQueryEmbed(config, query, opts.transportReach);
+  const prepared = prepareQueryEmbed(config, query, opts.transportReach, opts.laneText ?? null);
   if (prepared.kind === "refused") {
     const message = queryEmbedRefusalMessage(prepared);
     if (opts.explicit) throw new SearchError(prepared.code, message);
@@ -253,21 +260,33 @@ export async function runSemanticPhase(
     noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticCostUnpriced);
     return { attempted: false, hits: [], warnings, degraded };
   }
+  if (prepared.emptyFit) {
+    // The instruction prefix alone fills the window: there is no query
+    // left to embed, and embedding the prefix would search for nothing.
+    const message = queryEmbedEmptyFitMessage(prepared);
+    if (opts.explicit) throw new SearchError("INVALID_INPUT", message);
+    warnings.push(message);
+    noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticQueryEmptyFit, {
+      windowTokens: prepared.windowTokens,
+    });
+    return { attempted: false, hits: [], warnings, degraded };
+  }
+  // One sentence says what was embedded; the trail names each fact by its
+  // own code: the query was shortened, and the window cut what was left.
+  // The lane runs on the shortened text.
+  const shortenedMessage = queryEmbedShortenedMessage(prepared);
+  if (shortenedMessage !== null) warnings.push(shortenedMessage);
+  if (prepared.shortened !== null) {
+    const { queryChars, embeddedChars } = prepared.shortened;
+    noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticQueryShortened, {
+      queryChars,
+      embeddedChars,
+    });
+  }
   if (prepared.truncated) {
-    const detail = { windowTokens: prepared.windowTokens };
-    if (prepared.emptyFit) {
-      // The instruction prefix alone fills the window: there is no query
-      // left to embed, and embedding the prefix would search for nothing.
-      const message = queryEmbedEmptyFitMessage(prepared);
-      if (opts.explicit) throw new SearchError("INVALID_INPUT", message);
-      warnings.push(message);
-      noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticQueryEmptyFit, detail);
-      return { attempted: false, hits: [], warnings, degraded };
-    }
-    // A cut the server would otherwise make silently (or refuse), made
-    // here and disclosed. The lane still runs on the cut query.
-    warnings.push(queryEmbedCutMessage(prepared, query));
-    noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticQueryTruncated, detail);
+    noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticQueryTruncated, {
+      windowTokens: prepared.windowTokens,
+    });
   }
 
   let queryVec: number[];

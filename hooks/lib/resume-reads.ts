@@ -408,8 +408,21 @@ function foldHandoffs(
       const removed = before === undefined ? null : handoffIn(before, parse);
       return removed === null ? [] : [markOf(removed)];
     }
-    return timeOf(page.hlc) < since ? [] : (handoffIn(page, parse) ?? []);
+    if (timeOf(page.hlc) < since) return [];
+    const handoff = handoffIn(page, parse);
+    if (handoff === null) return [];
+    return [isEarlierVersion(page) ? markOf(handoff) : handoff];
   });
+}
+
+/**
+ * Whether a record is a text an import kept as an earlier version of its page
+ * (`keptAsEarlier` in `import-batch.ts`): newer by its clock than the present version
+ * or the removal, and weaker. Where it is the best that was read, the page as
+ * it stands lies in what was not.
+ */
+function isEarlierVersion(record: StoreRecord): boolean {
+  return recordAuthority(record) === "model" && "acted_by" in record.body;
 }
 
 /** The handoff a page of the store holds. */
@@ -493,8 +506,9 @@ const NO_LANES: ReadonlySet<string> = new Set([
   "state",
 ]);
 
-function isOpenPage({ hlc, body: { fields } }: StoreRecord, since: string | null): boolean {
-  if (since === null || timeOf(hlc) < since) return false;
+function isOpenPage(page: StoreRecord, since: string | null): boolean {
+  if (since === null || timeOf(page.hlc) < since || isEarlierVersion(page)) return false;
+  const { fields } = page.body;
   return (
     typeof fields === "object" && fields !== null && !isMarkedPrivate(fields as FrontmatterMap)
   );
