@@ -46,14 +46,15 @@ class SettingsUnreadableError extends Error {
 const lacksTree = (mode: StoreOnlyMode): boolean => mode.reason === "no-legacy-tree";
 
 /**
- * The boundary takes a config or a vault that is not there for one without
- * exclusions. Of a session looked at days later that says nothing: they were
- * there when it was captured, and what they excluded is not known any more.
+ * The boundary takes a config, a vault or a settings file that is not there
+ * for one without exclusions. Of a session looked at days later that says
+ * nothing, unless it was captured without them: they were there then, and what
+ * they excluded is not known any more.
  */
 function requireReadable(
   settings: ObservedSettings,
   modeOf: (settings: ObservedSettings) => StoreOnlyMode,
-  readSettings: () => unknown,
+  readSettings: () => void,
 ): void {
   try {
     const hasConfig = discoverConfig(settings.config).exists || settings.noConfig === true;
@@ -114,7 +115,12 @@ async function observe(
     const policy = openPolicy({ vault, configPath: config });
     try {
       const rulePolicy = await policy.rulePolicy();
-      requireReadable(settings, modeOf, () => rulePolicy.loadBrainConfigDetailedAt(vault, config));
+      const { brainConfigExists } = await policy.upkeepSettings();
+      requireReadable(settings, modeOf, () => {
+        // One that came since the capture is read, as any other.
+        if (settings.noSettings === true && !brainConfigExists(vault, config)) return;
+        rulePolicy.loadBrainConfigDetailedAt(vault, config);
+      });
       const boundary = buildCaptureBoundary(
         vault,
         { platformDirsEnv: processDirsEnv(), policy: rulePolicy, localConfigPath: config },
@@ -126,12 +132,21 @@ async function observe(
       policy.close();
     }
   };
+  const hasSettings = async ({ vault, config }: ObservedSettings): Promise<boolean> => {
+    const policy = openPolicy({ vault, configPath: config });
+    try {
+      return (await policy.upkeepSettings()).brainConfigExists(vault, config);
+    } finally {
+      policy.close();
+    }
+  };
   const own: ObservedSettings = { vault: target.vault, config: configPath };
   const settings: ObservedSettings = {
     ...own,
     ...(target.hasVault ? {} : { standIn: true }),
     ...(target.config?.exists === false ? { noConfig: true } : {}),
     ...(lacksTree(modeOf(own)) ? { noTree: true } : {}),
+    ...((await hasSettings(own)) ? {} : { noSettings: true }),
   };
   const context: ObservedContext = {
     ...limits,

@@ -9,7 +9,11 @@ import { dirname, join } from "node:path";
 
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
-import { openBoard, type ObservedGit } from "../../../src/core/board/index.ts";
+import {
+  openBoard,
+  type ObservedContext,
+  type ObservedGit,
+} from "../../../src/core/board/index.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { linkProject } from "../../helpers/link-project.ts";
@@ -517,6 +521,23 @@ describe("a card another hand moved is left alone", () => {
     expect([answer.failed, answer.moved, only().column]).toEqual([[], [], "doing"]);
   });
 
+  test.each(["move", "claim"] as const)(
+    "taken back to Doing by another hand after the end (%s): the looks that cannot move it do not keep its record",
+    async (action) => {
+      const at = setup();
+      await worked(at);
+      await at.session.event("end");
+      const id = only().identity;
+      ok(at.e.vault, action === "move" ? { action, id, column: "doing" } : { action, id });
+      for (let day = 0; day < 8; day += 1) {
+        at.clock.tick(DAY);
+        // oxlint-disable-next-line no-await-in-loop -- one run after the other
+        expect((await otherEvent(at.e, at.clock)).failed).toEqual([]);
+      }
+      expect([only().column, deviceRecords(at.e)]).toEqual(["doing", []]);
+    },
+  );
+
   test("a card the person set to Waiting is still open: later work joins it, and it stays there", async () => {
     const at = setup();
     await worked(at);
@@ -603,6 +624,50 @@ describe("work in more than one checkout", () => {
       [["fix the port in the client", "todo"]],
       "the session ended and work in another repository was not checked",
     ]);
+  });
+
+  test("one call that commits in two repositories the session works in: never Done", async () => {
+    const at = setup();
+    const server = new Repository(at.e, at.clock, "server");
+    await worked(at, "fix the port in the client and the server");
+    at.session.cwd = server.top;
+    await at.session.event("prompt");
+    server.write("a.ts", "the port");
+    const command = "git -C ../project commit -am 'the client' && git commit -am 'the server'";
+    at.session.call("Bash", { command }, "ok", () => {
+      at.repository.commit("the client", ["a.ts"]);
+      server.commit("the server", ["a.ts"]);
+    });
+    await at.session.event("end");
+    expect([only().column, said()]).toEqual([
+      "todo",
+      "the session ended and work in another repository was not checked",
+    ]);
+  });
+
+  test("a commit in the one repository of the session is asked for without another look for its top", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    at.session.cwd = dirname(at.repository.path("lib/a.ts"));
+    mkdirSync(at.session.cwd);
+    at.session.commit(at.repository, "fix: the port");
+    const asked: string[] = [];
+    const { host } = observedContext(at.clock);
+    const git: ObservedGit = {
+      ...REAL_GIT,
+      readWorkCheckout: (dir, limit) => {
+        asked.push("checkout");
+        return REAL_GIT.readWorkCheckout(dir, limit);
+      },
+      commitsSince: (dir, since, limit) => {
+        asked.push("commits");
+        return REAL_GIT.commitsSince(dir, since, limit);
+      },
+    };
+    await at.session.event("turn-over", { host: { ...host, git } });
+    // One look for the work, one for the column.
+    expect([only().column, asked]).toEqual(["done", ["commits", "commits"]]);
   });
 
   test.each([
@@ -993,6 +1058,45 @@ test.each([
     const other = new Session(at.e, at.clock, "s-2", at.repository.top);
     await other.event("prompt", under(looking));
     expect<unknown>(board()).toEqual(shownBoard);
+  },
+);
+
+test.each(["noConfig", "noTree", "noSettings"] as const)(
+  "an event whose settings are gone (%s) does not make earlier words readable; a session without them from its start is read",
+  async (mark) => {
+    const at = setup();
+    const { host } = observedContext(at.clock);
+    // The settings leave every message out, and without them nothing is.
+    const judging = {
+      ...host,
+      shownLines: async (settings: ObservedContext["settings"]) =>
+        settings[mark] === true ? host.shownLines(settings) : () => [],
+    };
+    const place = { vault: "own", config: "own" };
+    const there = { host: judging, settings: place };
+    const gone = { host: judging, settings: { ...place, [mark]: true as const } };
+    // The second event comes within the minute: the request is read at the third one.
+    await at.session.event("prompt", there);
+    at.session.ask("fix the port in the settings");
+    await at.session.event("prompt", there);
+    at.session.edit(at.repository);
+    await at.session.event("turn-over", gone);
+    await at.session.event("end", gone);
+    expect(board()).toEqual([]);
+    const other = new Session(at.e, at.clock, "s-2", at.repository.top);
+    other.ask("rename the field in the client");
+    await other.event("prompt", gone);
+    other.edit(at.repository, "b.ts");
+    await other.event("turn-over", gone);
+    expect(board()).toEqual([["rename the field in the client", "doing"]]);
+    // Settings that are there are followed: they came after the session.
+    other.commit(at.repository, "rename the field", ["b.ts"]);
+    await other.event("turn-over", there);
+    other.ask("and a second thing to do");
+    other.edit(at.repository, "b.ts");
+    await other.event("turn-over", there);
+    await other.event("end", gone);
+    expect(board()).toEqual([["rename the field in the client", "done"]]);
   },
 );
 

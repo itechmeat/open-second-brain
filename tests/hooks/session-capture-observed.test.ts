@@ -233,6 +233,26 @@ describe("no card", () => {
     }
   });
 
+  /** A vault with settings of its own beside the store of the machine, and a config that names it. */
+  function ownPlace(on: Setup): { vault: string; config: string; settings: string } {
+    const vault = join(on.at.parent, "own");
+    const config = join(on.at.parent, "own.yaml");
+    mkdirSync(vault);
+    const other = makeCaptureMachine("vault");
+    cpSync(join(other.vault, "Brain"), join(vault, "Brain"), { recursive: true });
+    other.cleanup();
+    writeFileSync(config, `vault: ${vault}\n`);
+    return { vault, config, settings: join(vault, "Brain", "_brain.yaml") };
+  }
+
+  /** What a worker does after an event of `session` captured under `config`. */
+  function looks(on: Setup, session: Session, config: string): Promise<void> {
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
+    const { id, transcript, cwd } = session;
+    const event = { session: id, transcript, cwd, at: on.clock.tick() };
+    return observeAfter({ ...event, turnOver: false, sessionEnded: false }, resolveHookTarget()!);
+  }
+
   /** What became of the settings of a session before a worker looked at it. */
   const GONE: ReadonlyArray<readonly [string, (own: { vault: string; config: string }) => string]> =
     [
@@ -244,23 +264,9 @@ describe("no card", () => {
   test.each(GONE)("a session whose settings cannot be read any more: %s", async (_name, of) => {
     for (const damaged of [false, true]) {
       const on = setup();
-      const own = { vault: join(on.at.parent, "own"), config: join(on.at.parent, "own.yaml") };
-      mkdirSync(own.vault);
-      const other = makeCaptureMachine("vault");
-      cpSync(join(other.vault, "Brain"), join(own.vault, "Brain"), { recursive: true });
-      other.cleanup();
-      writeFileSync(own.config, `vault: ${own.vault}\n`);
-      const looks = (session: Session, config: string): Promise<void> => {
-        process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
-        const { id, transcript, cwd } = session;
-        const event = { session: id, transcript, cwd, at: on.clock.tick() };
-        return observeAfter(
-          { ...event, turnOver: false, sessionEnded: false },
-          resolveHookTarget()!,
-        );
-      };
+      const own = ownPlace(on);
       // oxlint-disable-next-line no-await-in-loop -- one machine after the other
-      await looks(on.session, own.config);
+      await looks(on, on.session, own.config);
       on.session.ask(REQUEST);
       on.session.edit(on.repository);
       const path = of(own);
@@ -271,16 +277,53 @@ describe("no card", () => {
       const second = new Session(on.at, on.clock, "s-2", on.repository.top);
       lookedLongAgo(on.at);
       // oxlint-disable-next-line no-await-in-loop -- as above
-      await looks(second, on.at.configPath);
+      await looks(on, second, on.at.configPath);
       expect([damaged, board()]).toEqual([damaged, []]);
       // They are back: the session waited for them.
       rmSync(path, { recursive: true, force: true });
       renameSync(`${path}.away`, path);
       lookedLongAgo(on.at);
       // oxlint-disable-next-line no-await-in-loop -- as above
-      await looks(second, on.at.configPath);
+      await looks(on, second, on.at.configPath);
       expect([damaged, board()]).toEqual([damaged, [[REQUEST, "doing"]]]);
     }
+  });
+
+  test("settings that go while the session runs: its next event does not make earlier words readable", async () => {
+    const on = setup();
+    const own = ownPlace(on);
+    writeFileSync(
+      own.settings,
+      `${readFileSync(own.settings, "utf8")}\nsessions:\n  ignore_message_patterns: ["the port"]\n`,
+    );
+    await looks(on, on.session, own.config);
+    on.session.ask(REQUEST);
+    await looks(on, on.session, own.config);
+    on.session.edit(on.repository);
+    rmSync(own.settings);
+    lookedLongAgo(on.at);
+    await looks(on, on.session, own.config);
+    expect([board(), deviceRecords(on.at).length]).toEqual([[], 1]);
+  });
+
+  test("a vault that never had a settings file is one without exclusions; one whose file is damaged or came later is not", async () => {
+    const on = setup();
+    const own = ownPlace(on);
+    rmSync(own.settings);
+    await looks(on, on.session, own.config);
+    on.session.ask(REQUEST);
+    on.session.edit(on.repository);
+    // A file nobody can read stands there now: what it leaves out is not known.
+    mkdirSync(own.settings);
+    lookedLongAgo(on.at);
+    const second = new Session(on.at, on.clock, "s-2", on.repository.top);
+    await looks(on, second, on.at.configPath);
+    expect(board()).toEqual([]);
+    rmSync(own.settings, { recursive: true });
+    lookedLongAgo(on.at);
+    await looks(on, second, on.at.configPath);
+    expect(board()).toEqual([[REQUEST, "doing"]]);
+    expect(auditLines(join(on.at.parent, "state")).join("\n")).toContain("SettingsUnreadableError");
   });
 
   test("a machine that never had a config file is one without exclusions", async () => {

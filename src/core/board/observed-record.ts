@@ -72,6 +72,8 @@ export interface ObservedSettings {
   readonly noConfig?: true;
   /** There was no brain folder in `vault`: the settings came from the store. */
   readonly noTree?: true;
+  /** There was a brain folder in `vault` without a settings file: the defaults held. */
+  readonly noSettings?: true;
 }
 
 export interface WorkRecord {

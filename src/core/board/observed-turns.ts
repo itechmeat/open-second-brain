@@ -35,14 +35,20 @@ const EDIT_TOOLS: Readonly<Record<string, string>> = Object.freeze({
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
 /** One word of a command; a quoted part of it can hold spaces. */
 const SHELL_WORD = String.raw`(?:"[^"]*"|'[^']*'|[^\s;&|"'])+`;
-/** `git`, also by its path; bare, or in a pair of quotes. */
-const GIT_PROGRAM = String.raw`(?:(?:[^\s;&|("']*[\\/])?git(?:\.exe)?|"(?:[^"]*[\\/])?git(?:\.exe)?"|'(?:[^']*[\\/])?git(?:\.exe)?')`;
+/** The program `name`, also by its path; bare, or in a pair of quotes. */
+const programOf = (name: string): string =>
+  String.raw`(?:(?:[^\s;&|("']*[\\/])?${name}(?:\.exe)?|"(?:[^"]*[\\/])?${name}(?:\.exe)?"|'(?:[^']*[\\/])?${name}(?:\.exe)?')`;
 /** An option, with or without a value of its own. */
 const GIT_OPTION = String.raw`\s+-${SHELL_WORD}(?:\s+(?!-|commit(?:\s|$))${SHELL_WORD})?`;
 /** The most options read before `commit`: a search that begins at every `git` stays short. */
 const GIT_OPTIONS_MAX = 32;
+const COMMAND_START = String.raw`(?:^|[\s;&|(])`;
+const GIT_COMMIT = String.raw`${programOf("git")}(?:${GIT_OPTION}){0,${GIT_OPTIONS_MAX}}\s+commit`;
+/** A shell and its options up to the quote that opens the command it is given. */
+const SHELL_OPTIONS_MAX = 8;
+const SHELL_CALL = String.raw`${programOf("(?:(?:ba|da|z|k)?sh|pwsh|powershell)")}(?:\s+-${SHELL_WORD}(?:\s+(?!-)${SHELL_WORD})?){0,${SHELL_OPTIONS_MAX}}\s+-(?:[a-z]*c|Command)\s+["']`;
 const GIT_COMMIT_RE = new RegExp(
-  String.raw`(?:^|[\s;&|(])${GIT_PROGRAM}(?:${GIT_OPTION}){0,${GIT_OPTIONS_MAX}}\s+commit(?=$|[\s;&|)])`,
+  String.raw`${COMMAND_START}(?:${GIT_COMMIT}(?=$|[\s;&|)])|${SHELL_CALL}${GIT_COMMIT}(?=$|[\s;&|)"']))`,
 );
 /** The board tool under any prefix a host gives the tools of a server. */
 const BOARD_TOOL_RE = /(?:^|__)brain_board$/;

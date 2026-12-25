@@ -413,11 +413,14 @@ interface RanCommits {
   /** The checkout they are in: `own`, else the first folder that has some. */
   readonly at: ObservedCheckout | null;
   readonly paths: ReadonlyArray<string>;
-  /** A call without a commit there made one in another repository. */
+  /** A call made one in another repository. */
   readonly elsewhere: boolean;
 }
 
-/** The commits the calls of `work` made in `own` and in the repositories of `folders`. */
+/**
+ * The commits the calls of `work` made in `own` and in the repositories of
+ * `folders`. One call can commit in several, so each repository is asked once.
+ */
 async function commitsOf(
   git: BudgetedGit,
   work: TurnWork,
@@ -427,11 +430,12 @@ async function commitsOf(
   let at: ObservedCheckout | null = null;
   let paths: ReadonlyArray<string> = [];
   let elsewhere = false;
-  let calls = work.commits;
+  if (work.commits.length === 0) return { at, paths, elsewhere };
   const asked = new Set<string>();
   for (const folder of own === null ? folders : [own, ...folders]) {
-    if (calls.length === 0) break;
-    // oxlint-disable-next-line no-await-in-loop -- a folder is asked only for the calls left over
+    // In the working tree of the work git has nothing to add.
+    if (typeof folder === "string" && treeTopOf(realPathOf(folder)) === own?.topLevel) continue;
+    // oxlint-disable-next-line no-await-in-loop -- one repository after the other, from one budget
     const checkout = typeof folder === "string" ? await git.checkoutOf(folder) : folder;
     if (checkout === null || !existsSync(commitsFolder(checkout))) continue;
     const repository = realPathOf(checkout.commonDir);
@@ -439,9 +443,8 @@ async function commitsOf(
     asked.add(repository);
     // oxlint-disable-next-line no-await-in-loop -- as above
     const commits = await git.commitsSince(commitsFolder(checkout), second(work.at));
-    const ran = (commits ?? []).filter((commit) => within(calls, commit));
+    const ran = (commits ?? []).filter((commit) => within(work.commits, commit));
     if (ran.length === 0) continue;
-    calls = calls.filter((call) => !ran.some((commit) => within([call], commit)));
     if (at === null && (own === null || checkout === own)) {
       at = checkout;
       paths = ran.flatMap((commit) => commit.paths);
@@ -854,7 +857,8 @@ async function settleLook(run: ObservedRun, look: TakenLook, isLast: boolean): P
   if (writes.length === 0) return done(null, null);
   // Where the work stood is kept before the card is parked, so a run stopped
   // between the two does not take the parked card back for work it had seen.
-  if (kept.parked !== undefined) keepPiece(storeId, record.session, piece.key, kept, at);
+  // Only a move that was written counts as a change of the record.
+  if (kept.parked !== undefined) keepPiece(storeId, record.session, piece.key, kept);
   const refused = write(run, writes);
   // Another hand moved the card meanwhile: the rule leaves it, which is no failure.
   if (refused !== null) return done(null, refused === REFUSAL_OTHER_HAND ? null : refused);
@@ -886,6 +890,17 @@ function isGone(record: WorkRecord, now: number): boolean {
   return isSettled(record) || (triedLast && age >= 2 * OBSERVED_KEEP_MS);
 }
 
+/** The marks of settings that were not there when an event was captured. */
+const ABSENT_SETTINGS = ["noConfig", "noTree", "noSettings"] as const;
+
+/**
+ * The settings a record holds after an event captured under `next`: these,
+ * unless some that `held` had are gone. What they left out of the words
+ * before would be readable then, so the session waits for them.
+ */
+const settingsAfter = (held: ObservedSettings, next: ObservedSettings): ObservedSettings =>
+  ABSENT_SETTINGS.some((mark) => next[mark] === true && held[mark] !== true) ? held : next;
+
 /** The record of the event's session with what the event says, new when the session has none. */
 function withEvent(
   held: WorkRecord | null,
@@ -902,7 +917,7 @@ function withEvent(
         );
   return {
     ...record,
-    settings,
+    settings: settingsAfter(record.settings, settings),
     cwd,
     left: cwd === record.cwd ? record.left : record.cwd,
     changed: Math.max(record.changed, event.at),

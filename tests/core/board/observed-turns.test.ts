@@ -97,6 +97,16 @@ describe("which calls are work", () => {
       ["& 'C:\\Program Files\\Git\\cmd\\git.exe' commit -m x", true],
       ['"git" commit -m x', true],
       ['grep "git commit -m" docs', false],
+      ['grep "git commit" docs', false],
+      ['grep -c "git commit" docs', false],
+      ['bash -c "git commit -m x"', true],
+      ["sh -c 'git commit --amend'", true],
+      ['bash -c "git commit"', true],
+      ['cd sub && /bin/bash -euo pipefail -lc "git -C lib commit -m x"', true],
+      ['& "C:\\Program Files\\Git\\bin\\bash.exe" -lc "git commit -m x"', true],
+      ["pwsh -NoProfile -Command 'git commit -m x'", true],
+      ['bash -c "git log --grep commit"', false],
+      ['bash -x "git commit"', false],
       ["/opt/mygit commit", false],
       ['git -c alias.x="log commit" status', false],
     ] as const) {
@@ -126,6 +136,9 @@ test("a command is searched for git commit in time that grows with its length", 
     `${"/".repeat(100_000)}log`,
     `"${"/ ".repeat(50_000)}log`,
     `${' "/'.repeat(50_000)}log`,
+    "bash -a ".repeat(20_000),
+    `bash ${"-a b ".repeat(20_000)}`,
+    `${'bash -c "'.repeat(20_000)}log`,
   ];
   for (const command of long) at.session.call("Bash", { command });
   const began = performance.now();
