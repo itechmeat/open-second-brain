@@ -305,6 +305,23 @@ describe("a note another process holds", () => {
     },
   );
 
+  test("a batch whose new note was made meanwhile says which operations to repeat", async () => {
+    const first = seed("First.md");
+    const second = join(vault, "Notes", "Second.md");
+    const operations = [
+      { op: "append_note", path: "Notes/First.md", content: "New." },
+      { op: "create_note", path: "Notes/Second.md", content: "Mine." },
+    ];
+    const refused = await withStepBeforeName(
+      first,
+      () => fs.writeFileSync(second, "Another writer's.\n"),
+      () => refusalOf(call("brain_write_batch", { operations })),
+    );
+    expect(refused.data).toMatchObject({ code: "exists", index: 1, operations_written: 1 });
+    expect(refused.message).toContain("repeat only those from index 1 on");
+    expect(fs.readFileSync(second, "utf8")).toBe("Another writer's.\n");
+  });
+
   test("a page edit refuses it as an edit that was not made", () => {
     const note = seed("Plan.md");
     heldElsewhere(note);

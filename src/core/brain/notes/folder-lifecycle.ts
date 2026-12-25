@@ -83,13 +83,11 @@
 import { pathIdentity, sameIdentity } from "../../fs/index.ts";
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   rmdirSync,
   statSync,
-  unlinkSync,
   type Dirent,
   type Stats,
 } from "node:fs";
@@ -122,7 +120,6 @@ import {
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { requireNextStep } from "../../answers/next-step.ts";
-import { withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
@@ -131,6 +128,7 @@ import {
   BASENAME_REWRITE,
   namesSameEntry,
   relocateFileBytes,
+  takeBackName,
   unreadAtReach,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
@@ -540,33 +538,6 @@ function withoutSuffix(relPath: string): string {
 function statOrNull(target: string): Stats | null {
   try {
     return statSync(target);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether dropping the name `made`, made from `source` by this call, loses
- * no text: it leads nowhere, is the same file, or holds the same bytes.
- */
-function holdsNothingOfItsOwn(made: string, source: string): boolean {
-  if (!existsSync(made) || namesSameEntry(made, source)) return true;
-  try {
-    return readFileSync(made).equals(readFileSync(source));
-  } catch {
-    return false;
-  }
-}
-
-/**
- * `lstatSync`, or `null` when the NAME is not there or cannot be read.
- * Unlike `statSync`/`existsSync` this judges the name itself, so a
- * symlink whose target is gone - a name this call created and then
- * reported as failed - still counts as present and can be dropped.
- */
-function lstatOrNull(target: string): Stats | null {
-  try {
-    return lstatSync(target);
   } catch {
     return null;
   }
@@ -1286,42 +1257,14 @@ export async function folderLifecycle(
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
         failedDestinations.push(move.toRel);
-        // A fault AFTER the destination name was created - a linked name
-        // (same inode) or a cross-device copy the fallback wrote - leaves
-        // bytes at `toRel` while the report is about to say this path
-        // "never moved". The source name still holds the original bytes
-        // whenever it exists, so the extra destination name is dropped
-        // before the failure is reported; if even that fails, the
-        // failure says so. The name is judged with LSTAT, not
-        // `existsSync`: a name that dangles - a link whose target the
-        // new depth cannot see - is still a name this call created, and
-        // following the link would see nothing and leave it standing.
-        // A source that no longer exists means the unlink SUCCEEDED and
-        // a later step threw - the file moved, and the destination name
-        // is the only copy, so it stays. And a destination this move
-        // never created is never this operation's to drop: the pre-flight
-        // cleared the name, so a file there is another writer's, whatever
-        // the move failed on (an occupied name, a source another writer
-        // holds, a state folder that takes no lock). Neither is one that
-        // was written since: the drop looks again under that note's lock.
-        if (!move.sameEntry && created && lstatOrNull(move.toAbs) !== null) {
-          if (existsSync(move.fromAbs)) {
-            try {
-              const dropped = withNoteLock(move.toAbs, () => {
-                if (!holdsNothingOfItsOwn(move.toAbs, move.fromAbs)) return false;
-                unlinkSync(move.toAbs);
-                return true;
-              });
-              if (!dropped) reason += `; ${move.toRel} was changed meanwhile, so it stays as well`;
-            } catch (cleanup) {
-              reason +=
-                `; the destination name ${move.toRel} was written before the fault and ` +
-                `could not be dropped either (${cleanup instanceof Error ? cleanup.message : String(cleanup)})`;
-            }
-          } else {
-            reason += `; the destination name ${move.toRel} holds the moved bytes`;
-          }
-        }
+        // A fault AFTER the destination name was created leaves bytes at
+        // `toRel` while the report is about to say this path "never moved",
+        // so the name is taken back, or the failure says why it stays. A
+        // destination this move never created is never this operation's to
+        // drop: the pre-flight cleared the name, so a file there is another
+        // writer's, whatever the move failed on (an occupied name, a source
+        // another writer holds, a state folder that takes no lock).
+        if (created) reason += takeBackName(move.fromAbs, move.toAbs, move.toRel);
         moveFailures.push({ path: move.fromRel, reason });
       }
     }

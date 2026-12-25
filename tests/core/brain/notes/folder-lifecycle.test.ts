@@ -1171,6 +1171,15 @@ describe("move-folder", () => {
     }
   });
 
+  test("one name reached by two paths is never dropped as the second name of a note", () => {
+    note("Projects/a.md", "alpha\n");
+    symlinkSync(join(vault, "Projects"), join(vault, "Alias"), "junction");
+    const [from, to] = [join(vault, "Projects/a.md"), join(vault, "Alias/a.md")];
+    relocateFileBytes(from, to, "Alias/a.md", true);
+    expect(readFileSync(from, "utf8")).toBe("alpha\n");
+    expect(readdirSync(join(vault, "Projects"))).toEqual(["a.md"]);
+  });
+
   test("a top-level folder moves under a sibling top-level directory", async () => {
     note("Old/a.md", "alpha\n");
     mkdirSync(join(vault, "Archive"), { recursive: true });

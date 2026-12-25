@@ -46,6 +46,16 @@ A write that reads a vault note outside `Brain/`, changes it and writes it back 
 - **WHEN** a folder move fails on a note before it made the new name, and another writer made a note of that name
 - **THEN** the note of the other writer stays, and the move names the note it left
 
+#### Scenario: A move that stopped halfway is repeated
+
+- **WHEN** a note stands under its old and its new name and the move is repeated
+- **THEN** the old name goes and no other file is left; when another process changed the note under the new name meanwhile, the move is refused with `destination_occupied` and both files stay
+
+#### Scenario: The old name of a moved note cannot be dropped
+
+- **WHEN** a move made the new name and the old one cannot be dropped
+- **THEN** the new name is taken back, or the error names it and says why it stays
+
 ### Requirement: A busy note is refused with nothing written
 
 A write whose note stays held by another writer SHALL end within the wait limit of the locks of the machine, and MUST NOT change the note. The note tools SHALL answer with the code `note_busy`, the path of the note and the number of operations that are written. The refusal MUST NOT name the process that holds the note.
@@ -62,7 +72,7 @@ A write whose note stays held by another writer SHALL end within the wait limit 
 
 #### Scenario: A batch stops after its first note
 
-- **WHEN** a note changes or turns busy after the batch wrote an earlier one
+- **WHEN** a note changes, turns busy or takes the name of a new one after the batch wrote an earlier operation
 - **THEN** the answer carries the index of the refused operation and says to repeat only the operations from it on
 
 #### Scenario: A move meets a held note

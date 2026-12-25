@@ -444,7 +444,7 @@ export function applyWriteBatch(
 
     // The commit of a lone operation makes the same check.
     if (planned.length > 1) for (const operation of planned) operation.check?.();
-    const results = planned.map((p) => p.commit());
+    const results = planned.map((operation, index) => committing(index, operation.commit));
     const result: WriteBatchResult = { applied: operations.length, results, done: true };
     if (idempotency !== undefined && requestId !== undefined) {
       // Record AFTER the commit so a sequential retry dedupes against a
@@ -1183,38 +1183,49 @@ function projectAppendNote(
 type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { readonly wrote: false };
 
 /**
- * What a refusal at operation `index` of a batch says about the `written`
- * ones before it. They stand and no receipt of the batch is kept, so the whole
- * batch sent again, under the same request id too, would write them twice.
+ * Run the commit of operation `index`. A failure says what stands: the
+ * operations before it are written and no receipt of the batch is kept, so
+ * the whole batch sent again, under the same request id too, would write
+ * them twice.
  */
-function writtenBefore(index: number, written: number): string {
-  return written === 0
-    ? ""
-    : `; the operations before it are written: repeat only those from index ${index} on`;
+function committing<T>(index: number, commit: () => T): T {
+  try {
+    return commit();
+  } catch (err) {
+    const written =
+      index === 0
+        ? ""
+        : `; the operations before it are written: repeat only those from index ${index} on`;
+    if (err instanceof WriteBatchError) {
+      const details = { ...err.details, operations_written: index };
+      throw new WriteBatchError(err.code, err.index, err.message + written, details);
+    }
+    // Any other error keeps its type: the surfaces map some of them by it.
+    if (err instanceof Error) err.message += written;
+    throw err;
+  }
 }
 
-/** The refusal of a rewrite whose note changed since it was read; `written` operations stand. */
-function noteChanged(relPath: string, index: number, written: number): WriteBatchError {
+/** The refusal of a rewrite whose note changed since it was read. */
+function noteChanged(relPath: string, index: number): WriteBatchError {
   const reason = "the note changed while this write was being prepared";
   return new WriteBatchError(
     "target_changed",
     index,
-    `operation ${index}: note ${relPath} was left as it is: ${reason}` +
-      writtenBefore(index, written),
-    { path: relPath, reason, operations_written: written },
+    `operation ${index}: note ${relPath} was left as it is: ${reason}`,
+    { path: relPath, reason, operations_written: 0 },
   );
 }
 
 /**
  * Run `step` on the note while its other writers on this device wait
  * (`withNoteLock`). A note that stays held is refused, and `step` never
- * ran; `written` operations before it stand. A batch holds one note at a
- * time, so two batches over the same notes never wait for each other.
+ * ran. A batch holds one note at a time, so two batches over the same notes
+ * never wait for each other.
  */
 function holdingNote<T>(
   target: { readonly relPath: string; readonly abs: string },
   index: number,
-  written: number,
   step: () => T,
 ): T {
   try {
@@ -1226,9 +1237,8 @@ function holdingNote<T>(
       "note_busy",
       index,
       `operation ${index}: note ${target.relPath} was left as it is: ${reason}; try again ` +
-        "shortly (one that was killed holds it for a minute)" +
-        writtenBefore(index, written),
-      { path: target.relPath, reason, operations_written: written },
+        "shortly (one that was killed holds it for a minute)",
+      { path: target.relPath, reason, operations_written: 0 },
     );
   }
 }
@@ -1246,9 +1256,9 @@ function unchangedSince(
 ): () => void {
   return () => {
     if (before === contents) return;
-    holdingNote(target, index, 0, () => {
+    holdingNote(target, index, () => {
       if (fileMatchesExpected(target.abs, before)) return;
-      if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index, 0);
+      if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index);
     });
   };
 }
@@ -1285,7 +1295,7 @@ function commitNoteRewrite(
   privacy: OperationPrivacy,
 ): CommittedNoteRewrite {
   if (before === contents) return { wrote: false };
-  const wrote = holdingNote(target, index, index, () => {
+  const wrote = holdingNote(target, index, () => {
     storeBeforeImage(vault, before);
     mkdirSync(dirname(target.abs), { recursive: true });
     try {
@@ -1294,7 +1304,7 @@ function commitNoteRewrite(
       if (!(err instanceof FileDriftError)) throw err;
       // Another writer brought the very same bytes: nothing is left to do.
       if (fileMatchesExpected(target.abs, contents)) return false;
-      throw noteChanged(target.relPath, index, index);
+      throw noteChanged(target.relPath, index);
     }
   });
   if (!wrote) return { wrote: false };

@@ -13,7 +13,8 @@
 - [x] 2.3 The annotation of markers, the rewrite of links, the move and the revert.
 - [x] 2.4 A test that finds every editor of a page that neither takes the lock nor edits pages below `Brain/` alone.
 
-- [x] 2.5 New notes of an import, a capture and a revert made exclusively, and a failed folder move that drops only a name it made.
+- [x] 2.5 New notes of an import, a capture and a revert made exclusively, and a failed move that drops only a name it made.
+- [x] 2.6 A repeated move that drops the old name of a note with two names, and nothing else.
 
 ## 3. Checks
 

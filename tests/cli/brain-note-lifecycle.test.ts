@@ -498,9 +498,11 @@ test("a folder move that leaves a held note behind names it and exits 1", async 
     expect(res.stderr).toBe("");
     expect(res.returncode).toBe(1);
     const body = JSON.parse(res.stdout) as {
+      ok: boolean;
       moved: unknown[];
       move_failures: Array<{ path: string }>;
     };
+    expect(body.ok).toBe(false);
     expect(body.moved).toHaveLength(1);
     expect(body.move_failures.map((failure) => failure.path)).toEqual(["Projects/Old/a.md"]);
   } finally {

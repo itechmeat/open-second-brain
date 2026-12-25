@@ -3640,7 +3640,8 @@ do not say which process holds the note. A state folder in which no lock can
 be made refuses the write by an error of its own.
 
 A batch looks at every note before its first write, and holds one note at a
-time. A note that changes or turns busy after that stops the batch there:
+time. A note that changes, turns busy or takes the name of a new one after
+that stops the batch there:
 `operations_written` says how many operations before it are written, and
 `index` which one was refused. Repeat only the operations from `index` on.
 The whole batch sent again, also with the same `request_id`, writes the
@@ -3648,7 +3649,10 @@ earlier ones a second time.
 
 A note made under a name that was free is never written over another one that
 took the name meanwhile: a graph import names it, a captured idea is added
-to it, and a revert reports the drift.
+to it, and a revert reports the drift. The one exception is a file system
+without hard links (some network, FAT and exFAT volumes): there the writer
+looks once more right before it puts the file in place, and a note made
+between that look and the write is replaced.
 
 What the lock does not cover:
 

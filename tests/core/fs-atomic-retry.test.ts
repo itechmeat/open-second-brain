@@ -4,11 +4,17 @@
  * sleep, clock) so the policy is pinned on any host, not only on Windows.
  */
 
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry, unlinkWithRetry } from "../../src/core/fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  FileDriftError,
+  renameWithRetry,
+  unlinkWithRetry,
+} from "../../src/core/fs-atomic.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -180,6 +186,41 @@ describe("unlinkWithRetry", () => {
 });
 
 describe("atomicWriteFileSync on win32: the check before the rename", () => {
+  test.each([
+    ["a new file where no hard link can be made", null],
+    ["a file it read before", "old\n"],
+  ])("a file another writer changes during the backoff stays: %s", (_, expectBefore) => {
+    const target = join(mkTemp("o2b-atomic-retry-"), "note.md");
+    if (expectBefore !== null) writeFileSync(target, expectBefore);
+    const clock = fakeTime();
+    const link = spyOn(fs, "linkSync").mockImplementation(() => {
+      throw errno("EPERM");
+    });
+    let attempts = 0;
+    try {
+      expect(() =>
+        atomicWriteFileSync(target, "new\n", {
+          expectBefore,
+          retry: {
+            platform: "win32",
+            now: clock.now,
+            sleep: clock.sleep,
+            rename: (from, to) => {
+              attempts += 1;
+              if (attempts > 1) return renameSync(from, to);
+              writeFileSync(to, "another writer's\n");
+              throw errno("EBUSY");
+            },
+          },
+        }),
+      ).toThrow(FileDriftError);
+    } finally {
+      link.mockRestore();
+    }
+    expect(readFileSync(target, "utf8")).toBe("another writer's\n");
+    expect(readdirSync(dirname(target))).toEqual(["note.md"]);
+  });
+
   test("is asked before every attempt, so a refusal that comes during the backoff publishes nothing", () => {
     const dir = mkTemp("o2b-atomic-retry-");
     const target = join(dir, "entry.cmd");

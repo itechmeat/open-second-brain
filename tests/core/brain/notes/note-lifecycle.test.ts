@@ -518,6 +518,63 @@ describe("a rename beside another writer", () => {
     expect(existsSync(join(vault, "Projects/New.md"))).toBe(false);
   });
 
+  test("a move that stopped with both names is finished by dropping the old one", async () => {
+    note("Projects/Old.md", "body\n");
+    fs.linkSync(join(vault, "Projects/Old.md"), join(vault, "Projects/New.md"));
+    expect((await rename()).applied).toBe(true);
+    expect(fs.readdirSync(join(vault, "Projects"))).toEqual(["New.md"]);
+    expect(read("Projects/New.md")).toBe("body\n");
+  });
+
+  test("text added to the new name before the move is finished stays", async () => {
+    const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+    note("Projects/Old.md", "body\n");
+    fs.linkSync(from!, to!);
+    const refused = await withStepBeforeLock(
+      from!,
+      () => atomicWriteFileSync(to!, "body\nadded\n"),
+      () => rename().then(() => null, String),
+    );
+    expect(refused).toContain("destination already exists");
+    expect(read("Projects/New.md")).toBe("body\nadded\n");
+    expect(read("Projects/Old.md")).toBe("body\n");
+    expect(fs.readdirSync(join(vault, "Projects")).toSorted()).toEqual(["New.md", "Old.md"]);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a link is not renamed to the note it points to",
+    async () => {
+      note("Projects/New.md", "body\n");
+      fs.symlinkSync("New.md", join(vault, "Projects/Old.md"));
+      expect(await rename().then(() => null, String)).toContain("destination already exists");
+      expect(read("Projects/New.md")).toBe("body\n");
+    },
+  );
+
+  test.each(["once", "with both names there"])(
+    "a move whose old name cannot be dropped leaves no further file, tried %s",
+    async (state) => {
+      note("Projects/Old.md", "body\n");
+      const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+      if (state !== "once") fs.linkSync(from!, to!);
+      const before = fs.readdirSync(join(vault, "Projects")).toSorted();
+      const unlink = fs.unlinkSync;
+      const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+        if (path === from) throw Object.assign(new Error("EACCES: unlink"), { code: "EACCES" });
+        unlink(path);
+      });
+      try {
+        for (let tries = 0; tries < 2; tries += 1) {
+          expect(await rename().then(() => null, String)).toContain("EACCES");
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      expect(fs.readdirSync(join(vault, "Projects")).toSorted()).toEqual(before);
+      expect(read("Projects/Old.md")).toBe("body\n");
+    },
+  );
+
   test("a move to another device copies the bytes and replaces no note made meanwhile", async () => {
     note("Projects/Old.md", "body\n");
     const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));

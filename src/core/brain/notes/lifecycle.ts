@@ -147,13 +147,16 @@ import { identityOfStats, sameIdentity } from "../../fs/index.ts";
 import {
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
+  readdirSync,
+  readFileSync,
   statSync,
   unlinkSync,
   type BigIntStats,
   type Stats,
 } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { basename, dirname, join, posix } from "node:path";
 
 import {
   atomicCopyFileSync,
@@ -761,10 +764,14 @@ function linkOneName(from: string, to: string, label: string): void {
     }
   } catch (err) {
     if (isFileAlreadyExists(err) || isFileDrift(err)) {
-      throw new NoteLifecycleError("destination_occupied", `destination already exists: ${label}`);
+      throw occupied(label);
     }
     throw err;
   }
+}
+
+function occupied(label: string): NoteLifecycleError {
+  return new NoteLifecycleError("destination_occupied", `destination already exists: ${label}`);
 }
 
 /**
@@ -781,8 +788,11 @@ function linkOneName(from: string, to: string, label: string): void {
  * the original prose, which is the arm of that precedent deliberately not
  * taken here.
  *
- * `sameEntry` is the case-only rename, where the destination name IS the
- * source name as far as the filesystem is concerned. It cannot be done in
+ * `sameEntry` says both names led to one file when the caller looked. With
+ * two entries on disk an earlier move stopped before its last step, and
+ * only the old name is dropped. With one it is the case-only rename, where
+ * the destination name IS the source name as far as the filesystem is
+ * concerned. It cannot be done in
  * two steps in the usual order, because unlinking the source would remove
  * the destination with it; so the inode gets a third, private name first,
  * the source name goes, and the rename attaches the staged name to the
@@ -794,9 +804,18 @@ function relocateBytes(
   destination: ResolvedNoteTarget,
   sameEntry: boolean,
 ): void {
+  const { abs, relPath } = destination;
+  let created = false;
   try {
-    relocateFileBytes(source.abs, destination.abs, destination.relPath, sameEntry);
+    relocateFileBytes(source.abs, abs, relPath, sameEntry, () => {
+      created = true;
+    });
   } catch (err) {
+    const stays = created ? takeBackName(source.abs, abs, relPath) : "";
+    if (stays !== "") {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(`${reason}${stays}`, { cause: err });
+    }
     if (!refusedByBusyLock(err)) throw err;
     throw new NoteLifecycleError(
       "note_busy",
@@ -833,7 +852,11 @@ export function relocateFileBytes(
   });
 }
 
-/** The steps of {@link relocateFileBytes} under the note's lock. */
+/**
+ * The steps of {@link relocateFileBytes} under the note's lock. Whether the
+ * two names are one file is asked again here: another writer may have put a
+ * file of its own under the new name since the caller looked.
+ */
 function moveName(
   fromAbs: string,
   toAbs: string,
@@ -841,14 +864,23 @@ function moveName(
   sameEntry: boolean,
   onCreated?: () => void,
 ): void {
-  if (sameEntry) {
-    const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
-    linkOneName(fromAbs, staged, label);
-    // Destroys nothing: `staged` is a second name for this very inode,
-    // so the bytes outlive the name being dropped here. Declared for the
-    // destructive-site census, which reads sites and not files.
-    unlinkSync(fromAbs);
-    renameWithRetry(staged, toAbs);
+  if (sameEntry && namesSameEntry(fromAbs, toAbs)) {
+    const from = lstatSync(fromAbs, { bigint: true });
+    const sameFile = sameIdentity(
+      identityOfStats(from),
+      identityOfStats(lstatSync(toAbs, { bigint: true })),
+    );
+    if (from.isSymbolicLink() && !sameFile) {
+      // A link that takes the name of the note it points to would leave no note.
+      throw occupied(label);
+    }
+    if (sameFile && areTwoNames(fromAbs, toAbs)) {
+      // What a move that stopped halfway leaves. Destroys nothing: the new
+      // name holds this very inode. Declared for the destructive-site census.
+      unlinkSync(fromAbs);
+    } else {
+      renameInPlace(fromAbs, toAbs, label);
+    }
   } else {
     linkOneName(fromAbs, toAbs, label);
     onCreated?.();
@@ -864,6 +896,92 @@ function moveName(
     throw new Error(
       `noteLifecycle: relocation of ${label} reported success but the file is absent`,
     );
+  }
+}
+
+/** A change of letter case alone, by a third name; a failed one takes the third name back. */
+function renameInPlace(fromAbs: string, toAbs: string, label: string): void {
+  const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
+  linkOneName(fromAbs, staged, label);
+  try {
+    // Destroys nothing: `staged` is a second name for this very inode,
+    // so the bytes outlive the name being dropped here. Declared for the
+    // destructive-site census, which reads sites and not files.
+    unlinkSync(fromAbs);
+    renameWithRetry(staged, toAbs);
+  } catch (err) {
+    try {
+      if (!namesSameEntry(fromAbs, staged)) linkSync(staged, fromAbs);
+      // Destroys nothing: the old name holds the note again.
+      unlinkSync(staged);
+    } catch {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `${reason}; the note is also at ${posix.dirname(label)}/${basename(staged)}`,
+        {
+          cause: err,
+        },
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * Whether two paths of one file are two entries of their folders, so that
+ * the file outlives the drop of one. The folders are read rather than the
+ * paths compared: a file system that ignores letter case, or a folder
+ * reached through a link, gives one entry two spellings.
+ */
+function areTwoNames(a: string, b: string): boolean {
+  const [left, right] = [entryOf(a), entryOf(b)];
+  if (left === null || right === null) return false;
+  return left !== right || !namesSameEntry(dirname(a), dirname(b));
+}
+
+/** The name the folder lists for `path`, whatever case it is spelled in. */
+function entryOf(path: string): string | null {
+  const name = basename(path);
+  const entries = readdirSync(dirname(path));
+  if (entries.includes(name)) return name;
+  const folded = (s: string): string => s.toLowerCase().toUpperCase().normalize("NFC");
+  return entries.find((entry) => folded(entry) === folded(name)) ?? null;
+}
+
+/**
+ * Take back the name `toAbs` that a failed move of `fromAbs` made, and say
+ * for the report what stands there when it stays: a note that was moved
+ * after all, or text written to it since. Judged with `lstat`: a link whose
+ * target the new depth cannot see is still a name the move made.
+ */
+export function takeBackName(fromAbs: string, toAbs: string, toRel: string): string {
+  try {
+    if (lstatSync(toAbs, { throwIfNoEntry: false }) === undefined) return "";
+    if (!existsSync(fromAbs)) return `; the destination name ${toRel} holds the moved bytes`;
+    const dropped = withNoteLock(toAbs, () => {
+      if (!holdsNothingOfItsOwn(toAbs, fromAbs)) return false;
+      unlinkSync(toAbs);
+      return true;
+    });
+    return dropped ? "" : `; ${toRel} was changed meanwhile, so it stays as well`;
+  } catch (cleanup) {
+    return (
+      `; the destination name ${toRel} was written before the fault and ` +
+      `could not be dropped either (${cleanup instanceof Error ? cleanup.message : String(cleanup)})`
+    );
+  }
+}
+
+/**
+ * Whether dropping the name `made`, made from `source` by a move, loses no
+ * text: it leads nowhere, is the same file, or holds the same bytes.
+ */
+function holdsNothingOfItsOwn(made: string, source: string): boolean {
+  if (!existsSync(made) || namesSameEntry(made, source)) return true;
+  try {
+    return readFileSync(made).equals(readFileSync(source));
+  } catch {
+    return false;
   }
 }
 

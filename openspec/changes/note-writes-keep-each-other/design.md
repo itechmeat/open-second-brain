@@ -12,9 +12,11 @@ Where the state folder takes no lock at all, the write is refused with an error 
 
 Only the last comparison and the rename, and for a revert, a move and a rewrite of links the one read before them. The text is prepared outside. A note that changed after it was read is refused as before, because the prepared text answers a note that is no longer there; the caller reads again. The rewrite of links is computed again instead, since it holds for any text.
 
-An import, a capture or a revert that found no note under a name makes the note exclusively: the finished file is linked to the name, which fails when the name is taken. The lock alone is not enough there, because a new note and the target of a move take no lock of that name. A note that came meanwhile stays: the captured idea is added to it, the import names it and goes on, and the revert reports the drift. Where the file system knows no hard links, a rename right after a last look takes the place of the link.
+An import, a capture or a revert that found no note under a name makes the note exclusively: the finished file is linked to the name, which fails when the name is taken. The lock alone is not enough there, because a new note and the target of a move take no lock of that name. A note that came meanwhile stays: the captured idea is added to it, the import names it and goes on, and the revert reports the drift. Where the file system knows no hard links, a rename right after a last look takes the place of the link, and a note made between the two is replaced. The look is repeated before every attempt of a rename that Windows refuses for a moment.
 
-A folder move that fails takes back only a name its own steps made, and only while the file there holds nothing the source lacks. A failure before that, such as a busy lock, leaves the destination alone.
+A move that fails takes back only a name its own steps made, and only while the file there holds nothing the source lacks. A failure before that, such as a busy lock, leaves the destination alone.
+
+A move that stopped between its two steps leaves one file under two names. Its repeat asks again under the lock whether they still are one file. If they are, it drops the old name only; if not, the new name is occupied. The folders are read to tell two names from one name in another letter case, where dropping the old name would drop the note.
 
 A write inside a write of the same note runs under the lock that is held. The work under the lock is synchronous, so the set of held notes is one of the call that runs.
 

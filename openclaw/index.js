@@ -321,10 +321,13 @@ function atomicWriteFileSync(path, contents, opts = {}) {
     if (owner !== undefined && fstatSync(fd).uid === 0)
       tryChown(fd, owner.uid, owner.gid);
   }, (tmpPath) => {
-    if (expected !== undefined)
-      assertExpectedBefore(target, expected);
-    if (expected === null) {
+    const beforeAttempt = () => {
       opts.beforeRename?.();
+      if (expected !== undefined)
+        assertExpectedBefore(target, expected);
+    };
+    if (expected === null) {
+      beforeAttempt();
       try {
         if (linkedInto(tmpPath, target))
           return;
@@ -334,7 +337,7 @@ function atomicWriteFileSync(path, contents, opts = {}) {
         assertExpectedBefore(target, expected);
       }
     }
-    renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
+    renameWithRetry(tmpPath, target, opts.retry, beforeAttempt);
   }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
 }
