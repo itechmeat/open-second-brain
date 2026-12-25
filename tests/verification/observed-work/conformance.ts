@@ -181,13 +181,15 @@ export class ConformanceSession {
     // A look that found no work, or whose card was seen closed, has no second half.
     if (answer.at === "held") this.#held.add(n);
     else if (answer.failed.length > 0) throw new Error(`the look failed: ${answer.failed.join()}`);
+    else if (answer.looked !== 1) throw new Error("the worker did not look at the session");
   }
 
   async #goOn(n: number, cut: boolean): Promise<void> {
     if (!this.#held.delete(n)) return;
     const hasCard = boardFold().retries.has(this.#keyOf(n));
     // A run that is cut stops behind the card it made; one that made none stops at once.
-    const answer = await workerOf(n).ask({ cmd: !cut ? "go" : hasCard ? "stop" : "cut" });
+    const cutAt = hasCard ? "stop" : "cut";
+    const answer = await workerOf(n).ask({ cmd: cut ? cutAt : "go" });
     if (answer.at !== "over") throw new Error("the worker stands still a second time");
     if (answer.failed.length > 0) throw new Error(`the run failed: ${answer.failed.join()}`);
   }

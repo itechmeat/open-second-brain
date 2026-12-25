@@ -1067,10 +1067,13 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   "self-heal search reindex": { kind: "same-as", entry: "cli:search reindex" },
   // The worker of the capture outbox runs the capture a hook runs itself
   // when it cannot hand over, and the two other parts of a session end, as
-  // children it waits for. Its outbox and locks are device-local state.
+  // children it waits for. Its outbox and locks are device-local state. After
+  // a capture it also brings the task board in line with the work seen: those
+  // are writes of the board's rule, which the migration gate holds like every
+  // other write of the board, and a census run spawns no worker.
   "capture outbox worker (session-capture --worker)": {
     kind: "same-as",
-    entry: "hook:Stop:session-capture",
+    entry: "hook:SessionEnd:session-capture",
   },
   "freshen-on-read search index": { kind: "same-as", entry: "cli:search index" },
   "content repair worker (brain repair run --worker)": {

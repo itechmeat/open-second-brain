@@ -571,7 +571,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "or store record is touched.",
     },
     "src/core/board/observed-record.ts": {
-      calls: ["unlinkSync"],
+      calls: ["rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "the record of one session's observed work, in the store's device state and never in a " +

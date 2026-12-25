@@ -154,7 +154,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "still returns something; a refusal here would turn a cache miss into a " +
     "broken SessionStart.",
   "src/core/delivery/anticipatory-queue.ts":
-    "writes only outside the vault (the device-local capture outbox under the " + "store state)",
+    "writes only outside the vault (the device-local capture outbox under the store state)",
   "src/core/delivery/anticipatory-prune.ts":
     "retention of a derived cache. Its only caller, `refreshAnticipatoryCache`, " +
     "runs it right after its own guarded write, and a prune refused for want " +

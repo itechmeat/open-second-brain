@@ -2,7 +2,7 @@
 // bundled by `bun build` from `src/core/board/fold.ts` at the tag v2.6.4, which
 // drops the comments and changes nothing else. It stands for a server that still runs that
 // release and reads records of a later one
-// (tests/core/board/observed-older-release.test.ts). Never edit it to make a
+// (tests/core/board/fold-linear.test.ts). Never edit it to make a
 // test pass; another release goes in beside it under its own name.
 /* oxlint-disable */
 // src/core/integrity/digest.ts

@@ -101,7 +101,9 @@ describe("the observed work model", () => {
   test("the documents name kept traces only, and the schedules can be exported", () => {
     const names = new Set(SCHEDULES.map((schedule) => schedule.name));
     const controls = new Set(checks.map((check) => check.main));
-    const quoted = [...read("decisions.md").matchAll(/`([a-z]+(?:-[a-z]+)+)`/g)]
+    const quoted = [
+      ...read("decisions.md").matchAll(/`([a-z]+(?:-[a-z]+)+|[a-z][A-Za-z]*Control)`/g),
+    ]
       .map(([, name]) => name!)
       .filter((name) => name !== "board-observed-work");
     expect(quoted.length).toBeGreaterThan(5);

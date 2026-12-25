@@ -40,7 +40,7 @@ function runChild(root: string, invariant: Invariant): ChildReport {
   const line = (run.stdout ?? "").trim().split("\n").at(-1) ?? "";
   if (run.error !== undefined || run.signal !== null || run.status !== 0 || line === "") {
     throw new Error(
-      `fault child for ${invariant} did not finish (exit ${String(run.status)}, signal ${String(run.signal)}): ${run.stderr ?? ""}`,
+      `fault child for ${invariant} did not finish (exit ${String(run.status)}, signal ${String(run.signal)}): ${run.error?.message ?? ""} ${run.stderr ?? ""}`,
     );
   }
   return JSON.parse(line) as ChildReport;

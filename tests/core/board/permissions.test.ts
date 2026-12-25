@@ -561,14 +561,14 @@ describe("the rule for observed work", () => {
     from: BoardSourceState,
     to: BoardSourceState,
     ask: Ask,
-    observedCard: PermitRules["observedCard"] = OWN,
+    observedCard: NonNullable<PermitRules["observedCard"]> | null = OWN,
   ) =>
     permitTransition({
       from,
       to,
       actor: "rule",
       record: { kind: ask.kind, body: { card: CARD, ...ask.body } },
-      rules: { atMs: T0, ...(observedCard === undefined ? {} : { observedCard }) },
+      rules: { atMs: T0, ...(observedCard === null ? {} : { observedCard }) },
     });
 
   test("creates a request in Doing with a checked quote, and nothing else", () => {
@@ -576,7 +576,7 @@ describe("the rule for observed work", () => {
     for (const to of STATES) {
       for (const origin of ORIGIN_KINDS) {
         const body = observedCreate(CARD, { column: to, origin });
-        if (permit("nothing", to, { kind: "card-create", body }, undefined).ok) {
+        if (permit("nothing", to, { kind: "card-create", body }, null).ok) {
           allowed.push(`${origin} in ${to}`);
         }
       }
@@ -593,7 +593,7 @@ describe("the rule for observed work", () => {
       [],
     ]) {
       const body = observedCreate(CARD, { evidence });
-      expect(permit("nothing", "doing", { kind: "card-create", body }, undefined).ok).toBe(false);
+      expect(permit("nothing", "doing", { kind: "card-create", body }, null).ok).toBe(false);
     }
   });
 

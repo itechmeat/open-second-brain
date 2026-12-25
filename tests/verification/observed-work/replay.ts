@@ -37,6 +37,7 @@ interface ModelCard {
 /** A state of the model in the form the adapter observes the code in. */
 export function expectedOf(vars: Readonly<Record<string, Json>>, seen: Observed): Observed {
   const slots = Object.values(vars["cards"] as unknown as Record<string, ModelCard>);
+  const piece = vars["piece"] as unknown as Observed["piece"];
   return {
     cards: slots
       .filter(({ turn }) => turn !== 0)
@@ -47,11 +48,9 @@ export function expectedOf(vars: Readonly<Record<string, Json>>, seen: Observed)
         // The device record keeps it for the piece of work it holds, and it says
         // nothing any more once another hand moved the card.
         parked:
-          last === "hand" || seen.cards[index]?.parked === null
-            ? (seen.cards[index]?.parked ?? null)
-            : parked,
+          last === "hand" || turn !== piece.first ? (seen.cards[index]?.parked ?? null) : parked,
       })),
-    piece: vars["piece"] as unknown as Observed["piece"],
+    piece,
   };
 }
 

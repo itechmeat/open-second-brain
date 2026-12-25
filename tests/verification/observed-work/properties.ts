@@ -141,8 +141,11 @@ class World {
   }
 
   async cleanup(): Promise<void> {
-    await this.#release();
-    this.#env.cleanup();
+    try {
+      await this.#release();
+    } finally {
+      this.#env.cleanup();
+    }
   }
 
   #nameOf(transcript: string): SessionName {

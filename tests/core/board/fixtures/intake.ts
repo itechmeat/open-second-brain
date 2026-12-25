@@ -35,6 +35,15 @@ export interface FixtureTurn {
   readonly delegated?: { readonly sidechain?: boolean; readonly agentId?: string };
 }
 
+/** How the host marks each kind of line it wrote itself. */
+const INSERTED_MARKS: Readonly<
+  Record<NonNullable<FixtureTurn["inserted"]>, Readonly<Record<string, unknown>>>
+> = {
+  meta: { isMeta: true },
+  summary: { isCompactSummary: true },
+  notification: { origin: { kind: "task-notification" } },
+};
+
 const STAMP = "2026-11-02T12:00:00.000Z";
 
 /** A Claude Code transcript of `turns` at `path`; a tool turn is a tool result in a user line. */
@@ -54,14 +63,7 @@ export function writeClaudeTranscript(
       ...(turn.delegated?.agentId !== undefined ? { agentId: turn.delegated.agentId } : {}),
     };
     if (turn.role === "user") {
-      const mark =
-        turn.inserted === "meta"
-          ? { isMeta: true }
-          : turn.inserted === "summary"
-            ? { isCompactSummary: true }
-            : turn.inserted === "notification"
-              ? { origin: { kind: "task-notification" } }
-              : {};
+      const mark = turn.inserted === undefined ? {} : INSERTED_MARKS[turn.inserted];
       return { ...base, ...mark, type: "user", message: { role: "user", content: turn.text } };
     }
     if (turn.role === "assistant") {

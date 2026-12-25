@@ -162,7 +162,8 @@ const BEHAVIORAL_DIVERGENCE_SITES: Readonly<Record<string, ReadonlyArray<RegExp>
   "PreToolUse:nudge-channel": [/execute\.before/, /"pretool-orient"/],
   "PreToolUse:payload-mapping": [/execute\.before/, /PRETOOL_TOOL_NAMES/, /translateToolInput/],
   "UserPromptSubmit:pre-admission-caveat": [/chat\.message|session\.hook\("prompt"/],
-  "SessionEnd:end-parts": [/writeSpool/, /CAPTURE_EVENTS/],
+  // It stands while the plugin hands the capture no session end.
+  "SessionEnd:end-parts": [/writeSpool/, /CAPTURE_EVENTS/, /^(?![\s\S]*SessionEnd)/],
 });
 
 /** `<event>:<hook-script-name>` for every hook one JSON hooks file registers. */

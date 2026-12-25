@@ -43,9 +43,13 @@ describe("the observed work fault patches", () => {
     test(
       `${invariant}: a clean staged copy passes and the patched one reports its wrong result`,
       async () => {
-        expect((await proveFault(invariant, null)).ok).toBe(true);
+        const clean = await proveFault(invariant, null);
+        expect([clean.ok, clean.message]).toEqual([true, undefined]);
         const patched = await proveFault(invariant, patchOf(invariant));
-        expect([patched.ok, patched.wrongResult]).toEqual([false, WRONG_RESULTS[invariant]]);
+        expect([patched.ok, patched.wrongResult], patched.message).toEqual([
+          false,
+          WRONG_RESULTS[invariant],
+        ]);
       },
       2 * FAULT_CHILD_TIMEOUT_MS,
     );

@@ -141,7 +141,7 @@ describe("release 2.6.4 and the rule for observed work", () => {
     return [create, note, wait, again, done];
   }
 
-  test("the released rules list the first record as malformed and the rest under an unknown card", () => {
+  test("the released rules list every record of the rule as malformed and a move by a hand under an unknown card", () => {
     const own = ownRecords();
     const f = releasedFold(placed(own));
     expect(f.cards.size).toBe(0);

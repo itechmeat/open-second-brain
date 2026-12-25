@@ -148,7 +148,7 @@ describe("events that were set aside", () => {
 
 describe("a folder of events that cannot be listed", () => {
   const unlisted = async (over: Parameters<typeof report>[1] = {}) =>
-    (await report(T0 + MINUTE, over)).uncertain.filter(
+    ((await report(T0 + MINUTE, over)).uncertain ?? []).filter(
       ({ code }) => code === "capture-events-unreadable",
     );
 
