@@ -15,7 +15,7 @@ import { resolveHookTarget } from "./hook-vault.ts";
 export async function suppressedAsReceived(text: string): Promise<boolean> {
   try {
     const target = resolveHookTarget();
-    if (target === null || target.missing !== undefined) return true;
+    if (target === null || target.missing !== undefined || target.config === null) return true;
     const configPath = defaultConfigPath();
     const { openPolicy } = await import("../../src/core/brain/policy/index.ts");
     const { openRules } = await import("../../src/core/rules/index.ts");

@@ -138,6 +138,19 @@ export function resolveHookTarget(): HookTarget | null {
 }
 
 /**
+ * {@link resolveHookTarget} for an event that can wait: `null` only on a
+ * machine with neither a vault nor a store. Throws when that, or the machine
+ * config, cannot be read: no host waits, so the event waits for the settings.
+ */
+export function targetOfWaitingEvent(): HookTarget | null {
+  const target = resolveHookTarget();
+  if (target !== null && target.config !== null) return target;
+  discoverConfig();
+  configuredStore();
+  return target;
+}
+
+/**
  * The vault whose opt-out decides whether a hook may send text to a
  * decision model (`decision_model_disabled` in the vault's brain config).
  * A configured vault that cannot be examined is not a vaultless machine:

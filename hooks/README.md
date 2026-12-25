@@ -400,9 +400,9 @@ call would.
   observations and marker/tool-feedback capture. It writes the event into
   the outbox of this device, starts a detached worker of the same script
   and returns; the worker writes Brain signals plus `session-lifecycle`
-  audit/log rows, brings the task board in line with the work it saw
-  (`lib/capture-observed.ts`), and at the end of a session runs `pulse-session-end.ts`
-  and `gap-promote.ts`. It emits no stdout to the runtime. An event waits in
+  audit/log rows, at the end of a session runs `pulse-session-end.ts`
+  and `gap-promote.ts`, and then brings the task board in line with the
+  work it saw (`lib/capture-observed.ts`). It emits no stdout to the runtime. An event waits in
   the outbox while the store refuses it and is set aside after three failed
   captures: see "How an event survives" in `docs/how-it-works.md`.
   `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` captures inside the hook.

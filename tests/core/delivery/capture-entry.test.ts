@@ -172,6 +172,21 @@ describe("secrets", () => {
     expect(asked).toHaveLength(1);
   });
 
+  test("a message the boundary excludes is not in the entry, only that there was one", async () => {
+    const secret = `key ${FAKE_VENDOR_KEY}, use tabs`;
+    const suppressed = (): boolean => true;
+    for (const payload of [
+      { prompt: secret },
+      { message: secret },
+      { message: { content: secret } },
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one entry after the other
+      const entry = await entryFor({ session_id: "s1", ...payload }, { suppressed });
+      expect(entry.suppressed).toBe(true);
+      expect(entry.payload).toEqual({ session_id: "s1" });
+    }
+  });
+
   test("the environment is recorded by name: another variable is not in the entry", async () => {
     const env = {
       VAULT_DIR: "/vault/a",

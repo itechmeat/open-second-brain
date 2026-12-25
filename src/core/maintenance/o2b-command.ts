@@ -353,6 +353,8 @@ export interface SelfRunOptions {
   readonly input: string;
   /** The child is ended when it has not ended by itself after this, in milliseconds. */
   readonly timeoutMs: number;
+  /** Told what the child has printed so far, each time it printed more. */
+  readonly onStdout?: (printed: string) => void;
 }
 
 /** How a child {@link runSelf} waited for ended. */
@@ -379,7 +381,13 @@ export async function runSelf(argv: ReadonlyArray<string>, opts: SelfRunOptions)
     timeout: opts.timeoutMs,
     killSignal: "SIGKILL",
   });
-  const [stdout] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+  const decoder = new TextDecoder();
+  let stdout = "";
+  for await (const chunk of proc.stdout) {
+    stdout += decoder.decode(chunk, { stream: true });
+    opts.onStdout?.(stdout);
+  }
+  await proc.exited;
   return { exitCode: proc.signalCode === null ? proc.exitCode : null, stdout };
 }
 

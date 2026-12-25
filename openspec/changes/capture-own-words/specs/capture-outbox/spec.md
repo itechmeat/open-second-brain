@@ -109,7 +109,7 @@ The outbox SHALL lie in the state folder of this device, readable only by its ow
 #### Scenario: A suppressed message with a code
 
 - **WHEN** a suppression pattern matches a part of the prompt that is hidden before the entry is written
-- **THEN** the message is suppressed as before
+- **THEN** the message is suppressed as before, and the entry does not hold it
 
 #### Scenario: A file the session writes
 

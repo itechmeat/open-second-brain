@@ -44,7 +44,7 @@ import {
   noteMissingPulseOperation,
 } from "../src/core/maintenance/pulse-operations.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { resolveHookTarget, targetOfWaitingEvent } from "./lib/hook-vault.ts";
 import { armProcessCeiling } from "./lib/process-ceiling.ts";
 import { answerFailure, endPartCeiling, runsAsEndPart } from "./lib/session-end-part.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
     });
     if (session === null) return;
 
-    const target = resolveHookTarget();
+    const target = runsAsEndPart() ? targetOfWaitingEvent() : resolveHookTarget();
     if (target === null) return;
     const vault = target.hasVault ? target.vault : null;
     auditVault = vault;

@@ -11,7 +11,8 @@
  *
  *   (no argument)              the hook: one payload on standard input
  *   --worker                   the worker, which nobody waits for
- *   --entry <outbox> <name>    a child of it, for an entry of other settings
+ *   --entry <outbox> <name> <until>
+ *                              a child of it, for an entry of other settings
  *
  * The hook captures the event itself in three cases: the hand-over is
  * switched off (`OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0`), the outbox
@@ -43,8 +44,12 @@ const capture = (): Promise<typeof import("./lib/capture-worker.ts")> =>
   import("./lib/capture-worker.ts");
 
 async function audit(action: string, error?: unknown): Promise<void> {
-  const { auditCapture, errorName } = await import("./lib/capture-audit.ts");
-  auditCapture(action, error === undefined ? {} : { error: errorName(error) });
+  try {
+    const { auditCapture, errorName } = await import("./lib/capture-audit.ts");
+    auditCapture(action, error === undefined ? {} : { error: errorName(error) });
+  } catch {
+    // Its files can be gone too, when the checkout is being replaced.
+  }
 }
 
 function handOverEnabled(): boolean {
@@ -117,10 +122,10 @@ async function runHook(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const [mode, outbox, name] = process.argv.slice(2);
+  const [mode, outbox, name, until] = process.argv.slice(2);
   if (mode === WORKER_FLAG) return (await capture()).runWorker(captureOutboxDir());
   if (mode === ENTRY_FLAG && outbox !== undefined && name !== undefined) {
-    return (await capture()).runClaimedEntry(outbox, name);
+    return (await capture()).runClaimedEntry(outbox, name, Number(until));
   }
   return runHook();
 }

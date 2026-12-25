@@ -41,7 +41,12 @@ import {
   runsAsEndPart,
 } from "./lib/session-end-part.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { reindexStartInput, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
+import {
+  reindexStartInput,
+  resolveHookTarget,
+  searchConfigOperations,
+  targetOfWaitingEvent,
+} from "./lib/hook-vault.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
@@ -124,7 +129,7 @@ async function main(): Promise<void> {
     }
 
     // With no vault the hook does its store-side part (design D14, task 2.10).
-    const target = resolveHookTarget();
+    const target = runsAsEndPart() ? targetOfWaitingEvent() : resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
     auditedVault = vault;

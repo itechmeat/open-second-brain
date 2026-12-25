@@ -28,6 +28,7 @@
  *   remove    captured: the file goes
  *   takeBack  refused by the store: rename it to the attempt before
  *   park      the third failure, or the third crash: set it aside
+ *   afterwards  what no entry waits for, with the session's lock free
  *
  * An attempt counts from the claim, so a worker that dies during a capture
  * has spent one. The count does not say whether an earlier attempt wrote
@@ -395,6 +396,11 @@ export interface CaptureSteps {
    * one whose line stands. `resumed` is asked again right before them.
    */
   readonly endParts: (entry: CapturableEntry, result: CaptureResult) => Promise<CaptureOutcome>;
+  /**
+   * What an attempt left to do that no entry waits for: called once the
+   * attempt is settled and the lock of its session free, whatever came of it.
+   */
+  readonly afterwards?: () => Promise<void>;
 }
 
 /** The steps an entry recorded under this process's own settings and folder goes through, and the rest. */
@@ -720,6 +726,7 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
     settleEntry(run, claim, outcome);
   } finally {
     release?.();
+    await run.steps.afterwards?.();
   }
 }
 

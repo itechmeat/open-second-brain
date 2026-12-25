@@ -226,7 +226,8 @@ export interface CaptureEntry {
   readonly settings: CaptureSettings;
   /**
    * What the capture boundary said about the message as it was received.
-   * Present only when hiding secrets changed the message.
+   * Present only when hiding secrets changed the message; when true, the
+   * message is not in the payload.
    */
   readonly suppressed?: boolean;
   /**
@@ -342,7 +343,7 @@ function picked(value: unknown, fields: ReadonlyArray<string>): unknown {
   );
 }
 
-/** The fields of `payload` a capture reads; `message` is the message as it will be kept. */
+/** The fields of `payload` a capture reads; `message` is the message as it will be kept, `null` for none. */
 function projected(
   payload: Record<string, unknown>,
   message: ReturnType<typeof messageOf>,
@@ -388,7 +389,10 @@ export async function captureEntryOf(
   const received = record === null ? null : messageOf(record);
   if (beginsWithDreamSessionLine(received?.text)) return null;
   const kept = received === null ? null : { ...received, text: hideCredentials(received.text) };
-  const changed = received !== null && kept?.text !== received.text;
+  const suppressed =
+    received === null || kept?.text === received.text
+      ? undefined
+      : await options.suppressed(received.text);
   const end = isSessionEnd(record);
   const bytes = record !== null && end ? transcriptBytesOf(record) : null;
   return {
@@ -396,10 +400,10 @@ export async function captureEntryOf(
     id: randomBytes(16).toString("hex"),
     at: options.now.toISOString(),
     kind: end ? "end" : "event",
-    payload: record === null ? null : projected(record, kept),
+    payload: record === null ? null : projected(record, suppressed === true ? null : kept),
     cwd: options.cwd,
     settings: captureSettingsOf(options.env),
-    ...(changed ? { suppressed: await options.suppressed(received.text) } : {}),
+    ...(suppressed === undefined ? {} : { suppressed }),
     ...(bytes === null ? {} : { transcriptBytes: bytes }),
   };
 }

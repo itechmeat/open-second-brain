@@ -1095,6 +1095,11 @@ export async function holdsTypedRequest(path: string): Promise<boolean> {
   return false;
 }
 
+/** Whether a capture reads `payload` as the end of a session. */
+export function isSessionEndPayload(payload: unknown): boolean {
+  return normalizePayload(payload).event === "SessionEnd";
+}
+
 function normalizePayload(payload: unknown): NormalizedPayload {
   if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
     return { event: "unknown", malformed: 1 };

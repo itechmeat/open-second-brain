@@ -9,7 +9,7 @@
  *  - {@link captureNow}: the hook, for an event that is in no outbox.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -18,15 +18,11 @@ import {
   type CaptureSessionLifecycleOptions,
   type CaptureSessionLifecycleResult,
   holdsTypedRequest,
+  isSessionEndPayload,
 } from "../../src/core/brain/session-lifecycle.ts";
 import type { ObservedEvent } from "../../src/core/board/index.ts";
 import { openPolicy, SafeguardTimeoutError } from "../../src/core/brain/policy/index.ts";
-import {
-  defaultConfigPath,
-  discoverConfig,
-  readDeviceId,
-  resolveAgentName,
-} from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId, resolveAgentName } from "../../src/core/config.ts";
 import {
   CAPTURE_WORKER_CEILING_MS,
   type CapturableEntry,
@@ -45,7 +41,6 @@ import {
   restrictToOwner,
 } from "../../src/core/runtime/index.ts";
 import type { MaintenanceProgramsGroup } from "../../src/core/maintenance/index.ts";
-import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import { recordSkippedWrite } from "../../src/core/store/store-write.ts";
 import {
   flushVerifiedPrefixes,
@@ -58,6 +53,7 @@ import {
   packStampOperations,
   resolveHookTarget,
   searchConfigOperations,
+  targetOfWaitingEvent,
 } from "./hook-vault.ts";
 import { armProcessCeiling, ceilingSafeguard } from "./process-ceiling.ts";
 import { END_PART_CEILING_MS, END_PART_EXIT, END_PART_FLAG } from "./session-end-part.ts";
@@ -68,13 +64,19 @@ const CAPTURE_HOOK = join(HOOKS_DIR, "session-capture.ts");
 const PULSE_END = join(HOOKS_DIR, "pulse-session-end.ts");
 const GAP_PROMOTE = join(HOOKS_DIR, "gap-promote.ts");
 
-/** The argument that makes `session-capture.ts` capture one claimed entry: `--entry <outbox> <name>`. */
+/** Makes `session-capture.ts` capture one claimed entry: `--entry <outbox> <name> <until>`. */
 const ENTRY_FLAG = "--entry";
 
 /** How far in front of its worker's ceiling a child is ended, so the worker still settles its entry. */
 const CHILD_MARGIN_MS = 5_000;
 
-/** What a child answers its worker on standard output. */
+/**
+ * How far in front of the moment it is ended a child stops by itself, and
+ * ends the part of a session end it runs: nothing it started outlives it.
+ */
+const CHILD_STOP_MS = 1_000;
+
+/** What a child answers its worker, as the first line of its standard output. */
 type ChildAnswer = { readonly outcome: CaptureOutcome | "gone" } | { readonly failure: string };
 
 const OUTCOMES: ReadonlySet<unknown> = new Set(["done", "refused", "gone"]);
@@ -139,19 +141,6 @@ async function captureInto(
 }
 
 /**
- * Where a kept event is captured, or `null` when this machine has neither a
- * vault nor a store. Throws when that cannot be told: a hook without a
- * target ends quietly, but an event that waits can wait for the settings.
- */
-function targetOfKept(): HookTarget | null {
-  const target = resolveHookTarget();
-  if (target !== null) return target;
-  discoverConfig();
-  configuredStore();
-  return null;
-}
-
-/**
  * What the task board may learn from an event: the session, its transcript
  * and what the host reported. `null` for one that brings nothing to see: of a
  * child session, of a delegated agent, without a transcript, and the end of a
@@ -182,13 +171,23 @@ async function workEventOf({ payload, at, cwd }: CapturableEntry): Promise<Obser
   };
 }
 
-/** Let the board look at the work after `entry`. A failure is one audit line, never one of the capture. */
-async function observeWorkOf(entry: CapturableEntry, target: HookTarget): Promise<void> {
+/**
+ * Let the board look at the work after `entry`, in the time left until
+ * `ceilingAt`; with none left the next event looks. A failure is one audit
+ * line, never one of the capture.
+ */
+async function observeWorkOf(
+  entry: CapturableEntry,
+  target: HookTarget,
+  ceilingAt: number,
+): Promise<void> {
+  const gitBudgetMs = ceilingAt - CHILD_MARGIN_MS - Date.now();
+  if (gitBudgetMs <= 0) return;
   try {
     const event = await workEventOf(entry);
     if (event === null) return;
     const { observeAfter } = await import("./capture-observed.ts");
-    await observeAfter(event, target);
+    await observeAfter(event, target, { gitBudgetMs });
   } catch (error) {
     auditCapture("observed_work_failed", { errors: [errorName(error)] });
   }
@@ -197,12 +196,18 @@ async function observeWorkOf(entry: CapturableEntry, target: HookTarget): Promis
 /**
  * The steps of an entry in this process, which has the settings and the
  * folder of the entry. With `observes` the cards of the task board follow
- * the work of the sessions after each capture: only where no host waits.
+ * the work of the sessions once an attempt is settled: only where no host
+ * waits.
  */
-function stepsUntil(ceilingAt: number, { observes }: { observes: boolean }): CaptureSteps {
+function stepsUntil(
+  ceilingAt: number,
+  { observes }: { observes: boolean },
+): CaptureSteps & Required<Pick<CaptureSteps, "afterwards">> {
+  let look: (() => Promise<void>) | null = null;
   return {
     capture: async (entry, context) => {
-      const target = targetOfKept();
+      look = null;
+      const target = targetOfWaitingEvent();
       if (target === null) return { refused: false, resumed: context.resumed() };
       const refusals: unknown[] = [];
       const result = await captureInto(target.vault, entry.payload, ceilingAt, {
@@ -219,11 +224,16 @@ function stepsUntil(ceilingAt: number, { observes }: { observes: boolean }): Cap
       // one that waits they are written at its next attempt.
       if (!refused) for (const refusal of refusals) recordSkippedWrite(refusal);
       if (observes && !refused && result.boundary_decision === "capture") {
-        await observeWorkOf(entry, target);
+        look = () => observeWorkOf(entry, target, ceilingAt);
       }
       return { refused, resumed: result.resumed === true };
     },
     endParts: (entry, { resumed }) => runEndParts(entry.payload, resumed, ceilingAt),
+    afterwards: async () => {
+      const next = look;
+      look = null;
+      await next?.();
+    },
   };
 }
 
@@ -253,7 +263,10 @@ async function runEndParts(
         env: process.env,
         cwd: process.cwd(),
         input: JSON.stringify(payload),
-        timeoutMs: Math.min(END_PART_CEILING_MS + CHILD_MARGIN_MS, until(ceilingAt)),
+        timeoutMs: Math.min(
+          END_PART_CEILING_MS + CHILD_MARGIN_MS,
+          until(ceilingAt - CHILD_STOP_MS),
+        ),
       });
       if (exitCode === END_PART_EXIT.refused) refused = true;
       else if (exitCode !== END_PART_EXIT.done) throw new SessionEndPartFailed(part);
@@ -272,9 +285,12 @@ class SessionEndPartFailed extends Error {
 
 /** A child that captured an entry ended without a known answer, or with an error of this name. */
 class CaptureChildFailed extends Error {
+  readonly code: string | undefined;
   constructor(name?: string) {
     super("the capture in a process of its own failed");
     this.name = name ?? "CaptureChildFailed";
+    // A child names a system error by its code, which no class name looks like.
+    this.code = name?.includes("_") === true ? name : undefined;
   }
 }
 
@@ -304,23 +320,42 @@ export async function runWorker(outbox: string): Promise<void> {
     ceilingMs: CAPTURE_WORKER_CEILING_MS,
     onExpire: () => auditCapture("hook_ceiling_exceeded", { mode: "worker" }),
   });
+  const steps = stepsUntil(ceilingAt, { observes: true });
+  /** The child that has answered and may still look at the board. */
+  let child: Promise<unknown> | null = null;
   const captureApart = async (
     entry: CapturableEntry,
     { name }: CaptureContext,
   ): Promise<CaptureOutcome | "gone"> => {
     const { runSelf, selfCommand } = await programs();
-    const { stdout } = await runSelf([...selfCommand(CAPTURE_HOOK), ENTRY_FLAG, outbox, name], {
-      env: await environmentOf(entry, process.env),
-      cwd: existingFolder(entry.cwd),
-      input: "",
-      timeoutMs: until(ceilingAt - CHILD_MARGIN_MS),
-    });
-    return answerOf(stdout);
+    const endedAt = ceilingAt - CHILD_MARGIN_MS;
+    const answered = Promise.withResolvers<string>();
+    const run = runSelf(
+      [...selfCommand(CAPTURE_HOOK), ENTRY_FLAG, outbox, name, String(endedAt - CHILD_STOP_MS)],
+      {
+        env: await environmentOf(entry, process.env),
+        cwd: existingFolder(entry.cwd),
+        input: "",
+        timeoutMs: until(endedAt),
+        onStdout: (printed) => {
+          const end = printed.indexOf("\n");
+          if (end >= 0) answered.resolve(printed.slice(0, end));
+        },
+      },
+    );
+    child = run.catch(() => null);
+    return answerOf(await Promise.race([answered.promise, run.then(({ stdout }) => stdout)]));
+  };
+  const afterwards = async (): Promise<void> => {
+    await steps.afterwards();
+    await child;
+    child = null;
   };
   try {
     await withVerifiedPrefixes(async () => {
       const { faults } = await drainCaptureOutbox(outbox, {
-        ...stepsUntil(ceilingAt, { observes: true }),
+        ...steps,
+        afterwards,
         captureApart,
         own: { settings: await capturingSettings(process.env), cwd: process.cwd() },
       });
@@ -334,19 +369,29 @@ export async function runWorker(outbox: string): Promise<void> {
   }
 }
 
-/** The child of a worker: capture the entry it claimed and answer on standard output. */
-export async function runClaimedEntry(outbox: string, name: string): Promise<void> {
-  const disarm = armProcessCeiling({ ceilingMs: CAPTURE_WORKER_CEILING_MS });
-  let answer: ChildAnswer;
-  try {
-    const steps = stepsUntil(Date.now() + CAPTURE_WORKER_CEILING_MS, { observes: true });
-    answer = {
-      outcome: await withVerifiedPrefixes(() => captureClaimedEntry(outbox, name, steps)),
-    };
-  } catch (error) {
-    answer = { failure: errorName(error) };
-  }
-  process.stdout.write(JSON.stringify(answer));
+/**
+ * The child of a worker, which ends it soon after `ceilingAt`: capture the
+ * entry the worker claimed, answer, and look at the board. The worker
+ * settles the entry as soon as it has the answer.
+ */
+export async function runClaimedEntry(
+  outbox: string,
+  name: string,
+  ceilingAt: number,
+): Promise<void> {
+  const disarm = armProcessCeiling({ ceilingMs: until(ceilingAt) });
+  const steps = stepsUntil(ceilingAt, { observes: true });
+  await withVerifiedPrefixes(async () => {
+    let answer: ChildAnswer;
+    try {
+      answer = { outcome: await captureClaimedEntry(outbox, name, steps) };
+    } catch (error) {
+      answer = { failure: errorName(error) };
+    }
+    // At once: this process may be ended during the look.
+    writeSync(1, `${JSON.stringify(answer)}\n`);
+    await steps.afterwards();
+  });
   disarm();
 }
 
@@ -376,11 +421,15 @@ export async function captureNow(payload: unknown, ceilingAt: number): Promise<v
     if (!(error instanceof SafeguardTimeoutError)) throw error;
     auditCapture("hook_ceiling_exceeded", { cooperative: true });
   } finally {
-    if (isSessionEnd(payload)) await runEndParts(payload, false, ceilingAt);
+    if (isSessionEndPayload(payload)) await runEndPartsOnce(payload, ceilingAt);
   }
 }
 
-function isSessionEnd(payload: unknown): boolean {
-  const { hook_event_name: name, event } = (payload ?? {}) as Record<string, unknown>;
-  return (name ?? event) === "SessionEnd";
+/** The parts of an end that is in no outbox; a failure of theirs hides none of the capture. */
+async function runEndPartsOnce(payload: unknown, ceilingAt: number): Promise<void> {
+  try {
+    await runEndParts(payload, false, ceilingAt);
+  } catch (error) {
+    auditCapture("session_end_part_failed", { error: errorName(error) });
+  }
 }
