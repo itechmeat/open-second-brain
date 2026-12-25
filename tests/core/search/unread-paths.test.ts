@@ -331,6 +331,14 @@ describe("a rebuild", () => {
     expect(await indexed()).toEqual(OTHER_NOTES.toSorted());
   });
 
+  test("nor is one below a folder the walk still has to list", async () => {
+    deny("Projects");
+    const stats = await reindexVault(makeConfig({ vault, dbPath, ignorePaths: FOLDER_NOTES }));
+    expect(unreadOf(stats)).toEqual([{ path: "Projects", kept: 0, leftOut: undefined }]);
+    expect(stats.errors).toEqual([]);
+    expect(await indexed()).toEqual(OTHER_NOTES.toSorted());
+  });
+
   test("protects an older index, which an upgrade in place would bring up", async () => {
     const older = new Database(dbPath);
     older.run("UPDATE index_state SET value = '1' WHERE key = 'schema_version'");
