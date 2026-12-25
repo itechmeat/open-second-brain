@@ -386,8 +386,9 @@ export const grokAdapter = {
 
     const cfg = configPath(env);
     const currentToml = readHostFile(cfg);
-    if (mcpServerTables(currentToml, SERVER_NAMES) !== "") {
-      const next = removeMcpServers(currentToml, [...SERVER_NAMES]).replace(/\s*$/, "") + "\n";
+    const rest = removeMcpServers(currentToml, SERVER_NAMES);
+    if (rest !== currentToml) {
+      const next = rest.trimEnd() + "\n";
       if (!opts.dryRun) {
         const write = { ...HOST_FILE_WRITE, expectBefore: currentToml };
         keep(replaceHostFile(cfg, next === "\n" ? "" : next, write));

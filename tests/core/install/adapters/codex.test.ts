@@ -879,7 +879,10 @@ describe("a registration its command line writes again", () => {
   const at = (...parts: string[]) => join(place.home, ...parts);
   const envAt = (timezone: string) => hosts.envOf(place, timezone);
   const CODEX = () => at(".codex", "config.toml");
-  /** Lays our tables out as Codex does; `fails` answers for each `mcp add`. */
+  /**
+   * Lays our tables out as Codex does, and takes every table below them away
+   * with them, as Codex does; `fails` answers for each `mcp add`.
+   */
   function codex(fails: (name: string) => boolean = () => false): CodexRunner {
     const done = (exitCode: number) => ({ exitCode, stdout: "", stderr: "" });
     return {
@@ -888,7 +891,7 @@ describe("a registration its command line writes again", () => {
         const text = existsSync(CODEX()) ? hosts.read(CODEX()) : "";
         const tables = text.split(/^(?=\[)/m);
         const others = tables.filter(
-          (table) => !new RegExp(`^\\[mcp_servers\\.${name}(\\.env)?\\]`).test(table),
+          (table) => !new RegExp(`^\\[mcp_servers\\.${name}[.\\]]`).test(table),
         );
         if (verb === "remove") hosts.put(CODEX(), others.join(""));
         if (verb !== "add") return done(0);
@@ -934,6 +937,38 @@ describe("a registration its command line writes again", () => {
     expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("up-to-date");
   });
 
+  test("a table of the user below ours stays, with the comment above it", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const approval =
+      '# ask me first\n[mcp_servers.open-second-brain.tools.brain_search]\napproval_mode = "prompt"\n';
+    hosts.saveLater(CODEX(), `${hosts.read(CODEX())}\n${approval}`);
+    expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("applied");
+    expect(servers()[hosts.FULL]).toMatchObject({
+      env: { VAULT_TIMEZONE: hosts.SINCE },
+      tools: { brain_search: { approval_mode: "prompt" } },
+    });
+    const text = hosts.read(CODEX());
+    expect(text).toContain(approval);
+    expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("up-to-date");
+    expect(hosts.read(CODEX())).toBe(text);
+  });
+
+  test("a comment in our table is an edit where the table is to be written again", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const text = hosts.saveLater(
+      CODEX(),
+      hosts.read(CODEX()).replace(/^command = .*$/m, "$& # see the notes of the team"),
+    );
+    expect(hosts.update("codex", envAt(hosts.THEN)).status).toBe("up-to-date");
+    expect(hosts.update("codex", envAt(hosts.SINCE))).toMatchObject({
+      kind: "user-modified-block",
+    });
+    expect(hosts.read(CODEX())).toBe(text);
+    expect(hosts.update("codex", envAt(hosts.SINCE), true).status).toBe("applied");
+  });
+
   test("a registration it half made is finished in the file, with the switch and both copies", () => {
     setCodexRunner(codex());
     hosts.install("codex", envAt(hosts.THEN));
@@ -943,6 +978,7 @@ describe("a registration its command line writes again", () => {
     expect(status).toBe("applied");
     expect(servers()[hosts.FULL]).toMatchObject({ enabled: false });
     expect(servers()[hosts.WRITER]).toBeDefined();
+    expect(copies).toHaveLength(2);
     expect(hosts.read(copies![0]!)).toBe(before);
   });
 

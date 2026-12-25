@@ -40,6 +40,7 @@ interface Layout {
   readonly oursFirst: boolean;
   readonly indent: number | string;
   readonly hostKey: boolean;
+  readonly crlf: boolean;
 }
 
 type Edit = "none" | "removed" | "half" | "changed" | "misshaped";
@@ -104,7 +105,12 @@ function jsonHost({ name, target, file, servers: path, hostKey }: JsonHost): Hos
   };
 }
 
-const SWITCH = "enabled = false";
+const SWITCH = "# off until the audit is done, ask Ann\nenabled = false";
+const APPROVAL = `
+# ask me first
+[mcp_servers.${FULL}.tools.brain_search]
+approval_mode = "prompt"
+`;
 const table = (name: string) => new RegExp(`\\[mcp_servers\\.${name}\\]\\n(?:[^\\n[].*\\n)+\\n?`);
 
 function tomlHost(
@@ -123,7 +129,7 @@ function tomlHost(
       const tables = others.map((other) => `\n[mcp_servers.${other}]\ncommand = "x"\n`);
       return `# mine\n[ui]\ntheme = "dark"\n${tables.join("")}`;
     },
-    saved: (text, edit, { oursFirst, hostKey }) => {
+    saved: (text, edit, { oursFirst, hostKey, crlf }) => {
       let next = text;
       if (hostKey)
         next = next.replace(
@@ -133,14 +139,24 @@ function tomlHost(
       if (edit === "removed") next = next.replace(table(FULL), "");
       if (edit === "removed" || edit === "half") next = next.replace(table(WRITER), "");
       if (edit === "changed") next = next.replace(/^command = "(?!x").*$/m, `command = "${PROXY}"`);
+      if (hostKey) next += APPROVAL;
       const later = 'model = "other"\n';
-      return oursFirst ? `${next}\n[later]\n${later}` : `${later}${next}`;
+      next = oursFirst ? `${next}\n# for later\n[later]\n${later}` : `${later}${next}`;
+      return crlf ? next.replaceAll("\n", "\r\n") : next;
     },
     rest: (text) => {
       const { mcp_servers = {}, ...root } = Bun.TOML.parse(text) as { mcp_servers?: Servers };
-      const kept = OURS.map((server) => mcp_servers[server]?.["enabled"]);
+      const kept = OURS.map((name) => [
+        mcp_servers[name]?.["enabled"],
+        mcp_servers[name]?.["tools"],
+      ]);
       for (const server of OURS) delete mcp_servers[server];
-      return { ...root, mcp_servers, kept };
+      // Each comment with the line it stands above.
+      const comments = text
+        .replaceAll("\r", "")
+        .match(/^#.*\n.*/gm)!
+        .toSorted();
+      return { ...root, mcp_servers, kept, comments };
     },
   };
 }
@@ -187,6 +203,7 @@ const situation = (host: Host) =>
       oursFirst: fc.boolean(),
       indent: fc.constantFrom<number | string>(1, 2, 4, "\t"),
       hostKey: fc.boolean(),
+      crlf: fc.boolean(),
     }),
   });
 

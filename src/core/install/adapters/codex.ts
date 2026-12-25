@@ -58,7 +58,9 @@ import { HOST_FILE_WRITE, readHostFile, replaceHostFile, withHostCopy } from "..
 import { codexHome as resolveCodexHome } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
 import {
+  declaresServer,
   hasMcpServers,
+  haveComment,
   mcpServerTables,
   ownServerTables,
   parsedServerTables,
@@ -259,38 +261,18 @@ function codexMcpServers(payload: McpPayload): Record<string, GrokMcpEntry> {
   };
 }
 
-/**
- * Whether `toml` DECLARES the `[mcp_servers.<name>]` table.
- *
- * Anchored to a whole line, and that is the point. A substring search
- * matches `# [mcp_servers.open-second-brain]` as readily as the table
- * itself, so an operator who commented both tables out - the ordinary way
- * to turn a server off - got `detect: installed` and `verify: ok` for a
- * registration Codex would not load. A commented header is the operator
- * saying no, and a reader that cannot tell it from a yes is reporting on a
- * file it did not understand.
- *
- * Leading whitespace is tolerated because TOML permits an indented table
- * header; anything else on the line - a `#`, a second table, trailing
- * prose - means this is not that header.
- */
-function declaresTable(toml: string, name: string): boolean {
-  const header = `[mcp_servers.${name}]`;
-  return toml.split("\n").some((line) => line.trim() === header);
-}
-
 /** Whether both of our tables are declared at all, whoever wrote them. */
 function declaresBothServers(toml: string): boolean {
-  return SERVER_NAMES.every((name) => declaresTable(toml, name));
+  return SERVER_NAMES.every((name) => declaresServer(toml, name));
 }
 
 function declaredServers(toml: string): ReadonlyArray<string> {
-  return SERVER_NAMES.filter((name) => declaresTable(toml, name));
+  return SERVER_NAMES.filter((name) => declaresServer(toml, name));
 }
 
 /** The clause naming which of the two tables the file is missing. */
 function undeclared(toml: string): string {
-  const missing = SERVER_NAMES.filter((name) => !declaresTable(toml, name));
+  const missing = SERVER_NAMES.filter((name) => !declaresServer(toml, name));
   return `does not declare ${missing.join(", ")}`;
 }
 
@@ -322,7 +304,7 @@ function entriesText(tables: string): string {
  * Our tables in the file for the rule of a hand edit: as text where this
  * build wrote them, by what they say where the Codex CLI did or no record
  * tells. A key the user added to a table counts, since `codex mcp add`
- * would drop it; the lines of the host ({@link TABLE_HOST_KEYS}) do not,
+ * would drop it; the lines of the host ({@link withHostLines}) do not,
  * since they are put back.
  */
 function tablesPart(
@@ -384,11 +366,11 @@ function rewriteFile(
   return replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: current });
 }
 
-/** The text of the file without our two tables, or null when it holds none. */
+/** The text of the file without our two servers, or null when it holds nothing of them. */
 function withoutOurTables(current: string): string | null {
-  if (declaredServers(current).length === 0) return null;
-  const next = removeMcpServers(current, SERVER_NAMES).replace(/\s*$/, "");
-  return next.length > 0 ? `${next}\n` : "";
+  const next = removeMcpServers(current, SERVER_NAMES);
+  if (next === current) return null;
+  return next.trimEnd().length > 0 ? `${next.trimEnd()}\n` : "";
 }
 
 // ---------- Adapter ----------
@@ -485,7 +467,13 @@ export const codexAdapter: InstallAdapter = {
     const entries = writingEntries(env.vault, TARGET, serverTablesVault(tables));
     // The last one is of the brain the tables name, where that is another one.
     const part = tablesPart(tables, payload, entries.at(-1));
-    if (!opts.force && tables !== "" && editedByHand(part, entries)) {
+    const cli = activeRunner.available();
+    const upToDate =
+      part.present === part.next &&
+      (cli || stored?.operation === "subprocess" || tables === tablesFor(payload));
+    // What the tables say does not show a comment, and the CLI would drop it.
+    const edited = editedByHand(part, entries) || (!upToDate && haveComment(tables));
+    if (!opts.force && tables !== "" && edited) {
       throw new InstallError(
         `${TARGET}: our tables in ${path} were changed by hand after the last ` +
           "install. Refusing to overwrite.",
@@ -495,10 +483,6 @@ export const codexAdapter: InstallAdapter = {
       );
     }
 
-    const cli = activeRunner.available();
-    const upToDate =
-      part.present === part.next &&
-      (cli || stored?.operation === "subprocess" || tables === tablesFor(payload));
     let viaCli = upToDate && stored ? stored.operation === "subprocess" : cli;
     const copies: string[] = [];
     if (!upToDate && !opts.dryRun) {
