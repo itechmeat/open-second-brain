@@ -6,7 +6,8 @@
  * after. An argument that asks for a record is refused instead.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   appendContinuityRecord,
@@ -101,6 +102,7 @@ const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
   brain_note_history: () => ({ path: "notes/lattice.md" }),
   brain_pre_compress_pack: () => ({ top_k: 5 }),
   "brain_query preference": () => ({ preference: `pref-${RULE}` }),
+  "brain_query ids": () => ({ ids: [`pref-${RULE}`, "sig-2026-12-01-absent"] }),
   "brain_query topic": () => ({ topic: RULE }),
   "brain_query since": () => ({ since: "2026-12-01T00:00:00Z" }),
   brain_recall_gate: () => ({ prompt: "Which lattice widgets are left?" }),
@@ -166,13 +168,14 @@ async function measure(
   brain: Awaited<ReturnType<typeof seededBrain>>,
   server: MCPServer,
   names: ReadonlyArray<string>,
+  identity: typeof READER = READER,
 ): Promise<{ readonly changes: string[]; readonly failures: string[] }> {
   const changes: string[] = [];
   const failures: string[] = [];
   let before = brain.bytes();
   for (const name of names) {
     const params = { name: toolOf(name), arguments: CALLS[name]!(brain.seeded) };
-    const outcome = toolOutcome(await send(server, "tools/call", params, READER));
+    const outcome = toolOutcome(await send(server, "tools/call", params, identity));
     const absent = NOTHING_SEEDED.get(name);
     if (absent === undefined ? outcome.isError : !outcome.text.includes(absent)) {
       failures.push(`${name}: ${outcome.text}`);
@@ -258,8 +261,23 @@ describe("what a first use would keep is answered without it", () => {
     const read = await flows(READER);
     expect(read).toBeDefined();
     expect(await flows(WRITER)).toEqual(read);
+    // The list of the flows writes the page.
+    const list = {
+      name: "brain_analytics",
+      arguments: { view: "attention_flows", operation: "list" },
+    };
+    expect(toolOutcome(await send(server, "tools/call", list, WRITER)).isError).toBe(false);
+    expect(existsSync(join(h.vault, "Brain", "attention", "flows", "open-loops.md"))).toBe(true);
+    expect(await flows(WRITER)).toEqual(read);
   });
 });
+
+/**
+ * The product's own records of a call: continuity rows, metrics and the log
+ * of asked queries, with the clock and the locks of a store that takes them.
+ */
+const OWN_RECORDS =
+  /: (?:root\/vault\/Brain\/(?:metrics\/|log\/(?:continuity\/|query-demand\.))|state\/stores\/[^/]+\/(?:clock|locks)\/|store\/(?:shared|private)\/ledgers\/(?:continuity|metrics|query-demand)(?:\/|$))/u;
 
 describe("a record a reading tool keeps", () => {
   /** The calls that keep one by themselves or through a setting. */
@@ -269,6 +287,19 @@ describe("a record a reading tool keeps", () => {
     "brain_recall_gate",
     "brain_storage",
   ];
+
+  for (const [layout, files] of [
+    ["files of the vault", true],
+    ["the brain store", false],
+  ] as const) {
+    test(`is all that a caller who may write leaves behind, kept in ${layout}`, async () => {
+      const brain = await seededBrain(files);
+      const server = serverOf(brain.h, TRANSPORT_REACH.local);
+      const { changes, failures } = await measure(brain, server, Object.keys(CALLS), WRITER);
+      expect(failures).toEqual([]);
+      expect(changes.filter((change) => !OWN_RECORDS.test(change))).toEqual([]);
+    }, 120_000);
+  }
 
   test("is kept for a token that may write, the calls being the same", async () => {
     const { h, seeded, bytes } = await seededBrain(true);

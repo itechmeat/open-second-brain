@@ -238,7 +238,12 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_pulse: { never: "answers the board of asks and notices, which holds no page" },
   brain_query: {
     lists: [{ since: "2026-01-01" }],
-    pages: [(name) => ({ preference: rule(name) }), (name) => ({ topic: name })],
+    pages: [
+      (name) => ({ preference: rule(name) }),
+      (name) => ({ topic: name }),
+      (name) => ({ ids: ["pref-shared", rule(name), `ret-${name}-old`, name] }),
+      (name) => ({ preference: rule(name), ids: [`ret-${name}`], topic: name }),
+    ],
   },
   brain_recall_feedback: { never: CALLER_TEXT },
   brain_recall_gate: { never: CALLER_TEXT },

@@ -32,12 +32,12 @@ let vault: string;
 let configPath: string;
 let server: FakeSystemOne;
 
-function writeSkill(root: string, name: string, description: string): void {
+function writeSkill(root: string, name: string, description: string, mark = ""): void {
   const dir = join(root, name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${description}\n---\n\nBody of ${name}.\n`,
+    `---\nname: ${name}\ndescription: ${description}\n${mark}---\n\nBody of ${name}.\n`,
   );
 }
 
@@ -180,6 +180,35 @@ test("enforce: a server failure returns today's result with the degrade reason",
   expect(JSON.stringify(rest)).toBe(JSON.stringify(plain));
   expect(field).toEqual({ mode: "enforce", applied: false, degraded: "http_529" });
 });
+
+// --- retired skills through the decision path ---
+
+/** The favourite of `reply`, retired or not. */
+function writeFavourite(mark: string): void {
+  const description = "Write the changelog entry for a release.";
+  writeSkill(join(tmp, "skills"), "changelog-writer", description, mark);
+}
+
+async function offered(): Promise<string[]> {
+  return ((await attach())["skills"] as Array<{ name: string }>).map((s) => s.name);
+}
+
+for (const mode of ["shadow", "enforce"] as const) {
+  test(`${mode}: a retired skill is neither sent to the model nor offered`, async () => {
+    writeConfig(`skills:${mode}`);
+    server.setReply(reply);
+    writeFavourite("deprecated: false\n");
+    expect(await offered()).toContain("changelog-writer");
+    expect(JSON.stringify(server.requests.map((r) => r.body))).toContain("changelog-writer");
+
+    writeFavourite("deprecated: Use release-cut\n");
+    const sentBefore = server.requests.length;
+    expect(await offered()).toEqual(["release-cut"]);
+    const sent = server.requests.slice(sentBefore).map((r) => r.body);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(JSON.stringify(sent)).not.toContain("changelog-writer");
+  });
+}
 
 // --- usage-ordered offers (t_5d1ec8a8) through the decision path ---
 
