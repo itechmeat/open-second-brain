@@ -64,6 +64,39 @@ export interface SessionToolCall {
   readonly id?: string;
 }
 
+/** How one tool call ended. */
+export interface SessionToolOutcome {
+  /** The id of the call, {@link SessionToolCall.id}. */
+  readonly id: string;
+  readonly failed: boolean;
+}
+
+/** How far a transcript was read, and what stood before that place. */
+export interface TranscriptPlace {
+  readonly offset: number;
+  /** A hash of the bytes before the offset, so a rewritten file is noticed. */
+  readonly seal: string;
+}
+
+/** One turn with the byte its line begins at. */
+export interface PlacedTurn {
+  readonly offset: number;
+  readonly turn: SessionTurn;
+}
+
+/** One look at a transcript, on from a place. */
+export type TranscriptRead =
+  | { readonly state: "gone" | "rewritten" }
+  | {
+      readonly state: "read";
+      readonly turns: ReadonlyArray<PlacedTurn>;
+      readonly place: TranscriptPlace;
+      /** The reading went on from a place or began at the first byte: no turn was left out. */
+      readonly complete: boolean;
+      /** The end of the file was reached and no cut line stands there. */
+      readonly whole: boolean;
+    };
+
 /** One normalised turn of a session transcript. */
 export interface SessionTurn {
   /** Adapter-specific stable id (UUID / sequence / synthetic). */
@@ -75,6 +108,12 @@ export interface SessionTurn {
   readonly text?: string;
   /** Tool-use blocks emitted by the agent in this turn. */
   readonly toolCalls?: ReadonlyArray<SessionToolCall>;
+  /**
+   * The answers this turn gives to earlier tool calls. A call no turn answers
+   * was cut off. Present only on a turn that holds an answer, and only where
+   * the format says whether a call failed.
+   */
+  readonly toolOutcomes?: ReadonlyArray<SessionToolOutcome>;
   /**
    * Host-assigned id of the DELEGATED agent that wrote this turn.
    *

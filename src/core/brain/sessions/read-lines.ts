@@ -27,6 +27,10 @@
  * emitting U+FFFD.
  */
 
+import { createHash } from "node:crypto";
+import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+
+import type { TranscriptPlace } from "../../paths/index.ts";
 import { SessionImportError } from "./types.ts";
 
 /**
@@ -144,4 +148,106 @@ export async function* readLines(path: string): AsyncGenerator<string> {
 export async function readFirstLine(path: string): Promise<string> {
   for await (const line of readLines(path)) return line;
   return "";
+}
+
+// ----- Reading on from a position --------------------------------------------
+
+/** The most bytes one look at a file reads. */
+export const READ_ON_MAX_BYTES = 8 * 1024 * 1024;
+/** How many bytes before a position its seal is made of. */
+const SEAL_BYTES = 256;
+const LINE_FEED = 0x0a;
+
+/** The lines of one look, each with the byte it begins at. */
+export type LinesRead =
+  | { readonly state: "gone" | "rewritten" }
+  | {
+      readonly state: "read";
+      readonly lines: ReadonlyArray<{ readonly offset: number; readonly text: string }>;
+      readonly place: TranscriptPlace;
+      readonly complete: boolean;
+      readonly whole: boolean;
+    };
+
+/** The bytes `[from, to)` of an open file; fewer when it ends before. */
+function bytesOf(fd: number, from: number, to: number): Buffer {
+  const out = Buffer.alloc(to - from);
+  let filled = 0;
+  while (filled < out.length) {
+    const got = readSync(fd, out, filled, out.length - filled, from + filled);
+    if (got === 0) break;
+    filled += got;
+  }
+  return out.subarray(0, filled);
+}
+
+const sealOf = (fd: number, offset: number): string =>
+  createHash("sha256")
+    .update(bytesOf(fd, Math.max(0, offset - SEAL_BYTES), offset))
+    .digest("hex")
+    .slice(0, 32);
+
+/** Run `read` on the regular file at `path`, or give `null` when there is none. */
+function onFile<T>(path: string, read: (fd: number, size: number) => T): T | null {
+  let fd: number;
+  try {
+    // A pipe or a device is never opened: the open itself can block.
+    if (!statSync(path).isFile()) return null;
+    fd = openSync(path, "r");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw ioError(path, err);
+  }
+  try {
+    return read(fd, fstatSync(fd).size);
+  } catch (err) {
+    throw ioError(path, err);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * The lines of `path` behind `place`, at most {@link READ_ON_MAX_BYTES} of
+ * them. The first look (`null`) begins at the start of the file, or at the
+ * first line inside its last part when the file is larger than one look. A
+ * line without its end is still being written: it is left for the next look.
+ * One longer than a whole look is passed over.
+ */
+export function readLinesOn(path: string, place: TranscriptPlace | null): LinesRead {
+  const read = onFile(path, (fd, size): LinesRead => {
+    if (place !== null && (size < place.offset || sealOf(fd, place.offset) !== place.seal)) {
+      return { state: "rewritten" };
+    }
+    const from = place?.offset ?? Math.max(0, size - READ_ON_MAX_BYTES);
+    const part = bytesOf(fd, from, Math.min(size, from + READ_ON_MAX_BYTES));
+    const lines: Array<{ offset: number; text: string }> = [];
+    let start = 0;
+    if (place === null && from > 0) start = part.indexOf(LINE_FEED) + 1;
+    for (let end = part.indexOf(LINE_FEED, start); end >= 0;) {
+      const text = stripTerminatorCr(part.toString("utf8", start, end));
+      lines.push({ offset: from + start, text });
+      start = end + 1;
+      end = part.indexOf(LINE_FEED, start);
+    }
+    const passed = start === 0 && part.length === READ_ON_MAX_BYTES ? part.length : start;
+    const offset = from + passed;
+    return {
+      state: "read",
+      lines,
+      place: { offset, seal: sealOf(fd, offset) },
+      complete: place !== null || from === 0,
+      whole: offset === size,
+    };
+  });
+  return read ?? { state: "gone" };
+}
+
+/** The line of `path` that begins at `offset`, or `null` when none ends within one look. */
+export function readLineAt(path: string, offset: number): string | null {
+  return onFile(path, (fd, size) => {
+    const part = bytesOf(fd, offset, Math.max(offset, Math.min(size, offset + READ_ON_MAX_BYTES)));
+    const end = part.indexOf(LINE_FEED);
+    return end < 0 ? null : stripTerminatorCr(part.toString("utf8", 0, end));
+  });
 }

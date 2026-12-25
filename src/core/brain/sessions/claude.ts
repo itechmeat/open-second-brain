@@ -33,10 +33,17 @@
  * marked `typed`.
  */
 
-import { readLines } from "./read-lines.ts";
+import { readLineAt, readLines, readLinesOn } from "./read-lines.ts";
 import { SESSION_TIMESTAMP_UNKNOWN } from "./types.ts";
 import type { SessionAdapter } from "./types.ts";
-import type { SessionToolCall, SessionTurn } from "../../paths/index.ts";
+import type {
+  PlacedTurn,
+  SessionToolCall,
+  SessionToolOutcome,
+  SessionTurn,
+  TranscriptPlace,
+  TranscriptRead,
+} from "../../paths/index.ts";
 
 interface ClaudeBlock {
   readonly type?: string;
@@ -44,6 +51,8 @@ interface ClaudeBlock {
   readonly name?: string;
   readonly id?: string;
   readonly input?: Record<string, unknown>;
+  readonly tool_use_id?: string;
+  readonly is_error?: unknown;
 }
 
 /**
@@ -112,6 +121,7 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
   }
   const texts: string[] = [];
   const tools: SessionToolCall[] = [];
+  const outcomes: SessionToolOutcome[] = [];
   for (const raw of content) {
     if (raw === null || typeof raw !== "object") continue;
     const b = raw as ClaudeBlock;
@@ -123,6 +133,8 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
         input: (b.input ?? {}) as Record<string, unknown>,
         ...(typeof b.id === "string" ? { id: b.id } : {}),
       });
+    } else if (b.type === "tool_result" && typeof b.tool_use_id === "string") {
+      outcomes.push({ id: b.tool_use_id, failed: b.is_error === true });
     }
   }
   const turn: SessionTurn = {
@@ -131,9 +143,23 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
     role,
     ...(texts.length > 0 ? { text: texts.join("\n") } : {}),
     ...(tools.length > 0 ? { toolCalls: tools } : {}),
+    ...(outcomes.length > 0 ? { toolOutcomes: outcomes } : {}),
     ...marks,
   };
   return turn;
+}
+
+/** The turn of one line, or null for a line that is none; `index` names a turn without an id. */
+function turnOfLine(line: string, index: number): SessionTurn | null {
+  const trimmed = line.trim();
+  if (trimmed === "") return null;
+  let obj: unknown;
+  try {
+    obj = JSON.parse(trimmed);
+  } catch {
+    return null; // malformed line: skipped silently; doctor / report can flag.
+  }
+  return turnFromLine(obj, index);
 }
 
 export const claudeAdapter: SessionAdapter = {
@@ -155,16 +181,23 @@ export const claudeAdapter: SessionAdapter = {
     let i = 0;
     for await (const line of readLines(path)) {
       i++;
-      const trimmed = line.trim();
-      if (trimmed === "") continue;
-      let obj: unknown;
-      try {
-        obj = JSON.parse(trimmed);
-      } catch {
-        continue; // malformed line — skip silently; doctor / report can flag.
-      }
-      const turn = turnFromLine(obj, i);
+      const turn = turnOfLine(line, i);
       if (turn) yield turn;
     }
+  },
+  readOn(path: string, place: TranscriptPlace | null): TranscriptRead {
+    const read = readLinesOn(path, place);
+    if (read.state !== "read") return read;
+    const { lines, ...rest } = read;
+    const turns: PlacedTurn[] = [];
+    for (const { offset, text } of lines) {
+      const turn = turnOfLine(text, offset);
+      if (turn !== null) turns.push({ offset, turn });
+    }
+    return { ...rest, turns };
+  },
+  readTurnAt(path: string, offset: number): SessionTurn | null {
+    const line = readLineAt(path, offset);
+    return line === null ? null : turnOfLine(line, offset);
   },
 };
