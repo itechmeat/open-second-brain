@@ -683,7 +683,8 @@ each asked id in the asked order, each with what the read of that id alone
 gives. An id that does not exist, is malformed or may not be read by the
 caller gives `{id, found: false}` in its place, and the others are still
 answered. So does a signal the answer for its topic leaves out: one that was
-corrected away, or that still waits in `Brain/pending/`. A page that cannot
+corrected away, that still waits in `Brain/pending/`, or whose page holds
+another id than its file name. A page that cannot
 be read as a memory adds `reason: "unparseable"`, except under an owner
 scope, where its owner is unknown and the row is a plain miss. Reading by id
 hides nothing for its age, so an expired memory is returned with its
@@ -698,7 +699,8 @@ go with `topic`: the entry of an ignored `topic` names them under
 anything, the first sent selector in that order answers: a `preference` with
 its refusal, the others with their empty answer and `selector`. A
 `preference` whose page is damaged ends the call with the error of its read,
-and no other selector is tried.
+and no other selector is tried; under an owner scope its owner is unknown, so
+it counts as not found.
 
 `second_brain_query` accepts `pattern` (string) and `limit` (1–500, default 50).
 `vault_health` accepts `repo` (string) for plugin manifest validation.

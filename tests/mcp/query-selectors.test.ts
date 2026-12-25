@@ -10,7 +10,7 @@
  */
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as fc from "fast-check";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
@@ -304,6 +304,20 @@ describe("memories by id", () => {
     ]);
   });
 
+  test("a signal page that holds the id of another signal is not found under its name", async () => {
+    const renamed = "sig-2026-05-01-renamed";
+    const { inbox, processed } = brainDirs(vault);
+    const page = join(processed, `${renamed}.md`);
+    writeFileSync(page, readFileSync(join(inbox, `${SIG}.md`)));
+    const rows = rowsOf(await ask(LOCAL, { ids: [renamed, SIG] }));
+    // The other tests read the same brain.
+    rmSync(page);
+    expect(rows).toMatchObject([
+      { id: renamed, found: false },
+      { id: SIG, found: true, signal: { id: SIG } },
+    ]);
+  });
+
   test("a lapsed signal and a processed one are found, a corrected one is not", async () => {
     const rows = rowsOf(await ask(LOCAL, { ids: [SIG_LAPSED, SIG_PROCESSED, SIG_CORRECTED] }));
     expect(rows.map((row) => row["found"])).toEqual([true, true, false]);
@@ -377,6 +391,19 @@ describe("the narrowest selector that finds something", () => {
     const alone = await outcome(LOCAL, { preference: PREF_DAMAGED });
     expect(typeof alone).toBe("string");
     expect(await outcome(LOCAL, { preference: PREF_DAMAGED, topic: TOPIC })).toBe(alone as string);
+  });
+
+  test("under an owner scope a damaged page is passed over as an unknown one", async () => {
+    for (const rest of [{}, { topic: TOPIC }]) {
+      const damaged = await outcome(SCOPED, { preference: PREF_DAMAGED, ...rest });
+      const absent = await outcome(SCOPED, { preference: PREF_ABSENT, ...rest });
+      expect(JSON.stringify(damaged).replaceAll(PREF_DAMAGED, "ID")).toBe(
+        JSON.stringify(absent).replaceAll(PREF_ABSENT, "ID"),
+      );
+    }
+    expect(await ask(SCOPED, { preference: PREF_DAMAGED, topic: TOPIC })).toMatchObject({
+      mode: "topic",
+    });
   });
 
   test("the arguments of a topic are named with it, and refused without it", async () => {

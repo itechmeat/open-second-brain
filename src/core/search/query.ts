@@ -378,7 +378,8 @@ function ruleNamed(
 
 /**
  * The signal `id` names, by the rules a topic is read with: the folders in
- * the same order, a corrected signal left out. Its expiry is not asked.
+ * the same order, a corrected signal left out. Its expiry is not asked. A
+ * page that holds another id than its name is not the signal asked for.
  */
 function signalNamed(
   records: RecordReads,
@@ -392,7 +393,9 @@ function signalNamed(
     if (page === null) continue;
     try {
       const [meta, body] = page.read();
-      if (!isTombstoned(meta)) return records.parseSignalPage(meta, body, page.path);
+      if (isTombstoned(meta)) continue;
+      const signal = records.parseSignalPage(meta, body, page.path);
+      if (signal.id === id) return signal;
     } catch {
       damaged = true;
     }

@@ -242,6 +242,16 @@ async function toolBrainQuery(
         }
       : null;
 
+  /**
+   * The rule `id` names. The owner of a page that cannot be read is unknown,
+   * so under an owner scope it is `null`, as a rule of another owner is.
+   */
+  const lookUpRule = (id: string, records: Parameters<typeof queryByPreference>[2]) => {
+    if (ownerScope === null) return queryByPreference(vault, id, records);
+    const memory = queryByIds(vault, [id.trim()], records)[0];
+    return typeof memory === "object" && memory !== null && "evidence" in memory ? memory : null;
+  };
+
   const readPreference = async (id: string): Promise<QueryOutcome> => {
     const { recordReadOperations } = await import("../rule-claims-operations.ts");
     const records = await recordReadOperations();
@@ -249,9 +259,8 @@ async function toolBrainQuery(
       // Asked before the page is parsed: a withheld page that fails to
       // parse would otherwise answer with the parser's error, which
       // names the page an absent id never could.
-      const rule = queryView.row(...recordRefs(id))
-        ? shapeRule(queryByPreference(vault, id, records))
-        : null;
+      const memory = queryView.row(...recordRefs(id)) ? lookUpRule(id, records) : null;
+      const rule = memory === null ? null : shapeRule(memory);
       // Every refusal carries the CALLER'S OWN ARGUMENT, which is what
       // `queryByPreference` throws for a preference that does not
       // exist. `BrainNotFoundError` formats the sentence itself, so
@@ -263,8 +272,8 @@ async function toolBrainQuery(
       if (rule === null) throw new BrainNotFoundError(id);
       return { found: true, count: rule.evidence.length, answer: { mode: "preference", ...rule } };
     } catch (exc) {
-      // A damaged page is no absence: its error ends the call, also when
-      // another selector could be answered.
+      // Without an owner scope a damaged page is no absence: its error ends
+      // the call, also when another selector could be answered.
       if (!(exc instanceof BrainNotFoundError)) throw exc;
       return { found: false, count: 0, answer: new Error(exc.message, { cause: exc }) };
     }

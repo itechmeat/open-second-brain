@@ -57,6 +57,7 @@ When a call of `brain_query` holds more than one of `preference`, `ids`, `topic`
 
 - **WHEN** a call holds a preference whose page does not parse and a known topic
 - **THEN** it fails with the error of the read of that preference alone, because the record is there
+- **AND** under an owner scope, where the owner of that page is unknown, the answer is the same as for an unknown preference
 
 #### Scenario: One selector
 
