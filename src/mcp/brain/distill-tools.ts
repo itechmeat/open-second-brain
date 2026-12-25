@@ -7,13 +7,15 @@
  * claims, checks every quoted span in them against the cited block or the
  * source, and writes one idempotent distillation page per source, listing
  * each claim with its block-level citation and a provenance section. The
- * response names the capture scope and, when spans were checked, the quotes
- * report; `strict_quotes` turns an unverified span into a refusal carrying
- * the `quote_unverified` wire code.
+ * response names the capture scope, the quotes report when spans were checked,
+ * and which marked blocks were cited when the source has any; `strict_quotes`
+ * turns an unverified span into a refusal carrying the `quote_unverified` wire
+ * code.
  */
 
 import { loadMarkdownNeutralizeMode } from "../../core/runtime/index.ts";
 import {
+  coverageFields,
   DISTILL_CLAIMS_MAX,
   distillSource,
   DistillValidationError,
@@ -98,6 +100,9 @@ async function toolBrainDistillSource(
         // Only when a claim held a quoted span: absence means nothing was
         // quoted, never "checked and clean" (that is `unquoted: 0`).
         ...(res.quotes !== undefined ? { quotes: res.quotes } : {}),
+        // Only when the source marks blocks: absence means there was nothing
+        // to count, never "none cited" (that is `cited: 0`).
+        ...(res.coverage !== undefined ? { coverage: coverageFields(res.coverage) } : {}),
       };
     },
   );

@@ -44,8 +44,10 @@ export interface NotesSessionGroup
       | "WriteSessionRequestError"
       | "abandonSession"
       | "approveSession"
+      | "noSourcePageNamed"
       | "openArtifactSession"
       | "sessionEnvelope"
+      | "sessionNamesSourcePage"
       | "sessionTargetWithheld"
     >,
     Pick<
@@ -274,8 +276,10 @@ export function openNotes(): NotesHandle {
         WriteSessionRequestError: engine.WriteSessionRequestError,
         abandonSession: engine.abandonSession,
         approveSession: engine.approveSession,
+        noSourcePageNamed: engine.noSourcePageNamed,
         openArtifactSession: engine.openArtifactSession,
         sessionEnvelope: engine.sessionEnvelope,
+        sessionNamesSourcePage: engine.sessionNamesSourcePage,
         sessionTargetWithheld: engine.sessionTargetWithheld,
         dispatchSubmit: panel.dispatchSubmit,
         openPanelSession: panel.openPanelSession,

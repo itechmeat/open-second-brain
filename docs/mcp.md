@@ -430,6 +430,8 @@ generic tokens:
 | `brain_artifact_unparseable` | a Brain artifact file (a preference or a retired rule, for example) could not be parsed |
 | `argument_forbidden` | `brain_scaffold_stub` was given an argument that belongs to its other action |
 | `quote_unverified` | `brain_distill_source` with `strict_quotes: true` refused the write because a quoted span in a claim did not verify against its source (see "Source distillation" below) |
+| `source_read_short` | `brain_ingest_source` was given a `lines_read` below the length of the file; the message names both numbers, and nothing was stored (see "How much of a source was read" below) |
+| `source_not_countable` | `brain_ingest_source` was given a `lines_read` for a source without lines to count: an address, a path that is not taken for a file of the vault (such as `notes.txt` at its top, see "Source ingest" below), a file that is not there or that the caller may not read, a file that is no text, or one larger than 8 MiB |
 | `store_write_failed` | a write on a machine that writes the brain store only did not land; the payload (`_meta` on a tool result, `error.data` on a JSON-RPC error) also carries `reason` (`no-store`, `no-device`, `root-inside-vault`, `partition-unavailable`, `shared-only`, `store-identity` or `store-error`) and `remedy`, one sentence naming the fix |
 | `vault_unreadable` | the machine cannot tell whether the vault holds a legacy `Brain/` tree, because the vault cannot be examined (its permissions, an I/O error), so the tool neither read nor wrote anything rather than answer from a guessed layout. The server starts on such a vault, answers `initialize` and `tools/list`, and each call reads the vault again, so it answers normally once the vault can be read. On a machine switched to the brain store the brain is in the store: while its vault folder cannot be examined or is gone, each call is served as on a server with no vault (see "Running with no vault"), and only a tool that needs the vault refuses, as a JSON-RPC error with this code in `error.data`, without writing anything or recreating the folder |
 
@@ -4047,6 +4049,23 @@ Result keys: `distillation_path`, `created`, `claim_count`, `source_hash`
 (absent when the source had no bytes to hash), `trust` (`trusted` or
 `untrusted`), and since v1.67.0 `capture_scope` (always present) and
 `quotes` (present only when at least one claim contains a quoted span).
+`coverage` is present when the source is a file of the vault with marked
+blocks (`^id`).
+
+### What a distillation leaves out
+
+`coverage` says how much of the marked source the claims cite: `blocks`, the
+number of marked blocks, `cited`, `percent` (whole percent, rounded down, so
+100 means all), `uncited`, the first 50 ids no claim cites in the order of the
+source, `uncited_total`, their full number, and `unknown`, the ids a claim
+cites and the source does not hold. A block that is marked twice counts once.
+A source without marked blocks, an address and an excerpt have no `coverage`:
+none is not zero percent. Nothing is written on the page, and an unknown id
+does not refuse the distillation.
+
+The figure and the quote check read the source as the caller is shown it. Below
+local reach a block or a sentence in a `<private>` part is one that does not
+exist.
 
 ### The quote check
 
@@ -4158,6 +4177,80 @@ checked against it. An excerpt is refused with `INVALID_PARAMS`, before
 anything is written, when the source is a file the vault holds (the file
 is the evidence), when it holds no text (only whitespace, control or
 format characters), when it contains NUL, or when it exceeds the cap.
+
+## Source ingest
+
+`brain_ingest_source` keeps one summary page per source under
+`Brain/sources/`. A file of the vault is one source however its path is
+written: `Articles/a.md`, `./Articles/a.md`, `Articles/../Articles/a.md` and
+`[[Articles/a.md]]` lead to the same summary and the same distillation. A page
+an earlier release wrote for `./Articles/a.md` is updated in place. Two
+addresses that differ in a slash or in the part after `#` stay two sources. A
+file at the top of the vault counts as a file of the vault only when it is a
+note (`.md`): `notes.txt` alone could be an address, so it keeps the spelling it
+is given with. So does a file below a top folder with a dot in its name
+(`v1.2/a.md`), which could be a host.
+`brain_search_by_source` and `brain_delete_by_source` compare paths in the same
+way, so any spelling of the path finds what was written under another one.
+
+Text that only has to be found needs no ingest: `brain_create_note` stores it,
+and a Markdown file of the vault that its scope takes in is in the search index
+anyway. A file of another format is not.
+
+A `brain_write_session` that submits or approves a page with
+`kind: brain-source` for a source that has another page of this kind is
+refused with `source-has-page`, and the refusal names that page: cite the
+source from a page of another kind, or open the session on the page that
+exists. The record of the session keeps the refusal without the name of the
+page. A page marked private that the caller may not read is not mentioned and
+refuses nothing; where the store keeps one in its private part, the call is
+refused with the fixed answer that every write gets there, which names no page.
+Two pages of one source from an earlier release stay as they are;
+`brain_hygiene` reports them together.
+
+### How much of a source was read
+
+`lines_read` is the number of lines of the file the agent read before it wrote
+the summary. The length is measured from the file: its line feeds, plus one
+for a last line without one; below local reach it is the text without its
+`<private>` parts, as the caller got it. A smaller number, or 0 for a file with
+a line, is refused with `source_read_short` before anything is stored, so the
+next `brain_ingest_batch_plan` still offers a file that is new or has changed
+since its last ingest. An accepted number stands in the answer and on the page
+as `source_lines_read`; the page leaves it out when it counts the lines of a
+`<private>` part. It is `null` in the answer when the file changed before
+the page was made; after a later change the count stands for the counted bytes
+alone. The next plan offers the file again either way. Without the argument an
+ingest behaves as before, and the page says nothing about it. It is a guard
+against forgetting: a caller that sends a false number is believed.
+
+### When a source was written
+
+`event_time` is the date of the source itself: a day as `YYYY-MM-DD`, or a full
+ISO 8601 time with `Z` or an offset, read as UTC without one. The page keeps it
+as `authored_at` and `valid_from`, a time in UTC, and `created_at` stays the time
+of the ingest. A search hit shows it when it lies after 1970-01-01, and a search
+with `since` and `until` judges the page by it. A value of another form, a day that does not exist and a date in the future
+are refused before anything is stored; a day counts as future until it has begun
+in some time zone. So is a date that is not before a `valid_until` of the page
+that is still ahead; one that has passed is dropped by the ingest, which brings
+the page back. A later ingest without the argument keeps the date, one with another
+date replaces it.
+
+### When a source changes afterwards
+
+The summary page of a file in the vault carries the sha256 of the file as
+`source_content_hash`, as a distillation does, unless the file is private or
+holds a `<private>` part. The page of an HTML, CSV or TSV file carries the
+digest its section was derived from, as before. The `freshness` detector of `brain_hygiene`, part of
+the default scan, compares it with the file: a changed source is reported with
+the page, the source and both digests, a source that is gone as missing. One
+more finding of the level `info` counts the summaries without a digest, which
+the next ingest of the source adds, and the pages it could not check. The scan
+changes nothing, and one scan reads at most 256 MiB of sources. Below local
+reach a file that is or may be private in part is read without counting towards
+that number. The scan then names no digest and says nothing about a source that is private or
+missing.
 
 ## Safety notes
 

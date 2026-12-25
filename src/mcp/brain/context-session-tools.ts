@@ -43,10 +43,12 @@ export async function toolBrainWriteSession(
     approveSession,
     dispatchSubmit,
     listWriteSessions,
+    noSourcePageNamed,
     openArtifactSession,
     openPanelSession,
     readWriteSession,
     sessionEnvelope,
+    sessionNamesSourcePage,
     sessionTargetWithheld,
   } = await (await import("../../core/brain/notes/index.ts")).openNotes().session();
   const readable = readableAtContextReachOrUndefined(ctx);
@@ -59,6 +61,11 @@ export async function toolBrainWriteSession(
     }
     return id;
   };
+  /** The source page lookup of a commit; the ingest loads only when the text is a source page. */
+  const sourcePagesFor = async (sessionId: string, artifact?: string) =>
+    sessionNamesSourcePage(ctx.vault, { sessionId, artifact })
+      ? await (await import("../rule-claims-operations.ts")).sourcePageLookup(readable)
+      : noSourcePageNamed;
   try {
     switch (op) {
       case "open": {
@@ -120,10 +127,10 @@ export async function toolBrainWriteSession(
       case "submit": {
         const id = requireReadableSession();
         const text = coerceStr(args, "text", true)!;
-        // The schema pack read and the write binding, loaded where the tool submits.
+        // The schema pack read and the operations of a commit, loaded where the tool submits.
         const policy = await (
           await import("../rule-claims-operations.ts")
-        ).sessionSubmitOperations();
+        ).sessionSubmitOperations(await sourcePagesFor(id, text));
         return asRecord(
           dispatchSubmit(ctx.vault, {
             configPath: ctx.configPath ?? defaultConfigPath(),
@@ -134,13 +141,16 @@ export async function toolBrainWriteSession(
         );
       }
       case "approve": {
-        // The write binding the commit reads, loaded where the tool approves
-        // a parked session.
-        const policy = await (await import("../rule-claims-operations.ts")).policyGroups("binding");
+        const id = requireReadableSession();
+        // The operations the commit reads, loaded where the tool approves a
+        // parked session.
+        const policy = await (
+          await import("../rule-claims-operations.ts")
+        ).sessionBindingOperations(await sourcePagesFor(id));
         return asRecord(
           approveSession(
             ctx.vault,
-            { sessionId: requireReadableSession(), policy },
+            { sessionId: id, policy },
             ctx.configPath ?? defaultConfigPath(),
           ),
         );

@@ -412,6 +412,40 @@ const EXACT_DATE_RE =
  * as UTC, so its day never depends on the machine.
  */
 export function coerceExactIsoDate(args: Record<string, unknown>, key: string): Date | null {
+  return readExactIsoDate(args, key)?.at ?? null;
+}
+
+/** How long before midnight UTC a day begins in the earliest time zone, UTC+14. */
+const EARLIEST_ZONE_MS = 14 * 60 * 60 * 1000;
+
+/**
+ * {@link coerceExactIsoDate} for the date a document was written on, in the
+ * form it is stored in: a day as it was given, a time in UTC. One that has not
+ * come yet is refused; a day has come once it has begun in some time zone.
+ */
+export function coercePastIsoDate(
+  args: Record<string, unknown>,
+  key: string,
+  now: Date,
+): string | null {
+  const date = readExactIsoDate(args, key);
+  if (date === null) return null;
+  const latest = now.getTime() + (date.isDay ? EARLIEST_ZONE_MS : 0);
+  if (date.at.getTime() > latest) {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `argument '${key}' lies in the future (${date.at.toISOString()}); ` +
+        `give the day as YYYY-MM-DD, or the time in ISO 8601, at which the document was written`,
+    );
+  }
+  const [day, time] = date.at.toISOString().split("T") as [string, string];
+  return date.isDay ? day : `${day}T${time.slice(0, "HH:MM:SS".length)}Z`;
+}
+
+function readExactIsoDate(
+  args: Record<string, unknown>,
+  key: string,
+): { readonly at: Date; readonly isDay: boolean } | null {
   const raw = coerceStr(args, key, false);
   if (raw === null) return null;
   const parts = EXACT_DATE_RE.exec(raw.trim());
@@ -421,7 +455,7 @@ export function coerceExactIsoDate(args: Record<string, unknown>, key: string): 
     // The parser rolls 31 February over into March: the day it answers must be the day given.
     if (!Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(day!)) {
       const at = separator === undefined ? midnight : new Date(`${day}T${time}${zone ?? "Z"}`);
-      if (!Number.isNaN(at.getTime())) return at;
+      if (!Number.isNaN(at.getTime())) return { at, isDay: separator === undefined };
     }
   }
   throw new MCPError(

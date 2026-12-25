@@ -21,9 +21,10 @@ import type {
 import {
   brainVerbContext,
   parse,
-  policyGroups,
   resolveBrainAgent,
+  sessionBindingOperations,
   sessionSubmitOperations,
+  sourcePageLookup,
 } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";
 
@@ -105,13 +106,20 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
     WriteSessionRequestError,
     abandonSession,
     approveSession,
+    noSourcePageNamed,
     openArtifactSession,
     sessionEnvelope,
+    sessionNamesSourcePage,
     dispatchSubmit,
     listWriteSessions,
     readWriteSession,
     sweepWriteSessions,
   } = await (await import("../../../core/brain/notes/index.ts")).openNotes().session();
+  /** The source page lookup of a commit; the ingest loads only when the text is a source page. */
+  const sourcePagesFor = async (sessionId: string, artifact?: string) =>
+    sessionNamesSourcePage(vault, { sessionId, artifact })
+      ? await sourcePageLookup()
+      : noSourcePageNamed;
 
   try {
     switch (op) {
@@ -145,13 +153,14 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
           process.stderr.write(`${USAGE}\n`);
           return 2;
         }
-        // The schema pack read and the write binding, loaded where the
-        // command submits.
-        const policy = await sessionSubmitOperations();
+        const text = readBody(flags["file"] as string | undefined);
+        // The schema pack read and the operations of a commit, loaded where
+        // the command submits.
+        const policy = await sessionSubmitOperations(await sourcePagesFor(id, text));
         const env = dispatchSubmit(vault, {
           configPath: defaultConfigPath(),
           sessionId: id,
-          text: readBody(flags["file"] as string | undefined),
+          text,
           policy,
         });
         return emitEnvelope(env, asJson);
@@ -165,9 +174,9 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
         }
         let env: WriteSessionEnvelope;
         if (op === "approve") {
-          // The write binding the commit reads, loaded where the command
+          // The operations the commit reads, loaded where the command
           // approves a parked session.
-          const policy = await policyGroups("binding");
+          const policy = await sessionBindingOperations(await sourcePagesFor(id));
           env = approveSession(vault, { sessionId: id, policy }, defaultConfigPath());
         } else {
           env = abandonSession(vault, { sessionId: id });

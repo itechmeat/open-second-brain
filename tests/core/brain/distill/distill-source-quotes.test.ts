@@ -33,6 +33,7 @@ import {
   QuoteCheckError,
 } from "../../../../src/core/sources/distill/quote-verdict.ts";
 import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
+import { withPrivateWithheld } from "../../../../src/core/store/caller-reach.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
@@ -246,5 +247,87 @@ describe("distillSource - a source the caller may not read", () => {
     );
     expect(res.quotes?.verified_in_block).toBe(1);
     expect(res.sourceHash).toBe(hashFile(join(vault, SOURCE)));
+  });
+});
+
+const seed = (text: string): void => writeFileSync(join(vault, SOURCE), text, "utf8");
+
+/** Each failed span as the index of its claim and its outcome. */
+const outcomes = (res: DistillSourceResult): ReadonlyArray<string> =>
+  res.quotes?.findings.map((f) => `${f.claim} ${f.outcome}`) ?? [];
+
+/** The message strict mode refuses `claim` with below local reach. */
+function refusal(claim: DistillClaim): string {
+  try {
+    withPrivateWithheld(true, () => distill([claim], { strictQuotes: true }));
+  } catch (err) {
+    expect(err).toBeInstanceOf(QuoteCheckError);
+    return (err as Error).message;
+  }
+  throw new Error("the claim was not refused");
+}
+
+/**
+ * A page the caller may read can hold a part it is not shown. The check reads
+ * the text the caller is shown, so what stands in such a part is answered like
+ * what stands nowhere, while a local caller is answered from all of it.
+ */
+describe("distillSource - a part of the source marked private", () => {
+  const SHOWN = "Shown words settle slowly.";
+  const KEPT = "Kept words settle quickly.";
+  const { notInSource, blockNotFound } = QUOTE_CHECK_OUTCOME;
+  const CLAIMS: ReadonlyArray<DistillClaim> = [
+    { text: "It says “Shown words settle slowly”.", block: "open" },
+    { text: "It says “Kept words settle quickly”." },
+    { text: "It says “Kept words settle quickly”.", block: "kept" },
+    { text: "It says “words that stand nowhere”." },
+    { text: "It says “words that stand nowhere”.", block: "nowhere" },
+  ];
+
+  const PLACES: ReadonlyArray<readonly [string, string]> = [
+    ["a closed part", `${SHOWN} ^open\n\n<private>\n${KEPT} ^kept\n</private>\n\nLast.\n`],
+    ["a part inside a line", `${SHOWN} ^open\n\nThen <private>${KEPT} ^kept\n</private> last.\n`],
+    ["a part that is never closed", `${SHOWN} ^open\n\n<private>\n${KEPT} ^kept\n\nLast.\n`],
+  ];
+  const BOTH_LINE_ENDS = PLACES.flatMap(([where, text]) => [
+    [where, text] as const,
+    [`${where}, CRLF`, text.replaceAll("\n", "\r\n")] as const,
+  ]);
+
+  test.each(BOTH_LINE_ENDS)("below local reach %s answers as what is not there", (_, text) => {
+    seed(text);
+    const res = withPrivateWithheld(true, () => distill(CLAIMS));
+    expect(outcomes(res)).toEqual([
+      `1 ${notInSource}`,
+      `2 ${blockNotFound}`,
+      `3 ${notInSource}`,
+      `4 ${blockNotFound}`,
+    ]);
+    expect(res.quotes?.verified_in_block).toBe(1);
+    expect(page(res)).toContain("- It says Kept words settle quickly.\n");
+    // The digest names the file, whoever asks.
+    expect(res.sourceHash).toBe(hashFile(join(vault, SOURCE)));
+  });
+
+  test.each(BOTH_LINE_ENDS)("at local reach %s is checked like the rest", (_, text) => {
+    seed(text);
+    const res = distill(CLAIMS);
+    expect(outcomes(res)).toEqual([`3 ${notInSource}`, `4 ${blockNotFound}`]);
+    expect(res.quotes?.verified_in_block).toBe(2);
+    expect(res.quotes?.verified_in_source).toBe(1);
+    expect(res.sourceHash).toBe(hashFile(join(vault, SOURCE)));
+  });
+
+  test("strict mode refuses a kept sentence as it refuses one that is nowhere", () => {
+    seed(PLACES[0]![1]);
+    expect(refusal(CLAIMS[1]!)).toBe(refusal(CLAIMS[3]!));
+    expect(refusal(CLAIMS[2]!)).toBe(refusal(CLAIMS[4]!));
+  });
+
+  test("a second definition of a block inside the part does not make the shown one ambiguous", () => {
+    seed(`${SHOWN} ^open\n\n<private>\n${KEPT} ^open\n</private>\n`);
+    const claims = [CLAIMS[0]!];
+    expect(withPrivateWithheld(true, () => distill(claims)).quotes?.findings).toEqual([]);
+    expect(outcomes(distill(claims))).toEqual([`0 ${QUOTE_CHECK_OUTCOME.blockAmbiguous}`]);
   });
 });
