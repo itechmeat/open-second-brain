@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * writers.
  */
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 
 import { join } from "node:path";
 
@@ -24,6 +24,10 @@ import {
   onBoth,
   useEnv,
 } from "../fixtures/memory-twins.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+
+// The first hook builds two whole brains; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let twins: MemoryTwins;
 beforeAll(() => {

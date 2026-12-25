@@ -46,6 +46,7 @@ import { partitionRecords, switchDevice } from "../core/brain/store-only/fixture
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
+import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { request } from "./remote-reader-fixture.ts";
 
@@ -63,8 +64,6 @@ type Mode = (typeof MODES)[number];
 /** Every withheld page has this in its name, its topic and its text. */
 const HIDDEN = "zzhidden";
 const DAY = "2026-05-04";
-/** Far above what reading each text once takes, and far below reading it for each character. */
-const LINEAR_CEILING_MS = 10_000;
 
 /** The id of the page or the record at `path`. */
 const idOf = (path: string): string => basename(path, ".md");
@@ -1421,31 +1420,45 @@ describe("on page files", () => {
     expect(await notesAt(at, REMOTE)).toEqual(open);
   });
 
-  test("a text of any length is judged in a moment, and a name in it is found", async () => {
-    const at = brain("files");
-    pageAt(at, `Brain/entities/The ${HIDDEN}.md`, true);
-    const refs = reachView(at.vault, REMOTE);
-    const long = (part: string): string => part.repeat(200_000 / part.length);
-    const texts = [
-      ...["(", "!", "*", ".", "[["].map((part) => `see Brain/entities/The ${long(part)}x`),
-      ...["!", "*", ":", "-", "_"].map((part) => `see Brain/entities/The${long(part)}x end`),
-      ...["a", "a/", "[["].map((part) => `a/b ${long(part)}`),
-      `Brain/${long("a/")}b ${long("(")}x`,
-      `Brain/${long("a")} ${long("(")}x`,
-      `see pref-a${long(".")}x and pref-b${long("_")}x`,
-      long("Brain/entities/a((((((((((((( "),
-    ];
-    const started = performance.now();
-    for (const text of texts)
-      expect([text.slice(0, 40), textShown(refs, text)]).toEqual([text.slice(0, 40), true]);
-    expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
-    for (const end of ["(", "'", "!!!!!", long("!"), ` ${long("(")}`]) {
-      expect([end.slice(0, 9), textShown(refs, `see Brain/entities/The ${HIDDEN}${end}`)]).toEqual([
-        end.slice(0, 9),
-        false,
-      ]);
-    }
-  });
+  test(
+    "a text of any length is judged in a moment, and a name in it is found",
+    async () => {
+      const at = brain("files");
+      pageAt(at, `Brain/entities/The ${HIDDEN}.md`, true);
+      const refs = reachView(at.vault, REMOTE);
+      const long = (part: string, size = 200_000): string => part.repeat(size / part.length);
+      const texts: ReadonlyArray<(size: number) => string> = [
+        ...["(", "!", "*", ".", "[["].map(
+          (part) => (size: number) => `see Brain/entities/The ${long(part, size)}x`,
+        ),
+        ...["!", "*", ":", "-", "_"].map(
+          (part) => (size: number) => `see Brain/entities/The${long(part, size)}x end`,
+        ),
+        ...["a", "a/", "[["].map((part) => (size: number) => `a/b ${long(part, size)}`),
+        (size) => `Brain/${long("a/", size)}b ${long("(", size)}x`,
+        (size) => `Brain/${long("a", size)} ${long("(", size)}x`,
+        (size) => `see pref-a${long(".", size)}x and pref-b${long("_", size)}x`,
+        (size) => long("Brain/entities/a((((((((((((( ", size),
+      ];
+      for (const build of texts) {
+        // A view remembers the names of a text, so each measured call asks a new one.
+        expectLinear(build, (each) => textShown(reachView(at.vault, REMOTE), each), 6_250, {
+          maxSize: 50_000,
+          minMs: 20,
+          runs: 3,
+        });
+        const text = build(200_000);
+        expect([text.slice(0, 40), textShown(refs, text)]).toEqual([text.slice(0, 40), true]);
+      }
+      for (const end of ["(", "'", "!!!!!", long("!"), ` ${long("(")}`]) {
+        expect([
+          end.slice(0, 9),
+          textShown(refs, `see Brain/entities/The ${HIDDEN}${end}`),
+        ]).toEqual([end.slice(0, 9), false]);
+      }
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
 
   test("a page that cannot be read may be the one a row is about", async () => {
     const { note, reconcile } = BRAIN_LOG_EVENT_KIND;
