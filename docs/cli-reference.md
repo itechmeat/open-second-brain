@@ -837,12 +837,14 @@ Each runs only when something shows that the owner makes the call:
    the owner's statement "I make this call". An agent never writes it:
    the pre-tool hook refuses a command of an agent that holds it.
 3. **On a scratch brain** it runs with no more ado: every folder of the
-   brain (the store, the vault, the folder of the pages) lies in a
-   temporary folder of the machine, or its machine config says
-   `scratch_brain: true`. Links are followed, those of the store's two
-   partitions too. Neither counts for the brain that the account's
-   own config file names, so a temporary config that points at a real
-   vault makes nothing scratch. A second real brain, which another config
+   brain (the store, the vault, the folder of the pages) and the server's
+   token map beside the machine config lie in a temporary folder of the
+   machine, or that config says `scratch_brain: true`. Links are
+   followed, those of the store's two partitions too, and so is the
+   marker of a store that moved. Neither counts for the brain that the
+   account's own config file names, so a temporary config that points at
+   a real vault makes nothing scratch, nor for a config in the folder of
+   that file, which shares its token map. A second real brain, which another config
    file names, has no such protection: a call whose `TMPDIR` is a folder
    above it takes it for a scratch one.
 

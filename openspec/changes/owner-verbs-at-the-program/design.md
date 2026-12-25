@@ -101,12 +101,14 @@ Out of the table by the same rule:
 
 A brain is scratch when either holds:
 
-1. Its store, its vault and the folder of its pages, where it has them, all lie in a temporary folder of the machine (the system's temporary folder, `/tmp`, `/var/tmp`), with links resolved. A temporary folder that holds the account's home folder does not count.
+1. Its store, its vault and the folder of its pages, where it has them, and the token map beside the call's configuration file all lie in a temporary folder of the machine (the system's temporary folder, `/tmp`, `/var/tmp`), with links resolved. A temporary folder that holds the account's home folder does not count.
 2. The configuration file of the call says `scratch_brain: true`.
 
-Neither holds when a folder of the brain is, holds or lies in a folder of the brain that the account's own default configuration names. The account's home is taken from the system's user record and not from `HOME`, and that configuration is read without the environment. So a temporary configuration, a temporary folder set by a variable, or a mark in a file of an agent's own makes nothing scratch when it points at the real vault, and the mark in the default file counts for nothing.
+Neither holds when a folder of the brain is, holds or lies in a folder of the brain that the account's own default configuration names. The account's home is taken from the system's user record and not from `HOME`. On Windows that record is the profile list of the registry, since the runtime answers from `USERPROFILE` there; an account whose folder has a name past ASCII is the exception, and its home is the one the variable names. That configuration is read without the environment. So a temporary configuration, a temporary folder set by a variable, or a mark in a file of an agent's own makes nothing scratch when it points at the real vault, and the mark in the default file counts for nothing.
 
-The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there. So does each partition of the store, which may be a link of its own: a copy of a store that keeps such a link still writes to the original.
+The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there. So does each partition of the store, which may be a link of its own: a copy of a store that keeps such a link still writes to the original. A store that moved is opened where its marker says, so that root counts too, for the call's brain and for the account's.
+
+The token map of the network server lies beside the configuration file. A scratch configuration in the folder of the account's own shares the map, so it makes nothing scratch, for any verb: it belongs in a folder of its own.
 
 The store and the vault are the ones this call would act on: `--config`, `--vault`, the environment and the pointer files are followed as the verb follows them. So a temporary configuration that names the real vault is not scratch.
 

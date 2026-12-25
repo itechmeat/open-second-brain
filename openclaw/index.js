@@ -10055,6 +10055,7 @@ var init_store_engine = __esm(() => {
   init_retirement();
   init_stream();
   init_torn_line();
+  init_relocation();
 });
 
 // src/core/store/compare.ts

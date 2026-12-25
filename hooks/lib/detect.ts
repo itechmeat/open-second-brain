@@ -2272,9 +2272,15 @@ const GIT_RUNS_RE: ReadonlyMap<string, RegExp> = new Map([
   ["grep", /^(?:-[^-ABCefm]*O|--op)/],
 ]);
 
-/** Whether the words after `git` use it to read, record or send a text. */
+/**
+ * Whether the words after `git` use it to read, record or send a text. Of
+ * the options in front of the use only two are passed over: `-c`,
+ * `--exec-path` and `--paginate` can start a program.
+ */
 function gitHandlesText(words: ReadonlyArray<string | null>): boolean {
-  const [use, ...rest] = words[0] === "-C" ? words.slice(2) : words;
+  let at = 0;
+  while (words[at] === "-C" || words[at] === "--no-pager") at += words[at] === "-C" ? 2 : 1;
+  const [use, ...rest] = words.slice(at);
   if (typeof use !== "string" || !GIT_TEXT_COMMANDS.has(use)) return false;
   const runs = GIT_RUNS_RE.get(use);
   return runs === undefined || !rest.some((word) => word !== null && runs.test(word));
