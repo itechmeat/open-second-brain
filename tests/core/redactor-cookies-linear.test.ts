@@ -56,6 +56,10 @@ const ROWS: ReadonlyArray<readonly [string, (size: number) => string]> = [
     "glued headers of private names",
     (n) => `curl ${repeated("-HCookie:<private>a=</private>b ")(n)}`,
   ],
+  ["names a token took", (n) => `Cookie: ${repeated("***REDACTED***_b; ")(n)}`],
+  ["long names before a hidden one", repeated(`Cookie: ${"a".repeat(250)}***REDACTED***_b `)],
+  ["share links without a key", repeated("https://send.bitwarden.com/#aaaa***REDACTED")],
+  ["share links with a cut address", repeated("https://pass.proton.***REDACTED***aaaa")],
   ["digits and colons", repeated("123456:")],
   ["dotted token parts", repeated("dp.st.ab.")],
 ];
