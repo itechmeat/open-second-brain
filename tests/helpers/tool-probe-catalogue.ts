@@ -112,6 +112,7 @@ export const SCOPED_SURFACES: ReadonlyArray<ScopedSurface> = [
   { name: "brain_query", source: SCOPE_SOURCE.argument, gated: false },
   { name: "brain_search", source: SCOPE_SOURCE.argument, gated: false },
   { name: "brain_search_expand", source: SCOPE_SOURCE.argument, gated: false },
+  { name: "brain_search_fields", source: SCOPE_SOURCE.argument, gated: false },
   { name: "brain_file_context", source: SCOPE_SOURCE.argument, gated: false },
   { name: "brain_deep_synthesis", source: SCOPE_SOURCE.argument, gated: false },
   { name: "brain_search_by_source", source: SCOPE_SOURCE.argument, gated: false },

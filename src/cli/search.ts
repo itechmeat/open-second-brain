@@ -37,6 +37,8 @@ const KNOWN_VERBS = new Set([
   "watch",
   "vector-backfill",
   "event-anchor-backfill",
+  "properties",
+  "comments",
 ]);
 
 export async function handleSearchSubcommand(argv: ReadonlyArray<string>): Promise<number> {
@@ -97,6 +99,10 @@ export async function handleSearchSubcommand(argv: ReadonlyArray<string>): Promi
         return await (
           await import("./search/verbs/event-anchor-backfill.ts")
         ).cmdSearchEventAnchorBackfill(rest);
+      case "properties":
+        return await (await import("./search/verbs/annotations.ts")).cmdSearchProperties(rest);
+      case "comments":
+        return await (await import("./search/verbs/annotations.ts")).cmdSearchComments(rest);
       default:
         process.stderr.write(`error: unknown search verb: ${verb}\n`);
         return 2;

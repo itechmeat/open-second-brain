@@ -355,8 +355,9 @@ describe("the capability report states the ceiling it runs under", () => {
     // (124); topics added brain_topic (125); the dream owner added
     // brain_dream_owner (126); the task board added brain_board (127); the
     // pulse board added brain_pulse (128); the rule subjects added
-    // brain_rules (129).
-    expect(evaluated.available_tool_count).toBe(129);
+    // brain_rules (129); the listings of what notes carry added
+    // brain_search_fields (130).
+    expect(evaluated.available_tool_count).toBe(130);
     expect(evaluated.advertised_tool_count).toBe(8);
   });
 });

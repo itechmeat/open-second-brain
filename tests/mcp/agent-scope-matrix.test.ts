@@ -139,7 +139,7 @@ beforeEach(async () => {
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(
     join(vault, "notes", "owned-a.md"),
-    `---\nowner: ${OWNER_A}\n---\n\n${QUERY} ${PROBE_TERMS} owned by a\n`,
+    `---\nowner: ${OWNER_A}\n---\n\n${QUERY} ${PROBE_TERMS} owned by a\n<!-- ask a -->\n`,
   );
   writeFileSync(join(vault, "notes", "shared.md"), `# Shared\n\n${QUERY} ${PROBE_TERMS} shared\n`);
   makePref("shared");
@@ -422,6 +422,18 @@ test("brain_search_expand refuses another owner's chunk as if it were absent", a
   await expect(
     call("brain_search_expand", { chunk_id: hit!.chunkId, agent_scope: OWNER_B }),
   ).rejects.toThrow(`chunk not found: ${hit!.chunkId}`);
+});
+
+test("brain_search_fields counts no property and lists no comment of another owner's note", async () => {
+  const lists = async (scope: Record<string, unknown>): Promise<string> =>
+    (await call("brain_search_fields", { list: "properties", key: "owner", ...scope })) +
+    (await call("brain_search_fields", { list: "comments", ...scope }));
+  const unscoped = await lists({});
+  expect(unscoped).toContain(`"value":"${OWNER_A}"`);
+  expect(unscoped).toContain("notes/owned-a.md");
+  const scoped = await lists({ agent_scope: OWNER_B });
+  expect(scoped).not.toContain(OWNER_A);
+  expect(scoped).not.toContain("notes/owned-a.md");
 });
 
 test("second_brain_query excludes another owner's pages from the listing", async () => {

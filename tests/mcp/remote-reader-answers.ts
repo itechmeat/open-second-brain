@@ -266,6 +266,10 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
     test: "search-expand-scopes.test.ts",
     asks: Array.from({ length: 60 }, (_, n) => ({ chunk_id: n + 1 })),
   },
+  brain_search_fields: {
+    untaggedOnly: true,
+    lists: [{ list: "properties", key: "topic" }, { list: "comments" }],
+  },
   brain_secrets: { never: MACHINE },
   brain_session_checkpoint: {
     never: CALLER_TEXT,

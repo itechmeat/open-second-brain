@@ -792,15 +792,17 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  * from the tension tools, which walk the notes a tension quotes, so the
  * file-level sweep now sees it. It is classified covered.
  */
-const MCP_TOOL_POPULATION_SIZE = 91;
+const MCP_TOOL_POPULATION_SIZE = 92;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**
  * Measured: hand-enumerated CLI verb mirrors. 20 -> 21: `brain attest`
  * (delivery trust) joins as the CLI mirror of `brain_attestations`; the
  * keygen and sign subverbs are operator-only and read no vault page.
+ * 21 -> 23: `search properties` and `search comments`, the two listings of
+ * `brain_search_fields`.
  */
-const CLI_VERB_POPULATION_SIZE = 21;
+const CLI_VERB_POPULATION_SIZE = 23;
 
 describe("visibility surface census", () => {
   test("every category is one of the two closed values", () => {
@@ -906,6 +908,7 @@ describe("visibility surface census", () => {
         "brain_search",
         "brain_search_by_source",
         "brain_search_expand",
+        "brain_search_fields",
         "brain_skill_proposals",
         "brain_stale_scan",
         "brain_tension",
@@ -994,7 +997,9 @@ describe("visibility surface census", () => {
         "brain deep-synthesis",
         "brain file-context",
         "brain query",
+        "search comments",
         "search expand",
+        "search properties",
         "search query",
       ]);
     });

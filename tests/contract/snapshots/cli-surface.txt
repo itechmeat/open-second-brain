@@ -1585,6 +1585,33 @@ search vector-backfill
 search event-anchor-backfill
   summary Resolve event anchors for indexed documents that have none (dry-run unless --apply)
   flag --json boolean inherited
+search properties
+  summary List the frontmatter keys of the notes (no store records) a search can filter by, with types, values and page counts (--key lists every value of one key)
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --visibility string-array
+  flag --agent-scope string
+  flag --session-scope string
+  flag --project-scope string
+  flag --limit string
+  flag --cursor string
+  flag --key string
+  flag --min-count string
+  flag --json boolean inherited
+search comments
+  summary List path, line and text of the HTML comments in the notes (no store records), outside code fences (--text keeps those that hold a text)
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --visibility string-array
+  flag --agent-scope string
+  flag --session-scope string
+  flag --project-scope string
+  flag --limit string
+  flag --cursor string
+  flag --text string
+  flag --json boolean inherited
 vault
   summary Vault scope and profile verbs
   flag --json boolean inherited

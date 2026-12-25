@@ -25,6 +25,7 @@ import { join } from "node:path";
 
 import { nestedCommand } from "../../src/cli/command-manifest.ts";
 import { VAULT_FLAGS } from "../../src/cli/search/helpers.ts";
+import { LIST_FLAGS } from "../../src/cli/search/verbs/annotations.ts";
 import { searchQueryFlags } from "../../src/cli/search/verbs/query.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 import { parsedFlagSchema } from "../helpers/parsed-flag-schema.ts";
@@ -111,6 +112,20 @@ const COVERED: ReadonlyArray<CoveredVerb> = Object.freeze([
     minFlags: 10,
     witness: ["section", "string"],
   },
+  {
+    verb: "properties",
+    source: "annotations.ts",
+    marker: "export async function cmdSearchProperties",
+    minFlags: 10,
+    witness: ["min-count", "string"],
+  },
+  {
+    verb: "comments",
+    source: "annotations.ts",
+    marker: "export async function cmdSearchComments",
+    minFlags: 9,
+    witness: ["text", "string"],
+  },
 ]);
 
 /**
@@ -137,7 +152,7 @@ function verbFlagSchema(entry: CoveredVerb): ReadonlyMap<string, string> {
     file: join(VERBS_DIR, entry.source),
     marker: entry.marker,
     callOpen: "parseFlags(argv, {",
-    spreads: { "...VAULT_FLAGS": VAULT_FLAGS },
+    spreads: { "...VAULT_FLAGS": VAULT_FLAGS, "...LIST_FLAGS": LIST_FLAGS },
   });
 }
 

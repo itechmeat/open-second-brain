@@ -559,6 +559,10 @@ o2b search - Search the vault index:
   search vector-backfill        Compute vectors for indexed chunks that have none (dry-run unless --apply)
       flags: --vault --config --db --apply --force-cost --path --progress
   search event-anchor-backfill  Resolve event anchors for indexed documents that have none (dry-run unless --apply)
+  search properties             List the frontmatter keys of the notes (no store records) a search can filter by, with types, values and page counts (--key lists every value of one key)
+      flags: --vault --config --db --visibility --agent-scope --session-scope --project-scope --limit --cursor --key --min-count
+  search comments               List path, line and text of the HTML comments in the notes (no store records), outside code fences (--text keeps those that hold a text)
+      flags: --vault --config --db --visibility --agent-scope --session-scope --project-scope --limit --cursor --text
 
 o2b vault - Vault scope and profile verbs:
   vault status   Show vault policy walk summary

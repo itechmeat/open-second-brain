@@ -8144,6 +8144,153 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "brain_search_fields",
+      "description": "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. Notes only, no store records.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "string",
+            "enum": [
+              "properties",
+              "comments"
+            ],
+            "description": "What to list."
+          },
+          "key": {
+            "type": "string",
+            "description": "properties: list every value of this key."
+          },
+          "min_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "properties: only values on at least this many pages."
+          },
+          "text": {
+            "type": "string",
+            "description": "comments: only those that hold this exact text."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Entries per page (default 50)."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Pagination cursor returned as next_cursor by a prior call."
+          },
+          "visibility": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As in brain_search."
+          },
+          "agent_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          },
+          "session_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          },
+          "project_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          }
+        },
+        "required": [
+          "list"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "total",
+          "next_cursor"
+        ],
+        "properties": {
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "pages",
+                "types",
+                "values",
+                "more_values"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "pages": {
+                  "type": "integer"
+                },
+                "types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "count"
+                    ],
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "more_values": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "line",
+                "text"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_cursor": {}
+        }
+      }
     }
   ]
 }

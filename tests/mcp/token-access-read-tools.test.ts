@@ -123,6 +123,8 @@ const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
   "brain_route_metrics summary": () => ({ operation: "summary" }),
   brain_search_by_source: () => ({ source_file: "notes/lattice.md" }),
   brain_search_expand: ({ chunk }) => ({ chunk_id: chunk }),
+  "brain_search_fields properties": () => ({ list: "properties" }),
+  "brain_search_fields comments": () => ({ list: "comments" }),
   brain_session_describe: () => ({ session_id: SESSION, topics: true }),
   brain_session_expand: ({ recalled }) => ({ id: recalled }),
   "brain_session_grep match": () => ({ query: "lattice" }),
