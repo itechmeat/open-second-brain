@@ -7,6 +7,7 @@ A write session answered `done` on a machine whose brain is in the store, but wr
 ## What Changes
 
 - The page of a write session goes through the page store of the lanes: a record on a machine whose brain is in the store, a file elsewhere.
+- A file an earlier release left, not imported yet, still takes the commit itself, and the answer says so: its import would otherwise put the old text over the new page.
 - A path no record of the store can have is refused with `target-unnamed` before the session exists, and again at the commit.
 
 ## Capabilities

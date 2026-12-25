@@ -16,6 +16,7 @@ import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
 import { probeIndexedStore, storeIndexPath } from "../../../src/core/store/index-location.ts";
 import { listIngestedSources } from "../../../src/core/sources/ingest/sources-registry.ts";
+import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
 import {
   laneEntryInPrivate,
   readLaneText,
@@ -25,6 +26,9 @@ import {
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv, type LaneMode } from "./fixtures/lane-env.ts";
 
@@ -37,6 +41,7 @@ const {
   openPanelSession,
 } = await openNotes().session();
 const { search } = await openSearch().search();
+const { runAutoTransition } = await openStoreMigration().transition();
 const { reindexVault } = await openSearch().index();
 
 /** Zero: every search looks at the store at once. */
@@ -102,6 +107,20 @@ function leaveFile(e: LaneEnv, target: string, text: string): string {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
   return path;
+}
+
+/** The import of late writes, as a session start or `o2b brain migrate-store` runs it. */
+function importLateWrites(e: LaneEnv): void {
+  const run = runAutoTransition({
+    store: openStore({ root: e.env.storeRoot, device: "dev-a" }),
+    vault: e.vault,
+    agent: "tester",
+    at: migrationSite(),
+    vaultId: null,
+    trigger: "worker",
+    preferenceText: MIGRATION_HOST.preferenceText,
+  });
+  expect(["imported", "idle"]).toContain(run.status);
 }
 
 for (const mode of LANE_MODES) {
@@ -218,17 +237,36 @@ describe("a page of a write session on a store machine", () => {
     expect(laneEntryInPrivate(e.vault, join(e.vault, SOURCE))).toBe(true);
   });
 
-  test("a merge takes in the file an earlier release left, and leaves the file as it is", () => {
+  test("a page still in the file an earlier release left keeps what is committed when it is imported", () => {
     const e = env("store");
-    const left = leaveFile(e, SOURCE, page("the north shore"));
+    const REPORT = "Brain/reports/terns.md";
+    const merged = leaveFile(e, SOURCE, page("the north shore"));
+    const overwritten = leaveFile(e, REPORT, page("the north shore"));
     expect(commit(e, SOURCE, page("the pier")).errors.map((x) => x.code)).toEqual([
       "target-exists",
     ]);
-    expect(textAt(e, SOURCE)).toBeNull();
-    expect(commit(e, SOURCE, page("the marsh"), "merge").status).toBe("done");
+    expect(readFileSync(merged, "utf8")).toBe(page("the north shore"));
+
+    const done = commit(e, SOURCE, page("the marsh"), "merge");
+    expect([done.status, done.prompt]).toEqual([
+      "done",
+      expect.stringContaining("o2b brain migrate-store"),
+    ]);
+    expect(commit(e, REPORT, page("the dunes"), "overwrite").status).toBe("done");
+    // The store must not hold a copy that the import would put the file over.
+    expect([textAt(e, SOURCE), textAt(e, REPORT)]).toEqual([null, null]);
+    expect(readFileSync(overwritten, "utf8")).toBe(page("the dunes"));
+
+    importLateWrites(e);
+    expect(textAt(e, SOURCE)).toBe(readFileSync(merged, "utf8"));
     expect(textAt(e, SOURCE)).toContain("the north shore");
     expect(textAt(e, SOURCE)).toContain("the marsh");
-    expect(readFileSync(left, "utf8")).toBe(page("the north shore"));
+    expect(textAt(e, REPORT)).toBe(page("the dunes"));
+
+    // Imported once, the page lives in the store and the file is history.
+    expect(commit(e, REPORT, page("the cliff"), "overwrite").status).toBe("done");
+    importLateWrites(e);
+    expect(textAt(e, REPORT)).toBe(page("the cliff"));
   });
 
   test("a removed page can be created again", () => {

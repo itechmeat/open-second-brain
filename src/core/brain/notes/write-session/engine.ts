@@ -25,7 +25,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { FileAlreadyExistsError } from "../../../fs-atomic.ts";
+import { atomicWriteFileSync, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
 import type { RuleCallerPort } from "../../../rules/index.ts";
@@ -498,6 +498,11 @@ export function commitArtifact(
   ) {
     return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
   }
+  // Such a file is the only copy of its page until the import of late writes
+  // takes it in, and that import puts the file's text over what the store
+  // holds by then. The commit goes into the file, so the import brings it
+  // along; an entry written beside the file would be replaced by the old text.
+  const awaitsImport = read === null && stored === undefined && existsSync(absolute);
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
   const mergedOnto =
     session.intent !== "merge"
@@ -515,7 +520,8 @@ export function commitArtifact(
   // where this machine keeps its pages there, and a file elsewhere, so the
   // lists and the search that read the lane find it on both.
   try {
-    writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
+    if (awaitsImport) atomicWriteFileSync(absolute, text);
+    else writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
   } catch (exc) {
     // Another writer took the target since the check above.
     if (session.intent !== "create" || !(exc instanceof FileAlreadyExistsError)) throw exc;
@@ -527,7 +533,11 @@ export function commitArtifact(
     updatedAt: now,
     pendingArtifact: null,
     lastErrors: [],
-    prompt: "Committed - no further generation needed.",
+    prompt: awaitsImport
+      ? `Committed to the file ${session.targetPath}, which the brain store has not taken in yet: ` +
+        "no list and no search shows it before `o2b brain migrate-store` has run. " +
+        "No further generation needed."
+      : "Committed - no further generation needed.",
   });
   saveWriteSession(vault, done);
   auditTerminal(vault, done, now);

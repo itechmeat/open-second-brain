@@ -4,7 +4,7 @@
 
 ### Requirement: The page of a write session is a page of its lane
 
-A session that answers `done` SHALL have written its page where the lists and the search of this machine read the lane. On a machine whose brain is in the store it SHALL write nothing into the vault.
+A session that answers `done` SHALL have written its page where the lists and the search of this machine read the lane. On a machine whose brain is in the store it SHALL write nothing into the vault, except into a file that lies at the target and that the store has not taken in yet.
 
 #### Scenario: A source page on a machine with a store
 
@@ -15,6 +15,11 @@ A session that answers `done` SHALL have written its page where the lists and th
 
 - **WHEN** the last step of a panel is submitted on such a machine
 - **THEN** its note is a page of `Brain/decisions/panels/` in the store
+
+#### Scenario: A file that was never imported lies at the target
+
+- **WHEN** a session merges onto or overwrites such a file and answers `done`
+- **THEN** the file holds the committed page, the answer says that it waits for the import, and after the import the store holds the committed page
 
 #### Scenario: A private page is written again
 
