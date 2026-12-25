@@ -478,11 +478,11 @@ describe("the rule for observed work, over generated histories", () => {
   const PARTS = [1, 2, 3, 4] as const;
   const PART_RUNS = 500;
   const besideReached = new Reached();
+  const partsDone: number[] = [];
 
   test.each(PARTS)(
     "beside a move of the rule the order changes nothing: not the card, its claims and proposals, nor what is written later, part %i",
     async (part) => {
-      const reached = besideReached;
       await fc.assert(
         fc.property(
           fc.constantFrom(...WAYS),
@@ -527,7 +527,7 @@ describe("the rule for observed work, over generated histories", () => {
             if (isRead && move !== undefined) {
               const claim: Ask = { kind: "card-claim", body: { authority: "agent" } };
               own.push(asked(35, OWN, claim, [move.id], "reader"));
-              reached.add(`${ask.kind} beside a move another hand read`);
+              besideReached.add(`${ask.kind} beside a move another hand read`);
             }
             const { id } = asked(60, OWN, ask, [head], by);
             const laterIds = then.map((_, index) => asked(70 + index, OWN, RULE_NOTE, [head]).id);
@@ -559,7 +559,8 @@ describe("the rule for observed work, over generated histories", () => {
                 });
                 f = fold(records);
                 states.push(shown(f));
-                if (outcomeOf(f, records.at(-1)!) === "applied") reached.add(`then ${next.kind}`);
+                if (outcomeOf(f, records.at(-1)!) === "applied")
+                  besideReached.add(`then ${next.kind}`);
               }
               return states;
             });
@@ -571,17 +572,20 @@ describe("the rule for observed work, over generated histories", () => {
                 r.kind !== "card-note" &&
                 outcomeOf(first, r) === "applied",
             );
-            reached.add(`${ask.kind} ${ruled ? "beside" : "over"} ${rule.at(-1)!.kind}`);
-            if (claimed && from === "doing") reached.add("claimed before");
-            if (proposed) reached.add("proposed before");
+            besideReached.add(`${ask.kind} ${ruled ? "beside" : "over"} ${rule.at(-1)!.kind}`);
+            if (claimed && from === "doing") besideReached.add("claimed before");
+            if (proposed) besideReached.add("proposed before");
           },
         ),
         { numRuns: PART_RUNS, seed: RUNS.seed + part },
       );
+      partsDone.push(part);
     },
   );
 
   test("the histories of the four parts reach every situation", () => {
+    // Filled by the parts above: this says something only when each of them ran and passed.
+    expect(partsDone).toEqual([...PARTS]);
     expect(
       besideReached.short([
         "card-claim beside card-close",
