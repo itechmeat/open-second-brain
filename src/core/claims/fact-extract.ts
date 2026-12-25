@@ -38,7 +38,7 @@ import {
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
-import { sanitiseTextField } from "../redactor.ts";
+import { REDACTION_PLACEHOLDER, sanitiseTextField } from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
@@ -184,7 +184,11 @@ export function extractFacts(text: string): ExtractedFact[] {
         const spanKey = `${family}\u0000${span.toLowerCase()}`;
         if (seenSpans.has(spanKey)) continue;
         seenSpans.add(spanKey);
-        if (family === "url") urlRanges.push([start, end] as const);
+        if (family === "url") {
+          urlRanges.push([start, end] as const);
+          // What is left of a login link names no page.
+          if (span.includes(REDACTION_PLACEHOLDER)) continue;
+        }
         out.push(Object.freeze({ family, text: span, line: i + 1 }));
       }
     }

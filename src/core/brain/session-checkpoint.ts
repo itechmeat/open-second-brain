@@ -54,6 +54,7 @@ import { appendSessionSummary, type SessionSummaryDigest } from "./session-summa
 import { writeSignal } from "../rules/signal.ts";
 import type { WriteSignalOptions } from "../rules/index.ts";
 import { isoDate, isoSecond } from "../paths/index.ts";
+import { stripSignInSecretsIn } from "../redactor.ts";
 import { titleSlug } from "../text/index.ts";
 import type { BrainSignalSign } from "../paths/index.ts";
 
@@ -267,7 +268,9 @@ function saveUnderConfig(
 
   const createdAt = input.createdAt ?? isoSecond(new Date());
   const key = checkpointKey(sessionId);
-  const contentHash = computePayloadHash(checkpointPayloadFields(input));
+  // Hashed without one-time codes and login links, as the summary is stored:
+  // the digest of the original beside it would tell a short code.
+  const contentHash = computePayloadHash(stripSignInSecretsIn(checkpointPayloadFields(input)));
 
   // Whole-checkpoint idempotency consult BEFORE any write: a matching
   // retry short-circuits to a deduped no-op; a differing payload for the

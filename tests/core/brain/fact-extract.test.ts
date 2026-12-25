@@ -11,6 +11,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { extractFacts, factDedupHash } from "../../../src/core/claims/fact-extract.ts";
+import { REDACTION_PLACEHOLDER } from "../../../src/core/redactor.ts";
 
 function families(text: string): string[] {
   return extractFacts(text).map((f) => f.family);
@@ -34,6 +35,10 @@ describe("extractFacts - structural families (language-neutral)", () => {
     expect(urls("mon site https://example.com tourne sur un hébergement statique")).toEqual([
       "https://example.com",
     ]);
+  });
+
+  test("url: what is left of a login link names no page", () => {
+    expect(urls(`open https://example.com/${REDACTION_PLACEHOLDER} to sign in`)).toEqual([]);
   });
 
   test("email: a bare address extracts regardless of surrounding language", () => {

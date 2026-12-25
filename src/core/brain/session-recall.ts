@@ -1004,7 +1004,8 @@ function importRawTurn(
   dedupe: DedupeIndex,
 ): ContinuityRecord {
   // Without its one-time codes and login links: a digest of a short code
-  // would give it away.
+  // would give it away. A row an earlier release stored for such a turn has
+  // the digest of the original, so a re-import adds this one beside it.
   const original = stripSignInSecrets(turn.text ?? "");
   // Keyed on this text as a whole, so a re-import of the same transcript
   // dedupes against rows written before the registry existed as well as

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
+import { stripSignInSecrets } from "../redactor.ts";
 import { sanitizePreCompactText } from "./pre-compact-extract.ts";
 import { appendPinnedContext, readPinnedContext } from "./pinned.ts";
 
@@ -156,7 +157,7 @@ function runAudit(
     return emptyResult(false, false, null, errors);
   }
 
-  const summaryHash = hash(split.summaryBody);
+  const summaryHash = hash(stripSignInSecrets(split.summaryBody));
   const dedupeKey = `${input.sessionId}:${summaryHash}`;
   if (findExistingAudit(vault, dedupeKey) !== null) {
     // The same compaction was already audited for this session. Re-running
