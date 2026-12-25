@@ -173,6 +173,15 @@ export async function processesEnded(
   await waitFor(() => workerGone(outbox));
 }
 
+/** End the machines of one test, the last one first: each puts back the variables the one before it set. */
+export async function cleanUpMachines(machines: CaptureMachine[]): Promise<void> {
+  for (const made of machines.splice(0).toReversed()) {
+    // oxlint-disable-next-line no-await-in-loop -- one machine at a time
+    await processesEnded(made.env);
+    made.cleanup();
+  }
+}
+
 /**
  * Whether no worker holds the outbox `outbox`. One that has not taken its
  * lock yet is not seen: a test that needs its end waits for

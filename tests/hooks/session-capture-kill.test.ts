@@ -16,8 +16,8 @@ import { parkedIn, waitingIn } from "../core/delivery/fixtures/outbox.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import {
   type CaptureMachine,
+  cleanUpMachines,
   makeCaptureMachine,
-  processesEnded,
   runHook,
   SILENT,
   seenByHost,
@@ -37,15 +37,7 @@ const CONTENT_RE =
   /^(?:writeSync an open file|openSync [^ ]*\.jsonl|(?:renameSync|unlinkSync|writeFileSync|openSync) (?:capture-outbox|parked|handoffs)\/.*)$/;
 
 const machines: CaptureMachine[] = [];
-afterEach(cleanUp);
-
-async function cleanUp(): Promise<void> {
-  for (const made of machines.splice(0).toReversed()) {
-    // oxlint-disable-next-line no-await-in-loop -- each puts back the variables the one before it set
-    await processesEnded(made.env);
-    made.cleanup();
-  }
-}
+afterEach(() => cleanUpMachines(machines));
 
 /** A machine with both events in its outbox, as the hook hands them over. */
 async function machine(): Promise<CaptureMachine> {
@@ -207,7 +199,7 @@ describe.skipIf(IS_WINDOWS)("a worker of the real capture killed before a write"
         }),
       );
       // oxlint-disable-next-line no-await-in-loop -- a batch at a time
-      await cleanUp();
+      await cleanUpMachines(machines);
     }
   });
 });

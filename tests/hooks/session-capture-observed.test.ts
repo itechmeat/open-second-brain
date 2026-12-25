@@ -36,8 +36,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import {
   type CaptureMachine,
   type HookOptions,
+  cleanUpMachines,
   makeCaptureMachine,
-  processesEnded,
   runHook,
   seenByHost,
   settled,
@@ -51,12 +51,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const FAIL_SPAWN = join(import.meta.dir, "fixtures", "fail-spawn-preload.ts");
 
 const machines: CaptureMachine[] = [];
-afterEach(async () => {
-  for (const made of machines.splice(0).toReversed()) {
-    await processesEnded(made.env);
-    made.cleanup();
-  }
-});
+afterEach(() => cleanUpMachines(machines));
 
 /** A machine, a session of a person on it and the repository it works in, whose time began `ago` ms ago. */
 function setup(ago = 40 * SECOND) {

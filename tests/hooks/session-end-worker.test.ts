@@ -28,6 +28,7 @@ import {
   CAPTURE_HOOK,
   type CaptureMachine,
   holdWorkerLock,
+  cleanUpMachines,
   makeCaptureMachine,
   processesEnded,
   runHook,
@@ -97,13 +98,7 @@ function machine(): CaptureMachine {
   }
   return at;
 }
-afterEach(async () => {
-  for (const made of machines.splice(0).toReversed()) {
-    // oxlint-disable-next-line no-await-in-loop -- one machine at a time
-    await processesEnded(made.env);
-    made.cleanup();
-  }
-});
+afterEach(() => cleanUpMachines(machines));
 
 const alphaOf = (at: CaptureMachine): string => join(at.parent, "work", "alpha");
 const storeOf = (at: CaptureMachine) => openStore({ root: at.storeRoot, device: DEVICE });

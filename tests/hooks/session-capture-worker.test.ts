@@ -29,6 +29,7 @@ import {
   CAPTURE_HOOK,
   type CaptureMachine,
   holdWorkerLock,
+  cleanUpMachines,
   makeCaptureMachine,
   processesEnded,
   runHook,
@@ -49,13 +50,7 @@ function machine(brain: "store" | "vault" = "store"): CaptureMachine {
   machines.push(made);
   return made;
 }
-afterEach(async () => {
-  for (const made of machines.splice(0).toReversed()) {
-    // oxlint-disable-next-line no-await-in-loop -- one machine at a time
-    await processesEnded(made.env);
-    made.cleanup();
-  }
-});
+afterEach(() => cleanUpMachines(machines));
 
 const prompt = (text: string): Record<string, unknown> => ({
   hook_event_name: "UserPromptSubmit",
