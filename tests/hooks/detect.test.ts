@@ -306,6 +306,53 @@ describe("detectHookRuntime", () => {
     ).toBe("claudecode");
   });
 
+  describe("with a folder of its own (CLAUDE_CONFIG_DIR)", () => {
+    const env = { HOME: "/home/dev", CLAUDE_CONFIG_DIR: "/srv/claude-work" };
+    const cases: ReadonlyArray<readonly [string, string, NodeJS.ProcessEnv, HookRuntime]> = [
+      ["a transcript there", "/srv/claude-work/projects/-w/a.jsonl", env, "claudecode"],
+      [
+        "a folder written with a slash at its end",
+        "/srv/claude-work/projects/-w/a.jsonl",
+        { ...env, CLAUDE_CONFIG_DIR: "/srv/claude-work/" },
+        "claudecode",
+      ],
+      [
+        "a Windows folder",
+        "C:\\Work\\claude\\projects\\p\\a.jsonl",
+        { HOME: "C:\\Users\\x", CLAUDE_CONFIG_DIR: "C:\\Work\\claude" },
+        "claudecode",
+      ],
+      [
+        "a Windows folder written with a backslash at its end",
+        "C:\\Work\\claude\\projects\\p\\a.jsonl",
+        { HOME: "C:\\Users\\x", CLAUDE_CONFIG_DIR: "C:\\Work\\claude\\" },
+        "claudecode",
+      ],
+      ["the default folder as before", "/home/dev/.claude/projects/-w/a.jsonl", env, "claudecode"],
+      ["a path elsewhere", "/srv/other/projects/-w/a.jsonl", env, "unknown"],
+      [
+        "a folder whose name only begins alike",
+        "/srv/claude-work-2/projects/a.jsonl",
+        env,
+        "unknown",
+      ],
+      [
+        "a path that leaves the folder",
+        "/srv/claude-work/projects/../../o/a.jsonl",
+        env,
+        "unknown",
+      ],
+      ["another file of the folder", "/srv/claude-work/a.jsonl", env, "unknown"],
+      ["a Codex transcript", "/home/dev/.codex/sessions/2026/a.jsonl", env, "codex"],
+      ["an empty value", "/projects/a.jsonl", { ...env, CLAUDE_CONFIG_DIR: " " }, "unknown"],
+      ["no value", "/srv/claude-work/projects/a.jsonl", { HOME: "/home/dev" }, "unknown"],
+    ];
+    test.each(cases)("%s", async (_, transcript_path, from, runtime) => {
+      expect(detectHookRuntime({ transcript_path }, from)).toBe(runtime);
+      expect(await detectHookRuntimeOnDemand({ transcript_path }, from)).toBe(runtime);
+    });
+  });
+
   test("Codex transcript path → codex", () => {
     expect(
       detectHookRuntime(

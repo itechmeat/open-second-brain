@@ -19,7 +19,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, posix, sep } from "node:path";
 
 import { ORIGIN_CHANNEL_FIELD } from "../../../origin-channel.ts";
@@ -36,10 +36,16 @@ import {
   type BrainSchemaVocabulary,
   ARTIFACT_MAX_BYTES,
 } from "../../../paths/index.ts";
-import { brainRelOf, heldInStore, storeEntryRead } from "../../../store/lane-entry-store.ts";
+import {
+  brainRelOf,
+  heldInStore,
+  laneTargetRefusal,
+  fileTakenIn,
+  leftFileWithheld,
+} from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
 import { lanePlaceOf } from "../../../store/lane-paths.ts";
-import { textAtReach } from "../../../store/lane-reach-guard.ts";
+import { LaneEntryWithheldError, textAtReach } from "../../../store/lane-reach-guard.ts";
 import type { ExistingTargetInfo, WriteSessionError } from "./types.ts";
 
 export { ARTIFACT_MAX_BYTES } from "../../../paths/index.ts";
@@ -225,34 +231,78 @@ export function buildCorrectionPrompt(errors: ReadonlyArray<WriteSessionError>):
 }
 
 /**
- * The text at the write-session target `absolute` when it is a lane path
- * whose pages live in the store on this machine: the store entry's text
- * read at the caller's reach (`readLaneText`), `null` when the store
- * holds no entry there. A file left at such a path answers for nothing
- * (change `lane-reach-residuals`, design R3). `undefined` for any other
- * target, whose text is the file at that path.
+ * The refusal of a target whose pages live in the store on this machine
+ * and whose path no entry of the store can have (`laneTargetRefusal`: a
+ * lane folder in another letter case, a name with a line break, a sync
+ * tool's conflict copy), or `null`. A page written there would be a file that no
+ * list and no search reads. A machine whose pages are files refuses none.
  */
-export function storeTargetText(vault: string, absolute: string): string | null | undefined {
+export function storeTargetRefusal(vault: string, targetPath: string): WriteSessionError | null {
+  const absolute = join(vault, targetPath);
+  if (!heldInStore(vault, absolute)) return null;
+  const refusal = laneTargetRefusal(brainRelOf(vault, absolute));
+  if (refusal === null) return null;
+  return err(
+    "target-unnamed",
+    "target",
+    `${JSON.stringify(targetPath)} is no page of the brain store: ${refusal}; nothing was written`,
+  );
+}
+
+/** What stands at a write-session target; {@link sessionTargetAt} decides it. */
+export interface SessionTarget {
+  /**
+   * - `free`: nothing. A file there is history the store decides without.
+   * - `entry`: the store entry, as the caller's reach shows it.
+   * - `file`: the file, on a machine whose pages are files.
+   * - `unsettled`: a file the store has no page for and did not certainly take
+   *   in ({@link fileTakenIn}), so it may be the only copy of its text.
+   *   Nothing may be committed until an import has settled it.
+   */
+  readonly kind: "free" | "entry" | "file" | "unsettled";
+  /** The text of an `entry` or a `file`; `null` for the others. */
+  readonly read: () => string | null;
+}
+
+const NO_TEXT = (): null => null;
+
+/** The one answer to what a session would create, merge onto or replace at `absolute`. */
+export function sessionTargetAt(vault: string, absolute: string): SessionTarget {
   if (!heldInStore(vault, absolute) || lanePlaceOf(brainRelOf(vault, absolute)) === null) {
-    return undefined;
+    return existsSync(absolute)
+      ? { kind: "file", read: () => readFileSync(absolute, "utf8") }
+      : { kind: "free", read: NO_TEXT };
   }
-  return readLaneText(vault, absolute);
+  const text = readLaneText(vault, absolute);
+  if (text !== null) return { kind: "entry", read: () => text };
+  const free = provedAbsent(absolute) || fileTakenIn(vault, absolute);
+  return { kind: free ? "free" : "unsettled", read: NO_TEXT };
+}
+
+/** Whether nothing lies at `path`; a path that cannot be examined may hold a file. */
+function provedAbsent(path: string): boolean {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (err) {
+    const { code } = err as NodeJS.ErrnoException;
+    return code === "ENOENT" || code === "ENOTDIR";
+  }
 }
 
 /**
- * Whether the write-session target `absolute` is a lane path held in the
- * store on this machine whose key no record of the store holds, a live
- * entry or a removal, in a fold read whole: a target the store never
- * held. A file left at such a path decides as before (a `create` is
- * refused as existing, a `merge` merges onto it); a removed target is
- * occupied by nothing, whatever file is left (design R3).
+ * Below local reach, refuse with the fixed answer a target where an unsettled
+ * file lies that the caller may not see, before anything is said of it.
  */
-export function storeTargetNeverHeld(vault: string, absolute: string): boolean {
-  if (!heldInStore(vault, absolute) || lanePlaceOf(brainRelOf(vault, absolute)) === null) {
-    return false;
+export function assertUnsettledFileAtReach(
+  vault: string,
+  absolute: string,
+  target?: SessionTarget,
+): void {
+  if (!leftFileWithheld(absolute)) return;
+  if ((target ?? sessionTargetAt(vault, absolute)).kind === "unsettled") {
+    throw new LaneEntryWithheldError();
   }
-  const read = storeEntryRead(vault, absolute);
-  return read.whole && read.value === null && read.authority === null;
 }
 
 /**
@@ -260,7 +310,7 @@ export function storeTargetNeverHeld(vault: string, absolute: string): boolean {
  * path is free; the engine attaches the result to envelopes so the
  * caller can decide on overwrite/merge intent with evidence in hand.
  * A target the store holds is described from its store entry at the
- * caller's reach ({@link storeTargetText}). Below local reach the text is
+ * caller's reach ({@link sessionTargetAt}). Below local reach the text is
  * described without its private regions.
  */
 export function inspectExistingTarget(
@@ -270,16 +320,11 @@ export function inspectExistingTarget(
   const absolute = join(vault, targetPath);
   let content: string;
   try {
-    const read = storeTargetText(vault, absolute);
-    const stored = read === null && storeTargetNeverHeld(vault, absolute) ? undefined : read;
-    if (stored === null) return null;
-    if (stored !== undefined) {
-      content = stored;
-    } else {
-      if (!existsSync(absolute)) return null;
-      if (!statSync(absolute).isFile()) return null;
-      content = readFileSync(absolute, "utf8");
-    }
+    const target = sessionTargetAt(vault, absolute);
+    if (target.kind === "file" && !statSync(absolute).isFile()) return null;
+    const text = target.read();
+    if (text === null) return null;
+    content = text;
   } catch {
     return null;
   }

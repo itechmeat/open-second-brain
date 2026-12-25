@@ -713,7 +713,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/notes/lifecycle.ts": {
     categories: [C.lifecycleMove, C.retentionDelete],
-    calls: ["copyFileSync", "linkSync", "renameSync", "unlinkSync"],
+    calls: ["linkSync", "renameSync", "unlinkSync"],
     reason:
       "the note-file rename / move / archive is a relocation whose write half is " +
       "`linkSync` - a second NAME for the source inode, re-confirmed on disk before the " +
@@ -721,9 +721,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "never leaving the filesystem. It relinks rather than re-rendering, so a note's " +
       "own prose AND its exact bytes survive whatever their encoding; reading it as " +
       "UTF-8 and writing the string back replaced every unpaired byte with U+FFFD. " +
-      "`copyFileSync` with `COPYFILE_EXCL` is the `EXDEV` arm, for a vault with a mount " +
-      "point inside it, and has the same two properties that matter: byte-exact and " +
-      "refuse-if-present. `renameSync` completes the case-only rename, where the " +
+      "The `EXDEV` arm, for a vault with a mount point inside it, copies through the " +
+      "shared atomic writer, refuse-if-present. `renameSync` completes the case-only rename, where the " +
       "destination NAMES the source entry: the inode gets a third, private name, the " +
       "source name goes, and the rename attaches the staged name to the destination - " +
       "so the bytes are reachable under some name at every instant. The second " +
@@ -733,16 +732,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/notes/folder-lifecycle.ts": {
     categories: [C.lifecycleMove],
-    calls: ["rmdirSync", "unlinkSync"],
+    calls: ["rmdirSync"],
     reason:
-      "the folder move's per-file relocation rides the file surface's own shared " +
-      "helpers, so the module's direct calls are the emptied-directories prune and " +
-      "one fault cleanup: `rmdirSync` removes each directory the moves emptied, " +
+      "the folder move's per-file relocation, and the name a failed one takes back, " +
+      "ride the file surface's own shared helpers, so the module's direct call is " +
+      "the emptied-directories prune: `rmdirSync` removes each directory the moves emptied, " +
       "deepest first, and refuses a non-empty directory, so a folder whose subtree " +
-      "still holds a failed file keeps it; the one `unlinkSync` drops a destination " +
-      "name a mid-set fault linked after the source name's drop had already failed, " +
-      "with the source name still holding that inode. No byte is ever reached, and " +
-      "the report names where every file stands.",
+      "still holds a failed file keeps it. No byte is ever reached, and the report names where every file stands.",
   },
   "src/core/brain/recompile.ts": {
     categories: [C.lifecycleMove],
@@ -2020,7 +2016,13 @@ const DIRECT_WRITE_ROWS = 106;
  * 136 -> 138: the two device-local records of the store migration
  * (`auto-removal-notice.ts`, `relocation-surface.ts`) join when the
  * vocabulary is read through a door as well.
- * 138 -> 139: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are created through the shared exclusive writer.
+ * 138 -> 139: `src/core/brain/notes/lifecycle.ts` copies a note that moves
+ * to another device through the shared atomic writer instead of
+ * `copyFileSync`, so a copy cut short leaves nothing under the new name.
+ * 139 -> 140: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are created through the shared exclusive writer.
+ * 140 -> 139: a write session writes its pages through the lane page store
+ * alone, so `src/core/brain/notes/write-session/engine.ts` calls the
+ * shared writer no more.
  */
 const SHARED_HELPER_ROWS = 139;
 
@@ -2351,7 +2353,10 @@ const UNSTAMPED_DIRECT_ROWS = 105;
  * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
  * 131 -> 132: the watermark of the transition import, device-local, and no note.
  * 132 -> 134: two device-local records of the store migration, and no note.
- * 134 -> 135: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
+ * 134 -> 135: the move of a note to another device, which keeps its bytes
+ * and with them the origin channel it was written with.
+ * 135 -> 136: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
+ * 136 -> 135: a write session writes its pages through the lane page store alone.
  */
 const UNSTAMPED_SHARED_ROWS = 135;
 

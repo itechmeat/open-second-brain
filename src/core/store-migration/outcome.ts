@@ -195,6 +195,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
       result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
         preferenceText: host.preferenceText,
         recordWatermark: true,
+        named: true,
         ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
         ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
       });
@@ -216,7 +217,11 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // shard reads in full, as the removal and the rollback do.
     const unseen = unseenHeldShards(store);
     const unseenShards = [...unseen.unreadable, ...unseen.partial].toSorted();
-    const complete = result.converged && result.held_back === 0 && unseenShards.length === 0;
+    const complete =
+      result.converged &&
+      result.held_back === 0 &&
+      result.waiting_for_store === undefined &&
+      unseenShards.length === 0;
     let bound = alreadyBound;
     if (!alreadyBound && complete && !permissionsConflict) {
       bindVaultToStore(vault, { store, dirs: options.at.dirs });

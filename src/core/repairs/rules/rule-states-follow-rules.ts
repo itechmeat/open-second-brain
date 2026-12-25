@@ -80,7 +80,7 @@ import { prefTarget } from "./rules-without-subject.ts";
 
 export const RULE_STATES_FOLLOW_RULES_RULE = "rule-states-follow-rules";
 
-const SINCE = "2.6.4";
+const SINCE = "2.7.0";
 
 /** What one violation asks for. */
 type Need =

@@ -462,7 +462,17 @@ export async function scanInline(
 
     if (rewriteOps.length > 0 && !opts.dryRun) {
       try {
-        await rewriteMarkers(filePath, rewriteOps);
+        const applied = await rewriteMarkers(filePath, rewriteOps);
+        for (const op of rewriteOps) {
+          if (applied.has(op)) continue;
+          errors.push({
+            path: filePath,
+            message:
+              `${op.marker.kind} marker at line ${op.marker.originLine} was stored as ${op.signalId}, ` +
+              "but the note changed during the scan and the marker is not marked as done: " +
+              "the next scan reads it again",
+          });
+        }
       } catch (err) {
         errors.push({
           path: filePath,

@@ -58,7 +58,10 @@ export async function runRemoveLegacy(
   force: boolean,
   json: boolean,
 ): Promise<number> {
-  const { removeLegacy, describeBytes } = await openStoreMigration().groups("removal", "sizes");
+  const { removeLegacy, describeBytes, RemovalStoppedError } = await openStoreMigration().groups(
+    "removal",
+    "sizes",
+  );
   let result;
   try {
     result = removeLegacy(vault, {
@@ -67,7 +70,13 @@ export async function runRemoveLegacy(
       ...(await removalOperations()),
     });
   } catch (exc) {
-    return failWith("remove the legacy tree", exc);
+    const code = failWith("remove the legacy tree", exc);
+    // The message goes to places where a file may not be named, so the names stand apart.
+    const waiting = exc instanceof RemovalStoppedError ? exc.waiting : [];
+    if (waiting.length > 0) {
+      process.stderr.write(`${waiting.length} file(s) wait:\n  ${waiting.join("\n  ")}\n`);
+    }
+    return code;
   }
   // Nothing of the tree is left to remove: the state the command exists
   // for holds, so it succeeds, and names the cohort as a removal does.
@@ -241,7 +250,8 @@ export async function runRollback(
         ? []
         : [
             "warning: some legacy files could not be read, an interrupted rollback had left " +
-              "them cut short, or they were changed since; what stood there is " +
+              "them cut short, they were changed since, the brain store held a later text, or they " +
+              "waited for a text of the brain store and were never imported; what stood there is " +
               `kept in ${result.legacy_tree_kept} ` +
               "(a later copy, if one was needed, is beside it with a number added)",
           ]),
@@ -257,6 +267,28 @@ const LIST_SHOWN = 5;
 export function summariseList(items: ReadonlyArray<string>, shown: number = LIST_SHOWN): string {
   if (items.length <= shown) return items.join(", ");
   return `${items.slice(0, shown).join(", ")} and ${items.length - shown} more`;
+}
+
+/** The files an import put below what the store holds, or nothing. */
+export function renderOlder(older: ReadonlyArray<string> = []): string[] {
+  if (older.length === 0) return [];
+  return [
+    `${older.length} file(s) are older than what the store holds of the page, the rule or the ` +
+      "pinned context. What the store holds stays, and the text of the file is kept in the store " +
+      "as an earlier version. Saving such a file again does not make its text the current one; " +
+      "write the text into the page instead:",
+    ...older.map((path) => `  ${path}`),
+  ];
+}
+
+/** The open files an import took in as private, or nothing. */
+export function renderKeptPrivate(files: ReadonlyArray<string> = []): string[] {
+  if (files.length === 0) return [];
+  return [
+    `${files.length} file(s) have no mark that makes them private, and their page is private in ` +
+      "the store. The text of the file is the current one and the page stays private:",
+    ...files.map((path) => `  ${path}`),
+  ];
 }
 
 type RemovedResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: true }>;
@@ -286,6 +318,15 @@ export function removedLines(
         `${result.replaced}, and what only they say may not be in the brain store`,
     );
   }
+  const waiting = result.waiting_for_store ?? [];
+  if (waiting.length > 0) {
+    lines.push(
+      `warning: ${waiting.length} file(s) were not imported, because a text of the brain store ` +
+        "they wait for has not arrived; they are in the archive only:",
+      ...waiting.map((path) => `  ${path}`),
+    );
+  }
+  lines.push(...renderOlder(result.older_than_store), ...renderKeptPrivate(result.kept_private));
   lines.push(...cohortLines(result));
   if (result.forced && result.stopped.length > 0) {
     lines.push(

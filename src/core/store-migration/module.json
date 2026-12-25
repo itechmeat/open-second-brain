@@ -243,6 +243,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/reader.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/reference-privacy.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -292,6 +296,10 @@
     },
     {
       "imports": "core/store/switch-facts.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/ulid.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

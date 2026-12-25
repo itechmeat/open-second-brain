@@ -122,6 +122,7 @@ const PASS = [
   "planLessonsBlock",
   "readAllRetiredRecords",
   "readFreshenState",
+  "readLeftFiles",
   "readLessonApprovals",
   "readLogSnapshot",
   "readPendingVectorCensus",

@@ -34,6 +34,7 @@
 import { normalizeAgentArgument } from "../../paths/index.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { type FrontmatterChanges, editPageFrontmatter } from "../../vault.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../../brain/log.ts";
@@ -215,7 +216,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
       patches,
       (onDisk) => {
         for (const { target: page, patch } of onDisk) {
-          editPageFrontmatter(page.abs, patch as FrontmatterChanges);
+          editPageFrontmatter(page.abs, patch as FrontmatterChanges, undefined, withNoteLock);
         }
       },
       input.configPath !== undefined ? { configPath: input.configPath } : {},

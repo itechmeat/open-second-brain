@@ -49,7 +49,8 @@ import { sameVaultPath } from "../state/layout.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
-import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { settleEarly, type MissingText } from "./import-batch.ts";
+import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 
@@ -77,6 +78,12 @@ export interface TransitionImportOptions {
    */
   readonly recordWatermark?: boolean;
   /**
+   * A person reads the result: the older files it names are not named again.
+   * Any other import keeps them for the next result a person reads, and for
+   * the doctor.
+   */
+  readonly named?: true;
+  /**
    * The caller knows that this machine may import the tree, and asks for no
    * {@link lateImportWait}: a rollback, of the vault its backup names.
    */
@@ -98,6 +105,28 @@ export interface TransitionResult {
   readonly unparseable: number;
   /** Of `unparseable`, the items of a partition this machine does not hold (retried later). */
   readonly held_back: number;
+  /**
+   * The files whose page has a later text in the store, or was removed
+   * there: imported as an earlier version, which wins over neither. Among
+   * them the rules of which the store holds a later state, which stays
+   * beside the words of the file. By vault-relative path; absent when there
+   * are none.
+   */
+  readonly older_than_store?: ReadonlyArray<string>;
+  /**
+   * The files that are open and were imported as private, because the store
+   * holds their page as private. By vault-relative path; absent when there
+   * are none.
+   */
+  readonly kept_private?: ReadonlyArray<string>;
+  /**
+   * The files left for a later import, because the store has a record whose
+   * text has not arrived and may be a later one of the same page. By
+   * vault-relative path; absent when there are none.
+   */
+  readonly waiting_for_store?: ReadonlyArray<string>;
+  /** The lines of the store those files wait for; with `waiting_for_store` only. */
+  readonly missing_texts?: ReadonlyArray<MissingText>;
   /** Devices still writing the legacy layout. */
   readonly legacy_devices: ReadonlyArray<string>;
 }
@@ -231,6 +260,7 @@ function importUnderLock(
     pool: dualWritePool(store, journal, scope, unmarked),
     preferenceText: options.preferenceText,
     scratch,
+    left: new LeftFileNotes(dir, options.identityOf ?? vault, vault),
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),
   };
@@ -238,6 +268,8 @@ function importUnderLock(
   let passes = 0;
   let unparseable = 0;
   let heldBack = 0;
+  let waits: ReadonlyArray<string> = [];
+  let missing: ReadonlyArray<MissingText> = [];
   let converged = false;
   // Every pass's devices: a shard renamed or removed between passes, or a
   // stop at the cap, must not drop a device from the removal gate.
@@ -253,6 +285,8 @@ function importUnderLock(
     imported += pass.imported;
     unparseable = pass.problems.length;
     heldBack = pass.heldBack;
+    waits = pass.waits;
+    missing = pass.missing;
     for (const device of pass.devices) seen.add(device);
     if (pass.imported === 0) {
       converged = true;
@@ -262,15 +296,27 @@ function importUnderLock(
   // Only a converged import says what it read is in the store.
   if (incremental !== undefined && converged) saveIncrementalReads(dir, vault, incremental);
   const legacy = legacyDevices(store, [...seen]);
+  const early = settleEarly(store, ctx.left);
   if (options.recordWatermark === true) {
-    recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack });
+    recordImportWatermark(store, vault, {
+      stamps,
+      devices: legacy,
+      converged,
+      heldBack,
+      waits: [...waits, ...early],
+    });
   }
+  ctx.left.setWaiting(waits);
+  const left = ctx.left.report();
+  if (options.named === true) ctx.left.named();
   return {
     imported,
     passes: Math.min(passes, TRANSITION_MAX_PASSES),
     converged,
     unparseable,
     held_back: heldBack,
+    ...left,
+    ...(waits.length > 0 ? { waiting_for_store: waits.toSorted(), missing_texts: missing } : {}),
     legacy_devices: legacy,
   };
 }

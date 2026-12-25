@@ -23,6 +23,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { holdNote } from "../helpers/held-note.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -483,4 +484,44 @@ test("rename-folder runs in the folder lifecycle through the same verb", async (
   expect(body.to).toBe("Projects/New");
   expect(body.moved).toEqual([{ from: "Projects/Old/a.md", to: "Projects/New/a.md" }]);
   expect(existsSync(join(vault, "Projects/New/a.md"))).toBe(true);
+});
+
+test("a folder move that leaves a held note behind names it and exits 1", async () => {
+  note("Projects/Old/a.md", "alpha\n");
+  note("Projects/Old/b.md", "beta\n");
+  const letGo = holdNote(join(vault, "Projects/Old/a.md"));
+  try {
+    const args = ["brain", "note-lifecycle", "rename-folder", "Projects/Old", "New"];
+    const res = await runCli([...args, "--vault", vault, "--apply", "--json"], {
+      env: { OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "40" },
+    });
+    expect(res.stderr).toBe("");
+    expect(res.returncode).toBe(1);
+    const body = JSON.parse(res.stdout) as {
+      ok: boolean;
+      moved: unknown[];
+      move_failures: Array<{ path: string }>;
+    };
+    expect(body.ok).toBe(false);
+    expect(body.moved).toHaveLength(1);
+    expect(body.move_failures.map((failure) => failure.path)).toEqual(["Projects/Old/a.md"]);
+  } finally {
+    letGo();
+  }
+});
+
+test("a folder move names a note whose links it could not rewrite", async () => {
+  note("Projects/Old/a.md", "alpha\n");
+  note("Ref.md", "see [[Projects/Old/a]]\n");
+  const letGo = holdNote(join(vault, "Ref.md"));
+  try {
+    const args = ["brain", "note-lifecycle", "rename-folder", "Projects/Old", "New"];
+    const res = await runCli([...args, "--vault", vault, "--apply"], {
+      env: { OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "40" },
+    });
+    expect(res.stdout).toContain("NOT rewritten (still naming Projects/Old):");
+    expect(res.stdout).toContain("Ref.md: Ref.md was left as it is");
+  } finally {
+    letGo();
+  }
 });

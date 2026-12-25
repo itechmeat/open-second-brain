@@ -7,7 +7,8 @@
  * within the same millisecond are made strictly increasing by adding one
  * to the previous random part (the monotonic variant of the spec). Record
  * order never rests on ids alone: they only break ties after the clock
- * and the device id.
+ * and the device id. The time in a record's id is the writing machine's own
+ * where the clock of the store stands ahead of it (`appender.ts`).
  */
 
 import { createHash, randomBytes } from "node:crypto";

@@ -30,6 +30,7 @@ import {
   appendFileSync,
   chmodSync,
   closeSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -66,7 +67,8 @@ import { parseJournalVault, type JournalVault } from "../store/lane-records.ts";
 import { migratedMark } from "../store/lane-records.ts";
 import { writtenWhileSwitched } from "./migration-records.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
-import { MIGRATION_BACKUP_DIR, MIGRATION_STATE_DIR } from "../state/layout.ts";
+import { canonicalVault } from "../migration-gate.ts";
+import { MIGRATION_BACKUP_DIR, MIGRATION_STATE_DIR, vaultKey } from "../state/layout.ts";
 import type { HeldStore } from "./place.ts";
 
 const JOURNAL_FILE = "journal.jsonl";
@@ -78,6 +80,8 @@ export const WATERMARK_FILE = "transition-watermark";
 export const INCREMENTAL_READS_FILE = "incremental-reads.json";
 /** These name private items or hold them: their owner's alone. */
 export const RUN_RECORD_MODE = 0o600;
+/** The files an import left beside what the store holds ({@link readLeftFiles}), one per vault after this stem. */
+export const LEFT_FILES_FILE = "left-files";
 /** The run state file in the migration folder. */
 export const MIGRATION_STATE_FILE = "state.json";
 const STATE_FILE = MIGRATION_STATE_FILE;
@@ -371,6 +375,72 @@ export function readJournal(
     out.set(scopedKey(scope, vault, row.key), row, "disk");
   });
   return out;
+}
+
+/**
+ * The device-local file `stem` of `vault`: a store may serve several
+ * vaults, and each has its own baseline and its own throttle.
+ */
+export function vaultFile(stem: string, vault: string): string {
+  return `${stem}-${vaultKey(canonicalVault(vault))}.json`;
+}
+
+function readJson<T>(path: string): T | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `stem` as `vault` keeps it, else the one file for all vaults an earlier
+ * release wrote; null when neither can be read.
+ */
+export function readVaultFile<T>(dir: string, stem: string, vault: string): T | null {
+  return readJson<T>(join(dir, vaultFile(stem, vault))) ?? readJson<T>(join(dir, `${stem}.json`));
+}
+
+/** Files whose text is not the current one of their page, by vault-relative path. */
+export interface LeftFiles {
+  /** Older than what the store holds, and not yet named to a person. */
+  readonly older: ReadonlyArray<string>;
+  /** Open, and taken in as private because the page is; not yet named to a person. */
+  readonly private: ReadonlyArray<string>;
+  /** Older than what the store holds, and named to a person: a rollback still keeps them aside. */
+  readonly told: ReadonlyArray<string>;
+  /** Taken in at the weakest authority, because a text of the store that may be of the page is missing. */
+  readonly early: ReadonlyArray<string>;
+  /** Left out of the store by the last import, until a text of the store has arrived. */
+  readonly waiting: ReadonlyArray<string>;
+}
+
+/**
+ * What the imports of `vault` on this machine noted of the files they left
+ * (`transition-watermark.ts`). A file that is no longer in `tree`, where the
+ * files of the vault lie, is left out: there is nothing to look at. Of one taken
+ * in beside a missing text the store may still have to say what became of it.
+ * With no `tree` every noted file is there.
+ */
+export function readLeftFiles(dir: string, vault: string, tree: string | null = vault): LeftFiles {
+  const noted = readVaultFile<Partial<Record<keyof LeftFiles, unknown>>>(
+    dir,
+    LEFT_FILES_FILE,
+    vault,
+  );
+  const names = (of: keyof LeftFiles): string[] => {
+    const list = noted?.[of];
+    return Array.isArray(list) ? list.filter((name) => typeof name === "string") : [];
+  };
+  const there = (of: keyof LeftFiles): string[] =>
+    names(of).filter((name) => tree === null || existsSync(join(tree, name)));
+  return {
+    older: there("older"),
+    private: there("private"),
+    told: there("told"),
+    early: names("early"),
+    waiting: there("waiting"),
+  };
 }
 
 /**

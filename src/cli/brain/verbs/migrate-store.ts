@@ -44,6 +44,7 @@ import {
 } from "../../../core/store-migration/index.ts";
 import { BRAIN_ROOT_REL } from "../../../core/fs/index.ts";
 import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
+import { PENDING_BLOB_QUARANTINE_AGE_TEXT } from "../../../core/store/shard-quarantine.ts";
 import { openRules } from "../../../core/rules/index.ts";
 import { openTopics } from "../../../core/topics/index.ts";
 import { openView } from "../../../core/view/index.ts";
@@ -57,6 +58,8 @@ import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { failWith, writeJson } from "../../output.ts";
 import {
   cohortLines,
+  renderKeptPrivate,
+  renderOlder,
   runForceReleaseGate,
   runRemoveLegacy,
   runRollback,
@@ -252,6 +255,15 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
       outcome.began === true
         ? "no memory was imported, only this machine's connection or the settings of the vault"
         : "nothing was written";
+    if (wait.files !== undefined) {
+      return [
+        `Device ${outcome.device} waits and still works from its files; what it could import is in the store.`,
+        outcome.reason,
+        ...wait.files.map((path) => `  ${path}`),
+        outcome.advice,
+        "",
+      ].join("\n");
+    }
     if (wait.missing.length === 0) {
       return `Device ${outcome.device} waits; ${written}.\n${outcome.reason}\n${outcome.advice}\n`;
     }
@@ -278,6 +290,9 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
         .join(", ") || "none"
     }`,
     ...cohortLines(outcome),
+    ...renderOlder(outcome.older_than_store),
+    ...renderKeptPrivate(outcome.kept_private),
+    ...renderWaiting(outcome),
   ];
   if (outcome.settings !== null) {
     lines.push(
@@ -365,6 +380,28 @@ export function renderSyncCopies(report: SyncCopyReport, archive: string | null)
   return out;
 }
 
+/** The files an import left for a later one, and how to go on without the text they wait for. */
+function renderWaiting({
+  waiting_for_store: waiting = [],
+  missing_texts: missing = [],
+}: Extract<MigrateStoreOutcome, { mode: "transition" }>): string[] {
+  if (waiting.length === 0) return [];
+  return [
+    `${waiting.length} file(s) wait: the store has a record that has not arrived in full, and it ` +
+      "may be a later one of the same page. Let sync finish, then run the command again:",
+    ...waiting.map((path) => `  ${path}`),
+    ...(missing.length > 0
+      ? [
+          `Where a text is lost for good, give its record up on this machine once it is ${PENDING_BLOB_QUARANTINE_AGE_TEXT} ` +
+            "old, and run the command again:",
+          ...missing.map(
+            ({ shard, offset }) => `  o2b store shard quarantine ${shard} --offset ${offset}`,
+          ),
+        ]
+      : []),
+  ];
+}
+
 /** The migration result as text. */
 export function renderMigration(result: MigrationResult): string {
   const out = [
@@ -386,6 +423,8 @@ export function renderMigration(result: MigrationResult): string {
   out.push(
     `unparseable items kept in the backup: ${result.unparseable} (${result.unparseable_archive})`,
     ...renderSyncCopies(result.sync_copies, result.sync_copies_archive),
+    ...renderOlder(result.older_than_store),
+    ...renderKeptPrivate(result.kept_private),
   );
   if (result.vault_files_kept.length > 0) {
     out.push(

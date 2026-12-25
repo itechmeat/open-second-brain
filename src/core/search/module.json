@@ -250,6 +250,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/fold.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/index-location.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -287,6 +291,10 @@
     },
     {
       "imports": "core/store/removal-backlog.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/repair-records.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
