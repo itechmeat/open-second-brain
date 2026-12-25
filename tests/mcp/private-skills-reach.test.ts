@@ -221,13 +221,17 @@ describe("an open skill", () => {
 test("every shipped skill reads elsewhere as it does here", async () => {
   const names = readdirSync(join(CHECKOUT, "skills"));
   expect(names.length).toBeGreaterThan(3);
+  // The place of the checkout is a path of this machine, which a remote reader
+  // is not told when it lies in the home folder; the rest has to be the same.
+  const told = (answer: string): string =>
+    JSON.stringify(contentOf<unknown>(answer), (key, value) => (key === "path" ? "" : value));
   for (const [tool, args] of [
     ["list_skills", {}],
     ...names.map((name) => ["get_skill", { name }] as const),
   ] as const) {
     const [here, there] = [
-      await call(local, tool, args, CHECKOUT),
-      await call(remote, tool, args, CHECKOUT),
+      told(await call(local, tool, args, CHECKOUT)),
+      told(await call(remote, tool, args, CHECKOUT)),
     ];
     expect(there, JSON.stringify(args)).toBe(here);
   }
