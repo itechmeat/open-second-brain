@@ -331,11 +331,14 @@ describe("memories by id", () => {
         .replaceAll(SIG_RESERVED, "sig-2026-05-01-twice")
         .replaceAll("Principle of", "Hushed words of"),
     );
-    const answer = JSON.stringify(await ask(REMOTE, { ids: ["sig-2026-05-01-twice"] }));
+    const byId = JSON.stringify(await ask(REMOTE, { ids: ["sig-2026-05-01-twice"] }));
+    const byTopic = JSON.stringify(await ask(REMOTE, { topic: TOPIC }));
+    const here = JSON.stringify(await ask(LOCAL, { topic: TOPIC }));
     // The other tests read the same brain.
     for (const page of pages) rmSync(page);
-    expect(answer).not.toContain("Hushed");
-    expect(answer).toContain('"found":false');
+    expect(byId).toContain('"found":false');
+    expect(byId + byTopic).not.toContain("Hushed");
+    expect(here).toContain("Hushed");
   });
 
   test("a lapsed signal and a processed one are found, a corrected one is not", async () => {

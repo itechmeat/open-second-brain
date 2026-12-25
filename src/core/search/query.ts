@@ -272,7 +272,8 @@ export function queryByRuleTopic(
   // We do not recurse — those two are the only allowed sub-folders of
   // `inbox/` and `readdirSync` with `withFileTypes` lets us pick file
   // vs directory entries deterministically.
-  for (const folder of SIGNAL_FOLDERS) collectSignals(records, vault, folder, want, signals);
+  const reach = reachView(vault, resolvedTransportReach(options.transportReach));
+  for (const folder of SIGNAL_FOLDERS) collectSignals(records, vault, folder, want, reach, signals);
   signals.sort((a, b) => a.created_at.localeCompare(b.created_at));
   // Expiration filter (C5): drop signals past their expiration_date
   // unless the caller opts into showExpired. The files stay on disk —
@@ -283,10 +284,7 @@ export function queryByRuleTopic(
   // Both selection rules, ANDed. They are independent questions and
   // neither is folded into the other; a candidate survives the walk only
   // when both keep it.
-  const view = everyArtifactRefView(
-    ownerScopeView(vault, options.ownerScope ?? null),
-    reachView(vault, resolvedTransportReach(options.transportReach)),
-  );
+  const view = everyArtifactRefView(ownerScopeView(vault, options.ownerScope ?? null), reach);
   let preference: BrainPreference | BrainRetired | null = null;
   preference = findPreferenceForTopic(records, vault, "preferences", want, "preference", view);
   if (!preference) {
@@ -448,6 +446,7 @@ function collectSignals(
   vault: string,
   folder: MemoryFolder,
   topic: string,
+  reach: ArtifactRefView,
   out: BrainSignal[],
 ): void {
   for (const entry of records.memoryFolderPages(vault, folder, { regularFilesOnly: true })) {
@@ -473,7 +472,9 @@ function collectSignals(
       // Brain sweep - see src/core/vault.ts.
       continue;
     }
-    if (sig.topic === topic) out.push(sig);
+    // Judged by its page: its id names the first folder that holds one, and
+    // an open copy there would speak for a private one here.
+    if (sig.topic === topic && reach.visible(vaultRelative(path, vault))) out.push(sig);
   }
 }
 
