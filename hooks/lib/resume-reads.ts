@@ -203,12 +203,12 @@ function storeParts(input: ResumeReadInput, root: string, vault: string | null):
     if (place !== "unknown") return place === "closed";
     if (inVault) return false;
     // What is named by its place in a lane is a page of it, older than the
-    // part that was read. One with a blank may be the rest of a sentence.
-    if (inLane && !/[\s*]/.test(path)) return true;
+    // part that was read, unless it is a pattern or the rest of a sentence.
+    if (inLane) return !/[\s*<>{}]/.test(path);
+    if (path.startsWith(`${BRAIN_ROOT_REL}/`)) return false;
     // It may have left the shared partition in a part that was not read.
-    return [sharedPages(), privatePages()].some(
-      ({ since }) => since === null || !(Date.parse(at) >= Date.parse(since)),
-    );
+    const { since } = sharedPages();
+    return since === null || !(Date.parse(at) >= Date.parse(since));
   });
   /** A record with what its pages say of it now. */
   const judged = (record: ResumeRecord): ResumeRecord => {
@@ -428,7 +428,7 @@ type Place = "open" | "closed" | "unknown";
 interface Places {
   /**
    * The place of a page by its path, from the root of the brain or from its
-   * lane, or by its name alone, and whether the path begins with a lane.
+   * lane, or by its name alone, and whether the path is one in a lane.
    */
   readonly of: (path: string) => { readonly place: Place; readonly inLane: boolean };
 }
@@ -464,15 +464,19 @@ function placesOf(shared: Part<StoreRecord>, held: Part<StoreRecord>): Places {
     of: (path) => {
       const below = path.replace(BRAIN_ROOT, "").replace(/\.md$/i, "");
       const at = below.indexOf("/");
-      const lane = at === -1 ? undefined : lanes.get(below.slice(0, at));
-      return lane === undefined
-        ? { place: placeOf(byName.get(nameOf(path))), inLane: false }
-        : { place: placeOf(lane.get(below.slice(at + 1))), inLane: true };
+      const folder = below.slice(0, Math.max(at, 0));
+      // A path from the root says itself that its folder is one of the brain.
+      const inLane = below === path ? lanes.has(folder) : folder !== "" && !NO_LANES.has(folder);
+      return inLane
+        ? { place: placeOf(lanes.get(folder)?.get(below.slice(at + 1))), inLane }
+        : { place: placeOf(byName.get(nameOf(path))), inLane };
     },
   };
 }
 
 const BRAIN_ROOT = new RegExp(`^${BRAIN_ROOT_REL}/`);
+/** The folders below the root whose files are no pages of a lane: rules, the log and the index. */
+const NO_LANES: ReadonlySet<string> = new Set(["preferences", "retired", "rules", "log", "search"]);
 
 function isOpenPage({ hlc, body: { fields } }: StoreRecord, since: string | null): boolean {
   if (since === null || timeOf(hlc) < since) return false;

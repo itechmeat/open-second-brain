@@ -459,6 +459,8 @@ for (const over of ["store", "vault"] as const) {
         "| [[my clinic\\|it]] | in full |",
         "read [[../Daily/clinic]] in full",
         "read [[/Daily/clinic]] in full",
+        "read Daily/clinic's end in full",
+        "read @Daily/clinic#visit in full",
         "read Daily/my\\_clinic+plan in full",
         "read obsidian://open?vault=vault&file=Daily%2Fmy%20clinic in full",
       ];
@@ -525,11 +527,13 @@ for (const over of ["store", "vault"] as const) {
       await note(89, "a bed, see [[decisions/decision-which-clinic]]");
       await note(89, "a bed, see `[[decision-which-clinic]]`");
       await note(89, "a bed of Brain/entities/person/twin.md");
+      if (over === "store") await note(89, "a bed of Brain/theses/older-than-both-months.md");
       await note(88, "the way is in Brain/decisions/decision-which-road.md and docs/map.md");
       await note(
         88,
         "the rule is Brain/preferences/pref-tabs.md, read Brain/active.md and docs/a.md",
       );
+      await note(88, "a page is Brain/obligations/<id>.md or Brain/theses/*.md");
       await note(
         88,
         "the list is in Brain/log/2026-01-01.md and https://forge.example/a/b/README.md",
@@ -537,6 +541,7 @@ for (const over of ["store", "vault"] as const) {
       const block = (await start()) ?? "";
       expect(block).toContain("the way is in");
       expect(block).toContain("the rule is");
+      expect(block).toContain("a page is");
       expect(block).toContain("the list is in");
       expect(block).not.toMatch(/bed|clinic|twin/);
     });

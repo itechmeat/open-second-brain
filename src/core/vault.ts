@@ -1793,8 +1793,12 @@ const PATH_BEGIN = /(?<=^|[^\p{L}\p{N}\p{M}/\\.%-])(?=\S)/gu;
 /** No path is longer; what stands farther before the end of a name is not read. */
 const PATH_MAX_CHARS = 1024;
 
-/** A path with no blank in it, whose page may be named without its ending. */
-const PLAIN_PATH = /[^\s()[\]<>"`|*=:;,]+/gu;
+/**
+ * A path with no blank in it, whose page may be named without its ending:
+ * with the marks a name may hold, and up to the first of them, which may as
+ * well belong to the sentence.
+ */
+const PLAIN_PATHS = [/[^\s()[\]<>"`|*=:;,]+/gu, /[\p{L}\p{N}\p{M}/\\._%-]+/gu];
 /** What stands around a path and is no part of it. */
 const AROUND_PATH = /^['_]+|(?<![._/'!?-])[._/'!?-]+$/g;
 /** A blank or a mark a shell or Markdown text writes a backslash before. */
@@ -1819,7 +1823,7 @@ export function pagePathsIn(text: string): ReadonlyArray<string> {
       }
     }
   }
-  for (const [plain] of text.matchAll(PLAIN_PATH)) {
+  for (const [plain] of PLAIN_PATHS.flatMap((shape) => [...text.matchAll(shape)])) {
     if (plain.length > PATH_MAX_CHARS) continue;
     for (const line of readings(percentDecoded(plain))) {
       const path = line.replace(AROUND_PATH, "");
