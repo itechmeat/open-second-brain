@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   utimesSync,
@@ -706,14 +707,41 @@ describe("limits", () => {
       // `old + 1` is exactly 14 days old at `now` and expires one millisecond later.
       const result = await drain(outbox, { capture: refuse, now: () => now });
       expect(result.expired).toBe(1);
+      expect(waitingIn(outbox)).toEqual([young.name]);
       const later = await drain(outbox, { capture: refuse, now: () => now + 1 });
       expect(later).toMatchObject({ expired: 2, faults: [] });
     });
     expect(failures).toBe(3);
-    expect(young.name).toBeDefined();
     expect(waitingIn(outbox)).toEqual([]);
     expect(parkedIn(outbox)).toHaveLength(2);
     expect(inspectCaptureOutbox(outbox)).toMatchObject({ parked: 1, oldestParkedAt: now - DAY });
+  });
+
+  test("an entry that is set aside while a run ends keeps its reason", async () => {
+    const parked = join(outbox, "parked");
+    mkdirSync(parked, { recursive: true });
+    const before = await put(outbox, { at: T0 });
+    renameSync(join(outbox, before.name), join(parked, before.name));
+    const { name } = await put(outbox, { at: T0 + 1 });
+    const note = name.replace(".json", ".note");
+    // Another worker, once this one has given its lock back and has listed what is parked:
+    // the clock is asked behind the round, for the entry that waits, and for the parked one.
+    let tried = false;
+    let looks = 0;
+    const now = (): number => {
+      if (tried && !existsSync(join(outbox, "locks", "worker.holder")) && ++looks === 3) {
+        writeFileSync(join(parked, note), "{}");
+        renameSync(join(outbox, name), join(parked, name));
+      }
+      return T0 + 2;
+    };
+    const capture: Attempt = async () => {
+      tried = true;
+      return "refused";
+    };
+    await drain(outbox, { capture, now });
+    expect(waitingIn(outbox)).toEqual([]);
+    expect(parkedIn(outbox)).toEqual([before.name, name, note].toSorted());
   });
 
   test("an old entry the store takes now is captured, not expired", async () => {
@@ -801,6 +829,14 @@ test("the outbox is described by its listing alone", async () => {
       { session: null, at: T0 + 9 },
     ],
   });
+});
+
+test("a session whose start was set aside counts as resumed all the same", async () => {
+  await put(outbox, { at: T0, event: "SessionEnd", session: "s1" });
+  const start = await put(outbox, { at: T0 + 1, session: "s1" });
+  mkdirSync(join(outbox, "parked"), { recursive: true });
+  renameSync(join(outbox, start.name), join(outbox, "parked", start.name));
+  expect(inspectCaptureOutbox(outbox)).toMatchObject({ waiting: 1, parked: 1, ends: [] });
 });
 
 test("a waiting end is named by the stamp its session has in the log, and a resumed session has none", async () => {

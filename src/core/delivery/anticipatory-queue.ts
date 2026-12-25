@@ -364,7 +364,7 @@ export function inspectCaptureOutbox(dir: string): CaptureOutboxState {
     oldestWaitingAt: waiting[0]?.at ?? null,
     oldestParkedAt: parked[0]?.at ?? null,
     ends: waiting
-      .filter((slot) => slot.kind === "end" && !resumedAfter(slot, waiting))
+      .filter((slot) => slot.kind === "end" && !resumedAfter(slot, [...waiting, ...parked]))
       .map(({ session, at }) => ({ session, at })),
   };
 }
@@ -965,7 +965,8 @@ async function keepHouse(run: Run): Promise<number> {
       if (kept.includes(slot)) continue;
       if (removeEntry(join(parkedDir, slot.name))) expired += 1;
     }
-    const noted = new Set([...kept, ...slotsIn(dir)].map((slot) => slot.key));
+    // The outbox first: an entry another worker parks meanwhile is in one of the two.
+    const noted = new Set([...slotsIn(dir), ...slotsIn(parkedDir)].map((slot) => slot.key));
     for (const name of namesIn(parkedDir)) {
       if (name.endsWith(NOTE_SUFFIX) && !noted.has(name.slice(0, -NOTE_SUFFIX.length))) {
         removeEntry(join(parkedDir, name));
