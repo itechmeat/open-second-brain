@@ -17,7 +17,7 @@ o2b status                    Show config / vault status, and a `store_root:` li
 o2b init                      Bootstrap the vault profile (idempotent)
 o2b init --interactive        Guided first-time setup wizard
 o2b onboarding                The guided first-run checklist: vault config, the Brain scaffold, the first index, the agent identity, an optional embedding key, a first feedback signal, importing existing sessions and a health check, each marked done or open with the command that does it, then the runtime notices. With no vault it walks the store instead and names the vault as an optional step. Reads state only. --vault, --config
-o2b setup --target <host>     Configure the brain, connect an agent host and verify; --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
+o2b setup --target <host>     Configure the brain, connect an agent host and verify it by starting the registered servers (see "The check of a connection"); --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
 o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
 o2b install-cli               Put o2b, o2b-hook, o2b-mcp and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
 o2b aider wrap [--session-id ID] [--aider-bin PATH] [--chat-history PATH] [-- <aider args...>]
@@ -133,7 +133,7 @@ table:
 | `2`  | Usage error: unknown `--target`, a bad `--format` value, or a vault that is not configured                                                                                                                        |
 | `3`  | `--check` found drift in at least one target                                                                                                                                                                      |
 | `4`  | `--apply` hit a managed block or a registration changed by hand; re-run with `--force` to overwrite it                                                                                                            |
-| `5`  | `--check` found a runtime it proved unreachable (since v1.46.0)                                                                                                                                                   |
+| `5`  | `--check` found a runtime it proved unreachable (since v1.46.0), or a registered server that does not answer or lacks a tool                                                                                      |
 | `6`  | `--apply` refused for want of consent in a non-interactive run (`--json`, CI, no TTY), or the prompt of an interactive run was answered no; nothing was written, and the headless refusal names `--yes` on stderr |
 
 Code `5` is a behaviour change, and a breaking one for any script that
@@ -177,6 +177,28 @@ adapter verifies off disk, so it can report `ok`, `drift`, or
 `not-installed` but never `mcp-unreachable`. What a refuting probe MEANS
 differs between the two install modes - see "Host probes and what a verify
 proves" below.
+
+### The check of a connection
+
+`o2b setup`, `o2b install --check` and `o2b doctor --readiness` start each
+server of Open Second Brain that the file of a host names, with the arguments
+and the environment that stand there, ask it for its tools and end it. Each
+connection gets one of four outcomes, in the text and under `connections` in
+the JSON:
+
+| Outcome       | When                                                                                                                             | `setup` | `--check` | `doctor --readiness` |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | -------------------- |
+| `ok`          | It lists every tool this version serves for the same arguments and settings                                                      | `0`     | `0`       | `0`                  |
+| `failed`      | A tool is missing (up to ten are named), or the program is absent, ends early or answers with something that is not the protocol | `5`     | `5`       | `1`                  |
+| no answer     | It started and did not answer in time                                                                                            | `5`     | `5`       | `6`                  |
+| `not checked` | It could not be tried: an address, an entry that is switched off or cannot be read, a host that keeps its servers elsewhere      | -       | -         | -                    |
+
+`not checked` always names the reason and never changes the exit code. A tool
+that a chosen tool profile withholds is not missing. A server that is started
+only for this check does no upkeep of the brain; one of an earlier version
+does what it does for its host. The check uses the search path of your shell,
+does not follow a `cwd` or a file of variables the host names, and does not try
+a shared server behind the command, which `o2b mcp shared status` reports.
 
 ### `o2b doctor` exit codes
 

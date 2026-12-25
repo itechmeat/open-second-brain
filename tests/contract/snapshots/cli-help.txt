@@ -11,7 +11,7 @@ Commands:
   setup           Configure the brain, connect an agent host, and verify the connection
       flags: --target --vault --no-vault --agent-name --timezone --config --apply --yes --json
   doctor          Run health checks on vault, config, and plugins
-      flags: --vault --config --repo --readiness
+      flags: --vault --config --repo --readiness --json
   onboarding      Show the guided first-run setup checklist
       flags: --vault --config
   export-config   Write a redacted config snapshot

@@ -2132,7 +2132,7 @@ var init_text = __esm(() => {
 });
 
 // src/core/paths/host-memory-facts.ts
-var DEFAULT_BEGIN_MARKER = "# >>> open-second-brain managed >>>", DEFAULT_END_MARKER = "# <<< open-second-brain managed <<<", RULES_BLOCK_ID, RULES_BLOCK_MARKERS, AGENT_INSTRUCTION_FILES, HOST_INSTRUCTION_PRECEDENCE, CANONICAL_WRITEBACK_BLOCK_BODY;
+var DEFAULT_BEGIN_MARKER = "# >>> open-second-brain managed >>>", DEFAULT_END_MARKER = "# <<< open-second-brain managed <<<", RULES_BLOCK_ID, RULES_BLOCK_MARKERS, AGENT_INSTRUCTION_FILES, HOST_INSTRUCTION_PRECEDENCE, CLAUDE_CODE_MEMORY_FILES, CLAUDE_CODE_MEMORY_MAX_BYTES, CLAUDE_CODE_INSTRUCTION_PLUGINS, CLAUDE_CODE_INSTRUCTION_FILES, CANONICAL_WRITEBACK_BLOCK_BODY;
 var init_host_memory_facts = __esm(() => {
   init_text();
   init_frontmatter_block();
@@ -2159,6 +2159,22 @@ var init_host_memory_facts = __esm(() => {
     opencode: Object.freeze(["AGENTS.md"]),
     aider: Object.freeze(["AGENTS.md"]),
     "gemini-cli": Object.freeze(["GEMINI.md"])
+  });
+  CLAUDE_CODE_MEMORY_FILES = Object.freeze([
+    "CLAUDE.md",
+    ".claude/CLAUDE.md",
+    "CLAUDE.local.md"
+  ]);
+  CLAUDE_CODE_MEMORY_MAX_BYTES = 4 * 1024 * 1024;
+  CLAUDE_CODE_INSTRUCTION_PLUGINS = Object.freeze([
+    "cc-plugin-agents-md@builtin",
+    "agents-md@builtin"
+  ]);
+  CLAUDE_CODE_INSTRUCTION_FILES = Object.freeze({
+    either: "claude-md-or-agents-md",
+    both: "claude-md-and-agents-md",
+    claudeOnly: "claude-md",
+    managedOnly: "managed-only"
   });
   CANONICAL_WRITEBACK_BLOCK_BODY = [
     "## Open Second Brain",
@@ -20419,7 +20435,7 @@ function checkConfigWriteable(config) {
   }
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
 }
-function checkConfigPermissions(config) {
+function checkConfigPermissions(config, euid = process.geteuid?.()) {
   if (process.platform === "win32") {
     return {
       name: "config_permissions",
@@ -20441,6 +20457,13 @@ function checkConfigPermissions(config) {
         name: "config_permissions",
         ok: true,
         message: `config permissions not checked; not a file: ${config}`
+      };
+    }
+    if ((stat.mode & 63) !== 0 && stat.uid !== euid) {
+      return {
+        name: "config_permissions",
+        ok: false,
+        message: `config is accessible by group or others: ${config}; it belongs to user ${stat.uid}` + `${stat.uid === 0 ? " (root)" : ""}, so it is theirs to narrow`
       };
     }
     if ((stat.mode & 63) !== 0) {
