@@ -1206,13 +1206,13 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     calls: 1,
     starts: ["pulse change command dispatcher (brain pulse trigger run)"],
   },
-  // Runs the operator's change command in a process group of its own,
-  // awaited and stopped with what it started at its time limit (design D7).
   // The check of a registered connection starts it, and ends it with all it started.
   "src/core/install/wire-probe.ts": {
     calls: 1,
     starts: ["registered server of a host, for the time of its check"],
   },
+  // Runs the operator's change command in a process group of its own,
+  // awaited and stopped with what it started at its time limit (design D7).
   "src/core/runtime/pulse-command.ts": {
     calls: 1,
     starts: ["pulse change command (the operator's own)"],

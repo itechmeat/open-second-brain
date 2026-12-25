@@ -253,7 +253,11 @@ describe("a kept entry whose program is gone", () => {
       message: expect.stringContaining(proxy()),
       fix: command,
     });
-    const { returncode, stdout } = await cli("doctor", "--readiness", "--json");
+    // The report asks the agent programs it finds, so it finds none here.
+    const { returncode, stdout } = await runCli(["doctor", "--readiness", "--json"], {
+      env: { ...env, PATH: home },
+      cwd: home,
+    });
     const { readiness } = JSON.parse(stdout) as {
       readiness: Array<{ status: string; detail: string }>;
     };
