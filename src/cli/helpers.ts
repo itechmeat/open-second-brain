@@ -3,14 +3,33 @@
  */
 
 import { readFileSync, statSync } from "node:fs";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { isatty } from "node:tty";
 
-import { resolveVault } from "../core/config.ts";
+import {
+  configuredViewTargetDir,
+  defaultConfigPath,
+  discoverConfig,
+  machineConfiguredVault,
+  resolveVault,
+} from "../core/config.ts";
 import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
-import { isPathInsideResolved, landingPath } from "../core/fs/index.ts";
-import { configuredViewTargetDirWith, LEGACY_VIEW_DEFAULT_DIR } from "../core/paths/index.ts";
+import { isPathInside, isPathInsideResolved, landingPath } from "../core/fs/index.ts";
+import {
+  commandLineConfig,
+  configPathFromEnv,
+  configuredViewTargetDirWith,
+  expandTilde,
+  LEGACY_VIEW_DEFAULT_DIR,
+  type PlatformDirsEnv,
+} from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { STORE_PARTITIONS } from "../core/store-engine/index.ts";
+import { ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
+import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { CliError } from "./argparse.ts";
+import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
 import type {
   ReindexStartInput,
   SearchConfigOperations,
@@ -369,4 +388,175 @@ export async function assertDestinationOutsideView(
     ...(configPath !== undefined ? { configPath } : {}),
   });
   if (refusal !== null) throw new CliError(refusal);
+}
+
+// ---- The owner's calls ---------------------------------------------------
+//
+// The commands of `OWNER_VERBS` write with the owner's own authority, and no
+// reader of the record can tell later who typed them. So the router asks,
+// with the exact arguments, what shows that the owner makes the call: a
+// terminal, the owner's statement, or a scratch brain that holds nothing of
+// theirs. It is a guard against a mistake and overreach of an agent, not
+// against a program of the same account that means to pass for the owner.
+
+/**
+ * The names that mark a shell call an agent's host makes.
+ * They matter only where such a call has a terminal: without one it is
+ * refused whatever its environment holds. `CLAUDECODE` and `AI_AGENT` are
+ * not here, because an editor sets the first in the owner's own terminal
+ * and the second names no call.
+ */
+const AGENT_CALL_MARKS: ReadonlyArray<string> = [
+  "CLAUDE_CODE_CHILD_SESSION",
+  "CODEX_CI",
+  "CODEX_TOOL_CALL_ID",
+  "COPILOT_AGENT_SESSION_ID",
+  "COPILOT_CLI",
+  "CURSOR_AGENT",
+  "GEMINI_CLI",
+  "OPENCODE_SESSION_ID",
+];
+
+/**
+ * Whether this process belongs to a child session, whose calls are never the
+ * owner's. The name and the value are `SESSION_ROLE_ENV` and
+ * `PULSE_CHILD_ROLE` of the board, written out because that module would be
+ * one more file for every command.
+ */
+const inChildSession = (env: NodeJS.ProcessEnv): boolean =>
+  env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child";
+
+/** Whether this process runs at a terminal that no agent host opened. */
+function atOwnTerminal(env: NodeJS.ProcessEnv): boolean {
+  // `GROK_AGENT` is a mark only as `1`: the same name also selects an agent file.
+  if (env["GROK_AGENT"] === "1" || AGENT_CALL_MARKS.some((name) => env[name])) return false;
+  return [0, 1, 2].some((descriptor) => isatty(descriptor));
+}
+
+/** Every `--vault` a command line may hold, whichever flag its command would read it as. */
+function givenVaults(argv: ReadonlyArray<string>): string[] {
+  return argv.flatMap((word, at) => {
+    if (word.startsWith("--vault=")) return [word.slice("--vault=".length)];
+    return word === "--vault" && argv[at + 1] !== undefined ? [argv[at + 1]!] : [];
+  });
+}
+
+/** This account's home folder by the system's own record, which no variable changes. */
+function accountHome(): string {
+  try {
+    return userInfo().homedir;
+  } catch {
+    return homedir();
+  }
+}
+
+/**
+ * The stores and vaults of a brain that is one of `vaults` under the config
+ * at `configPath`, links resolved. A partition of a store may be a link of
+ * its own, so each is named besides the store.
+ */
+function brainFolders(
+  configPath: string,
+  vaults: ReadonlyArray<string | null>,
+  dirs?: PlatformDirsEnv,
+): string[] {
+  const stores = vaults.map((vault) => resolveConfiguredStoreRoot(configPath, vault, dirs).root);
+  const partitions = stores.flatMap((store) => STORE_PARTITIONS.map((name) => join(store, name)));
+  return [...stores, ...partitions, ...vaults].filter((path) => path !== null).map(landingPath);
+}
+
+/**
+ * Whether the brain this command line acts on is a scratch one: every
+ * folder of it (the store, the vault, the folder of its pages) lies in a
+ * temporary folder of the machine, or its configuration says
+ * `scratch_brain: true`. Neither holds for the brain the account's own
+ * configuration file names, so a temporary configuration that names it, or
+ * a temporary folder set around it, makes nothing scratch.
+ */
+function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
+  const { platform } = process;
+  const within = (child: string, parent: string): boolean => isPathInside(child, parent, platform);
+  const home = accountHome();
+  const account: PlatformDirsEnv = { platform, home, env: {} };
+  try {
+    const configPath = commandLineConfig()?.given || defaultConfigPath();
+    const config = discoverConfig(configPath);
+    const pages = (dir: string | null): string[] => (dir === null ? [] : [landingPath(dir)]);
+    const configured = machineConfiguredVault(config);
+    const folders = [
+      ...brainFolders(configPath, [
+        resolveVault(configPath),
+        // Where the config names none, the vault above alone says where the store is.
+        ...(configured === null ? [] : [configured]),
+        ...givenVaults(argv).map((vault) => expandTilde(vault, platform, homedir())),
+      ]),
+      ...pages(configuredViewTargetDir(configPath)),
+    ];
+    const accountConfig = configPathFromEnv(account);
+    const own = [
+      ...brainFolders(
+        accountConfig,
+        [machineConfiguredVault(discoverConfig(accountConfig), home)],
+        account,
+      ),
+      ...pages(configuredViewTargetDirWith(account, accountConfig)),
+    ];
+    if (folders.some((a) => own.some((b) => within(a, b) || within(b, a)))) return false;
+    if (config.data["scratch_brain"] === "true") return true;
+    const temporary = [tmpdir(), ...(platform === "win32" ? [] : ["/tmp", "/var/tmp"])]
+      .map(landingPath)
+      .filter((root) => !within(landingPath(home), root));
+    return folders.every((path) => temporary.some((root) => path !== root && within(path, root)));
+  } catch {
+    // A configuration that cannot be read names no brain that is known to be scratch.
+    return false;
+  }
+}
+
+/** What a refused call reads. How the owner runs it is told in the command's help, not here. */
+function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
+  // The help of `brain` stands per verb, any other command's at the word before the last.
+  const words = name.split(" ");
+  const own = words[0] === "brain" ? 2 : Math.max(1, words.length - 1);
+  const help = `o2b ${words.slice(0, own).join(" ")} --help`;
+  const instead = entry.agent === undefined ? "" : `${entry.agent}, or `;
+  if (child) {
+    return (
+      `o2b ${name} acts with the owner's own authority, and a child session never does. Nothing was ` +
+      "written. It puts the question for the owner into its report, which its parent raises or decides."
+    );
+  }
+  return (
+    `o2b ${name} acts with the owner's own authority, and nothing shows that the owner makes this ` +
+    "call: it runs at no terminal, or in a shell an agent's program opened. Nothing was written. " +
+    `An agent does not run this command: it ${instead}gives the owner the command to type. If ` +
+    `this is the owner's own script or terminal, ${help} says how the owner runs it there.`
+  );
+}
+
+/**
+ * The arguments of a command line as its handler takes them, or the exit
+ * code when it is an owner's verb that nothing shows to be the owner's call.
+ * The owner's statement is read before a `--` only and not as the value of
+ * another flag, and taken off the owner's verbs only: to any other command
+ * it is an unknown flag.
+ */
+export function ownerCall(command: string, rest: ReadonlyArray<string>): string[] | number {
+  const verb = ownerVerbIn([command, ...rest]);
+  if (verb === null) return [...rest];
+  // The command itself stands at the first place of the words it was judged by.
+  const argv = rest.filter((_, at) => !verb.statedAt.includes(at + 1));
+  if (!verb.writes) return argv;
+  const child = inChildSession(process.env);
+  const stated = argv.length < rest.length;
+  if (!child && (stated || atOwnTerminal(process.env))) return argv;
+  if (actsOnScratchBrain(argv)) return argv;
+  const message = ownerOnly(verb, child);
+  const reason = child ? "child-session" : "owner-only";
+  // Any other command's text goes into the envelope the entry makes around it.
+  if (wantsJsonFlag(argv) && ownsInternalJson(command, argv)) {
+    const answer = { ok: false, status: "refused", reason, message };
+    process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
+  } else process.stderr.write(`error: ${reason}: ${message}\n`);
+  return 1;
 }

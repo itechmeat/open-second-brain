@@ -210,11 +210,11 @@
       "summary": "Named per-agent tokens for the HTTP transport, and one-command provisioning of a host, optionally with its token.",
       "status": "optional",
       "capabilities": [
-        "`mcp token mint --agent` creates `mcp_token_<slug>` from 32 random bytes and prints the material exactly once",
+        "The owner's `mcp token mint --agent` creates `mcp_token_<slug>` from 32 random bytes, printed once",
         "Mint refuses a placeholder agent name with exit 2; list and the doctor flag a live token under one",
         "Stores only the sha256 hash and a 12-character prefix in `mcp-tokens.json`, mode 0600 or an owner-only ACL",
         "An HTTP request whose bearer or `X-API-Key` matches a token runs as that token's agent for that request",
-        "`--access read` and `--expires` limit a token; `mcp token limit` changes both from the next request on",
+        "`--access read` and `--expires` limit a token; the owner's `mcp token limit` changes both at the next request",
         "Keeps the old material valid for 10 minutes after `rotate`, with no restart",
         "`mcp_tokens_required` (default off) refuses HTTP requests without a credential once any token exists",
         "Every mint, limit, rotation and revocation appends a value-free record to the secret-custody audit",

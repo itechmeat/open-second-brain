@@ -371,7 +371,8 @@ machine's page, the Markdown page, `o2b brain pulse` and the tool show
 the projects it names first, then the others in their order of first
 appearance (a new project goes to the end), then "Outside projects"
 unless it is named. `o2b brain pulse order` sets the same order from a
-terminal. Only records with the owner's authority set the order: a
+terminal ([the owner's commands](cli-reference.md#the-owners-commands)
+says how it runs without one). Only records with the owner's authority set the order: a
 record any other authority wrote is ignored. A machine still on an older
 release keeps its own order until it is updated.
 

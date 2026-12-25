@@ -127,7 +127,7 @@ function parsed(
     return parse([...argv], CLEAR_FLAGS);
   } catch (err) {
     if (!(err instanceof CliError)) throw err;
-    return usageError(`pulse ${sub}: ${err.message}; see \`o2b brain help pulse\``);
+    return usageError(`pulse ${sub}: ${err.message}; see \`o2b brain pulse --help\``);
   }
 }
 
@@ -325,7 +325,7 @@ export async function cmdPulseAdopt(argv: ReadonlyArray<string>): Promise<number
     args = parse([...argv], JSON_FLAG);
   } catch (err) {
     if (!(err instanceof CliError)) throw err;
-    return usageError(`pulse adopt: ${err.message}; see \`o2b brain help pulse\``);
+    return usageError(`pulse adopt: ${err.message}; see \`o2b brain pulse --help\``);
   }
   const { flags, positional } = args;
   const json = Boolean(flags["json"]);
@@ -396,7 +396,7 @@ export async function cmdPulseMove(argv: ReadonlyArray<string>): Promise<number>
     args = parse([...argv], JSON_FLAG);
   } catch (err) {
     if (!(err instanceof CliError)) throw err;
-    return usageError(`pulse move: ${err.message}; see \`o2b brain help pulse\``);
+    return usageError(`pulse move: ${err.message}; see \`o2b brain pulse --help\``);
   }
   const { flags, positional } = args;
   const json = Boolean(flags["json"]);

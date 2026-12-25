@@ -33,6 +33,7 @@ import {
 } from "./agent-verified.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
+import { OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
 import { requireDreamPlace } from "../owner/gate.ts";
 import type { DreamDecisionReads, DreamPlace } from "../place.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -441,7 +442,8 @@ export function describeQueueStatus(
   if (c["awaiting-review"] > 0) {
     lines.push(
       `  ${c["awaiting-review"]} text answer(s) await review: \`${DREAM_QUEUE_COMMAND} --state awaiting-review\`, ` +
-        `then \`${DREAM_QUEUE_COMMAND} approve <id>\` or \`reject <id> --reason <text>\`.`,
+        `then the owner decides: \`${DREAM_QUEUE_COMMAND} approve <id> ${OWNER_STATEMENT_FLAG}\` or ` +
+        `\`${DREAM_QUEUE_COMMAND} reject <id> --reason <text> ${OWNER_STATEMENT_FLAG}\`.`,
     );
   }
   if (status.oldest_ready !== null) {

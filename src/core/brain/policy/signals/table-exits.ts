@@ -86,7 +86,7 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     // an ended token opens nothing until the owner sets another end.
     code: "mcp-token-ended",
     issueClass: "rotated agent token has ended",
-    nextCommand: "o2b mcp token limit --name <name> --expires <value>",
+    nextCommand: "o2b mcp token limit --name <name> --expires <value> --as-owner",
     autoRepairable: false,
   },
   {

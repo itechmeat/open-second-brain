@@ -20,6 +20,7 @@
 import { PULSE_ASK_RULE } from "../core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../core/pulse/notice-rule.ts";
+import { OWNER_STATEMENT_FLAG } from "../core/store/constants.ts";
 
 /**
  * The core: what an agent does every day. The reply by token (design D8 of
@@ -88,7 +89,8 @@ export const PULSE_GUARDS_TEXT =
 export const PULSE_TAIL_TEXT =
   "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +
   "its project, adopting a group, naming or ordering projects), do not stop at saying you " +
-  "cannot: give the owner the exact command to type, with the token and the project filled in. " +
+  "cannot: give the owner the exact command to type, with the token and the project filled in, " +
+  `with ${OWNER_STATEMENT_FLAG} before any -- (never yours to type). ` +
   `${PULSE_ASK_RULE.boundary} ` +
   "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing. A token that " +
   "names several items selects none: its answer lists them; ask the owner which one is meant " +

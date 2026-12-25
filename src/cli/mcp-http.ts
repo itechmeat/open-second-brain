@@ -110,7 +110,7 @@ const SERVER_FLAGS = Object.freeze({
 const REFUSED_FLAGS: Readonly<Record<string, string>> = Object.freeze({
   "api-key":
     "a key would lie in the service's definition; clients of the background server use agent " +
-    "tokens (`o2b mcp token mint --agent <name>`)",
+    "tokens (the owner mints one: `o2b mcp token mint --agent <name> --as-owner`)",
   transport: "the background server always speaks HTTP",
   probe: "a probe is no server; run `o2b mcp --probe`",
   harness: "no agent host starts this server",

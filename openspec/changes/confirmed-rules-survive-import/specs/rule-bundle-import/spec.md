@@ -10,6 +10,7 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 
 - **WHEN** a bundle holds a rule the brain has confirmed, with the same words, and is imported without `--trusted-restore`
 - **THEN** nothing is written for the rule and it is listed as kept
+- **AND** `--trusted-restore` is named as the way to the state of the bundle only where the revision of the rule here is not ahead of the row
 
 #### Scenario: A confirmed rule with other words
 
@@ -36,6 +37,7 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 
 - **WHEN** a rule was tombstoned, by the owner or by an agent, and a bundle that holds it is imported without `--trusted-restore`
 - **THEN** the rule stays tombstoned and the row is listed as failed with `rule_retired_by_owner`
+- **AND** where the revision of the tombstoned rule is ahead of the row, or equal with other words or scope, the row fails with `revision_conflict` and names no `--trusted-restore`
 
 #### Scenario: A rule a dream pass retired
 
@@ -142,12 +144,17 @@ In a brain on the store, an import SHALL NOT bring back a rule the owner forgot,
 
 ### Requirement: Only the owner restores with trust
 
-The gate that guards the owner's commands SHALL refuse `o2b brain bank-import` with `--trusted-restore` in the shell of an agent, in every spelling of the call it refuses for those commands, and SHALL let through an import without the flag, the help of the command, and a search or a message argument that only names it. The refusal, the help and the documents SHALL say that the agent hands the command to the owner.
+`o2b brain bank-import` with `--trusted-restore` SHALL be one of the owner's commands: the program refuses it without proof of the owner, whatever wrote its arguments, and the gate refuses it in an agent's shell where it is written out. An import without the flag, the help of the command, and a search or a message argument that only names it SHALL pass. The refusal, the help and the documents SHALL say that the agent hands the command to the owner.
 
 #### Scenario: An agent runs the command
 
 - **WHEN** an agent's shell call holds the import with the flag, alone or after another command
 - **THEN** the call is refused before it runs and names the command as the owner's
+
+#### Scenario: The flag is computed
+
+- **WHEN** an agent's shell with no terminal runs the import with the flag in a variable
+- **THEN** the program exits 1 with reason `owner-only`, and no rule is changed
 
 #### Scenario: An agent writes about the command
 
