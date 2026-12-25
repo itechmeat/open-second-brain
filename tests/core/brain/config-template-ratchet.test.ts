@@ -103,7 +103,9 @@ snapshots:
 # Entries without a slash match a directory name anywhere in the
 # tree; entries with a slash match a vault-relative POSIX path
 # exactly. Remove the block to fall back to the built-in defaults;
-# set ignore_paths to an empty list to disable exclusions entirely.
+# set ignore_paths to an empty list to exclude nothing but the store,
+# version control and key folders (.git, .ssh and the like), which no
+# setting opens.
 vault:
   ignore_paths:
     - .git

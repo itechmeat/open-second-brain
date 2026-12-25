@@ -39,7 +39,12 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { HeldPageUnreadableError, keepHeldFieldsInText, readPageToReplace } from "../../vault.ts";
+import {
+  assertEditable,
+  HeldPageUnreadableError,
+  keepHeldFieldsInText,
+  readPageToReplace,
+} from "../../vault.ts";
 import { renderGitDigest } from "./digest.ts";
 import { gitDigestPath, repoKey as deriveRepoKey } from "./identity.ts";
 import {
@@ -256,6 +261,8 @@ export function ingestGitHistory(
   assertVaultIdentityForWrite(vault);
   const repo = resolve(repoPath);
   const key = deriveRepoKey(repo);
+  // The records, the watermark and the digest lie in one folder.
+  assertEditable(vault, gitDigestPath(vault, key));
   const maxCount = Math.max(1, Math.floor(opts.maxCount ?? DEFAULT_MAX_COUNT) || 1);
   const now = (opts.now ?? new Date()).toISOString();
 

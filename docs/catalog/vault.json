@@ -145,7 +145,8 @@
       "status": "stable",
       "capabilities": [
         "Puts a path in scope when no `vault.ignore_paths` rule matches and a declared `vault.include_paths` covers it",
-        "Ignores `.git`, `node_modules`, `.obsidian`, `.trash`, `.stversions`, snapshots and its own folders by default",
+        "Ignores `node_modules`, `.obsidian`, `.trash`, `.stversions`, snapshots and its own folders by default",
+        "Never indexes the store's, version control and key folders (`.git`, `.ssh`), also through links or by setting",
         "Keeps lane-owned paths (exact state, pending review) out of the search index through one admission predicate",
         "Reports inclusion counts and excluded directories per rule, as the index would see them (`vault status`)",
         "Gives two verdicts for one path, vault scope and write binding, naming the list that decided (`vault inspect`)",
@@ -194,7 +195,8 @@
       "limits": [
         "A recall source is only read: no write and no index build happens inside it",
         "The profile, project and source registries live beside each machine's config file and are not synced",
-        "A running MCP server keeps the vault it resolved at launch"
+        "A running MCP server keeps the vault it resolved at launch",
+        "A drive, a system folder, the home folder and a key folder are refused as a vault, a source or a project"
       ],
       "surfaces": {
         "cli": ["vault profile", "brain project", "brain source"],

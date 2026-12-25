@@ -10,7 +10,15 @@
 
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  mkdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -46,6 +54,17 @@ const entry = (over: Partial<EditHistoryEntry>): EditHistoryEntry => ({
 });
 
 describe("appendEditHistory / readEditHistory", () => {
+  test("appends nothing behind a link into a key folder", () => {
+    const pages = join(vault, "Brain", "preferences");
+    mkdirSync(join(vault, ".ssh"));
+    rmSync(pages, { recursive: true });
+    symlinkSync(join(vault, ".ssh"), pages, "junction");
+    expect(() => appendEditHistory(vault, "tabs", [entry({})], processDirsEnv())).toThrow(
+      "lies in a version control or key folder",
+    );
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
   test("appends entries and round-trips them", () => {
     appendEditHistory(
       vault,

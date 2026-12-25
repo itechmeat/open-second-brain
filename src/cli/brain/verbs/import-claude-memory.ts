@@ -5,7 +5,17 @@ import {
   getMemoryBackend,
   resolveMemoryBackend,
 } from "../../../core/brain/agent-backend/registry.ts";
+import { refuseBlankValue, vaultFolder } from "../../argparse.ts";
 import { resolveBrainVault, openRulePolicy } from "../helpers.ts";
+
+/** The flags that take a value; this verb reads its arguments itself. */
+const VALUE_FLAGS: ReadonlySet<string> = new Set([
+  "--vault",
+  "--memory",
+  "--from",
+  "--backend",
+  "--approval-digest",
+]);
 
 export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number> {
   const config = defaultConfigPath();
@@ -20,20 +30,29 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
   let backendId: string | undefined;
   let approvalDigest: string | undefined;
 
+  // A blank is refused as the flag parser of the other verbs refuses it.
+  const refuseBlank = (flag: string, value: string): void =>
+    refuseBlankValue(flag.slice("--".length), value);
+
   const consumeValue = (flag: string, next: string | undefined): string | null => {
     if (next === undefined || next.startsWith("--")) {
       process.stderr.write(`o2b brain import-claude-memory: ${flag} requires a value\n`);
       return null;
     }
+    refuseBlank(flag, next);
     return next;
   };
 
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+    const a = argv[i]!;
+    const eq = a.indexOf("=");
+    if (eq !== -1 && VALUE_FLAGS.has(a.slice(0, eq))) {
+      refuseBlank(a.slice(0, eq), a.slice(eq + 1));
+    }
     if (a === "--vault") {
       const v = consumeValue("--vault", argv[++i]);
       if (v === null) return 2;
-      vaultFlag = v;
+      vaultFlag = vaultFolder(v);
       continue;
     }
     if (a === "--memory") {

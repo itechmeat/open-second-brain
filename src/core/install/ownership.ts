@@ -609,6 +609,18 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "git config to learn its remote and writes nothing, inside the vault or outside it",
   ],
   [
+    "src/cli/argparse.ts",
+    "it names the home folder only to read the tilde at the start of the `--vault` a caller " +
+      "gives, so the flag means the folder the user meant; the path it returns is the vault the " +
+      "command works on, and it reads and writes nothing itself",
+  ],
+  [
+    "src/core/serving/shared/server.ts",
+    "it names the home folder only to read the tilde at the start of a session's `--vault` as a " +
+      "process of its own would; the path is that session's vault, and the server's own socket " +
+      "folder is built in src/core/serving/shared-socket.ts, the source of the shared socket row",
+  ],
+  [
     "src/cli/helpers.ts",
     "it names the home folder and the temp roots only to compare the brain's own places with " +
       "them, so a command of the owner runs without ceremony on a scratch brain alone; it reads " +

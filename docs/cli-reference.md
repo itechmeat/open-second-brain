@@ -6,6 +6,10 @@ Most verbs accept `--vault <path>` and `--config <path>`; the values default to 
 
 No command takes a setting from a `.env` file of the folder it is run in. Export the variable, or name the file with `BUN_OPTIONS="--env-file=<file>"` (Bun 1.2.15 or newer); see [Machine-local config](architecture.md#machine-local-config), also for the two gaps that remain and the steps that close them.
 
+A flag that takes a value is refused when the value is empty or only white space: the command ends with exit code 2, names the flag, and has written nothing. A script that passes a variable, such as `--since="$FROM"`, so learns that the variable is empty instead of getting the answer for no flag at all. Leave the flag out to use its default. A few flags give an empty value a meaning of their own and keep it: `--agent-scope` of the search commands and `brain sgrep`, `--device` of `brain writes`, and `--project`, `--due`, `--topic`, `--parent` and `--waiting-for` of `brain board edit`, which empty the field; for `brain board capture` and `add` an empty `--project` means no project. A command that is yours alone still tells an agent that first. An environment variable that is set to nothing still counts as not set.
+
+A folder that holds much more than a vault is refused as one: a file system root or a drive, a system folder such as `/etc` or `C:\Windows`, your home folder itself, and a folder that keeps keys (`.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker`, `.password-store`) with all that lies in it. This holds where you choose a folder to keep: `o2b init`, `o2b brain init`, `o2b setup`, `o2b install`, `o2b bootstrap`, and a vault profile, a source or a project link you add; links are followed first. A leading `~` in the value of `--vault` is your home folder, also where no shell expands it. Name a folder inside instead, for example `~/Brain-vault`. Any other command goes on when `--vault` names such a folder, `o2b mcp` included, and most of them write one line of warning to stderr. A folder that is a vault already keeps working wherever it is, and `o2b brain doctor` then reports `vault-root-broad` as a warning.
+
 A command given `--config` works under that file, whatever `OPEN_SECOND_BRAIN_CONFIG` names, so on a machine with two brains it reads and writes only the brain the file describes. `OPEN_SECOND_BRAIN_STORE_ROOT`, `VAULT_DIR` and a project pointer still win over the store root and the vault in the file. A verb of `o2b topic` that writes does so in that brain too, but records the agent name of the configuration the environment names.
 
 When the given file is not the one the environment names, the next step a command prints carries it: with `--config`, or, for a command that takes no `--config`, behind `OPEN_SECOND_BRAIN_CONFIG=<path>`. A sentence that names a command cannot carry it; the run then ends with one `note:` line on standard error that says what to set. On Windows no one form of the variable serves every shell, so a next step that takes no `--config` is printed plain there, as is a next step when cmd.exe and PowerShell read the path differently (one that holds `%` or `$`, for example), unless it can name a form for each shell, and the `note:` line says what to set. A line that would name two different files, because another flag takes `--` or `--config` as its value, is refused before anything is written; write such a value as `--<flag>=<value>`.
@@ -1501,7 +1505,7 @@ o2b brain entity prune        [--confirm] [--json] - list entity nodes whose lab
 o2b brain entity lexicon rebuild [--apply] [--json] - rebuild the store-learned label lexicon from the vault's own pages (dry-run default; --apply writes only the derived Brain/entities/lexicon.json)
 o2b brain entity merge       <keep> <drop> [--dry-run] [--expect-hash <hash>] [--force] [--json] - repair two entity pages that denote one subject (the doctor's duplicate-entity collision, or an opt-in entity-alias-candidate nomination): the preview renders the plan and echoes its plan-hash, apply re-plans and refuses before any write unless --expect-hash matches it, a TTY gets a y/N prompt and agents pass --force (--json refuses without it); the apply adds the old name as an alias on the survivor, archives the old page behind the destructive-snapshot gate, retargets inbound relation edges, records what the old page was held apart from for the survivor (`pairs_held_apart` in the plan), behind the same recovery point, and rewrites no claim, so the old name keeps resolving and a doctor re-run comes back clean
 o2b brain forget-source       --confirm now snapshots Brain/ before any deletion and reports the snapshot run id; dry runs take no snapshot
-o2b brain doctor              gains the `symlink-escape` error (vault-internal symlink resolving outside the vault root) and the `entity-label-malformed` warning (prune candidates); `--remediate` gains the auto-safe `harden-permissions` step (owner-only chmod for existing Brain/ files, idempotent, step-capped, dry-run first)
+o2b brain doctor              gains the `symlink-escape` error (vault-internal symlink resolving outside the vault root; a warning when it leads into a version control or key folder) and the `entity-label-malformed` warning (prune candidates); `--remediate` gains the auto-safe `harden-permissions` step (owner-only chmod for existing Brain/ files, idempotent, step-capped, dry-run first)
 ```
 
 Extracted facts pass a deterministic durability gate before persisting: structural signals only (temp paths, progress counters, run-id and timestamp shapes, measurement-token dominance, exit-status shapes), extendable with `durability.denylist` regexes; rejections log `durability-skip` events and are surfaced by count in the route result. Entity labels are sanitized (`**Foo**` becomes `Foo`) and structurally validated at every intake boundary, with `entities.label_denylist` as the only vocabulary source. Since v1.80.0 the structural gate also learns from the store: entity creation consults the derived lexicon (`Brain/entities/lexicon.json`, dataset-hashed over the vault's own pages - no word list ships with the binary) and two more verdicts feed the existing heal triangle (`entity-label-malformed` findings plus `o2b brain entity prune`): a multi-token all-caps label with no prior stored occurrence (`shouted-heading`) and a caseful label whose every token is a learned common word (`function-word-run`) are refused at creation, while code-shaped labels (containing `_`, `.`, `/`, a digit, or internal uppercase) bypass both case rules, and labels in caseless scripts admit on the structural gate alone. The verdicts are advisory after admission: existing records are heal candidates, never auto-removed. Rebuild the lexicon with `o2b brain entity lexicon rebuild` after corpus edits; a stale, torn or expired artifact reads as absent, so admission degrades to today's structural behavior and never mis-rejects. Feedback writes that closely resemble a confirmed same-scope preference return a conflict advisory (and log `write-conflict-advisory`) while the write proceeds. Embedding-side: `embedding_prefix_query`/`embedding_prefix_passage` (env twins, e5 preset defaults) control instruction prefixes, invalid vectors are rejected with `EMBEDDING_INVALID_VECTOR`, and quota exhaustion surfaces as non-retriable `EMBEDDING_QUOTA_EXHAUSTED` with Retry-After-aware backoff for plain rate limits.
@@ -2702,6 +2706,20 @@ Both keys share one grammar: a value with no slash is a bare name matched
 at any depth, a value with a slash is a vault-relative path matched
 exactly.
 
+A fixed core of folders is never indexed or listed, whatever the two keys say: the
+folder of the brain store, `.git`, `.hg`, `.svn` and `.jj`, and the folders
+that keep keys, `.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker` and
+`.password-store`, at any depth and in any case of their letters. No
+command, tool, pass or import changes a file there, except an export, which goes
+where you name it;
+`forget-source --include-originals` names an original it keeps for that
+reason (`kept_originals` under `--json`). Only the check whether a
+text names a private note may still look at the names and marks of Markdown
+pages in them. A link that leads into one of them is not
+followed; links to other places inside the vault are. The other defaults
+(`node_modules`, `.obsidian`,
+`.trash`, `.stversions`) are yours to give up with a list of your own.
+
 ```text
 o2b vault status              Walks the vault under the active policy; reports include / exclude counts, the declared include roots, and which rule or polarity refused each excluded path
 o2b vault inspect <relpath>   Point-check one vault-relative path; reports the scope verdict and which polarity refused it, the matched rule, source, whether the search index would admit the path, whether it exists on disk, and the write-binding verdict (none declared | admits | refuses)
@@ -2718,8 +2736,8 @@ indexer skips. The scope walker now applies the same admission filter the
 search walker has always applied, so the two answer alike.
 
 This changes the counts `o2b vault status` prints for a vault that holds
-the overwrite-only operational-state lane at `Brain/state/` - the one lane
-admission refuses today, because its rows are read directly and are
+the overwrite-only operational-state lane at `Brain/state/`. Admission
+refuses that lane, because its rows are read directly and are
 deliberately never surfaced through FTS, vector, or graph recall. The
 filter applies whether or not the vault declares `vault.include_paths`; a
 vault with no `Brain/state/` directory counts exactly as before.
@@ -2742,8 +2760,17 @@ separately. That is the same rule an ignore exclusion already followed.
 a path can be perfectly in scope and still never be indexed. `--json`
 carries `status` plus `reason` for the scope verdict (`ignored`,
 `not-included`, or `null`) and `index_admitted` plus `index_refusal` for
-the admission verdict (`exact-state-lane`, or `null` when the path is
-admitted). The human transcript prints an `index: not indexed (<reason>)`
+the admission verdict: `null` when the path is admitted, or one of these:
+
+- `brain-store`: the folder of the brain store
+- `fixed-core`: a version control or key folder
+- `exact-state-lane`: `Brain/state/`
+- `payload-store`: `Brain/.payloads/`
+- `source-archive-store`: the archive of ingested sources
+- `review-pending`: `Brain/pending/`
+- `no-place-in-vault`: a link that leaves the vault or leads to its root
+
+The human transcript prints an `index: not indexed (<reason>)`
 line under an included path whose admission was refused, and prints
 nothing there when the path is admitted.
 

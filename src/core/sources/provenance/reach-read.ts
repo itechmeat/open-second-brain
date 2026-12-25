@@ -539,7 +539,7 @@ function notesByDeclaredId(
   const known = byVault.get(vault);
   if (known !== undefined) return known;
   const notes = declaredNoteIds(
-    listVaultNotePaths(vault, { skipFiles: [] }).map((rel) => ({
+    listVaultNotePaths(vault, { skipFiles: [], judging: true }).map((rel) => ({
       rel,
       meta: readCachedFrontmatterEntry(cache, vault, rel).meta,
     })),

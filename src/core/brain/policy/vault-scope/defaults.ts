@@ -13,7 +13,7 @@
  * Anchored in docs/plans/2026-05-19-vault-scope-design.md §5.
  */
 
-import { STORE_VAULT_DIR } from "../../../fs/index.ts";
+import { STORE_VAULT_DIR, foldSegment, CORE_FOLDERS } from "../../../fs/index.ts";
 import { BRAIN_SNAPSHOTS_REL } from "../../paths.ts";
 
 export { pathCovers } from "../../../paths/index.ts";
@@ -63,6 +63,28 @@ export const DEFAULT_VAULT_IGNORE_PATHS: ReadonlyArray<string> = Object.freeze([
   ".stversions",
   BRAIN_SNAPSHOTS_REL,
 ]);
+
+/**
+ * The fixed core: the folders that are no notes and never become any, by
+ * name and at every depth. The brain store's own folder, the folders of
+ * version control and those that hold keys. The list a user writes replaces
+ * {@link DEFAULT_VAULT_IGNORE_PATHS}, never this one: the scope adds the
+ * names that list lacks, and the index admission asks for them by itself.
+ *
+ * It is no part of the default configuration: a written default is a line
+ * the user may delete, and deleting one of these changes nothing.
+ */
+export const VAULT_CORE_IGNORE: ReadonlyArray<string> = CORE_FOLDERS;
+
+/**
+ * Whether a vault-relative POSIX path is a folder of the fixed core or lies
+ * in one. Case and trailing dots and spaces make no difference, on every
+ * system: where the file system ignores them, `.SSH` and `.ssh.` are other
+ * spellings of the same folder.
+ */
+export function inVaultCore(relPath: string): boolean {
+  return relPath.split("/").some((segment) => VAULT_CORE_IGNORE.includes(foldSegment(segment)));
+}
 
 /**
  * Classify a raw entry into a {@link VaultPathRule}. Shared by both

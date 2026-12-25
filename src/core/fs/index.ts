@@ -27,15 +27,19 @@ export {
   unexaminablePath,
 } from "./unexaminable.ts";
 export type { DirectoryLook } from "./unexaminable.ts";
-export { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./vault-layout.ts";
+export { BRAIN_ROOT_REL, CORE_FOLDERS, KEY_FOLDERS, STORE_VAULT_DIR } from "./vault-layout.ts";
 export {
+  foldSegment,
+  inCoreFolder,
   inVault,
   isPathInside,
   isPathInsideResolved,
   landingPath,
   realPathKeyLookup,
   realPathOf,
+  linkTargetOf,
   realPathResolver,
+  relativeInside,
   resolveLinks,
 } from "./path-inside.ts";
 export {

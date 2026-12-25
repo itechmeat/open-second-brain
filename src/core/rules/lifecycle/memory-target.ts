@@ -43,7 +43,7 @@ import { basename, join, posix, relative, resolve, sep } from "node:path";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
-import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../../fs/index.ts";
 import { resolveNotePathIn } from "../../paths/index.ts";
 import {
   MEMORY_FOLDERS,
@@ -543,7 +543,9 @@ export function resolveMemoryTarget(
     // The real path is judged against the real vault root, so a vault
     // reached through a link classifies its pages by their vault path.
     const realRoot = canonicalRoot(vault);
-    assertReadable(toPosixRel(realRoot, resolved), original, options.readable);
+    const landsAt = toPosixRel(realRoot, resolved);
+    assertReadable(landsAt, original, options.readable);
+    assertChangeable(original, toPosixRel(root, abs), landsAt);
     return fromFile(realRoot, resolved);
   }
   // A bare id.
@@ -578,8 +580,21 @@ export function resolveMemoryTarget(
     throw new MemoryTargetError((err as Error).message, { cause: err });
   }
   const realRoot = canonicalRoot(vault);
-  assertReadable(toPosixRel(realRoot, resolved), original, options.readable);
+  const landsAt = toPosixRel(realRoot, resolved);
+  assertReadable(landsAt, original, options.readable);
+  assertChangeable(original, toPosixRel(vault, found), landsAt);
   return fromFile(realRoot, resolved);
+}
+
+/**
+ * Refuse a page of the fixed core, by the path it was named with or the one
+ * it really has: every verb behind the resolver changes the page it is given.
+ */
+function assertChangeable(original: string, named: string, landsAt: string): void {
+  if (!inCoreFolder(named) && !inCoreFolder(landsAt)) return;
+  throw new MemoryTargetError(
+    `${original} lies in a version control or key folder: no note is changed there`,
+  );
 }
 
 /** The vault root as `resolveNotePath` resolves it (links followed). */

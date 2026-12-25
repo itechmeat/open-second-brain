@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -138,6 +139,22 @@ test("archiveCapture moves a staged capture into the processed area", () => {
   expect(existsSync(join(vault, archived.path))).toBe(true);
   expect(archived.path.startsWith("Brain/captures/processed/")).toBe(true);
   expect(listStagedCaptures(vault)).toHaveLength(0);
+});
+
+test("archiveCapture leaves a capture staged where the archive leads into a key folder", () => {
+  const note = writeCaptureNote(vault, {
+    ...testMarkerGrammar,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "keep me",
+    provenance: prov(),
+  });
+  mkdirSync(join(vault, ".ssh"));
+  symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "captures", "processed"), "junction");
+  expect(() => archiveCapture(vault, note.id, SNAPSHOT_GATE)).toThrow(
+    "lies in a version control or key folder",
+  );
+  expect(existsSync(join(vault, note.path))).toBe(true);
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
 });
 
 test("archiveCapture on an unknown id is a typed error", () => {

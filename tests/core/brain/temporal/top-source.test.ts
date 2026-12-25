@@ -8,7 +8,7 @@
  */
 
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy/config-exports.ts";
@@ -81,6 +81,15 @@ describe("weekly topSource", () => {
     note("Brain/inbox/sig-2026-06-02-x.md", "# Sig\n\nSignal.\n", "2026-06-02T10:00:00Z");
     const envelope = synthesize();
     expect(envelope.topSource).toBeUndefined();
+  });
+
+  test("a link into a folder that holds keys nominates nothing, one into another folder does", () => {
+    note(".ssh/host.md", "# Host\n", "2026-06-02T10:00:00Z");
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    expect(synthesize().topSource).toBeUndefined();
+    note(".drafts/plan.md", "# Plan\n", "2026-06-02T10:00:00Z");
+    symlinkSync(join(vault, ".drafts"), join(vault, "drafts"), "junction");
+    expect(synthesize().topSource?.path).toBe("drafts/plan.md");
   });
 
   test("deterministic across repeated builds", () => {

@@ -16,6 +16,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -169,6 +170,22 @@ describe("promoteHostMemory", () => {
     expect(existsSync(preferencePath(vault, hostRef(record.id)))).toBe(false);
     expect(existsSync(promotionsJson())).toBe(false);
     expect(promoteSnapshots()).toEqual([]);
+  });
+
+  test("apply names a page that leads into a key folder and writes the others", () => {
+    const closed = writeHostMemory("User prefers dark mode");
+    const open = writeHostMemory("User prefers short answers");
+    mkdirSync(join(vault, ".ssh"));
+    symlinkSync(join(vault, ".ssh", "new.md"), preferencePath(vault, hostRef(closed.id)));
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
+    expect(res.applied.map((plan) => plan.basename)).toEqual([open.id]);
+    expect(res.skipped.map((entry) => entry.id)).toEqual([closed.id]);
+    expect(res.skipped[0]!.reason).toContain("lies in a version control or key folder");
+    expect(promotionOf(closed.id)).toBeUndefined();
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
   });
 
   test("apply creates a page under the trial window with ledger provenance", () => {

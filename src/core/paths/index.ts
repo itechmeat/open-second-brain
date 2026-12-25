@@ -222,8 +222,11 @@ export {
 } from "./transport-reach.ts";
 export type { TransportReach } from "./transport-reach.ts";
 export {
+  BroadRootError,
   VAULT_POINTER_FILE,
   VAULT_POINTER_MAX_BYTES,
+  broadRootOf,
+  broadRootReason,
   findVaultPointer,
   linkConfigPaths,
   linkedPointersAbove,
@@ -232,14 +235,20 @@ export {
   readProfilesRegistry,
   readProjectsRegistry,
   readVaultPointer,
+  refuseBroadRoot,
   resolveActiveProfileVault,
   resolvePointerVault,
 } from "./vault-pointer.ts";
 export type {
+  BroadRoot,
+  BroadRootPlace,
+  BroadRootReason,
   PointerProbe,
   PointerResolution,
   ProfilesRegistry,
   ProjectsRegistry,
+  RootMachine,
+  RootUse,
   VaultPointer,
 } from "./vault-pointer.ts";
 export { DEVICE_HOOK_AUDIT_DIR, DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./device-state.ts";

@@ -742,8 +742,8 @@ test("truth state --sample-id threads the id and the ledger freezes it", async (
 });
 
 test("truth state refuses a blank --sample-id as a usage error, writing nothing", async () => {
-  // The same named refusal the MCP path answers, mapped to the
-  // usage-error class; a blank id is never coerced to an absent one.
+  // A flag given without a value is refused by its name before any brain
+  // is read; a blank id is never coerced to an absent one.
   seedCliRegistry();
   const res = await runCli(
     stateArgs(vault, [
@@ -762,7 +762,7 @@ test("truth state refuses a blank --sample-id as a usage error, writing nothing"
     ]),
   );
   expect(res.returncode).toBe(2);
-  expect(res.stderr).toMatch(/sample_id/);
+  expect(res.stderr).toContain("--sample-id was given without a value");
   expect(readClaimEvents(vault).events).toHaveLength(0);
 });
 

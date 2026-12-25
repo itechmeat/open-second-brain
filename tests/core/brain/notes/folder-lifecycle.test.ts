@@ -287,6 +287,32 @@ describe("the folder envelope", () => {
     ).rejects.toThrow(/excluded by vault\.ignore_paths \(\.obsidian\)/);
   });
 
+  test("a folder of the fixed core is refused in any case and through a link, as source and as destination", async () => {
+    note("Projects/Old/a.md", "x\n");
+    note(".ssh/keep.md", "x\n");
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    const move = (path: string, to: string) =>
+      folderLifecycle(vault, {
+        refreshSpawn: async () => {},
+        refresh: noteRefreshOperations(searchOperations),
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.moveFolder,
+        path,
+        to,
+        apply: true,
+        configPath: defaultConfigPath(),
+      });
+    const heldBack = "path is in a folder no setting opens to the note tools (fixed-core): ";
+    await expect(move("Projects/Old", ".GIT")).rejects.toThrow(`${heldBack}.GIT`);
+    await expect(move("Projects/Old", "keys")).rejects.toThrow(`${heldBack}keys resolves to .ssh`);
+    await expect(move("keys", "Projects")).rejects.toThrow(`${heldBack}keys resolves to .ssh`);
+    await expect(move(".ssh", "Projects")).rejects.toThrow(/vault\.ignore_paths \(\.ssh\)/);
+    expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
+    expect(existsSync(join(vault, ".ssh/keep.md"))).toBe(true);
+  });
+
   test("traversal is refused for source and destination", async () => {
     note("Projects/Old.md", "x\n");
     await expect(

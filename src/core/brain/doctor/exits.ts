@@ -446,7 +446,8 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
   {
     code: "symlink-escape",
     reason:
-      "a link leaving the vault is removed or repointed depending on what it was for, and " +
+      "a link leaving the vault, or leading into a version control or key folder of it, is " +
+      "removed or repointed depending on what it was for, and " +
       "following it to find out is exactly what this check refuses to do - a reader that " +
       "follows it has already left the store",
   },
@@ -472,6 +473,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "the ignore rule names a path that is not in this vault. It is usually a typo, but it can " +
       "also be a path not created yet, and silently deleting a rule the operator wrote is worse " +
       "than reporting that it currently matches nothing",
+  },
+
+  {
+    code: "vault-root-broad",
+    reason:
+      "the vault is a folder that holds far more than notes. Which of its files are the notes " +
+      "that move to a folder of their own is known to the operator alone, and a command that " +
+      "moved files out of a home folder on a guess could take away what other programs need",
   },
 
   // --- Edits whose target shape the finding cannot supply ------------------

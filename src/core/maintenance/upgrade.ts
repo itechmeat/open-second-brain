@@ -33,6 +33,7 @@ import {
 } from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
 import {
+  assertEditable,
   FrontmatterEditError,
   editFrontmatterText,
   parseFrontmatterText,
@@ -42,7 +43,14 @@ import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
-import { brainConfigPath, brainDirs, brainManualPath, vaultRelative } from "../brain/paths.ts";
+import {
+  assertOutsideCore,
+  brainConfigPath,
+  brainDirs,
+  brainManualPath,
+  closedToWriters,
+  vaultRelative,
+} from "../brain/paths.ts";
 import type { PolicySettingReadsGroup } from "../brain/policy/index.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { isSnapshotExcludedEntry } from "../snapshots/snapshot.ts";
@@ -275,6 +283,8 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   if (upgradeBlockedByStore(vault, opts.configPath)) throw new BrainUpgradeStoreOnlyError();
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
+  // Before the snapshot: with `Brain/` itself in the fixed core nothing here may be written.
+  assertOutsideCore(vault, brainDirs(vault).brain);
   const plan = opts.plan ?? planUpgrade(vault, opts.configPath, opts as UpgradeReads);
   // The seal is checked FIRST - before the error rows, the no-op
   // return, the byte-drift check and the snapshot. A plan object that
@@ -347,6 +357,7 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
     if (file.status !== "update") continue;
     try {
       const target = managedTarget(vault, file);
+      assertOutsideCore(vault, dirname(target));
       atomicWriteFileSync(target, file.after, { expectBefore: file.before });
     } catch (err) {
       // A drift leaves the edit on disk, so its remedy must not destroy
@@ -443,6 +454,8 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   const target = realpathSync(path);
   // No symlink hop anywhere in the chain: the recorded path is the target.
   if (target !== join(realBrain, rel)) return path;
+  // Nothing is written in the fixed core: such a link is replaced too.
+  if (closedToWriters(vault, target)) return path;
   return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
 }
 
@@ -879,6 +892,7 @@ function planCorruptedPreferences(vault: string): UpgradeFilePlan[] {
     if (repaired === principle || repaired.length === 0) continue;
     let after: string;
     try {
+      assertEditable(vault, abs);
       after = editFrontmatterText(before, { principle: repaired });
     } catch (err) {
       if (!(err instanceof FrontmatterEditError)) throw err;

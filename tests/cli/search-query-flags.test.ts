@@ -33,9 +33,10 @@ const SEARCH_QUERY_FLAGS = searchQueryFlags(searchMembers);
  * The pre-derivation literal, frozen. The derived portion of
  * {@link SEARCH_QUERY_FLAGS} must equal the non-verb-local slice of this
  * object, and the full table must equal the vault triple plus that slice
- * plus the verb-local flags.
+ * plus the verb-local flags. `blank` marks the flag whose empty value has a
+ * meaning; the literal table took an empty value of every flag.
  */
-const LEGACY_QUERY_FLAGS: Record<string, { type: string; default?: string }> = {
+const LEGACY_QUERY_FLAGS: Record<string, { type: string; default?: string; blank?: true }> = {
   vault: { type: "string" },
   config: { type: "string" },
   db: { type: "string" },
@@ -51,7 +52,7 @@ const LEGACY_QUERY_FLAGS: Record<string, { type: string; default?: string }> = {
   property: { type: "string-array" },
   degree: { type: "string-array" },
   visibility: { type: "string-array" },
-  "agent-scope": { type: "string" },
+  "agent-scope": { type: "string", blank: true },
   "query-doc": { type: "string" },
   expand: { type: "boolean" },
   disclosure: { type: "string" },

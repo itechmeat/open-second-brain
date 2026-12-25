@@ -36,7 +36,11 @@
  */
 
 import { parseFlags } from "../argparse.ts";
-import { assertDestinationOutsideView, searchConfigOperations } from "../helpers.ts";
+import {
+  assertDestinationOutsideView,
+  refuseBroadVault,
+  searchConfigOperations,
+} from "../helpers.ts";
 import { ok } from "../output.ts";
 import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
@@ -326,7 +330,8 @@ export async function cmdInstall(argv: string[]): Promise<number> {
   // No --target → detect-only mode.
   if (!args.target) return runDetect(args);
 
-  // --target X with or without --apply.
+  // --target X with or without --apply: the entry keeps the vault it names.
+  refuseBroadVault(args.vault, args.config);
   return await runTarget(args);
 }
 

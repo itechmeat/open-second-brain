@@ -29,7 +29,12 @@ import { dirname, join } from "node:path";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { formatFrontmatter, keepHeldFields, parseFrontmatterText } from "../../vault.ts";
+import {
+  assertEditable,
+  formatFrontmatter,
+  keepHeldFields,
+  parseFrontmatterText,
+} from "../../vault.ts";
 import {
   pageVisibility,
   REMOTE_DENY_VISIBILITY_TOKEN,
@@ -164,6 +169,7 @@ function apply(
     });
   } else {
     assertNoteVaultForWrite(context.vault, "rollup notes");
+    assertEditable(vault, abs);
     mkdirSync(dirname(abs), { recursive: true });
     atomicWriteFileSync(abs, formatFrontmatter(fields, body));
   }

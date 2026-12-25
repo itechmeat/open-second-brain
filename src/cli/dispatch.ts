@@ -94,6 +94,7 @@ import {
   NoVaultConfiguredError,
   normalizeFlagString,
   ownerCall,
+  refuseBroadVault,
   requireVault,
   resolveOptionalVault,
   resolveSemanticConfigState,
@@ -422,6 +423,8 @@ export async function cmdInit(
     process.stderr.write("error: --vault must be a non-empty path\n");
     return 1;
   }
+  // Before the first write: no config, store or binding names such a folder.
+  refuseBroadVault(flagVault, requestedConfigPath);
   // With no `--vault` the vault already configured is the one this run
   // initializes (a re-run to change the agent name or the timezone); with
   // none configured either, the brain lives in the store alone (design D14
@@ -1187,7 +1190,7 @@ async function cmdIndex(argv: string[]): Promise<number> {
     { listVaultPages, writeFrontmatter },
     { BRAIN_INDEX_REL },
     { BRAIN_ROOT_REL, lookAtDirectory },
-    { pathIsInside, vaultRelative },
+    { assertOutsideCore, pathIsInside, vaultRelative },
     { assertVaultIdentityForWrite },
     { CLI_TRANSPORT_REACH },
   ] = await Promise.all([
@@ -1240,6 +1243,7 @@ async function cmdIndex(argv: string[]): Promise<number> {
     // `Brain/_INDEX.md` is a vault write: the guard refuses it on a frozen
     // vault, a wrong store and a vault a migration is moving.
     assertVaultIdentityForWrite(vault);
+    assertOutsideCore(vault, indexPath);
     writeFrontmatter(indexPath, { title: "Index", type: "index" }, lines.join("\n"));
   } catch (exc) {
     process.stderr.write(`error: failed to write index: ${(exc as Error).message ?? exc}\n`);

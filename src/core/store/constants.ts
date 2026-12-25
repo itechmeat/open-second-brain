@@ -202,9 +202,9 @@ export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]),
 );
 /**
- * Every setting only the owner writes, by the same mechanism as the pulse
- * board's two (`PULSE_OWNER_SETTINGS`): the settings fold ignores a record
- * of another authority, `brain_settings` refuses it to an agent
+ * The settings of the store itself only the owner writes, besides those of
+ * the brain configuration: the settings fold ignores a record of another
+ * authority ({@link countsOwnersRecordsOnly}), `brain_settings` refuses it to an agent
  * (`operator_only_setting`), and the write gate denies an agent's shell
  * run of `o2b brain settings set` or `unset` of it. Besides the board's
  * two: the kill switch of the content repairs and the strike limit of the
@@ -243,7 +243,10 @@ export const OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
  *    folders the role tokens name.
  *  - `topics.*`: what the dream pass may turn into a topic.
  *  - `migration.silent_device_days`: when a legacy tree may be removed.
- *  - {@link OWNER_SETTINGS}, of which the fold ignores an agent's record too.
+ *  - {@link OWNER_SETTINGS}.
+ *
+ * The settings fold ignores an agent's record of all but two of them
+ * ({@link countsOwnersRecordsOnly}).
  */
 export const OPERATOR_ONLY_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([
@@ -287,11 +290,41 @@ const SETTING_NAME_PREFIX = "brain.";
 
 /** Whether a word of the settings command names one of them: with or without `brain.`, trimmed as the command trims it. */
 export function isOperatorOnlySetting(word: string): boolean {
-  const given = word.trim();
-  const name = given.startsWith(SETTING_NAME_PREFIX)
-    ? given.slice(SETTING_NAME_PREFIX.length)
-    : given;
+  const name = settingName(word.trim());
   return OPERATOR_ONLY_SETTINGS.has(name) || OPERATOR_ONLY_BLOCKS.has(name.split(".", 1)[0]!);
+}
+
+/** A setting's name without the prefix; a setting of the brain configuration is stored with it. */
+function settingName(given: string): string {
+  return given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
+}
+
+/**
+ * The settings only the operator sets of which the settings fold still
+ * counts an agent's record: released versions let agents set them, so a
+ * store may hold such a value, and one may be stricter than the default
+ * (`dream.apply_drafts: review`).
+ */
+export const AGENT_VALUES_KEPT: ReadonlySet<string> = Object.freeze(
+  new Set(["guardrails.ambient_writeback", SETTING_DREAM_APPLY_DRAFTS]),
+);
+
+/** The blocks that hold a setting only the operator sets. */
+const BLOCKS_OF_OPERATOR_SETTINGS: ReadonlySet<string> = Object.freeze(
+  new Set([...OPERATOR_ONLY_SETTINGS].map((name) => name.split(".", 1)[0]!)),
+);
+
+/**
+ * Whether the settings fold counts a record of the stored setting `key`
+ * only when it carries the owner's authority: every setting only the
+ * operator sets but those of {@link AGENT_VALUES_KEPT}, and a whole block
+ * that holds such a setting. No command writes a block, but a record of one
+ * sets every field it names while no single field of the block has one.
+ */
+export function countsOwnersRecordsOnly(key: string): boolean {
+  const name = settingName(key);
+  if (BLOCKS_OF_OPERATOR_SETTINGS.has(name)) return true;
+  return isOperatorOnlySetting(key) && !AGENT_VALUES_KEPT.has(name);
 }
 
 /** The flag with which the owner states that a call is their own, where no terminal shows it. */

@@ -6,7 +6,7 @@ import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { parse } from "../helpers.ts";
 import { fail, ok, info, okJson } from "../../output.ts";
-import { resolveOptionalVault } from "../../helpers.ts";
+import { refuseBroadVault, resolveOptionalVault } from "../../helpers.ts";
 
 /** What the creation of a store takes from the view, the topics and the dream, loaded for it alone. */
 async function storeCreationClaims() {
@@ -46,6 +46,7 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
     json: { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  refuseBroadVault(flags["vault"], config);
   // With no vault the brain is the store (design D14 item 1): init then
   // creates the store and nothing else.
   const vault = resolveOptionalVault(flags["vault"] as string | undefined, config);

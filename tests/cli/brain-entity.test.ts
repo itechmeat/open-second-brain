@@ -558,8 +558,8 @@ describe("o2b brain entity merge", () => {
     expect(auditText()).toContain('"actor":"test-agent"');
     expect(auditText()).not.toContain('"actor":"unknown"');
 
-    // A blank --agent normalizes away to the configured agent too - it is
-    // not a null actor smuggled into the audit record.
+    // A blank --agent is refused before anything is merged - it is not a
+    // null actor smuggled into the audit record.
     const second = await runCli(["brain", "entity", "set", "people", "Grace Hopper"], {
       env: env(),
     });
@@ -580,6 +580,7 @@ describe("o2b brain entity merge", () => {
       { env: env() },
     );
     const { plan_hash: secondHash } = JSON.parse(secondPreview.stdout) as { plan_hash: string };
+    const audited = auditText();
     const blankAgent = await runCli(
       [
         "brain",
@@ -596,9 +597,9 @@ describe("o2b brain entity merge", () => {
       ],
       { env: env() },
     );
-    expect(blankAgent.returncode).toBe(0);
-    expect(auditText()).not.toContain('"actor":"unknown"');
-    expect(auditText()).toContain('"actor":"test-agent"');
+    expect(blankAgent.returncode).toBe(2);
+    expect(blankAgent.stderr).toContain("--agent was given without a value");
+    expect(auditText()).toBe(audited);
   });
 
   test("--json without --force refuses as structured consent-required JSON", async () => {

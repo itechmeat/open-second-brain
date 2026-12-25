@@ -6,9 +6,18 @@
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { repoKey } from "../../../../src/core/project-history/git/identity.ts";
 import {
@@ -76,6 +85,32 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
+});
+
+test("a history is not ingested behind a link into a key folder", () => {
+  commitFile("a.txt", "a\n", "feat: a");
+  const folder = dirname(gitStoreDir(vault, repoKey(repo)));
+  mkdirSync(join(vault, ".ssh"));
+  mkdirSync(dirname(folder), { recursive: true });
+  symlinkSync(join(vault, ".ssh"), folder, "junction");
+  expect(() => ingestGitHistory(vault, repo)).toThrow("lies in a version control or key folder");
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+});
+
+test("no commit is appended through a shard that is a link into a key folder", () => {
+  commitFile("a.txt", "a\n", "feat: a");
+  ingestGitHistory(vault, repo);
+  const folder = gitStoreDir(vault, repoKey(repo));
+  const shard = readdirSync(folder).find((name) => name.startsWith("commits"))!;
+  const key = join(vault, ".ssh", "key");
+  mkdirSync(join(vault, ".ssh"));
+  writeFileSync(key, readFileSync(join(folder, shard), "utf8"));
+  const before = readFileSync(key, "utf8");
+  rmSync(join(folder, shard));
+  symlinkSync(key, join(folder, shard));
+  commitFile("b.txt", "b\n", "feat: b");
+  expect(() => ingestGitHistory(vault, repo)).toThrow("version control or key folder");
+  expect(readFileSync(key, "utf8")).toBe(before);
 });
 
 test("initial ingest stores commits, tags, release edges, watermark, and digest", () => {

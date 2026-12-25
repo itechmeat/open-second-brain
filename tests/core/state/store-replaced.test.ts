@@ -21,6 +21,7 @@ import { initStore } from "../../../src/core/store/store-init.ts";
 import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { vaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 const { createProfile, switchProfile } = await openPortability().profiles();
@@ -103,7 +104,7 @@ test("the store of another active profile brings its own freeze", () => {
   for (const vault of vaults) {
     mkdirSync(vault);
     initStore({ root: vaultStoreRoot(vault) });
-    createProfile(env.configPath, basename(vault), vault);
+    createProfile(env.configPath, basename(vault), vault, processDirsEnv());
   }
   // A folder with no `Brain/`: its state lies with the configured store.
   const vault = join(env.parent, "bare");

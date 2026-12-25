@@ -60,6 +60,7 @@ import { logRefsNamePrivatePage, rowPrivacyJudge } from "../store/reference-priv
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
+import { assertOutsideCore } from "../path-safety.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import {
   formatFrontmatter,
@@ -2450,6 +2451,7 @@ export function moveToRetired(
   };
   routeWrite({
     legacy: () => {
+      assertOutsideCore(legacyVaultOf(vault, "moveToRetired"), prefPath);
       // Re-render the body from scratch so the retired file carries the
       // v0.10.1 shape (only sections with content), even if the source
       // pref was last written in the v0.9.x placeholder format. Evidence

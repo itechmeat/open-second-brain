@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import type { KnowledgePackPreview } from "../../../core/brain/portability/index.ts";
+import { BlankValueError } from "../../argparse.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
 import {
   brainVerbContext,
@@ -59,6 +60,8 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
         return fail(USAGE);
     }
   } catch (exc) {
+    // The dispatcher answers a flag without a value, as for every other verb.
+    if (exc instanceof BlankValueError) throw exc;
     const { KnowledgePackError } = await (
       await import("../../../core/brain/portability/index.ts")
     )

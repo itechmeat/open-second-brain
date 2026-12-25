@@ -98,7 +98,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { closedToWriters, ensureInsideVault } from "../../path-safety.ts";
 import { MAINTENANCE_LANE_REACH, TRANSPORT_REACH } from "../../paths/index.ts";
 import type { TransportReach } from "../../paths/index.ts";
 import { isPathReadableAtReach } from "../../sources/provenance/reach-read.ts";
@@ -731,6 +731,9 @@ export function runRelinkAnchors(vault: string, opts: RelinkAnchorsOptions): Rel
         for (const id of ids) push(id);
       }
       if (added.length === 0) continue;
+      // No page of the fixed core is rewritten, and a preview reports no
+      // addition the apply could not make.
+      if (closedToWriters(vault, path)) continue;
       let before: string | null = null;
       try {
         before = readFileSync(path, "utf8");

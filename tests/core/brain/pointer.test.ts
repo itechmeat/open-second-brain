@@ -34,12 +34,16 @@ import {
   unregisterLinkedProject,
   writeVaultPointer,
 } from "../../../src/core/brain/portability/pointer.ts";
+import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { resolveVault, unlinkedPointerNotice } from "../../../src/core/config.ts";
 
 let tmp: string;
 let vault: string;
 let project: string;
 let configPath: string;
+
+/** This process on the machine of the case. */
+const machine = () => ({ dirs: processDirsEnv(), configPath });
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "o2b-pointer-"));
@@ -57,14 +61,14 @@ afterEach(() => {
 
 /** What `o2b brain project link` does: the pointer, and the entry in the registry of this machine. */
 function link(projectDir: string, target: string): void {
-  writeVaultPointer(projectDir, target);
+  writeVaultPointer(projectDir, target, machine());
   registerLinkedProject(configPath, projectDir, target);
 }
 
 // ── pointer file round-trip ─────────────────────────────────────────────────
 
 test("writeVaultPointer creates the pointer file and readVaultPointer round-trips", () => {
-  const path = writeVaultPointer(project, vault);
+  const path = writeVaultPointer(project, vault, machine());
   expect(path).toBe(join(project, VAULT_POINTER_FILE));
   const probe = readVaultPointer(project);
   expect(probe).not.toBeNull();
@@ -81,17 +85,19 @@ test("readVaultPointer returns null when no pointer file exists", () => {
 });
 
 test("writeVaultPointer validates project dir, vault dir, and self-links", () => {
-  expect(() => writeVaultPointer(join(tmp, "ghost"), vault)).toThrow("project directory");
-  expect(() => writeVaultPointer(project, join(tmp, "no-vault"))).toThrow("vault");
+  expect(() => writeVaultPointer(join(tmp, "ghost"), vault, machine())).toThrow(
+    "project directory",
+  );
+  expect(() => writeVaultPointer(project, join(tmp, "no-vault"), machine())).toThrow("vault");
   // A directory inside the vault must not point at that same vault.
   const inside = join(vault, "Brain", "sub");
   mkdirSync(inside, { recursive: true });
-  expect(() => writeVaultPointer(inside, vault)).toThrow("inside");
-  expect(() => writeVaultPointer(vault, vault)).toThrow("inside");
+  expect(() => writeVaultPointer(inside, vault, machine())).toThrow("inside");
+  expect(() => writeVaultPointer(vault, vault, machine())).toThrow("inside");
 });
 
 test("removeVaultPointer deletes the file and reports absence", () => {
-  writeVaultPointer(project, vault);
+  writeVaultPointer(project, vault, machine());
   expect(removeVaultPointer(project)).toBe(true);
   expect(readVaultPointer(project)).toBeNull();
   expect(removeVaultPointer(project)).toBe(false);
@@ -100,7 +106,7 @@ test("removeVaultPointer deletes the file and reports absence", () => {
 // ── walk-up discovery ───────────────────────────────────────────────────────
 
 test("findVaultPointer walks up from a nested directory", () => {
-  writeVaultPointer(project, vault);
+  writeVaultPointer(project, vault, machine());
   const nested = join(project, "packages", "api", "src");
   mkdirSync(nested, { recursive: true });
   const probe = findVaultPointer(nested);
@@ -262,7 +268,7 @@ test("a link made in a shell counts for a host with a config file of its own", (
   mkdirSync(mine);
   const standard = join(tmp, "xdg", "open-second-brain", "config.yaml");
   mkdirSync(join(tmp, "xdg", "open-second-brain"), { recursive: true });
-  writeVaultPointer(project, mine);
+  writeVaultPointer(project, mine, machine());
   registerLinkedProject(standard, project, mine);
   const before = {
     XDG_CONFIG_HOME: process.env["XDG_CONFIG_HOME"],
@@ -294,7 +300,7 @@ test("the person is told about an unused pointer once, with the command that lin
 });
 
 test("nothing is told about a linked pointer, or one that names the brain in use", () => {
-  writeVaultPointer(project, vault);
+  writeVaultPointer(project, vault, machine());
   expect(unlinkedPointerNotice(configPath, project)).toBeNull();
   const mine = join(tmp, "mine");
   mkdirSync(mine);
@@ -334,7 +340,7 @@ test("a malformed registry is tolerated on read", () => {
 
 test("linkedProjectsStatus reports ok, missing, malformed, and broken vaults", () => {
   registerLinkedProject(configPath, project, vault);
-  writeVaultPointer(project, vault);
+  writeVaultPointer(project, vault, machine());
 
   const missing = join(tmp, "missing-pointer");
   mkdirSync(missing, { recursive: true });
@@ -357,7 +363,7 @@ test("linkedProjectsStatus flags a pointer that disagrees with the registry", ()
   const otherVault = join(tmp, "other-vault");
   mkdirSync(join(otherVault, "Brain"), { recursive: true });
   registerLinkedProject(configPath, project, vault);
-  writeVaultPointer(project, otherVault);
+  writeVaultPointer(project, otherVault, machine());
   const statuses = linkedProjectsStatus(configPath);
   expect(statuses[0]!.pointer).toBe("mismatch");
 });

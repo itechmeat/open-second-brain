@@ -24,7 +24,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureInsideVault } from "../../../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../../path-safety.ts";
 import {
   DECISIONS_GRAMMAR,
   listShardedFiles,
@@ -137,8 +137,9 @@ export function appendDecisionLedger(
         assertVaultIdentityForWrite(root);
         const shardId = resolveAppendShardId();
         const dir = decisionLedgerDir(root);
-        mkdirSync(dir, { recursive: true });
         const shardPath = join(dir, decisionLedgerShardPath(month, shardId));
+        assertOutsideCore(root, shardPath);
+        mkdirSync(dir, { recursive: true });
         withShardLock(shardPath, () => {
           writeFileSync(shardPath, `${JSON.stringify(stored)}\n`, {
             encoding: "utf8",

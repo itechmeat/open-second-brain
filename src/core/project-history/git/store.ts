@@ -43,6 +43,7 @@ import {
   STATE_FILE_NAME,
   gitStoreRootDir,
 } from "../../audit/attestation/store-facts.ts";
+import { assertEditable } from "../../vault.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { processDirsEnv } from "../../runtime/index.ts";
@@ -358,6 +359,8 @@ export function appendGitRecords(
   }
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
+  // Before the lock: its file is made beside the records.
+  assertEditable(vault, commitsPath(vault, repoKey));
   const handle = acquireLockSyncWithRetry(commitsPath(vault, repoKey), undefined, {
     remedy: ingestLockRemedy,
   });

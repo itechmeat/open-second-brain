@@ -18,7 +18,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -59,6 +61,8 @@ import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { holdNote, withStepBeforeName } from "../../../helpers/held-note.ts";
+import { makeStoreEnv } from "../../store/fixtures/store-env.ts";
+import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 
 const SEED = "agent-seed";
 const A = "agent-a";
@@ -624,6 +628,41 @@ describe("a target the plan cannot resolve", () => {
     expect(plan.entries.find((e) => e.target === TARGET)).toBeDefined();
   });
 
+  test("a note whose folder leads into a key folder by now is neither deleted nor restored", () => {
+    seedWrite({ target: "k2/new.md", bytes: "made", agent: A, at: at(1) });
+    seedWrite({ target: "k2/old.md", bytes: "v0", agent: SEED, at: at(2) });
+    seedWrite({ target: "k2/old.md", bytes: "v1", agent: A, at: at(3) });
+    seedWrite({ bytes: "kept apart", agent: A, at: at(4) });
+    renameSync(join(vault, "k2"), join(vault, ".ssh"));
+    symlinkSync(join(vault, ".ssh"), join(vault, "k2"), "junction");
+
+    const plan = planNoteRevert(vault, { agent: A });
+    const reasons = plan.entries.map((e) => [e.target, e.reason]);
+    expect(reasons).toContainEqual(["k2/new.md", NOTE_REVERT_REFUSAL.targetInvalid]);
+    expect(reasons).toContainEqual(["k2/old.md", NOTE_REVERT_REFUSAL.targetInvalid]);
+    const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(at(9)),
+      agent: REVERTER,
+      configPath,
+    });
+    expect(result.applied.map((e) => e.target)).toEqual([TARGET]);
+    expect(readFileSync(join(vault, ".ssh", "new.md"), "utf8")).toBe("made");
+    expect(readFileSync(join(vault, ".ssh", "old.md"), "utf8")).toBe("v1");
+  });
+
+  test("a target with a leading slash is judged as the file of the vault it opens", () => {
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(join(vault, ".ssh", "a.md"), "new");
+    storeBeforeImage(vault, "old");
+    seedRawWrite("/.ssh/a.md", A, at(1));
+    const plan = planNoteRevert(vault, { agent: A });
+    expect(plan.entries.map((e) => [e.action, e.reason])).toEqual([
+      [NOTE_REVERT_ACTION.refuse, NOTE_REVERT_REFUSAL.targetInvalid],
+    ]);
+  });
+
   test("the refusal is a member of the closed vocabulary", () => {
     expect(NOTE_REVERT_REFUSAL.targetInvalid).toBe("target-invalid");
     expect(NOTE_REVERT_REFUSALS).toContain(NOTE_REVERT_REFUSAL.targetInvalid);
@@ -735,5 +774,39 @@ test("a revert neither brings back nor removes a page, and carries out the rest"
   } finally {
     if (savedView === undefined) delete process.env[VIEW_TARGET_ENV];
     else process.env[VIEW_TARGET_ENV] = savedView;
+  }
+});
+
+test("the row of a private note stays private when a revert takes the note away or opens it", () => {
+  const env = makeStoreEnv("o2b-note-revert-store-");
+  const seeded = vault;
+  try {
+    switchDevice(env.storeRoot);
+    vault = env.vault;
+    const secret = "---\nvisibility: private\n---\nv1\n";
+    seedWrite({ target: "notes/made.md", bytes: secret, agent: A, at: at(2) });
+    seedWrite({ target: "notes/opened.md", bytes: "v0", agent: SEED, at: at(1) });
+    seedWrite({ target: "notes/opened.md", bytes: secret, agent: A, at: at(2) });
+    seedWrite({ target: "notes/plain.md", bytes: "v1", agent: A, at: at(2) });
+
+    const selector = { agent: A };
+    const { digest } = planNoteRevert(vault, selector);
+    const { applied } = applyNoteRevert(vault, selector, digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: env.configPath,
+    });
+    expect(applied).toHaveLength(3);
+    const reverted = (partition: "shared" | "private"): unknown[] =>
+      partitionRecords(env.storeRoot, partition)
+        .map((record) => JSON.stringify(record.body))
+        .filter((body) => body.includes('"op":"revert"'))
+        .map((body) => /notes\/\w+\.md/u.exec(body)?.[0])
+        .toSorted();
+    expect(reverted("private")).toEqual(["notes/made.md", "notes/opened.md"]);
+    expect(reverted("shared")).toEqual(["notes/plain.md"]);
+  } finally {
+    vault = seeded;
+    env.cleanup();
   }
 });

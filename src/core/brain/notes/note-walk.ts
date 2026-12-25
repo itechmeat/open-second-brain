@@ -42,6 +42,7 @@ import type {
   ClaimsDerivedFactsGroup,
   TensionNoteWalk,
 } from "../../claims/index.ts";
+import { inCoreFolder } from "../../fs/index.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import type {
   PolicyBindingGroup,
@@ -343,7 +344,10 @@ export function* walkMarkdownFiles(
         // files under a root are still reached. `mayDescend` is the
         // predicate that says so for the vault-wide allowlist, and the
         // note roots below are narrowed per file for the same reason.
-        if (policy.mayDescend(relPosix, rules)) stack.push({ abs: full, rel: relPosix });
+        // The rules read a name exactly; the fixed core is one in any case.
+        if (policy.mayDescend(relPosix, rules) && !inCoreFolder(entry.name)) {
+          stack.push({ abs: full, rel: relPosix });
+        }
         continue;
       }
       if (!entry.isFile()) continue;

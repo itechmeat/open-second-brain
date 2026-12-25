@@ -255,12 +255,11 @@ vault:
   );
   writeFileSync(configPath, `vault: "${tmp}"\n`);
   const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
-  // The brain store's reserved folder is a floor no operator list drops (2.0.1).
-  expect(cfg.scopeRules.ignore.map((r) => r.raw)).toEqual([
-    "my-cache",
-    "Drafts",
-    ".open-second-brain-store",
-  ]);
+  // The fixed core is a floor no operator list drops; its names follow the list.
+  const names = cfg.scopeRules.ignore.map((r) => r.raw);
+  expect(names.slice(0, 2)).toEqual(["my-cache", "Drafts"]);
+  expect(names.slice(2)).toEqual(expect.arrayContaining([".open-second-brain-store", ".ssh"]));
+  expect(names).not.toContain("node_modules");
   // The path-style entry survives classification.
   const draftsRule = cfg.scopeRules.ignore.find((r) => r.raw === "Drafts");
   expect(draftsRule?.kind).toBe("name");

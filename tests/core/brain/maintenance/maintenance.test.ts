@@ -8,7 +8,16 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  existsSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -805,6 +814,22 @@ describe("maintenance journal per-device shards (t_774dea61)", () => {
     expect(readFileSync(join(derived, "maintenance-runs.a.jsonl"), "utf8").trim()).toContain(
       "host-a",
     );
+  });
+});
+
+test("the trim of the journal writes through no file that waits beside it", () => {
+  withDeviceId("b", () => {
+    appendAs("b", "2026-06-01T10:00:00Z", true);
+    appendAs("b", "2026-06-01T11:00:00Z", true);
+    const key = join(vault, ".ssh", "key");
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(key, "key\n");
+    const journal = join(vault, ".open-second-brain", "maintenance-runs.b.jsonl");
+    expect(existsSync(journal)).toBe(true);
+    symlinkSync(key, `${journal}.tmp`);
+    sweepJournal(vault, 1);
+    expect(listJournal(vault)).toHaveLength(1);
+    expect(readFileSync(key, "utf8")).toBe("key\n");
   });
 });
 

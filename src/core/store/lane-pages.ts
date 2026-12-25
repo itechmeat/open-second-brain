@@ -46,6 +46,7 @@ import {
   removeTreeSync,
   renameWithRetry,
 } from "../fs-atomic.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import {
@@ -180,6 +181,14 @@ function guardUserVaultWrite(vault: string, path: string, configPath?: string): 
   );
 }
 
+/**
+ * Refuse a lane write as a file into the fixed core of the vault, before a
+ * folder or a lock file is made. A page held in the store writes no file.
+ */
+function assertLaneFileOutsideCore(vault: string, path: string, configPath?: string): void {
+  if (!heldInStore(vault, path, configPath)) assertOutsideCore(vault, path);
+}
+
 function context(vault: string, configPath?: string): DualWriteContext {
   return {
     ...(existsSync(vault) ? { vault } : {}),
@@ -250,6 +259,7 @@ export function acquireLaneLock(
   options: { readonly budgetMs?: number } = {},
 ): { release(): void } {
   if (!heldInStore(vault, path)) {
+    assertOutsideCore(vault, path);
     return options.budgetMs === undefined
       ? acquireLockSyncWithRetry(path)
       : acquireLockSyncWithRetry(path, options.budgetMs);
@@ -273,6 +283,7 @@ export function acquireLaneLock(
  */
 export function withLaneLock<T>(vault: string, path: string, fn: () => T): T {
   if (!heldInStore(vault, path)) {
+    assertOutsideCore(vault, path);
     const handle = acquireLockSyncWithRetry(path);
     try {
       return fn();
@@ -429,6 +440,7 @@ export function writeLanePage(
     readonly replaces?: LaneEntrySnapshot | null;
   } = {},
 ): boolean {
+  assertLaneFileOutsideCore(vault, path, opts.configPath);
   let written = true;
   // An overwrite with what the entry already holds writes nothing, as the
   // legacy writer skips a byte-identical file: a page re-rendered on every
@@ -502,6 +514,7 @@ export function writeLaneText(
     readonly replaces?: LaneEntrySnapshot | null;
   } = {},
 ): void {
+  assertLaneFileOutsideCore(vault, path);
   if (opts.exclusive !== true && heldInStore(vault, path)) {
     reach.assertLaneWriteAtReach(vault, [path]);
     standing.checkLaneBase(vault, path, opts.replaces);
@@ -660,9 +673,11 @@ export function removeLanePage(
       ).length > 0
     );
   }
+  assertOutsideCore(vault, path);
   return snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
     beforeRemoval?.();
     guardUserVaultWrite(vault, path);
+    assertOutsideCore(vault, path);
     let removed = true;
     try {
       rmSync(path);
@@ -696,6 +711,8 @@ export function moveLanePage(
 ): void {
   assertLaneDestination(vault, from, to);
   if (!heldInStore(vault, from)) {
+    assertOutsideCore(vault, from);
+    assertOutsideCore(vault, to);
     if (rewrite !== undefined) {
       removeLanePage(
         vault,
@@ -829,6 +846,8 @@ export function moveLaneTree(
   if (relative(from, to) === "") return;
   assertFoldersApart(from, to);
   if (!heldInStore(vault, from)) {
+    assertOutsideCore(vault, from);
+    assertOutsideCore(vault, to);
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, from);
       mkdirSync(dirname(to), { recursive: true });
@@ -879,6 +898,7 @@ export function removeLaneTree(
   snapshotGate: DestructiveSnapshotGate,
 ): void {
   if (!heldInStore(vault, dir)) {
+    assertOutsideCore(vault, dir);
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, dir);
       removeTreeSync(dir);

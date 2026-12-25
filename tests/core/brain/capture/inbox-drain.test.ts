@@ -22,6 +22,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -308,6 +309,38 @@ test("an obligation marker without a title is unroutable and left in place", () 
   expect(listStagedCaptures(vault)).toHaveLength(1);
   expect(listArchivedCaptures(vault)).toHaveLength(0);
 });
+
+test.each([".ssh", "Brain/preferences"])(
+  "a folder of idea notes that leads into %s takes none, and the capture stays",
+  (folder) => {
+    mkdirSync(join(vault, folder), { recursive: true });
+    symlinkSync(join(vault, folder), join(vault, CAPTURED_NOTES_DIR_REL), "junction");
+    writeCaptureNote(vault, {
+      ...testMarkerGrammar,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "an idea without a place",
+      provenance: prov(1),
+    });
+    for (const apply of [false, true]) {
+      const report = drainInbox(vault, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+        obligations: CAPTURE_DRAIN_OBLIGATIONS,
+        admitIngest,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        apply,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      });
+      expect(report.items.map((item) => item.classification)).toEqual(["unroutable"]);
+      expect(JSON.stringify(report.items)).toContain("no note is written where the path leads");
+    }
+    expect(readdirSync(join(vault, folder))).toEqual([]);
+    expect(listStagedCaptures(vault)).toHaveLength(1);
+  },
+);
 
 test("a route that succeeds but whose archive fails is a distinct state; a re-run does not duplicate the idea note", () => {
   const body = "an idea that survives a broken archive";

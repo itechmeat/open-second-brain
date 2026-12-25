@@ -536,6 +536,9 @@ export function serializePlan(
     derived: plan.derived.map(serializeEntry),
     mentions: plan.mentions.map(serializeEntry),
     originals: [...plan.originals],
+    // Originals no cleanup removes, with the reason. Emitted only when there
+    // is one.
+    ...(plan.keptOriginals !== undefined ? { kept_originals: [...plan.keptOriginals] } : {}),
     manifest_entry: plan.manifestEntry,
     deleted: [...plan.deleted],
     // The per-entry removal failures reach the tool answer (review M8): a
@@ -598,7 +601,9 @@ export async function toolBrainSearchBySource(
   // A page the caller may not read at its reach (a summary page that
   // inherited a reserved source's visibility) is answered as an absent one.
   const readable = readableAtContextReach(ctx);
-  const hits = searchBySourceFile(ctx.vault, sourceFile).filter((entry) => readable(entry.path));
+  const hits = searchBySourceFile(ctx.vault, sourceFile, readable).filter((entry) =>
+    readable(entry.path),
+  );
   // Owner-scope isolation (context-integrity-gates, Unit A). Every entry
   // names a Brain page, so the ownership rule applies through the same
   // path-based resolver the ranked search path uses - including its

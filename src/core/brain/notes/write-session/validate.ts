@@ -30,7 +30,7 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../../path-constants.ts";
-import { BRAIN_ROOT_REL } from "../../../fs/index.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../../../fs/index.ts";
 import {
   isKnownSchemaToken,
   type BrainSchemaVocabulary,
@@ -76,6 +76,13 @@ export const WRITE_SESSION_LANES_REL: ReadonlyArray<string> = Object.freeze([
 export function writeSessionLaneRefusal(relPath: string): WriteSessionError | null {
   if (!isUnderBrainRoot(relPath)) {
     return err("target-outside-brain", "target", `${relPath} is not under ${BRAIN_ROOT_REL}/`);
+  }
+  if (inCoreFolder(relPath)) {
+    return err(
+      "target-reserved",
+      "target",
+      `${relPath} lies in a version control or key folder, where no note is written`,
+    );
   }
   if (isInBrainLane(relPath, WRITE_SESSION_LANES_REL)) return null;
   return err(

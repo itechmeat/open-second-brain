@@ -51,6 +51,7 @@
  * (kept as the raw string), matching the log-reader tolerance contract.
  */
 
+import { assertOutsideCore } from "../path-safety.ts";
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -197,6 +198,7 @@ export function appendPrefAudit(
       const root = legacyVaultOf(vault, "appendPrefAudit");
       assertVaultIdentityForWrite(root);
       const path = prefAuditPath(root, input.pref_id, resolveAppendShardId());
+      assertOutsideCore(root, path);
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, renderPrefAuditLine(record), "utf8");
     },

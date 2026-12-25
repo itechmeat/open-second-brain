@@ -109,9 +109,10 @@ describe("o2b mcp --probe", () => {
     expect(res.stdout).toContain("vault=none");
   });
 
-  test("--probe with an explicitly empty --vault is still a FAIL", async () => {
+  test("--probe with an explicitly empty --vault is refused by name and probes nothing", async () => {
     const res = await runCli(["mcp", "--probe", "--vault", ""]);
-    expect(res.returncode).toBeGreaterThan(0);
-    expect(res.stdout).toContain("mcp probe FAIL");
+    expect(res.returncode).toBe(2);
+    expect(res.stdout).toBe("");
+    expect(res.stderr).toContain("--vault was given without a value");
   });
 });

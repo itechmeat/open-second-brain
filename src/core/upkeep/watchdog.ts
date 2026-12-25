@@ -21,6 +21,7 @@ import {
 } from "../brain/path-constants.ts";
 import { brainConfigPath, brainDirs, brainDirsForWrite } from "../brain/paths.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { closedToWriters } from "../path-safety.ts";
 import {
   requireOperationFacts,
   requirePolicyOperations,
@@ -193,12 +194,19 @@ export function runBrainWatchdog(
         });
         continue;
       }
+      // Nothing is made or replaced where a link leads into the fixed core.
+      const closed = closedToWriters(vault, abs);
       checks.push({
         name: `dir:${dir.rel}`,
         status: "warning",
         message: kind === "missing" ? `${dir.rel} is missing` : `${dir.rel} is not a directory`,
-        remediation: kind === "missing" ? `create ${dir.rel}` : `replace with directory ${dir.rel}`,
+        remediation: closed
+          ? `let ${dir.rel} lie outside version control and key folders`
+          : kind === "missing"
+            ? `create ${dir.rel}`
+            : `replace with directory ${dir.rel}`,
       });
+      if (closed) continue;
       const remediation: WatchdogRemediation = {
         action: "create-dir",
         target: dir.rel,

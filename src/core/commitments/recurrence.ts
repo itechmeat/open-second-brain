@@ -10,6 +10,7 @@ import {
 import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
 import { proceduralRecurrencePath, RECURRENCE_LEDGER_STEM } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
@@ -260,6 +261,7 @@ function appendEvent(vault: string, event: RecurrenceEvent): void {
       assertVaultIdentityForWrite(vault);
       // This device's shard (t_774dea61); the path helper confines it to the vault.
       const path = proceduralRecurrencePath(vault, resolveAppendShardId());
+      assertOutsideCore(vault, path);
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, `${JSON.stringify(event)}\n`, { encoding: "utf8" });
     },

@@ -1,6 +1,6 @@
 --- a/src/core/dream/queue/rollup-work.ts
 +++ b/src/core/dream/queue/rollup-work.ts
-@@ -130,7 +130,7 @@
+@@ -135,7 +135,7 @@
    // private after the answer was accepted, or after the note was written.
    const isPrivate = item.partition === "private" || inputPrivate(item, context);
    const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>

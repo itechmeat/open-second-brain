@@ -12,7 +12,15 @@
 
 import { join } from "node:path";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 
 import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import {
@@ -101,6 +109,17 @@ describe("feedback event store", () => {
 
   test("loadFeedbackEvents on a vault without feedback returns empty", () => {
     expect(loadFeedbackEvents(vault)).toEqual([]);
+  });
+
+  test("recordRecallFeedback writes no event where the weights are a link into a key folder", () => {
+    mkdirSync(join(vault, "Brain", "search"), { recursive: true });
+    mkdirSync(join(vault, ".ssh"));
+    symlinkSync(join(vault, ".ssh", "weights.json"), learnedWeightsPath(vault));
+    expect(() => recordRecallFeedback(vault, event({ ts: 1_700_000_000_005 }))).toThrow(
+      "lies in a version control or key folder",
+    );
+    expect(existsSync(feedbackDir(vault))).toBe(false);
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
   });
 
   test("recordRecallFeedback refuses a swapped vault identity before writing the event", () => {
@@ -370,4 +389,13 @@ describe("malformed event hardening", () => {
       expect(Number.isFinite(mul)).toBe(true);
     }
   });
+});
+
+test("a verdict is not recorded behind a link into a key folder", () => {
+  mkdirSync(join(vault, ".ssh"));
+  symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "search"), "junction");
+  expect(() => recordRecallFeedback(vault, event({}))).toThrow(
+    "lies in a version control or key folder",
+  );
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
 });

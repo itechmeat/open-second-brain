@@ -18,6 +18,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -244,6 +245,31 @@ describe("runRelinkAnchors", () => {
     expect([pages(), logSnapshot()]).toEqual(before);
     // There was a link to add, and the preview of it stays available.
     expect(runRelinkAnchors(vault, { operations: relinkPort, now: NOW }).anchorsAdded).toBe(1);
+  });
+
+  test("preview and apply leave a signal behind a link into a key folder as it is", () => {
+    writeEntityNode("people", "ent-people-ada-lovelace", "Ada Lovelace");
+    writeSourcePage("notes/meeting.md", "- [[ent-people-ada-lovelace]] joined the review.\n");
+    writePageSourcedSignal({
+      sourceRef: "notes/meeting.md",
+      principle: "The depot took five units",
+      storedEntityIds: [],
+    });
+    const inbox = brainDirs(vault).inbox;
+    mkdirSync(join(vault, ".ssh"));
+    renameSync(inbox, join(vault, ".ssh", "inbox"));
+    symlinkSync(join(vault, ".ssh", "inbox"), inbox, "junction");
+    const pages = () => inboxFiles().map((f) => readFileSync(join(inbox, f), "utf8"));
+    const before = pages();
+    expect(before).toHaveLength(1);
+
+    for (const apply of [false, true]) {
+      const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply });
+      expect(report.signalsPageSourced).toBe(1);
+      expect(report.signalsChanged).toBe(0);
+      expect(report.anchorsAdded).toBe(0);
+      expect(pages()).toEqual(before);
+    }
   });
 
   test("apply unions text-derived and link-derived anchors additively, and is idempotent", () => {

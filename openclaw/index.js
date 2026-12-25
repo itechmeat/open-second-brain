@@ -1213,7 +1213,26 @@ var init_unexaminable = __esm(() => {
 });
 
 // src/core/fs/vault-layout.ts
-var BRAIN_ROOT_REL = "Brain", STORE_VAULT_DIR = ".open-second-brain-store";
+var BRAIN_ROOT_REL = "Brain", STORE_VAULT_DIR = ".open-second-brain-store", KEY_FOLDERS, CORE_FOLDERS;
+var init_vault_layout = __esm(() => {
+  KEY_FOLDERS = Object.freeze([
+    ".ssh",
+    ".aws",
+    ".azure",
+    ".gnupg",
+    ".kube",
+    ".docker",
+    ".password-store"
+  ]);
+  CORE_FOLDERS = Object.freeze([
+    STORE_VAULT_DIR,
+    ".git",
+    ".hg",
+    ".svn",
+    ".jj",
+    ...KEY_FOLDERS
+  ]);
+});
 
 // src/core/fs/path-inside.ts
 import { readlinkSync as readlinkSync2, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
@@ -1250,18 +1269,96 @@ function resolveLinks(path, platform) {
     }
   }
 }
+function foldSegment(segment) {
+  return segment.replace(/(?<![. ])[. ]+$/u, "").toUpperCase().toLowerCase();
+}
+function inCoreFolder(rel) {
+  return rel.split(/[\\/]/).some((segment) => CORE_FOLDERS.includes(foldSegment(segment)));
+}
 function isPathInside(child, parent, platform) {
+  return relativeInside(child, parent, platform) !== null;
+}
+function relativeInside(child, parent, platform) {
   const paths = pathsFor(platform);
   const fold = (p) => CASE_INSENSITIVE_PLATFORMS.has(platform) ? p.toLowerCase() : p;
   const rel = paths.relative(fold(paths.resolve(parent)), fold(paths.resolve(child)));
   const escapes = rel === ".." || rel.startsWith(`..${paths.sep}`);
-  return rel === "" || !escapes && !paths.isAbsolute(rel);
+  return escapes || paths.isAbsolute(rel) ? null : rel;
 }
 function isPathInsideResolved(child, parent, platform) {
   return isPathInside(child, parent, platform) || isPathInside(resolveLinks(child, platform), resolveLinks(parent, platform), platform);
 }
-var CASE_INSENSITIVE_PLATFORMS;
+function landingPath(path) {
+  let head = resolve2(path);
+  const tail = [];
+  let hops = 0;
+  for (;; ) {
+    try {
+      return join2(realpathSync2(head), ...tail.toReversed());
+    } catch {
+      const parent = dirname2(head);
+      const target = hops < MAX_DANGLING_HOPS ? linkTargetOf(head) : null;
+      if (target !== null) {
+        hops += 1;
+        head = target;
+        continue;
+      }
+      if (parent === head)
+        return resolve2(path);
+      tail.push(basename2(head));
+      head = parent;
+    }
+  }
+}
+function linkTargetOf(path) {
+  try {
+    const target = readlinkSync2(path);
+    const { root } = parse(target);
+    let at = resolve2(realpathSync2(dirname2(path)), root);
+    for (const part of target.slice(root.length).split(sep === "/" ? "/" : /[\\/]/)) {
+      at = part === ".." ? dirname2(realPathOf(at)) : join2(at, part);
+    }
+    return at;
+  } catch {
+    return null;
+  }
+}
+function posixOf(path) {
+  return sep === "/" ? path : path.split(sep).join("/");
+}
+function sameDirectory(a, b) {
+  try {
+    const left = statSync3(a, { bigint: true });
+    const right = statSync3(b, { bigint: true });
+    return left.ino !== 0n && left.ino === right.ino && left.dev === right.dev;
+  } catch {
+    return false;
+  }
+}
+function inVault(vault, dir) {
+  if (dir === null)
+    return null;
+  const root = landingPath(vault);
+  const real = landingPath(dir);
+  const rel = relative(root, real);
+  if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute2(rel))
+    return posixOf(rel);
+  for (let at = real;dirname2(at) !== at; at = dirname2(at)) {
+    if (sameDirectory(at, root))
+      return posixOf(relative(at, real));
+  }
+  return null;
+}
+function realPathOf(path) {
+  try {
+    return realpathSync2(path);
+  } catch {
+    return path;
+  }
+}
+var CASE_INSENSITIVE_PLATFORMS, MAX_DANGLING_HOPS = 40;
 var init_path_inside = __esm(() => {
+  init_vault_layout();
   CASE_INSENSITIVE_PLATFORMS = new Set(["win32", "darwin"]);
 });
 
@@ -1457,6 +1554,7 @@ var init_fs = __esm(() => {
   init_git_discovery();
   init_ignore();
   init_unexaminable();
+  init_vault_layout();
   init_path_inside();
   init_regular_file();
   init_repository_root();
@@ -1706,7 +1804,7 @@ var init_config_values = __esm(() => {
 
 // src/core/paths/vault-pointer.ts
 import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync6 } from "node:fs";
-import { dirname as dirname3, isAbsolute as isAbsolute3, join as join5, resolve as resolve3 } from "node:path";
+import { dirname as dirname3, isAbsolute as isAbsolute3, join as join5, posix as posix4, resolve as resolve3, win32 as win323 } from "node:path";
 function probeAt(dir) {
   const path = join5(dir, VAULT_POINTER_FILE);
   if (!isOwnRegularFile(path))
@@ -1858,17 +1956,55 @@ function resolveActiveProfileVault(configPath) {
     return null;
   return data.profiles[data.active]?.vault ?? null;
 }
-var VAULT_POINTER_FILE = ".o2b-vault.json", VAULT_POINTER_MAX_BYTES, REGISTRY_MAX_BYTES;
+var VAULT_POINTER_FILE = ".o2b-vault.json", VAULT_POINTER_MAX_BYTES, REGISTRY_MAX_BYTES, SYSTEM_FOLDERS, MACOS_SYSTEM_FOLDERS, BROAD_ROOT_NAMES, CANNOT_BE;
 var init_vault_pointer = __esm(() => {
   init_config_file();
+  init_platform_dirs();
   init_fs();
   VAULT_POINTER_MAX_BYTES = 64 * 1024;
   REGISTRY_MAX_BYTES = 1024 * 1024;
+  SYSTEM_FOLDERS = new Set([
+    "/bin",
+    "/boot",
+    "/dev",
+    "/etc",
+    "/home",
+    "/lib",
+    "/lib64",
+    "/proc",
+    "/root",
+    "/run",
+    "/sbin",
+    "/sys",
+    "/usr",
+    "/var"
+  ]);
+  MACOS_SYSTEM_FOLDERS = new Set([
+    "/applications",
+    "/library",
+    "/private",
+    "/private/etc",
+    "/private/var",
+    "/system",
+    "/users",
+    "/volumes"
+  ]);
+  BROAD_ROOT_NAMES = Object.freeze({
+    "filesystem-root": "the root of a file system",
+    "system-folder": "a system folder",
+    "home-folder": "your home folder",
+    "key-folder": "a folder that holds keys, or a folder inside one,"
+  });
+  CANNOT_BE = Object.freeze({
+    vault: "cannot be a vault",
+    source: "cannot be a source",
+    project: "cannot be linked as a project"
+  });
 });
 // src/core/paths/view-target.ts
-import { dirname as dirname4, isAbsolute as isAbsolute4, join as join6, posix as posix4, relative as relative2, resolve as resolve4, sep as sep2, win32 as win323 } from "node:path";
+import { dirname as dirname4, isAbsolute as isAbsolute4, join as join6, posix as posix5, relative as relative2, resolve as resolve4, sep as sep2, win32 as win324 } from "node:path";
 function pathsFor2(platform) {
-  return platform === "win32" ? win323 : posix4;
+  return platform === "win32" ? win324 : posix5;
 }
 function expandHome(value, source) {
   if (value === "~")
@@ -1917,6 +2053,11 @@ function configuredViewTarget(source) {
     origin: "config"
   };
 }
+function inCoreOf(vault, dir, platform) {
+  if (inCoreFolder(relativeInside(dir, vault, platform) ?? ""))
+    return true;
+  return platform === process.platform && inCoreFolder(inVault(vault, dir) ?? "");
+}
 function resolveViewTargetFrom(source, storeRoot, vault = null) {
   const target = configuredViewTarget(source);
   if (target === null)
@@ -1927,11 +2068,13 @@ function resolveViewTargetFrom(source, storeRoot, vault = null) {
   if (isPathInsideResolved(target.dir, storeRoot, source.platform)) {
     throw new ViewTargetError(`the human view folder ${target.dir} (from ${settingName(target.origin)}) is inside the ` + `brain store ${storeRoot}; the store holds records only. Point the view at a folder ` + "outside the store, for example one inside the vault", { path: target.dir, origin: target.origin });
   }
+  if (vault !== null && inCoreOf(vault, target.dir, source.platform)) {
+    throw new ViewTargetError(`the human view folder ${target.dir} (from ${settingName(target.origin)}) lies in a version ` + "control or key folder of the vault, where no page is written. Point the view at another " + "folder", { path: target.dir, origin: target.origin });
+  }
   return target;
 }
 var VIEW_TARGET_CONFIG_KEY = "view_target", VIEW_DEFAULT_DIR = "o2b-memory", VIEW_TARGET_OFF_VALUES, ViewTargetError;
 var init_view_target = __esm(() => {
-  init_fs();
   init_fs();
   init_config_values();
   init_config_file();
@@ -2709,12 +2852,9 @@ var init_platform_dirs2 = __esm(() => {
   init_paths();
 });
 // src/core/brain/path-constants.ts
-import { posix as posix5 } from "node:path";
-function foldSegment(segment) {
-  return segment.replace(/(?<![. ])[. ]+$/u, "").toLowerCase();
-}
+import { posix as posix6 } from "node:path";
 function brainRootSegments(relPath) {
-  const normalized = posix5.normalize(`/${relPath.replaceAll("\\", "/")}`);
+  const normalized = posix6.normalize(`/${relPath.replaceAll("\\", "/")}`);
   const segments = normalized.split("/").filter((s) => s.length > 0);
   const head = segments[0];
   if (head === undefined || foldSegment(head) !== foldSegment(BRAIN_ROOT_REL))
@@ -2739,65 +2879,65 @@ var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PEND
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
-  BRAIN_INBOX_REL = posix5.join(BRAIN_ROOT_REL, "inbox");
-  BRAIN_PROCESSED_REL = posix5.join(BRAIN_INBOX_REL, "processed");
-  BRAIN_ARCHIVED_SIGNALS_REL = posix5.join(BRAIN_INBOX_REL, "archived");
-  BRAIN_PENDING_REL = posix5.join(BRAIN_ROOT_REL, "pending");
-  BRAIN_PREFERENCES_REL = posix5.join(BRAIN_ROOT_REL, "preferences");
-  BRAIN_RETIRED_REL = posix5.join(BRAIN_ROOT_REL, "retired");
-  BRAIN_SKILL_PROPOSALS_REL = posix5.join(BRAIN_ROOT_REL, "skill-proposals");
-  BRAIN_SKILL_PROPOSALS_PENDING_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "pending");
-  BRAIN_SKILL_PROPOSALS_ACCEPTED_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "accepted");
-  BRAIN_SKILL_PROPOSALS_REJECTED_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "rejected");
-  BRAIN_SKILL_ACCEPT_JOURNAL_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "accept-journal");
-  BRAIN_PROCEDURES_REL = posix5.join(BRAIN_ROOT_REL, "procedures");
-  BRAIN_PROCEDURAL_MEMORY_REL = posix5.join(BRAIN_ROOT_REL, "procedural-memory");
-  BRAIN_ATTENTION_REL = posix5.join(BRAIN_ROOT_REL, "attention");
-  BRAIN_OBLIGATIONS_REL = posix5.join(BRAIN_ROOT_REL, "obligations");
-  BRAIN_PLEDGES_REL = posix5.join(BRAIN_ROOT_REL, "pledges");
-  BRAIN_THESES_REL = posix5.join(BRAIN_ROOT_REL, "theses");
-  BRAIN_DECISIONS_REL = posix5.join(BRAIN_ROOT_REL, "decisions");
-  BRAIN_TRUTH_REL = posix5.join(BRAIN_ROOT_REL, "truth");
-  BRAIN_SKILLS_REL = posix5.join(BRAIN_ROOT_REL, "skills");
-  BRAIN_GAP_TASKS_REL = posix5.join(BRAIN_ROOT_REL, "gap-tasks");
-  BRAIN_TENSIONS_REL = posix5.join(BRAIN_ROOT_REL, "tensions");
-  BRAIN_LOG_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_LOG_DIR);
-  BRAIN_CAPTURES_REL = posix5.join(BRAIN_ROOT_REL, "captures");
-  BRAIN_CAPTURES_PROCESSED_REL = posix5.join(BRAIN_CAPTURES_REL, "processed");
-  BRAIN_ENTITIES_REL = posix5.join(BRAIN_ROOT_REL, "entities");
-  BRAIN_STATE_REL = posix5.join(BRAIN_ROOT_REL, "state");
-  BRAIN_INTERNAL_STATE_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INTERNAL_STATE_DIR);
-  BRAIN_ANTICIPATORY_REL = posix5.join(BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR);
-  BRAIN_BASES_REL = posix5.join(BRAIN_ROOT_REL, "bases");
-  BRAIN_SOURCES_REL = posix5.join(BRAIN_ROOT_REL, "sources");
-  BRAIN_REPORTS_REL = posix5.join(BRAIN_ROOT_REL, "reports");
-  BRAIN_DISTILLATIONS_REL = posix5.join(BRAIN_ROOT_REL, "distillations");
-  BRAIN_SNAPSHOTS_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_SNAPSHOTS_DIR);
-  BRAIN_ARTIFACTS_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_ARTIFACTS_DIR);
-  BRAIN_ARCHIVES_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_ARCHIVES_DIR);
-  BRAIN_PAYLOADS_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_PAYLOADS_DIR);
-  BRAIN_WRITE_IMAGES_REL = posix5.join(BRAIN_INTERNAL_STATE_REL, BRAIN_WRITE_IMAGES_DIR);
+  BRAIN_INBOX_REL = posix6.join(BRAIN_ROOT_REL, "inbox");
+  BRAIN_PROCESSED_REL = posix6.join(BRAIN_INBOX_REL, "processed");
+  BRAIN_ARCHIVED_SIGNALS_REL = posix6.join(BRAIN_INBOX_REL, "archived");
+  BRAIN_PENDING_REL = posix6.join(BRAIN_ROOT_REL, "pending");
+  BRAIN_PREFERENCES_REL = posix6.join(BRAIN_ROOT_REL, "preferences");
+  BRAIN_RETIRED_REL = posix6.join(BRAIN_ROOT_REL, "retired");
+  BRAIN_SKILL_PROPOSALS_REL = posix6.join(BRAIN_ROOT_REL, "skill-proposals");
+  BRAIN_SKILL_PROPOSALS_PENDING_REL = posix6.join(BRAIN_SKILL_PROPOSALS_REL, "pending");
+  BRAIN_SKILL_PROPOSALS_ACCEPTED_REL = posix6.join(BRAIN_SKILL_PROPOSALS_REL, "accepted");
+  BRAIN_SKILL_PROPOSALS_REJECTED_REL = posix6.join(BRAIN_SKILL_PROPOSALS_REL, "rejected");
+  BRAIN_SKILL_ACCEPT_JOURNAL_REL = posix6.join(BRAIN_SKILL_PROPOSALS_REL, "accept-journal");
+  BRAIN_PROCEDURES_REL = posix6.join(BRAIN_ROOT_REL, "procedures");
+  BRAIN_PROCEDURAL_MEMORY_REL = posix6.join(BRAIN_ROOT_REL, "procedural-memory");
+  BRAIN_ATTENTION_REL = posix6.join(BRAIN_ROOT_REL, "attention");
+  BRAIN_OBLIGATIONS_REL = posix6.join(BRAIN_ROOT_REL, "obligations");
+  BRAIN_PLEDGES_REL = posix6.join(BRAIN_ROOT_REL, "pledges");
+  BRAIN_THESES_REL = posix6.join(BRAIN_ROOT_REL, "theses");
+  BRAIN_DECISIONS_REL = posix6.join(BRAIN_ROOT_REL, "decisions");
+  BRAIN_TRUTH_REL = posix6.join(BRAIN_ROOT_REL, "truth");
+  BRAIN_SKILLS_REL = posix6.join(BRAIN_ROOT_REL, "skills");
+  BRAIN_GAP_TASKS_REL = posix6.join(BRAIN_ROOT_REL, "gap-tasks");
+  BRAIN_TENSIONS_REL = posix6.join(BRAIN_ROOT_REL, "tensions");
+  BRAIN_LOG_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_LOG_DIR);
+  BRAIN_CAPTURES_REL = posix6.join(BRAIN_ROOT_REL, "captures");
+  BRAIN_CAPTURES_PROCESSED_REL = posix6.join(BRAIN_CAPTURES_REL, "processed");
+  BRAIN_ENTITIES_REL = posix6.join(BRAIN_ROOT_REL, "entities");
+  BRAIN_STATE_REL = posix6.join(BRAIN_ROOT_REL, "state");
+  BRAIN_INTERNAL_STATE_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_INTERNAL_STATE_DIR);
+  BRAIN_ANTICIPATORY_REL = posix6.join(BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR);
+  BRAIN_BASES_REL = posix6.join(BRAIN_ROOT_REL, "bases");
+  BRAIN_SOURCES_REL = posix6.join(BRAIN_ROOT_REL, "sources");
+  BRAIN_REPORTS_REL = posix6.join(BRAIN_ROOT_REL, "reports");
+  BRAIN_DISTILLATIONS_REL = posix6.join(BRAIN_ROOT_REL, "distillations");
+  BRAIN_SNAPSHOTS_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_SNAPSHOTS_DIR);
+  BRAIN_ARTIFACTS_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_ARTIFACTS_DIR);
+  BRAIN_ARCHIVES_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_ARCHIVES_DIR);
+  BRAIN_PAYLOADS_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_PAYLOADS_DIR);
+  BRAIN_WRITE_IMAGES_REL = posix6.join(BRAIN_INTERNAL_STATE_REL, BRAIN_WRITE_IMAGES_DIR);
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES = Object.freeze([
     BRAIN_SNAPSHOTS_DIR,
     BRAIN_ARTIFACTS_DIR
   ]);
-  INSTALL_MANIFEST_REL = posix5.join(DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
+  INSTALL_MANIFEST_REL = posix6.join(DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
   SECRET_FOLDERS = [`${DERIVED_STORE_DIR}/secrets`, `${DERIVED_STORE_DIR}/keys`];
-  BENCH_RUNS_REL = posix5.join(DERIVED_STORE_DIR, "bench-runs");
+  BENCH_RUNS_REL = posix6.join(DERIVED_STORE_DIR, "bench-runs");
   BRAIN_COMPILED_DIGEST_RELS = Object.freeze([
-    posix5.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
-    posix5.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE),
-    posix5.join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE),
-    posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE)
+    posix6.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
+    posix6.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE),
+    posix6.join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE),
+    posix6.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE)
   ]);
   BRAIN_GENERATED_LISTS_REL = Object.freeze([
-    posix5.join(BRAIN_ROOT_REL, "proposals"),
-    posix5.join(BRAIN_ROOT_REL, "clusters"),
-    posix5.join(BRAIN_ROOT_REL, "foresight"),
-    posix5.join(BRAIN_ROOT_REL, "dream"),
-    posix5.join(BRAIN_ROOT_REL, "triggers")
+    posix6.join(BRAIN_ROOT_REL, "proposals"),
+    posix6.join(BRAIN_ROOT_REL, "clusters"),
+    posix6.join(BRAIN_ROOT_REL, "foresight"),
+    posix6.join(BRAIN_ROOT_REL, "dream"),
+    posix6.join(BRAIN_ROOT_REL, "triggers")
   ]);
-  BRAIN_INDEX_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
+  BRAIN_INDEX_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
   BRAIN_PAGE_LANES_REL = Object.freeze([
     BRAIN_SOURCES_REL,
     BRAIN_REPORTS_REL,
@@ -2807,11 +2947,13 @@ var init_path_constants = __esm(() => {
 
 // src/core/store/constants.ts
 function isOperatorOnlySetting(word) {
-  const given = word.trim();
-  const name = given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
+  const name = settingName2(word.trim());
   return OPERATOR_ONLY_SETTINGS.has(name) || OPERATOR_ONLY_BLOCKS.has(name.split(".", 1)[0]);
 }
-var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
+function settingName2(given) {
+  return given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
+}
+var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", AGENT_VALUES_KEPT, BLOCKS_OF_OPERATOR_SETTINGS, OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
 var init_constants = __esm(() => {
   AUTHORITIES = Object.freeze(["human", "agent", "model"]);
   EVIDENCE_RESULTS = Object.freeze(["applied", "violated", "outdated"]);
@@ -2856,6 +2998,8 @@ var init_constants = __esm(() => {
     ...OWNER_SETTINGS
   ]));
   OPERATOR_ONLY_BLOCKS = Object.freeze(new Set(["integrity"]));
+  AGENT_VALUES_KEPT = Object.freeze(new Set(["guardrails.ambient_writeback", SETTING_DREAM_APPLY_DRAFTS]));
+  BLOCKS_OF_OPERATOR_SETTINGS = Object.freeze(new Set([...OPERATOR_ONLY_SETTINGS].map((name) => name.split(".", 1)[0])));
   OWNER_CALL_HELP = `This is the owner's command. It runs at the owner's own terminal. Where there is none, in a
 ` + `script or a timer of the owner's or behind the shell prefix of an agent's session, and in a
 ` + `terminal an agent's program opened, the owner adds ${OWNER_STATEMENT_FLAG} (before a --). The flag is
@@ -5231,10 +5375,10 @@ var init_config = __esm(() => {
 
 // src/core/runtime/owner-acl.ts
 import { spawnSync } from "node:child_process";
-import { resolve as resolve7, win32 as win324 } from "node:path";
+import { resolve as resolve7, win32 as win325 } from "node:path";
 function system32Tool(name, env = process.env) {
   const root = env["SystemRoot"] || env["windir"] || "C:\\Windows";
-  return win324.join(root, "System32", name);
+  return win325.join(root, "System32", name);
 }
 function parseWhoamiUser(stdout) {
   const m = /^\s*"([^"]+)","(S-1-\d+(?:-\d+)+)"\s*$/m.exec(stdout);
@@ -6921,6 +7065,7 @@ import { lstatSync as lstatSync4, realpathSync as realpathSync4, statSync as sta
 import {
   basename as basename3,
   dirname as dirname7,
+  isAbsolute as isAbsolute6,
   join as join9,
   posix as pathPosix,
   relative as relative3,
@@ -7017,6 +7162,52 @@ function safeRealpath(p) {
     throw err;
   }
 }
+function realpathOfDeepestExisting(target) {
+  let head = target;
+  const missing = [];
+  let links = 0;
+  for (;; ) {
+    try {
+      const real = realpathSync4(head);
+      if (missing.length > 0)
+        assertNotAFile(real);
+      return join9(real, ...missing.toReversed());
+    } catch (err) {
+      if (err?.code !== "ENOENT")
+        throw err;
+    }
+    if (lstatSync4(head, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+      if (links >= LINK_CHAIN_LIMIT2)
+        throw raisedErrno("ELOOP", "too many symbolic links", target);
+      links += 1;
+      const next = linkTargetOf(head);
+      if (next === null)
+        throw raisedErrno("EACCES", "a link that cannot be read", target);
+      head = next;
+      continue;
+    }
+    const parent = dirname7(head);
+    if (parent === head)
+      return target;
+    missing.push(basename3(head));
+    head = parent;
+  }
+}
+function raisedErrno(code, what, path) {
+  const err = new Error(`${code}: ${what}, '${path}'`);
+  err.code = code;
+  err.path = path;
+  return err;
+}
+function assertNotAFile(path) {
+  const stat = statSync8(path, { throwIfNoEntry: false });
+  if (stat === undefined || stat.isDirectory())
+    return;
+  throw raisedErrno("ENOTDIR", "not a directory", path);
+}
+function toPosix(p) {
+  return sep3 === "/" ? p : p.split(sep3).join("/");
+}
 function posixRel(p) {
   return sep3 === "/" ? p : p.replaceAll("\\", "/");
 }
@@ -7024,7 +7215,41 @@ function vaultRelative(target, vault) {
   const rel = relative3(resolve8(vault), resolve8(target));
   return rel.split(/[\\/]/).filter((p) => p.length > 0).join(pathPosix.sep);
 }
-var VAULT_ESCAPE_CODE = "ESCAPE", VaultEscapeError;
+function corePlaceOf(vault, path) {
+  const named = pathIsInside(path, vault) ? vaultRelative(path, vault) : null;
+  if (named !== null && inCoreFolder(named))
+    return named;
+  const full = resolve8(path);
+  const realVault = realpathOfDeepestExisting(resolve8(vault));
+  const entry = join9(realpathOfDeepestExisting(dirname7(full)), basename3(full));
+  const coreAt = (place) => {
+    const rel = relativeInside(place, realVault, process.platform);
+    return rel !== null && inCoreFolder(rel) ? named ?? toPosix(rel) : null;
+  };
+  const held = coreAt(entry);
+  if (held !== null)
+    return held;
+  const isLink = lstatSync4(entry, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  return isLink ? coreAt(realpathOfDeepestExisting(entry)) : null;
+}
+function assertOutsideCore(vault, path) {
+  let place;
+  try {
+    place = corePlaceOf(vault, path);
+  } catch (err) {
+    const code = err.code ?? "unknown error";
+    if (code === "ENOTDIR")
+      return;
+    const named = pathIsInside(path, vault) ? vaultRelative(path, vault) : path;
+    throw new CoreFolderError(`${named} cannot be resolved on disk (${code})`, {
+      cause: err
+    });
+  }
+  if (place !== null) {
+    throw new CoreFolderError(`${place} lies in a version control or key folder: no file is changed there`);
+  }
+}
+var VAULT_ESCAPE_CODE = "ESCAPE", VaultEscapeError, LINK_CHAIN_LIMIT2 = 40, CoreFolderError;
 var init_path_safety = __esm(() => {
   init_fs();
   VaultEscapeError = class VaultEscapeError extends Error {
@@ -7032,6 +7257,12 @@ var init_path_safety = __esm(() => {
     constructor(message) {
       super(message);
       this.name = "VaultEscapeError";
+    }
+  };
+  CoreFolderError = class CoreFolderError extends Error {
+    constructor(message, options) {
+      super(message, options);
+      this.name = "CoreFolderError";
     }
   };
 });
@@ -7205,7 +7436,7 @@ var init_ids = __esm(() => {
 
 // src/core/store-engine/layout.ts
 import { createHash as createHash4 } from "node:crypto";
-import { join as join10, posix as posix6 } from "node:path";
+import { join as join10, posix as posix7 } from "node:path";
 function isKnownStoreFormat(format) {
   return format === undefined || format === STORE_FORMAT_VERSION;
 }
@@ -7254,7 +7485,7 @@ function shardRelPath(ref, device, month) {
     throw new Error(`"${device}" is not a valid device id`);
   if (!SHARD_MONTH_RE.test(month))
     throw new Error(`"${month}" is not a YYYY-MM month`);
-  return posix6.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
+  return posix7.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
 }
 function blobPath(partitionRoot, sha) {
   if (!SHA256_RE.test(sha))
@@ -7400,7 +7631,7 @@ import {
   readlinkSync as readlinkSync3,
   realpathSync as realpathSync5
 } from "node:fs";
-import { basename as basename5, dirname as dirname9, isAbsolute as isAbsolute6, join as join12, parse as parse2, relative as relative4, resolve as resolve9, sep as sep4 } from "node:path";
+import { basename as basename5, dirname as dirname9, isAbsolute as isAbsolute7, join as join12, parse as parse2, relative as relative4, resolve as resolve9, sep as sep4 } from "node:path";
 function errnoCode(err) {
   return err?.code;
 }
@@ -7457,7 +7688,7 @@ function firstLinkedFolder(folders) {
 }
 function isRealDirBelowPartition(partitionRoot, dir) {
   const rel = relative4(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute6(rel))
+  if (rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute7(rel))
     return false;
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep4)) {
@@ -7513,7 +7744,7 @@ var init_safe_fs = __esm(() => {
 });
 
 // src/core/store-engine/location.ts
-import { posix as posix7, win32 as win325 } from "node:path";
+import { posix as posix8, win32 as win326 } from "node:path";
 function pathProblem(value, platform) {
   if (typeof value !== "string" || value === "")
     return "is not a nonempty string";
@@ -7535,13 +7766,13 @@ function pathProblem(value, platform) {
     } else if (!/^[A-Za-z]:[\\/]/.test(value)) {
       return "is not a fully qualified path";
     }
-    if (win325.normalize(value) !== value)
+    if (win326.normalize(value) !== value)
       return "is not in normalised native form";
     return null;
   }
   if (!value.startsWith("/"))
     return "is not absolute";
-  if (posix7.normalize(value) !== value)
+  if (posix8.normalize(value) !== value)
     return "is not in normalised native form";
   return null;
 }
@@ -7787,7 +8018,7 @@ import {
   mkdirSync as mkdirSync6,
   openSync as openSync6
 } from "node:fs";
-import { dirname as dirname10, isAbsolute as isAbsolute7, join as join14, relative as relative5, sep as sep5 } from "node:path";
+import { dirname as dirname10, isAbsolute as isAbsolute8, join as join14, relative as relative5, sep as sep5 } from "node:path";
 function errnoCode2(err) {
   return err?.code;
 }
@@ -7817,7 +8048,7 @@ function assertNoVaultStoreLink(folders) {
 }
 function ensureStoreDir(partitionRoot, dir) {
   const rel = relative5(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep5}`) || isAbsolute7(rel)) {
+  if (rel === ".." || rel.startsWith(`..${sep5}`) || isAbsolute8(rel)) {
     throw new StoreUnsafePathError(dir, "is outside the partition folder");
   }
   const vaultFolders = vaultStoreFolders(dirname10(partitionRoot), [partitionRoot]);
@@ -10037,7 +10268,7 @@ var init_scan = __esm(() => {
 
 // src/core/store-engine/reads.ts
 import { readdirSync } from "node:fs";
-import { join as join20, posix as posix8 } from "node:path";
+import { join as join20, posix as posix9 } from "node:path";
 function compareKeys2(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -10064,7 +10295,7 @@ function listIn(partitionRoot, ref) {
         continue;
       out.push({
         device: deviceEntry.name,
-        rel: posix8.join(...segments, deviceEntry.name, file.name),
+        rel: posix9.join(...segments, deviceEntry.name, file.name),
         path: join20(streamDir, deviceEntry.name, file.name)
       });
     }
@@ -10585,7 +10816,7 @@ import {
   realpathSync as realpathSync6,
   unlinkSync as unlinkSync6
 } from "node:fs";
-import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute8, join as join22, relative as relative8, resolve as resolve15, sep as sep6 } from "node:path";
+import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute9, join as join22, relative as relative8, resolve as resolve15, sep as sep6 } from "node:path";
 function errnoCode4(err) {
   return err?.code;
 }
@@ -10638,7 +10869,7 @@ function firstLinkedFolder2(folders) {
 }
 function isRealDirBelowPartition2(partitionRoot, dir) {
   const rel = relative8(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep6}`) || isAbsolute8(rel))
+  if (rel === ".." || rel.startsWith(`..${sep6}`) || isAbsolute9(rel))
     return false;
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep6)) {
@@ -10808,9 +11039,9 @@ var init_relocation_target = __esm(() => {
 
 // src/core/store/store-paths.ts
 import { existsSync as existsSync5, lstatSync as lstatSync8, statSync as statSync12 } from "node:fs";
-import { isAbsolute as isAbsolute9, join as join24, normalize, posix as posix9, resolve as resolve16, win32 as win326 } from "node:path";
+import { isAbsolute as isAbsolute10, join as join24, normalize, posix as posix10, resolve as resolve16, win32 as win327 } from "node:path";
 function pathsFor3(platform) {
-  return platform === "win32" ? win326 : posix9;
+  return platform === "win32" ? win327 : posix10;
 }
 function expandHome2(value, source) {
   const paths = pathsFor3(source.platform);
@@ -10977,7 +11208,7 @@ function dualWriteStatusPath(source = processDirsEnv()) {
 function nativeStorePath(path) {
   const fullyQualified = process.platform !== "win32" || /^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)/.test(path);
   const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
-  return isAbsolute9(path) && normalize(path) === path && fullyQualified && plain ? path : resolve16(path);
+  return isAbsolute10(path) && normalize(path) === path && fullyQualified && plain ? path : resolve16(path);
 }
 function blobPath2(partitionRoot, sha) {
   if (!SHA256_RE3.test(sha))
@@ -13093,7 +13324,9 @@ function machineStatePath(vault, ...segments) {
   return machineStatePathIn(machineStateRoot(vault), ...segments);
 }
 function machineStatePathIn(root, ...segments) {
-  return ensureInsideVault(join32(root, ...segments), root);
+  const path = ensureInsideVault(join32(root, ...segments), root);
+  assertOutsideCore(root, path);
+  return path;
 }
 var BACKUP_RESTORED_MARKER = "local-restored.json", ADOPTED, moveKey = (from, to) => `${from}\x00${to}`, SEEDED_MARKER_DIR, RESTORED, REMEMBERED;
 var init_machine_state = __esm(() => {
@@ -13113,7 +13346,7 @@ var init_machine_state = __esm(() => {
 
 // src/core/store/freeze-gate.ts
 import { lstatSync as lstatSync13, readFileSync as readFileSync20, statSync as statSync18 } from "node:fs";
-import { isAbsolute as isAbsolute10, join as join33, relative as relative11, resolve as resolve20 } from "node:path";
+import { isAbsolute as isAbsolute11, join as join33, relative as relative11, resolve as resolve20 } from "node:path";
 function isAuditLaneStoreWrite(stream, kind) {
   return AUDIT_LANE_STORE_WRITES.some((w) => w.stream === stream && w.kind === kind);
 }
@@ -13218,7 +13451,7 @@ function peekedMarker(pending) {
     return marker;
   for (const source of sources) {
     const rel = relative11(source.to, target);
-    if (rel === "" || rel.startsWith("..") || isAbsolute10(rel))
+    if (rel === "" || rel.startsWith("..") || isAbsolute11(rel))
       continue;
     const copy = markerAt(join33(source.from, rel));
     if (copy !== null && !freezeMarkerBrokenLink(copy))
@@ -13421,7 +13654,7 @@ var QUERY_TIMEOUT_MS2 = 15000;
 // src/core/migration-gate.ts
 import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync7, statSync as statSync20, unlinkSync as unlinkSync10 } from "node:fs";
-import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute11, join as join34, relative as relative12, resolve as resolve21, sep as sep9 } from "node:path";
+import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute12, join as join34, relative as relative12, resolve as resolve21, sep as sep9 } from "node:path";
 function gateRunKind(gate) {
   if (gate.run_id.startsWith("migrate-"))
     return GATE_RUN_KIND.migration;
@@ -13818,7 +14051,7 @@ var init_vault_identity = __esm(() => {
 });
 
 // src/core/brain/paths.ts
-import { basename as pathBasename, dirname as dirname27, join as join36, posix as posix10, resolve as resolve23, sep as sep10 } from "node:path";
+import { basename as pathBasename, dirname as dirname27, join as join36, posix as posix11, resolve as resolve23, sep as sep10 } from "node:path";
 function brainDirs(vault) {
   const brain = ensureInsideVault(join36(vault, BRAIN_ROOT_REL), vault);
   return {
@@ -14433,7 +14666,12 @@ import {
   statSync as statSync23,
   writeFileSync as writeFileSync5
 } from "node:fs";
-import { basename as basename16, dirname as dirname28, isAbsolute as isAbsolute12, join as join37, posix as posix11, relative as relative13, resolve as resolve24 } from "node:path";
+import { basename as basename16, dirname as dirname28, isAbsolute as isAbsolute13, join as join37, posix as posix12, relative as relative13, resolve as resolve24 } from "node:path";
+function entersFolder(name, skipDirs, judging) {
+  if (!inCoreFolder(name))
+    return !skipDirs.has(name);
+  return judging && !DEFAULT_SKIP_DIRS.includes(name);
+}
 function parseFrontmatterText(text) {
   const [metadata, body] = parseFrontmatterTextWithNotices(text);
   return [metadata, body];
@@ -14546,12 +14784,12 @@ function unlinked(source) {
   return source.trim().replace(/^\[\[(.*)\]\]$/u, "$1").trim();
 }
 function pageNamedBy(source) {
-  const page = posix11.normalize(unlinked(source).replaceAll("\\", "/"));
+  const page = posix12.normalize(unlinked(source).replaceAll("\\", "/"));
   return page.toLowerCase().endsWith(".md") ? page : null;
 }
 function quotesReadable(vault, meta, readable, declaring, exists) {
   const named = restatedNote(meta);
-  const source = named !== null && isAbsolute12(named) ? vaultRelative(named, vault) : named;
+  const source = named !== null && isAbsolute13(named) ? vaultRelative(named, vault) : named;
   if (source !== null && exists(source) && !readable(source))
     return false;
   return quotedNotes(meta).every((subject) => {
@@ -14674,13 +14912,15 @@ function listVaultPages(vaultDir, opts) {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
   const skipFiles = new Set((opts.skipFiles ?? DEFAULT_SKIP_FILES).map((f) => f.toLowerCase()));
   const walked = [];
+  const judging = opts.reach !== TRANSPORT_REACH.local;
   walk(vaultDir, vaultDir, skipDirs, skipFiles, walked, {
     sink: opts.notices,
-    site: opts.site ?? LIST_VAULT_PAGES_SITE
+    site: opts.site ?? LIST_VAULT_PAGES_SITE,
+    judging
   });
   const inWithheldSkill = insideWithheldSkill(vaultDir, false);
   const readable = walked.filter((w) => isRemotelyReadable(w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata), opts.reach) && (opts.reach === TRANSPORT_REACH.local || !inWithheldSkill(w.page.path) && rewrittenSkillOpen(vaultDir, w.page.metadata)));
-  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).filter((w) => opts.reach === TRANSPORT_REACH.local || !isGeneratedListRel(vaultRelative(w.page.path, vaultDir))).map((w) => w.page);
+  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).filter((w) => opts.reach === TRANSPORT_REACH.local || !isGeneratedListRel(vaultRelative(w.page.path, vaultDir))).filter((w) => !judging || !inCoreFolder(relative13(vaultDir, w.page.path))).map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
 }
@@ -14707,7 +14947,8 @@ function listVaultNotePaths(vaultDir, opts = {}) {
   const out = [];
   walkBasenames(vaultDir, vaultDir, skipDirs, skipFiles, out, {
     sink: opts.notices,
-    site: opts.site ?? LIST_VAULT_NOTE_PATHS_SITE
+    site: opts.site ?? LIST_VAULT_NOTE_PATHS_SITE,
+    judging: opts.judging === true
   });
   return out;
 }
@@ -14717,7 +14958,7 @@ function vaultNoteNames(vault) {
   let byStem;
   let byAlias;
   const pathKey = new Map;
-  const paths = () => listed ??= listVaultNotePaths(vault, { skipFiles: [] });
+  const paths = () => listed ??= listVaultNotePaths(vault, { skipFiles: [], judging: true });
   const stems = () => {
     if (byStem !== undefined)
       return byStem;
@@ -14794,7 +15035,7 @@ function walkBasenames(root, dir, skipDirs, skipFiles, out, notices) {
   for (const entry of entries) {
     const full = join37(dir, entry.name);
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name))
+      if (!entersFolder(entry.name, skipDirs, notices.judging))
         continue;
       walkBasenames(root, full, skipDirs, skipFiles, out, notices);
       continue;
@@ -14805,11 +15046,9 @@ function walkBasenames(root, dir, skipDirs, skipFiles, out, notices) {
       continue;
     if (skipFiles.has(entry.name.toLowerCase()))
       continue;
-    const rel = relative13(root, full);
-    const parts = rel.split(/[\\/]/);
-    if (parts.some((p) => skipDirs.has(p)))
+    if (skipDirs.has(entry.name))
       continue;
-    out.push(parts.join("/"));
+    out.push(relative13(root, full).split(/[\\/]/).join("/"));
   }
 }
 function walk(root, dir, skipDirs, skipFiles, out, notices) {
@@ -14830,7 +15069,7 @@ function walk(root, dir, skipDirs, skipFiles, out, notices) {
   for (const entry of entries) {
     const full = join37(dir, entry.name);
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name))
+      if (!entersFolder(entry.name, skipDirs, notices.judging))
         continue;
       walk(root, full, skipDirs, skipFiles, out, notices);
       continue;
@@ -14841,9 +15080,7 @@ function walk(root, dir, skipDirs, skipFiles, out, notices) {
       continue;
     if (skipFiles.has(entry.name.toLowerCase()))
       continue;
-    const rel = relative13(root, full);
-    const parts = rel.split(/[\\/]/);
-    if (parts.some((p) => skipDirs.has(p)))
+    if (skipDirs.has(entry.name))
       continue;
     const [meta, , pageNotices] = parseFrontmatterWithNotices(full, { site: notices.site });
     if (notices.sink !== undefined)
@@ -14901,7 +15138,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, REWRITES_SKILL_KEY = "rewrites_skill", SKILL_PROPOSAL_KIND = "brain-skill-proposal", LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths", DOUBLE_QUOTED_ESCAPES;
+var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, REWRITES_SKILL_KEY = "rewrites_skill", SKILL_PROPOSAL_KIND = "brain-skill-proposal", LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths", DOUBLE_QUOTED_ESCAPES, EXCLUDED_DIRS;
 var init_vault = __esm(() => {
   init_fs();
   init_wikilink();
@@ -14963,6 +15200,9 @@ var init_vault = __esm(() => {
     r: "\r",
     t: "\t"
   });
+  EXCLUDED_DIRS = Object.freeze([
+    ...new Set([...DEFAULT_SKIP_DIRS, ...CORE_FOLDERS])
+  ]);
 });
 
 // src/core/store/private-page.ts
@@ -15649,14 +15889,14 @@ var init_store_entities = __esm(() => {
 });
 
 // src/core/store/store-privacy.ts
-import { posix as posix12 } from "node:path";
+import { posix as posix13 } from "node:path";
 function judgesFromStore(vault, configPath) {
   return isStoreOnly({ vault, ...configPath !== undefined ? { configPath } : {} });
 }
 function signalIdOf(ref) {
   const trimmed = ref.trim();
   const target = (parseWikilink(trimmed) ?? trimmed).split("|")[0].split("#")[0].trim();
-  const base = posix12.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
+  const base = posix13.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
   return SIGNAL_ID_RE2.test(base) ? base : undefined;
 }
 function storePreferenceIdIsPrivate(id, configPath) {
@@ -16465,7 +16705,7 @@ var init_protection_store = __esm(() => {
 // src/core/store/lane-fold-cache.ts
 import { createHash as createHash12 } from "node:crypto";
 import { statSync as statSync28 } from "node:fs";
-import { dirname as dirname30, join as join41, posix as posix13, resolve as resolve26 } from "node:path";
+import { dirname as dirname30, join as join41, posix as posix14, resolve as resolve26 } from "node:path";
 function laneFoldIncomplete(fold) {
   return fold.unreadable.length > 0 || fold.pendingBlobs.some((blob) => blob.startsWith("private/"));
 }
@@ -16592,7 +16832,7 @@ ${blobLines}`);
 }
 function ofPrivateSkill(entries, inPrivate) {
   const rels = [...entries].map(([key, { lane, entry, fields }]) => [key, brainRelOfEntry(lane, entry), fields]);
-  const folders = rels.flatMap(([key, rel, fields]) => posix13.basename(rel) === SKILL_FILE_NAME && (inPrivate.has(key) || isPrivateFrontmatter(fields)) ? [rel.slice(0, -SKILL_FILE_NAME.length)] : []);
+  const folders = rels.flatMap(([key, rel, fields]) => posix14.basename(rel) === SKILL_FILE_NAME && (inPrivate.has(key) || isPrivateFrontmatter(fields)) ? [rel.slice(0, -SKILL_FILE_NAME.length)] : []);
   return new Set(rels.flatMap(([key, rel]) => !inPrivate.has(key) && folders.some((folder) => rel.startsWith(folder)) ? [key] : []));
 }
 function incompleteFingerprint(store, shardStamp, unreadable, pendingBlobs, records) {
@@ -16662,7 +16902,7 @@ var init_read_context = __esm(() => {
 });
 
 // src/core/store/read/memory-ids.ts
-import { posix as posix14 } from "node:path";
+import { posix as posix15 } from "node:path";
 function contextOf(vault, configPath) {
   return { vault, ...configPath !== undefined ? { configPath } : {} };
 }
@@ -16677,13 +16917,13 @@ function memoryEntities(context) {
 }
 function preferencePageRel(slug, retired) {
   const id = `${retired ? RETIRED_PREFIX : PREFERENCE_PREFIX}${slug}`;
-  return posix14.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
+  return posix15.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
 }
 function signalPageRel(id, state) {
-  return posix14.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
+  return posix15.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
 }
 function signalRecordRel(id, state, recorded) {
-  return isRecordRelPath(recorded) && recorded.endsWith(PAGE_EXT) ? posix14.join(SIGNAL_FOLDER[state], posix14.basename(recorded)) : signalPageRel(id, state);
+  return isRecordRelPath(recorded) && recorded.endsWith(PAGE_EXT) ? posix15.join(SIGNAL_FOLDER[state], posix15.basename(recorded)) : signalPageRel(id, state);
 }
 function memoryRelOf(entities, id) {
   if (entities === null)
@@ -16719,7 +16959,7 @@ var init_memory_ids = __esm(() => {
 });
 
 // src/core/brain/artifact-ref-resolve.ts
-import { isAbsolute as isAbsolute13, join as join42, posix as posix15 } from "node:path";
+import { isAbsolute as isAbsolute14, join as join42, posix as posix16 } from "node:path";
 import { existsSync as existsSync10, readdirSync as readdirSync7, readFileSync as readFileSync29, statSync as statSync29 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
@@ -16773,8 +17013,8 @@ function laneRefMatch(vault, ref, scope = artifactRefScope(vault)) {
     const spelled = posixRel(unbracket(ref));
     if (spelled.length === 0)
       return NO_LANE_REF;
-    const bare = isAbsolute13(spelled) ? vaultRelative(spelled, vault) : spelled;
-    if (bare.length === 0 || isAbsolute13(bare))
+    const bare = isAbsolute14(spelled) ? vaultRelative(spelled, vault) : spelled;
+    if (bare.length === 0 || isAbsolute14(bare))
       return NO_LANE_REF;
     const canonical = canonicalLaneSpelling(bare);
     if (!laneShaped(canonical))
@@ -16971,7 +17211,7 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
   const spelled = posixRel(unbracket(ref));
   if (spelled.length === 0)
     return null;
-  const bare = canonicalLaneSpelling(isAbsolute13(spelled) ? vaultRelative(spelled, vault) : spelled);
+  const bare = canonicalLaneSpelling(isAbsolute14(spelled) ? vaultRelative(spelled, vault) : spelled);
   if (bare.length === 0)
     return null;
   if (bare.endsWith(MARKDOWN_EXT))
@@ -16980,7 +17220,7 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
     return pageCandidate(vault, bare, scope);
   return artifactPath(vault, bare, scope, laneMatch);
 }
-var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix15.basename(rel, PAGE_EXT2), NONE, UNLISTED_PAGE, UNLISTED_SIGNALS;
+var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, UNLISTED_PAGE, UNLISTED_SIGNALS;
 var init_artifact_ref_resolve = __esm(() => {
   init_path_safety();
   init_text();
@@ -17019,7 +17259,7 @@ var init_artifact_ref_resolve = __esm(() => {
   ]);
   NONE = Object.freeze([]);
   UNLISTED_PAGE = `*${PAGE_EXT2}`;
-  UNLISTED_SIGNALS = new Set(MEMORY_FOLDERS.filter((folder) => folder !== BRAIN_PREFERENCES_REL && folder !== BRAIN_RETIRED_REL).map((folder) => posix15.join(folder, UNLISTED_PAGE)));
+  UNLISTED_SIGNALS = new Set(MEMORY_FOLDERS.filter((folder) => folder !== BRAIN_PREFERENCES_REL && folder !== BRAIN_RETIRED_REL).map((folder) => posix16.join(folder, UNLISTED_PAGE)));
 });
 
 // src/core/store/private-region.ts
@@ -17964,10 +18204,10 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   const effectiveVault = vault ?? configuredVaultOrUndefined();
   const context = vault !== undefined ? { vault } : {};
   if (!trailInsideVault(auditRoot, effectiveVault) && isStoreOnly(effectiveVault !== undefined ? { vault: effectiveVault } : {})) {
-    return appendLegacyAuditLine(auditRoot, timestamp, line);
+    return appendLegacyAuditLine(auditRoot, timestamp, line, effectiveVault);
   }
   const routed = routeWrite({
-    legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line),
+    legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line, effectiveVault),
     store: () => {
       const written = JSON.parse(line);
       const row = { audit_dir: basename19(auditRoot), record: written };
@@ -18218,9 +18458,11 @@ function configuredVaultOrUndefined() {
 function trailInsideVault(auditRoot, vault) {
   return vault !== undefined && vault.trim() !== "" && isPathInsideResolved(auditRoot, vault, process.platform);
 }
-function appendLegacyAuditLine(auditRoot, timestamp, line) {
-  mkdirSync22(auditRoot, { recursive: true });
+function appendLegacyAuditLine(auditRoot, timestamp, line, vault) {
   const path = join46(auditRoot, shardedFileName(isoWeekLabel(timestamp), resolveAppendShardId(), JSONL_LEDGER_EXT));
+  if (vault !== undefined && vault.trim() !== "")
+    assertOutsideCore(vault, path);
+  mkdirSync22(auditRoot, { recursive: true });
   const fileDescriptor = openSync14(path, "a", 384);
   try {
     writeFileSync6(fileDescriptor, line + `
@@ -18268,6 +18510,7 @@ var init_audit = __esm(() => {
   init_reference_privacy();
   init_store_only();
   init_fs();
+  init_path_safety();
   init_store_write();
   init_config();
   AUDIT_WEEK_SHARD_GRAMMAR = Object.freeze({
@@ -19424,7 +19667,7 @@ import {
   readSync as readSync11,
   realpathSync as realpathSync12
 } from "node:fs";
-import { basename as basename20, dirname as dirname38, isAbsolute as isAbsolute14, join as join50, relative as relative15, resolve as resolve32 } from "node:path";
+import { basename as basename20, dirname as dirname38, isAbsolute as isAbsolute15, join as join50, relative as relative15, resolve as resolve32 } from "node:path";
 
 // src/core/install/origin.ts
 import { readFileSync as readFileSync37, realpathSync as realpathSync11 } from "node:fs";
@@ -19505,14 +19748,14 @@ function recordReasonText(reason, path) {
 function versionFolderReasonText(reason, path) {
   return `${path} ${FOLDER_TEXTS[reason]}`;
 }
-var posix16 = process.platform !== "win32";
+var posix17 = process.platform !== "win32";
 function processUid() {
-  if (!posix16)
+  if (!posix17)
     return null;
   return typeof process.geteuid === "function" ? process.geteuid() : null;
 }
 function processGid() {
-  if (!posix16)
+  if (!posix17)
     return null;
   return typeof process.getegid === "function" ? process.getegid() : null;
 }
@@ -19550,7 +19793,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const opened = fstatSync14(fd);
     if (!opened.isFile())
       return null;
-    if (posix16 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
+    if (posix17 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
       return null;
     if (opened.size > maxBytes)
       return null;
@@ -19581,7 +19824,7 @@ function trustedManifestVersion(real, identity) {
     return { reason: "manifest-link" };
   if (!seen.isFile())
     return { reason: "manifest" };
-  if (posix16 && !ownedByUser(seen, identity))
+  if (posix17 && !ownedByUser(seen, identity))
     return { reason: "owner" };
   const text = readSeenFile(path, seen, MANIFEST_MAX_BYTES);
   const version = text === null ? null : manifestVersionOf(text);
@@ -19596,7 +19839,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "link" };
   if (parseVersion(basename20(real)) === null)
     return { reason: "not-a-version" };
-  if (posix16) {
+  if (posix17) {
     try {
       if (!ownedByUser(lstatSync16(real), identity))
         return { reason: "owner" };
@@ -19662,7 +19905,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix16 ? isAbsolute14(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix17 ? isAbsolute15(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -19684,7 +19927,7 @@ function readInstallRecord(root, options) {
     return unusableRecord(location, "plugin-cache", "link");
   if (!stat.isFile())
     return unusableRecord(location, "plugin-cache", "not-a-file");
-  if (posix16) {
+  if (posix17) {
     if (!ownedByUser(stat, identity))
       return unusableRecord(location, "plugin-cache", "owner");
     if ((stat.mode & 2) !== 0)

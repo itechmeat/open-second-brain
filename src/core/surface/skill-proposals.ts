@@ -12,7 +12,7 @@ import {
 import type { FrontmatterMap } from "../text/index.ts";
 import { REWRITES_SKILL_KEY, SKILL_PROPOSAL_KIND, skillFolderMark, slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
-import { ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { verifySkillProposalCandidate } from "./skill-proposal-verifier.ts";
 import { rebuildProceduralHints } from "./procedural-hints.ts";
@@ -2522,6 +2522,7 @@ function appendVerifierRejection(
   routeWrite({
     legacy: () => {
       const path = verifierRejectionLedgerPath(vault);
+      assertOutsideCore(vault, path);
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, `${JSON.stringify(entry)}\n`, { encoding: "utf8" });
     },
