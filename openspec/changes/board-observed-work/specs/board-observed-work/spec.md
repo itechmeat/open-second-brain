@@ -2,7 +2,7 @@
 
 ### Requirement: Observed work becomes a card
 
-When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. The card SHALL be written at the next event any session on this device has after the work, and at the latest at the end of the turn.
+When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. The card SHALL be written at the latest when the end of the turn is captured.
 
 #### Scenario: A request and an edit
 
@@ -28,6 +28,20 @@ When a session does work on a request the person typed, the board SHALL hold a `
 
 - **WHEN** the only edit of a turn was refused by the tool
 - **THEN** no card is made
+
+### Requirement: Only a worker looks at the work
+
+The worker that captures an event SHALL look afterwards at the work of the sessions on this device, at each at most once a minute; the session whose turn or whose own end is reported SHALL be looked at at once. A capture inside the hook SHALL NOT look, because a host waits for it. An event that names no transcript, one of a child session or a delegated agent, and the end of a session nobody typed a request in SHALL cause no look.
+
+#### Scenario: The hook captures by itself
+
+- **WHEN** the hand-over is switched off, or no worker can be started, and a session edits files on a typed request
+- **THEN** its events are captured and no card is made
+
+#### Scenario: The end of an automated run
+
+- **WHEN** a session ends in which nobody typed a request
+- **THEN** its end is captured and the board is not asked
 
 ### Requirement: Only a person's typed request counts
 

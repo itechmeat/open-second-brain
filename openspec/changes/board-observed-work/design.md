@@ -27,7 +27,7 @@ Of 160 typed turns read for this design 39 met the first and 22 more the second;
 
 **Decision 2: who counts.** Only turns with the mark `typed`. A child session, a delegated agent, an automated run, a headless session and a session the capture boundary ignores make no card. Hosts whose adapter cannot set the mark make none; that is every host except Claude Code at the time of this change.
 
-**Decision 3: where it runs.** In the outbox worker, after the capture. No hook loads a file more, and no new hook exists. For each session with a typed turn the worker keeps a small device-local record: session, transcript path, position, checkout, time of the prompt, at most 64 changed paths, the card. No prompt text. Each worker run looks at the open records of this device, at most 16, each at most once a minute, and reads a transcript on from its position, at most 8 MiB in one look. All that git is asked in one run shares one time budget of 30 seconds (`OBSERVED_GIT_BUDGET_MS`): when it is used up nothing moves, and the next run asks again, beginning with the sessions not looked at. A session that ended is looked at until its transcript was read to the end. A quarter of the working turns measured ran for more than an hour and a half; their card appears as soon as any session on the machine has an event, and at the latest at the end of the turn.
+**Decision 3: where it runs.** In the outbox worker, after the capture. No hook loads a file more, and no new hook exists. A hook that captures an event itself does not look, because a host would wait for git: with the hand-over switched off, with a full outbox and when no worker can be started. The next run of a worker catches up on the sessions already recorded. Nor does the worker look after an event that shows nothing: one that names no transcript, one of a child session or a delegated agent, and the end of a session nobody typed a request in. For those the board is not loaded at all. For each session with a typed turn the worker keeps a small device-local record: session, transcript path, position, checkout, time of the prompt, at most 64 changed paths, the identity of the card. No prompt text. The record is kept before the board is written: written after it, a card could be closed and, after a crash, be made a second time from the same turn. Each worker run looks at the open records of this device, at most 16, each at most once a minute (the session whose turn or whose own end is reported is looked at at once), and reads a transcript on from its position, at most 8 MiB in one look. All that git is asked in one run shares one time budget of 30 seconds (`OBSERVED_GIT_BUDGET_MS`): when it is used up nothing moves, and the next run asks again, beginning with the sessions not looked at. A session that ended is looked at until its transcript was read to the end. A quarter of the working turns measured ran for more than an hour and a half; their card appears as soon as any session on the machine has an event a worker looks after, and at the latest at the end of the turn.
 
 **Decision 4: one card for one piece of work.** The first working turn makes a `request` card in Doing. Its title is the first line of the prompt after `personWords` and after its private regions are taken out, cut at a word; its quote is one span of that line, checked against the transcript before the write. A line that held a credential or a sign-in secret is not used. Later working turns of the session join the card while it is open; after it is Done, the next working turn makes a new one. A prompt of one word cannot be quoted ("continue"): it joins the open card, or the last typed prompt that can be quoted is used, or no card is made.
 
@@ -57,9 +57,9 @@ Done means that the work is committed. A merge, a release and a deploy are not a
 | Place | Change | Imports, loads, census |
 |---|---|---|
 | `core/board` | group `observed`, opened on demand; permission table; rule name | reads turns and git through what its caller passes in, so `module.json` gains nothing |
-| `core/brain/sessions`, `core/paths` | an adapter tells which tool calls failed; turns read on from a position | additive marks, a turn without them keeps its shape |
+| `core/brain/sessions`, `core/paths` | an adapter tells which tool calls failed; turns read on from a position; `shownLines` and `shownText`, what a card may show of a request and of a commit | additive marks, a turn without them keeps its shape |
 | `core/project-history` | one bounded read in the group `repository`: commits since a time with their paths, on branches, and which of some paths have uncommitted changes | its own git reader |
-| `hooks/session-capture.ts` | the worker opens the group after a capture | the short route does not change |
+| `hooks/lib/capture-worker.ts`, `hooks/lib/capture-observed.ts` | the worker asks what an event shows, and opens the group after a capture | the short route does not change |
 
 The device record is a new write to disk and enters the census of writes. Leaving the private partition removes it with the other device records of the board. The transcript is read by the worker of the same user on the same device; no reader of private pages is added.
 
@@ -74,9 +74,10 @@ The device record is a new write to disk and enters the census of writes. Leavin
 | Case | Result |
 |---|---|
 | Transcript gone or rewritten | the device record is dropped, the card stays |
+| Transcript not there yet at the first event | the record waits for it, and the first turn still gets its card |
 | Rebase, amend, squash | judged by commits since the prompt and by paths, not by ancestry, so they count |
 | Two sessions in one checkout | each has its own paths; a file both changed closes both cards once it is committed |
-| Worker killed between the card and the device record | the card is found by its retry identity, no second one is made; the identity holds the working turn, so a later turn with the same title gets its own card |
+| Worker killed between the device record and the card, or behind the card | the next look makes the card from the record, or finds it by its retry identity, so no second one is made; the identity holds the working turn, so a later turn with the same title gets its own card |
 | Two workers at once, because one was wrongly judged dead | every event and every look counts the record on; a look that finds another count at its end keeps nothing, and the lines are read again |
 | The working tree of the work was removed | the commits are asked in the repository's common folder (decision 5) |
 | The whole repository was removed | To do at the end of the session, with that note |
@@ -88,14 +89,14 @@ The device record is a new write to disk and enters the census of writes. Leavin
 
 | Statement | Level | Pair | Fault the check must catch | Check |
 |---|---|---|---|---|
-| Work on a request the person typed is a card while the session still runs, without a call of the board tool, and a session has at most one open card from observed work | protocol | a typed request and an edit: one card in Doing before the end; a question: none | a second worker run makes a second card | `verification/observed-work`, invariant `oneOpenCard`, with control and witness; property in `tests/core/board/observed-work.test.ts` |
+| Work on a request the person typed is a card while the session still runs, without a call of the board tool, and a session has at most one open card from observed work | protocol | a typed request and an edit: one card in Doing before the end; a question: none | a second worker run makes a second card | `verification/observed-work`, invariant `oneOpenCard`, with control and witness; property in `tests/verification/observed-work/properties.test.ts` |
 | A card goes to Done only when a commit since the request touches a file of the work and no file of it has uncommitted changes, and to To do when its session ends before that | protocol | one of two files committed at the end: To do; both: Done | Done at the first commit | `verification/observed-work`, invariant `doneIsCommitted` |
 | The rule moves no card it did not make, and none that another hand moved | protocol | Done undone by the person, then a further commit: the card stays | the last hand is not asked | `verification/observed-work`, invariant `handsOff`; `tests/core/board/permissions.test.ts` |
 | A request, a private region or a secret of a session is in no record of the device, and a private region or a secret in no card | law | a request with a private region beside it: the region is nowhere; without tags: the same title | the title is taken from the received text | property in `tests/core/board/observed-privacy.test.ts` |
 
 A session whose server is older than the installed release is told so already (`outdated-server-guard`); nothing is built for it here.
 
-A new model folder `verification/observed-work/` holds the protocol. Its states: the column of a card and whose move was the last, the paths of a session, which are changed and which are committed, the session running or ended, the position read. Its actions: ask, edit, commit, edit by hand, end, resume, look, late look, crash between the card and the device record, a move by another hand.
+A new model folder `verification/observed-work/` holds the protocol. Its states: the column of a card and whose move was the last, the paths of a session, which are changed and which are committed, the session running or ended, the position read. Its actions: ask, edit, commit, edit by hand, end, resume, look, late look, crash between the device record and the card, a move by another hand.
 
 ## Left out
 
