@@ -5295,6 +5295,9 @@ function keyHidesValue(key) {
   const entry = JSON.stringify({ [key]: 0 });
   return redactRawOutput(entry, { maxInput: Number.POSITIVE_INFINITY }) !== entry || credentialKeyWords(key);
 }
+function envSuffixedRe(mark) {
+  return readingRegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*(?:${mark})?)(${wordValue("none", true)})`, "gi");
+}
 function markedValueRe(mark) {
   return readingRegExp(`(${mark})()(${wordValue("none", true)})`, "gi");
 }
@@ -5353,13 +5356,19 @@ function redactCookiesInRuns(text, mark) {
   return redactCookies(cut).replace(new RegExp(`${mark}([A-Za-z0-9]{1,20}=)(?=${PLACEHOLDER_PATTERN})`, "gi"), "$1").replace(new RegExp(`${mark}[A-Za-z0-9+/=]*`, "g"), "");
 }
 function markSuffixedValues(text, mark) {
-  return replaceReadings(text, ENV_SUFFIXED_RE, (match, key, sep, value) => {
-    if (COOKIE_HEAD_VALUE_RE.test(value))
-      return match;
+  return replaceReadings(text, ENV_SUFFIXED_RE, (_match, key, sep, value) => {
     const label = BASE64_RUN_END_RE.exec(key)[0];
     const run = `${label}${sep}${BASE64_RUN_START_RE.exec(value)[0]}`;
-    return run.search(BASE64_SECRET_RE) === 0 ? `${key.slice(0, key.length - label.length)}${PLACEHOLDER}` : `${key}${sep}${mark}${value}`;
+    if (run.search(BASE64_SECRET_RE) !== 0)
+      return `${key}${sep}${mark}${value}`;
+    const start = `${key.slice(0, key.length - label.length)}${PLACEHOLDER}`;
+    return COOKIE_HEAD_VALUE_RE.test(value) ? `${start}${mark}${value}` : start;
   });
+}
+function hideMarkedValues(text, mark, beforeCookies) {
+  if (!text.includes(mark))
+    return text;
+  return replaceReadings(text, markedValueRe(mark), (match, _mark, sep, value, ...where) => beforeCookies && COOKIE_HEAD_VALUE_RE.test(value) ? match : wordValueReplacement(match, "", sep, value, ...where));
 }
 function redactBareTokens(text) {
   return text.replace(VENDOR_TOKEN_RE, PLACEHOLDER).replace(BASE64_SECRET_RE, PLACEHOLDER).replace(HIGH_ENTROPY_TOKEN_RE, (run) => isPreservedIdentifier(run) ? run : PLACEHOLDER);
@@ -6044,12 +6053,18 @@ function redactPasses(text, opts) {
     out = redactInfraTopology(out);
   else if (opts.redactUrlCredentials)
     out = redactUrlCredentials(out);
+  if (valueMark !== null)
+    out = hideMarkedValues(out, valueMark, true);
   if (valueMark !== null && out.includes(valueMark)) {
-    out = replaceReadings(out, markedValueRe(valueMark), (match, _mark, sep, value, ...where) => wordValueReplacement(match, "", sep, value, ...where));
+    const mark = valueMark;
+    out = replaceReadings(out, envSuffixedRe(mark), (match, label, sep, value, ...where) => wordValueReplacement(match, label, sep.replace(mark, ""), value, ...where));
+  } else {
+    out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
-  out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
   out = redactCookies(out);
+  if (valueMark !== null)
+    out = hideMarkedValues(out, valueMark, false);
   return quoteRedactedFrontmatter(redactShareLinks(out));
 }
 function redactRawOutput(text, opts = {}) {
@@ -6335,7 +6350,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   SECRET_KEY_NAME_FRAGMENTS = ["key"];
   SECRET_KEY_NAME_RE = new RegExp(`(?:${KEY_PATTERN}|${SECRET_KEY_NAME_FRAGMENTS.join("|")})`, "i");
   ENV_RE = readingRegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=>?\\s*)(${wordValue("none", false)})`, "gi");
-  ENV_SUFFIXED_RE = readingRegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_SUFFIXED_RE = envSuffixedRe("");
   BEARER_HEADER_DONE = `Bearer\\s+${PLACEHOLDER_PATTERN}`;
   COLON_VALUE_RE = readingRegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"${LINE_REST}|'[^']*'${LINE_REST}|${BEARER_HEADER_DONE}|(?=[^\\r\\n])${LINE_REST})`, "gi");
   COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
