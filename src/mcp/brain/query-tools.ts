@@ -36,7 +36,7 @@ import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core
 import { reachView } from "../../core/sources/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
-import { deliveryView } from "./reach-events.ts";
+import { deliveryView, signalDeliveryRel } from "./reach-events.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import {
   serializeLogEntry,
@@ -321,10 +321,13 @@ async function toolBrainQuery(
     // back verbatim by `brain_recall_telemetry`, so a pre-filter number
     // tells the caller how many rows it was not shown - a count oracle
     // reached through a second tool rather than this one.
-    // The signals come judged by their own pages. The id is asked as well:
-    // the text of a signal is shaped for the page its id names, so a copy
-    // behind a page this caller may not read is left out.
-    const signals = queryView.keep(res.signals, (sig) => [sig.id]);
+    // The signals come judged by their own pages. The page a signal is
+    // shaped for is asked as well: a copy behind a page this caller may not
+    // read is left out.
+    const signals = queryView.keep(res.signals, (sig) => [
+      sig.id,
+      signalDeliveryRel(vault, sig.id),
+    ]);
     const logEvents = logEntriesAtReach(queryView, res.all_log_events);
     const count = signals.length + logEvents.length;
     const rule =

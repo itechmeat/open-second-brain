@@ -188,7 +188,7 @@ export async function readRuleTopic(
   // already has that shape for a topic that never reached promotion.
   const scoped = Object.freeze({
     ...result,
-    signals: view.refs.keep(result.signals, (s) => [s.id]),
+    signals: view.refs.keep(result.signals, (s) => [s.id, signalDeliveryRel(ctx.vault, s.id)]),
     all_log_events: logEntriesAtReach(view.refs, result.all_log_events),
   });
   // The synthesis is composed from spans shaped at the page each span
