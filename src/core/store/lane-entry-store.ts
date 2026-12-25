@@ -529,10 +529,12 @@ export { laneTextParts } from "./lane-raw.ts";
 // ----- A file an earlier release left at a lane path ------------------------------
 //
 // Such a file is history once the import of late writes took it in; until
-// then it is the only copy of its page. A machine of an earlier release puts
-// its text over whatever the store holds when it imports the file. A writer
-// that takes any target by name (a write session) and finds one waiting
-// writes into the file, and the import brings its text along.
+// then it is the only copy of its page, and the import puts its text over
+// what the store holds by then, a text written after the file included. A
+// writer that takes any target by name (a write session) and finds one
+// waiting writes into the file, and the import brings its text along. A file
+// that comes to the path of a page the store holds already is not looked for:
+// its text replaces the newer one at the next import.
 
 /**
  * Why no page of the store can stand at the `Brain/`-relative path
@@ -566,11 +568,10 @@ function filePage(path: string): { fields: Record<string, unknown>; body: string
 /**
  * Whether the file at the lane path `path`, whose entry the store holds
  * only as removed, was never taken in by the store: no version the store
- * holds of the entry has its text. A machine of an earlier release would
- * bring it back over the removal and over whatever is written after it;
- * the import of this one takes in what was written after the removal.
- * `false` for a removal a person made, which the import never overrules,
- * and while the store cannot be read whole.
+ * holds of the entry has its text. The import would bring it back over the
+ * removal and over whatever is written after it. `false` for a removal a
+ * person made, which the import never overrules, and while the store cannot
+ * be read whole.
  */
 export function removedEntryFileWaits(vault: string, path: string): boolean {
   const { whole, removed, authority } = storeEntryRead(vault, path);
