@@ -387,17 +387,43 @@ function coveredShards(
  * machine that holds the same log reads the same, which is what the order of
  * two runs needs (`unfinishedMigrations`). The look is as bounded as
  * {@link judgeMarkScan}'s, and what cannot be read is left out. Never throws.
+ *
+ * A snapshot whose import line may be on its way does not count as a run
+ * that has not begun to import: the shard it is in, or a newer one of the
+ * device, ends in a line that is not whole, or the newer one cannot be read.
+ * A window that does not reach the start of its shard changes nothing, since
+ * the import line comes after the snapshot. What the writer of a shard left
+ * cut in it, it ends itself ({@link ownTornShards}).
  */
 export function loggedMigrationRuns(vault: string): LoggedRun[] {
   const listing = listMarkShards(vault, "");
   if (!listing.ok) return [];
   return coveredShards(listing.files, "").flatMap(({ shardId, shards }) => {
+    let more = false;
     const lines = shards.flatMap((file) => {
       const tail = readMarkShard(file.path);
-      return tail.ok ? runLinesIn(tail.text) : [];
+      more ||= !tail.ok || tornLastLine(tail.text);
+      return tail.ok ? runLinesIn(tail.text, more) : [];
     });
     return lines.length === 0 ? [] : [{ device: shardId, lines }];
   });
+}
+
+/**
+ * The log shards of `device` in this look that end in a line that is not
+ * whole. In the shards of this machine sync brings nothing more: its own
+ * write was cut, so an import that line was to announce never began.
+ */
+export function ownTornShards(vault: string, device: string): string[] {
+  const listing = listMarkShards(vault, "");
+  if (!listing.ok) return [];
+  const own = listing.files.filter((file) => file.device === device);
+  return coveredShards(own, "").flatMap(({ shards }) =>
+    shards.flatMap(({ path }) => {
+      const tail = readMarkShard(path);
+      return tail.ok && tornLastLine(tail.text) ? [path] : [];
+    }),
+  );
 }
 
 /**
@@ -459,13 +485,16 @@ function markIn(text: string, shardId: string): OtherDeviceMark | null {
   return null;
 }
 
-/** What each line a migration wrote in the tail of one shard says of how far it was. */
-function runLinesIn(text: string): Array<LoggedRun["lines"][number]> {
+/**
+ * What each line a migration wrote in the tail of one shard says of how far
+ * it was; `more`: lines written after these may not have arrived.
+ */
+function runLinesIn(text: string, more: boolean): Array<LoggedRun["lines"][number]> {
   const stageOf = (row: LogRow): RunStage | null => {
     if (row.kind === BRAIN_LOG_EVENT_KIND.storeMigrationImport) return RUN_STAGE.importing;
     if (!isMark(row)) return null;
     const says = row.payload?.["import_event"] === BRAIN_LOG_EVENT_KIND.storeMigrationImport;
-    return says ? RUN_STAGE.prepared : RUN_STAGE.unsaid;
+    return says && !more ? RUN_STAGE.prepared : RUN_STAGE.unsaid;
   };
   return [...migrationRowsIn(text)].flatMap((row) => {
     const stage = stageOf(row);

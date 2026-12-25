@@ -665,7 +665,7 @@ function fileStampOf(path: string): string | null {
 export const RUN_STAGE = Object.freeze({
   /** It may have imported: records of it are here, or the log says that its import began. */
   importing: 0,
-  /** Its release never wrote when an import began, so its mark leaves that open. */
+  /** Its release never wrote when an import began, or that line may be on its way: open. */
   unsaid: 1,
   /** It took its snapshot, and the log would say so if it had begun to import. */
   prepared: 2,

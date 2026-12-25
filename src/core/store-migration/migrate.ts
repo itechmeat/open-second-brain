@@ -44,7 +44,7 @@ import { dirname, join } from "node:path";
 import { brainConfigPath } from "../brain/paths.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/log-jsonl.ts";
-import { appendLogEvent, isEntryLogged } from "../brain/log.ts";
+import { appendLogEvent, endTornLogLine, isEntryLogged } from "../brain/log.ts";
 import {
   asMigrationGateHolder,
   readMigrationGate,
@@ -82,7 +82,7 @@ import {
 import { migrationCatalogue } from "./catalogue.ts";
 import { acquireTransitionImportLock } from "./transition.ts";
 import { waitForFirstMachine } from "./later.ts";
-import { loggedMigrationRuns, otherDeviceMigrationMarks } from "./auto-probe.ts";
+import { loggedMigrationRuns, otherDeviceMigrationMarks, ownTornShards } from "./auto-probe.ts";
 import {
   carryFreezeToDevice,
   dropDeviceFreeze,
@@ -171,12 +171,29 @@ export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** What this machine waits for before it may take itself for a first or a later one. */
 function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
+  endOwnTornLines(vault, store.device);
   return waitForFirstMachine(store, options.waitMs ?? 0, () => {
     const noRunHere = readMigrationState(migrationDir(store)).kind === "absent";
     return loggedMigrationRuns(vault).map((run) =>
       run.device === store.device ? { ...run, noRunHere } : run,
     );
   });
+}
+
+/**
+ * End the line a crash of this machine cut in its own log. Another machine
+ * cannot tell such a line from one that sync is still writing, and waits for
+ * the rest of it; two machines that both crashed there would wait for each
+ * other for ever.
+ */
+function endOwnTornLines(vault: string, device: string): void {
+  for (const shard of ownTornShards(vault, device)) {
+    try {
+      endTornLogLine(vault, shard);
+    } catch {
+      // A log that cannot be written now is ended by a later try.
+    }
+  }
 }
 
 /**

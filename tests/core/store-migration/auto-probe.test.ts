@@ -19,6 +19,7 @@ import {
   MARK_SHARDS_PER_DEVICE,
   MARK_TAIL_BYTES,
   loggedMigrationRuns,
+  ownTornShards,
   otherDeviceMigrationMark,
 } from "../../../src/core/store-migration/auto-probe.ts";
 
@@ -218,6 +219,42 @@ describe("the tail read", () => {
         ],
       },
     ]);
+  });
+
+  test("a snapshot counts as not importing yet unless a line after it may be on its way", () => {
+    const at = "2026-11-17T10:00:00Z";
+    const payload = { reason: "store-migration", import_event: "store-migration-import" };
+    const snapshot = `${JSON.stringify({ ts: at, kind: "snapshot", payload })}\n`;
+    const importing = JSON.stringify({ ts: at, kind: "store-migration-import", payload: {} });
+    const cut = importing.slice(0, 40);
+    const log = (n: number, text: string): string => {
+      const path = join(logDir, `${day(n)}.dev-z.jsonl`);
+      writeFileSync(path, text);
+      return path;
+    };
+    const stages = (): number[] =>
+      loggedMigrationRuns(vault).flatMap(({ lines }) => lines.map(({ stage }) => stage));
+    const [unsaid, prepared] = [1, 2];
+
+    log(7, snapshot);
+    expect(stages()).toEqual([prepared]);
+    const own = log(7, snapshot + cut);
+    expect(stages()).toEqual([unsaid]);
+    expect([ownTornShards(vault, "dev-z"), ownTornShards(vault, "dev-y")]).toEqual([[own], []]);
+    // The machine that was cut there ended the line, or went on writing after it.
+    log(7, `${snapshot}${cut}\n`);
+    expect([stages(), ownTornShards(vault, "dev-z")]).toEqual([[prepared], []]);
+    // A window that begins inside a line of any length hides nothing after the snapshot.
+    log(7, `${JSON.stringify({ kind: "note", payload: { t: "x".repeat(600_000) } })}\n${snapshot}`);
+    expect(stages()).toEqual([prepared]);
+
+    // Only what is newer than the snapshot can hold its import line.
+    log(7, `${NOTE}\n${cut}`);
+    log(8, snapshot);
+    expect(stages()).toEqual([prepared]);
+    log(7, snapshot);
+    log(8, `${NOTE}\n${cut}`);
+    expect(stages()).toEqual([unsaid]);
   });
 
   test("a read that comes back short makes the scan incomplete", () => {
