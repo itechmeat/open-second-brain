@@ -16,9 +16,8 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteText } from "../fs-atomic.ts";
 import type { TranscriptPlace } from "../paths/index.ts";
-import { deviceStateDirFor } from "../store/store-paths.ts";
 import type { CommitSpan, RequestPlace, TurnsState } from "./observed-turns.ts";
-import { narrowToOwner } from "./scan-ledger.ts";
+import { narrowToOwner, workRecordsDir } from "./scan-ledger.ts";
 
 const RECORD_VERSION = 1;
 const RECORD_EXTENSION = ".json";
@@ -77,11 +76,6 @@ export interface WorkRecord {
   /** The session had ended when its transcript was last read to the end: only an event of it brings more. */
   readonly idle: boolean;
   readonly changed: number;
-}
-
-/** `<device state>/board/observed-work` of the store `storeId`. */
-export function workRecordsDir(storeId: string): string {
-  return join(deviceStateDirFor(storeId), "board", "observed-work");
 }
 
 /** The file of `session`: the name says nothing of it, and holds on every file system. */

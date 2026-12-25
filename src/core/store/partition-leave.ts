@@ -22,7 +22,9 @@
  * board command, view pass or dream gate removes it, since the purge
  * removes a page wherever this machine does not hold the private partition.
  * The quiet notice's day state (`board/quiet-notice-day`, a date) goes on
- * the same clearing path; a removal that fails stops nothing. The board's
+ * the same clearing path; a removal that fails stops nothing. The records
+ * of observed work (`board/observed-work/`: session identities and changed
+ * paths) go there too, and one that stays refuses the leave. The board's
  * device-local index of transcript paths a hook was handed
  * (`board/session-paths.json`, change session-log-profiles, design D5)
  * goes too: the leave clears it on the clearing path, and the purge
@@ -226,8 +228,8 @@ export interface BoardIndexHome {
  * The board's share of a partition's departure, which the board owner
  * supplies (`../board/departure.ts`, design Decision 2 of the change
  * `decouple-storage-and-diagnostics`): the removal of its index of
- * transcript paths and of the quiet notice's day state. Each is called at
- * the point the leave always called it; neither throws.
+ * transcript paths, of the quiet notice's day state and of the records of
+ * observed work. The leave says when each is called; the first two never throw.
  */
 export interface BoardDeparture {
   /** The view target resolution the board's cleanup runs with. */
@@ -239,6 +241,8 @@ export interface BoardDeparture {
   ) => boolean;
   /** Remove the quiet notice's day state of the store `storeId`. */
   readonly clearQuietNoticeDay: (storeId: string) => boolean;
+  /** Remove every record of observed work of the store `storeId`; throws when one stays. */
+  readonly clearObservedWork: (storeId: string) => void;
 }
 
 /** A leave called without one of the operations its departure takes. */
@@ -265,6 +269,9 @@ function assertDepartureOperations(options: {
   }
   if (typeof options.board.clearQuietNoticeDay !== "function") {
     throw new PartitionDepartureMissingError("board.clearQuietNoticeDay");
+  }
+  if (typeof options.board.clearObservedWork !== "function") {
+    throw new PartitionDepartureMissingError("board.clearObservedWork");
   }
   if (
     typeof options.board.viewTargets?.configuredViewTargetDir !== "function" ||
@@ -406,7 +413,10 @@ export function leavePartition(options: {
     if (boardPage && !pageBusy) removeBoardHtml(stateDir);
     // The quiet notice's day state leaves with the board
     // (quiet-notice-day.ts); never throws.
-    if (partition === "private") options.board.clearQuietNoticeDay(storeId);
+    if (partition === "private") {
+      options.board.clearQuietNoticeDay(storeId);
+      options.board.clearObservedWork(storeId);
+    }
     const cacheDir = options.digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     removeTreeSync(cacheDir);

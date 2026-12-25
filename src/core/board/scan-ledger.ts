@@ -139,6 +139,15 @@ export function scanLedgerPath(storeId: string): string {
   return join(deviceStateDirFor(storeId), "board", "scanned.json");
 }
 
+/**
+ * `<device state>/board/observed-work` of the store `storeId`: the records of
+ * `observed-record.ts`. It stands here, where the leave of a partition loads
+ * the board's device files, so that the leave loads no file more to remove it.
+ */
+export function workRecordsDir(storeId: string): string {
+  return join(deviceStateDirFor(storeId), "board", "observed-work");
+}
+
 const turn = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
 
 /** The optional count `key` of `value`: absent, or a whole number (else `false`). */
