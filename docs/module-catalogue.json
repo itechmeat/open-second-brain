@@ -57,7 +57,6 @@
       "units": ["core/paths"],
       "groups": [
         "core/brain/audit-dirs.ts",
-        "core/brain/dedup-hash.ts",
         "core/brain/pack-stamp.ts",
         "core/brain/path-constants.ts",
         "core/brain/present-time.ts",
@@ -94,7 +93,7 @@
       "layer": "kernel",
       "tier": 1,
       "units": ["core/egress"],
-      "groups": ["core/redactor.ts"],
+      "groups": ["core/brain/dedup-hash.ts", "core/redactor.ts"],
       "hypothesis": false,
       "allow": ["core/paths"]
     },

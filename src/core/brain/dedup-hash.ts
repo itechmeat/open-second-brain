@@ -74,6 +74,11 @@ export interface LoadDedupIndexOptions extends DedupIndexOptions {
   readonly concurrency?: number;
 }
 
+/**
+ * The hash of a signal's stored text, so its credentials are hidden first.
+ * An earlier version hashed the text as received: a signal it stored from a
+ * text with a credential is written once more when that text is read again.
+ */
 export function computeDedupHash(input: DedupHashInput): string {
   // Use NUL as the field separator so a topic / principle containing
   // any printable character can't collide with the next field's prefix.
