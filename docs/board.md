@@ -35,7 +35,7 @@ A card may name one parent card; a card that has a parent cannot be a parent its
 
 ## What lands where
 
-An agent records work with the `brain_board` tool, which you never have to call yourself. What it records, and where it goes:
+Work an agent does on a request you typed becomes a card by itself, see [Cards from observed work](#cards-from-observed-work). The rest an agent records with the `brain_board` tool, which you never have to call yourself. What it records, and where it goes:
 
 | What happened | How the agent records it | Where it lands |
 | --- | --- | --- |
@@ -169,7 +169,30 @@ A board that follows you between your machines is an open question for a later r
 
 ## Capture
 
-Capture is the agent's call, which is why it works the same on hosts with and without hooks. The rules reach each host by the path it reads:
+Cards come from two sources: work Open Second Brain sees, and what an agent records.
+
+### Cards from observed work
+
+When you type a request in Claude Code and the session changes a file with an edit tool, or commits, a card for the request is on the board while the session still works. Nobody has to call anything, and no wording is interpreted: a question, an explanation or a search makes no card.
+
+| What happens | The card |
+| --- | --- |
+| The session edits a file or commits on your request | in Doing, with the first line of your request as its title and quote |
+| You go on with the same work | the same card, while it is open |
+| The turn is over and the changed files are committed | in Done, with the subject of the commit as evidence |
+| The session ends, or is silent for twelve hours, and something is not committed | in To do, with a note of how many files are open |
+| The session goes on, or you commit the files yourself within seven days | back in Doing, or in Done |
+| You or an agent moves, closes or defers it | stays where it was put |
+
+1. **Done means committed.** A merge, a release or a deploy is not awaited: the board cannot see them in every project, and the evidence says what was seen.
+2. **Only what you typed counts.** A sub-agent, a headless or automated run and a prompt the host wrote make no card. A session that recorded or claimed a card itself gets no second one.
+3. **First for Claude Code, in a git checkout.** Other hosts do not say in their logs who typed a prompt; capture health names those seen here. Work outside git, and shell work without a commit, leaves no fact to check.
+4. **Private stays private.** Text inside `<private>` and a line that held a credential, a one-time code or a login link is in no title, quote or note. The device keeps the paths and times of the work for seven days, never the text of a request. Without the private partition nothing is recorded.
+5. `board.capture: off` turns it off together with the other sources.
+
+### What an agent records
+
+Next steps, promises, waits and findings are the agent's call, which works the same on hosts with and without hooks. The rules reach each host by the path it reads:
 
 | Host | How the agent gets the board's rules |
 | --- | --- |
@@ -183,7 +206,7 @@ No host gives an agent a turn right before a compaction, and a hook cannot write
 
 `brain_session_checkpoint` turns its next steps into To do cards too, reported in its `board` field. A failure there never changes the checkpoint's status or summary; a retried checkpoint answers `already-recorded` and makes no second card.
 
-**Capture health.** Every text board, JSON answer and HTML page starts with one line about capture on this machine: when the last capture arrived, how many sessions this machine ran in the last seven days, and which hosts seen here load no hooks (they get no session-start titles). When sessions ran but nothing was captured for fourteen days while capture is on, the line says so and `o2b brain doctor` reports `board-capture-silent`. An empty board reads "nothing captured since" a date, or "nothing captured yet", never "nothing to do".
+**Capture health.** Every text board, JSON answer and HTML page starts with one line about capture on this machine: when the last capture arrived, how many sessions this machine ran in the last seven days, which hosts seen here load no hooks (they get no session-start titles), and which get no cards from observed work. When sessions ran but nothing was captured for fourteen days while capture is on, the line says so and `o2b brain doctor` reports `board-capture-silent`. An empty board reads "nothing captured since" a date, or "nothing captured yet", never "nothing to do".
 
 ## The dream pass and the board
 
@@ -300,7 +323,7 @@ The board's settings are shared settings: records in the store, so a change on o
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `board.capture` | `on` | `off`: `capture` refuses with `capture-off`, the checkpoint keeps its next steps in its summary only, and the dream pass offers no session log; every other action keeps working |
+| `board.capture` | `on` | `off`: `capture` refuses with `capture-off`, the checkpoint keeps its next steps in its summary only, the dream pass offers no session log, and observed work makes no card; every other action keeps working |
 | `board.session_cards` | `3` (0 to 3) | the ready titles at session start; `0` turns the block off |
 | `board.vault_board` | `off` | `on` writes the vault board into the view folder |
 | `board.vault_notes` | `on` | `off` stops the item notes and `board.base` of the vault board |
@@ -328,7 +351,7 @@ How to switch each surface off:
 
 | Surface | Switch |
 | --- | --- |
-| Capture by agents and by the dream pass | `board.capture off` |
+| Capture by agents, by the dream pass and from observed work | `board.capture off` |
 | Ready titles at session start | `board.session_cards 0` |
 | The vault board | `board.vault_board off` (the default) |
 | The item notes and `board.base` | `board.vault_notes off` |
@@ -397,6 +420,9 @@ The board keeps a few promises at every path that writes or shows it:
 46. **The board's names at the vault root, also while the vault board is off.** With the view folder at the vault root, the names of the board family (`board.md`, `board.base`, `board-cards/`, `board-projects/`, plain or prefixed) are refused to the note tools even while `board.vault_board` is off; edit your own note of such a name in Obsidian, or move it.
 47. **A leave whose page cannot be removed.** When `o2b store partition leave private` holds the page's lock but cannot remove the page's files (a permission, or a file another program holds open), it is refused with `clear-failed` and the private partition stays held; nothing of the store's clearing has run. Remove the cause and run the leave again.
 48. **A session start with cards to show still reads a year-sized board.** On a board of thousands of cards, a session start in a project with `board.session_cards` above 0 still reads and folds this machine's board, about 0.1 s per 8000 records on one desktop machine. Every other session start pays that once a UTC day, and again after a quiet question opens. A snapshot of what a session start shows is future work.
+49. **A server from before the update shows the board without cards from observed work** until it is restarted: an older version leaves out records it does not know. A session whose server is older than the installed version is told so.
+50. **A card appears at the next event on this machine.** During a long turn that is the next prompt or end of any session here, at the latest the end of the turn itself.
+51. **A request captured by the agent after its card was made** is a second card; `merge` joins them. A capture through the command line instead of the tool is not seen as the session's own.
 
 ## Credit
 
