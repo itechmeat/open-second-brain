@@ -9,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -32,12 +34,14 @@ import {
 } from "../../../../src/core/brain/secrets/index.ts";
 import { lockDirSync } from "../../../../src/core/fs-lock.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
+import { resolveConfiguredStoreRoot } from "../../../../src/core/store/store-paths.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/index.ts";
 import {
   forgetMachineStateCache,
   machineStateRoot,
 } from "../../../../src/core/state/machine-state.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
+import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import {
   makeStoreEnv,
   type StoreEnv,
@@ -317,6 +321,36 @@ describe("a secret in a vault", () => {
       expect((await refusal()).message).toContain("not in a form");
       expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/not in a form/);
     }
+  });
+
+  test.skipIf(IS_WINDOWS)("a link in the place of the mark is replaced, not followed", () => {
+    set();
+    const bundle = exportIt();
+    const other = join(env.parent, "other.txt");
+    writeFileSync(other, "kept");
+    const mark = join(custodyDir(), "not-all-written-here");
+    symlinkSync(other, mark);
+    importIt(bundle);
+    expect(readFileSync(other, "utf8")).toBe("kept");
+    expect(lstatSync(mark).isFile()).toBe(true);
+  });
+
+  test("an entry that is no object is no secret, and hides no other one", () => {
+    set();
+    const stored = JSON.parse(readFileSync(storeFile(), "utf8")) as { secrets: object };
+    writeFileSync(
+      storeFile(),
+      JSON.stringify({ ...stored, secrets: { none: null, ...stored.secrets } }),
+    );
+    expect(listSecretsHere(env.vault, restrictToOwner).map(({ name }) => name)).toEqual(["api"]);
+    expect(() => confirmSecret(env.vault, "none", CTX, restrictToOwner)).toThrow(/unknown secret/);
+  });
+
+  test("a store that cannot be resolved stops no list and no confirmed secret", () => {
+    set();
+    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(env.vault, "notes");
+    expect(() => resolveConfiguredStoreRoot()).toThrow();
+    expect(confirmed()).toBe(true);
   });
 
   test("a confirmation waits for a writer of the secrets, and records what stands then", () => {

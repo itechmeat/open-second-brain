@@ -883,7 +883,8 @@ export function admitUnconfirmed(vault: string, now: Date, protectToOwner: Owner
     recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
   }
   const mark = join(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
-  writeFileSync(mark, "", { mode: 0o600 });
+  // The folder can lie in a synced vault: a link in the place of the mark is replaced, not followed.
+  atomicWriteFileSync(mark, "", { mode: 0o600 });
 }
 
 /** Whether an entry as it stands is confirmed on this machine, with the record read once. */
@@ -1022,10 +1023,11 @@ export function readStore(vault: string, protectToOwner: OwnerProtection): Secre
   if (secrets === null || typeof secrets !== "object" || Array.isArray(secrets)) {
     throw new Error(`secrets store is corrupt: ${path}`);
   }
-  return {
-    version: SECRETS_SCHEMA_VERSION,
-    secrets: { ...(secrets as Record<string, StoredSecret>) },
-  };
+  // What is no object holds no secret, and must not hide the others.
+  const entries = Object.entries(secrets as Record<string, StoredSecret | null>).filter(
+    (entry): entry is [string, StoredSecret] => typeof entry[1] === "object" && entry[1] !== null,
+  );
+  return { version: SECRETS_SCHEMA_VERSION, secrets: Object.fromEntries(entries) };
 }
 
 export function writeStore(

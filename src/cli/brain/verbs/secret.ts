@@ -91,13 +91,17 @@ const shown = (text: string): string =>
   );
 
 const allowText = (allow: ReadonlyArray<string>): string =>
-  allow.length === 0 ? "(exec denied)" : shown(allow.join(", "));
+  // A store that was edited elsewhere can hold any value there, and none.
+  !Array.isArray(allow)
+    ? `(no list) ${shown(String(allow))}`
+    : allow.length === 0
+      ? "(exec denied)"
+      : shown(allow.join(", "));
 
 /** What a stored secret may start, in one line. */
 const startsText = (
   secret: Pick<ReturnType<CustodyDoor["listSecretsHere"]>[number], "name" | "env_var" | "allow">,
 ): string =>
-  // A store that was edited elsewhere can hold an entry without a variable.
   `${shown(secret.name)}  env: ${shown(String(secret.env_var))}  allow: ${allowText(secret.allow)}`;
 
 /** The declared egress site of the bundle export (src/core/egress/registry.ts). */
@@ -534,8 +538,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
           process.stderr.write(`brain secret run: a command is required after --\n${USAGE}\n`);
           return 2;
         }
-        // A secret that may start nothing here is refused before a passphrase
-        // is asked for and before the key is read.
+        // A secret that is not confirmed here, or names a steering variable, is
+        // refused before a passphrase is asked for and before the key is read.
         const run = { agent, now, protectToOwner: restrictToOwner };
         door.requireStartableSecret(vault, name!, commandArgs, run);
         // A wrapped store unlocks first. The subprocess inherits this

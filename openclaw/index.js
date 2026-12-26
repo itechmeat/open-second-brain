@@ -14538,7 +14538,10 @@ function machineStatePathIn(root, ...segments) {
 }
 function machineRecordPath(vault, name) {
   const dir = deviceStateDir(null);
-  const travelling = [vault, resolveConfiguredStoreRoot().root].map(landingPath);
+  const travelling = [landingPath(vault)];
+  try {
+    travelling.push(landingPath(resolveConfiguredStoreRoot().root));
+  } catch {}
   return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join33(dir, name);
 }
 function machineRecordKey(path) {
@@ -20866,7 +20869,7 @@ function admitUnconfirmed(vault, now, protectToOwner) {
     recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
   }
   const mark = join49(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
-  writeFileSync8(mark, "", { mode: 384 });
+  atomicWriteFileSync(mark, "", { mode: 384 });
 }
 function confirmationsOf(vault, protectToOwner) {
   const path = machineRecordPath(vault, CONFIRMED_FILE);
@@ -20965,10 +20968,8 @@ function readStore(vault, protectToOwner) {
   if (secrets === null || typeof secrets !== "object" || Array.isArray(secrets)) {
     throw new Error(`secrets store is corrupt: ${path}`);
   }
-  return {
-    version: SECRETS_SCHEMA_VERSION,
-    secrets: { ...secrets }
-  };
+  const entries = Object.entries(secrets).filter((entry) => typeof entry[1] === "object" && entry[1] !== null);
+  return { version: SECRETS_SCHEMA_VERSION, secrets: Object.fromEntries(entries) };
 }
 function writeStore(vault, file, protectToOwner) {
   requireOwnerProtection(protectToOwner);

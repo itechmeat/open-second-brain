@@ -116,9 +116,10 @@ const auditedCommand = (argv: ReadonlyArray<string>): string =>
 
 /**
  * Refuse, as {@link runWithSecret} would and with the same record, a secret
- * that may start nothing on this machine. For a caller that takes a
- * passphrase to unlock the store: it asks here first, so a refused call
- * neither takes one nor reads the key.
+ * that is not confirmed on this machine or names a steering variable. For a
+ * caller that takes a passphrase to unlock the store: it asks here first, so
+ * such a refusal neither takes one nor reads the key. The list of allowed
+ * commands is matched by `runWithSecret` alone, after the resolution.
  */
 export function requireStartableSecret(
   vault: string,

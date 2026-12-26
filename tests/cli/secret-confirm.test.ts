@@ -132,15 +132,21 @@ describe("o2b brain secret confirm", () => {
     expect(confirm.stderr).toContain("every command is allowed");
   });
 
-  test("an entry without a variable is listed beside the others", async () => {
+  test("an entry without a variable or a list is listed beside the others", async () => {
     await set("one");
     const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
     const stored = JSON.parse(readFileSync(file, "utf8"));
-    delete stored.secrets.api.env_var;
+    const { api } = stored.secrets;
+    const bent = { a: { env_var: undefined }, b: { allow: undefined }, c: { allow: "*" } };
+    for (const [name, change] of Object.entries(bent)) stored.secrets[name] = { ...api, ...change };
     writeFileSync(file, JSON.stringify(stored));
     const listed = await on("one", ["list", "--vault", vault]);
     expect(listed.returncode).toBe(0);
-    expect(listed.stdout).toContain("confirmed here: no");
+    const lines = listed.stdout.trimEnd().split("\n").slice(1);
+    expect(lines.map((line) => line.trim()[0])).toEqual(["a", "a", "b", "c"]);
+    expect(lines.map((line) => line.endsWith("confirmed here: yes"))).toEqual(
+      lines.map((line) => line.includes("  api  ")),
+    );
   });
 
   test("a wrapped store: the refusal comes before the passphrase is asked for", async () => {
