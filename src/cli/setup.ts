@@ -9,15 +9,15 @@ import { runDoctorSelftest } from "../core/install/doctor-selftest.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
 import { assertNotRunnerCache, installOrigin } from "../core/install/origin.ts";
 import { HOST_KINDS } from "../core/install/host-kinds.ts";
-import { manifestPath } from "../core/install/manifest.ts";
+import { manifestPath, readManifest } from "../core/install/manifest.ts";
 import { defaultRegistry } from "../core/install/registry.ts";
 import { buildPayload } from "../core/install/payload.ts";
-import { payloadAsWritten } from "../core/install/payload-host.ts";
+import { payloadAsWritten, serversOf } from "../core/install/payload-host.ts";
 import { grokMcpServers } from "../core/install/grok-asset.ts";
 import { isInstallTargetId } from "../core/paths/index.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { hasLegacyTree } from "../core/store/store-only.ts";
-import { InstallError } from "../core/install/types.ts";
+import { InstallError, InstallRecordError } from "../core/install/types.ts";
 import type {
   ApplyResult,
   ConnectionResult,
@@ -28,8 +28,15 @@ import type {
   VerifyResult,
 } from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { INSTALL_EXIT, triedNow } from "./install/install.ts";
-import { connectionFailed, connectionWord } from "./install/render.ts";
+import {
+  INSTALL_EXIT,
+  seatChoice,
+  seatRefusal,
+  triedNow,
+  UsageError,
+  type SeatChoice,
+} from "./install/install.ts";
+import { connectionFailed, connectionWord, seatField, type Seated } from "./install/render.ts";
 import { copyLines } from "./output.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
@@ -47,6 +54,7 @@ export interface SetupHive {
     vault: string | undefined;
     config: string;
     scope: import("../core/serving/index.ts").ToolScope;
+    readOnly?: boolean;
     serverName: string;
     json: boolean;
     capabilityWindow: import("../core/serving/index.ts").RuntimeCapabilityWindow | undefined;
@@ -63,7 +71,7 @@ interface SetupStep {
   readonly output?: string;
 }
 
-interface SetupReport {
+interface SetupReport extends Seated {
   readonly target: string;
   readonly steps: ReadonlyArray<SetupStep>;
   readonly writtenPaths: ReadonlyArray<string>;
@@ -108,6 +116,11 @@ export async function captureStdout<T>(
 }
 
 function usage(message: string, json = false, target = ""): number {
+  return refused(INSTALL_EXIT.usage, message, json, target);
+}
+
+/** Ends a run that changed nothing: the reason, and the report of it with `--json`. */
+function refused(code: number, message: string, json: boolean, target: string): number {
   process.stderr.write(`error: ${message}\n`);
   if (json) {
     process.stdout.write(
@@ -125,7 +138,7 @@ function usage(message: string, json = false, target = ""): number {
       ) + "\n",
     );
   }
-  return INSTALL_EXIT.usage;
+  return code;
 }
 
 function payloadFor(target: string, env: InstallEnv): McpPayload {
@@ -155,16 +168,7 @@ export function setupVaultForPayload(
 }
 
 function snippet(payload: McpPayload): string {
-  return `${JSON.stringify(
-    {
-      mcpServers: {
-        "open-second-brain": payload.full,
-        "open-second-brain-writer": payload.writer,
-      },
-    },
-    null,
-    2,
-  )}\n`;
+  return `${JSON.stringify({ mcpServers: Object.fromEntries(serversOf(payload)) }, null, 2)}\n`;
 }
 
 function verifyCode(result: VerifyResult): number {
@@ -192,6 +196,7 @@ function pathsFromApply(result: ApplyResult, env: InstallEnv): string[] {
 
 function textReport(report: SetupReport): string {
   const lines = [`Open Second Brain setup for ${report.target}`];
+  if (report.read_only === true) lines.push("seat: read-only");
   for (const step of report.steps) {
     lines.push(`${step.name}: ${step.outcome}`);
     if (step.output) lines.push(step.output.trimEnd());
@@ -226,6 +231,7 @@ async function askConsent(): Promise<boolean> {
 export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number> {
   const wantsJson = argv.includes("--json");
   let parsed: ReturnType<typeof parseFlags>;
+  let seat: SeatChoice | null;
   try {
     parsed = parseFlags(argv, {
       target: { type: "string" },
@@ -236,15 +242,20 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       config: { type: "string" },
       apply: { type: "boolean" },
       yes: { type: "boolean" },
+      "read-only": { type: "boolean" },
+      "allow-writes": { type: "boolean" },
       json: { type: "boolean" },
     });
+    seat = seatChoice(parsed.flags);
   } catch (error) {
-    return usage(error instanceof CliError ? error.message : String(error), wantsJson);
+    const named = error instanceof CliError || error instanceof UsageError;
+    return usage(named ? error.message : String(error), wantsJson);
   }
   const flags = parsed.flags;
   const json = flags["json"] === true;
   if (parsed.positional.length) return usage(`unexpected argument: ${parsed.positional[0]}`, json);
   const target = flags["target"] as string | undefined;
+  if (seat !== null && !target) return usage(seatRefusal(seat, target, undefined)!, json);
   if (!target) {
     if (process.stdin.isTTY)
       return cmdInitInteractive(
@@ -262,6 +273,11 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       json,
       target,
     );
+  const adapter: InstallAdapter | undefined = isInstallTargetId(target)
+    ? defaultRegistry.get(target)
+    : undefined;
+  const refusal = seat === null ? null : seatRefusal(seat, target, adapter);
+  if (refusal !== null) return usage(refusal, json, target);
   const configPath = resolve((flags["config"] as string | undefined) ?? defaultConfigPath());
   const explicitVault = flags["vault"] as string | undefined;
   const noVault = flags["no-vault"] === true;
@@ -396,16 +412,19 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     ...(timezone ? { VAULT_TIMEZONE: timezone } : {}),
   };
   const loadInstallBlockSafe = await openInstallBlockReader();
-  let env = buildInstallEnv({
-    vault: selectedVault,
-    configPath,
-    env: environmentWithChoices,
-    loadInstallBlockSafe,
+  const envFor = (vault: string): InstallEnv => ({
+    ...buildInstallEnv({ vault, configPath, env: environmentWithChoices, loadInstallBlockSafe }),
+    ...(seat && { seat: seat.seat }),
   });
+  let env = envFor(selectedVault);
+  // Asked before anything is written: a damaged record ends the run here.
+  try {
+    if (adapter !== undefined) readManifest(env.vault);
+  } catch (error) {
+    if (!(error instanceof InstallRecordError)) throw error;
+    return refused(INSTALL_EXIT.runtimeError, error.message, json, target);
+  }
   let payload = payloadFor(target, env);
-  const adapter: InstallAdapter | undefined = isInstallTargetId(target)
-    ? defaultRegistry.get(target)
-    : undefined;
   const steps: SetupStep[] = [];
   const writtenPaths: string[] = [];
   let copies: ReadonlyArray<string> | undefined;
@@ -413,12 +432,15 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   const remainingActions: string[] = [];
   let wrote = false;
   let exitCode: number = INSTALL_EXIT.ok;
-  const registeredCommandFor = (current: McpPayload) => {
-    const writtenPayload = isInstallTargetId(target)
-      ? payloadAsWritten(target, current, env)
+  /** The entries of `current` the program gets, as its seat and the program itself ask for them. */
+  const writtenFor = (current: McpPayload): McpPayload =>
+    isInstallTargetId(target)
+      ? payloadAsWritten(target, current, env, () => adapter?.registeredCommands?.(env) ?? [])
       : current;
+  const registeredCommandFor = (current: McpPayload) => {
+    const writtenPayload = writtenFor(current);
     const grokCommand =
-      target === "grok" ? grokMcpServers(current)["open-second-brain"] : undefined;
+      target === "grok" ? grokMcpServers(writtenPayload)["open-second-brain"] : undefined;
     return kind.kind === "adapter" && target !== "aider" && target !== "pi"
       ? {
           command: grokCommand?.command ?? writtenPayload.full.command,
@@ -442,13 +464,14 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       steps.push({ name: "host", outcome: "manual step", output: kind.step });
       remainingActions.push(kind.step);
     } else {
-      steps.push({ name: "host", outcome: "manual merge", output: snippet(payload) });
+      steps.push({ name: "host", outcome: "manual merge", output: snippet(writtenFor(payload)) });
       remainingActions.push("merge the printed MCP configuration into the host configuration");
     }
     if (missing.length)
       steps.push({ name: "choices", outcome: `apply needs ${missing.join(", ")}` });
     const report: SetupReport = {
       target,
+      ...(adapter && seatField(adapter, env)),
       steps,
       writtenPaths,
       registeredCommand,
@@ -479,12 +502,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     else {
       wrote = true;
       writtenPaths.push(configPath, resolveConfiguredStoreRoot(configPath).root);
-      env = buildInstallEnv({
-        vault: configuredVaultKey(configPath) ?? "",
-        configPath,
-        env: environmentWithChoices,
-        loadInstallBlockSafe,
-      });
+      env = envFor(configuredVaultKey(configPath) ?? "");
       payload = payloadFor(target, env);
     }
   } else {
@@ -495,7 +513,12 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
 
   if (exitCode === INSTALL_EXIT.ok && kind.kind === "adapter" && adapter) {
     const before = adapter.verify(env);
-    if (before.status === "ok") {
+    // A seat this run chooses is recorded, also where the entries are right by now.
+    const recorded = readManifest(env.vault).installs[target];
+    const settled =
+      seat === null ||
+      (recorded !== undefined && (recorded.read_only === true) === (seat.seat === "read-only"));
+    if (before.status === "ok" && settled) {
       steps.push({ name: "host", outcome: "already connected" });
     } else {
       try {
@@ -537,7 +560,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     remainingActions.push(kind.step);
     exitCode = 7;
   } else if (exitCode === INSTALL_EXIT.ok) {
-    steps.push({ name: "host", outcome: "manual merge", output: snippet(payload) });
+    steps.push({ name: "host", outcome: "manual merge", output: snippet(writtenFor(payload)) });
     remainingActions.push("merge the printed MCP configuration into the host configuration");
     exitCode = 7;
   }
@@ -560,6 +583,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
         vault: undefined,
         config: configPath,
         scope: "full",
+        readOnly: adapter?.readsOnly?.(env) === true,
         serverName: "open-second-brain",
         json: false,
         capabilityWindow: undefined,
@@ -625,6 +649,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
 
   const report: SetupReport = {
     target,
+    ...(adapter && seatField(adapter, env)),
     steps,
     writtenPaths: [...new Set(writtenPaths)],
     ...(copies && copies.length > 0 && { copies }),

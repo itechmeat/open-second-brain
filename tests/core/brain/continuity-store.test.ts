@@ -332,12 +332,15 @@ describe("continuity per-device shards", () => {
   });
 
   function record(createdAt: string, snippet: string) {
-    return buildContinuityRecord({
-      kind: "session_turn",
-      createdAt,
-      sourceRefs: [{ id: snippet }],
-      payload: { snippet },
-    });
+    return buildContinuityRecord(
+      {
+        kind: "session_turn",
+        createdAt,
+        sourceRefs: [{ id: snippet }],
+        payload: { snippet },
+      },
+      null,
+    );
   }
 
   /** Write a shard directly, standing in for a file Syncthing delivered. */

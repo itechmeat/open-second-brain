@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../config.ts";
+import { declaredListSource, defaultConfigPath } from "../config.ts";
 import { createHash } from "node:crypto";
 
 import { privateRegionTexts, stripSignInSecrets } from "../redactor.ts";
@@ -178,6 +178,7 @@ export function importSessionRecall(
     vault,
     maxInlineChars: policy.max_inline_chars,
     maxTextChars: policy.max_text_chars,
+    declared: declaredListSource(input.configPath).text,
   });
   const dedupe = new DedupeIndex(vault);
   const rawTurns = input.turns.map((turn) =>

@@ -23,7 +23,7 @@
  * string-array `args`, and an optional inline-table `env`.
  */
 
-import { OWN_VARIABLES, ownCommand, vaultNamedBy } from "./payload-host.ts";
+import { OWN_VARIABLES, ownEntries, vaultNamedBy } from "./payload-host.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 
 export interface GrokMcpEntry {
@@ -249,16 +249,25 @@ export function withHostLines(next: string, before: string, names: ReadonlyArray
   return tables === "" ? text : `${text.trimEnd()}\n\n${tables}\n`;
 }
 
+const OUR_NAMES: ReadonlyArray<string> = [O2B_KEY_FULL, O2B_KEY_WRITER];
+
+/** Our names `entries` has none for: a program that only reads has no writer. */
+const namesWithout = (entries: Readonly<Record<string, GrokMcpEntry>>): ReadonlyArray<string> =>
+  OUR_NAMES.filter((name) => !Object.hasOwn(entries, name));
+
 /**
  * Ensure the config text declares exactly the given servers: a text whose
  * tables are these already is returned as it is, wherever they stand in it;
  * otherwise existing copies are dropped and fresh ones appended, with the
  * keys of the host that stood in them. The tables of the host stay in place.
+ * A server of ours that is not given goes with everything of the host in it.
  */
 export function upsertMcpServers(
-  toml: string,
+  given: string,
   entries: Readonly<Record<string, GrokMcpEntry>>,
 ): string {
+  const left = removeMcpServers(given, namesWithout(entries));
+  const toml = left === given ? given : `${left.trimEnd()}\n`;
   const tables = Object.entries(entries)
     .map(([name, entry]) => serializeMcpServerTable(name, entry).trimEnd())
     .join("\n\n");
@@ -273,16 +282,20 @@ export function upsertMcpServers(
 }
 
 /**
- * True when every expected server table is present verbatim. Drift (an edited
- * command, a removed table, a reformat) yields false so `verify` reports it.
+ * True when every expected server table is present verbatim and no other of
+ * ours is. Drift (an edited command, a removed table, a reformat, a writer
+ * that came back) yields false so `verify` reports it.
  */
 export function hasMcpServers(
   toml: string,
   entries: Readonly<Record<string, GrokMcpEntry>>,
 ): boolean {
-  return Object.entries(entries).every(
-    ([name, entry]) =>
-      mcpServerTables(toml, [name]) === serializeMcpServerTable(name, entry).trimEnd(),
+  return (
+    !namesWithout(entries).some((name) => declaresServer(toml, name)) &&
+    Object.entries(entries).every(
+      ([name, entry]) =>
+        mcpServerTables(toml, [name]) === serializeMcpServerTable(name, entry).trimEnd(),
+    )
   );
 }
 
@@ -304,21 +317,21 @@ function parsedJson(text: string): unknown {
 }
 
 /**
- * Whether the tables {@link mcpServerTables} found are ones a version that
- * kept no hash wrote, for each of `names`: our command, our flags and our
- * variables, whatever their values are.
+ * Whether the tables {@link mcpServerTables} found are the ones of a seat
+ * ({@link ownEntries}) as a version of ours lays them out: our command, our
+ * flags and our variables, whatever their values are.
  */
-export function ownServerTables(text: string, names: ReadonlyArray<string>): boolean {
+export function ownServerTables(text: string): boolean {
   const tables = text.split("\n\n").map((table) => OWN_TABLE_RE.exec(table));
-  return (
-    tables.length === names.length &&
-    tables.every((table, i) => {
-      if (table === null || table[1] !== names[i]) return false;
-      const [command, args] = [parsedJson(table[2]!), parsedJson(table[3]!)];
-      if (typeof command !== "string" || !Array.isArray(args)) return false;
-      if (table[4] !== undefined && !OWN_ENV_RE.test(table[4])) return false;
-      return ownCommand(command, args.map(String));
-    })
+  if (!tables.every((table) => table !== null)) return false;
+  if (tables.some(([, , , , env]) => env !== undefined && !OWN_ENV_RE.test(env))) return false;
+  return ownEntries(
+    Object.fromEntries(
+      tables.map(([, name, command, args]) => [
+        name!,
+        { command: parsedJson(command!), args: parsedJson(args!) },
+      ]),
+    ),
   );
 }
 

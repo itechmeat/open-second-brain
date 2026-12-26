@@ -83,6 +83,7 @@ import {
   broadVaultIssue,
   capturePatternCheck,
   configCheck,
+  declaredPatternCheck,
   vaultIgnoreCheck,
 } from "./config-checks.ts";
 import { entityRegistryCheck } from "./entity-checks.ts";
@@ -315,6 +316,7 @@ function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorChe
     permissionsDocumentCheck,
     permissionsLegacyOnlyCheck,
     // The brain store section (task 1.11): silent unless the store is in use.
+    declaredPatternCheck,
     storeCheck,
     // The human view writer (task 2.7): silent unless the store is in use.
     viewWriterCheck,

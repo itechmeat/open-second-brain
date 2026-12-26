@@ -56,9 +56,13 @@ import {
   writtenHash,
 } from "../manifest.ts";
 import {
+  READ_ONLY_FLAG,
   expectedPayloadFromEnv,
   payloadForHost,
   plainEntry,
+  readsOnly,
+  recordedSeat,
+  serversOf,
   startedCommands,
 } from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
@@ -74,6 +78,7 @@ import type {
   ManifestEntry,
   McpPayload,
   OtherBrain,
+  RegisteredCommand,
   UninstallResult,
   VerifyResult,
   SessionPathsResult,
@@ -111,7 +116,18 @@ function namedVault(toml: string): string | undefined {
   return serverTablesVault(mcpServerTables(toml, SERVER_NAMES));
 }
 
+/** The programs our tables start. */
+function commandsInFile(env: InstallEnv): ReadonlyArray<RegisteredCommand> {
+  const tables = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+  const servers = Object.entries(parsedServerTables(tables, SERVER_NAMES));
+  return startedCommands(
+    Object.fromEntries(servers.map(([name, server]) => [name, plainEntry(server)])),
+  );
+}
+
 interface DesiredState {
+  /** The entries of the seat, with the dimensions of the host. */
+  readonly payload: McpPayload;
   readonly nextToml: string;
   readonly currentToml: string;
   readonly hooksContent: string;
@@ -138,8 +154,9 @@ function desired(rawPayload: McpPayload, env: InstallEnv): DesiredState {
   const currentHooks = readHostFile(hooksPath(env));
   // The same host transform `syncState` re-computes from the env alone,
   // so an applied install is in sync with what verification expects.
-  const payload = payloadForHost(TARGET, rawPayload, env);
+  const payload = payloadForHost(TARGET, rawPayload, env, () => commandsInFile(env));
   return {
+    payload,
     currentToml,
     nextToml: upsertMcpServers(currentToml, grokMcpServers(payload)),
     hooksContent: grokHooksJson(payload, hookTimeoutSeconds(env)),
@@ -173,7 +190,7 @@ function editedParts(
       name: TABLES,
       present: tables,
       next: mcpServerTables(state.nextToml, SERVER_NAMES),
-      ours: () => ownServerTables(tables, SERVER_NAMES),
+      ours: () => ownServerTables(tables),
     },
     {
       name: HOOKS,
@@ -215,7 +232,7 @@ function keptError(
 function syncState(env: InstallEnv): { mcpOk: boolean; hooksOk: boolean; anyPresent: boolean } {
   const toml = readFileOrEmpty(configPath(env));
   const hooks = readFileOrEmpty(hooksPath(env));
-  const payload = expectedPayloadFromEnv(env, TARGET);
+  const payload = expectedPayloadFromEnv(env, TARGET, () => commandsInFile(env));
   const mcpOk = hasMcpServers(toml, grokMcpServers(payload));
   const hooksOk = hooks === grokHooksJson(payload, hookTimeoutSeconds(env));
   const anyMcp = mcpServerTables(toml, SERVER_NAMES) !== "";
@@ -261,14 +278,20 @@ export const grokAdapter = {
     return { target: TARGET, status, configPath: configPath(env), notes: [] };
   },
 
-  plan(payload: McpPayload, env: InstallEnv): InstallPlan {
+  readsOnly: (env: InstallEnv): boolean => readsOnly(TARGET, env, () => commandsInFile(env)),
+
+  plan(_payload: McpPayload, env: InstallEnv): InstallPlan {
+    const servers = readsOnly(TARGET, env, () => commandsInFile(env))
+      ? `register the one open-second-brain MCP server of a read-only seat (${READ_ONLY_FLAG}) in ` +
+        `${configPath(env)} (absolute bun command); ${O2B_KEY_WRITER} → removed where it is there`
+      : `register the open-second-brain MCP servers in ${configPath(env)} (absolute bun command)`;
     return {
       target: TARGET,
       steps: [
         {
           kind: "managed-block",
           path: configPath(env),
-          preview: `register the open-second-brain MCP servers in ${configPath(env)} (absolute bun command)`,
+          preview: servers,
         },
         {
           kind: "file-copy",
@@ -312,7 +335,15 @@ export const grokAdapter = {
       if (!opts.dryRun && before && fresh.some(([name, hash]) => before.written?.[name] !== hash)) {
         // The rest of the entry stays: the kept text is judged by the install that wrote it.
         const hashes = { ...before.written, ...Object.fromEntries(fresh) };
-        recordEntry(env, { ...before, written: hashes });
+        // The seat is that of the tables, and stays as it was while they do.
+        const { read_only, ...rest } = before;
+        const seat = names.includes(TABLES)
+          ? {
+              owned_keys: serversOf(state.payload).map(([name]) => name),
+              ...recordedSeat(state.payload),
+            }
+          : { read_only };
+        recordEntry(env, { ...rest, ...seat, written: hashes });
       }
     };
     namingCopies(TARGET, copies, () => {
@@ -335,9 +366,10 @@ export const grokAdapter = {
       applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
       operation: "managed-block",
       config_path: configPath(env),
-      owned_keys: [...SERVER_NAMES],
+      owned_keys: serversOf(state.payload).map(([name]) => name),
       owned_paths: [hooksPath(env)],
       written,
+      ...recordedSeat(state.payload),
     };
     if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, entry));
     return {
@@ -367,13 +399,7 @@ export const grokAdapter = {
     return otherBrain(env.vault, TARGET, namedVault(readFileOrEmpty(configPath(env))));
   },
 
-  registeredCommands(env: InstallEnv) {
-    const tables = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
-    const servers = Object.entries(parsedServerTables(tables, SERVER_NAMES));
-    return startedCommands(
-      Object.fromEntries(servers.map(([name, server]) => [name, plainEntry(server)])),
-    );
-  },
+  registeredCommands: commandsInFile,
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
     assertManifestWritable(env.vault, opts);

@@ -79,6 +79,7 @@ function storePayload(seed: string): string {
   const { payloads } = new PayloadRegistry({
     vault: env.vault,
     maxInlineChars: 10,
+    declared: undefined,
   }).externalizeOversized(seed.repeat(300));
   const sha = payloads[0]!.ref.replace(/^.*\/\//, "");
   age(sha);
@@ -271,6 +272,7 @@ function storeNaming(inner: string): string {
     vault: env.vault,
     maxInlineChars: 10,
     maxTextChars: 100,
+    declared: undefined,
   }).externalizeOversized(`osb-payload://${inner} `.repeat(30));
   const sha = payloads[0]!.ref.replace(/^.*\/\//, "");
   age(sha);

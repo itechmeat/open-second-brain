@@ -130,7 +130,7 @@ const DECISION_ONE_PAIRS: ReadonlyArray<DecisionOnePair> = [
   {
     from: DISPATCH,
     to: "src/mcp/tools.ts",
-    names: ["evaluateToolSurface"],
+    names: ["shownToolSurface"],
     removeWhen:
       "the selected surface can be probed in process after vault resolution without loading a server or transport",
   },
@@ -315,7 +315,7 @@ const MCP_TARGETS: Record<string, string> = {
   "src/mcp/dream-executor.ts":
     "export const runDream = 1; export const DREAM_EXECUTOR_PROFILE = 1; export const serveDreamExecutor = 1;",
   "src/mcp/tools.ts":
-    "export const tools = 1; export type Tool = 1; export const evaluateToolSurface = 1;",
+    "export const tools = 1; export type Tool = 1; export const shownToolSurface = 1;",
   "src/mcp/server.ts":
     "export const server = 1; export const MCP_ASSEMBLY = 1; export const MCPServer = 1;",
   "src/mcp/plain.ts": "export const plain = 1; export type Plain = 1;",
@@ -328,8 +328,8 @@ const DYNAMIC_DISPATCH =
   `  const { DREAM_EXECUTOR_PROFILE, serveDreamExecutor } = await import("../mcp/dream-executor.ts");\n` +
   `  return [DREAM_EXECUTOR_PROFILE, serveDreamExecutor];\n}\n` +
   `export async function surface() {\n` +
-  `  const { evaluateToolSurface } = await import("../mcp/tools.ts");\n` +
-  `  return evaluateToolSurface;\n}\n` +
+  `  const { shownToolSurface } = await import("../mcp/tools.ts");\n` +
+  `  return shownToolSurface;\n}\n` +
   `export async function assembly() {\n` +
   `  const { MCP_ASSEMBLY } = await import("../mcp/server.ts");\n` +
   `  return MCP_ASSEMBLY;\n}\n` +
@@ -1924,7 +1924,7 @@ describe("the entry units on the source tree", () => {
       "src/mcp/dream-executor.ts DREAM_EXECUTOR_PROFILE,serveDreamExecutor",
       "src/mcp/server.ts MCPServer",
       "src/mcp/server.ts MCP_ASSEMBLY",
-      "src/mcp/tools.ts evaluateToolSurface",
+      "src/mcp/tools.ts shownToolSurface",
     ]);
   });
 
@@ -2347,7 +2347,11 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
     to: "core/runtime/platform-dirs.ts",
     names: ["PlatformDirsEnv", "processDirsEnv", "stateRootDir"],
   },
-  { from: "core/reliability/audit.ts", to: "core/config.ts", names: ["resolveVault"] },
+  {
+    from: "core/reliability/audit.ts",
+    to: "core/config.ts",
+    names: ["declaredListSource", "resolveVault"],
+  },
   {
     from: "core/reliability/command-bridge.ts",
     to: "core/runtime/connection-context.ts",

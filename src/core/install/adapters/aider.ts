@@ -66,6 +66,7 @@ import {
 } from "../types.ts";
 import { sessionPathsFor } from "../session-paths.ts";
 import { defaultRegistry } from "../registry.ts";
+import { assertOutsideCore, refusalOfWriters } from "../../path-safety.ts";
 // The sidecar snapshot logic is shared with the live session-bracketing
 // wrapper (E1) so the static and wrapped paths render byte-identical sidecars.
 import { renderAiderSidecar, resolveAiderSidecarPath } from "./aider-wrapper.ts";
@@ -226,6 +227,8 @@ export const aiderAdapter: InstallAdapter = {
     }
     // Markers that do not match are refused here, before the first write.
     const next = part.present === part.next ? raw : insertManagedBlock(raw, part.next);
+    // A link in the vault may lead our folder into that of version control or of keys.
+    if (env.vault) assertOutsideCore(env.vault, sidecar);
 
     let steps = 0;
     let copy: string | null = null;
@@ -310,7 +313,10 @@ export const aiderAdapter: InstallAdapter = {
 
     const copies = copy === null ? [] : [copy];
     namingCopies(TARGET, copies, () => {
-      if (existsSync(sidecar)) {
+      const refusal = env.vault ? refusalOfWriters(env.vault, sidecar) : null;
+      if (refusal !== null) {
+        skipped.push([sidecar, refusal]);
+      } else if (existsSync(sidecar)) {
         if (!opts.dryRun) rmSync(sidecar, { force: true });
         removed_paths.push(sidecar);
       } else {

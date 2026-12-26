@@ -490,6 +490,15 @@ export function promoteHostMemory(
       });
       continue;
     }
+    // A page closed to writers is named, in a dry run too; the others are
+    // written.
+    const refusal = storeOnly ? null : refusalOfWriters(opts.vault, prefFile);
+    if (refusal !== null) {
+      // No page comes of this record, so a later one with the same text may land.
+      if (sameAs === undefined) seenContentSha.delete(contentSha256);
+      skipped.push({ id: record.id, reason: refusal });
+      continue;
+    }
     seenTargets.set(slug, record.id);
     // The page's identity (`id:` frontmatter, `topic` tag, and the
     // filename) is the stable record-derived slug; the memory's own
@@ -619,14 +628,6 @@ export function promoteHostMemory(
     mkdirSync(join(opts.vault, BRAIN_PREFERENCES_REL), { recursive: true });
   }
   for (const { plan, body: freshBody, sha256, slug } of filesToWrite) {
-    // A page closed to writers is named and stays; the others are written.
-    const refusal = storeOnly
-      ? null
-      : refusalOfWriters(opts.vault, preferencePath(opts.vault, slug));
-    if (refusal !== null) {
-      skipped.push({ id: plan.basename, reason: refusal });
-      continue;
-    }
     let finalBody = freshBody;
     if (plan.action === "UPDATE") {
       // Preserve evidence fields by merging frontmatter: the page, or the

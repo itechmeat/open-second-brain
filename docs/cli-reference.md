@@ -21,8 +21,8 @@ o2b status                    Show config / vault status, and a `store_root:` li
 o2b init                      Bootstrap the vault profile (idempotent)
 o2b init --interactive        Guided first-time setup wizard
 o2b onboarding                The guided first-run checklist: vault config, the Brain scaffold, the first index, the agent identity, an optional embedding key, a first feedback signal, importing existing sessions and a health check, each marked done or open with the command that does it, then the runtime notices. With no vault it walks the store instead and names the vault as an optional step. Reads state only. --vault, --config
-o2b setup --target <host>     Configure the brain, connect an agent host and verify it by starting the registered servers (see "The check of a connection"); --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
-o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
+o2b setup --target <host>     Configure the brain, connect an agent host and verify it by starting the registered servers (see "The check of a connection"); --vault <path> or --no-vault, --agent-name, --timezone, --read-only or --allow-writes (see "A host that may only read"), --apply, --yes, --config, --json
+o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --read-only and --allow-writes, with --target, choose whether the host may write to the brain (see "A host that may only read"); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
 o2b install-cli               Put o2b, o2b-hook, o2b-mcp and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
 o2b aider wrap [--session-id ID] [--aider-bin PATH] [--chat-history PATH] [-- <aider args...>]
                               Run an interactive Aider session bracketed by memory (Aider has no MCP client): before it the live context sidecar is regenerated and handed to Aider with `--read`; after it the new tail of the chat history (default `<cwd>/.aider.chat.history.md`) is written to the brain through the pre-compact extraction, flagged `interrupted` when Aider exits non-zero or on a signal. Everything after `--` goes to Aider unchanged. The exit code is Aider's own (127 when it cannot be started); a usage error exits 2. --vault, --config
@@ -31,7 +31,7 @@ o2b doctor                    Run vault + adapter checks
 o2b index                     Rebuild the Markdown page index, `Brain/_INDEX.md`. A vault without a `Brain/` folder keeps its brain in the store and gets no index file: the command writes nothing, says so and exits 0
 o2b export-config             Write a redacted config snapshot
 o2b secrets list|status       Inspect $secret:NAME references without printing values; `--vault <path>` joins that vault's custody store (names and availability only, never a decrypt; without the flag both commands are byte-identical to the store-less report)
-o2b mcp                       Run the MCP tool server (stdio by default; --transport http binds loopback, and a credential - a key, --api-key or, kept out of the process list, OPEN_SECOND_BRAIN_MCP_API_KEY, or a non-empty per-agent token map from `o2b mcp token mint` - is required only for a non-loopback --host); a token-matched request authenticates as that token's agent for the request, the shared key keeps the process identity, and `mcp_tokens_required` / OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED (default false) refuses credential-less requests while a non-empty token map exists; --scope full|writer|catalog, --tool-profile full|writer|catalog|recall|minimal (an unknown profile exits 2 rather than serving the full surface), --host-target <runtime>, --harness <id>, --probe, --allow-tool, --disable-tool, --max-tools
+o2b mcp                       Run the MCP tool server (stdio by default; --transport http binds loopback, and a credential - a key, --api-key or, kept out of the process list, OPEN_SECOND_BRAIN_MCP_API_KEY, or a non-empty per-agent token map from `o2b mcp token mint` - is required only for a non-loopback --host); a token-matched request authenticates as that token's agent for the request, the shared key keeps the process identity, and `mcp_tokens_required` / OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED (default false) refuses credential-less requests while a non-empty token map exists; --scope full|writer|catalog, --read-only (every call that writes is refused; see "A server that only reads" in docs/mcp.md), --tool-profile full|writer|catalog|recall|minimal (an unknown profile exits 2 rather than serving the full surface), --host-target <runtime>, --harness <id>, --probe, --allow-tool, --disable-tool, --max-tools
 o2b state status|migrate|rollback
                               Inventory the state this vault holds, move it to another directory, or put it back (see "State surfaces" below)
 o2b store init                Create the brain store once, on the first machine: both partitions with one store id, or --partitions shared for a machine that must not hold private records; refuses an existing store (exit 1), completes a half-created one with its own store id, and refuses a partition folder that holds store files without store.json; --config, --json (see "Brain store dual writes" in how-it-works.md)
@@ -97,7 +97,7 @@ o2b uninstall                 Print uninstall plan; --apply-local cleans config;
 o2b update                    Update Open Second Brain across all detected runtimes: the entries of a host that an earlier version wrote are written again, also when the host saved settings of its own since; what you changed by hand is kept (exit 4, `--force` writes it again), a host that holds no entry of ours gets none, and the file of the host as it was stays beside it as `<file>.bak.<milliseconds>`, named in the output and in `copies` under --json (Copilot CLI registers through its own command line and does not say in which file: no copy there). Then run the store migration when one is pending (see "The automatic store migration"), keep the launcher's pointer and entries when the code runs from a plugin cache (one `cli links:` line, `cli_links` under --json; this runs first, so the watch unit started next runs through the pointer it moved), keep the pulse watch unit (an existing unit is rewritten, restarted or removed only once its own file shows that it serves this update's store and, when it runs, that its main process is this store's service; otherwise it is left as it is with one `pulse watch service:` line, `pulse_watch_unit` under --json with the action `other-store`, `store-unknown` or `left`), and restart the unit of an older pulse watch service only when the unit is this product's, active, and runs the process this store's watch state names, and that state names an older version or none (it says `restarted` only once the new service names this version, else that the restart did not take, with the command to run; on macOS it waits up to 30 s until launchd has let go of the old service and tries to load the new one up to five times; when a service that ran before the update does not run after it, on Linux or macOS, the update exits 1 unless 4 or 3 applies, and names the command that starts it, `pulse_watch_lost` under --json, `null` otherwise; a newer service, a detached one, an inactive unit or a unit of another process is left as it is with the command the owner can run; one `pulse watch service:` line, `pulse_watch_restart` under --json), and on Linux and macOS narrow a machine config that grants group or other users any access to its owner's read and write bits (never wider, never created; a file its owner cannot read is narrowed too, also when the update then stops because it cannot read the config; a file of another user and a file system that keeps the old mode are an `error`; a symbolic link, a missing file and Windows are `skipped`, and so is a dry run, which says what a real run would do; one `machine config permissions:` line, `machine_config_permissions` under --json, never the exit code); --target <name> / --dry-run / --force / --json / --skip-store-migration
 o2b bootstrap                 One-command harness provisioning for --target <name> (codex, grok, opencode run the adapter's idempotent apply; generic prints the payload plus manual steps; claude-code and zcode are plugin verify-only). --token mints mcp_token_<target> and prints the material exactly once - never on argv, never in a harness config; a second identical run is a byte-identical no-op; --rotate re-mints under the same name (effective on the next request, no restart); with either of the two it is the owner's command; --check verifies drift; receipt at <vault>/.open-second-brain/bootstrap.lock.json, in the device-local state instead once the machine is store-only
 o2b mcp token                 Per-agent MCP token management over the vault's hash-at-rest store: mint (derives mcp_token_<agent> unless --name; a placeholder agent name, one the identity layer treats as absent, is refused with exit 2), limit, rotate, revoke, list; mint and rotate print the material exactly once with a shown-once notice, list shows metadata only and flags a live token minted under a placeholder agent name. mint and limit take --access read|write and --expires <N>d|<N>h|<ISO instant with zone>|never; a limit is refused while mcp_tokens_required is off, and --access write --expires never takes every limit away. mint, limit and rotate are the owner's commands
-o2b mcp http                  The HTTP MCP server as a background service of the user (systemd user manager on Linux, launchd on macOS; elsewhere exit 2 with the foreground command): start [--host] [--port, default 7858] [--vault] [--config] [--repo] [--scope] [--writer-only] [--tool-profile] [--allow-tool] [--disable-tool] [--max-tools] (waits until it listens, prints pid and address; a second start exits 1), stop (drains, exit 1 when none ran), restart (the installed command with the same arguments), status [--json] (pid, address, running and installed version, restart needed, how the last one ended), logs [--lines <n>] [--follow]; takes no --api-key, and never starts by itself
+o2b mcp http                  The HTTP MCP server as a background service of the user (systemd user manager on Linux, launchd on macOS; elsewhere exit 2 with the foreground command): start [--host] [--port, default 7858] [--vault] [--config] [--repo] [--scope] [--writer-only] [--read-only] [--tool-profile] [--allow-tool] [--disable-tool] [--max-tools] (waits until it listens, prints pid and address; a second start exits 1), stop (drains, exit 1 when none ran), restart (the installed command with the same arguments), status [--json] (pid, address, running and installed version, restart needed, how the last one ended), logs [--lines <n>] [--follow]; takes no --api-key, and never starts by itself
 o2b mcp shared                The shared MCP process behind OPEN_SECOND_BRAIN_SHARED_SERVER=on (off by default): serve --socket <path> [--watch held|auto|off] (started by the stdio forwarder, one per user, code root, version and config; `o2b brain pulse watch` starts it held), status [--json] (pid, version, held, stand-in, handed over, watch module, connections and their carriers), drain (finish in-flight calls, exit), handover (stop accepting, serve the open sessions to the end, exit); it exits by itself after mcp_shared_idle_exit_s (default 600) with no connection unless held
 ```
 
@@ -134,7 +134,7 @@ table:
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Success, or `--check` found no drift. A target the operator never installed reports `not-installed` and still exits `0`                                                                                           |
 | `1`  | I/O or runtime error during `--apply`                                                                                                                                                                             |
-| `2`  | Usage error: unknown `--target`, a bad `--format` value, or a vault that is not configured                                                                                                                        |
+| `2`  | Usage error: unknown `--target`, a bad `--format` value, a vault that is not configured, or `--read-only` / `--allow-writes` where it does not apply                                                              |
 | `3`  | `--check` found drift in at least one target                                                                                                                                                                      |
 | `4`  | `--apply` hit a managed block or a registration changed by hand; re-run with `--force` to overwrite it                                                                                                            |
 | `5`  | `--check` found a runtime it proved unreachable (since v1.46.0), or a registered server that does not answer or lacks a tool                                                                                      |
@@ -190,11 +190,11 @@ and the environment that stand there, ask it for its tools and end it. The
 file is the one the host itself reads, whatever path the install record holds.
 Each connection gets one of these outcomes:
 
-| Outcome       | When                                                                                                                             | `setup` | `--check` | `doctor --readiness` |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | -------------------- |
-| `passed`      | It lists every tool this version serves for the same arguments and settings                                                      | `0`     | `0`       | `0`                  |
+| Outcome             | When                                                                                                                                              | `setup` | `--check` | `doctor --readiness` |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | -------------------- |
+| `passed`            | It lists every tool this version serves for the same arguments and settings                                                                       | `0`     | `0`       | `0`                  |
 | `failed`            | A tool is missing (up to ten are named), or the program or its folder is absent, it ends early or answers with something that is not the protocol | `5`     | `5`       | `1`                  |
-| `failed`, no answer | It started and did not answer in time                                                                                            | `5`     | `5`       | `6`                  |
+| `failed`, no answer | It started and did not answer in time                                                                                                             | `5`     | `5`       | `6`                  |
 | `failed`, not found | The entry names a program without a path, and your search path has none of that name; the host may have another search path                       | `5`     | `5`       | `6`                  |
 | `not checked`       | It could not be tried, or the result would say nothing (below)                                                                                    | -       | -         | -                    |
 
@@ -692,6 +692,58 @@ command line for a flag to land on: `generic` prints a payload for a host it
 was never told the name of, `aider` is wired through a managed YAML block
 and a sidecar context file, and `pi` is a skill symlink.
 
+### A host that may only read
+
+```bash
+o2b install --target codex --read-only            # the plan
+o2b install --target codex --read-only --apply    # write it
+o2b install --target codex --allow-writes --apply # give the writer back
+```
+
+`--read-only` registers one server in the host, `open-second-brain`, started
+with `o2b mcp --read-only`, and takes the entry `open-second-brain-writer`
+away where it is there. The agents of that host search and read the brain; a
+call that writes is refused (see "A server that only reads" in
+[`mcp.md`](mcp.md)). The plan shows it as `seat: read-only`, and `--json`
+holds `read_only: true`. `o2b setup --target <host>` takes the same two
+flags.
+
+- **Hosts that take it:** `codex`, `copilot-cli`, `cursor`, `gemini-cli`,
+  `generic`, `grok`, `kiro` and `opencode`. For `aider` and `pi`, which have
+  no server entry, and for a plugin host in `o2b setup`, the flag is refused
+  with exit `2`. The servers of a plugin host only read when the variable
+  `OPEN_SECOND_BRAIN_MCP_READ_ONLY` reaches them, and an entry written by hand
+  can hold `--read-only` itself.
+- **The choice is kept.** It is written into the install record, and
+  `o2b update`, `o2b install` and `o2b setup` without a flag keep it.
+  `--check` expects the one entry. `o2b uninstall` forgets it. `generic` keeps it
+  only for a file it writes with `--out`: what it prints is not recorded, so give
+  the flag each time.
+- **A vault you sync with its brain in files shares the install record,** and
+  the choice with it. A new machine then gets the one entry too; give it the
+  writer with `--allow-writes`. On a machine that has both entries `--check`
+  and `o2b update` say that the entry was changed by hand: run the install
+  there with `--read-only --apply --force`, or with `--allow-writes --apply` to
+  keep both. That one needs `--force` too where the entries there are not as this
+  version writes them.
+- **`--allow-writes`** gives the second server back. With `--apply` it is
+  [the owner's command](#the-owners-commands); without, it shows the plan.
+- **Usage errors, exit `2`:** both flags together, either one without
+  `--target`, and either one with `--check` or `--friction`.
+
+What it does not do:
+
+- The hooks of the host still record its sessions, and the instruction block
+  in `AGENTS.md` or `GEMINI.md`, which every host of the vault shares, still
+  names the writing tools.
+- An uninstall followed by an install gives both entries again, and an agent
+  with a shell can run those. It can run other `o2b` commands and edit files
+  too. The flag keeps a well-meant agent from writing; it does not hold a
+  hostile one that has a shell.
+- A version of Open Second Brain from before the flag does not know it: its
+  server refuses to start on such an entry, and its update or install writes
+  both entries again. Update every copy of `o2b` on the machine first.
+
 ### The committed `install:` block (since v1.50.0)
 
 An optional `install:` block in `<vault>/Brain/_brain.yaml` carries the two
@@ -756,6 +808,7 @@ o2b brain log verify          Walk every JSONL shard of the Brain log and report
 o2b brain attest              Ed25519-signed store attestations (since v1.97.0): `keygen` creates the operator keypair under `.open-second-brain/keys/attestation/` (private half 0600, never synced; the optional passphrase arrives as an env var NAME via `--passphrase-from-env` or on stdin, never argv, and a lost key leaves every past attestation unverifiable); `sign` measures the store (log heads, ledger inventories, index stamp), seals and signs one attestation record, and writes it as one JSON file - signing never creates a key, and on a machine that reads the brain from the store and no longer holds the legacy `Brain/log` it refuses with exit 1, because the manifest would measure nothing of the brain; `list` prints every attestation newest first; `verify` re-measures the store against the newest one (per-shard intact/appended/diverged/missing, the signature, the store digest). Exit 0 with the store intact or legitimately appended, 1 on diverged or missing shards, a store-digest drift no appended shard explains, or an invalid signature, 2 on usage errors. Reports only - nothing here repairs a store, and keygen + sign have no MCP surface (read-only `brain_attestations` mirrors list and verify)
 o2b brain set-primary         (CLI-only) Declare or clear primary_agent in the brain settings (--clear)
 o2b brain settings            Shared brain settings: get|set|unset|list <block>.<field> (store records once switched, _brain.yaml before). Settings native to the store keep their own key: `pulse.turn_reminder`, the operator-only `permissions.document`, the operator-only `vault_map.document` (the text of the vault map the role tokens of `o2b vault map` resolve through; the migration imports `Brain/_vault-map.yaml` into it), and the operator-only `migration.silent_device_days` (days without evidence of life after which a migration cohort device that has not switched counts as retired by silence, an integer from 0 to 3650, default 30, 0 turns the rule off). A `set` or `unset` appends to the store its settings were read from: when the configuration names another store by then, it fails and writes nothing (since 2.3.1)
+o2b brain redaction           (CLI-only) The words you declare to be hidden in exports, stored rows and calls of a decision model: list | add <pattern> [--except <pattern>]... | remove <number> | check <text>, each with [--config <path>] [--json]; add and remove are the owner's commands (see "Words you declare to be hidden" below)
 o2b brain protect             (CLI-only) Emit / apply native deny rules for Brain/ (--target {claudecode|codex} [--apply])
 o2b brain unprotect           (CLI-only) Remove the Open-Second-Brain-managed deny rules for the chosen target
 o2b brain permissions         (CLI-only) Show the trust policy document (the operator-only `permissions.document` brain setting; on a machine not yet switched to the brain store with the setting unset, Brain/_permissions.yaml, which the migration imports into the setting) and a dry-run decision table resolving every declared agent against write/ingest/owner_write (`show`, --json adds the resolved rows), or list the decision ledger rows the gates append (`ledger --actor <name> --action <write|ingest|owner_write> --verdict <allow|ask|deny> --since <iso> --until <iso> --limit <n>`, --json). With no document every write is ungated; a document that cannot be read fails closed - `show` names the field and the file, and `o2b brain doctor` reports the same fault as `permissions-unreadable` with this verb as the exit
@@ -880,15 +933,19 @@ and which no agent may write, or give someone access to the brain:
 - `o2b dream queue approve` and `reject`,
 - `o2b brain schema apply` with `--adopt-unattested`,
 - `o2b brain bank-import` with `--trusted-restore`,
+- `o2b brain redaction add` and `remove`,
+- `o2b install` and `o2b setup` with `--allow-writes` and `--apply`,
 - `o2b mcp token mint`, `limit` and `rotate`, and `o2b bootstrap` with
   `--token` or `--rotate`: each prints a token or changes what one may do.
   `o2b mcp token revoke` and `list`, `o2b mcp http`, `o2b uninstall` and
   every other call of `o2b bootstrap` give nobody a token and stay open.
 
-A form that writes nothing asks for nothing: `--help`, `o2b view accept`
-without `--apply`, `o2b brain repair undo --dry-run` and `o2b brain schema
-apply --adopt-unattested --dry-run`. The other commands have no
-`--dry-run` and refuse it.
+A form that writes nothing asks for nothing: `--help`; `o2b view accept`,
+`o2b install --allow-writes` and `o2b setup --allow-writes` without
+`--apply`; and with `--dry-run` `o2b brain repair undo`,
+`o2b brain schema apply --adopt-unattested` and `o2b install
+--allow-writes`. The other commands have no `--dry-run` and refuse it.
+`o2b brain redaction list` and `check` are open to everyone.
 
 Each runs only when something shows that the owner makes the call:
 
@@ -1115,11 +1172,11 @@ machine config set it, and only the machine config: none has an
 environment variable twin, none is a shared setting (`o2b brain settings
 set pulse_command ...` is refused), and no MCP argument reaches them.
 
-| Key | Value | Default |
-|---|---|---|
-| `pulse_command` | the command line, run through the platform shell (`sh -c`, or `cmd.exe /d /s /c` on Windows) | none: nothing runs |
-| `pulse_command_timeout_ms` | the time limit of one run, a whole number from 100 to 600000 | 30000 |
-| `pulse_command_window_ms` | the batching window, a whole number from 0 to 60000 | 2000 |
+| Key                        | Value                                                                                        | Default            |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------ |
+| `pulse_command`            | the command line, run through the platform shell (`sh -c`, or `cmd.exe /d /s /c` on Windows) | none: nothing runs |
+| `pulse_command_timeout_ms` | the time limit of one run, a whole number from 100 to 600000                                 | 30000              |
+| `pulse_command_window_ms`  | the batching window, a whole number from 0 to 60000                                          | 2000               |
 
 A number outside its range, or not a whole number, gives the default and
 one line in the trigger log naming the ignored value.
@@ -1191,13 +1248,13 @@ change it wrote, so the delays can be told apart.
 The keys are machine config keys, without an environment variable twin and
 never shared settings:
 
-| Key | Value | Default |
-|---|---|---|
-| `pulse_watch_interval_s` | how often the service checks, a whole number of seconds from 5 to 3600, read again at every check | 60 |
-| `pulse_web` | `on` or `off`: whether this machine serves the web page | `on` |
-| `pulse_web_bind` | one IPv4 or IPv6 address the page binds; any other than loopback needs `pulse_web_token` | `127.0.0.1` |
-| `pulse_web_hosts` | host names, comma-separated, a request may carry beside the bound address | none |
-| `pulse_web_token` | the access token, 16 or more letters, digits, `-`, `.`, `_` or `~`; required on every request when set | unset |
+| Key                      | Value                                                                                                  | Default     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ----------- |
+| `pulse_watch_interval_s` | how often the service checks, a whole number of seconds from 5 to 3600, read again at every check      | 60          |
+| `pulse_web`              | `on` or `off`: whether this machine serves the web page                                                | `on`        |
+| `pulse_web_bind`         | one IPv4 or IPv6 address the page binds; any other than loopback needs `pulse_web_token`               | `127.0.0.1` |
+| `pulse_web_hosts`        | host names, comma-separated, a request may carry beside the bound address                              | none        |
+| `pulse_web_token`        | the access token, 16 or more letters, digits, `-`, `.`, `_` or `~`; required on every request when set | unset       |
 
 A value of the wrong shape gives the default and one line in the service's
 log naming it. The four web page keys are read again at every check too,
@@ -2921,15 +2978,15 @@ interrupted migration at a time.
 
 Seven refusal classes, each a distinct repair:
 
-| Code                   | Refused because                                                                                                                                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind; or a folder above it is a link that leads outside the vault, where the move would delete files                                                                          |
-| `special_file`         | a FIFO, socket or device node, which has no bytes to copy; copying it would produce a plain file that only looks like the original                                                                                                  |
-| `destination_occupied` | the destination exists and is not an empty directory, or could not be examined or listed. Merging would make the manifest unable to say which files this migration put there                                                        |
-| `insufficient_space`   | the destination filesystem has less free space than the plan needs, or its free space could not be measured at all                                                                                                                  |
-| `reserved_namespace`   | the destination is inside the vault, an ancestor of it, the filesystem root, or the home directory itself. Every comparison is made over the REALPATH, so a symlink cannot smuggle the state tree back into the vault it is leaving |
-| `writer_lock_held`     | the search index writer lock is held by a live writer, or its state could not be determined. Bytes appended after this run hashed the index would land in neither copy - the one loss a digest cannot detect afterwards             |
-| `unreadable_surface`   | a declared surface, a directory in the tree, or a file in it could not be probed, listed or read. A tree this run cannot enumerate cannot be bound by a manifest, and an unbound file is not restorable                             |
+| Code                   | Refused because                                                                                                                                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind; or a folder above it is a link that leads outside the vault, where the move would delete files |
+| `special_file`         | a FIFO, socket or device node, which has no bytes to copy; copying it would produce a plain file that only looks like the original                                                                                                                         |
+| `destination_occupied` | the destination exists and is not an empty directory, or could not be examined or listed. Merging would make the manifest unable to say which files this migration put there                                                                               |
+| `insufficient_space`   | the destination filesystem has less free space than the plan needs, or its free space could not be measured at all                                                                                                                                         |
+| `reserved_namespace`   | the destination is inside the vault, an ancestor of it, the filesystem root, or the home directory itself. Every comparison is made over the REALPATH, so a symlink cannot smuggle the state tree back into the vault it is leaving                        |
+| `writer_lock_held`     | the search index writer lock is held by a live writer, or its state could not be determined. Bytes appended after this run hashed the index would land in neither copy - the one loss a digest cannot detect afterwards                                    |
+| `unreadable_surface`   | a declared surface, a directory in the tree, or a file in it could not be probed, listed or read. A tree this run cannot enumerate cannot be bound by a manifest, and an unbound file is not restorable                                                    |
 
 Every refusal names what was found AND the remedy. A surface an override put
 outside the vault is not a refusal: it is reported separately as left where
@@ -3000,14 +3057,14 @@ Everything else is refused by name and left exactly where it is: nothing
 this verb can do makes an operator's later edit recoverable, so the one
 thing it must never do is delete it.
 
-| Code                     | Left alone because                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `digest_mismatch`        | the destination copy has changed since the migration                                           |
-| `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes       |
-| `source_diverged`        | something has written the source path since the migration                                      |
-| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                             |
-| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it |
-| `leads_outside`          | a symbolic link stands on the way to one end of it                                             |
+| Code                     | Left alone because                                                                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `digest_mismatch`        | the destination copy has changed since the migration                                                                                                 |
+| `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes                                                             |
+| `source_diverged`        | something has written the source path since the migration                                                                                            |
+| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                                                                                   |
+| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it                                                       |
+| `leads_outside`          | a symbolic link stands on the way to one end of it                                                                                                   |
 | `not_a_state_path`       | no state of this tool lives there; a search index a setting had put there comes back when `OPEN_SECOND_BRAIN_SEARCH_DB` or `search_db_path` names it |
 
 Every entry is measured AGAIN at apply time, because a plan is a statement
@@ -4148,6 +4205,33 @@ and unmeasured for a document the index holds no frontmatter chunk for.
 `o2b search check` reports the unmeasured population rather than counting
 it as declaring nothing.
 
+### A misspelled `visibility` key
+
+A page with `visiblity: private` in its head is open to every reader, while
+its author believes it closed. A key that is nearly `visibility` is
+therefore refused when a note is created or updated, one by one or in a
+batch, and in a write session. Nothing is written, and the answer names the
+key and the word that was meant:
+
+```text
+frontmatter key "visiblity" restricts no reader: did you mean "visibility"?
+```
+
+- One edit away from `visibility` is always refused; two neighbouring letters
+  that changed places count as one edit. Two edits away is refused when the
+  key begins with `vis`, `viz` or `vsi`. `visible`, `viability` and
+  `visibility_scope` are words of their own and are accepted.
+- A key one edit away from `access`, `confidentiality` or `sensitivity` is
+  refused only with a value that would close the page, such as `private`.
+- A page head at the beginning of the body is asked in the same way, because
+  such a head can close the page too.
+- An update cannot set `visibility` either; the answer says to edit the note
+  directly.
+
+Pages that exist, and pages an import of a graph or a bundle writes, are not
+refused. The page lint reports them as an error, `misspelled-visibility-key`,
+so `o2b brain validate --paths <path>` exits 1.
+
 ### The content class (since v1.92.0)
 
 ```text
@@ -4203,6 +4287,8 @@ Every export that writes a FILE - `brain export`, `brain explorer --export`,
 `brain bank-export`, `brain graph-export`, `brain okf-export`,
 `export-config`, `install --out` - runs the shared redactor over its bytes
 before they land, and prints a notice on stderr when it removed something.
+All of them but `install --out`, which writes a host's registration, also hide
+[the words you declare](#words-you-declare-to-be-hidden).
 
 **The widest of them is `brain export --format transcripts-jsonl`** (since
 v1.50.0), and it is worth naming apart from the other six. The rest carry
@@ -4232,13 +4318,13 @@ text, so the chunk comes back unfindable while the index reports success.
 The full decision record for each is `src/core/egress/registry.ts`, keyed
 by the id below.
 
-| id                               | verb                                     | what leaves                                                                                                                                        | when it can happen                                                                                                                |
-| -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `search-embedding-openai-compat` | `o2b search index` / any reindex | the BODY of every indexed chunk that may leave the machine ([private text stays](#private-text-and-embeddings)), plus any fields declared in `embedding_extra_body` | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
-| `search-embedding-zeroentropy` | `o2b search index` (zeroentropy profile) | the same chunk bodies, private text left out the same way, to a second vendor's embed endpoint | same gate, when that provider profile is selected |
-| `search-rerank-cross-encoder`    | `o2b search --rerank`                    | the QUERY plus the top-of-pool candidate DOCUMENTS - vault text the embedding path may never have seen, chosen by relevance to what you just asked | only with a reranker endpoint configured                                                                                          |
-| `brain-telegram-capture`         | `o2b brain telegram-run`                 | reply text POSTed to the Telegram Bot API; the `/catchup` reply is composed from vault content                                                     | only while the runner verb is running; an install that never starts it never reaches this path                                    |
-| `research-external-fetch`        | `o2b brain research`                     | an agent-composed search query (not a page body) to the configured research provider                                                               | key-gated: with no key set every call is a typed `disabled` error                                                                 |
+| id                               | verb                                     | what leaves                                                                                                                                                         | when it can happen                                                                                                                |
+| -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `search-embedding-openai-compat` | `o2b search index` / any reindex         | the BODY of every indexed chunk that may leave the machine ([private text stays](#private-text-and-embeddings)), plus any fields declared in `embedding_extra_body` | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
+| `search-embedding-zeroentropy`   | `o2b search index` (zeroentropy profile) | the same chunk bodies, private text left out the same way, to a second vendor's embed endpoint                                                                      | same gate, when that provider profile is selected                                                                                 |
+| `search-rerank-cross-encoder`    | `o2b search --rerank`                    | the QUERY plus the top-of-pool candidate DOCUMENTS - vault text the embedding path may never have seen, chosen by relevance to what you just asked                  | only with a reranker endpoint configured                                                                                          |
+| `brain-telegram-capture`         | `o2b brain telegram-run`                 | reply text POSTed to the Telegram Bot API; the `/catchup` reply is composed from vault content                                                                      | only while the runner verb is running; an install that never starts it never reaches this path                                    |
+| `research-external-fetch`        | `o2b brain research`                     | an agent-composed search query (not a page body) to the configured research provider                                                                                | key-gated: with no key set every call is a typed `disabled` error                                                                 |
 
 Semantic search, reranking, Telegram capture and research are all off
 until you configure an endpoint, so a default install has no network
@@ -4279,6 +4365,140 @@ and a refused body is not sent. The same holds for
 `decision-model-llm-emulation`, the optional uncalibrated route that sends
 that state to an OpenAI-compatible chat model and only when the operator
 names it (`docs/decision-models/providers.md`).
+
+## Words you declare to be hidden
+
+The built-in rules find what has the shape of a secret: a key, a token, a
+password beside its name. They cannot know that a client's name or the name
+of a server is confidential. You name such words yourself, on each machine:
+
+```bash
+o2b brain redaction add "acme*"
+o2b brain redaction add "*.corp.example" --except "docs.corp.example"
+o2b brain redaction check "The acme-billing job runs on db01.corp.example"
+o2b brain redaction list
+o2b brain redaction remove 2
+```
+
+`add` and `remove` are [the owner's commands](#the-owners-commands). `list`
+and `check` are open to everyone, `check` shows a text as an export would show
+it and which entry hid what, and no MCP tool reads or changes the list. Exit
+codes: `0` done, `1` the list or the configuration cannot be used, the pattern
+is there already or a limit of the list is reached, `2` a usage error or a
+pattern or an exception that cannot be used.
+
+**A pattern.** Letters and digits stand for themselves, in any case, and so do
+`_`, `-`, `.`, `@`, `+`, `'` and `&` inside a word.
+
+| Sign  | Meaning                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `#`   | one digit                                                                                                                          |
+| `*`   | any run of letters, digits, `_` and `-`; at the beginning or the end of a word, or once between two pieces of it                   |
+| space | white space between two words, or one `-`, `_` or `+`; `north wind` finds `north-wind`, and `NorthWind` needs a pattern of its own |
+
+A match begins and ends where a word does, and `_` and `-` end a word too:
+`acme` hides a part of `acme-billing` and nothing of `acmeish`. So each word of a
+pattern begins with a letter, a digit or `#`, also behind a `*`: `acme` finds
+`_acme` already, and `_acme`, `*-acme` and a `*` alone are refused. At the beginning
+of a pattern a `*` ahead of `.`, `@`, `+`, `'` or `&` takes at least one character:
+`*.corp.example` finds `www.corp.example`, and `corp.example` finds that name
+wherever it stands. A `*` before or
+behind another word leaves that word its place: `acme* corp` hides `acme-x-corp`
+as a whole. Characters that
+a link or a JSON text writes in another way are read first, so `acme` is found
+in `Big%20Acme.md`. At least three letters or digits of a pattern stand for
+themselves, or two when one of them is an ideograph, a sign that is a word of its
+own. Such a sign needs no border, and no `*` stands in a word that holds one. In
+other writings without spaces a word is found only where it stands alone; `check`
+shows what is found. An exception may be shorter. A list holds at most 50 patterns with 16 exceptions each; a pattern or an
+exception has at most 100 characters and four words, and all together have at
+most 2000 characters. An exception takes back matches of its own pattern only:
+no pattern and no exception makes the built-in rules hide less.
+
+**Where the words are hidden.**
+
+- In everything an export writes: `brain export`, `brain bank-export`,
+  `brain board export`, `brain continuity export`, `brain explorer --export`,
+  `brain graph-export`, `brain knowledge-pack export`, `brain okf-export` and
+  `export-config`. Each spelling gets a number of its own for the whole
+  command, `(redacted-1)`, `(redacted-2)`, in ids, paths, links and file names
+  too, so a link still meets its page. `Acme` and `acme` are two spellings: a
+  link written in other letters than its page gets another number. An encoded
+  link gets the encoded form of its page's new name, `(redacted-1%29`. A field name
+  that is one plain word stays, and a line on stderr says how many hold a
+  declared word.
+- In every call of a [decision model](decision-models.md), a model on this
+  machine included.
+- In what the brain stores beside your memory: the rows of the activity and
+  session records, the details of the audit rows, parked tool results with
+  their previews, stored payloads, and the last prompt kept beside the context
+  prepared for a session. The words read `(redacted)` there. The
+  names of pages, links, paths, ids, numbers and the names of agents, tools
+  and projects stay, so that no row points at nothing, and so does a field that
+  names a file, a source, a link or a time. A field such as `status` or `action`
+  stays when it holds one word, and hides the word in a sentence. In a running
+  text, a stored payload included, only the target of a link and the path of a
+  note stay.
+
+**Where they are not hidden.**
+
+- Your memory itself is not changed: notes, rules, signals, the handoff note,
+  the pinned context and the archive of sources keep the words, and so does a
+  memory a host hands over, which a rule is made from, and the context prepared
+  for a session, which quotes your memory. Tools answer with them, on
+  this machine and over HTTP.
+- An event of a session waits with its words, for a moment as a rule, in [an
+  outbox](how-it-works.md#how-an-event-survives) only you can read, because a rule
+  is made from it. One older than 14 days is deleted by a later capture of a
+  session on the machine. The rows made from it hide them.
+- A dream session gives your agent the texts it works on as they are, and an agent
+  with a hosted model sends them to its provider.
+- An embedding endpoint, a reranker, Telegram and a research provider get the
+  same text as before; see [the table
+  above](#what-leaves-the-machine-unscanned-network-egress).
+- The name you give a knowledge pack with `--name` stays as you typed it, and
+  an error message may repeat what was typed.
+- The sealed bundle of `o2b brain secret export` keeps the names of its
+  entries and the commands each may be used for, because an import needs them.
+- The file `o2b install --out` writes is a setup of this machine and stays as it
+  is.
+- Words the program itself writes stay in two exports: the time of `brain board
+  export` with the column, kind and state of an item and why it is listed, and the
+  id, kind, time, speaker, mode of search and duration of a record in `brain
+  continuity export`.
+- A bundle written with `--force` over an earlier one leaves the files it does not
+  write, with the text they had. `okf-export` and `knowledge-pack export` name them
+  on stderr each time, and a pack with such a file fails its integrity check.
+  Delete them before you share the folder, or export to an empty one.
+- What was stored before you added a pattern stays as it is. An export hides
+  the words in it.
+
+**An export made with a list is no backup.** The hidden words cannot be
+brought back from it. Copy the brain itself to back it up.
+
+**Where the list is kept.** It is the key `secret_patterns` of the machine
+configuration, a JSON list, and its value is hidden wherever the configuration
+is printed. No variable, no brain setting and no file of the vault holds it, so
+a synced vault or a project folder cannot change it, and another machine needs
+its own list. `--config` and `OPEN_SECOND_BRAIN_CONFIG` reach another
+configuration file, which has a list of its own. An agent with a shell can edit
+that file.
+
+**A damaged entry stops nothing.** An entry that was edited by hand and cannot
+be used is skipped, an export says on stderr how many there are, and
+`o2b brain redaction list` says what is wrong with each. `o2b brain doctor`
+warns with `redaction-pattern-unusable` and the numbers of the entries. An entry
+behind the limits of a list is not used either, and both name it. When the value
+is no list at all, no declared word is hidden, the doctor and each export say so,
+and `add` and `remove` refuse to overwrite it: write it as a JSON list on one line
+of the file, or delete the key with its value. What stands on the lines
+below the key, up to the next key, counts as its value: a list of JSON over
+several lines is read, one of items that begin with `-` is no list of JSON and is
+named like any other. A line with a colon that is no item, bracket or field of an
+entry is a key of its own, an address such as `https://acme.example` too, so look
+at `o2b brain redaction list` after you edited the file by hand. The next command
+that writes the configuration puts the lines of the list on one and keeps their
+words. An empty value with nothing below it is an empty list.
 
 ## Decision model (optional)
 

@@ -199,7 +199,7 @@ function buildChain(
   for (const [index, entry] of resolvedProviderEntries(cfg).entries()) {
     const adapter = makeEntryDecisionProvider(
       entry,
-      { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
+      cfg,
       env,
       protectToOwner,
       resolveSecret,

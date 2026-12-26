@@ -43,7 +43,7 @@ describe("redactForEgress with resolved literals", () => {
     const verdict = redactForEgress(
       "config-export",
       { note: `see ${LONG_VALUE} then ${SHORT_VALUE} end` },
-      { resolvedLiterals: [SHORT_VALUE, LONG_VALUE] },
+      { declared: "not-applied", resolvedLiterals: [SHORT_VALUE, LONG_VALUE] },
     );
     expect(verdict.outcome).toBe("released");
     if (verdict.outcome !== "released") return;
@@ -60,7 +60,7 @@ describe("redactForEgress with resolved literals", () => {
     const verdict = redactForEgress(
       "config-export",
       { note: pad + LONG_VALUE },
-      { resolvedLiterals: [LONG_VALUE] },
+      { declared: "not-applied", resolvedLiterals: [LONG_VALUE] },
     );
     expect(verdict.outcome).toBe("refused_scan_truncated");
   });
@@ -69,7 +69,10 @@ describe("redactForEgress with resolved literals", () => {
     const payload = { note: `see ${LONG_VALUE} end`, count: 2 };
     const bare = redactStructured(payload, { redactTokens: true, redactUrlCredentials: true });
     for (const policy of [{}, { resolvedLiterals: [] }]) {
-      const verdict = redactForEgress("config-export", payload, policy);
+      const verdict = redactForEgress("config-export", payload, {
+        declared: "not-applied",
+        ...policy,
+      });
       expect(verdict.outcome).toBe("released");
       if (verdict.outcome !== "released") return;
       expect(verdict.payload).toEqual(bare.value as typeof payload);

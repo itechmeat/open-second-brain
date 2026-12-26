@@ -5,10 +5,16 @@
  */
 
 import { beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { setConfigJsonValue } from "../../src/core/config.ts";
+import {
+  DECLARED_PATTERNS_SETTING,
+  TRANSPORT_REACH,
+  type TransportReach,
+} from "../../src/core/paths/index.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
 import { withStepBeforeLock } from "../helpers/held-note.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { callTool } from "./remote-reader-fixture.ts";
@@ -441,4 +447,79 @@ describe("a note that is written with its checksum", () => {
     });
     expect(text).toContain("checksum_mismatch");
   });
+});
+
+describe("where an edit of a part does not reach", () => {
+  const EDIT = { mode: "insert_after", section: "Log", text: "more" };
+
+  test("a server that only reads shows the part and refuses the edit", async () => {
+    const server = new MCPServer(at, { reach: local, readOnly: true });
+    const shown = await server.callTool("brain_read_note", { path: NOTE, section: "Log" });
+    expect(JSON.stringify(shown)).toContain("Keys expire.");
+    for (const [name, args] of [
+      ["brain_update_note", { path: NOTE, edit: EDIT }],
+      ["brain_write_batch", { operations: [{ op: "update_note", path: NOTE, edit: EDIT }] }],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one tool after the other over one page
+      await expect(server.callTool(name, args)).rejects.toThrow("read");
+      expect(page()).toBe(PAGE);
+    }
+  });
+
+  for (const [name, send] of WAYS) {
+    test(`${name}: a folder the owner closed is neither edited nor quoted`, async () => {
+      writeFileSync(
+        join(at.vault, "Brain", "_brain.yaml"),
+        "schema_version: 1\nvault:\n  ignore_paths:\n    - Closed\n",
+      );
+      const closed = join(at.vault, "Closed", "plan.md");
+      mkdirSync(join(at.vault, "Closed"));
+      writeFileSync(closed, PAGE);
+      for (const reach of [local, remote]) {
+        for (const edit of [EDIT, { ...EDIT, section: "none" }]) {
+          // oxlint-disable-next-line no-await-in-loop -- one caller after the other over one page
+          const answer = await send(edit, { path: "Closed/plan.md" }, reach);
+          expect(answer.refused).toBe(true);
+          expect(answer.text).not.toContain("Decisions");
+          expect(readFileSync(closed, "utf8")).toBe(PAGE);
+        }
+      }
+    });
+
+    test(`${name}: a head that nearly closes the page is refused, one that stood there is not`, async () => {
+      const head = "---\nvisiblity: private\n---";
+      const refused = await send({ mode: "prepend", text: head });
+      expect(refused.text).toContain("misspelled_visibility_key");
+      expect(page()).toBe(PAGE);
+      put(`---\ntitle: Plan\n---\n\n${head}\n\n## Log\n\nold\n`);
+      expect((await send(EDIT)).refused).toBe(false);
+      expect(page()).toContain("more");
+    });
+
+    test(`${name}: a declared word stays in the page and out of the rows of the write`, async () => {
+      setConfigJsonValue(DECLARED_PATTERNS_SETTING, [{ pattern: "northwind" }], at.configPath);
+      const wrong = await send({
+        mode: "replace_text",
+        find: "northwind",
+        expected_count: 2,
+        text: "x",
+      });
+      expect(wrong.text).toContain("count_mismatch");
+      expect(wrong.text).not.toContain("northwind");
+      expect((await send({ ...EDIT, section: "Northwind" })).text).toContain("section_not_found");
+      expect((await send({ ...EDIT, text: "Call Northwind." })).refused).toBe(false);
+      expect((await send({ ...EDIT, text: "Again." })).refused).toBe(false);
+      expect(page()).toContain("Call Northwind.");
+      const holding = readdirSync(at.vault, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .filter((file) => /northwind/i.test(readFileSync(file, "latin1")))
+        .map((file) => file.slice(at.vault.length + 1).replaceAll("\\", "/"));
+      // The page, and the bytes a revert of the write puts back.
+      expect(holding.map((file) => file.replace(/[0-9a-f]{64}$/, "*")).toSorted()).toEqual([
+        "Brain/.state/write-images/*",
+        NOTE,
+      ]);
+    });
+  }
 });

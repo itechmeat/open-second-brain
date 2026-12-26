@@ -72,6 +72,7 @@ import {
   editNoteText,
   type FrontmatterChanges,
   FrontmatterEditError,
+  misspelledKeyOfBody,
   pageChecksum,
   parseFrontmatterText,
   parseFrontmatterTextWithNotices,
@@ -79,7 +80,11 @@ import {
   withLineEndsOf,
 } from "../../vault.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
-import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../paths/index.ts";
+import {
+  hasPrivacyDenyMarker,
+  misspelledVisibilityKey,
+  PRIVACY_MARKER_KEYS,
+} from "../../paths/index.ts";
 import { normToken } from "../../paths/index.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import { writePathAdvisoryField, type WritePathAdvisoryField } from "./write-path-advisory.ts";
@@ -762,6 +767,10 @@ function projectCreateNote(
     opts.policy,
     memo,
   );
+  refuseMisspelledKey(op.kind, index, target.relPath, {
+    fields: op.frontmatter ?? {},
+    text: op.content ?? "",
+  });
   // The owner gate at PROJECTION (write-side-trust, Task 13): a
   // foreign-owner create is refused before ANY operation commits, which
   // is the all-or-nothing contract the kernel sells. The create writer
@@ -962,6 +971,39 @@ function reservedFrontmatterKey(
   return null;
 }
 
+/** What an operation brings to a page: the fields it sets and the text it is judged by. */
+interface BroughtText {
+  readonly fields?: FrontmatterMap;
+  readonly text: string;
+  /** The text of the page before a part of it was edited: what it holds is not of this call. */
+  readonly before?: string;
+}
+
+/** Refuse an operation whose keys, or a head in its text, nearly close the page (`misspelledVisibilityKey`). */
+function refuseMisspelledKey(
+  kind: "create_note" | "update_note" | "append_note",
+  index: number,
+  path: string,
+  { fields = {}, text, before }: BroughtText,
+): void {
+  const inFields = misspelledVisibilityKey(fields);
+  const inText = misspelledKeyOfBody(text);
+  const held = before !== undefined && misspelledKeyOfBody(before)?.key === inText?.key;
+  const found = inFields ?? (held ? null : inText);
+  if (found === null) return;
+  // An update may not set the right key either.
+  const remedy =
+    kind === "update_note" && inFields !== null
+      ? " An update cannot set it; edit the note directly"
+      : "";
+  throw new WriteBatchError(
+    "misspelled_visibility_key",
+    index,
+    `operation ${index}: ${kind} at ${path}: ${found.message}${remedy}`,
+    { path, key: found.key },
+  );
+}
+
 /** The fields `changes` sets, without the ones it removes. */
 function fieldsSet(changes: FrontmatterChanges | undefined): FrontmatterMap {
   return Object.fromEntries(
@@ -1118,6 +1160,11 @@ function projectUpdateNote(
       { path: target.relPath, key },
     );
   }
+  refuseMisspelledKey(op.kind, index, target.relPath, {
+    fields: setFields,
+    text: newBody ?? "",
+    ...(op.edit === undefined ? {} : { before: state.body }),
+  });
   const markerKey = reservedFrontmatterKey(setFields, PRIVACY_MARKER_UPDATE_KEYS);
   if (markerKey !== null) {
     const merged: FrontmatterMap = { ...state.frontmatter, ...setFields };
@@ -1240,6 +1287,10 @@ function projectAppendNote(
   );
   const state = readExistingNote(target, index, op.expectedChecksum, opts);
   const appended = withLineEndsOf(state.raw, op.content.trim());
+  // The text of a note without one begins the page, as the body of a create does.
+  if (state.body.trim() === "") {
+    refuseMisspelledKey(op.kind, index, target.relPath, { text: appended });
+  }
   // The appended text is this process's authorship, so the same channel
   // correction the update arm applies holds here ({@link mutationChannelStamp}).
   const contents = editing(target.relPath, index, () => {

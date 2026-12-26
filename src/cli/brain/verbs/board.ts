@@ -30,6 +30,7 @@
  * before anything is read. The store keeps the title as it was written.
  */
 
+import { declaredListSource } from "../../../core/config.ts";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
@@ -55,6 +56,7 @@ import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
@@ -437,6 +439,33 @@ function refusedRun(answer: BoardActionAnswer, json: boolean): number {
   return fail(answer.refusal?.message ?? "brain board: refused");
 }
 
+/** The fields of an item whose words are the program's own, and which the renderers compare. */
+const ITEM_WORDS = ["column", "kind", "state", "reasons", "change"] as const;
+
+/**
+ * `shown` with the time, columns and states of `scanned`, whatever words are
+ * declared. The level stays hidden: it holds the name of a project or topic.
+ */
+function withBoardWords<T extends Readonly<Record<string, unknown>>>(scanned: T, shown: T): T {
+  const items = scanned["items"];
+  const hidden = shown["items"];
+  return {
+    ...shown,
+    ...("slice" in scanned ? { slice: scanned["slice"] } : {}),
+    ...("computedAt" in scanned ? { computedAt: scanned["computedAt"] } : {}),
+    ...(Array.isArray(items) && Array.isArray(hidden)
+      ? {
+          items: hidden.map((item: object, k) => ({
+            ...item,
+            ...Object.fromEntries(
+              ITEM_WORDS.filter((name) => name in items[k]).map((name) => [name, items[k][name]]),
+            ),
+          })),
+        }
+      : {}),
+  };
+}
+
 /**
  * `export`: the slice of the one projection `show` computes (as the
  * `export` action renders it), redacted as a tree by the shared egress
@@ -456,7 +485,11 @@ async function deliverExport(
   if (shown.refusal !== null || shown.answer === null) {
     return refusedRun({ ...shown, action: request.action }, json);
   }
-  const verdict = redactForEgress(EGRESS_SITE, shown.answer);
+  const declared = declaredForExport(declaredListSource());
+  const verdict = redactForEgress(EGRESS_SITE, shown.answer, {
+    declared: declared.hide,
+    programWords: withBoardWords,
+  });
   if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
   const exported = exportSlice(verdict.payload, request.format ?? "text");
   const answer = { ...exported, computedAt: verdict.payload["computedAt"] ?? null };
@@ -479,5 +512,6 @@ async function deliverExport(
     ok(`${exported.note}\n${body}`);
   }
   if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  process.stderr.write(declared.notice());
   return 0;
 }

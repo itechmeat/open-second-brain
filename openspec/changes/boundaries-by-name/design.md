@@ -52,7 +52,7 @@ One frozen list, `CORE_FOLDERS` in `src/core/fs/vault-layout.ts`: the store's fo
 1. `buildScope` adds the names the user's list lacks, where it adds the store's folder today. Every reader that goes by the scope follows without a change of its own, and `o2b vault inspect <path>` names the rule as for any other folder.
 2. `admitToIndex` refuses a path with a core name in it, reason `fixed-core`. It is the one decision no setting reaches, and both walkers ask it already.
 3. Both walkers ask `admitToIndex` a second time with the real path of a link, or of a folder below one. They compute that path today to keep the walk inside the vault. Links to every other place inside the vault work as before.
-4. `resolveNoteTarget` reads where a target really lands, to refuse the brain's own folder. The same step asks for the core, for the path as given and for the real one, without ASCII case, so no note tool writes there through a link or another spelling. The import of a graph and of an OKF bundle ask the same for each page of the file, and the plan of an ingest for the folder it starts from.
+4. `resolveNoteTarget` reads where a target really lands, to refuse the brain's own folder. The same step asks for the core, for the path as given and for the real one, without the case of letters, so no note tool writes there through a link or another spelling. The import of a graph and of an OKF bundle ask the same for each page of the file, and the plan of an ingest for the folder it starts from.
 5. `src/core/vault.ts` walks the vault for page lists with a skip list of its own (`DEFAULT_SKIP_DIRS`): the page query of the tool server, `o2b index` and the OpenClaw plugin read through it. The same list of the core joins it, and every list a caller passes instead.
 6. `node_modules`, `.obsidian`, `.trash` and `.stversions` stay defaults a user may give up: they hold no secrets, and some people do index them.
 
@@ -108,7 +108,7 @@ No `module.json` gains an import. No new file under `src/`: the functions go int
 
 ## Platforms
 
-Windows and macOS ignore case in paths: D2 compares the core without ASCII case, D3 compares paths without case on both. Windows paths are judged with `path.win32` from the platform given to the function, so its table is tested on every system. Links in tests are made as junctions for folders on Windows.
+Windows and macOS ignore case in paths: D2 compares the core without the case of letters, D3 compares paths without case on both. Windows paths are judged with `path.win32` from the platform given to the function, so its table is tested on every system. Links in tests are made as junctions for folders on Windows.
 
 ## Data, old data, old versions
 

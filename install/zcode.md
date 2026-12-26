@@ -53,6 +53,12 @@ can be kept as is. If ZCode cannot find `o2b`, set `command` to the
 absolute launcher path (for example `/home/<user>/.local/bin/o2b`). Start a
 new ZCode session to load the servers.
 
+For an agent that may read and not write, add `--read-only` to the `install`
+command above, merge the one entry it prints and delete the entry
+`open-second-brain-writer` from `mcp.servers` if it is there; `/mcp list` then
+shows one server
+([what that does not stop](../docs/cli-reference.md#a-host-that-may-only-read)).
+
 ## 3. Verify
 
 In the ZCode TUI, `/mcp list` shows both servers. The CLI can also run

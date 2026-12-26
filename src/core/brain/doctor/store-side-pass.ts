@@ -44,6 +44,7 @@ import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
 import { privacyMarkerCheck } from "./privacy-marker-check.ts";
+import { declaredPatternCheck } from "./config-checks.ts";
 
 /** What the store-side checks call of the dream and the topics. */
 const STORE_SIDE_READ_MEMBERS = Object.freeze([
@@ -96,6 +97,8 @@ export function storeSideChecks(
 ): ReadonlyArray<StoreSideDoctorCheck> {
   const { disciplineDoctorCheck, legacyDisciplineJobsCheck } = installation;
   const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
+    // The list stands in the machine's configuration, whatever holds the brain.
+    declaredPatternCheck,
     storeCheck,
     viewWriterCheck,
     dreamOwnerCheck,

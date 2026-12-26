@@ -67,6 +67,8 @@ import { join } from "node:path";
 import {
   runHealEnrichmentSafely,
   applyDreamPlan,
+  CLOSED_RULE_CODE,
+  closedRules,
   gatedRetireSlugs,
   plannedSignalArchiveIds,
   plannedSignalMoveIds,
@@ -728,6 +730,12 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
         plan,
       ),
     );
+    // A rule whose page is closed to writers is named and left out of the
+    // plan. After the archive step, so that its signals stay in the inbox.
+    const closed = closedRules(opts.operations, vault, configPath, (message) =>
+      warnings.push({ code: CLOSED_RULE_CODE, message }),
+    );
+    const rebutted = closed.leaveNew(plan);
 
     // 3. Plan refresh: applied / violated / last_evidence / confidence,
     //    and unconfirmed → confirmed promotion. We need the log of all
@@ -757,8 +765,11 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
 
     // 4. Plan retires (expired-unconfirmed, stale-no-evidence). Pinned
     //    preferences get a `retain-pinned` log event instead of a real
-    //    retire.
+    //    retire. The refreshed rules whose page is closed leave after it:
+    //    whether the time of one is over is judged by the evidence of today.
     planAutoRetires(context.signals, cfg, context.instant, plan, refresh);
+    const expired = closed.leaveExpired(plan);
+    closed.leaveRefreshed(refresh, expired);
 
     // 4b. Cross-topic rule promotion (t_642bc2b8). Planned after the
     //     refresh pass - the source pool reads post-refresh confirmation
@@ -787,6 +798,8 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       now: context.instant,
       day: context.day,
       plan,
+      isClosed: closed.isClosed,
+      staying: [...expired, ...rebutted],
     });
 
     // 5. §7.3 step "move consumed signals out of inbox/" needs no pass of

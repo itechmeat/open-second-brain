@@ -58,8 +58,15 @@ import {
   type EntryForm,
 } from "../json-merge.ts";
 import {
+  READ_ONLY_FLAG,
   expectedPayloadFromEnv,
   payloadForHost,
+  matchNote,
+  readsOnly,
+  recordedSeat,
+  seatNames,
+  seatNote,
+  serversOf,
   startedCommands,
   vaultNamedBy,
 } from "../payload-host.ts";
@@ -251,6 +258,10 @@ function addArgs(name: string, entry: McpServerEntry): string[] {
   return args;
 }
 
+/** Whether the names the CLI tells are not those of the seat, one of them at least being there. */
+const namesDiffer = (listed: ReadonlyArray<string>, reading: boolean): boolean =>
+  listed.length > 0 && listed.toSorted().join() !== seatNames(reading).toSorted().join();
+
 function applyViaCli(
   env: InstallEnv,
   payload: McpPayload,
@@ -261,14 +272,11 @@ function applyViaCli(
     for (const name of SERVER_NAMES) activeRunner.run(["mcp", "remove", name], env);
   };
   removeBoth();
-  for (const [name, entry] of [
-    [O2B_KEY_FULL, payload.full],
-    [O2B_KEY_WRITER, payload.writer],
-  ] as const) {
+  for (const [name, entry] of serversOf(payload)) {
     const r = activeRunner.run(addArgs(name, entry), env);
     if (r.exitCode !== 0) {
       stderr.write(`copilot mcp add failed for ${name} (exit ${r.exitCode}): ${r.stderr.trim()}\n`);
-      // The file gets both: one left here would outlive its uninstall.
+      // The file gets them all: one left here would outlive its uninstall.
       removeBoth();
       return false;
     }
@@ -280,11 +288,40 @@ function applyViaCli(
   return true;
 }
 
+/** Whether this run names the seat or a record of the host does. */
+const seatIsTold = (env: InstallEnv): boolean =>
+  env.seat !== undefined || readManifest(env.vault).installs[TARGET] !== undefined;
+
+/**
+ * Whether the CLI has the server of a read-only seat and no record tells of
+ * one. It names what it has and not what it says, and a full server without
+ * the writer is what such a seat leaves: a run that says nothing of the seat
+ * does not widen it. `listed` is what the CLI named, where the caller asked.
+ */
+function listsReaderAlone(env: InstallEnv, listed?: ReadonlyArray<string>): boolean {
+  if (seatIsTold(env)) return false;
+  if (listed === undefined && !activeRunner.available()) return false;
+  const names = listed ?? activeRunner.list(env).names;
+  return names.includes(O2B_KEY_FULL) && !names.includes(O2B_KEY_WRITER);
+}
+
+const readingSeat = (env: InstallEnv, listed?: ReadonlyArray<string>): boolean =>
+  readsOnly(TARGET, env, () => startedCommands(entriesInFile(env))) ||
+  listsReaderAlone(env, listed);
+
+/** `env` with the seat of the host in it. */
+const seated = (env: InstallEnv, listed?: ReadonlyArray<string>): InstallEnv =>
+  readingSeat(env, listed) ? { ...env, seat: "read-only" } : env;
+
+/** The payload the check compares with, for the seat of the host. */
+const expectedPayload = (env: InstallEnv): McpPayload =>
+  expectedPayloadFromEnv(seated(env), TARGET, () => startedCommands(entriesInFile(env)));
+
 /** Whether the file holds entries of ours that an install without --force refuses. */
 function fileEdited(env: InstallEnv): boolean {
   const found = serversOnDisk(ENTRY_FORM, fallbackPath(env));
   if ("problem" in found) return false;
-  const part = entriesPart(ENTRIES, found.servers, expectedPayloadFromEnv(env, TARGET), ENTRY_FORM);
+  const part = entriesPart(ENTRIES, found.servers, expectedPayload(env), ENTRY_FORM);
   const named = vaultNamedBy(Object.values(plainEntries(found.servers, ENTRY_FORM)));
   return partEdited(env.vault, TARGET, named, part);
 }
@@ -318,8 +355,9 @@ function applyViaFile(env: InstallEnv, payload: McpPayload, opts: ApplyOpts): Ap
       operation: "json-merge",
       config_path: path,
       fallback_file: path,
-      owned_keys: SERVER_NAMES.map((name) => `mcpServers.${name}`),
+      owned_keys: serversOf(payload).map(([name]) => `mcpServers.${name}`),
       written: { [ENTRIES]: writtenHash(part.next) },
+      ...recordedSeat(payload),
     },
     steps_executed: opts.dryRun || !changed ? 0 : 1,
     ...(copy !== null && { copies: [copy] }),
@@ -331,20 +369,38 @@ function applyViaFile(env: InstallEnv, payload: McpPayload, opts: ApplyOpts): Ap
  *
  * `failed` is reported apart from the removed names because the manifest
  * entry may only be dropped when nothing was left behind - see the guard
- * in `uninstall`.
+ * in `uninstall`. `unsure` names a server no record tells of and of which the
+ * CLI does not say whether it is still there.
  */
-function uninstallViaCli(env: InstallEnv): {
+function uninstallViaCli(
+  env: InstallEnv,
+  owned: ReadonlyArray<string>,
+): {
   removed: string[];
   failures: Array<readonly [string, string]>;
+  unsure: Array<readonly [string, string]>;
 } {
   const removed: string[] = [];
   const failures: Array<readonly [string, string]> = [];
+  const unsure: Array<readonly [string, string]> = [];
   for (const name of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
     const r = activeRunner.run(["mcp", "remove", name], env);
-    if (r.exitCode === 0) removed.push(name);
-    else failures.push([name, `copilot mcp remove exited ${r.exitCode}`]);
+    if (r.exitCode === 0) {
+      removed.push(name);
+      continue;
+    }
+    // A name that was never registered may be refused, and is no failure.
+    const left = activeRunner.list(env);
+    if (left.ok ? left.names.includes(name) : owned.includes(name)) {
+      failures.push([name, `copilot mcp remove exited ${r.exitCode}`]);
+    } else if (!left.ok) {
+      const why =
+        `copilot mcp remove exited ${r.exitCode}, and the CLI did not say what it has; ` +
+        `if it is still there, run \`copilot mcp remove ${name}\``;
+      unsure.push([name, why]);
+    }
   }
-  return { removed, failures };
+  return { removed, failures, unsure };
 }
 
 function uninstallViaFile(
@@ -378,21 +434,21 @@ export const copilotCliAdapter: InstallAdapter = {
       const lst = activeRunner.list(env);
       answered = lst.ok;
       if (lst.ok) {
-        const has = (n: string) => lst.names.includes(n);
-        if (has(O2B_KEY_FULL) && has(O2B_KEY_WRITER)) {
+        const names = SERVER_NAMES.filter((name) => lst.names.includes(name));
+        if (names.length > 0) {
+          const reading = readingSeat(env, names);
+          const whole = !namesDiffer(names, reading);
+          const [right, wrong] = reading
+            ? [
+                "the one O2B MCP server of a read-only seat registered",
+                `${names.join(", ")} registered, and the seat is read-only`,
+              ]
+            : ["both O2B MCP servers registered", "only one of the two O2B MCP servers registered"];
           return {
             target: TARGET,
-            status: "installed",
+            status: whole ? "installed" : "drift",
             configPath: null,
-            notes: ["copilot CLI present; both O2B MCP servers registered"],
-          };
-        }
-        if (has(O2B_KEY_FULL) || has(O2B_KEY_WRITER)) {
-          return {
-            target: TARGET,
-            status: "drift",
-            configPath: null,
-            notes: ["copilot CLI present; only one of the two O2B MCP servers registered"],
+            notes: [`copilot CLI present; ${whole ? right : wrong}`],
           };
         }
       }
@@ -407,12 +463,13 @@ export const copilotCliAdapter: InstallAdapter = {
     }
     const present = SERVER_NAMES.filter((name) => Object.hasOwn(found.servers, name));
     if (present.length > 0) {
-      const both = present.length === SERVER_NAMES.length;
+      const [hasFull, hasWriter] = SERVER_NAMES.map((name) => present.includes(name));
+      const { whole, note } = seatNote(readingSeat(env), hasFull!, hasWriter!, "mcpServers");
       return {
         target: TARGET,
-        status: both ? "installed" : "drift",
+        status: whole ? "installed" : "drift",
         configPath: fb,
-        notes: [`file-fallback: ${both ? "both O2B keys present" : "partial O2B keys"}`],
+        notes: [`file-fallback: ${note}`],
       };
     }
     return {
@@ -423,8 +480,18 @@ export const copilotCliAdapter: InstallAdapter = {
     };
   },
 
-  plan(payload: McpPayload, env: InstallEnv): InstallPlan {
-    void payload;
+  readsOnly: (env: InstallEnv): boolean => readingSeat(env),
+
+  plan(_payload: McpPayload, env: InstallEnv): InstallPlan {
+    const reading = readingSeat(env);
+    // What stands behind the words of a plan that name no entry.
+    const seat = reading
+      ? `; one entry, which only reads (${READ_ONLY_FLAG}); ${O2B_KEY_WRITER} → removed where it is there`
+      : "";
+    const removed = SERVER_NAMES.map((name) => `copilot mcp remove ${name}`);
+    const added = seatNames(reading).map(
+      (name) => `copilot mcp add ${name} ...${reading ? ` --arg ${READ_ONLY_FLAG} ...` : ""}`,
+    );
     const file = serversOnDisk(ENTRY_FORM, fallbackPath(env));
     if ("problem" in file) {
       const preview = `nothing is changed: ${file.problem}`;
@@ -441,7 +508,7 @@ export const copilotCliAdapter: InstallAdapter = {
           {
             kind: "subprocess",
             path: null,
-            preview: `copilot mcp remove ${O2B_KEY_FULL}; copilot mcp remove ${O2B_KEY_WRITER}; copilot mcp add ${O2B_KEY_FULL} ...; copilot mcp add ${O2B_KEY_WRITER} ...`,
+            preview: [...removed, ...added].join("; "),
           },
         ],
         postNotes: ["copilot CLI present"],
@@ -455,7 +522,7 @@ export const copilotCliAdapter: InstallAdapter = {
           {
             kind: "json-merge",
             path,
-            preview: `write to ${path}, where the servers are registered`,
+            preview: `write to ${path}, where the servers are registered${seat}`,
           },
         ],
         postNotes: ["copilot CLI present"],
@@ -467,7 +534,7 @@ export const copilotCliAdapter: InstallAdapter = {
         {
           kind: "json-merge",
           path: fallbackPath(env),
-          preview: `copilot CLI not on PATH; write to fallback file ${fallbackPath(env)}`,
+          preview: `copilot CLI not on PATH; write to fallback file ${fallbackPath(env)}${seat}`,
         },
       ],
       postNotes: [
@@ -481,14 +548,21 @@ export const copilotCliAdapter: InstallAdapter = {
     assertManifestWritable(env.vault, opts);
     // Same transform `verify` re-computes below, so a fresh install
     // compares against the bytes it just registered.
-    const payload = payloadForHost(TARGET, rawPayload, env);
+    // Asked once: what chose the seat is what the warning below speaks of.
+    const asked = seatIsTold(env) || !activeRunner.available() ? null : activeRunner.list(env);
+    const payload = payloadForHost(TARGET, rawPayload, seated(env, asked?.names), () =>
+      startedCommands(entriesInFile(env)),
+    );
     let result: ApplyResult | null = null;
     const viaCli = usesCli(env);
     if (viaCli) {
-      const recorded = readManifest(env.vault).installs[TARGET]?.operation === "subprocess";
-      // The CLI names what it has and not what it says: one of the two gone
-      // is the only change by hand that can be seen.
-      if (recorded && !opts.force && activeRunner.list(env).names.length === 1) {
+      const stored = readManifest(env.vault).installs[TARGET];
+      const recorded = stored?.operation === "subprocess";
+      // The CLI names what it has and not what it says: other names than an
+      // install of the recorded seat left are the only change by hand that
+      // can be seen.
+      const listed = recorded && !opts.force ? activeRunner.list(env).names : [];
+      if (namesDiffer(listed, stored?.read_only === true)) {
         throw keptByUser(TARGET, recorded, ["the registry of the copilot CLI"]);
       }
       // The CLI takes away what it has before it registers anew, and the file
@@ -496,6 +570,12 @@ export const copilotCliAdapter: InstallAdapter = {
       // that. What stands in its entries is judged when they are written.
       const path = fallbackPath(env);
       naming(path, () => serversIn(readHostFile(path)));
+      if (payload.writer !== null && asked?.ok === false) {
+        opts.stderr.write(
+          "copilot-cli: the CLI did not say what it has registered; this host gets the server " +
+            "that writes too. For one that may only read, install again with --read-only\n",
+        );
+      }
       if (opts.dryRun || applyViaCli(env, payload, opts.stderr)) {
         result = {
           target: TARGET,
@@ -505,6 +585,7 @@ export const copilotCliAdapter: InstallAdapter = {
             operation: "subprocess",
             config_path: null,
             fallback_file: null,
+            ...recordedSeat(payload),
           },
           steps_executed: opts.dryRun ? 0 : 1,
         };
@@ -528,6 +609,25 @@ export const copilotCliAdapter: InstallAdapter = {
     }
     const { manifest, copies = [] } = result;
     if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
+    if (!activeRunner.available() || payload.writer !== null || opts.dryRun) return result;
+    // The CLI may keep a server it was told to remove, also where the file got
+    // ours in the end, and this seat has no writer.
+    const left = activeRunner.list(env);
+    if (!left.ok) {
+      opts.stderr.write(
+        "copilot-cli: the CLI did not say what it has registered. This host can still write if " +
+          `it has ${O2B_KEY_WRITER}: \`copilot mcp remove ${O2B_KEY_WRITER}\` takes it away\n`,
+      );
+    }
+    if (left.names.includes(O2B_KEY_WRITER)) {
+      throw new InstallError(
+        `the copilot CLI still has ${O2B_KEY_WRITER}, so this host can write`,
+        TARGET,
+        "other",
+        `run \`copilot mcp remove ${O2B_KEY_WRITER}\` and install again`,
+        copies,
+      );
+    }
     return result;
   },
 
@@ -553,15 +653,16 @@ export const copilotCliAdapter: InstallAdapter = {
     // could not carry out may keep the manifest entry alive.
     let failed = false;
     const viaCli = stored?.operation === "subprocess";
+    const owned = seatNames(stored?.read_only === true);
     if (viaCli) {
       if (opts.dryRun) {
         // Dry-run must not touch the runtime's MCP registry. Simulate
-        // the two removals so the operator sees what would happen.
-        removed_keys.push(O2B_KEY_FULL, O2B_KEY_WRITER);
+        // the removals so the operator sees what would happen.
+        removed_keys.push(...owned);
       } else {
-        const { removed, failures } = uninstallViaCli(env);
+        const { removed, failures, unsure } = uninstallViaCli(env, owned);
         for (const r of removed) removed_keys.push(r);
-        for (const f of failures) skipped.push(f);
+        for (const f of [...failures, ...unsure]) skipped.push(f);
         failed = failures.length > 0;
       }
     } else {
@@ -616,7 +717,9 @@ export const copilotCliAdapter: InstallAdapter = {
     // before the branch because BOTH modes are owed it: the subprocess
     // mode has nothing else to compare, and the file mode has a
     // comparison that cannot establish the host ever loaded the file.
-    const probe = probeHost(TARGET, env);
+    const expected = expectedPayload(env);
+    const reading = expected.writer === null;
+    const probe = probeHost(TARGET, env, seatNames(reading));
     if (stored.operation === "subprocess") {
       // In this mode the host CLI IS the registry - there is no file to
       // fall back on - so a probe that could not run leaves nothing
@@ -631,7 +734,7 @@ export const copilotCliAdapter: InstallAdapter = {
             "only record of this registration",
         };
       }
-      if (probe.missing.length === 0) {
+      if (!probeRefutes(probe)) {
         return {
           target: TARGET,
           status: "ok",
@@ -652,9 +755,11 @@ export const copilotCliAdapter: InstallAdapter = {
         target: TARGET,
         status: verdict.status,
         details: [handshakeNote(probe)],
-        // One of the two gone is an edit to `apply`; with both gone it goes by the file.
+        // Other names than those of the seat are an edit to `apply`; with none left it goes by the file.
         fix_hint:
-          probe.missing.length === 1 || fileEdited(env) ? `${FIX_HINT} --force` : verdict.fixHint,
+          namesDiffer(probe.registered, stored.read_only === true) || fileEdited(env)
+            ? `${FIX_HINT} --force`
+            : verdict.fixHint,
       };
     }
     // file-fallback path
@@ -668,10 +773,9 @@ export const copilotCliAdapter: InstallAdapter = {
     if (!isThere(path)) return drift(`fallback file missing: ${path}`);
     const found = serversOnDisk(ENTRY_FORM, path);
     if ("problem" in found) return drift(found.problem);
-    const expected = expectedPayloadFromEnv(env, TARGET);
     const part = entriesPart(ENTRIES, found.servers, expected, ENTRY_FORM);
     const edited = fileEdited(env);
-    if (!SERVER_NAMES.every((name) => Object.hasOwn(found.servers, name))) {
+    if (!seatNames(reading).every((name) => Object.hasOwn(found.servers, name))) {
       return drift(`${path}: missing O2B keys`, edited);
     }
     if (part.present !== part.next) {
@@ -692,7 +796,10 @@ export const copilotCliAdapter: InstallAdapter = {
     return {
       target: TARGET,
       status: "ok",
-      details: [`${path}: both keys present (${handshakeNote(probe)})`],
+      details: [
+        `${path}: ${reading ? matchNote(expected, "key") : "both keys present"} ` +
+          `(${handshakeNote(probe)})`,
+      ],
       fix_hint: null,
     };
   },

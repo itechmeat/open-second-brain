@@ -60,6 +60,9 @@ deleted.
 
 ## Notes
 
+- `--read-only` and `--allow-writes` do not apply to Pi, which gets no server
+  entry; `o2b install --target pi` exits `2` with either one.
+
 - If the Pi runtime stabilises a different convention for its
   skill directory in the future, `--pi-skill-dir` is the override
   knob until the adapter picks up the new path automatically.

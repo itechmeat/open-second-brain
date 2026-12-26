@@ -62,7 +62,11 @@ import {
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { normalizeAgentArgument } from "../../paths/index.ts";
+import {
+  misspelledVisibilityKey,
+  type MisspelledVisibilityKey,
+  normalizeAgentArgument,
+} from "../../paths/index.ts";
 import { normalizeAgentScope } from "../../paths/index.ts";
 import { GATE_MODE } from "../../integrity/index.ts";
 import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
@@ -76,7 +80,12 @@ import {
 } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
-import { formatFrontmatter, pageChecksum, writeFrontmatterAtomic } from "../../vault.ts";
+import {
+  formatFrontmatter,
+  misspelledKeyOfBody,
+  pageChecksum,
+  writeFrontmatterAtomic,
+} from "../../vault.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import { BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
@@ -596,6 +605,14 @@ function skippedResult(relPath: string): SkippedNoteResult {
   return { path: relPath, outcome: "skipped", created: false };
 }
 
+function refuseMisspelledKey(relPath: string, found: MisspelledVisibilityKey | null): void {
+  if (found === null) return;
+  throw new CreateNoteError(
+    "misspelled_visibility_key",
+    `note create at ${relPath}: ${found.message}`,
+  );
+}
+
 /**
  * Resolve the body to write. Exactly one of `content` and `template` may
  * be supplied; providing both, or variables with no template, is a
@@ -767,45 +784,6 @@ export function noteOwnerGateVerdict(
 }
 
 /**
- * The note-lane owner gate for a single writer: consult, refuse, and -
- * under `warn` - log the one decision-ledger row with the gate key as
- * its source, so the operator can watch what `fail` would refuse. The
- * write this call guards proceeds only when the result says so.
- */
-export function gateNoteOwnerFrontmatter(
-  vault: string,
-  relPath: string,
-  frontmatter: FrontmatterMap | undefined,
-  configPath: string,
-  platformDirsEnv: PlatformDirsEnv,
-  policy: NoteOwnerGatePolicy,
-  subject?: WriteSubject,
-  warn?: ((path: string, field: string, message: string) => void) | undefined,
-): NoteOwnerGateResult {
-  const outcome = noteOwnerGateVerdict(
-    vault,
-    frontmatter,
-    configPath,
-    platformDirsEnv,
-    policy,
-    subject,
-    warn,
-  );
-  if (outcome.refused) return { refused: true, reason: outcome.reason };
-  if (outcome.watch) {
-    logWatchedNoteOwnerWrite(
-      vault,
-      relPath,
-      outcome.named,
-      outcome.resolvedIdentity,
-      policy,
-      subject?.via ?? "config",
-    );
-  }
-  return { refused: false };
-}
-
-/**
  * The one `warn` ledger row for an owner-carrying note write, or nothing
  * when the named owner agrees with the resolved identity (the one case
  * `fail` would not refuse is the one case there is nothing to watch).
@@ -882,6 +860,7 @@ function createNoteInScope(
     memo,
   );
   const callerFrontmatter = input.frontmatter ?? {};
+  refuseMisspelledKey(relPath, misspelledVisibilityKey(callerFrontmatter));
   // The owner-write gate runs BEFORE the body resolves, before validation,
   // and before any existence or staging decision: a refused claim must
   // cost no bytes anywhere - the publish target, the pending queue, and
@@ -889,9 +868,8 @@ function createNoteInScope(
   // same whether the target is free, occupied or already staged-for-
   // review, so a caller probing foreign owners learns nothing about which
   // paths are real.
-  const ownerGate = gateNoteOwnerFrontmatter(
+  const ownerGate = noteOwnerGateVerdict(
     vault,
-    relPath,
     callerFrontmatter,
     input.configPath,
     input.platformDirsEnv,
@@ -913,6 +891,17 @@ function createNoteInScope(
     );
   }
   const body = resolveBody(input);
+  refuseMisspelledKey(relPath, misspelledKeyOfBody(body));
+  if (ownerGate.watch) {
+    logWatchedNoteOwnerWrite(
+      vault,
+      relPath,
+      ownerGate.named,
+      ownerGate.resolvedIdentity,
+      input.policy,
+      input.subject?.via ?? "config",
+    );
+  }
   // Validation judges the INPUT, so it runs before the target is
   // consulted: a caller must not learn that its document is invalid
   // only on the runs where the path happened to be free.

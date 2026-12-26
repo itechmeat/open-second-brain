@@ -8,7 +8,7 @@ The folders of a vault that are no notes and never become any: version control a
 
 ### Requirement: The core is never indexed or listed
 
-A folder named `.git`, `.hg`, `.svn`, `.jj`, `.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker` or `.password-store`, and the store's own folder, SHALL be excluded at every depth. No setting SHALL bring it back: not `vault.ignore_paths`, not `vault.include_paths`. No list of the vault's pages SHALL name a page in it. The case of ASCII letters, and dots or spaces at the end of a name, SHALL make no difference.
+A folder named `.git`, `.hg`, `.svn`, `.jj`, `.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker` or `.password-store`, and the store's own folder, SHALL be excluded at every depth. No setting SHALL bring it back: not `vault.ignore_paths`, not `vault.include_paths`. No list of the vault's pages SHALL name a page in it. The case of letters, a letter that shares its capital with an ASCII letter included, and dots or spaces at the end of a name, SHALL make no difference.
 
 #### Scenario: Default settings
 

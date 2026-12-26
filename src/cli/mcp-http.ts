@@ -91,6 +91,7 @@ const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";
 const ACCESS_RULE_ENV = [
   "OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED",
   "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE",
+  "OPEN_SECOND_BRAIN_MCP_READ_ONLY",
 ] as const;
 
 /** The flags of the foreground server that a background one takes. */
@@ -102,6 +103,7 @@ const SERVER_FLAGS = Object.freeze({
   repo: { type: "string" },
   scope: { type: "string" },
   "writer-only": { type: "boolean" },
+  "read-only": { type: "boolean" },
   "tool-profile": { type: "string" },
   "allow-tool": { type: "string-array" },
   "disable-tool": { type: "string-array" },

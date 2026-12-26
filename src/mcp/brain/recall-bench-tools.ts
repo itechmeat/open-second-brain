@@ -24,7 +24,7 @@ import {
   summarizeRecallTelemetryRecords,
 } from "../../core/audit/continuity/telemetry-facts.ts";
 import { isoSecond } from "../../core/paths/index.ts";
-import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { readerRequestRuns, TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput } from "../tool-contract.ts";
@@ -147,7 +147,7 @@ export async function toolBrainBenchmark(
   });
   try {
     // A token that may only read gets the report and leaves no run behind.
-    if (ctx.requestIdentity?.readOnly !== true) {
+    if (!readerRequestRuns()) {
       appendMetric(ctx.vault, {
         surface: "recall_benchmark",
         runAt: isoSecond(now),

@@ -238,6 +238,9 @@ export async function runAgentSession(
     O2B_DEVICE_ID: store.device,
     OPEN_SECOND_BRAIN_STORE_ROOT: store.root,
     OPEN_SECOND_BRAIN_CONFIG: configPath,
+    // A session writes its answers: the variable that narrows the server of
+    // the host that started the pass is not meant for it.
+    OPEN_SECOND_BRAIN_MCP_READ_ONLY: "0",
   };
   writeFileSync(
     mcpConfigPath,

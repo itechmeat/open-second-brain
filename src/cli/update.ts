@@ -98,7 +98,7 @@ import "../core/install/adapters/kiro.ts";
 import "../core/install/adapters/opencode.ts";
 import "../core/install/adapters/pi.ts";
 
-import { runUpdate } from "../core/install/update.ts";
+import { InstallRecordError, runUpdate } from "../core/install/update.ts";
 import type { UpdateResult, UpdateTargetResult } from "../core/install/index.ts";
 import { storeMigrationHost, storeMigrationSite } from "./store-migration-host.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
@@ -451,11 +451,18 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   const migrationHost = await storeMigrationHost();
   const sharedModule = await import("./mcp-shared.ts");
   await loadSharedUpdateStep(process.env);
-  const updated = runUpdate(defaultRegistry, env, {
-    dryRun: args.dryRun,
-    force: args.force,
-    target: args.target,
-  });
+  let updated: ReturnType<typeof runUpdate>;
+  try {
+    updated = runUpdate(defaultRegistry, env, {
+      dryRun: args.dryRun,
+      force: args.force,
+      target: args.target,
+    });
+  } catch (error) {
+    if (!(error instanceof InstallRecordError)) throw error;
+    process.stderr.write(`error: ${error.message}\n`);
+    return 1;
+  }
   const result: UpdateResult = {
     targets: updated.targets.map((t) =>
       t.brain === undefined ? t : { ...t, hint: otherBrainHint(t.target, t.brain, env.vault) },

@@ -73,9 +73,13 @@ describe("the transcript consumer writes as it reads", () => {
       return SUMMARY;
     }
 
-    const outcome = await spoolTranscriptCorpus(records(), (line) => {
-      trace.push(`wrote ${(JSON.parse(line) as { session_id: string }).session_id}`);
-    });
+    const outcome = await spoolTranscriptCorpus(
+      records(),
+      (line) => {
+        trace.push(`wrote ${(JSON.parse(line) as { session_id: string }).session_id}`);
+      },
+      { declared: "not-applied" },
+    );
 
     expect(outcome).toMatchObject({ kind: "written", written: 4, redacted: false });
     // Strictly interleaved. A consumer holding the corpus produces all
@@ -104,9 +108,13 @@ describe("the transcript consumer writes as it reads", () => {
       return SUMMARY;
     }
 
-    const outcome = await spoolTranscriptCorpus(records(), (line) => {
-      trace.push(`wrote ${(JSON.parse(line) as { session_id: string }).session_id}`);
-    });
+    const outcome = await spoolTranscriptCorpus(
+      records(),
+      (line) => {
+        trace.push(`wrote ${(JSON.parse(line) as { session_id: string }).session_id}`);
+      },
+      { declared: "not-applied" },
+    );
 
     expect(outcome.kind).toBe("refused");
     // The generator is abandoned at the refusal: record 2 is never asked
@@ -123,9 +131,13 @@ describe("the transcript consumer writes as it reads", () => {
     async function* records(): AsyncGenerator<TranscriptConversation, TranscriptExportSummary> {
       return { ...SUMMARY, scanned: 7, exported: 0, empty: 7 };
     }
-    const outcome = await spoolTranscriptCorpus(records(), () => {
-      throw new Error("nothing to write");
-    });
+    const outcome = await spoolTranscriptCorpus(
+      records(),
+      () => {
+        throw new Error("nothing to write");
+      },
+      { declared: "not-applied" },
+    );
     expect(outcome).toMatchObject({ kind: "written", written: 0 });
     if (outcome.kind === "written") expect(outcome.summary.empty).toBe(7);
   });

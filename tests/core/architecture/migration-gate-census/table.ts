@@ -137,8 +137,8 @@ export const OUTSIDE = Object.freeze({
     "installs or updates the CLI launchers and the plugin outside any vault; it never opens " +
     "the legacy tree, and a census run never executes it.",
   config:
-    "writes the machine config (a vault profile, the vault this server serves), outside the " +
-    "vault; the vault's own tree is created by `brain init`, which asks the gate.",
+    "writes the machine config (a vault profile, the vault this server serves, the words to " +
+    "hide), outside the vault; the vault's own tree is created by `brain init`, which asks the gate.",
   index:
     "writes beside the search index (the session focus), which lives in the brain store's " +
     "device-local state whenever a store is in use; a store always exists before a " +
@@ -539,6 +539,11 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
     "census",
   ]),
   "brain set-primary": w(V, ["brain", "set-primary", "census"]),
+  // The owner's words to hide stand in the machine config, never in a vault.
+  "brain redaction add": o("config"),
+  "brain redaction check": r,
+  "brain redaction list": r,
+  "brain redaction remove": o("config"),
   // Whom the rules are about (change about-me): subject and strike records
   // in the store, never a vault file.
   "brain rules check": o("store"),

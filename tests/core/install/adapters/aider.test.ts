@@ -6,6 +6,8 @@ import {
   readFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
+  symlinkSync,
   utimesSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +20,7 @@ import { aiderAdapter } from "../../../../src/core/install/adapters/aider.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { manifestPath, readManifest } from "../../../../src/core/install/manifest.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
+import { CoreFolderError } from "../../../../src/core/path-safety.ts";
 import { hasManagedBlock, extractManagedBlock } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
@@ -99,6 +102,32 @@ describe("aider adapter", () => {
     expect(sidecar).toContain("@claude-vps");
     expect(sidecar).toContain(vault);
     expect(readManifest(vault).installs.aider).toBeDefined();
+  });
+
+  test("a folder of ours that leads into the version control folder gets no context file", () => {
+    const git = join(vault, ".git");
+    mkdirSync(git);
+    symlinkSync(git, join(vault, ".open-second-brain"), "junction");
+    const plan = aiderAdapter.plan(payload, env());
+    for (const dryRun of [true, false]) {
+      expect(() => aiderAdapter.apply(plan, payload, env(), applyOpts({ dryRun }))).toThrow(
+        CoreFolderError,
+      );
+    }
+    expect(readdirSync(git)).toEqual([]);
+    expect(existsSync(aiderConfPath())).toBe(false);
+    expect(readManifest(vault).installs.aider).toBeUndefined();
+    // Nor is a file of that name taken from there.
+    writeFileSync(join(git, "aider-context.md"), "mine\n");
+    const { removed_paths, skipped } = aiderAdapter.uninstall(env(), {
+      ...applyOpts(),
+      fromSnippet: true,
+    });
+    expect(removed_paths).toEqual([]);
+    expect(skipped.map(([, why]) => why)).toContainEqual(
+      expect.stringContaining("version control"),
+    );
+    expect(readdirSync(git)).toEqual(["aider-context.md"]);
   });
 
   test("re-apply is idempotent (managed-block + sidecar bytes unchanged)", () => {

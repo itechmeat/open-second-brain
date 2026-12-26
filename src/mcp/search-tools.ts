@@ -26,7 +26,12 @@ import {
 } from "../core/search/index.ts";
 import { PRIVATE_REGION_PLACEHOLDER } from "../core/redactor.ts";
 import { type FrontmatterCache, pageTextAt } from "../core/sources/provenance/reach-read.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH, normToken } from "../core/paths/index.ts";
+import {
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  TRANSPORT_REACH,
+  normToken,
+  readerRequestRuns,
+} from "../core/paths/index.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
 import {
   defaultConfigPath,
@@ -1050,7 +1055,7 @@ async function toolBrainSearch(
   const until = coerceStringOptional(args, "until", 64);
   // A token that may only read leaves no trace of its search: neither the
   // use of a result nor telemetry, whatever the call asks for.
-  const readOnly = ctx.requestIdentity?.readOnly === true;
+  const readOnly = readerRequestRuns();
   const recordAccess = (coerceBoolOptional(args, "record_access") ?? true) && !readOnly;
   const telemetry = (coerceBoolOptional(args, "telemetry") ?? false) && !readOnly;
   const telemetrySessionId = coerceStringOptional(args, "session_id", 512);
@@ -1522,10 +1527,9 @@ async function toolBrainRecallGate(
   const answerableVerdict = answerable?.kind === "annotated" ? answerable.verdict : undefined;
   // The one opt-in of every record below. A token that may only read
   // leaves none, whatever the setting says.
-  const recordsGate =
-    ctx.requestIdentity?.readOnly === true
-      ? undefined
-      : resolveRecallGateTelemetry(ctx.configPath ?? undefined);
+  const recordsGate = readerRequestRuns()
+    ? undefined
+    : resolveRecallGateTelemetry(ctx.configPath ?? undefined);
   // Gate telemetry (t_65036e02): default off. Routed through the lazy
   // emit kernel (t_5d7aa7c5) - the payload thunk never runs with the
   // config off, and a broken continuity store never breaks the gate's

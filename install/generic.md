@@ -47,6 +47,17 @@ YAML is also available:
 o2b install --target generic --apply --yes --out - --format yaml
 ```
 
+## A host that may only read
+
+```bash
+o2b install --target generic --read-only --apply --yes --out -
+```
+
+This prints `open-second-brain` alone, started with `--read-only`, and no
+writer entry: searches and reads are answered, a call that writes is refused.
+What it does not stop:
+[CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
+
 ## Write to a file
 
 ```bash

@@ -87,8 +87,15 @@ import {
 import { OPENCODE_PLUGIN_FILENAME, installedPluginContent } from "../opencode-plugin-asset.ts";
 import {
   expectedPayloadFromEnv,
+  matchNote,
   payloadForHost,
   payloadWithRuntimeIdentity,
+  previewOf,
+  readsOnly,
+  recordedSeat,
+  seatNames,
+  seatNote,
+  serversOf,
   startedCommands,
   vaultNamedBy,
 } from "../payload-host.ts";
@@ -109,6 +116,7 @@ import {
   type McpPayload,
   type McpServerEntry,
   type OtherBrain,
+  type RegisteredCommand,
   type UninstallResult,
   type VerifyResult,
 } from "../types.ts";
@@ -310,14 +318,33 @@ function hasO2bKeyAnywhere(parsed: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * The programs our entries start, those in the old file too: an update moves
+ * them, and their seat goes with them.
+ */
+function commandsInFiles(env: InstallEnv): ReadonlyArray<RegisteredCommand> {
+  let old: OldFile | null = null;
+  try {
+    old = readOldFile(env);
+  } catch {
+    // `apply` names the file; no entry is known from it here.
+  }
+  return [
+    ...startedCommands(entriesRead(resolveConfigState(env))),
+    ...startedCommands(plainEntries(old?.servers ?? null)),
+  ];
+}
+
 /** The payload as this target's config must hold it: host dimensions, then the runtime-identity rule. */
 function payloadForOpencode(payload: McpPayload, env: InstallEnv): McpPayload {
-  return payloadWithRuntimeIdentity(payloadForHost("opencode", payload, env), "opencode");
+  const written = payloadForHost("opencode", payload, env, () => commandsInFiles(env));
+  return payloadWithRuntimeIdentity(written, "opencode");
 }
 
 /** The verify-side reconstruction, rebuilt from the `InstallEnv` alone. */
 function expectedPayloadForOpencode(env: InstallEnv): McpPayload {
-  return payloadWithRuntimeIdentity(expectedPayloadFromEnv(env, "opencode"), "opencode");
+  const expected = expectedPayloadFromEnv(env, "opencode", () => commandsInFiles(env));
+  return payloadWithRuntimeIdentity(expected, "opencode");
 }
 
 function refusable(e: unknown, path: string): Error {
@@ -339,7 +366,7 @@ function shadowedBlock({ parsed, v2 }: ConfigState): Record<string, unknown> {
   return (v2 && blockAtPath(parsed!, V1_SHAPE_PATH)) || {};
 }
 
-/** The text of the config file with our two entries in it, `state.raw` when they are there. */
+/** The text of the config file with our entries in it and no other of ours, `state.raw` when they are there. */
 function nextConfig(state: ConfigState, payload: McpPayload): string {
   const { path, v2, jsonc, raw } = state;
   const block = targetBlock(state);
@@ -349,12 +376,14 @@ function nextConfig(state: ConfigState, payload: McpPayload): string {
   const shadowed = shadowedBlock(state);
   const { present, next } = entriesPart(ENTRIES, block, payload, form);
   let text = raw;
+  const entries = writtenEntries(payload, form);
   try {
-    for (const [key, entry] of present === next
-      ? []
-      : Object.entries(writtenEntries(payload, form))) {
+    for (const [key, entry] of present === next ? [] : Object.entries(entries)) {
       const before = Object.hasOwn(block, key) ? block[key] : hostKeysMoved(shadowed[key]);
       text = setJsoncEntry(text, shapePath, key, entryOver(before, entry, form));
+    }
+    for (const key of OUR_KEYS) {
+      if (!Object.hasOwn(entries, key)) text = removeJsoncEntry(text, shapePath, key);
     }
     // Our own shadowed copies under the legacy top-level key would
     // outlive the write; they are ours to clean, user keys stay.
@@ -459,19 +488,18 @@ function verifyConfig(env: InstallEnv, state: ConfigState): VerifyResult {
       fix_hint: FIX_HINT,
     };
   }
-  const hasFull = Object.hasOwn(block, O2B_KEY_FULL);
-  const hasWriter = Object.hasOwn(block, O2B_KEY_WRITER);
-  if (!hasFull || !hasWriter) {
+  const expected = expectedPayloadForOpencode(env);
+  const names = seatNames(expected.writer === null);
+  const missing = names.filter((name) => !Object.hasOwn(block, name));
+  if (missing.length > 0) {
     return {
       target: "opencode",
       status: "drift",
-      details: [
-        `${hasFull ? "" : O2B_KEY_FULL + " key missing; "}${hasWriter ? "" : O2B_KEY_WRITER + " key missing"}`.trim(),
-      ],
+      details: [missing.map((name) => `${name} key missing`).join("; ")],
       fix_hint: FIX_HINT,
     };
   }
-  const part = entriesPart(ENTRIES, block, expectedPayloadForOpencode(env), ENTRY_FORM);
+  const part = entriesPart(ENTRIES, block, expected, ENTRY_FORM);
   if (part.present !== part.next) {
     return {
       target: "opencode",
@@ -497,7 +525,7 @@ function verifyConfig(env: InstallEnv, state: ConfigState): VerifyResult {
   // The same host-probe composition the shared body applies: the file
   // was compared and matches, so a refuting probe reads as a host that
   // has not reloaded the config - never as a lost registration.
-  const probe = probeHost("opencode", env);
+  const probe = probeHost("opencode", env, names);
   if (probeRefutes(probe)) {
     const verdict = probeRefutedVerdict({
       target: "opencode",
@@ -514,7 +542,7 @@ function verifyConfig(env: InstallEnv, state: ConfigState): VerifyResult {
   return {
     target: "opencode",
     status: "ok",
-    details: [`${path}: both O2B keys match the canonical payload (${handshakeNote(probe)})`],
+    details: [`${path}: ${matchNote(expected, "key")} (${handshakeNote(probe)})`],
     fix_hint: null,
   };
 }
@@ -587,7 +615,7 @@ function uninstallConfig(
   };
 }
 
-function detectConfig({ path, ...state }: ConfigState): DetectResult {
+function detectConfig(env: InstallEnv, { path, ...state }: ConfigState): DetectResult {
   if (!state.exists) {
     return {
       target: "opencode",
@@ -644,20 +672,10 @@ function detectConfig({ path, ...state }: ConfigState): DetectResult {
     }
     return { target: "opencode", status: "not-installed", configPath: path, notes: [] };
   }
-  if (hasFull && hasWriter) {
-    return {
-      target: "opencode",
-      status: "installed",
-      configPath: path,
-      notes: [`both O2B keys present under ${shapeKey}`],
-    };
-  }
-  return {
-    target: "opencode",
-    status: "drift",
-    configPath: path,
-    notes: [`partial O2B install: ${hasFull ? "writer key missing" : "full-server key missing"}`],
-  };
+  const reading = readsOnly("opencode", env, () => commandsInFiles(env));
+  const { whole, note } = seatNote(reading, hasFull, hasWriter, shapeKey);
+  const status = whole ? "installed" : "drift";
+  return { target: "opencode", status, configPath: path, notes: [note] };
 }
 
 function editorPlanStep(state: ConfigState, rawPayload: McpPayload, env: InstallEnv): InstallStep {
@@ -671,9 +689,8 @@ function editorPlanStep(state: ConfigState, rawPayload: McpPayload, env: Install
     kind: "json-merge",
     path,
     preview:
-      `json-merge two keys into ${shapeKey} at ${path}${preserved}: ` +
-      `${O2B_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
-      `${O2B_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`,
+      `json-merge ${payload.writer === null ? "one key" : "two keys"} into ${shapeKey} ` +
+      `at ${path}${preserved}: ${previewOf(payload)}`,
   };
 }
 
@@ -761,8 +778,10 @@ function installRefuses(env: InstallEnv): boolean {
 export const opencodeAdapter = {
   ...base,
 
+  readsOnly: (env: InstallEnv): boolean => readsOnly("opencode", env, () => commandsInFiles(env)),
+
   detect(env: InstallEnv): DetectResult {
-    const found = detectConfig(resolveConfigState(env));
+    const found = detectConfig(env, resolveConfigState(env));
     if (found.status !== "not-installed") return found;
     const path = legacyConfigPath(env);
     const recorded = readManifest(env.vault).installs["opencode"];
@@ -835,9 +854,10 @@ export const opencodeAdapter = {
         applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
         operation: "json-merge",
         config_path: state.path,
-        owned_keys: OUR_KEYS.map((key) => `${shapePath.join(".")}.${key}`),
+        owned_keys: serversOf(payload).map(([key]) => `${shapePath.join(".")}.${key}`),
         owned_paths: [plugin],
         written: { [ENTRIES]: writtenHash(entriesPart(ENTRIES, null, payload, ENTRY_FORM).next) },
+        ...recordedSeat(payload),
       };
       if (!opts.dryRun) recordEntry(env, entry);
       return entry;

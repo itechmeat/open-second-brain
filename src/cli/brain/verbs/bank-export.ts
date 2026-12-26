@@ -1,3 +1,4 @@
+import { declaredListSource } from "../../../core/config.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import type { PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import {
@@ -11,6 +12,7 @@ import {
   contentClassOmissionNotice,
   egressContentClassSplit,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
 import { bankExportOperations, brainVerbContext, parse } from "../helpers.ts";
@@ -112,6 +114,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   let preferenceOmissions: ReadonlyArray<PreferenceDenial> = [];
   let reservedCarried: ReadonlyArray<PreferenceDenial> = [];
   let droppedReferences = 0;
+  const declared = declaredForExport(declaredListSource());
   try {
     const { bundle, reserved } = exportBankBundleDetailed(vault, {
       policy: await bankExportOperations(),
@@ -151,11 +154,15 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
       droppedReferences += page.citations.length - citations.length;
       return { ...page, citations };
     });
-    const verdict = redactForEgress("brain-bank-export", {
-      ...bundle,
-      graph: { ...bundle.graph, nodes: keptNodes },
-      pages: keptPages,
-    });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      {
+        ...bundle,
+        graph: { ...bundle.graph, nodes: keptNodes },
+        pages: keptPages,
+      },
+      { declared: declared.hide },
+    );
     if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
     // Absent-when-empty: the bundle carries the field only when a
     // reservation held a row back. Read from the RELEASED payload, so the
@@ -167,7 +174,9 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
     // same boundary: the ids ride the bundle scrubbed, and the notice
     // spells them the way the bundle does.
     if (reservedCarried.length > 0) {
-      const reservedVerdict = redactForEgress("brain-bank-export", reservedCarried);
+      const reservedVerdict = redactForEgress("brain-bank-export", reservedCarried, {
+        declared: declared.hide,
+      });
       if (reservedVerdict.outcome !== EGRESS_OUTCOME.released) return fail(reservedVerdict.detail);
       reservedCarried = reservedVerdict.payload;
     }
@@ -206,5 +215,6 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   }
   if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
   if (redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  process.stderr.write(declared.notice());
   return 0;
 }

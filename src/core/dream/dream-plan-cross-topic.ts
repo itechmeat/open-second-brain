@@ -237,6 +237,10 @@ export interface CrossTopicPlannerInput {
   readonly day?: string;
   /** Entries are pushed onto `plan.crossTopicRules`. */
   readonly plan: PlanState;
+  /** Whether the page of a rule is closed to writers; such a rule spends no budget. */
+  readonly isClosed?: (slug: string) => boolean;
+  /** Rules that would retire but for a closed page: they stay, and are no evidence for a new one. */
+  readonly staying?: Iterable<string>;
 }
 
 /** One promotion the duplicate-rule guard declined, with its reason. */
@@ -282,7 +286,7 @@ export function planCrossTopicRules(input: CrossTopicPlannerInput): CrossTopicPl
   if (config === null) return { fired: false, ledger: null, skips: NO_SKIPS };
   const today = input.day ?? isoDateAt({ nowMs: now.getTime() });
 
-  const sources = collectSources(scan, refresh, plan);
+  const sources = collectSources(scan, refresh, plan, input.staying);
   const clusters = electClusters(sources, config);
   const existingRules = collectExistingRules(scan, plan);
   const lastPromoted: Record<string, string> = { ...ledger?.last_promoted };
@@ -298,6 +302,7 @@ export function planCrossTopicRules(input: CrossTopicPlannerInput): CrossTopicPl
     const normalizedIds = cluster.members.map((m) => m.normalizedId);
     const slug = `${CROSS_SLUG_PREFIX}${sha256Hex(normalizedIds.join(SLUG_ID_JOIN)).slice(0, 12)}`;
     if (slugTaken(slug, scan)) continue;
+    if (input.isClosed?.(slug) === true) continue;
     const duplicate = findDuplicateRule(cluster, existingRules.get(ownerKey), config.jaccard);
     if (duplicate !== null) {
       // The dedup guard: membership churn mints a new content slug, so
@@ -362,8 +367,13 @@ export function planCrossTopicRules(input: CrossTopicPlannerInput): CrossTopicPl
  * find those records again as duplicate-rule guards: excluded from the
  * sources, admitted against them.
  */
-function collectSources(scan: ScanResult, refresh: RefreshResult, plan: PlanState): Source[] {
-  const retiring = new Set(plan.retires.map((r) => r.slug));
+function collectSources(
+  scan: ScanResult,
+  refresh: RefreshResult,
+  plan: PlanState,
+  staying: Iterable<string> = [],
+): Source[] {
+  const retiring = new Set([...plan.retires.map((r) => r.slug), ...staying]);
   const sources: Source[] = [];
   for (const record of scan.preferences) {
     const slug = preferenceSlug(record.pref.id);

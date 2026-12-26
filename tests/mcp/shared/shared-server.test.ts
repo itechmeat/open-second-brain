@@ -9,13 +9,14 @@
 
 import { pathsBeside } from "../../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { callerEnv, currentConnection } from "../../../src/core/runtime/connection-context.ts";
 import { privateWithheld, withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
@@ -32,6 +33,7 @@ import type { WatchModuleState } from "../../../src/core/serving/shared/watch-mo
 import { runCli } from "../../helpers/run-cli.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 
 const mkTemp = tempDirs();
@@ -442,6 +444,77 @@ describe("shared server: a read-only connection reaches no write tool", () => {
       );
     }
     expect(reached).toEqual([]);
+  });
+});
+
+describe("shared server: a program that only reads beside one that writes", () => {
+  const VARIABLE = "OPEN_SECOND_BRAIN_MCP_READ_ONLY";
+  const CONFIG = "OPEN_SECOND_BRAIN_CONFIG";
+  const configBefore = process.env[CONFIG];
+  afterEach(() => {
+    if (configBefore === undefined) delete process.env[CONFIG];
+    else process.env[CONFIG] = configBefore;
+  });
+  const note = (client: SharedTestClient, name: string) =>
+    client.request("tools/call", {
+      name: "brain_create_note",
+      arguments: { path: `notes/${name}.md`, frontmatter: { title: "New" }, content: "text" },
+    });
+  const codeOf = (frame: Record<string, unknown>): unknown =>
+    (frame["error"] as { data?: { code?: string } } | undefined)?.data?.code;
+
+  test("each has its own rights, whichever way it was started, and only the writer writes", async () => {
+    const vault = mkTemp("o2b-shared-vault-");
+    const config = join(mkTemp("o2b-shared-config-"), "config.yaml");
+    writeFileSync(config, `vault: ${JSON.stringify(vault)}\n`);
+    (await openInstall().brain()).bootstrapBrain(vault, { configPath: config });
+    // The process and its connections share one configuration, taken from the environment.
+    process.env[CONFIG] = config;
+    // The brain of this machine is kept in the vault, so the two hold all of it.
+    const bytes = () => [...treeEntries(vault), ["config", readFileSync(config, "utf8")]];
+    const before = bytes();
+    const refreshed: string[] = [];
+    const fixture = await startFixture({
+      vault,
+      onFirstToolsList: () => void refreshed.push(String(process.env[SESSION])),
+    });
+    const flag = await connectAs(fixture, { argv: ["--read-only"], env: { [SESSION]: "flag" } });
+    const variable = await connectAs(fixture, { env: { [SESSION]: "variable", [VARIABLE]: "1" } });
+    const [flagNames, variableNames] = await Promise.all([
+      listedNames(flag),
+      listedNames(variable),
+    ]);
+    expect(flagNames).toContain("brain_search");
+    expect(flagNames).not.toContain("brain_create_note");
+    expect(variableNames).toEqual(flagNames);
+    // A third one reads, is refused a note and ends its input.
+    const leaving = await connectAs(fixture, { argv: ["--read-only"] });
+    const read = await leaving.request("tools/call", {
+      name: "brain_pinned_context",
+      arguments: {},
+    });
+    expect((read["result"] as { isError: boolean }).isError).toBe(false);
+    expect(codeOf(await note(leaving, "leaving"))).toBe("server_read_only");
+    await leaving.close();
+    expect(refreshed).toEqual([]);
+    expect(bytes()).toEqual(before);
+
+    const writer = await connectAs(fixture, { env: { [SESSION]: "writer", [VARIABLE]: "" } });
+    expect(await listedNames(writer)).toContain("brain_create_note");
+    expect(refreshed).toEqual(["writer"]);
+    const [byFlag, byVariable, written] = await Promise.all([
+      note(flag, "flag"),
+      note(variable, "variable"),
+      note(writer, "writer"),
+    ]);
+    expect([codeOf(byFlag), codeOf(byVariable), codeOf(written)]).toEqual([
+      "server_read_only",
+      "server_read_only",
+      undefined,
+    ]);
+    expect(
+      ["flag", "variable", "writer"].map((n) => existsSync(join(vault, "notes", `${n}.md`))),
+    ).toEqual([false, false, true]);
   });
 });
 

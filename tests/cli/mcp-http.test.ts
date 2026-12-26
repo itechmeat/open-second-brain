@@ -332,6 +332,35 @@ for (const platform of PLATFORMS) {
       expect(machine.manager.pid).toBe(1002);
     });
 
+    test("a server started to read only reads only after a restart too, by the flag or the variable", async () => {
+      const VARIABLE = "OPEN_SECOND_BRAIN_MCP_READ_ONLY";
+      for (const [flag, env] of [
+        [["--read-only"], {}],
+        [[], { [VARIABLE]: "1" }],
+      ] as const) {
+        machine = fakeMachine(temp("o2b-mcp-http-"), platform, { version, env });
+        const started: Array<[ReadonlyArray<string>, string | undefined]> = [];
+        const record = listens(() => machine);
+        machine.manager.onStart = (service, manager) => {
+          started.push([service.arguments, service.environment[VARIABLE]]);
+          record(service, manager);
+        };
+        // oxlint-disable-next-line no-await-in-loop -- one machine after the other
+        expect(await http("start", ...flag)).toBe(0);
+        // The shell of the restart knows nothing of either.
+        const dirs = { ...machine.host.dirs, env: { XDG_STATE_HOME: join(machine.root, "state") } };
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        expect(await cmdMcpHttp(["restart"], ops, { ...machine.host, dirs })).toBe(0);
+        const args = ["mcp", "http", "serve", "--port=7858", ...flag];
+        const variable = flag.length > 0 ? undefined : "1";
+        const expected = [args.toSorted(), variable];
+        expect(started.map(([given, value]) => [given.toSorted(), value])).toEqual([
+          expected,
+          expected,
+        ]);
+      }
+    });
+
     test("restart brings back a server that crashed", async () => {
       expect(await http("start", "--port", "7900")).toBe(0);
       machine.manager.end({ signal: 9 });

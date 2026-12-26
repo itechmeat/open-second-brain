@@ -32,6 +32,7 @@ afterEach(async () => {
 
 function provider(timeoutMs = 2000): SystemOneDecisionProvider {
   return new SystemOneDecisionProvider({
+    declaredList: undefined,
     name: "compatible",
     baseUrl: server.url,
     model: "fake-model-1",
@@ -109,6 +110,7 @@ describe("systemone adapter", () => {
     // value as a resolved literal.
     const quiet = fakeCredential("quiet-key-", "alpha-bravo");
     const leaked = new SystemOneDecisionProvider({
+      declaredList: undefined,
       name: "compatible",
       baseUrl: server.url,
       model: "fake-model-1",

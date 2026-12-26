@@ -92,6 +92,8 @@ import {
   resourceReadsRecords,
 } from "./resources.ts";
 import { evaluateToolSurface, findTool } from "./tools.ts";
+import { buildHydrateTool, TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
+import type { ServedSurface } from "./token-access.ts";
 import {
   VAULT_REQUIRED_CODE,
   vaultRequiredToolMessage,
@@ -192,6 +194,12 @@ export interface MCPServerRuntimeOptions {
    */
   readonly keepsOutdatedMark?: boolean;
   /**
+   * Started to read only (`o2b mcp --read-only`): every request and every
+   * call of the shell bridge is served as one of a token that may only
+   * read, whoever asks, and the server writes nothing by itself.
+   */
+  readonly readOnly?: boolean;
+  /**
    * How this transport writes a frame nobody asked for.
    *
    * Supplied by stdio, which owns a duplex newline-delimited stream and
@@ -249,6 +257,10 @@ export class MCPServer {
   private readonly artifactStore: ArtifactStore;
   private noVaultArtifactStore: ArtifactStore | null = null;
   private readonly capabilityReport: ToolCapabilityReport;
+  /** See {@link MCPServerRuntimeOptions.readOnly}. */
+  private readonly readOnly: boolean;
+  /** What a server that only reads offers, worked out on the first request that asks. */
+  private reading: ServedSurface | null = null;
   /**
    * Route-level latency metrics gate (config `mcp_route_metrics_enabled`),
    * resolved once at construction by {@link routeMetricsGate}. Off by
@@ -289,7 +301,12 @@ export class MCPServer {
       window: runtimeOpts.capabilityWindow,
       hostTarget: runtimeOpts.hostTarget,
     });
-    this.tools = evaluated.tools;
+    this.readOnly = runtimeOpts.readOnly === true;
+    // Every tool stays callable by name, so a call that writes gets the
+    // refusal that says why and not "unknown tool".
+    this.tools = this.readOnly
+      ? evaluated.tools.map((tool) => this.hydratingOnlyReads(tool))
+      : evaluated.tools;
     this.capabilityReport = evaluated.report;
     this.routeMetricsEnabled = routeMetricsGate(this.configPath ?? undefined);
     this.machineConfig = loadMachineConfig(this.configPath ?? undefined);
@@ -318,13 +335,39 @@ export class MCPServer {
     });
     // Best-effort housekeeping: clear prior processes' stale artifacts.
     // Never fatal - a missing/unwritable vault just yields zero pruned.
+    // A server that only reads leaves it to the next one that writes.
     try {
-      if (!this.onlyAnswers) {
+      if (!this.onlyAnswers && !this.readOnly) {
         withConfigFile(this.configPath, () => this.artifactStore.prune(ARTIFACT_TTL_MS));
       }
     } catch {
       // ignore
     }
+  }
+
+  /** Whether the request of `identity` may only read: by its token, or by this server for everyone. */
+  private onlyReads(identity: RequestIdentity | undefined): boolean {
+    return this.readOnly || identity?.readOnly === true;
+  }
+
+  /** The tools and the report this server shows: all of them, or those with a reading form. */
+  private async shownSurface(): Promise<ServedSurface> {
+    const whole = { tools: this.tools, report: this.capabilityReport };
+    if (!this.readOnly) return whole;
+    this.reading ??= (await import("./token-access.ts")).readingSurface(whole);
+    return this.reading;
+  }
+
+  /** `tool`, unless it is the one that shows others: that one then knows the shown tools alone. */
+  private hydratingOnlyReads(tool: ToolDefinition): ToolDefinition {
+    if (tool.name !== TOOL_HYDRATE_NAME) return tool;
+    return {
+      ...tool,
+      handler: async (ctx, args) => {
+        const { tools } = await this.shownSurface();
+        return buildHydrateTool(() => tools).handler(ctx, args);
+      },
+    };
   }
 
   /** This server's vault after the reachability decision, looked at now (`servedVault`). */
@@ -380,7 +423,11 @@ export class MCPServer {
    * identity rides the context as `requestIdentity`, so a writer tool
    * can answer for the credential's agent rather than the config's.
    */
-  private contextFor(identity?: RequestIdentity, toolName?: string): ServerContext {
+  private contextFor(
+    identity?: RequestIdentity,
+    toolName?: string,
+    capabilityReport: ToolCapabilityReport = this.capabilityReport,
+  ): ServerContext {
     const configPath = this.configPath ?? undefined;
     // A switched machine whose vault folder cannot be read or is gone holds
     // its brain in the store: the request is served as on a server with no
@@ -413,7 +460,7 @@ export class MCPServer {
       ...(missing !== null ? { vaultMissing: missing } : {}),
       configPath: this.configPath,
       repoRoot: this.repoRoot,
-      capabilityReport: this.capabilityReport,
+      capabilityReport,
       artifactStore: this.artifactStoreFor(served),
       reach: this.reach,
       ruleScope: this.ruleScope,
@@ -447,14 +494,16 @@ export class MCPServer {
   /** Public method for CLI tool-call bridge — the legacy code reached into `_tools`. */
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const tool = findTool(this.tools, name);
-    // The same scopes `tools/call` runs in: this server's config, and below
-    // local reach the readers answer without what only the `private`
-    // partition knows.
+    // The same scopes `tools/call` runs in: this server's config, the mark
+    // of a caller that may only read, and below local reach the readers
+    // answer without what only the `private` partition knows.
     return withConfigFile(this.configPath, () =>
-      withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, async () =>
-        toolResult(
-          tool,
-          this.forCaller(await this.invokeToolHandler(tool, args, undefined, undefined)),
+      runAsReader(this.onlyReads(undefined), () =>
+        withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, async () =>
+          toolResult(
+            tool,
+            this.forCaller(await this.invokeToolHandler(tool, args, undefined, undefined)),
+          ),
         ),
       ),
     );
@@ -524,20 +573,21 @@ export class MCPServer {
     onProgress?: ProgressSink,
     identity?: RequestIdentity,
   ): Promise<unknown> {
-    // A token that may only read is judged before anything else: this is the
-    // one place every tool call passes, so a call the table does not declare
-    // a read is refused before any gate, note or handler sees it. The table
-    // loads here, on the first request of such a token.
-    const readOnly = identity?.readOnly === true;
+    // A request that may only read is judged before anything else: this is
+    // the one place every tool call passes, so a call the table does not
+    // declare a read is refused before any gate, note or handler sees it.
+    // The table loads here, on the first such request.
+    const readOnly = this.onlyReads(identity);
     if (readOnly) {
-      const refusal = (await import("./token-access.ts")).tokenRefusal(tool, args);
-      if (refusal !== null) {
-        throw new MCPError(INVALID_PARAMS, refusal.message, {
-          code: TOOL_ERROR_CODE.tokenReadOnly,
-          ...refusal.data,
-        });
-      }
+      const { SERVER_READS_ONLY, TOKEN_READS_ONLY, tokenRefusal } =
+        await import("./token-access.ts");
+      const cause = this.readOnly
+        ? { code: TOOL_ERROR_CODE.serverReadOnly, reason: SERVER_READS_ONLY }
+        : { code: TOOL_ERROR_CODE.tokenReadOnly, reason: TOKEN_READS_ONLY };
+      const refusal = tokenRefusal(tool, args, cause);
+      if (refusal !== null) throw new MCPError(INVALID_PARAMS, refusal.message, refusal.data);
     }
+    const { report } = await this.shownSurface();
     // The first call of a new UTC day checks whether a dream pass is due
     // (change `dream-session-trigger`): a long-lived server, and one whose
     // host never sent `initialize`, still starts the day's pass, and a
@@ -555,7 +605,7 @@ export class MCPServer {
     // A server older than the install, or than the machine's layout,
     // writes nothing (`stale-server.ts`): it would write what its old code
     // knows, the legacy tree on a switched machine included. A declared
-    // read of a token that may only read writes nothing.
+    // read of a caller that may only read writes nothing.
     if (tool.kind !== "read" && !readOnly) this.staleGuard.assertMayWrite(tool.name);
     // A refusal of the migration gate is recorded wherever it is met, so a
     // handler that wraps it in an error of its own still answers with the
@@ -565,7 +615,7 @@ export class MCPServer {
     if (!this.routeMetricsEnabled || readOnly) {
       try {
         return await recordMigrationRefusals(gate, async () =>
-          tool.handler(this.contextFor(identity, tool.name), args, onProgress),
+          tool.handler(this.contextFor(identity, tool.name, report), args, onProgress),
         );
       } catch (exc) {
         throw withCallGuidance(tool, args, this.mapFrozen(tool, exc, identity, gate.refused));
@@ -633,7 +683,7 @@ export class MCPServer {
     }
     if (!(exc instanceof VaultFrozenError) || this.vault === null) return exc;
     // The refusal below records an event; a request that may only read leaves none.
-    if (identity?.readOnly === true) return exc;
+    if (this.onlyReads(identity)) return exc;
     // `agentName` is optional on the context - a transport may supply
     // none - so an absent identity is recorded as the named absence
     // rather than as a plausible-looking name nobody claimed.
@@ -656,7 +706,7 @@ export class MCPServer {
     // A request that may only read is known as one to everything under it,
     // so nothing a first use would keep is written for it.
     return withConfigFile(this.configPath, () =>
-      runAsReader(identity?.readOnly === true, () => this.answerRequest(request, identity)),
+      runAsReader(this.onlyReads(identity), () => this.answerRequest(request, identity)),
     );
   }
 
@@ -713,7 +763,7 @@ export class MCPServer {
       } else if (method === "ping") {
         result = {};
       } else if (method === "tools/list") {
-        result = this.handleToolsList();
+        result = await this.handleToolsList();
       } else if (method === "tools/call") {
         // Below local reach every reader answers without what only the
         // `private` partition knows, down to the folds' derived counters.
@@ -805,19 +855,18 @@ export class MCPServer {
     // The dream day check at the session's start (change
     // `dream-session-trigger`): hosts with no session start hook reach the
     // product here. Its note names device and agent names, so it is shown
-    // at local reach only. A token that may only read starts no pass and
+    // at local reach only. A caller that may only read starts no pass and
     // gets the sentence that says what it may do instead.
     // With the prompt memory deferred the check still runs, and its note is
     // not taken, so an ordinary session shows it.
     const deferred = promptMemoryDeferred();
-    const readOnly = requestIdentity?.readOnly === true;
+    const readOnly = this.onlyReads(requestIdentity);
     const dayNote = readOnly
       ? null
       : await this.checkDreamDay(!deferred && this.reach === TRANSPORT_REACH.local, false);
     if (deferred) return answer;
-    const note = readOnly
-      ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)
-      : dayNote;
+    const note = readOnly ? await this.readOnlyNote() : dayNote;
+    const { report } = await this.shownSurface();
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
@@ -827,17 +876,26 @@ export class MCPServer {
         ? { boardSource: await boardStoreSource(this.configPath ?? undefined) }
         : {}),
       scope: this.scope,
-      // Computed in the constructor and held on the instance, so the
-      // handshake states what this runtime actually left callable
-      // without evaluating the window a second time.
-      capabilities: this.capabilityReport,
+      // Computed once and held on the instance, so the handshake states
+      // what this runtime actually left callable without evaluating the
+      // window a second time.
+      capabilities: report,
       reach: this.reach,
       purpose: this.purposeFor(requestIdentity),
     });
-    return {
-      ...answer,
-      instructions: note === null ? instructions : `${instructions}\n\n${note}`,
-    };
+    // A host may cut the text at its end, so for a caller that only reads this
+    // sentence stands first, before the identity, the purpose of the vault and
+    // the digest. The note of the day check stands last for every other caller.
+    const said = readOnly ? [note, instructions] : [instructions, note];
+    return { ...answer, instructions: said.filter((text) => text !== null).join("\n\n") };
+  }
+
+  /** The sentence of the handshake for a caller that may only read, by its token or by this server. */
+  private async readOnlyNote(): Promise<string> {
+    const { readServerNote, readTokenNote } = await import("./token-access.ts");
+    return this.readOnly
+      ? readServerNote(TOOL_ERROR_CODE.serverReadOnly)
+      : readTokenNote(TOOL_ERROR_CODE.tokenReadOnly);
   }
 
   /**
@@ -939,12 +997,13 @@ export class MCPServer {
     return runDueDreamDay(due, { beginWorkerLogAttempt, workerLogAttemptHeader });
   }
 
-  private handleToolsList(): Record<string, unknown> {
+  private async handleToolsList(): Promise<Record<string, unknown>> {
+    const { tools } = await this.shownSurface();
     // Hidden tools (the second pass of the `catalog` profile) stay
     // callable but are not advertised - the list is what every client
     // pays tokens for.
     return {
-      tools: this.tools.filter((t) => t.hidden !== true).map(wireTool),
+      tools: tools.filter((t) => t.hidden !== true).map(wireTool),
     };
   }
 
@@ -985,7 +1044,7 @@ export class MCPServer {
         agentName: this.contextFor(identity).agentName,
         reach: this.reach,
         configPath: this.configPath,
-        ...(identity?.readOnly === true ? { readOnly: true } : {}),
+        ...(this.onlyReads(identity) ? { readOnly: true } : {}),
       },
       uri,
     );

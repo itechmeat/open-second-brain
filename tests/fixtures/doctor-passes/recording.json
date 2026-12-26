@@ -276,6 +276,11 @@
       "failSoft": true
     },
     {
+      "name": "declaredPatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
+    {
       "name": "storeCheck",
       "module": "src/core/brain/doctor/store-check.ts",
       "failSoft": true
@@ -443,6 +448,11 @@
       "failSoft": true
     },
     {
+      "name": "declaredPatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
+    {
       "name": "storeCheck",
       "module": "src/core/brain/doctor/store-check.ts",
       "failSoft": true
@@ -539,6 +549,11 @@
     }
   ],
   "storeOnly": [
+    {
+      "name": "declaredPatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
     {
       "name": "storeCheck",
       "module": "src/core/brain/doctor/store-check.ts",

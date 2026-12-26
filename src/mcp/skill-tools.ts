@@ -24,6 +24,7 @@ import type { ResolvedDecisionModelConfig } from "../core/decision-model/index.t
 import { deriveSkillUsage, skillUsageRankingWeights } from "../core/surface/skill-usage.ts";
 import { buildSkillAttachment, type SkillAttachment } from "../core/surface/skill-attach.ts";
 import { decisionThresholdsPathFor } from "../core/decision-model/config.ts";
+import { readerRequestRuns } from "../core/paths/index.ts";
 import { callerEnv } from "../core/runtime/index.ts";
 import {
   buildSkillAttachmentWithDecision,
@@ -244,8 +245,7 @@ async function toolSkillsAttach(
     // No sample for a token that may only read. The call record the
     // decision model keeps stays: the daily limit is counted from it.
     tokenImpact:
-      ctx.requestIdentity?.readOnly !== true &&
-      resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
+      !readerRequestRuns() && resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
   }).then((attachment) => attachResult(attachment, attachment.decisionModel));
 }
 

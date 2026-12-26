@@ -147,6 +147,10 @@ export type CreateNoteErrorCode =
   | "exists"
   | "outside_vault"
   | "invalid_document"
+  // The caller's frontmatter holds a key that nearly names one by which a
+  // page is closed to other readers (`misspelledVisibilityKey`): stored as
+  // written, the page would be open while its author believes it closed.
+  | "misspelled_visibility_key"
   | "invalid_template"
   // A field only the owner writes, in the file itself.
   | "reserved_frontmatter_key"
@@ -452,6 +456,8 @@ export type WriteBatchErrorCode =
   // or forge the creating channel. The operator edits them in the file,
   // where the boundary's authority lives.
   | "reserved_frontmatter_key"
+  // As for a create; an update is asked about the keys it sets only.
+  | "misspelled_visibility_key"
   | "duplicate_target"
   | "too_many_operations"
   | "preference_not_found"

@@ -96,6 +96,46 @@ describe("o2b brain import-claude-memory CLI", () => {
     rmSync(mem, { recursive: true });
   }, 20000);
 
+  test.each([
+    ["in words", []],
+    ["in JSON", ["--json"]],
+  ])("a conflict still says %s what was written before it", async (_name, asked) => {
+    const tmp = mkdtempSync(join(tmpdir(), "o2b-cm-cli-conf-"));
+    const vault = join(tmp, "vault");
+    const env = { OPEN_SECOND_BRAIN_CONFIG: join(tmp, "config.yaml") };
+    await runCli(["init", "--vault", vault, "--name", "Test"], { env });
+    await runCli(["brain", "init", "--vault", vault], { env });
+    const mem = join(tmp, "mem");
+    mkdirSync(mem);
+    for (const name of ["a", "b"]) {
+      writeFileSync(
+        join(mem, `feedback_${name}.md`),
+        `---\nname: ${name}\ndescription: x.\nmetadata:\n  type: feedback\n---\n\nb.\n`,
+      );
+    }
+    writeFileSync(join(vault, "Brain", "preferences", "pref-b.md"), "---\nid: pref-b\n---\n\n");
+    const verb = ["brain", "import-claude-memory", "--vault", vault, "--memory", mem];
+    const outside = "--allow-arbitrary-memory-path";
+    const dry = await runCli([...verb, "--dry-run", "--json", outside], { env });
+    const { digest } = JSON.parse(dry.stdout) as { digest: string };
+    const done = await runCli(
+      [...verb, "--apply", "--yes", "--approval-digest", digest, outside, ...asked],
+      { env },
+    );
+    expect(done.returncode).toBe(2);
+    expect(done.stderr).toContain("pref-b already exists");
+    if (asked.length === 0) expect(done.stdout).toContain("applied: 1;");
+    else {
+      expect(JSON.parse(done.stdout)).toMatchObject({
+        mode: "apply",
+        applied: [expect.anything()],
+        conflicts: [{ prefId: "pref-b" }],
+      });
+    }
+    expect(existsSync(join(vault, "Brain", "preferences", "pref-a.md"))).toBe(true);
+    rmSync(tmp, { recursive: true });
+  });
+
   test("--apply + --dry-run is rejected", async () => {
     const res = await runCli([
       "brain",
@@ -324,6 +364,7 @@ describe("o2b brain import-claude-memory — per-entry disposition (t_11ee559f)"
         { env: s.env },
       );
       expect(apply.returncode).toBe(0);
+      expect(apply.stdout).toContain("  SKIP  feedback_2024.md: ");
       expect(existsSync(join(s.vault, "Brain", "preferences", "pref-good-feedback.md"))).toBe(true);
       expect(existsSync(join(s.vault, "Brain", "preferences", "pref-2024.md"))).toBe(false);
     } finally {

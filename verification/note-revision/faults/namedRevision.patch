@@ -1,6 +1,6 @@
 --- a/src/core/brain/notes/write-batch.ts
 +++ b/src/core/brain/notes/write-batch.ts
-@@ -1866,7 +1866,7 @@
+@@ -1917,7 +1917,7 @@
    }
    if (named === undefined) return raw;
    const checksum = checksumShown(raw, { shown });

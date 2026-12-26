@@ -74,6 +74,7 @@ Brain verbs (observing memory):
   unpin            Clear the pinned flag (idempotent)
   state            Overwrite-only exact-state lane (set/get/list/clear --aspect)
   standing-rules   The operator's standing rules: show, set, clear (--project|--harness|--host)
+  redaction        Words you declare to be hidden in exports and stored rows: list, add, remove, check
   set-primary      Declare or clear primary_agent in the brain settings (--clear)
   settings         Shared brain settings: get, set, unset, list (<block>.<field>)
   repair           Content repairs: status, run (--dry-run), undo (--run|--rule) as the owner
@@ -607,6 +608,22 @@ export const VERB_HELP: Record<string, string> = {
     "On a machine switched to the brain store the rules live in the store, and the vault may have no Brain/ folder:\n" +
     "this verb is how to change them there. Elsewhere it writes Brain/standing-rules.md or the scoped file.\n" +
     "No agent tool writes the standing rules. Of set and clear:\n" +
+    OWNER_CALL_HELP,
+  redaction:
+    "usage: o2b brain redaction list [--config <path>] [--json]\n" +
+    "       o2b brain redaction add <pattern> [--except <pattern>]... [--config <path>] [--json]\n" +
+    "       o2b brain redaction remove <number> [--config <path>] [--json]\n" +
+    "       o2b brain redaction check <text> [--config <path>] [--json]\n" +
+    "Words you declare, a client's name for example, are hidden beside the credentials the built-in\n" +
+    "rules find: in every export, in questions to a decision model, in new activity rows, session\n" +
+    "records and parked tool results. Notes, rules and sources keep them, and what is stored already is\n" +
+    "not rewritten. An export with a list is no backup: its pages have other names.\n" +
+    "A pattern is a word or up to four words, found in any case of its letters. # stands for one digit,\n" +
+    "* for the rest of a word: acme*, *.corp.example, inv-####. A space is also found as - or _.\n" +
+    "--except names words that stay visible although the pattern finds them; it shows nothing a\n" +
+    "built-in rule hides. check shows a text as an export would hold it, and writes nothing.\n" +
+    "The list is kept in the machine configuration, for this machine alone. No agent tool reads or\n" +
+    "changes it. Of add and remove:\n" +
     OWNER_CALL_HELP,
   rollback:
     "usage: o2b brain rollback <run_id> [--vault <path>] [--yes]\n" +

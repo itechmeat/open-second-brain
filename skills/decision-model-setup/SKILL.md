@@ -189,7 +189,8 @@ loopback `laya` or `openjev` server, which needs none.
   text inside a `private` tag are never sent. Everything else is masked, clipped
   and passed through the shared secret redaction, but names, e-mail
   addresses or paths inside a non-private note are sent as they are;
-  put such text inside a `private` tag if it must stay on the machine.
+  put such text inside a `private` tag if it must stay on the machine. The
+  words the user declared with `o2b brain redaction add` are hidden too.
 - **Retention depends on the processor.** The model vendor offers zero
   retention only by enterprise arrangement; gateways add their own
   logging and retention terms. Point the user to the processor's terms:

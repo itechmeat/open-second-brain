@@ -63,6 +63,7 @@ describe("a place the payload gc cannot read", () => {
     const { payloads } = new PayloadRegistry({
       vault: store.vault,
       maxInlineChars: 10,
+      declared: undefined,
     }).externalizeOversized("QUJD".repeat(300));
     const file = payloadPath(store.vault, payloads[0]!.ref.replace(/^.*\/\//, ""));
     const old = new Date(Date.now() - PAYLOAD_GC_GRACE_MS - 60_000);
