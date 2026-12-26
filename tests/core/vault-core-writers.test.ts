@@ -1152,7 +1152,10 @@ describe("vaults the guard does not concern", () => {
     const relativeConfig = join(root, "relative.yaml");
     atomicWriteFileSync(relativeConfig, `vault: ${climbing}\n`);
     // A relative vault reaches a writer as the flag and the configuration read it.
-    for (const spelled of [link, vaultFolder(climbing), configuredVaultKey(relativeConfig)!]) {
+    // Handed over as it is it still works, but on Windows, where Bun cannot make its folders.
+    const asGiven = IS_WINDOWS ? [] : [climbing];
+    const full = [vaultFolder(climbing), configuredVaultKey(relativeConfig)!];
+    for (const spelled of [link, ...asGiven, ...full]) {
       writeLaneText(spelled, join(spelled, "Brain", "sources", "x.md"), `# ${spelled}\n`);
       expect(read("Brain/sources/x.md")).toBe(`# ${spelled}\n`);
       expect(

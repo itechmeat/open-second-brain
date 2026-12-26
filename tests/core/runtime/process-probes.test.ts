@@ -25,6 +25,9 @@ const EXITING_CHILD = [process.execPath, "--version"];
 /** A child that stays alive long enough to be looked at, then is killed. */
 const LINGERING_CHILD = IS_WINDOWS ? ["ping", "-n", "30", "127.0.0.1"] : ["sleep", "30"];
 
+/** A child that prints its own identity. */
+const PRINT_OWN_IDENTITY = join(import.meta.dir, "fixtures", "print-own-identity.ts");
+
 /** What an identity looks like on this system. */
 const IDENTITY = IS_WINDOWS ? /^win32:\d+$/ : /^linux:[^:]*:\d+$/;
 /** macOS and the BSDs ask `ps`, whose answer the tests of its readers hold. */
@@ -117,14 +120,16 @@ describe.skipIf(!IS_WINDOWS)("processStartIdentity on Windows", () => {
     CLI_SPAWN_BUDGET_MS,
   );
 
-  test("starts no program: it is there with an empty PATH", () => {
-    const module = join(import.meta.dir, "../../../src/core/runtime/process-identity.ts");
-    const code = `const { processStartIdentity } = await import(${JSON.stringify(module)}); console.log(processStartIdentity(process.pid));`;
-    const out = Bun.spawnSync([process.execPath, "-e", code], {
-      env: { ...process.env, PATH: "", Path: "" },
-    });
-    expect(out.stdout.toString().trim()).toMatch(IDENTITY);
-  });
+  test(
+    "starts no program: it is there with an empty PATH",
+    () => {
+      const out = Bun.spawnSync([process.execPath, PRINT_OWN_IDENTITY], {
+        env: { ...process.env, PATH: "", Path: "" },
+      });
+      expect(out.stdout.toString().trim()).toMatch(IDENTITY);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
 
   test("a process of another user is alive; where its identity is withheld, its holder is unknown", () => {
     const system = 4;
