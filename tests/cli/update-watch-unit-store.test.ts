@@ -937,6 +937,9 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
       initStore({ root: join(work, "relative-store"), partitions: ["shared", "private"] });
       const vaultStore = vaultStoreRoot(join(work, "relative-vault"), platform);
       initStore({ root: vaultStore, partitions: ["shared", "private"] });
+      // A folder name of blanks is a name to the readers of the base folders.
+      const blankData = join(work, "   ", "open-second-brain", "store");
+      initStore({ root: blankData, partitions: ["shared", "private"] });
       writeFileSync(join(work, "config.yaml"), "store_root: relative-store\n");
       const cases: ReadonlyArray<{
         readonly env: Record<string, string>;
@@ -958,6 +961,12 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
           env: { VAULT_DIR: "relative-vault" },
           config: "absolute",
           root: vaultStore,
+          action: "other-store",
+        },
+        {
+          env: { XDG_DATA_HOME: "   " },
+          config: "absolute",
+          root: blankData,
           action: "other-store",
         },
         {
