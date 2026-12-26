@@ -9,8 +9,10 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { switchDevice, writeMemoryFixture } from "../core/brain/fixtures/memory-twins.ts";
+import { makeLaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -320,5 +322,35 @@ test("a memory that lives in the store is read by its page, and an old file does
     expect(await read(here, { path })).toEqual(answer);
   } finally {
     env.cleanup();
+  }
+});
+
+test("a switched machine answers for a page below Brain from its store alone", async () => {
+  const lane = makeLaneEnv("store", "read-note-lane-");
+  try {
+    const { vault, env } = lane;
+    const [held, gone, rule] = ["entities/ann", "entities/bob", "preferences/pref-gone"].map(
+      (name) => `Brain/${name}.md`,
+    ) as [string, string, string];
+    writeLanePage(vault, join(vault, held), { title: "Ann" }, "new words\n");
+    // The files of the tree the machine left behind.
+    for (const path of [held, gone, rule]) {
+      mkdirSync(dirname(join(vault, path)), { recursive: true });
+      writeFileSync(join(vault, path), "---\ntitle: x\n---\nold words\n");
+    }
+    const target = { vault, configPath: env.configPath };
+    for (const server of [
+      new MCPServer(target, { reach: TRANSPORT_REACH.local }),
+      new MCPServer(target),
+    ]) {
+      const { content } = await read(server, { path: held });
+      expect(content).toContain("new words");
+      expect(content).not.toContain("old words");
+      for (const path of [gone, rule]) {
+        expect(await refusal(server, { path })).toContain("target_missing");
+      }
+    }
+  } finally {
+    lane.cleanup();
   }
 });

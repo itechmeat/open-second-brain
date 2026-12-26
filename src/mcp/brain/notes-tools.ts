@@ -24,12 +24,10 @@
  * when the pages the call committed are clean.
  */
 
-import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { CREATE_NOTE_IF_EXISTS, CreateNoteError, ReadNoteError } from "../../core/paths/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { storedMemoryPageText } from "../../core/sources/provenance/reach-read.ts";
 import { coerceStr, coerceStringOptional } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { policyGroups } from "../rule-claims-operations.ts";
@@ -38,7 +36,7 @@ import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { advisoryFields, rpcCodeFor } from "./notes-shared.ts";
 import { EXPECTED_CHECKSUM_SCHEMA, NOTE_EDIT_SCHEMA } from "./notes-shared.ts";
 import { deliveryView, shownAtReach } from "./reach-events.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined, storedPageText } from "./reach-readable.ts";
 import {
   toolBrainAppendNote,
   toolBrainCreateNote,
@@ -123,7 +121,6 @@ async function toolBrainReadNote(
   )
     .openRules()
     .gates();
-  const cache: FrontmatterCache = new Map();
   try {
     const read = readNotePart(ctx.vault, {
       ...part,
@@ -131,7 +128,7 @@ async function toolBrainReadNote(
       platformDirsEnv: processDirsEnv(),
       configPath: ctx.configPath ?? defaultConfigPath(),
       readable: readableAtContextReachOrUndefined(ctx),
-      stored: (rel) => storedMemoryPageText(cache, ctx.vault, rel),
+      stored: storedPageText(ctx),
       ...shownAtReach(ctx),
     });
     const numbered = read.lines.map((line, i) => `[${read.lineStart + i}] ${line}`).join("\n");

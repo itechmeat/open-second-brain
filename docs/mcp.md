@@ -3936,7 +3936,8 @@ lines; when it ends early, `next_line` and `asked_end` say how to read on. A
 line longer than that is given whole.
 
 The paths are those the note tools may touch, and pages below `Brain/` can be
-read as well; the write binding does not limit a read. The codes of a refusal
+read as well, on a machine that switched to the brain store from the store and
+not from the files it left behind; the write binding does not limit a read. The codes of a refusal
 are `target_missing`, `target_unreadable`, `line_past_end` with
 `total_lines`, `section_not_found`, and `section_ambiguous` with the paths
 and lines of up to ten headings of that name.

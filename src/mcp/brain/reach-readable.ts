@@ -45,7 +45,7 @@ import {
   lanePagesInStore,
   type LanePage,
 } from "../../core/store/lane-entry-store.ts";
-import { laneVaultRoot, readLanePage } from "../../core/store/lane-pages.ts";
+import { laneVaultRoot, readLanePage, readLaneText } from "../../core/store/lane-pages.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_INBOX_REL,
@@ -65,6 +65,7 @@ import {
   withReferenceFold,
 } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
+import { storeOnlyMode } from "../../core/store/store-only.ts";
 import { landingPath } from "../../core/fs/index.ts";
 import { pathIsInside, posixRel } from "../../core/path-safety.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
@@ -84,6 +85,7 @@ import {
   isPathReadableAtReach,
   quotedNotesReadable,
   rewriteShown,
+  storedMemoryPageText,
 } from "../../core/sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import { listVaultFilePaths, type NoteNames, vaultNoteNames } from "../../core/vault.ts";
@@ -1180,6 +1182,25 @@ function lanePageAt(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The text of a page below `Brain/` as the brain store holds it: `null` where
+ * this machine switched and the store holds no such page, because the tree it
+ * left behind is an archive, and `undefined` where a file answers.
+ */
+export function storedPageText(ctx: ServerContext): (rel: string) => string | null | undefined {
+  const cache: FrontmatterCache = new Map();
+  const configPath = ctx.configPath ?? undefined;
+  const root = resolve(ctx.vault);
+  return (rel) => {
+    const path = resolve(root, rel);
+    if (!underBrain(root, path)) return undefined;
+    const mode = storeOnlyMode({ vault: ctx.vault, ...(configPath ? { configPath } : {}) });
+    if (!mode.storeOnly) return undefined;
+    const held = storedMemoryPageText(cache, ctx.vault, rel) ?? readLaneText(ctx.vault, path);
+    return held ?? (mode.reason === "device-switched" ? null : undefined);
+  };
 }
 
 /** Whether `path` (already inside `root`) is under `root`'s `Brain/` folder. */

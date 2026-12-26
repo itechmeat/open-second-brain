@@ -44,8 +44,8 @@ export interface ReadNotePartInput {
   readonly configPath: string;
   /** May the caller read the page at this path? Everything when absent. */
   readonly readable?: ((rel: string) => boolean) | undefined;
-  /** The text of a page the store holds instead of a file, or null. */
-  readonly stored?: ((rel: string) => string | null) | undefined;
+  /** The text of a page the store holds, null where it holds none, undefined where a file answers. */
+  readonly stored?: ((rel: string) => string | null | undefined) | undefined;
   /** What the caller may see of a text, with every line break of it kept. */
   readonly shown?: ((text: string) => string) | undefined;
 }
@@ -101,8 +101,9 @@ function textOfNote(vault: string, input: ReadNotePartInput): { relPath: string;
   for (const rel of new Set([relPath, landsAt])) {
     if (input.readable?.(rel) === false) throw missing();
   }
-  const stored = input.stored?.(landsAt) ?? null;
-  if (stored !== null) return { relPath, text: stored };
+  const stored = input.stored?.(landsAt);
+  if (stored === null) throw missing();
+  if (stored !== undefined) return { relPath, text: stored };
   // Only a file has a text: a folder has none, and a pipe would never end.
   if (statSync(abs, { throwIfNoEntry: false })?.isFile() !== true) throw missing();
   try {
