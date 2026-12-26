@@ -6914,7 +6914,8 @@ function redactPasses(text, opts) {
     out = hideMarkedValues(out, cookieMark, false);
     out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
-  return quoteRedactedFrontmatter(redactShareLinks(out));
+  out = redactShareLinks(out).replace(HIDDEN_SCHEME_USERINFO_RE, `$1${PLACEHOLDER}@`);
+  return quoteRedactedFrontmatter(out);
 }
 function redactRawOutput(text, opts = {}) {
   return scanRawOutput(text, opts).text;
@@ -7776,7 +7777,7 @@ function hideDeclaredInRow(value, list, kept = () => false) {
   };
   return walk(value, isOnePath);
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, COLOUR_CODE = "(?:(?:\\u001b|\\^\\[|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]", BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, BASE64_RUN_END_RE, BASE64_RUN_START_RE, COOKIE_HEAD_VALUE_RE, COOKIE_IN_RUN_RE, COOKIE_BEFORE_RUN = 16, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, BARE_MARK_LINE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, HIDDEN_NAME_RE, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_PART_RE, COOKIE_NAME_REACH = 64, COOKIE_HOLDER_WORDS, COOKIE_FLAG_WORDS, COOKIE_WORD = "cookie", COOKIE_JAR = "jar", COOKIE_OPAQUE_VALUE_RE, GLUED_HEADER_FLAG_RE, COOKIE_ATTRIBUTE, COOKIE_ATTRIBUTE_VALUE_RE, cookieLayoutRe = (pair) => new RegExp("(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" + "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" + "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" + "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" + `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN}(?![A-Za-z0-9_-]))(?=${pair})`, "gi"), COOKIE_LAYOUT_RE, PRIVATE_COOKIE_LAYOUT_RE, COOKIE_LINE_LEAD_RE, COOKIE_CELL_LEAD_RE, CELL_END_RE, COOKIE_NEXT_LINE_RE, HIDDEN_COOKIE_LINE_RE, COOKIE_NAME_RE, COOKIE_NAME_MAX_CHARS = 128, COLOUR_CODE_RE, COLOUR_CODES_RE, MARK_RANGES, LINK_SLASH = "(?:\\\\?/|%2F)", LINK_PART_CHARS = "[A-Za-z0-9_*%=+.~-]", LINK_PART, LINK_QUERY_REST = `[^\\s#"'<>]{0,512}`, LAST_SIGN, FIRST_SIGN, LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]", shareLinks = ({
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, COLOUR_CODE = "(?:(?:\\u001b|\\^\\[|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]", BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, HIDDEN_SCHEME_USERINFO_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, BASE64_RUN_END_RE, BASE64_RUN_START_RE, COOKIE_HEAD_VALUE_RE, COOKIE_IN_RUN_RE, COOKIE_BEFORE_RUN = 16, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, BARE_MARK_LINE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, HIDDEN_NAME_RE, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_PART_RE, COOKIE_NAME_REACH = 64, COOKIE_HOLDER_WORDS, COOKIE_FLAG_WORDS, COOKIE_WORD = "cookie", COOKIE_JAR = "jar", COOKIE_OPAQUE_VALUE_RE, GLUED_HEADER_FLAG_RE, COOKIE_ATTRIBUTE, COOKIE_ATTRIBUTE_VALUE_RE, cookieLayoutRe = (pair) => new RegExp("(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" + "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" + "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" + "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" + `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN}(?![A-Za-z0-9_-]))(?=${pair})`, "gi"), COOKIE_LAYOUT_RE, PRIVATE_COOKIE_LAYOUT_RE, COOKIE_LINE_LEAD_RE, COOKIE_CELL_LEAD_RE, CELL_END_RE, COOKIE_NEXT_LINE_RE, HIDDEN_COOKIE_LINE_RE, COOKIE_NAME_RE, COOKIE_NAME_MAX_CHARS = 128, COLOUR_CODE_RE, COLOUR_CODES_RE, MARK_RANGES, LINK_SLASH = "(?:\\\\?/|%2F)", LINK_PART_CHARS = "[A-Za-z0-9_*%=+.~-]", LINK_PART, LINK_QUERY_REST = `[^\\s#"'<>]{0,512}`, LAST_SIGN, FIRST_SIGN, LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]", shareLinks = ({
   query,
   lazy
 }) => [
@@ -7873,6 +7874,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
   IPV4 = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
   BASIC_AUTH_URL_RE = /\b([a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/)([^\s/:@]{0,256}):(?!\d{1,5}\/)([^\s@]{1,4096})@/g;
+  HIDDEN_SCHEME_USERINFO_RE = new RegExp(`(${PLACEHOLDER_PATTERN}://)(?:(?:(?!${STRING_END})[^\\s/:@]|["'](?=:[^\\s"'[{])){0,256}:(?!\\d{1,5}/)(?:(?!${STRING_END}|${PLACEHOLDER_PATTERN}://)[^\\s@]){1,4096}|` + `(?:(?!${STRING_END})[^\\s/:?#@]){1,4096})@(?:(?:(?!${STRING_END})[^\\s/?#@]){1,4096}@)*`, "g");
   IPV4_PORT_RE = new RegExp(`\\b${IPV4}:\\d{1,5}\\b`, "g");
   FQDN_PORT_SOURCE_EXTS = "js|ts|tsx|jsx|py|json|rs|go|java|rb|php|c|cc|cpp|cxx|h|hpp|css|scss|sass|less|" + "html|htm|xml|yaml|yml|toml|ini|cfg|md|markdown|sh|bash|sql|vue|svelte|gradle|" + "kt|swift|scala|clj|ex|exs|erl|elm|dart|lua|pl|pm|r|jl|tf|lock|map|txt|csv|log";
   FQDN_PORT_RE = new RegExp("\\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+(?!(" + FQDN_PORT_SOURCE_EXTS + "):\\d)[a-zA-Z]{2,63}:\\d{1,5}\\b", "g");
@@ -18406,7 +18408,66 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
     return pageCandidate(vault, bare, scope);
   return artifactPath(vault, bare, scope, laneMatch);
 }
-var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, UNLISTED_PAGE, UNLISTED_SIGNALS;
+function unescapedLink(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+function calledPaths(called) {
+  const given = called.trim();
+  const opened = openedFile(given);
+  const file = opened === undefined ? given : unescapedLink(opened).split("#", 1)[0];
+  const whole = file.replace(FILE_SCHEME_RE, "").replaceAll("\\", "/").replace(ROW_BAR_RE, "");
+  const placed = whole.replace(LINK_LINES_RE, "");
+  const spelled = [
+    whole,
+    placed,
+    placed.replace(LINK_LINES_RE, ""),
+    whole.replace(LINK_BLOCK_RE, "")
+  ];
+  return [...new Set(spelled.map((path) => path.trim().replace(NOTE_EXT_RE, "")))];
+}
+function notesAt(pages, path) {
+  const name = nameAt(path);
+  if (name === "" || ADDRESS_RE.test(name))
+    return [];
+  if (isBrainArtifactId(name) && pages.hasPage(name))
+    return [];
+  const places = [...isAbsolute15(path) ? [path] : [], ...name.includes("/") ? [name] : []];
+  const at = places.flatMap((place) => [`${place}${PAGE_EXT2}`, place]).find(pages.hasPath);
+  return at === undefined ? pages.notes(name) : [pages.relOf(at)];
+}
+function destinationOf(rest) {
+  let open = 0;
+  for (const { 0: mark, index } of rest.matchAll(/[()]/gu)) {
+    if (mark === "(")
+      open += 1;
+    else if (open === 0)
+      return rest.slice(0, index);
+    else
+      open -= 1;
+  }
+  return rest;
+}
+function markdownTargets(rest) {
+  const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? destinationOf(rest).trim();
+  const readings = [/\s["'(].*$/su, LAST_TITLE_RE, /\?.*$/su].map((end) => whole.replace(end, ""));
+  return [whole, ...readings].map((target) => {
+    const plain = target.split("#", 1)[0];
+    return openedFile(plain) === undefined ? unescapedLink(plain) : plain;
+  });
+}
+function linkTargets(ref) {
+  const link = ref.trim().replace(/^!/u, "");
+  const body = ANCHORED_WIKILINK_RE.exec(link)?.[1];
+  const target = body === undefined ? [] : [stripWikilinkDecoration(body)];
+  if (!link.startsWith("[") || !link.endsWith(")"))
+    return target;
+  return [...target, ...link.split("](").slice(1).flatMap(markdownTargets)];
+}
+var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, ADDRESS_RE, NOTE_EXT_RE, ROW_BAR_RE, LINK_LINES_RE, LINK_BLOCK_RE, FILE_SCHEME_RE, LOCAL_ADDRESS_RE, openedFile = (address) => LOCAL_ADDRESS_RE.test(address) ? (/[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(address) ?? /^obsidian:\/\/vault\/[^/]+\/(.*)$/isu.exec(address))?.[1] : undefined, LINK_START_RE, nameAt = (path) => path.replace(LINK_START_RE, ""), RULE_FOLDER_RE, recordNames = (called) => calledPaths(called).map((path) => nameAt(path).replace(RULE_FOLDER_RE, "")), notesCalled = (pages, called) => calledPaths(called).flatMap((path) => notesAt(pages, path)), LAST_TITLE_RE, UNLISTED_PAGE, UNLISTED_SIGNALS;
 var init_artifact_ref_resolve = __esm(() => {
   init_path_safety();
   init_text();
@@ -18444,6 +18505,16 @@ var init_artifact_ref_resolve = __esm(() => {
     BRAIN_PENDING_REL
   ]);
   NONE = Object.freeze([]);
+  ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)/iu;
+  NOTE_EXT_RE = /\.md$/iu;
+  ROW_BAR_RE = /\/$/u;
+  LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
+  LINK_BLOCK_RE = /\^[^^/]*$/u;
+  FILE_SCHEME_RE = /^file:(?:\/\/(?:localhost)?)?(?=\/)(?:\/(?=[a-z]:))?/iu;
+  LOCAL_ADDRESS_RE = /^(?:file|obsidian):/iu;
+  LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+  RULE_FOLDER_RE = /^(?:(?:.*\/)?Brain\/)?(?:preferences|retired)\/(?=[^/]+$)/u;
+  LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
   UNLISTED_PAGE = `*${PAGE_EXT2}`;
   UNLISTED_SIGNALS = new Set(MEMORY_FOLDERS.filter((folder) => folder !== BRAIN_PREFERENCES_REL && folder !== BRAIN_RETIRED_REL).map((folder) => posix16.join(folder, UNLISTED_PAGE)));
 });
@@ -18493,7 +18564,7 @@ import { existsSync as existsSync12, statSync as statSync31 } from "node:fs";
 import { resolve as resolve28 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
-  return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION);
+  return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION) || linkTargets(trimmed).some(isPagePath);
 }
 function preferenceIdIsPrivate(vault, id, fromStore, scope, configPath) {
   if (fromStore || vault === null)
@@ -18562,19 +18633,19 @@ function batchScope(b, vault, fromStore, configPath) {
   }
   return scope;
 }
-function linkedNotes(notes, ref) {
-  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
-  if (body === undefined)
-    return [];
-  const target = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(/\.md$/iu, "");
-  return NO_NOTE_RE.test(target) || isBrainArtifactId(target) ? [] : notes.named(target);
+function recordLink(ref) {
+  if (!/^!?\[(?!\[)/u.test(ref.trim()))
+    return ref;
+  const id = linkTargets(ref).flatMap(recordNames).find(isBrainArtifactId);
+  return id === undefined ? ref : `[[${id}]]`;
 }
 function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath, notes = vault === null ? undefined : vaultNoteNames(vault)) {
   let guessSpared = guessed === undefined;
-  for (const ref of refs) {
-    if (ref === undefined || ref === "")
+  for (const given of refs) {
+    if (given === undefined || given === "")
       continue;
-    const isGuess = !guessSpared && ref === guessed;
+    const ref = recordLink(given);
+    const isGuess = !guessSpared && given === guessed;
     if (isGuess)
       guessSpared = true;
     const id = extractId(ref) ?? (fromStore ? preferenceIdOfPath(ref) : undefined);
@@ -18610,11 +18681,10 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
-    if (rel === null || !existsSync12(resolve28(vault, rel))) {
-      const named = notes === undefined ? [] : linkedNotes(notes, ref);
-      if (named.some((path) => isPrivatePageFile(resolve28(vault, path), vault)))
-        return true;
-    }
+    const lookup = notes === undefined ? undefined : noteLookup(vault, notes);
+    const named = lookup && linkTargets(ref).flatMap((target) => notesCalled(lookup, target));
+    if (named?.some((path) => isPrivatePageFile(resolve28(vault, path), vault)))
+      return true;
     if (rel === null)
       continue;
     const abs = resolve28(vault, rel);
@@ -18623,7 +18693,15 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
   }
   return false;
 }
-var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false, NO_NOTE_RE;
+var PAGE_EXTENSION = ".md", isPagePath = (target) => /\.md$/iu.test(target) && !ADDRESS_RE.test(target), PREFERENCE_DIRS, batch = null, judgingOff = false, CODE_FILE_RE, noteLookup = (vault, notes) => ({
+  hasPage: () => true,
+  hasPath: (path) => {
+    const at = resolve28(vault, path);
+    return pathIsInside(at, vault) && statSync31(at, { throwIfNoEntry: false })?.isFile() === true;
+  },
+  notes: (name) => CODE_FILE_RE.test(name) ? [] : notes.named(name),
+  relOf: (path) => path
+});
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
   init_paths();
@@ -18639,7 +18717,7 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
-  NO_NOTE_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
+  CODE_FILE_RE = /\/[^/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
 });
 
 // src/core/vault-adapter/vault-binding.ts

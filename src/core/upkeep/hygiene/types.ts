@@ -68,11 +68,16 @@ export interface HygieneDetectorContext {
    * May a caller below local reach see what this reference names, a page
    * id, a path or a wikilink? A detector that names several pages in one
    * finding leaves a refused one out first, since a finding with one refused
-   * page is dropped whole after the scan, and a claim is read only when its
-   * source is seen. Absent at local reach: a fault is looked for in the
-   * whole brain there.
+   * page is dropped whole after the scan. Absent at local reach: a fault is
+   * looked for in the whole brain there.
    */
   readonly visible?: (ref: string) => boolean;
+  /**
+   * May that caller see what the source of a claim or a recall record names, in
+   * any spelling? Either is read only when it may. Without it {@link visible}
+   * is asked about a claim.
+   */
+  readonly sourceVisible?: (source: string) => boolean;
 }
 
 export type HygieneDetector = (

@@ -105,6 +105,21 @@ export function listRecallTelemetry(
 }
 
 /**
+ * What a record names: its source references and the artifacts it surfaced,
+ * each by its path and by its id, since an emitter may have only one of them.
+ */
+export function recordArtifactRefs(record: ContinuityRecord): ReadonlyArray<string> {
+  const surfaced = record.payload["top_artifacts"];
+  const named: ReadonlyArray<{ readonly id?: unknown; readonly path?: unknown } | null> = [
+    ...record.sourceRefs,
+    ...(Array.isArray(surfaced) ? surfaced : []),
+  ];
+  return named
+    .flatMap((each) => [each?.path, each?.id])
+    .filter((ref): ref is string => typeof ref === "string" && ref !== "");
+}
+
+/**
  * The summary fold over an already-listed set of records. Split from
  * {@link summarizeRecallTelemetry} so a reader that must apply its own
  * record boundary first (the MCP tool applies the caller's reach and

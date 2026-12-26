@@ -14,10 +14,17 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { artifactRefView } from "../../../src/core/brain/artifact-ref-view.ts";
+import {
+  type ArtifactRef,
+  artifactRefView,
+  everyArtifactRefView,
+} from "../../../src/core/brain/artifact-ref-view.ts";
 import { logEntryArtifactRefs } from "../../../src/core/brain/log.ts";
 import type { BrainLogEntry } from "../../../src/core/brain/log.ts";
+import { textShown } from "../../../src/core/brain/log-events-at-reach.ts";
+import { markdownLinksTo, wikilinksTo } from "../../helpers/note-spellings.ts";
 
 const HIDDEN_ID = "pref-hidden";
 const HIDDEN_REL = `Brain/preferences/${HIDDEN_ID}.md`;
@@ -234,4 +241,124 @@ describe("absolute and Windows spellings", () => {
       expect(hidingView().visible(`Brain\\preferences\\${HIDDEN_ID}.md`)).toBe(false);
     },
   );
+});
+
+describe("a link that calls a note by its name", () => {
+  const NAMED = [
+    "Quarry",
+    "Notes/deep/Cavern",
+    "Notes/deep/Survey.draft",
+    "Notes/Round (one (two (three)))",
+    "Notes/ret-ro",
+  ];
+  const NOTES = [...NAMED.map((path) => `${path}.md`), "Archive/Plan.md"];
+  const LINKS = [
+    ...NAMED.flatMap((path) => [...wikilinksTo(path), ...markdownLinksTo(path)]),
+    // A note at the root of the vault has the name too, and is open.
+    "[[Plan]]",
+    "[it](Plan.md)",
+  ];
+
+  beforeEach(() => {
+    mkdirSync(join(vault, "Notes", "deep"), { recursive: true });
+    mkdirSync(join(vault, "Archive"));
+    for (const rel of [...NOTES, "Plan.md"]) writeFileSync(join(vault, rel), "text\n");
+  });
+
+  // A disk that ignores letter case finds a file by the path a link spells.
+  const hidden = new Set(NOTES.map((rel) => rel.toLowerCase()));
+  const isShown = (rel: string): boolean => !hidden.has(rel.toLowerCase());
+  const belowLocal = () => artifactRefView(vault, isShown, () => false, true);
+
+  test("is judged by every note of that name below local reach", () => {
+    const view = belowLocal();
+    expect(LINKS.filter((link) => view.visible(link))).toEqual([]);
+  });
+
+  test("is judged so by a second rule asked beside the reach", () => {
+    const reach = artifactRefView(
+      vault,
+      () => true,
+      () => false,
+      true,
+    );
+    const view = everyArtifactRefView(reach, artifactRefView(vault, isShown));
+    expect(LINKS.filter((link) => view.visible(link))).toEqual([]);
+  });
+
+  test("is judged so by its whole path on this machine", () => {
+    const view = belowLocal();
+    const path = join(vault, "Notes", "deep", "Cavern");
+    const round = `${vault}/Notes/deep/../deep//Cavern.md`;
+    const links = [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`, `[it](${round})`];
+    const address = `${pathToFileURL(path).href}.md`;
+    const addresses = [
+      address,
+      address.replace("file:///", "file:/"),
+      address.replace("file:///", "file://localhost/"),
+    ];
+    for (const link of [...links, ...addresses.map((each) => `[it](${each})`)]) {
+      expect(view.visible(link), link).toBe(false);
+    }
+    // Another note has the name too; the path is the one of the open note alone.
+    expect(view.visible(`[it](${join(vault, "Plan.md")})`)).toBe(true);
+    writeFileSync(join(vault, "Notes", "Quarry.md"), "text\n");
+    expect(view.visible(`[it](${join(vault, "Notes", "Quarry.md")})`)).toBe(true);
+  });
+
+  test("names nothing hidden when no note has the name, or as a word without brackets", () => {
+    const view = belowLocal();
+    for (const ref of [
+      "[[nowhere]]",
+      "[it](nowhere.md)",
+      "[[Quarry two]]",
+      "[[src/Quarry.ts:12]]",
+      "https://example.com/Quarry",
+      "Quarry",
+      "Plan.md",
+    ]) {
+      expect(view.visible(ref), ref).toBe(true);
+    }
+  });
+
+  test("is not looked up at local reach", () => {
+    const view = artifactRefView(vault, isShown);
+    expect(view.visible("[[Cavern]]")).toBe(true);
+    expect(view.visible("[[Notes/deep/Cavern]]")).toBe(false);
+  });
+
+  test("is asked about each note of a name once, however many rows give the name", () => {
+    for (let at = 0; at < 50; at++) {
+      mkdirSync(join(vault, "Many", `d${at}`), { recursive: true });
+      writeFileSync(join(vault, "Many", `d${at}`, "index.md"), "text\n");
+    }
+    const view = belowLocal();
+    let asked = 0;
+    const visible = (ref: ArtifactRef): boolean => {
+      asked += 1;
+      return view.visible(ref);
+    };
+    const counted = Object.freeze({ ...view, visible });
+    const joined = everyArtifactRefView(counted);
+    const costOf = (read: () => unknown): number => {
+      asked = 0;
+      read();
+      return asked;
+    };
+    expect(costOf(() => joined.visible("[[index#1]]"))).toBeGreaterThan(50);
+    expect(costOf(() => joined.visible("[[index#2]]"))).toBeLessThan(10);
+    expect(costOf(() => textShown(counted, "row 1 on [it](index.md)"))).toBeGreaterThan(50);
+    expect(costOf(() => textShown(counted, "row 2 on [it](index.md)"))).toBeLessThan(10);
+    expect(costOf(() => textShown(counted, "[[index#3]]"))).toBeLessThan(10);
+  });
+
+  test("a link of any length is read in time that grows with it", () => {
+    const view = belowLocal();
+    const started = performance.now();
+    for (const unit of ["](", "((", "^", ' "', "./", ":1", "%41", "[["]) {
+      view.visible(`[it](${unit.repeat(50_000)})`);
+      view.visible(`[[${unit.repeat(50_000)}]]`);
+    }
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
 });

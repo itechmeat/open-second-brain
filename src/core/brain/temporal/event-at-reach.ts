@@ -9,6 +9,7 @@
 
 import type { ArtifactRefView } from "../artifact-ref-view.ts";
 import {
+  artifactShown,
   DREAM_SUMMARY_SLOTS,
   recordShown,
   textShown,
@@ -36,7 +37,8 @@ export function eventAtReach(refs: ArtifactRefView, ev: TemporalEvent): Temporal
     const { at, prefId, artifact, text, reason } = ev;
     const shown =
       (prefId === undefined || recordShown(refs, prefId, at)) &&
-      [artifact, text, reason].every((each) => each === undefined || textShown(refs, each, at));
+      (artifact === undefined || artifactShown(refs, artifact, at)) &&
+      [text, reason].every((each) => each === undefined || textShown(refs, each, at));
     return shown ? ev : null;
   }
   const summary = ev.dreamSummary;

@@ -1264,17 +1264,22 @@ const LIVES: ReadonlyArray<readonly [string, ReadonlyArray<boolean>]> = [
 const dayOf = (day: number): string => `2026-05-${String(day).padStart(2, "0")}T00:00:00Z`;
 
 /** The rules `hidden` tells of, with the pages they ended as; the last is retired too when `all`. */
-function usedAgain(at: StoreEnv, hidden: ReadonlyArray<boolean>, all: boolean): string[] {
+function usedAgain(
+  at: StoreEnv,
+  hidden: ReadonlyArray<boolean>,
+  all: boolean,
+  slug = "again",
+): string[] {
   return hidden.map((isHidden, index) => {
     const word = isHidden ? HIDDEN : "shown";
     const start = 1 + index * 4;
     const made = dayOf(start);
     const principle = `The ${word} rule ${index}`;
-    const page = rule(at, "again", { made, principle, hidden: isHidden });
+    const page = rule(at, slug, { made, principle, hidden: isHidden });
     appendApplyEvidence(
       at.vault,
       {
-        pref_id: "pref-again",
+        pref_id: `pref-${slug}`,
         artifact: `[[notes/${word}-${index}]]`,
         agent: "tester",
         result: "applied",
@@ -1283,7 +1288,7 @@ function usedAgain(at: StoreEnv, hidden: ReadonlyArray<boolean>, all: boolean): 
       { platformDirsEnv: processDirsEnv(), now: new Date(dayOf(start + 1)) },
     );
     const { dream } = BRAIN_LOG_EVENT_KIND;
-    const body = { run_id: `run-${index}`, confirmed: [`[[pref-again|${principle}]]`] };
+    const body = { run_id: `run-${index}`, confirmed: [`[[pref-${slug}|${principle}]]`] };
     const timestamp = dayOf(start + 1).replace("T00:00", "T00:01");
     appendLogEvent(at.vault, { timestamp, eventType: dream, body }, { deviceId: "" });
     if (!all && index === hidden.length - 1) return page;
@@ -1373,6 +1378,98 @@ describe("on page files", () => {
     const diff = await tool(at, REMOTE, "brain_agent_diff", { agents: ["tester", "other"] });
     expect(diff).toContain("the shown use 0");
     expect(diff).not.toContain(HIDDEN);
+  });
+
+  test("a link to the page of a rule is judged by the rule of its time", async () => {
+    const at = brain("files");
+    usedAgain(at, [true, false], true);
+    const links = ["[it](pref-again.md)", "[[pref-again.md]]", "[[pref-again]]", "pref-again"];
+    for (const [day, word] of [
+      [2, HIDDEN],
+      [6, "shown"],
+    ] as const) {
+      for (const link of links) {
+        const timestamp = dayOf(day).replace("T00:00", "T00:02");
+        const body = { text: `read ${link}, the ${word} one` };
+        appendLogEvent(at.vault, { timestamp, eventType: BRAIN_LOG_EVENT_KIND.note, body });
+      }
+    }
+    const { events } = await query(at, REMOTE, { since: "2026-05-01" });
+    const notes = events.filter((row: { body: { text?: string } }) => row.body.text !== undefined);
+    expect(notes.map((row: { body: { text: string } }) => row.body.text)).toEqual(
+      links.map((link) => `read ${link}, the shown one`),
+    );
+  });
+
+  for (const slug of ["again", "tea & milk"]) {
+    const id = `pref-${slug}`;
+    const links = [
+      `[it](${id}.md)`,
+      `[it](./${id}.md)`,
+      `[it](${id}.md:12:5)`,
+      `[it](<${id}.md>)`,
+      `[[${id}]]`,
+      `[[./${id}]]`,
+      `[[${id}:12]]`,
+      `[[${id}:L3-L9|a label]]`,
+      `[[preferences/${id}]]`,
+      `[[Brain/preferences/${id}]]`,
+      `[[Brain/preferences/${id}.md]]`,
+      `[it](../preferences/${id}.md)`,
+      `[it](Brain/preferences/${encodeURIComponent(id)}.md)`,
+    ];
+    // Each rule of the slug has a private one after it or before it, live or retired.
+    for (const [lives, all] of [
+      [[false, true], true],
+      [[false, true], false],
+      [[true, false], false],
+    ] as const) {
+      const title = `${id}, ${lives.map((isHidden) => (isHidden ? "private" : "open")).join(" then ")}`;
+      test(`every link is judged by the rule of its time: ${title}, ${all ? "retired" : "live"}`, async () => {
+        const at = brain("files");
+        usedAgain(at, lives, all, slug);
+        const marks = lives.map((_, index) =>
+          links.map((link, nth) => {
+            const timestamp = dayOf(2 + index * 4).replace("T00:00", "T00:02");
+            const mark = `mark-${index}-${nth}`;
+            const { note, applyEvidence } = BRAIN_LOG_EVENT_KIND;
+            const text = `read ${link} today, ${mark}s`;
+            appendLogEvent(at.vault, { timestamp, eventType: note, body: { text } });
+            const about = { preference: id, artifact: link, agent: `${mark}a` };
+            appendLogEvent(at.vault, { timestamp, eventType: applyEvidence, body: about });
+            return [`${mark}s`, `${mark}a`] as const;
+          }),
+        );
+        const { events } = await query(at, REMOTE, { since: "2026-05-01" });
+        const answer = JSON.stringify(events);
+        const seen = marks.map((ofRule) =>
+          ofRule.filter(([sentence]) => answer.includes(sentence)),
+        );
+        const used = marks.map((ofRule) =>
+          ofRule.filter(([, artifact]) => answer.includes(artifact)),
+        );
+        for (const [index, isHidden] of lives.entries()) {
+          if (isHidden) {
+            expect([...seen[index]!, ...used[index]!]).toEqual([]);
+            continue;
+          }
+          expect(seen[index]).toEqual(marks[index]!);
+          expect(used[index]).toEqual(marks[index]!);
+        }
+      });
+    }
+  }
+
+  test("a page elsewhere that shares the name of a retired rule is judged by itself", async () => {
+    const at = brain("files");
+    usedAgain(at, [false], true);
+    log(at, 1, BRAIN_LOG_EVENT_KIND.note, { text: "read [[pref-again.md]] today" });
+    const rows = async () => (await query(at, REMOTE, { since: DAY })).events.length;
+    expect(await rows()).toBe(1);
+    const copy = join(at.vault, "Brain", "archive", "ret-again.md");
+    mkdirSync(dirname(copy), { recursive: true });
+    writeFileSync(copy, MARKED.replace("---\n", "---\naliases: [pref-again]\n"));
+    expect(await rows()).toBe(0);
   });
 
   test("a path in a sentence is judged with the spaces of its name", async () => {

@@ -59,8 +59,10 @@ import type { ArtifactRef, ArtifactRefView } from "../../core/brain/artifact-ref
 import {
   type ArtifactRefScope,
   artifactRefScope,
+  LAST_TITLE_RE,
   laneRefMatch,
   memoryPageRel,
+  openedFile,
   resolveArtifactRef,
   storeLaneEntryAt,
   withReferenceFold,
@@ -199,6 +201,32 @@ export function recordedRefShown(
 }
 
 /**
+ * `view`, asked about what a record says it was taken from: the source of a
+ * claim, for one. The field holds a reference and nothing else, in any spelling,
+ * so below local reach the judge of recorded sources answers too
+ * ({@link recordedSources}). A source that names no page is shown, as `view`
+ * shows it: a claim may cite a note nobody has written, and one the hygiene
+ * resolver settled cites the resolver. At local reach it is `view` as it is.
+ */
+export function sourceRefView(ctx: ServerContext, view: ArtifactRefView): ArtifactRefView {
+  const reach = sourceReach(ctx);
+  if (!reach.belowLocal) return view;
+  // With no vault the records are read below the stand-in root.
+  const vault = laneVaultRoot(contextVault(ctx));
+  const { verdict } = recordedSources(vault, readableAtContextReach(ctx), view, reach);
+  const visible = (ref: ArtifactRef): boolean =>
+    view.visible(ref) && (!ref || verdict(ref) !== "withheld");
+  return Object.freeze({
+    ...view,
+    filtersNothing: false,
+    visible,
+    row: (...refs: ReadonlyArray<ArtifactRef>) => refs.every(visible),
+    keep: <T>(rows: ReadonlyArray<T>, refsOf: (row: T) => ReadonlyArray<ArtifactRef>) =>
+      rows.filter((row) => refsOf(row).every(visible)),
+  });
+}
+
+/**
  * The judge of the sources of one request.
  *
  * A file at the path a name spells is judged as that path: read as a
@@ -208,9 +236,10 @@ export function recordedRefShown(
  * answers to and a signal under its own ({@link recordIdsAt}): one retired or
  * moved to another folder since is not gone.
  *
- * When no name of a link finds a page, it is asked once, as it was
- * written, where its record is now ({@link recordNow}), then which notes have
- * that name ({@link notesByName}; all of them must be shown), then whether a
+ * Below local reach a link that finds a page by a name without a folder is
+ * asked about every note of that name. When no name of a link finds a page, it
+ * is asked once, as it was written, where its record is now
+ * ({@link recordNow}), then which notes have that name ({@link notesByName}; all of them must be shown), then whether a
  * looser reading of it names a note that is withheld ({@link looseNames}),
  * then whether it has the form of a page at all ({@link pageForms}). A source
  * longer than {@link LONGEST_SOURCE} is not looked at, and neither is one with
@@ -226,7 +255,7 @@ export function recordedSources(
   vault: string,
   readable: ReadablePredicate,
   refs: Pick<ArtifactRefView, "visible">,
-  { vaultless }: SourceReach,
+  { belowLocal, vaultless }: SourceReach,
 ): RecordedSources {
   const placesOf = vaultPlaces(vault);
   const scope = artifactRefScope(vault);
@@ -296,8 +325,19 @@ export function recordedSources(
     });
     return pageLike && !link.forms.some(files.has) ? "gone" : "none";
   };
-  const linkVerdict = (link: SourceLink): Verdict =>
-    spellings(link.targets).some(findsPage) ? "page" : unfound(link);
+  // A name without a folder stands for every note that has it, also when one of
+  // them is where the name is read as a path. Plain text with `.md` is a path.
+  // Which folder `./` and `../` of a link count from is not known.
+  const namesakesShown = ({ targets, linked }: SourceLink): boolean =>
+    targets
+      .map((name) => (linked ? name.replace(/^(?:\.{1,2}\/)+/u, "") : name))
+      .filter((name) => !name.includes("/") && !RECORD_ID_RE.test(name))
+      .filter((name) => linked || !name.endsWith(".md"))
+      .every((name) => named(name.replace(/\.md$/iu, "")).every(shownAt));
+  const linkVerdict = (link: SourceLink): Verdict => {
+    if (!spellings(link.targets).some(findsPage)) return unfound(link);
+    return !belowLocal || namesakesShown(link) ? "page" : "withheld";
+  };
   const judged = (source: string): Verdict => {
     if (!spelledShown(source)) return "withheld";
     if (!lookedAt(source)) return "none";
@@ -442,9 +482,6 @@ const BALANCED_DESTINATION_RE = /^(?:[^()]|\([^()]*\))*/u;
 
 /** The title after a Markdown destination. */
 const LINK_TITLE_RE = /\s(?:["'].*|\([^()]*\)\s*)$/su;
-
-/** The last title alone, after a name that may hold quotes too. */
-const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
 
 /** The place in a page a reference points at: `:12`, `:10-20` or `:L10-L20`. */
 const LINE_RANGE_RE = /:L?\d+(?:-L?\d+)?$/u;
@@ -632,8 +669,7 @@ const ESCAPES_RE = /(?:%[0-9a-f]{2})+/giu;
 function looseNames(name: string, vaultName: string): ReadonlyArray<string> {
   let text = trimmed(name.replace(UNSEEN_RE, ""), WRAPPING_RE);
   if (LOCAL_ADDRESS_RE.test(text)) {
-    const query = /[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(text);
-    text = query?.[1] ?? text.replace(LOCAL_ADDRESS_RE, "/");
+    text = openedFile(text) ?? text.replace(LOCAL_ADDRESS_RE, "/");
   } else if (ADDRESS_RE.test(text)) {
     const labelled = text.replace(ADDRESS_RE, "");
     if (labelled.startsWith("//") || !/[\\/]/u.test(labelled)) return [];

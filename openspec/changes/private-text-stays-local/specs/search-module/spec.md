@@ -218,6 +218,87 @@ A context pack, a prepared context, a receipt, a trigger, a finding and a list o
 - **WHEN** a remote reader asks for a context pack
 - **THEN** the text of every page is the text as it was written
 
+### Requirement: An entry follows the note it cites, however the reference is written
+
+A claim, a finding, a log row and a recall record that cite a note SHALL be shown to a remote reader only when that reader may read the note, and no count, id or verdict of the answer SHALL rest on one that is left out, save the two named below. The name of the note alone, with or without `.md`, a heading, a block or an alias, in any letter case and with any part of its folders, and a Markdown link SHALL count as its path does. The answers to a reader on the same machine SHALL NOT change.
+
+#### Scenario: A note cited by its name alone
+
+- **GIVEN** a private note and two claims that contradict each other and cite it as `[[note]]`
+- **WHEN** a remote reader asks for the conflicts, the claims or a hygiene scan
+- **THEN** the answer is the one of a brain without these claims
+- **AND** on the same machine both claims are shown
+
+#### Scenario: The same note in another spelling
+
+- **WHEN** the claims, a log row or a recall record cite the note with `.md`, a heading, a block, an alias, another letter case, a part of its folders or a Markdown link
+- **THEN** a remote reader is shown none of them, for each of these spellings alike
+
+#### Scenario: A path or an address in a sentence of a log row
+
+- **WHEN** the sentence names the note by its path with the separators of Windows, with `.MD`, or by the address that opens it in Obsidian
+- **THEN** a remote reader is not shown the row
+
+#### Scenario: A row about a rule whose id was used twice
+
+- **GIVEN** an open rule that was retired and a private rule that has its id since
+- **WHEN** a row links the id or the page of the rule, with any part of the folders
+- **THEN** a remote reader is shown the row from the time of the open rule and not the one from the time of the private rule
+
+#### Scenario: The part of the store a row goes to
+
+- **WHEN** a row whose links lead to a private note, as a wikilink or a Markdown link, is written to the store
+- **THEN** it goes to the private part, so a machine that has the shared part alone does not hold it
+
+#### Scenario: Figures worked out from recall records and log rows
+
+- **GIVEN** a recall record that cites a private note beside an open one
+- **WHEN** a remote reader asks for the cost or the dead weight of recall, or for the unused rules in a hygiene scan
+- **THEN** each figure is the one of a brain without this record
+- **AND** the observed reuse and the use a context receipt reports, which hold a verdict for each artifact, leave out the one about the private note alone
+
+#### Scenario: The two results that rest on every recall record
+
+- **WHEN** a remote reader searches, or asks for the gaps of recall
+- **THEN** the order of the results and the number of times a gap was found rest on every recall record
+- **AND** neither names the private note a record cites
+
+### Requirement: A name several notes have is judged by all of them
+
+An entry that cites a name several notes have SHALL be shown to a remote reader only when that reader may read each of these notes.
+
+#### Scenario: An open note and a private one of the same name
+
+- **GIVEN** an open note and a private note of the same name in different folders
+- **WHEN** a claim cites that name alone
+- **THEN** a remote reader is not shown the claim
+- **AND** a claim that cites the open note by its full path without a link is shown
+
+### Requirement: A link that names no note hides nothing
+
+A claim, a log row or a recall record whose link names no note SHALL be shown to a remote reader. A reference that is, as a whole, a path that ends in `.md` and leads to no file SHALL be withheld, as plain text and in double brackets, since the page may have been private before it was moved or deleted. Such a path inside a sentence of a log row names nothing and hides nothing.
+
+#### Scenario: A note nobody has written
+
+- **GIVEN** a claim that cites `[[a note to write]]`, and no note of that name
+- **WHEN** a remote reader asks for the claims
+- **THEN** the claim is shown
+
+#### Scenario: A path that leads to no file
+
+- **WHEN** a claim cites `Notes/gone.md` or `[[Notes/gone.md]]`, and there is no such file
+- **THEN** a remote reader is not shown the claim
+
+### Requirement: A refusal names no page its caller may not read
+
+A refusal to retire a copy SHALL name, of the pages that link to it, only those its caller may read, and SHALL say when there is another.
+
+#### Scenario: Locked pages that link to a copy
+
+- **GIVEN** a copy that an open page and a private page link to, and both pages are locked
+- **WHEN** a remote reader asks to retire the copy
+- **THEN** the refusal names the open page alone, and says that there is a page it does not name
+
 ### Requirement: A private region of an open page is not shown to a remote reader
 
 The text of a private region on a page a remote reader may read SHALL give way to a fixed placeholder in tool results, resource bodies and refusals. Where an answer holds a piece cut from the page, the page SHALL decide which part of the piece is private. The answer to a reader on the same machine SHALL NOT change.
