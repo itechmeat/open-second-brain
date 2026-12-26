@@ -244,7 +244,8 @@
         "Merges two same-topic, same-scope rules: unions evidence, sums counters, retires the dropped one as merged",
         "Sets, changes or clears the expiration_date of a signal or preference by id",
         "Audits each mutation (agent, reason, revision, hash) as per-device JSONL or a store row; skips no-op updates",
-        "Keeps a per-field before and after edit history beside each preference (brain history)"
+        "Keeps a per-field before and after edit history beside each preference (brain history)",
+        "Lets the owner restore a rule the pass retired before a use of it had arrived (`brain rules restore`)"
       ],
       "limits": [
         "Merge takes only confirmed or quarantined rules of one topic and scope, and takes no snapshot",
@@ -261,7 +262,8 @@
           "brain merge",
           "brain expire",
           "brain history",
-          "brain audit"
+          "brain audit",
+          "brain rules restore"
         ],
         "mcp": ["brain_query", "brain_expire", "brain_audit"],
         "config": ["guardrails"]

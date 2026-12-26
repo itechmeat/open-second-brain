@@ -15,6 +15,7 @@ export const DREAM_GROUPS: Readonly<
       "loadDreamOperations",
       "loadDreamScanOperations",
       "loadDreamStatusOperations",
+      "loadRestoreOperations",
     ],
   },
   scan: { "./dream-scan.ts": ["requireDreamScanOperations", "scanBrain"] },
@@ -191,6 +192,9 @@ export const DREAM_GROUPS: Readonly<
     "./queue/constants.ts": ["RELEASE_EGRESS_REFUSED", "RELEASE_SHADOW"],
     "./queue/decision-executor.ts": ["runDecisionExecutor"],
   },
+  restore: {
+    "./restore-plan.ts": ["RestoreNeedsStoreError", "acceptRestore", "applyRestore", "planRestore"],
+  },
 };
 
 /** The types the door forwards, by the file that declares each. */
@@ -231,6 +235,14 @@ export const DREAM_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   "./queue/queue.ts": ["AnswerInput", "DreamQueue", "ProduceSpec", "TakenItem"],
   "./queue/run-record.ts": ["DreamRunLease", "DreamRunRecord"],
+  "./restore-plan.ts": [
+    "RestorableRule",
+    "RestoreFact",
+    "RestoreOperations",
+    "RestorePlan",
+    "RestoreRefusal",
+    "RestoreResult",
+  ],
   "./topic-plan-types.ts": [
     "CreatedTopic",
     "MergeProposal",

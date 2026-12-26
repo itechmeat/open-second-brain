@@ -40,6 +40,8 @@ export type {
   RulesDreamPassGroup,
   RulesDreamScanGroup,
   RulesRecordReadsGroup,
+  RulesRestoreGroup,
+  RulesRestoreReadsGroup,
   RulesSignalsGroup,
   RulesStandingGroup,
   RulesSubjectsGroup,
@@ -84,6 +86,7 @@ export type { StorePreferencePage } from "./preference-page-write.ts";
 export type { SessionRefOrigin, SignalSessionRefLookup } from "./preference-provenance.ts";
 export type { PreferencePlanReads, WritePreferenceInput } from "./preference.ts";
 export type { OwnerScopeDelivery } from "./preferences-collect.ts";
+export type { RestoreOutcome, RestoreRuleOptions, RuleRestore, RuleRetirement } from "./restore.ts";
 export type { RetentionReviewReport } from "./retention.ts";
 export type { RetireSibling } from "./retire-siblings.ts";
 export type { ClassifyItem } from "./rule-classify.ts";

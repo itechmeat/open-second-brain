@@ -37,6 +37,8 @@ import {
   artifactRefScope,
   type LaneRefMatch,
   laneRefMatch,
+  hiddenNotes,
+  linkTargets,
   listedOnce,
   memoryRecordRel,
   type NamedPages,
@@ -133,6 +135,20 @@ export const UNFILTERED_ARTIFACT_REFS: ArtifactRefView = Object.freeze({
 });
 
 /**
+ * Whether every note the link `ref` may lead to is shown. A person links a note
+ * by its name, so a link that finds no page as a path or an id still names one,
+ * and a name that several notes have names all of them. Asked below local
+ * reach alone. A text that is no link is not looked up: a word is no name.
+ */
+function linkedNotesShown(
+  pages: NamedPages,
+  visible: (rel: string) => boolean,
+): (ref: string) => boolean {
+  const hidden = hiddenNotes(pages, visible);
+  return (ref) => linkTargets(ref).every((target) => hidden(target).length === 0);
+}
+
+/**
  * Bind one per-path rule to one vault, as a reference-shaped view.
  *
  * `pathVisible` is handed the shared per-response frontmatter cache, the
@@ -153,7 +169,8 @@ export const UNFILTERED_ARTIFACT_REFS: ArtifactRefView = Object.freeze({
  * a reference whose match is a lane entry is judged as that entry's page,
  * in whichever spelling named it (an id ending in `.md`, an extensionless
  * path), and a reference whose resolution throws is withheld, that row
- * only (design R3). Each reference is judged with one lane match and one
+ * only (design R3). The notes a link names are judged too
+ * ({@link linkedNotesShown}). Each reference is judged with one lane match and one
  * read of the fold of every partition (design R15).
  */
 export function artifactRefView(
@@ -171,6 +188,7 @@ export function artifactRefView(
   // ({@link listedOnce}) instead of asked for each.
   const verdicts = new Map<string, boolean>();
   const scope = listedOnce(vault, artifactRefScope(vault));
+  const pages = vaultNamedPages(vault, scope);
   const judge = (ref: string): boolean => {
     // A bare id with no artifact on disk names nothing that could be
     // hidden - see `artifact-ref-resolve.ts` for why that reading is only
@@ -182,6 +200,7 @@ export function artifactRefView(
     }
     let rel: string | null;
     try {
+      if (withholdsPrivate && !linksShown(ref)) return false;
       // A shared lane entry is judged as its own page, whichever spelling
       // named it (design R3), after the memory record a bare id may also
       // name, which is judged first, as `resolveArtifactRef` does.
@@ -214,6 +233,7 @@ export function artifactRefView(
     verdicts.set(ref, verdict);
     return verdict;
   };
+  const linksShown = linkedNotesShown(pages, visible);
   return Object.freeze({
     filtersNothing: false,
     ...(withholdsPrivate ? { withholdsPrivate: true } : {}),
@@ -221,7 +241,7 @@ export function artifactRefView(
     row: (...refs: ReadonlyArray<ArtifactRef>) => refs.every(visible),
     keep: <T>(rows: ReadonlyArray<T>, refsOf: (r: T) => ReadonlyArray<ArtifactRef>) =>
       rows.filter((r) => refsOf(r).every(visible)),
-    pages: vaultNamedPages(vault, scope),
+    pages,
   });
 }
 
@@ -235,9 +255,17 @@ export function artifactRefView(
 export function everyArtifactRefView(...views: ReadonlyArray<ArtifactRefView>): ArtifactRefView {
   const live = views.filter((v) => !v.filtersNothing);
   if (live.length === 0) return UNFILTERED_ARTIFACT_REFS;
-  const visible = (ref: ArtifactRef): boolean => live.every((v) => v.visible(ref));
+  const shown = (ref: ArtifactRef): boolean => live.every((v) => v.visible(ref));
   // Which pages a name stands for is the same for every rule over one vault.
   const pages = live.find((v) => v.pages !== undefined)?.pages;
+  // Below local reach every rule judges the notes a link names, not only the
+  // one that restricts reach.
+  const linksShown =
+    pages !== undefined && live.some((v) => v.withholdsPrivate === true)
+      ? linkedNotesShown(pages, shown)
+      : undefined;
+  const visible = (ref: ArtifactRef): boolean =>
+    shown(ref) && (!ref || linksShown === undefined || linksShown(ref));
   return Object.freeze({
     filtersNothing: false,
     ...(live.some((v) => v.withholdsPrivate === true) ? { withholdsPrivate: true } : {}),

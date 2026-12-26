@@ -26,7 +26,7 @@ import { statSync } from "node:fs";
 
 import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { ownAppendCount } from "../store/own-appends.ts";
-import { readStoreLogEvents } from "../store/read/log-events.ts";
+import { readStoreLogEvents, readStoreLogEventsReport } from "../store/read/log-events.ts";
 import { readSource } from "../store/read/read-context.ts";
 import { listShards } from "../store/shard-list.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
@@ -211,6 +211,33 @@ function readDays(
     [];
   // Frozen: a read pass hands the same days to every reader in it.
   return Object.freeze([...groupByDay(events.map((e) => e.entry)).values()]) as LogDay[];
+}
+
+/**
+ * The days of the store's whole log, with the parts of it that could not be
+ * read: for a caller that decides by what is not there.
+ */
+export function storeLogDaysReport(
+  vault: string | null,
+  context: LogDaysContext,
+): {
+  readonly days: ReadonlyArray<LogDay>;
+  readonly unreadable: ReadonlyArray<string>;
+  readonly skippedPending: boolean;
+} {
+  const { configPath, eventTypes } = context;
+  stats.storeReads += 1;
+  const read = readStoreLogEventsReport(
+    WHOLE_LOG,
+    { vault, ...(configPath !== undefined ? { configPath } : {}) },
+    eventTypes !== undefined ? { eventTypes } : {},
+  );
+  const days = [...groupByDay((read?.events ?? []).map(({ entry }) => entry)).values()];
+  return {
+    days,
+    unreadable: read?.unreadable ?? [],
+    skippedPending: read?.skippedPending ?? false,
+  };
 }
 
 /**

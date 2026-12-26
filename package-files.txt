@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 10196644 bytes
-# Maximum unpacked size: 35195218 bytes
+# Maximum packed size: 10248087 bytes
+# Maximum unpacked size: 35376389 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1203,6 +1203,7 @@ src/core/dream/replay/status-view.ts
 src/core/dream/replay/transfer.ts
 src/core/dream/replay/window-ledgers.ts
 src/core/dream/replay/window.ts
+src/core/dream/restore-plan.ts
 src/core/dream/rollup-ladder.ts
 src/core/dream/salience-gate.ts
 src/core/dream/topic-plan-types.ts
@@ -1561,6 +1562,7 @@ src/core/rules/preference-store.ts
 src/core/rules/preference-txn.ts
 src/core/rules/preference.ts
 src/core/rules/preferences-collect.ts
+src/core/rules/restore.ts
 src/core/rules/retention.ts
 src/core/rules/retire-siblings.ts
 src/core/rules/rule-classify.ts
@@ -1930,6 +1932,7 @@ src/core/sources/research/research.ts
 src/core/sources/source-cleanup-reach.ts
 src/core/sources/source-cleanup.ts
 src/core/sources/source-links.ts
+src/core/sources/source-scope.ts
 src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
 src/core/state/layout-names.ts

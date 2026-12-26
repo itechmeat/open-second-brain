@@ -17,8 +17,8 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { emptyPlan } from "../../../src/core/dream/dream-plan.ts";
 import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
@@ -93,8 +93,8 @@ const prefInput = (slug: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("o2b-wp1-switched-", { dualWrite: false });
+function switchedEnv(partitions: ReadonlyArray<"shared" | "private"> = ["shared", "private"]) {
+  const e = makeStoreEnv("o2b-wp1-switched-", { dualWrite: false, partitions });
   switchDevice(e);
   return e;
 }
@@ -360,6 +360,21 @@ describe("pinned context once switched", () => {
     expect(readPinnedContext(env.vault).present).toBe(false);
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(existsSync(join(env.vault, "Brain", "pinned.md"))).toBe(false);
+  });
+});
+
+describe("pinned context on a switched machine without the private part", () => {
+  test("a text is cleared whatever it links by now", () => {
+    env = switchedEnv(["shared"]);
+    const note = join(env.vault, "Notes", "Meadow.md");
+    mkdirSync(dirname(note), { recursive: true });
+    for (const link of ["[[Meadow]]", "[it](Meadow.md)"]) {
+      writeFileSync(note, "Text.\n");
+      writePinnedContext(env.vault, `see ${link}`);
+      writeFileSync(note, "---\nvisibility: [private]\n---\n\nText.\n");
+      clearPinnedContext(env.vault);
+      expect(readPinnedContext(env.vault).present, link).toBe(false);
+    }
   });
 });
 

@@ -209,6 +209,32 @@
       "guards": "stateAsOne"
     },
     {
+      "id": "restoreMatches",
+      "kind": "invariant",
+      "file": "rows/restoreMatches.qnt",
+      "main": "restoreMatchesModel",
+      "name": "restoreMatches",
+      "maxSteps": 5
+    },
+    {
+      "id": "restoreMatches-control",
+      "kind": "control",
+      "file": "rows/restoreMatches.qnt",
+      "main": "restoreMatchesControl",
+      "name": "restoreMatches",
+      "maxSteps": 5,
+      "guards": "restoreMatches"
+    },
+    {
+      "id": "restoreMatches-witness",
+      "kind": "witness",
+      "file": "rows/restoreMatches.qnt",
+      "main": "restoreMatchesModel",
+      "name": "restoreMatchesUnreached",
+      "maxSteps": 5,
+      "guards": "restoreMatches"
+    },
+    {
       "id": "retiredStays-create",
       "kind": "witness",
       "file": "rows/retiredStays.qnt",

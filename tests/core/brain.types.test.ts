@@ -96,6 +96,8 @@ describe("BRAIN_* const enums", () => {
       "entity-anchor-skip",
       // today-operator-surface (t_d7be2a0c) marker write-back audit
       "attribute-write",
+      // a rule the nightly pass retired, brought back by the owner
+      "restore",
       // A2 (t_375e98fd) durability gate transient-content skip
       "durability-skip",
       // write-side-trust wave (Task 11) ambient capture withheld by consent

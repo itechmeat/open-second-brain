@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -197,6 +197,56 @@ describe("Streamable HTTP MCP transport", () => {
     } finally {
       await handle.close();
     }
+  });
+
+  test("a non-loopback bind gives no claim of a private note named without its folder", async () => {
+    mkdirSync(join(vault, "Notes"));
+    mkdirSync(join(vault, "Brain", "truth"));
+    writeFileSync(join(vault, "Notes", "Lagoon.md"), "---\nvisibility: [private]\n---\n\nText.\n");
+    writeFileSync(join(vault, "Quarry.md"), "---\nvisibility: [private]\n---\n\nText.\n");
+    writeFileSync(join(vault, "Open.md"), "Text.\n");
+    writeFileSync(join(vault, "Shared.md"), "Text.\n");
+    const claims = [
+      ["trip", "july", "[[Quarry]]"],
+      ["trip", "august", "[[Lagoon]]"],
+      ["launch", "may", "[[Open]]"],
+      ["launch", "june", "[[Shared]]"],
+    ].map(([entity, value, source], index) =>
+      JSON.stringify({
+        v: 1,
+        ts: `2026-06-01T10:0${index}:00Z`,
+        agent: `agent-${index}`,
+        entity,
+        aspect: "date",
+        value,
+        valueKind: "text",
+        source,
+      }),
+    );
+    writeFileSync(join(vault, "Brain", "truth", "claims.device-a.jsonl"), `${claims.join("\n")}\n`);
+    const conflicts = async (host: string): Promise<string> => {
+      const handle = await startHttp(MCP_ASSEMBLY, { vault }, { apiKey: "secret", host, port: 0 });
+      try {
+        const call = rpc("tools/call", 1, {
+          name: "brain_truth",
+          arguments: { operation: "conflicts" },
+        });
+        const res = await rawRequest(`http://127.0.0.1:${handle.port}`, {
+          method: "POST",
+          headers: { authorization: "Bearer secret", "content-type": "application/json" },
+          body: JSON.stringify(call),
+        });
+        expect(res.status).toBe(200);
+        return res.body;
+      } finally {
+        await handle.close();
+      }
+    };
+    const remote = await conflicts("0.0.0.0");
+    expect(remote).toContain("june");
+    expect(remote).not.toMatch(/trip|july|august|Quarry|Lagoon/u);
+    const local = await conflicts("127.0.0.1");
+    for (const word of ["june", "july", "august"]) expect(local).toContain(word);
   });
 
   test("a non-loopback bind still enforces the bearer", async () => {

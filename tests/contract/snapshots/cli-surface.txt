@@ -740,10 +740,14 @@ brain source
   summary Manage read-only recall sources of the active vault
   flag --json boolean inherited
 brain forget-source
-  summary Find and delete entries derived from an exact source file (dry-run by default)
+  summary Find and delete entries derived from an exact source file, or from every file of a folder (dry-run by default)
   flag --vault string
   flag --confirm boolean
   flag --include-originals boolean
+  flag --folder boolean
+  flag --expect-hash string
+  flag --expect string
+  flag --strict boolean
   flag --json boolean
 brain batch-plan
   summary Plan a large-folder ingest into bounded parallel batches (skips unchanged sources)
@@ -871,6 +875,11 @@ brain rules classify
 brain rules check
   summary Hold back from About me the person rules that name a project or hold machine text
   flag --dry-run boolean
+  flag --json boolean inherited
+brain rules restore
+  summary List the rules the pass retired before a use of them had arrived; --apply brings them back, as the owner
+  flag --apply boolean
+  flag --expect-hash string
   flag --json boolean inherited
 brain repair
   summary Content repairs of the brain: list the rules, run them now or as a dry run, undo what they did, or withdraw a store requirement

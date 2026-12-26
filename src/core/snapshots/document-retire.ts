@@ -169,6 +169,24 @@ export interface RetireDocumentsOptions {
    * is a no-op.
    */
   readonly subject?: WriteSubject;
+  /** May the caller read the page at this path? A refusal names no other. Everything when absent. */
+  readonly readable?: ((rel: string) => boolean) | undefined;
+}
+
+/** What stands for the pages a refusal is about and the caller may not read. */
+const PAGE_NOT_NAMED = "a page that is not named here";
+
+/** The pages of `rows` a refusal names, each as `line` puts it, joined by `separator`. */
+function namedPages<T extends { readonly path: string }>(
+  rows: ReadonlyArray<T>,
+  readable: RetireDocumentsOptions["readable"],
+  separator: string,
+  line: (row: T) => string,
+): string {
+  const named = rows.filter(({ path }) => readable?.(path) ?? true);
+  return [...named.map(line), ...(named.length < rows.length ? [PAGE_NOT_NAMED] : [])].join(
+    separator,
+  );
 }
 
 /** One copy that retired cleanly, with everything the run did to it. */
@@ -434,7 +452,13 @@ function retireOneCopy(
   if (lockedPages.length > 0) {
     throw new Error(
       `retirement refused, the copy stays in place, because its owner locked (PAGE_LOCKED) ` +
-        `what links to it: ${lockedPages.join(", ")}`,
+        `what links to it: ` +
+        namedPages(
+          lockedPages.map((path) => ({ path })),
+          opts.readable,
+          ", ",
+          ({ path }) => path,
+        ),
     );
   }
   // Failure to write a file is collected in the report, not thrown - the
@@ -451,10 +475,11 @@ function retireOneCopy(
   // the pass DID rewrite now point at the canonical, which exists, so no
   // link is stranded by the partial rewrite either.
   if (wikilinks.failed.length > 0) {
+    const every = wikilinks.failed.every(({ path }) => opts.readable?.(path) ?? true);
     throw new Error(
-      `inbound wikilink retarget left ${wikilinks.failed.length} file(s) unwritten; ` +
-        `the copy stays in place: ` +
-        wikilinks.failed.map((f) => `${f.path} (${f.reason})`).join("; "),
+      `inbound wikilink retarget left ${every ? wikilinks.failed.length : "some"} file(s) ` +
+        `unwritten; the copy stays in place: ` +
+        namedPages(wikilinks.failed, opts.readable, "; ", (f) => `${f.path} (${f.reason})`),
     );
   }
 

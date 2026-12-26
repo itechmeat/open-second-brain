@@ -11,7 +11,12 @@
 import { classifyFreshnessTrend, type PlatformDirsEnv } from "../paths/index.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
-import type { BrainConfidence, BrainConfig, BrainPreference } from "../brain/types.ts";
+import type {
+  BrainConfidence,
+  BrainConfig,
+  BrainPreference,
+  BrainRetiredReason,
+} from "../brain/types.ts";
 import type { WindowEvidence } from "./replay/window.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { isPinned } from "./pin.ts";
@@ -204,6 +209,95 @@ function resolveMergeAlias(slug: string, aliases: ReadonlyMap<string, string>): 
   return current;
 }
 
+/** What the uses of a rule make of it in one pass, before its age is judged. */
+export interface StatusDecision {
+  readonly applied: number;
+  readonly violated: number;
+  /** The time of the last use, `null` with none. */
+  readonly lastEvidence: string | null;
+  readonly status: BrainPreference["status"];
+  readonly confirmedAt: string | null;
+  /** The trial ended with a use in time. */
+  readonly promoted: boolean;
+  /** Why the uses retire the rule, or `null`. */
+  readonly retire: BrainRetiredReason | null;
+  /** Why they would have, were the rule not pinned. */
+  readonly heldByPin: BrainRetiredReason | null;
+}
+
+/** Decide the status of `pref` from its uses `ev` (oldest first). `priorViolated` is the count it holds. */
+export function decideStatus(
+  pref: Pick<BrainPreference, "status" | "confirmed_at" | "unconfirmed_until" | "pinned">,
+  ev: ReadonlyArray<Pick<ApplyEvidenceEntry, "result" | "timestamp">>,
+  priorViolated: number,
+  cfg: BrainConfig,
+): StatusDecision {
+  const applied = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.applied).length;
+  const violated = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.violated).length;
+  const firstApplied = ev.find((e) => e.result === BRAIN_APPLY_RESULT.applied);
+  let status = pref.status;
+  let confirmedAt = pref.confirmed_at;
+  let promoted = false;
+  let heldByPin: BrainRetiredReason | null = null;
+  const decided = (retire: BrainRetiredReason | null): StatusDecision => ({
+    applied,
+    violated,
+    lastEvidence: ev.at(-1)?.timestamp ?? null,
+    status,
+    confirmedAt,
+    promoted,
+    retire,
+    heldByPin,
+  });
+
+  // `outdated` is a context-driven retire signal: a single event
+  // means the rule's scope still matches but the artifact shows
+  // the rule itself is obsolete (framework migration, convention
+  // change). Pin protects against decay-based retires but NOT
+  // against context-driven ones — pinning means "I want this
+  // rule"; an `outdated` event means "context says this rule no
+  // longer applies anywhere." Honour the explicit signal.
+  //
+  // Idempotency: once retired, the pref moves to `retired/` and
+  // future dream passes don't re-process it from `preferences/`.
+  if (ev.some((e) => e.result === BRAIN_APPLY_RESULT.outdated)) {
+    return decided(BRAIN_RETIRED_REASON.supersededByContext);
+  }
+
+  if (
+    status === BRAIN_PREFERENCE_STATUS.unconfirmed &&
+    firstApplied &&
+    Date.parse(firstApplied.timestamp) <= Date.parse(pref.unconfirmed_until)
+  ) {
+    status = BRAIN_PREFERENCE_STATUS.confirmed;
+    // A trial that was brought back began when it was, not with its first use.
+    const begun = Date.parse(pref.confirmed_at ?? "");
+    if (!(begun > Date.parse(firstApplied.timestamp))) confirmedAt = firstApplied.timestamp;
+    promoted = true;
+  }
+
+  // Quarantine transitions — only applicable to already-confirmed
+  // and already-quarantined preferences. An unconfirmed pref still
+  // promotes via the firstApplied branch above; quarantine entry is
+  // measured against `confirmed` counts. Detailed semantics live on
+  // `BRAIN_PREFERENCE_STATUS.quarantine` in `types.ts`.
+  if (
+    status === BRAIN_PREFERENCE_STATUS.confirmed &&
+    violated >= applied &&
+    applied > cfg.confidence.low_max_applied
+  ) {
+    status = BRAIN_PREFERENCE_STATUS.quarantine;
+  } else if (status === BRAIN_PREFERENCE_STATUS.quarantine) {
+    if (violated > priorViolated) {
+      if (!isPinned(pref)) return decided(BRAIN_RETIRED_REASON.quarantineViolated);
+      heldByPin = BRAIN_RETIRED_REASON.quarantineViolated;
+    } else if (applied > violated) {
+      status = BRAIN_PREFERENCE_STATUS.confirmed;
+    }
+  }
+  return decided(null);
+}
+
 export function planRefresh(
   operations: RulesDreamPassGroup,
   vault: string | null,
@@ -254,79 +348,21 @@ export function planRefresh(
     const prior = priorCounters(operations, vault, slug, rec.pref, configPath, planReads);
 
     const ev = bySlug.get(slug) ?? [];
-    const applied = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.applied).length;
-    const violated = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.violated).length;
-    const outdatedCount = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.outdated).length;
-    const lastEvidence = ev.length > 0 ? ev[ev.length - 1]!.timestamp : null;
-    const firstApplied = ev.find((e) => e.result === BRAIN_APPLY_RESULT.applied);
-
-    // `outdated` is a context-driven retire signal: a single event
-    // means the rule's scope still matches but the artifact shows
-    // the rule itself is obsolete (framework migration, convention
-    // change). Pin protects against decay-based retires but NOT
-    // against context-driven ones — pinning means "I want this
-    // rule"; an `outdated` event means "context says this rule no
-    // longer applies anywhere." Honour the explicit signal.
-    //
-    // Idempotency: once retired, the pref moves to `retired/` and
-    // future dream passes don't re-process it from `preferences/`.
-    if (outdatedCount > 0) {
-      plan.retires.push({
-        slug,
-        principle: rec.pref.principle,
-        reason: BRAIN_RETIRED_REASON.supersededByContext,
-      });
+    const decided = decideStatus(rec.pref, ev, prior.violated, cfg);
+    const { applied, violated, lastEvidence, status, confirmedAt } = decided;
+    if (decided.retire !== null) {
+      // Skip refresh — moveToRetired will read the on-disk
+      // counters when it builds the retired snapshot.
+      plan.retires.push({ slug, principle: rec.pref.principle, reason: decided.retire });
       continue;
     }
-
-    let status = rec.pref.status;
-    let confirmedAt = rec.pref.confirmed_at;
-    if (
-      status === BRAIN_PREFERENCE_STATUS.unconfirmed &&
-      firstApplied &&
-      Date.parse(firstApplied.timestamp) <= Date.parse(rec.pref.unconfirmed_until)
-    ) {
-      status = BRAIN_PREFERENCE_STATUS.confirmed;
-      confirmedAt = firstApplied.timestamp;
-      confirmed.add(slug);
-    }
-
-    // Quarantine transitions — only applicable to already-confirmed
-    // and already-quarantined preferences. An unconfirmed pref still
-    // promotes via the firstApplied branch above; quarantine entry is
-    // measured against `confirmed` counts. Detailed semantics live on
-    // `BRAIN_PREFERENCE_STATUS.quarantine` in `types.ts`.
-    if (
-      status === BRAIN_PREFERENCE_STATUS.confirmed &&
-      violated >= applied &&
-      applied > cfg.confidence.low_max_applied
-    ) {
-      status = BRAIN_PREFERENCE_STATUS.quarantine;
-    } else if (status === BRAIN_PREFERENCE_STATUS.quarantine) {
-      const newViolated = violated > prior.violated;
-      if (newViolated) {
-        if (isPinned(rec.pref)) {
-          plan.retainPinned.push({
-            slug,
-            preference: renderPrefLink({
-              id: rec.pref.id,
-              principle: rec.pref.principle,
-            }),
-            reason: BRAIN_RETIRED_REASON.quarantineViolated,
-          });
-        } else {
-          plan.retires.push({
-            slug,
-            principle: rec.pref.principle,
-            reason: BRAIN_RETIRED_REASON.quarantineViolated,
-          });
-          // Skip refresh — moveToRetired will read the on-disk
-          // counters when it builds the retired snapshot.
-          continue;
-        }
-      } else if (applied > violated) {
-        status = BRAIN_PREFERENCE_STATUS.confirmed;
-      }
+    if (decided.promoted) confirmed.add(slug);
+    if (decided.heldByPin !== null) {
+      plan.retainPinned.push({
+        slug,
+        preference: renderPrefLink({ id: rec.pref.id, principle: rec.pref.principle }),
+        reason: decided.heldByPin,
+      });
     }
 
     const baseConfidence = operations.computeConfidence(applied, violated, lastEvidence, cfg, now);

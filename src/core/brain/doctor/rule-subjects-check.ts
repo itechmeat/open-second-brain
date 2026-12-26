@@ -1,10 +1,15 @@
 /**
- * Whom the rules are about (`rule-subject.ts`), in the doctor: how many
+ * The rules in the doctor. Whom they are about (`rule-subject.ts`): how many
  * rules about the person are held back from About me, and the strikes
  * each agent carries. Read-only, silent when there is nothing to say or no
  * store to read. The count of rules not yet classified is in the hygiene
  * report (`hygiene/scan.ts`) and the session start, not here: it is the
  * normal state of a store until its rules are classified.
+ *
+ * And the rules the nightly pass retired that `o2b brain rules restore` would
+ * bring back: their number and the command. The count is the caller's
+ * (`restorableRules`), who loads the plan only where such a rule could be.
+ * Silent below local reach, where a private rule would show in the number.
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
@@ -17,11 +22,14 @@ import type {
   StoreSideCheckContext,
   StoreSideDoctorCheck,
 } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 
 /** Rules about the person held back from About me. */
 export const RULES_HELD_BACK_CODE = "rules-held-back";
 /** An agent's strikes for misfiled rules about the person. */
 export const RULES_STRIKES_CODE = "rules-strikes";
+/** Rules the pass retired that can come back. */
+export const RULES_RESTORABLE_CODE = "rules-restorable";
 
 export const ruleSubjectsCheck: StoreSideDoctorCheck = {
   failSoft: true,
@@ -59,5 +67,19 @@ export const ruleSubjectsCheck: StoreSideDoctorCheck = {
             : ""),
       } satisfies DoctorIssue);
     }
+  },
+};
+
+export const ruleRestoreCheck: StoreSideDoctorCheck = {
+  failSoft: true,
+  run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+    if (ctx.restorableRules === undefined || withholdsPrivate(ctx)) return;
+    const count = ctx.restorableRules();
+    if (count === 0) return;
+    out.issues.push({
+      severity: "warning",
+      code: RULES_RESTORABLE_CODE,
+      message: `${count} rule(s) the pass retired can come back; o2b brain rules restore lists them`,
+    });
   },
 };

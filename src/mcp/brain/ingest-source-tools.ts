@@ -10,8 +10,8 @@ import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
  * `brain_search_by_source` and `brain_delete_by_source`, with the
- * capacity refusal envelope they answer, the cleanup-plan serializers
- * and the archive-orphan helpers. Split from `ingest-tools.ts`;
+ * capacity refusal envelope they answer and the cleanup-plan
+ * serializers. Split from `ingest-tools.ts`;
  * registration happens through that module's registry, which preserves
  * the public INGEST_TOOLS surface.
  */
@@ -21,8 +21,6 @@ import {
   loadMarkdownNeutralizeMode,
   loadPermissionWarnings,
 } from "../../core/runtime/index.ts";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/sources/ingest/checkpoint.ts";
 import { assertCheckpointId } from "../../core/brain/checkpoint-store.ts";
 import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/sources/capture/capacity-remedy.ts";
@@ -41,14 +39,6 @@ import type { PartsOutcome, TableOutcome } from "../../core/sources/ingest/extra
 import type { CodeEdgeSeed } from "../../core/sources/ingest/pre-extract-seeds.ts";
 import type { PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
 import { IntakeValidationError } from "../../core/sources/intake/extract-intake.ts";
-import {
-  discardSourceArchive,
-  isArchiveHash,
-  SOURCE_ARCHIVE_HASH_KEY,
-  sourceArchiveCitingPages,
-  sourceArchiveEntryRel,
-} from "../../core/sources/provenance/source-archive.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
 import {
   deleteBySource,
   searchBySourceFile,
@@ -81,7 +71,6 @@ import {
   oneRecoveryPointGate,
   withDestructiveSnapshot,
 } from "../../core/snapshots/snapshot-gate.ts";
-import type { DestructiveSnapshotGate } from "../../core/brain/types.ts";
 
 export const TOOL = "brain_ingest_source";
 export const SEARCH_TOOL = "brain_search_by_source";
@@ -490,90 +479,7 @@ export function serializeEntry(entry: SourceCleanupEntry): Record<string, unknow
   };
 }
 
-/**
- * One archive entry a source cleanup takes with it (answer trust, Task C4),
- * reported as its own kind beside the page entries - the hash and the
- * vault-relative path, never a host path.
- */
-export interface ArchiveCleanupEntry {
-  readonly hash: string;
-  readonly path: string;
-}
-
-/**
- * Harvest the archive digests stamped on the plan's summary pages, sorted.
- * Read BEFORE a confirmed deletion runs: once the pages are gone their
- * stamps are gone with them, and the entry orphan decision needs them.
- */
-export function stampedArchiveHashes(
-  vault: string,
-  plan: SourceCleanupPlan,
-): ReadonlyArray<string> {
-  const hashes = new Set<string>();
-  for (const entry of plan.derived) {
-    if (entry.kind !== "summary" || !existsSync(join(vault, entry.path))) continue;
-    const [meta] = parseFrontmatter(join(vault, entry.path));
-    const value = meta[SOURCE_ARCHIVE_HASH_KEY];
-    if (typeof value === "string" && isArchiveHash(value)) hashes.add(value);
-  }
-  return [...hashes].toSorted();
-}
-
-/**
- * Which of the plan's stamped entries this deletion orphans: an entry goes
- * only when EVERY page citing it is in the deleted set - removing a source
- * whose summary shares an entry with another source's page (identical
- * bytes, content-addressed dedup) leaves the entry standing. Vacuously
- * true when no citing page remains: the hash got here from the plan's own
- * pages, so an empty citation list means the last citing page is exactly
- * what this run deleted. A page the caller may not read is not in the
- * deleted set, so a hidden citation keeps the entry too: the fail-safe
- * direction.
- */
-export function orphanedArchiveEntries(
-  vault: string,
-  hashes: ReadonlyArray<string>,
-  deletedPaths: ReadonlySet<string>,
-): ReadonlyArray<ArchiveCleanupEntry> {
-  const out: ArchiveCleanupEntry[] = [];
-  for (const hash of hashes) {
-    const citing = sourceArchiveCitingPages(vault, hash);
-    if (citing.every((page) => deletedPaths.has(page))) {
-      out.push({ hash, path: sourceArchiveEntryRel(hash) });
-    }
-  }
-  return out;
-}
-
-/**
- * Best-effort removal of one orphaned entry: false both when there was
- * nothing to remove and when the removal itself failed. The confirmed
- * deletion has already completed by the time this runs, so a cleanup that
- * throws - a permission denial, an entry replaced by something rmSync
- * cannot remove - must not fail the tool after the fact, and its error
- * message carries a host path this surface never reports. What is
- * tolerated here is exactly the transient half: the page deletion is done
- * and correct, and the leftover entry is durable evidence, not a lost
- * deletion - the doctor's archive section names it in its `uncited`
- * count, and a retry of the cleanup is harmless.
- */
-export function discardOrphanedArchiveEntry(
-  vault: string,
-  hash: string,
-  snapshotGate: DestructiveSnapshotGate,
-): boolean {
-  try {
-    return discardSourceArchive(vault, hash, snapshotGate);
-  } catch {
-    return false;
-  }
-}
-
-export function serializePlan(
-  plan: SourceCleanupPlan,
-  archiveEntries: ReadonlyArray<ArchiveCleanupEntry>,
-  local: boolean,
-): Record<string, unknown> {
+export function serializePlan(plan: SourceCleanupPlan, local: boolean): Record<string, unknown> {
   return {
     source: plan.source,
     confirmed: plan.confirmed,
@@ -589,6 +495,10 @@ export function serializePlan(
     // Originals no cleanup removes, with the reason. Emitted only when there
     // is one.
     ...(plan.keptOriginals !== undefined ? { kept_originals: [...plan.keptOriginals] } : {}),
+    // The same words for a source the caller may not read and one not there.
+    ...(plan.unresolvedOriginals !== undefined
+      ? { unresolved_originals: [...plan.unresolvedOriginals] }
+      : {}),
     manifest_entry: plan.manifestEntry,
     deleted: [...plan.deleted],
     // The per-entry removal failures reach the tool answer (review M8): a
@@ -617,7 +527,8 @@ export function serializePlan(
     // consequences of the page deletion, never targets of their own, so
     // they sit outside the count guard's blast radius. Emitted only when
     // non-empty, so a plan over an unstamped source is byte-identical.
-    ...(archiveEntries.length > 0 ? { archive_entries: archiveEntries } : {}),
+    ...(plan.archives !== undefined ? { archive_entries: [...plan.archives] } : {}),
+    ...(plan.keptArchives !== undefined ? { kept_archive_entries: [...plan.keptArchives] } : {}),
     // The D1 recovery point. Only the run id is surfaced here (not the
     // absolute archive path) so the response stays free of host paths; the
     // archive lives at the deterministic `Brain/.snapshots/<run_id>.tar.zst`.
@@ -729,36 +640,20 @@ export async function toolBrainDeleteBySource(
     willMutate: confirm,
     matchList: planMatchList(preview),
   });
-  // The stamps must be read BEFORE a confirmed deletion erases the pages
-  // that carry them; the orphan decision then runs against whichever set
-  // this run actually removed (a dry run answers with what confirm would
-  // remove).
-  const stamped = stampedArchiveHashes(ctx.vault, preview);
+  const local = contextReach(ctx) === TRANSPORT_REACH.local;
+  if (!confirm) return serializePlan(preview, local);
   try {
-    let archiveEntries: ReadonlyArray<ArchiveCleanupEntry> = [];
-    if (confirm) {
-      // One recovery point for the whole request: the removals the cleanup
-      // makes inside its own gated pass and the orphan discards after it.
-      const snapshotGate = oneRecoveryPointGate(() => ({
-        configPath: ctx.configPath ?? defaultConfigPath(),
-      }));
-      const plan = deleteBySource(
-        ctx.vault,
-        sourceFile,
-        { snapshotGate, storeUnreachable: unreachable },
-        { confirm: true, ...baseOpts },
-      );
-      archiveEntries = orphanedArchiveEntries(ctx.vault, stamped, new Set(plan.deleted)).filter(
-        (entry) => discardOrphanedArchiveEntry(ctx.vault, entry.hash, snapshotGate),
-      );
-      return serializePlan(plan, archiveEntries, contextReach(ctx) === TRANSPORT_REACH.local);
-    }
-    archiveEntries = orphanedArchiveEntries(
+    // One recovery point for the whole request.
+    const snapshotGate = oneRecoveryPointGate(() => ({
+      configPath: ctx.configPath ?? defaultConfigPath(),
+    }));
+    const plan = deleteBySource(
       ctx.vault,
-      stamped,
-      new Set(preview.derived.map((entry) => entry.path)),
+      sourceFile,
+      { snapshotGate, storeUnreachable: unreachable },
+      { confirm: true, ...baseOpts },
     );
-    return serializePlan(preview, archiveEntries, contextReach(ctx) === TRANSPORT_REACH.local);
+    return serializePlan(plan, local);
   } catch (err) {
     // Write-side trust (Task 12): a permissions document rule denied the
     // confirmed cleanup. Named code, the rule that decided, and the

@@ -53,7 +53,7 @@
  * that question is this module's to ask, and for the limit of the answer.
  */
 
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 import {
   closeSync,
   constants as fsConstants,
@@ -250,24 +250,7 @@ export function normalizeSourceIdentity(source: string): string {
  * shape holds, `null` when it does not.
  */
 function resolveVaultShapedPath(vault: string, canonical: string): string | null {
-  if (canonical.length === 0) return null;
-  if (isAbsolute(canonical)) return null;
-
-  const segments = canonical.split(PATH_SEPARATOR).filter((s) => s !== SAME_DIR_SEGMENT);
-  // An empty segment is a doubled separator: the `//host` authority marker,
-  // the remains of `scheme://host`, or a trailing slash naming a directory.
-  // None of the three is a note identity this vault owns.
-  if (segments.some((segment) => segment.length === 0)) return null;
-
-  // A scheme precedes the path, so only the segments before the last one can
-  // carry it. The final segment is a basename and its colons are its own.
-  if (segments.slice(0, -1).some(bearsUriScheme)) return null;
-
-  const head = segments[0] ?? "";
-  const establishedShape =
-    segments.length > 1 ? !isAuthorityShaped(head) : hasVaultNoteExtension(head);
-  if (!establishedShape) return null;
-
+  if (!isVaultShaped(canonical)) return null;
   try {
     return ensureInsideVault(join(vault, canonical), vault);
   } catch {
@@ -276,6 +259,36 @@ function resolveVaultShapedPath(vault: string, canonical: string): string | null
     // same verdict as naming one on another host.
     return null;
   }
+}
+
+/** The rules of the shape alone, which look at no file. */
+function isVaultShaped(canonical: string): boolean {
+  if (canonical.length === 0) return false;
+  if (isAbsolute(canonical)) return false;
+
+  const segments = canonical.split(PATH_SEPARATOR).filter((s) => s !== SAME_DIR_SEGMENT);
+  // An empty segment is a doubled separator: the `//host` authority marker,
+  // the remains of `scheme://host`, or a trailing slash naming a directory.
+  // None of the three is a note identity this vault owns.
+  if (segments.some((segment) => segment.length === 0)) return false;
+
+  // A scheme precedes the path, so only the segments before the last one can
+  // carry it. The final segment is a basename and its colons are its own.
+  if (segments.slice(0, -1).some(bearsUriScheme)) return false;
+
+  const head = segments[0] ?? "";
+  return segments.length > 1 ? !isAuthorityShaped(head) : hasVaultNoteExtension(head);
+}
+
+/**
+ * Whether a path is written as a place in a vault: its shape holds and it does
+ * not climb out. A link on the disk that leads out of the vault does not count,
+ * so the answer tells a caller nothing of what lies under the name.
+ */
+export function namesPlaceInVault(sourcePath: string): boolean {
+  const canonical = normalizeSourceIdentity(sourcePath);
+  const [head] = posix.normalize(canonical).split(PATH_SEPARATOR);
+  return isVaultShaped(canonical) && head !== PARENT_DIR_SEGMENT;
 }
 
 /**

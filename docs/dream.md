@@ -289,6 +289,33 @@ waits. A brain whose records still live in the legacy `Brain/` tree runs
 its single pass as before; its first live pass after the move to the
 store starts the replay.
 
+## A rule retired before its use arrived
+
+A use another machine recorded can arrive after the pass has retired the
+rule for want of it. `o2b brain rules restore` lists such rules on a brain
+served from the brain store: the pass takes its decision again for the time
+of the retirement with the uses that are here now, and a rule it would have
+kept is listed with the use that decides. The command writes nothing.
+The owner restores exactly what was listed with `--apply --expect-hash
+<hash>` ([an owner's command](cli-reference.md#the-owners-commands)).
+
+1. The rule returns with its words, their author, its uses and its history.
+   A confirmed rule and a trial used in time return confirmed; a rule in
+   quarantine returns to quarantine. A trial whose deadline the owner moved
+   returns to the trial, which then runs for at least one whole trial from
+   the restore.
+2. Its window without use starts at the restore, so the next pass does not
+   retire it for the same reason. Later passes judge it as any other rule.
+3. A rule retired for violations or as outdated, and a trial used only after
+   its deadline, are listed as needing a decision and are not restored:
+   state such a rule again when it still holds. A rule the owner retired or
+   rejected, a merged one and a removed one are never listed.
+4. `o2b brain doctor` counts the rules that can be restored.
+
+A machine that has not received the restore, or runs an older release, can
+retire the rule once more; the list then shows it again when it was used
+since.
+
 ## A backlog of questions
 
 A brain that has just moved to the store can hold hundreds or thousands of

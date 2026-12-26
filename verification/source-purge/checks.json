@@ -1,0 +1,48 @@
+{
+  "checks": [
+    {
+      "id": "purgeMatches",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "purgeMatches",
+      "maxSteps": 11
+    },
+    {
+      "id": "purgeMatches-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "compareControl",
+      "name": "purgeMatches",
+      "maxSteps": 11,
+      "guards": "purgeMatches"
+    },
+    {
+      "id": "purgeMatches-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "refusedUnreached",
+      "maxSteps": 11,
+      "guards": "purgeMatches"
+    },
+    {
+      "id": "purgeMatches-again",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "finishedAgainUnreached",
+      "maxSteps": 11,
+      "guards": "purgeMatches"
+    },
+    {
+      "id": "purgeMatches-behind",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "replacedBehindTraceUnreached",
+      "maxSteps": 11,
+      "guards": "purgeMatches"
+    }
+  ]
+}

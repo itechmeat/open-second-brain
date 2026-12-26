@@ -174,8 +174,9 @@ const SUBAGENT_WRITE_REASON =
 const ownerCommands = (): string =>
   OWNER_VERBS.map(({ words, onlyWith, operand, writesWith }) => {
     const lead = words.map((place) => place.join("|")).join(" ");
-    const decisive = onlyWith ?? writesWith;
-    const flag = decisive === undefined ? "" : ` ${decisive}`;
+    const flag = [onlyWith, writesWith]
+      .map((name) => (name === undefined ? "" : ` ${name}`))
+      .join("");
     return `o2b ${lead}${flag}${operand === undefined ? "" : " (of what is the owner's)"}`;
   }).join(", ");
 

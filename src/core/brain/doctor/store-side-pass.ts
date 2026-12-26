@@ -40,7 +40,7 @@ import { dreamTriggerCheck } from "./dream-trigger-check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
 import { boardCheck, requireBoardReads } from "./board-check.ts";
-import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
+import { ruleRestoreCheck, ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
 import { privacyMarkerCheck } from "./privacy-marker-check.ts";
@@ -114,6 +114,7 @@ export function storeSideChecks(
     reviewObligationSharedCheck,
     boardCheck,
     ruleSubjectsCheck,
+    ruleRestoreCheck,
     repairsCheck,
     // The names of the HTTP MCP callers: the device's token map is served
     // with no vault too.
@@ -144,6 +145,7 @@ export function runStoreSideDoctor(
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
+    ...(opts.restorableRules !== undefined ? { restorableRules: opts.restorableRules } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),

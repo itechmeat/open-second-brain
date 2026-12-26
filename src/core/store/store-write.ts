@@ -24,8 +24,8 @@
  * scope, one partition per operation, the `<private>` region backstop.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { resolveDeviceId } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -345,7 +345,6 @@ function recordFailOpen(error: StoreWriteError): void {
   const shared = failedOnlyInShared(error);
   try {
     const path = storeWriteStatusPath();
-    mkdirSync(dirname(path), { recursive: true });
     // A hook whose shared lock wait budget refused the write still counts
     // it: the counter's lock waits within a small reserve of its own.
     withLockWaitReserve(() =>

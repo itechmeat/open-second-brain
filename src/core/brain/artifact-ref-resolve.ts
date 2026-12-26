@@ -47,6 +47,7 @@ import {
 import { type BrainDirs, brainDirs } from "./paths.ts";
 import {
   ANCHORED_WIKILINK_RE,
+  isBrainArtifactId,
   PREF_ID_PREFIX,
   RETIRED_ID_PREFIX,
   stripWikilinkDecoration,
@@ -727,7 +728,7 @@ function pageCandidate(vault: string, bare: string, scope: ArtifactRefScope): st
  * cannot be asked about is taken to be there: the visibility rule then refuses
  * what it cannot read.
  */
-function isVaultFile(vault: string, rel: string): boolean {
+export function isVaultFile(vault: string, rel: string): boolean {
   const path = join(vault, rel);
   if (!pathIsInside(path, vault)) return false;
   try {
@@ -866,6 +867,8 @@ export interface NamedPages {
   readonly notes: (name: string) => ReadonlyArray<string>;
   /** Whether a file, a memory record or a lane entry is at `path`, vault-relative or absolute. */
   readonly hasPath: (path: string) => boolean;
+  /** `path`, vault-relative or absolute, as a vault-relative one. */
+  readonly relOf: (path: string) => string;
 }
 
 /** Where the names come from: the page files, or the records of the store. */
@@ -973,8 +976,10 @@ export function namedPagesOf({
   const lives = new Map<string, ReadonlyArray<RuleLife>>();
   /** What is at each path asked for: the rows of a log repeat the texts of others. */
   const paths = new Map<string, boolean>();
+  const relOf = (path: string): string =>
+    isAbsolute(path) ? vaultRelative(path, root) : posixRel(path);
   const isThere = (path: string): boolean => {
-    const rel = isAbsolute(path) ? vaultRelative(path, root) : posixRel(path);
+    const rel = relOf(path);
     return (
       (hasNotes && isVaultFile(root, rel)) ||
       // A record keeps its name when it moves, so its folder is asked too.
@@ -1023,7 +1028,148 @@ export function namedPagesOf({
       if (held === undefined) paths.set(path, (held = isThere(path)));
       return held;
     },
+    relOf,
   });
+}
+
+/**
+ * An address: a link to it names no note. A colon alone makes none, for a
+ * note's name or alias may hold one.
+ */
+export const ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)/iu;
+
+const NOTE_EXT_RE = /\.md$/iu;
+/** What is left of the `\|` before the label of a link in a table row. */
+const ROW_BAR_RE = /\/$/u;
+
+const LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
+const LINK_BLOCK_RE = /\^[^^/]*$/u;
+/** What makes an address of a path on this machine; a drive follows a slash of its own. */
+const FILE_SCHEME_RE = /^file:(?:\/\/(?:localhost)?)?(?=\/)(?:\/(?=[a-z]:))?/iu;
+const LOCAL_ADDRESS_RE = /^(?:file|obsidian):/iu;
+
+/** The file an address of this machine gives beside its action, still escaped; nothing for any other. */
+export const openedFile = (address: string): string | undefined =>
+  LOCAL_ADDRESS_RE.test(address)
+    ? (
+        /[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(address) ??
+        /^obsidian:\/\/vault\/[^/]+\/(.*)$/isu.exec(address)
+      )?.[1]
+    : undefined;
+
+/** `text` without its escapes, or as it stands when they cannot be read. */
+function unescapedLink(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** `/`, `./` and `../` before a path: which folder a link counts from is not known. */
+const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+
+/** What a link may mean by `called`: as it stands, without its lines, without its block. */
+function calledPaths(called: string): ReadonlyArray<string> {
+  const given = called.trim();
+  const opened = openedFile(given);
+  const file = opened === undefined ? given : unescapedLink(opened).split("#", 1)[0]!;
+  const whole = file.replace(FILE_SCHEME_RE, "").replaceAll("\\", "/").replace(ROW_BAR_RE, "");
+  const placed = whole.replace(LINK_LINES_RE, "");
+  // Without its line, or without its line and its column.
+  const spelled = [
+    whole,
+    placed,
+    placed.replace(LINK_LINES_RE, ""),
+    whole.replace(LINK_BLOCK_RE, ""),
+  ];
+  return [...new Set(spelled.map((path) => path.trim().replace(NOTE_EXT_RE, "")))];
+}
+
+const nameAt = (path: string): string => path.replace(LINK_START_RE, "");
+
+/** Where the pages of rules are, as far as a link may give the way there. */
+const RULE_FOLDER_RE = /^(?:(?:.*\/)?Brain\/)?(?:preferences|retired)\/(?=[^/]+$)/u;
+
+/** The names `called` may have as a memory record: its id, or the place of the page of a rule. */
+export const recordNames = (called: string): ReadonlyArray<string> =>
+  calledPaths(called).map((path) => nameAt(path).replace(RULE_FOLDER_RE, ""));
+
+/** What asks for the notes at a path or with a name. */
+export type NoteLookup = Pick<NamedPages, "hasPage" | "hasPath" | "notes" | "relOf">;
+
+function notesAt(pages: NoteLookup, path: string): ReadonlyArray<string> {
+  const name = nameAt(path);
+  if (name === "" || ADDRESS_RE.test(name)) return [];
+  if (isBrainArtifactId(name) && pages.hasPage(name)) return [];
+  const places = [...(isAbsolute(path) ? [path] : []), ...(name.includes("/") ? [name] : [])];
+  const at = places.flatMap((place) => [`${place}${PAGE_EXT}`, place]).find(pages.hasPath);
+  return at === undefined ? pages.notes(name) : [pages.relOf(at)];
+}
+
+/**
+ * The files a link may lead to, given what it calls its target: the one at that
+ * path, or every note with that name or alias when it gives no folder or none
+ * is there. The id of a memory record names the record alone. A name with a dot
+ * may be a note too (`Plan.draft`), so only an address is left out unasked.
+ */
+export const notesCalled = (pages: NoteLookup, called: string): ReadonlyArray<string> =>
+  calledPaths(called).flatMap((path) => notesAt(pages, path));
+
+/**
+ * The files of {@link notesCalled} that `visible` hides. Many rows give the name
+ * of many notes, so what it leads to is judged once.
+ */
+export function hiddenNotes(
+  pages: NoteLookup,
+  visible: (rel: string) => boolean,
+): (called: string) => ReadonlyArray<string> {
+  const known = new Map<string, ReadonlyArray<string>>();
+  const hiddenAt = (path: string): ReadonlyArray<string> => {
+    let hidden = known.get(path);
+    if (hidden === undefined) {
+      hidden = notesAt(pages, path).filter((rel) => !visible(rel));
+      known.set(path, hidden);
+    }
+    return hidden;
+  };
+  return (called) => calledPaths(called).flatMap(hiddenAt);
+}
+
+/** A Markdown destination up to the parenthesis that closes it, those of its own in pairs. */
+export function destinationOf(rest: string): string {
+  let open = 0;
+  for (const { 0: mark, index } of rest.matchAll(/[()]/gu)) {
+    if (mark === "(") open += 1;
+    else if (open === 0) return rest.slice(0, index);
+    else open -= 1;
+  }
+  return rest;
+}
+
+/** The title alone, after a name that may hold a quote or a parenthesis too. */
+export const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+
+/** What the text after the `](` of a Markdown link may call its target. */
+export function markdownTargets(rest: string): ReadonlyArray<string> {
+  // An ending may be a title, a query or a part of the name.
+  const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? destinationOf(rest).trim();
+  const readings = [/\s["'(].*$/su, LAST_TITLE_RE, /\?.*$/su].map((end) => whole.replace(end, ""));
+  return [whole, ...readings].map((target) => {
+    const plain = target.split("#", 1)[0]!;
+    // The value in an address is read without its escapes where it ends.
+    return openedFile(plain) === undefined ? unescapedLink(plain) : plain;
+  });
+}
+
+/** What `ref` calls its target when all of it is one link; nothing for any other text. */
+export function linkTargets(ref: string): ReadonlyArray<string> {
+  const link = ref.trim().replace(/^!/u, "");
+  const body = ANCHORED_WIKILINK_RE.exec(link)?.[1];
+  const target = body === undefined ? [] : [stripWikilinkDecoration(body)];
+  if (!link.startsWith("[") || !link.endsWith(")")) return target;
+  // The label may hold an image or a link of its own, or stand in brackets: `[[1]](note.md)`.
+  return [...target, ...link.split("](").slice(1).flatMap(markdownTargets)];
 }
 
 /**

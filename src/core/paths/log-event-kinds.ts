@@ -141,6 +141,12 @@ export const BRAIN_LOG_EVENT_KIND = {
    */
   attributeWrite: "attribute-write",
   /**
+   * `restore` - the owner brought back a rule the nightly pass had retired
+   * (`o2b brain rules restore`). Payload carries the `preference` as its id
+   * alone and the `agent`.
+   */
+  restore: "restore",
+  /**
    * `durability-skip` (A2, t_375e98fd) - the deterministic durability gate
    * rejected an extracted fact as transient operational content before it
    * reached the inbox. Payload carries the `family`, the structural

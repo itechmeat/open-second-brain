@@ -85,6 +85,7 @@ import {
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   type SourceShown,
+  sourceRefView,
 } from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
@@ -142,7 +143,7 @@ async function scanWithResolver(
   ctx: ServerContext,
   detectors: HygieneDetectorId[] | undefined,
   now: Date,
-  /** What the caller may see, asked anew: both keep the answers they gave. */
+  /** What the caller may see, asked anew for each scan: views keep the answers they gave. */
   sightOfNow: () => Promise<CallerSight>,
   {
     runHygieneScan,
@@ -160,7 +161,9 @@ async function scanWithResolver(
       operations,
       // A cited page the caller may not read at its reach answers as an absent one.
       readable: readableAtContextReach(ctx),
-      ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
+      ...(view.withholdsPrivate === true
+        ? { visible: view.visible, sourceVisible: sourceRefView(ctx, view).visible }
+        : {}),
       configPath: ctx.configPath ?? defaultConfigPath(),
     });
   const sight = await sightOfNow();
@@ -642,6 +645,7 @@ async function toolBrainHygiene(
     // threading every other destructive surface applies (write-side
     // trust, Task 7).
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
+    readable: readableAtContextReachOrUndefined(ctx),
   });
   return {
     mode,

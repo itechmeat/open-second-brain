@@ -55,6 +55,9 @@ const OWNERS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "brain/verbs/repair.ts cmdBrainRepair undo: undoRepairs": ["brain repair undo"],
   "brain/verbs/repair.ts cmdBrainRepair withdraw: withdrawRequirement": ["brain repair withdraw x"],
   'brain/verbs/rules.ts cmdBrainRules classify: "human"': ["brain rules classify x"],
+  "brain/verbs/rules.ts restoreRules: applyRestore": [
+    "brain rules restore x --apply --expect-hash y",
+  ],
   // Any other apply an agent makes with `schema_apply_mutations` as well.
   'brain/verbs/schema.ts runBrainSchema apply: "human"': ["brain schema apply --adopt-unattested"],
   // Of every other setting an agent's write is lawful, with `brain_settings` as well.
@@ -118,6 +121,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
 /** Functions of `src/core` whose write of that authority lies more calls away. */
 const FARTHER: ReadonlyArray<string> = [
   "applyLargeEdit",
+  "applyRestore",
   "clearOperatorRules",
   "clearPulseProjectName",
   "importBankBundle",
