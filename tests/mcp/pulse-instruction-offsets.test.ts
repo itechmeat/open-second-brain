@@ -31,12 +31,15 @@ import {
   GUARDING_SENTENCES,
   IDENTITY_RULE,
   LONG_AGENT,
+  LONG_PURPOSE,
   NOTICE_RULE,
   PULSE_CORE,
   PULSE_GUARDS,
   PULSE_GUARD_SENTENCES,
   PULSE_TAIL,
+  PURPOSE_PARAGRAPH,
   SHELL_RULE,
+  TAIL_LIMIT_WITH_PURPOSE,
   TAIL_NAME,
   SHORT_AGENT,
   coreProblems,
@@ -75,8 +78,8 @@ interface Offsets {
   readonly total: number;
 }
 
-function measure(scope: ToolScope, agent: string): Offsets {
-  const text = renderInstructions(scope, agent);
+function measure(scope: ToolScope, agent: string, purpose?: string): Offsets {
+  const text = renderInstructions(scope, agent, undefined, purpose);
   return {
     core: spanOf(text, PULSE_CORE),
     guards: spanOf(text, PULSE_GUARDS),
@@ -170,6 +173,96 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       board: [3292, 5127],
       lastGuardEnd: 4088,
       total: 7191,
+    },
+  ],
+];
+
+/** The same table for a vault with a purpose of full length, whose own place stands before the rest. */
+const PURPOSE_TABLE: ReadonlyArray<
+  readonly [string, ToolScope, string, readonly [number, number], Offsets]
+> = [
+  [
+    "full, 9 characters",
+    TOOL_SCOPE.full,
+    SHORT_AGENT,
+    [2600, 2749],
+    {
+      core: [304, 1950],
+      guards: [1952, 2598],
+      tail: [5081, 6514],
+      board: [3244, 5079],
+      lastGuardEnd: 4040,
+      total: 7743,
+    },
+  ],
+  [
+    "writer, 9 characters",
+    TOOL_SCOPE.writer,
+    SHORT_AGENT,
+    [2600, 2749],
+    {
+      core: [304, 1950],
+      guards: [1952, 2598],
+      tail: [2751, 4184],
+      board: null,
+      lastGuardEnd: 2598,
+      total: 6739,
+    },
+  ],
+  [
+    "catalog, 9 characters",
+    TOOL_SCOPE.catalog,
+    SHORT_AGENT,
+    [2415, 2564],
+    {
+      core: [119, 1765],
+      guards: [1767, 2413],
+      tail: [5225, 6658],
+      board: [3212, 5047],
+      lastGuardEnd: 4008,
+      total: 7287,
+    },
+  ],
+  [
+    "full, 64 characters",
+    TOOL_SCOPE.full,
+    LONG_AGENT,
+    [2655, 2804],
+    {
+      core: [359, 2005],
+      guards: [2007, 2653],
+      tail: [5136, 6569],
+      board: [3299, 5134],
+      lastGuardEnd: 4095,
+      total: 7798,
+    },
+  ],
+  [
+    "writer, 64 characters",
+    TOOL_SCOPE.writer,
+    LONG_AGENT,
+    [2655, 2804],
+    {
+      core: [359, 2005],
+      guards: [2007, 2653],
+      tail: [2806, 4239],
+      board: null,
+      lastGuardEnd: 2653,
+      total: 6794,
+    },
+  ],
+  [
+    "catalog, 64 characters",
+    TOOL_SCOPE.catalog,
+    LONG_AGENT,
+    [2470, 2619],
+    {
+      core: [174, 1820],
+      guards: [1822, 2468],
+      tail: [5280, 6713],
+      board: [3267, 5102],
+      lastGuardEnd: 4063,
+      total: 7342,
     },
   ],
 ];
@@ -273,8 +366,8 @@ describe("the identity rule", () => {
 });
 
 /** The first 24 characters of each paragraph of `scope`'s instructions. */
-const openings = (scope: ToolScope): string[] =>
-  renderInstructions(scope, SHORT_AGENT)
+const openings = (scope: ToolScope, purpose?: string): string[] =>
+  renderInstructions(scope, SHORT_AGENT, undefined, purpose)
     .split(PARAGRAPH_BREAK)
     .map((paragraph) => paragraph.slice(0, 24));
 
@@ -328,6 +421,54 @@ describe("the order of the paragraphs (design D2)", () => {
 describe("the offsets of the design's table", () => {
   test.each(TABLE)("%s", (_name, scope, agent, expected) => {
     expect(measure(scope, agent)).toEqual(expected);
+  });
+});
+
+describe("with a purpose of full length (change note-links-and-vault-purpose, design D5)", () => {
+  test.each(SCOPES)("%s: every guard and the purpose end before their cuts", (scope) => {
+    const text = renderInstructions(scope, LONG_AGENT, undefined, LONG_PURPOSE);
+    expect(describeProblems(offsetProblems(scope, text, TAIL_LIMIT_WITH_PURPOSE))).toEqual([]);
+    expect(PURPOSE_PARAGRAPH).toHaveLength(149);
+    expect(text).toContain(`${PULSE_GUARDS}${PARAGRAPH_BREAK}${PURPOSE_PARAGRAPH}`);
+    expect(endOf(text, PURPOSE_PARAGRAPH)!).toBeLessThanOrEqual(GUARD_CUT);
+  });
+
+  test.each(SCOPES)("%s: a guard that ends before 2048 without one still does", (scope) => {
+    const without = renderInstructions(scope, LONG_AGENT);
+    const text = renderInstructions(scope, LONG_AGENT, undefined, LONG_PURPOSE);
+    for (const guard of GUARDING_SENTENCES.filter((one) => one.scopes.includes(scope))) {
+      if (endOf(without, guard.text)! > CORE_CUT) continue;
+      expect(endOf(text, guard.text)!, guard.text).toBeLessThanOrEqual(CORE_CUT);
+    }
+  });
+
+  test.each(PURPOSE_TABLE)("%s", (_name, scope, agent, place, expected) => {
+    const text = renderInstructions(scope, agent, undefined, LONG_PURPOSE);
+    expect(spanOf(text, PURPOSE_PARAGRAPH)).toEqual(place);
+    expect(measure(scope, agent, LONG_PURPOSE)).toEqual(expected);
+  });
+
+  test("the paragraph follows the guards, and in the catalog scope two stand behind the task board", () => {
+    const placed = (scope: ToolScope): string[] => {
+      const rest = openings(scope);
+      rest.splice(rest.indexOf("A token of another proje") + 1, 0, "Vault purpose, in the ow");
+      return rest;
+    };
+    expect(openings(TOOL_SCOPE.full, LONG_PURPOSE)).toEqual(placed(TOOL_SCOPE.full));
+    expect(openings(TOOL_SCOPE.writer, LONG_PURPOSE)).toEqual(placed(TOOL_SCOPE.writer));
+    expect(openings(TOOL_SCOPE.catalog, LONG_PURPOSE)).toEqual([
+      "You are @pin-agent on th",
+      "Pulse board: a line of t",
+      "A token of another proje",
+      "Vault purpose, in the ow",
+      "This server advertises a",
+      "Second pass: call tool_h",
+      "Task board: brain_board ",
+      "Open Second Brain — two-",
+      "Do not invent substitute",
+      "When the board needs a c",
+      "About me (about-me.md) i",
+    ]);
   });
 });
 

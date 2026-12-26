@@ -530,6 +530,7 @@ const RECIPES_REACHING_RESERVED_CONTENT: ReadonlyArray<{
   { name: "brain_query", args: { since: "2026-05-01" } },
   { name: "brain_backlinks", args: { id: SHARED_ID } },
   { name: "second_brain_query", args: {} },
+  { name: "brain_note_links", args: { path: SHARED_ID } },
   { name: "brain_search_fields", args: { list: "properties", key: "topic" } },
   { name: "brain_search_fields", args: { list: "comments" } },
 ];

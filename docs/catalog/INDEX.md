@@ -47,7 +47,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 - `tensions` — Detects contradictions in the operator's notes and tracks each one from open to confirmed, dismissed or resolved. | kw: contradiction detection, inconsistency detection, belief revision, conflict triage, knowledge consistency
 - `dead-ends` — Records approaches tried and failed, with the reason; search and the session-start lessons digest surface them. | kw: negative knowledge, failed approaches, lessons learned, anti-patterns, mistake log
 - `schema-packs` — The record vocabulary of a brain: types, link types, labels and typed attributes, changed through audited mutations. | kw: ontology, controlled vocabulary, metadata schema, taxonomy, typed properties
-- `link-graph` — Backlinks, unlinked mentions, proposed bridge links, communities, hub coverage audits and a graph explorer. | kw: knowledge graph, backlinks, link suggestions, community detection, maps of content
+- `link-graph` — Links and chains between notes, backlinks, mentions, proposed bridges, communities, hub audits, an explorer. | kw: knowledge graph, backlinks, link suggestions, community detection, maps of content
 - `synthesis-and-research` — Topic dossiers with agreements, contradictions and gaps, cited research reports, idea discovery and lineage. | kw: research synthesis, knowledge gaps, contradiction detection, provenance tracing, cited reports
 
 ## planning - Briefs and planning (planning.json)

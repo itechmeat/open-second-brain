@@ -12,11 +12,15 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { PRIVATE_REGION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
-import { pathsForCaller, REDACTED_DEVICE_PATH } from "../../src/mcp/brain/device-path.ts";
+import {
+  holdsDeviceRoot,
+  pathsForCaller,
+  REDACTED_DEVICE_PATH,
+} from "../../src/mcp/brain/device-path.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
@@ -178,5 +182,45 @@ describe("pathsForCaller in prose", () => {
     })) as { error: { message: string } };
     expect(reply.error.message).toContain("notes/a.md");
     expect(reply.error.message).not.toContain(env.parent);
+  });
+});
+
+describe("holdsDeviceRoot", () => {
+  // No such folder is needed: under neither the home nor the temp folder, so the vault alone is found.
+  const vaultNamed = (name: string): string => resolve(sep, "srv-of-no-machine", name);
+  const holds = (
+    text: string,
+    vault: string,
+    reach: TransportReach = TRANSPORT_REACH.remote,
+  ): boolean => holdsDeviceRoot(text, vault, reach, env!.configPath);
+
+  test("a root is found in a line whose white space, quotes and unseen characters were changed", () => {
+    env = makeStoreEnv("o2b-holds-root-");
+    const names: ReadonlyArray<readonly [folder: string, line: string]> = [
+      ["My vault", "My vault"],
+      ["My\u00a0vault", "My vault"],
+      ["My  vault", "My vault"],
+      ["My\u200dvault", "Myvault"],
+      ["Star\ufe0f vault", "Star vault"],
+      ['My "own" vault', "My 'own' vault"],
+    ];
+    for (const [folder, inLine] of names) {
+      const root = vaultNamed(folder);
+      const line = `Trips in${root.replace(folder, inLine)} by year`;
+      expect(holds(line, root), JSON.stringify(folder)).toBe(true);
+      expect(holds("Trips and/or costs", root)).toBe(false);
+    }
+  });
+
+  test("never at local reach, nor when host paths may be shown", () => {
+    env = makeStoreEnv("o2b-holds-root-");
+    const root = vaultNamed("My vault");
+    expect(holds(root, root)).toBe(true);
+    expect(holds(root, root, TRANSPORT_REACH.local)).toBe(false);
+    writeFileSync(
+      env.configPath,
+      `${readFileSync(env.configPath, "utf8").trimEnd()}\nexpose_host_paths: "true"\n`,
+    );
+    expect(holds(root, root)).toBe(false);
   });
 });

@@ -274,6 +274,29 @@ export function pathsForCaller<T>(
   return walk(result) as T;
 }
 
+/** What keeps a path from being read as one: white space, quotation marks and unseen characters. */
+const LINE_CHANGES_RE = /[\s"'\p{Cc}\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
+
+/**
+ * Whether `text`, which lost its unseen characters, holds a root
+ * {@link pathsForCaller} would look for, wherever it stands: also joined to a
+ * word, or with other white space and quotation marks, where that rule leaves
+ * it as it is. Never at local reach, nor when the operator lets host paths be
+ * shown.
+ */
+export function holdsDeviceRoot(
+  text: string,
+  vault: string | null,
+  reach: TransportReach,
+  configPath?: string,
+): boolean {
+  if (reach === TRANSPORT_REACH.local || exposesHostPaths(configPath)) return false;
+  const spelled = (path: string): string =>
+    foldCase(toPosix(path)).replace(LINE_CHANGES_RE, "").replace(/\/+$/, "");
+  const held = spelled(text);
+  return callerRoots(vault, configPath).some((root) => held.includes(spelled(root)));
+}
+
 /** The indent of a JSON text: the whitespace that opens its second line, if any. */
 function jsonIndent(text: string): string | undefined {
   return /^\s*[[{]\r?\n([ \t]+)/.exec(text)?.[1];
