@@ -132,17 +132,20 @@ describe("MCP error redaction with resolved literals", () => {
   });
 
   test("a vault quoted for a shell is hidden too, also with an apostrophe in its name", () => {
-    const vault = "/srv/people/it's mine";
-    for (const command of [
-      connectStoreCommand(vault, "linux"),
-      connectStoreCommand(vault, "win32"),
-    ]) {
-      for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote]) {
-        const out = redactErrorForCaller(`refused; run ${command} to bind it`, vault, reach);
-        expect(out).toContain("o2b init --vault");
-        expect(out).not.toContain("people");
-        expect(out).not.toContain("mine");
-      }
+    // The `$` makes PowerShell's form a single-quoted one, which doubles a typographic quote too.
+    const vaults = ["it's mine", "it's $mine", "it\u2019s $mine"].map(
+      (name) => `/srv/people/${name}`,
+    );
+    for (const [vault, platform, reach] of vaults.flatMap((path) =>
+      (["linux", "win32"] as const).flatMap((os) =>
+        [TRANSPORT_REACH.local, TRANSPORT_REACH.remote].map((at) => [path, os, at] as const),
+      ),
+    )) {
+      const command = connectStoreCommand(vault, platform);
+      const out = redactErrorForCaller(`refused; run ${command} to bind it`, vault, reach);
+      expect(out).toContain("o2b init --vault");
+      expect(out).not.toContain("people");
+      expect(out).not.toContain("mine");
     }
   });
 

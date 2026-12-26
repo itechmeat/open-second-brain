@@ -38,8 +38,9 @@ function withRealpath(path: string): string[] {
 
 /** `path` as it stands, and inside the quotes of a printed command where that differs. */
 function withShellQuoted(path: string): string[] {
-  if (!path.includes("'")) return [path];
-  return [path, path.replaceAll("'", "'\\''"), path.replaceAll("'", "''")];
+  // PowerShell's form doubles a typographic single quote as well (`windowsShellWords`).
+  const powershell = path.replace(/['\u2018-\u201B]/gu, "$&$&");
+  return [...new Set([path, path.replaceAll("'", "'\\''"), powershell])];
 }
 
 /**
