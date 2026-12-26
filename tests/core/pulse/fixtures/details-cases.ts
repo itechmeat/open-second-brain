@@ -685,6 +685,12 @@ const LOOKALIKES: ReadonlyArray<readonly [string, string]> = [
   ["a host and a number behind a full stop", "good.fr.2"],
   ["a number for a host and one more behind it", "192.168.0.1\u20265"],
   ["the machine itself and a number behind it", "localhost\u20262"],
+  ["a name with a port and a number behind it", "router:8080\u20262"],
+  ["an address with a name alone and a number behind it", "https://router\u20262"],
+  ["an address with a name alone and a full stop", "https://router."],
+  ["the host of the link and a number for a host behind it", "evil.test\u202610.0.0.1"],
+  ["the same behind the port of the link", "evil.test:443\u202610.0.0.1"],
+  ["a number for a host behind another word", "voir\u202610.0.0.1"],
 ];
 
 /** Link texts of plain words, numbers and signs: nothing in them reads as a host. */

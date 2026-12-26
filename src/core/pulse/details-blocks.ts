@@ -633,6 +633,8 @@ const HOST_NAME =
   /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)(?=\.|$)/u;
 /** A name without a full stop, which reads as a host before a port alone. */
 const PLAIN_NAME = /^\p{L}[\p{L}\p{N}-]*$/u;
+/** A number of four parts wherever it stands among full stops. */
+const NUMBER_HOST = /(?:^|\.)(\d{1,3}(?:\.\d{1,3}){3})(?=\.|$)/gu;
 const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
 /** White space that is no plain space: thin ones beside a full stop look like none. */
 const OTHER_SPACE = /[^\P{Z} ]+/gu;
@@ -725,8 +727,9 @@ function asSeen(text: string): string {
 /**
  * Whether the words of a link hold anything that reads as a host and is
  * not the one the link opens, with or without `www.` before it: a
- * {@link HOST_NAME}, a name before a port or behind the slashes of a
- * scheme, or a {@link COLON_HOST}.
+ * {@link HOST_NAME}, a {@link NUMBER_HOST} behind another word, a name
+ * before a port or behind the slashes of a scheme, or a
+ * {@link COLON_HOST}.
  */
 function namesOtherHost(text: string, { name, port }: PulseDetailsAddress): boolean {
   const seen = asSeen(text);
@@ -736,14 +739,15 @@ function namesOtherHost(text: string, { name, port }: PulseDetailsAddress): bool
     const parts = run.split(":");
     for (let i = 0; i < parts.length; i += 1) {
       const word = parts[i]!.replace(/^\.|\.$/gu, "");
-      const asked = i + 1 < parts.length && /^\d{2,5}$/u.test(parts[i + 1]!) ? parts[i + 1]! : null;
+      const asked = /^\d{2,5}(?=\.|$)/u.exec(parts[i + 1] ?? "")?.[0] ?? null;
       const named = HOST_NAME.exec(word) ?? (asked === null ? null : PLAIN_NAME.exec(word));
-      if (named === null) continue;
-      if (!isOwn(named[0]) || (asked !== null && asked !== port)) return true;
+      if (named !== null && (!isOwn(named[0]) || (asked !== null && asked !== port))) return true;
+      const rest = named === null ? word : word.slice(named[0].length);
+      for (const [, other] of rest.matchAll(NUMBER_HOST)) if (!isOwn(other!)) return true;
     }
   }
-  for (const [, word] of seen.matchAll(/:\/{2}([\p{L}\p{N}-]+)(?![\p{L}\p{N}.-])/gu))
-    if (!isOwn(word!)) return true;
+  for (const [, word] of seen.matchAll(/:\/{2}([\p{L}\p{N}.-]*[\p{L}\p{N}-])/gu))
+    if (!isOwn(word!) && !word!.replace(/^www\./u, "").startsWith(`${own}.`)) return true;
   for (const [, word] of seen.matchAll(COLON_HOST)) if (`[${word}]` !== name) return true;
   return false;
 }
