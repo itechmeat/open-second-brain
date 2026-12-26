@@ -370,7 +370,8 @@ permission error since, let the administrator freeze and unfreeze it once more
 with this release: the clock of the store is yours again after that. Where the
 error names a folder of the log, the folder `clock`, a folder below `locks` or a
 file in them, that freeze was the first write of the brain: give the folder back
-with `sudo chown -R "$(id -un)" <folder>`.
+with `sudo chown -R <your account> <folder>`, where the account is the one that
+uses the brain, not that of the administrator.
 
 **A misspelled `visibility` key.** A key that is spelled wrongly, such as
 `visiblity: private`, sets no mark. New notes with such a key are refused from
