@@ -17,11 +17,11 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 3. The revision a caller names (line B)
 
-- [ ] 3.1 `verification/note-revision/` with its source packet, invariants, decisions, mapping, model, controls and `checks.json`; every check ends in the expected word.
+- [x] 3.1 `verification/note-revision/` with its source packet, invariants, decisions, mapping, model, controls and `checks.json`; every check ends in the expected word.
 - [x] 3.2 `tests/core/brain/notes/note-revision.test.ts`: match, mismatch with the current checksum, none named, a change while the write runs, a batch with one mismatch, a repeated batch request, the checksum of a caller on another machine before and after a private change. The race of two processes with one checksum joins `note-write-race.test.ts`.
 - [x] 3.3 `src/core/brain/notes/write-batch.ts`; the tools and their error codes.
-- [ ] 3.4 `tests/verification/note-revision/`: replay of the kept traces, the property, the seeded faults as patches.
-- [ ] 3.5 Tier 2 in `module.json`, the module catalogue and the contract page.
+- [x] 3.4 `tests/verification/note-revision/`: replay of the kept traces, the property, the seeded faults as patches.
+- [x] 3.5 Tier 2 in `module.json`, the module catalogue and the contract page.
 
 ## 4. One field (line B)
 
