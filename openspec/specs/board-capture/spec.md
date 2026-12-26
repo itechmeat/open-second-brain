@@ -8,7 +8,7 @@ How open work said in a session reaches this machine's board without the user as
 
 ### Requirement: Explicit sources are captured by default
 
-With no setting changed, session-end next steps, an explicit user request the session did not finish and a promise the agent made SHALL become accepted cards in To do. Corrections, progress and waits SHALL change the card they name. Discovered work, review findings, "we should" talk and dates mentioned in passing SHALL reach Inbox only. Capture SHALL never come from a pattern applied to transcripts.
+With no setting changed, session-end next steps, an explicit user request the session did not finish and a promise the agent made SHALL become accepted cards in To do, and observed work a card (`board-observed-work`). Corrections, progress and waits SHALL change the card they name. Discovered work, review findings, "we should" talk and dates mentioned in passing SHALL reach Inbox only. Capture SHALL never come from a pattern applied to the words of a transcript.
 
 #### Scenario: A new install
 
@@ -17,7 +17,7 @@ With no setting changed, session-end next steps, an explicit user request the se
 
 #### Scenario: No transcript pattern mints cards
 
-- **WHEN** a session transcript contains "todo: rewrite the parser" and no agent call records it
+- **WHEN** a session transcript contains "todo: rewrite the parser", no agent call records it and no work followed it
 - **THEN** no card is created by any hook or session import
 
 ### Requirement: Capture sets a card's project
@@ -307,7 +307,7 @@ Wherever the board tool is callable, the agent instructions SHALL say: when to c
 
 ### Requirement: Capture works on hosts without hooks
 
-Capture SHALL rely on the agent's calls, not on hooks, so that it works the same on hosts that load no hooks. Each supported host SHALL receive the board contract by the path it reads: the server's instructions and the skill, the Hermes system prompt block, the OpenClaw per-turn reminder. The board tool SHALL be offered on hosts whose plugins expose a fixed tool list.
+The agent's calls SHALL work the same on hosts that load no hooks. Cards from observed work are an addition on hosts that load hooks and whose transcripts mark typed requests; the board SHALL name the known hosts seen that have none. Each supported host SHALL receive the board contract by the path it reads: the server's instructions and the skill, the Hermes system prompt block, the OpenClaw per-turn reminder. The board tool SHALL be offered on hosts whose plugins expose a fixed tool list.
 
 #### Scenario: A host without hooks
 

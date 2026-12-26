@@ -260,7 +260,7 @@ On a host whose pre-tool hook sees a `brain_pulse` call, the hook SHALL deny a c
 
 ### Requirement: A pre-tool hook denies an agent's shell run of the verb's writes
 
-On a host whose pre-tool hook sees a shell call, the hook SHALL deny, for every agent, the main thread included, a shell command any segment of which runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`, `checkpoint` or `rename` by the grammar of the 2.2.0 design (segments, stripped prefixes, the command word, wrappers to a depth of three), with a reason naming `brain_pulse`. It SHALL also deny a shell command whose text names a write route of the pulse page.
+On a host whose pre-tool hook sees a shell call, the hook SHALL deny, for every agent, the main thread included, a shell command any segment of which runs one of the owner's verbs (`owner-verbs`), those of `o2b brain pulse` among them, by one grammar (segments, stripped prefixes, the command word, wrappers to a depth of three), naming `brain_pulse`. Only words written out SHALL count, except the program in front. It SHALL also deny a command whose text names a write route of the pulse page.
 
 #### Scenario: The main thread runs a close
 - **WHEN** the hook receives a `Bash` call without `agent_id` whose command is `cd repo && o2b brain pulse done osb5 --note x`
@@ -294,6 +294,10 @@ On a host whose pre-tool hook sees a shell call, the hook SHALL deny, for every 
 - **WHEN** the hook receives a `Bash` call without `agent_id` whose command is `cd repo && curl -X POST http://127.0.0.1:7857/seen -d '{}'`
 - **THEN** it prints a deny decision whose reason names the pulse page
 
+#### Scenario: A computed program
+- **WHEN** the hook receives `Bash` calls whose commands are `$O2B brain pulse done osb5`, `$B src/cli/main.ts brain pulse done osb5` and `bun run --no-install $W/src/cli/deps-bootstrap.ts brain pulse done osb5`
+- **THEN** it prints a deny decision for each
+
 ### Requirement: The verb named only as data passes
 
 A command naming the verb only as data, and the accepted misses D12 lists, SHALL pass with no output, except inside `cmd`, `powershell` or `pwsh` ("The Windows shells are judged by their text").
@@ -316,7 +320,7 @@ Inside `cmd`, `powershell` or `pwsh`, the text after the shell's switch SHALL be
 
 #### Scenario: Accepted misses
 - **WHEN** the hook receives `Bash` calls whose commands are `./close-item.sh 5` (a script file that runs the verb), `close5` (an alias or a shell function), the verb echoed into a shell's standard input (a shell reading its script from a pipe) and a script file fed to a shell's standard input (a shell reading its script from a redirected file)
-- **THEN** it prints nothing for each, the rule in the instructions covers them, and a command whose here-document holds a line starting with `o2b brain pulse done 5` is denied even when the document is data
+- **THEN** it prints nothing for each, and the program refuses the verb there (`owner-verbs`)
 
 ### Requirement: The pre-tool hook checks the tool name itself
 
@@ -573,3 +577,27 @@ The pre-tool hook SHALL deny an agent's shell run of `o2b brain pulse move` ever
 #### Scenario: Shell runs of move are denied
 - **WHEN** the hook receives a `Bash`, `exec_command`, or `shell` call running `o2b brain pulse move al1 beta` as a string, an array, or under a Windows shell, from a main session, subagent, or child session
 - **THEN** it prints a deny decision naming `brain_pulse` and `move`
+
+### Requirement: The hook leaves computed words to the program and refuses the statement
+
+The hook SHALL let a command pass whose words of a verb are computed by the shell, since the program checks the call (`owner-verbs`). It SHALL deny every entry of the table of owner's verbs that is written out, and a command whose text names the program and `--as-owner`, the body of a here-document that is certain to be data left out. A command made only of parts that print, search, record or send text SHALL pass, and so SHALL a form of a verb that writes nothing.
+
+#### Scenario: The statement of the owner
+- **WHEN** the hook receives a `Bash` call whose command is `run() { o2b "$@"; }; run brain pulse done 5 --as-owner`
+- **THEN** it prints a deny decision
+
+#### Scenario: Computed words are left to the program
+- **WHEN** the hook receives `Bash` calls whose commands are `run() { bun src/cli/main.ts "$@"; }`, `for c in status doctor; do o2b $c; done`, `$A $B $C`, and a here-document for an interpreter with a line of three words in backticks
+- **THEN** it prints nothing for each, and each call proceeds
+
+### Requirement: A cut summary ends at a word
+
+Where a line for an agent (the session block, a reply line, a compact listing) has no room for a whole summary, the summary SHALL end at the end of a word with an ellipsis, and SHALL be cut inside a word only when the words before it fill less than half of the room.
+
+#### Scenario: A long summary an earlier release stored
+- **WHEN** the board holds an item whose summary has 400 characters in words, and the session block and the compact listing are built
+- **THEN** each holds the beginning of the summary up to the end of a word, and an ellipsis
+
+#### Scenario: A summary without spaces
+- **WHEN** the summary has 400 characters and no white space
+- **THEN** it is cut where the room ends, with an ellipsis
