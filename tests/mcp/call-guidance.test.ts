@@ -156,6 +156,9 @@ function sampleText(schema: Schema): string {
   if (schema.pattern === undefined) return "x".repeat(Math.max(1, schema.minLength ?? 1));
   return schema.pattern
     .replaceAll(/\\d\{(\d+)\}/g, (_match, count: string) => "1".repeat(Number(count)))
+    .replaceAll(/\[(\w)[^\]]*\]\{(\d+)\}/g, (_match, first: string, count: string) =>
+      first.repeat(Number(count)),
+    )
     .replaceAll(/[\^$]/g, "");
 }
 

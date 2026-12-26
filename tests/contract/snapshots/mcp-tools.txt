@@ -4633,7 +4633,7 @@
     },
     {
       "name": "brain_update_note",
-      "description": "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
+      "description": "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically. A missing target is refused, as are the paths a creation refuses: traversal, the Brain root, excluded ones, bad write bindings. An applied update claims an index refresh.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4660,7 +4660,7 @@
           },
           "edit": {
             "type": "object",
-            "description": "Change a part of the body, in place of content: replace a section (text starts with its heading line), insert before or after one, prepend, or replace an exact text. Every other byte stays.",
+            "description": "Change one part of the body, in place of content; every other byte stays.",
             "properties": {
               "mode": {
                 "type": "string",
@@ -4670,7 +4670,8 @@
                   "insert_after",
                   "prepend",
                   "replace_text"
-                ]
+                ],
+                "description": "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text."
               },
               "section": {
                 "type": "string",
@@ -4796,7 +4797,7 @@
                 },
                 "edit": {
                   "type": "object",
-                  "description": "Change a part of the body, in place of content: replace a section (text starts with its heading line), insert before or after one, prepend, or replace an exact text. Every other byte stays.",
+                  "description": "Change one part of the body, in place of content; every other byte stays.",
                   "properties": {
                     "mode": {
                       "type": "string",
@@ -4806,7 +4807,8 @@
                         "insert_after",
                         "prepend",
                         "replace_text"
-                      ]
+                      ],
+                      "description": "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text."
                     },
                     "section": {
                       "type": "string",

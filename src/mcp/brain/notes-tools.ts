@@ -225,7 +225,7 @@ export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_update_note",
     kind: "write",
     description:
-      "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
+      "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically. A missing target is refused, as are the paths a creation refuses: traversal, the Brain root, excluded ones, bad write bindings. An applied update claims an index refresh.",
     inputSchema: {
       type: "object",
       properties: {

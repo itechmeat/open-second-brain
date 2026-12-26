@@ -214,10 +214,14 @@ const EDIT_MODES = {
 /** The `edit` argument of an update, for the single tool and the batch. */
 export const NOTE_EDIT_SCHEMA = Object.freeze({
   type: "object",
-  description:
-    "Change a part of the body, in place of content: replace a section (text starts with its heading line), insert before or after one, prepend, or replace an exact text. Every other byte stays.",
+  description: "Change one part of the body, in place of content; every other byte stays.",
   properties: {
-    mode: { type: "string", enum: Object.keys(EDIT_MODES) },
+    mode: {
+      type: "string",
+      enum: Object.keys(EDIT_MODES),
+      description:
+        "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text.",
+    },
     section: {
       type: "string",
       description: "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it.",
