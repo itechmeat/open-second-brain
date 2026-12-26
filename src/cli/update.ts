@@ -125,7 +125,8 @@ import {
   type SharedUpdateReport,
 } from "./shared-update.ts";
 import { isWindows, processDirsEnv } from "../core/runtime/index.ts";
-import { platformWord, shellWord } from "../core/shell-quote.ts";
+import { platformWord } from "../core/shell-quote.ts";
+import { shellWord } from "../core/text/index.ts";
 import { sharedForwarderPath, sharedWatchWanted } from "../core/text/index.ts";
 import type { PlatformDirsEnv } from "../core/paths/index.ts";
 import { openPages } from "../core/pages/index.ts";

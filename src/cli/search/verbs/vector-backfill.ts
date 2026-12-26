@@ -59,7 +59,7 @@ import { isoSecond } from "../../../core/paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { advisoryIsLegal, emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { shellQuote } from "../../cron-recipe.ts";
+import { shellQuote } from "../../../core/text/index.ts";
 import { onInterrupt, reportInterrupted } from "../../interrupt.ts";
 import { info, ok } from "../../output.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";

@@ -33,7 +33,14 @@ function withRealpath(path: string): string[] {
   }
   // An error may spell a Windows path with either separator.
   const slashed = out.filter((p) => p.includes("\\")).map((p) => p.replaceAll("\\", "/"));
-  return [...out, ...slashed];
+  return [...out, ...slashed].flatMap(withShellQuoted);
+}
+
+/** `path` as it stands, and inside the quotes of a printed command where that differs. */
+function withShellQuoted(path: string): string[] {
+  // PowerShell's form doubles a typographic single quote as well (`windowsShellWords`).
+  const powershell = path.replace(/['\u2018-\u201B]/gu, "$&$&");
+  return [...new Set([path, path.replaceAll("'", "'\\''"), powershell])];
 }
 
 /**
@@ -64,7 +71,9 @@ export function redactErrorForCaller(
     // its match destroyed by an unsorted vault substitution first, and
     // leak the residue - the exact failure the longest-first rule exists
     // to prevent.
-    return redactRawOutput(raw, { literals: sortedDistinctLiterals([vault, ...literals]) });
+    return redactRawOutput(raw, {
+      literals: sortedDistinctLiterals([...withShellQuoted(vault), ...literals]),
+    });
   }
   const roots: Array<readonly [string, string]> = [];
   for (const [path, label] of [

@@ -12,6 +12,9 @@ import { type ProcessCeilingOptions, resolveHookCeilingMs } from "./process-ceil
 /** The argument the worker starts a part with. */
 export const END_PART_FLAG = "--end-part";
 
+/** Beside {@link END_PART_FLAG}: half of the outbox is taken (`CaptureContext.crowded`). */
+export const CROWDED_FLAG = "--crowded";
+
 /** Where a part finds the project of its session in its payload, when the session's folder is gone. */
 export const GONE_PROJECT_FIELD = "gone_project";
 
@@ -46,7 +49,8 @@ export async function answerFailure(error: unknown): Promise<void> {
   if (!runsAsEndPart()) return;
   process.exitCode = END_PART_EXIT.failed;
   const { waitsForItsPlace } = await import("../../src/core/delivery/anticipatory-queue.ts");
-  if (await waitsForItsPlace(error)) process.exitCode = END_PART_EXIT.refused;
+  const crowded = (): boolean => process.argv.includes(CROWDED_FLAG);
+  if (await waitsForItsPlace(error, crowded)) process.exitCode = END_PART_EXIT.refused;
 }
 
 /** Answer the worker that the store refused a piece of this part for now; nothing for a host. */

@@ -22,7 +22,10 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { anticipatoryCachePath } from "../../src/core/delivery/anticipatory-cache.ts";
-import { CAPTURE_OUTBOX_MAX_ENTRIES } from "../../src/core/delivery/anticipatory-queue.ts";
+import {
+  CAPTURE_OUTBOX_MAX_ENTRIES,
+  handOverEvent,
+} from "../../src/core/delivery/anticipatory-queue.ts";
 import { setConfigJsonValue } from "../../src/core/config.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import {
@@ -34,6 +37,7 @@ import { clockFilePath } from "../../src/core/store/clock-store.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
+import { bindVaultToStore } from "../../src/core/vault-adapter/vault-binding.ts";
 import { lineIds, logLines, signals } from "../core/brain/fixtures/event-capture.ts";
 import { parkedIn, put, waitingIn } from "../core/delivery/fixtures/outbox.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -66,6 +70,25 @@ const FAIL_SPAWN = join(FIXTURES, "fail-spawn-preload.ts");
 
 const INLINE = { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" };
 const WORKER = { args: ["--worker"] };
+
+/**
+ * Run workers until `count` events wait, a few times at most. The hook before
+ * may have left a worker behind that a second one gives way to, and macOS does
+ * not show it before it has its lock, so each turn waits for the lock's end.
+ */
+async function workUntilWaiting(
+  at: CaptureMachine,
+  count: number,
+  env: Readonly<Record<string, string>>,
+): Promise<void> {
+  for (let run = 0; run < 4; run++) {
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    await processesEnded(at.env);
+    if (waitingIn(at.outbox).length <= count) return;
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    await runHook(at, null, { ...WORKER, env });
+  }
+}
 const DAY = 24 * 60 * 60_000;
 
 const machines: CaptureMachine[] = [];
@@ -401,6 +424,105 @@ describe("whose event it is", () => {
     expect(waitingIn(at.outbox)).toEqual([]);
     expect(topics(at)).toEqual(["tabs"]);
   });
+
+  test("a vault that is not the bound one: the event waits, and is captured once it is bound", async () => {
+    const at = machine("store");
+    const bound = join(at.parent, "bound-before");
+    mkdirSync(bound);
+    bindVaultToStore(bound, { configPath: at.configPath });
+    const release = holdWorkerLock(at);
+    await runHook(at, prompt(marker("tabs")));
+    release();
+    for (let run = 0; run < 4; run++) await runHook(at, null, WORKER);
+    // No attempt is spent: what is wrong is for the owner to put right.
+    expect(waitingIn(at.outbox)).toEqual([expect.not.stringMatching(/-a\d\.json$/)]);
+    expect(parkedIn(at.outbox)).toEqual([]);
+    expect(topics(at)).toEqual([]);
+    bindVaultToStore(at.vault, { configPath: at.configPath });
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([]);
+    expect(topics(at)).toEqual(["tabs"]);
+  });
+
+  test("the events of a vault that is not bound leave half of the outbox to the bound one", async () => {
+    const at = machine("store");
+    const bound = join(at.parent, "bound");
+    mkdirSync(bound);
+    bindVaultToStore(bound, { configPath: at.configPath });
+    const boundConfig = join(at.parent, "bound.yaml");
+    writeFileSync(boundConfig, `vault: ${bound}\n`);
+    const env = { OPEN_SECOND_BRAIN_CONFIG: boundConfig };
+    for (let i = 0; i < CAPTURE_OUTBOX_MAX_ENTRIES; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- the entries keep their order
+      const write = await handOverEvent(at.outbox, prompt(`words ${i}`, `other-${i % 8}`), {
+        cwd: join(at.parent, "work"),
+        env: at.env,
+        now: new Date(Date.now() - 10 * 60_000 + i),
+        suppressed: () => false,
+      });
+      expect(write?.written).toBe(true);
+    }
+    for (let run = 0; run < 4; run++) await runHook(at, null, WORKER);
+    // The newest wait for the owner to bind the vault, as before; the others are set aside.
+    const free = CAPTURE_OUTBOX_MAX_ENTRIES / 2;
+    expect(waitingIn(at.outbox)).toHaveLength(free - 1);
+    expect(parkedIn(at.outbox).filter((name) => name.endsWith(".json"))).toHaveLength(free + 1);
+
+    const release = holdStoreLock(at);
+    await runHook(at, prompt(marker("tabs"), "good"), { env });
+    release();
+    // With the event of the bound vault half was taken again: one more made room.
+    await workUntilWaiting(at, free - 2, env);
+    expect(topics(at)).toEqual(["tabs"]);
+    expect(waitingIn(at.outbox)).toHaveLength(free - 2);
+  });
+
+  test(
+    "events of an unbound vault from other folders leave room to the bound one as well",
+    async () => {
+      const at = machine("store");
+      const bound = join(at.parent, "bound");
+      mkdirSync(bound);
+      bindVaultToStore(bound, { configPath: at.configPath });
+      const boundConfig = join(at.parent, "bound.yaml");
+      writeFileSync(boundConfig, `vault: ${bound}\n`);
+      const env = { OPEN_SECOND_BRAIN_CONFIG: boundConfig };
+      const last = CAPTURE_OUTBOX_MAX_ENTRIES - 1;
+      for (let i = 0; i <= last; i++) {
+        const cwd = i === last ? join(at.parent, "work") : join(at.parent, `folder-${i % 8}`);
+        mkdirSync(cwd, { recursive: true });
+        // The last one is of the bound vault, in a session the unbound one took part in.
+        const event = prompt(i === last ? marker("shared") : `words ${i}`, `other-${i % 8}`);
+        // oxlint-disable-next-line no-await-in-loop -- the entries keep their order
+        const write = await handOverEvent(at.outbox, i === last ? { ...event, cwd } : event, {
+          cwd,
+          env: i === last ? { ...at.env, ...env } : at.env,
+          now: new Date(Date.now() - 10 * 60_000 + i),
+          suppressed: () => false,
+        });
+        expect(write?.written).toBe(true);
+      }
+      // Two runs have failed before: what this one sets aside has no attempt left.
+      for (const name of waitingIn(at.outbox)) {
+        const spent = name.replace(/\.json$/, "-a2.json");
+        renameSync(join(at.outbox, name), join(at.outbox, spent));
+      }
+      await runHook(at, null, { ...WORKER, env });
+      const free = CAPTURE_OUTBOX_MAX_ENTRIES / 2;
+      expect(topics(at)).toEqual(["shared"]);
+      expect(parkedIn(at.outbox).filter((name) => name.endsWith(".json"))).toHaveLength(free + 1);
+      expect(waitingIn(at.outbox)).toHaveLength(free - 2);
+
+      const release = holdStoreLock(at);
+      await runHook(at, prompt(marker("tabs"), "good"), { env });
+      release();
+      await workUntilWaiting(at, free - 2, env);
+      expect(topics(at)).toEqual(["shared", "tabs"]);
+      expect(waitingIn(at.outbox)).toHaveLength(free - 2);
+      // Each event of another folder is captured in a process of its own.
+    },
+    4 * CLI_SPAWN_BUDGET_MS,
+  );
 
   test("a vault that is gone: the event goes to the store, and without one it is set aside", async () => {
     const at = machine("vault");

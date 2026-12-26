@@ -153,6 +153,8 @@ export interface CaptureSessionLifecycleOptions {
   readonly transcriptBytes?: number;
   /** For an end: the times (ms) of the session's waiting events that are no end. */
   readonly othersAt?: ReadonlyArray<number>;
+  /** Half of the outbox or more is taken: a vault that is not the bound one fails the event. */
+  readonly crowded?: boolean;
   /**
    * What the boundary said of the message when it was received. The text of
    * an entry may be shorter than the message, so it is not judged again.

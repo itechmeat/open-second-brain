@@ -23,7 +23,11 @@ import {
   sessionPathsLockTarget,
   type SessionPathsHome,
 } from "../../store/session-paths-clear.ts";
-import { isLastingRefusal, isTemporaryRefusal } from "../../store/write-refusal.ts";
+import {
+  isLastingRefusal,
+  isTemporaryRefusal,
+  isUnboundVaultRefusal,
+} from "../../store/write-refusal.ts";
 import { findLifecycleLine, SESSION_END_EVENT } from "./lifecycle-line.ts";
 
 /** What one capture of a named event learns on its way. */
@@ -60,6 +64,7 @@ interface NamedEventOptions {
   readonly resumed?: boolean;
   readonly transcriptBytes?: number;
   readonly othersAt?: ReadonlyArray<number>;
+  readonly crowded?: boolean;
 }
 
 /** What this module adds to the result of the wrapped capture. */
@@ -100,12 +105,15 @@ export async function captureNamedEvent<Result extends { readonly event: string 
   let resumed = options.resumed === true;
   let relaunched = false;
 
+  // In a crowded outbox no event waits for its vault to be bound.
+  const lasts = (error: unknown): boolean =>
+    isLastingRefusal(error) || (options.crowded === true && isUnboundVaultRefusal(error));
   const tell = (error: unknown): boolean => {
-    if (isTemporaryRefusal(error)) {
+    if (isTemporaryRefusal(error) && !lasts(error)) {
       refused = true;
       return true;
     }
-    if (!isLastingRefusal(error)) return false;
+    if (!lasts(error)) return false;
     lasting ??= error;
     return true;
   };
@@ -151,7 +159,7 @@ export async function captureNamedEvent<Result extends { readonly event: string 
     else await parts.recordPath(event);
   } catch (error) {
     // A step that cannot go on over a refusal: the settings, a folder it reads.
-    if (!isTemporaryRefusal(error)) throw error;
+    if (!isTemporaryRefusal(error) || lasts(error)) throw error;
     refused = true;
   }
   if (!refused && lasting !== undefined) throw lasting;

@@ -23,7 +23,11 @@
 import { readMigrationGateState } from "../migration-gate.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { knownVaultId } from "./backup.ts";
-import { bindVaultToStore, vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
+import {
+  bindVaultToStore,
+  confirmDeviceNumber,
+  vaultBindingStatus,
+} from "../vault-adapter/vault-binding.ts";
 import { importBrainSettings, type BrainSettingsImport } from "./brain-settings.ts";
 import { clearRollbackRecord, migrationDir, unseenHeldShards } from "./journal.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -162,7 +166,8 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     const wait = lateImportWait(vault, store);
     if (wait !== null) return waiting(store, wait, connected || finished);
     const bindingOptions = { configPath: options.at.configPath, dirs: options.at.dirs };
-    const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";
+    const binding = vaultBindingStatus(vault, bindingOptions);
+    const alreadyBound = binding.state === "match";
     // A vault configured after this machine switched brings its operator
     // settings, as a migration does (design D14 item 3): `_brain.yaml` and
     // `_permissions.yaml` at human authority (the operator runs this
@@ -223,7 +228,10 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
       result.waiting_for_store === undefined &&
       unseenShards.length === 0;
     let bound = alreadyBound;
-    if (!alreadyBound && complete && !permissionsConflict) {
+    if (binding.state === "match") {
+      // Its disk may have got another number, and the payload gc asks for the one of today.
+      confirmDeviceNumber(vault, binding.binding, options.at.dirs);
+    } else if (complete && !permissionsConflict) {
       bindVaultToStore(vault, { store, dirs: options.at.dirs });
       bound = true;
     }

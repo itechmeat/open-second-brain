@@ -39,6 +39,11 @@ export {
   titleSlug,
 } from "./slug.ts";
 export {
+  cmdWord,
+  shellQuote,
+  shellWord,
+  vaultCommand,
+  windowsShellWords,
   CODEC_ESC,
   CODEC_ESC_LITERAL,
   CODEC_VERSION,

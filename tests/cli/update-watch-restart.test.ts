@@ -46,7 +46,7 @@ import {
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
-import { shellWord } from "../../src/core/shell-quote.ts";
+import { shellWord } from "../../src/core/text/index.ts";
 import {
   FakeLaunchd,
   SteppedClock,

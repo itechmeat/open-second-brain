@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { OWN_STORE } from "../helpers/own-store.ts";
 import { openInstall } from "../../src/core/install/index.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
-import { shellWord } from "../../src/core/shell-quote.ts";
+import { shellWord } from "../../src/core/text/index.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
 import type { TopicPlanningReport } from "../../src/core/dream/index.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";

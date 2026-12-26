@@ -409,6 +409,13 @@ export interface CaptureContext {
    * name of this one: the lines on the pulse board are that session's now.
    */
   readonly relaunched: () => boolean;
+  /**
+   * Whether half of the outbox or more is taken. An event of a vault that is
+   * not the bound one then waits no longer: its capture fails, so that three
+   * attempts set it aside. The outbox is one for every vault of this device,
+   * and the other half stays free for events that only a busy store holds up.
+   */
+  readonly crowded: () => boolean;
 }
 
 /** What the outbox reads of the result of a capture (`captureSessionLifecycleEvent`). */
@@ -427,7 +434,11 @@ export interface CaptureSteps {
    * The two other parts of a session end, also of a second firing and of
    * one whose line stands. `resumed` is asked again right before them.
    */
-  readonly endParts: (entry: CapturableEntry, result: CaptureResult) => Promise<"done" | "refused">;
+  readonly endParts: (
+    entry: CapturableEntry,
+    result: CaptureResult,
+    context: CaptureContext,
+  ) => Promise<"done" | "refused">;
   /**
    * What an attempt left to do that no entry waits for: called once the
    * attempt is settled and the lock of its session free, whatever came of it.
@@ -606,6 +617,11 @@ function launcherOf(entry: ReadCaptureEntry | null): string | undefined {
   return settings["OPEN_SECOND_BRAIN_SESSION_ID"] ?? undefined;
 }
 
+/** Whether half of the outbox `dir` or more is taken ({@link CaptureContext.crowded}). */
+function slotsCrowd(dir: string): boolean {
+  return slotsIn(dir).length >= CAPTURE_OUTBOX_MAX_ENTRIES / 2;
+}
+
 function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry): CaptureContext {
   const othersAt = (): number[] => {
     if (slot.session === null) return [];
@@ -632,6 +648,7 @@ function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry
     othersAt,
     resumed: () => othersAt().some((at) => at > slot.at),
     relaunched,
+    crowded: () => slotsCrowd(dir),
   };
 }
 
@@ -740,9 +757,9 @@ async function captureEntry(
     // Asked again: the session may have been resumed since the capture looked.
     const resumed = result.resumed || context.resumed();
     const parts = { ...result, resumed: resumed || context.relaunched() };
-    return (await steps.endParts(entry, parts)) === "done" ? "done" : refusal;
+    return (await steps.endParts(entry, parts, context)) === "done" ? "done" : refusal;
   } catch (error) {
-    if (await waitsForItsPlace(error)) return refusal;
+    if (await waitsForItsPlace(error, context.crowded)) return refusal;
     throw error;
   }
 }
@@ -751,11 +768,12 @@ async function captureEntry(
  * Whether `error` says that the place of an event refuses it for a cause
  * that passes: the event waits then, and no attempt is spent. Asked for
  * what a step throws, such as settings that cannot be read, and by the
- * parts of a session end that run as processes of their own.
+ * parts of a session end that run as processes of their own. `crowded` is
+ * that of {@link CaptureContext}, which such a part is told by its worker.
  */
-export async function waitsForItsPlace(error: unknown): Promise<boolean> {
-  const { isTemporaryRefusal } = await import("../store/write-refusal.ts");
-  return isTemporaryRefusal(error);
+export async function waitsForItsPlace(error: unknown, crowded: () => boolean): Promise<boolean> {
+  const { isTemporaryRefusal, isUnboundVaultRefusal } = await import("../store/write-refusal.ts");
+  return isTemporaryRefusal(error) && !(isUnboundVaultRefusal(error) && crowded());
 }
 
 /**
@@ -786,7 +804,7 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
     } catch (failure) {
       outcome = { failure };
       // No child could be started for now, such as without a free file handle.
-      passing = await waitsForItsPlace(failure);
+      passing = await waitsForItsPlace(failure, () => slotsCrowd(run.dir));
       if (passing) run.faults.push(failure);
     }
     if (apart !== null) {
@@ -954,7 +972,7 @@ export async function captureClaimedEntry(
     return await captureEntry(steps, read.entry, slot, contextOf(tools, dir, slot, read.entry));
   } catch (error) {
     // The capture answers for its own refusals: this one is the outbox's.
-    if (await waitsForItsPlace(error)) return "gone";
+    if (await waitsForItsPlace(error, () => slotsCrowd(dir))) return "gone";
     throw error;
   } finally {
     release?.();

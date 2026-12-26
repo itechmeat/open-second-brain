@@ -12,9 +12,15 @@ import {
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { IndexBuildRecorder } from "../../../src/core/search/build-progress.ts";
 import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.ts";
+import { vaultCommand } from "../../../src/core/text/index.ts";
+import { connectStoreCommand } from "../../../src/core/shell-quote.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { noVaultRoot, processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 
@@ -467,4 +473,76 @@ test("an index the first build is still building names the build and how far it 
       searchMembers,
     ).map((n) => n.code),
   ).toEqual(["search_index_missing"]);
+});
+
+test("a vault that is not the bound one is told with the command that helps, until it is bound", () => {
+  for (const old of [false, true]) {
+    const env = makeStoreEnv("o2b-notices-unbound-", { legacyTree: old });
+    try {
+      appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
+        partition: "shared",
+        stream: "settings",
+        kind: "device-switched",
+        agent: "test",
+        body: { authority: "human", device: "dev-a" },
+      });
+      if (old) {
+        mkdirSync(join(env.vault, "Brain", "inbox"), { recursive: true });
+        writeFileSync(join(env.vault, "Brain", "inbox", "sig-a.md"), "a signal\n");
+      }
+      const other = join(env.parent, "bound-elsewhere");
+      mkdirSync(other);
+      bindVaultToStore(other, { configPath: env.configPath });
+      const told = (withholdsPrivate: boolean): string | undefined =>
+        collectRuntimeNotices(
+          env.vault,
+          {
+            searchOperations,
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            env: {},
+            withholdsPrivate,
+          },
+          env.configPath,
+          searchMembers,
+        ).find((n) => n.code === "vault_not_bound")?.message;
+      const command = old
+        ? vaultCommand("brain migrate-store", env.vault, process.platform)
+        : connectStoreCommand(env.vault);
+      expect(told(false)).toContain("is refused");
+      expect(told(false)).toContain(command);
+      expect(told(false)).toContain("To keep a second vault");
+      expect(told(true)).toContain("<path>");
+      expect(told(true)).not.toContain(env.parent);
+      bindVaultToStore(env.vault, { configPath: env.configPath });
+      expect(told(false)).toBeUndefined();
+    } finally {
+      env.cleanup();
+    }
+  }
+});
+
+test("with no vault configured, the vault bound to the store is no reason for a notice", () => {
+  const env = makeStoreEnv("o2b-notices-no-vault-", {
+    legacyTree: false,
+    configureVault: false,
+  });
+  try {
+    bindVaultToStore(env.vault, { configPath: env.configPath });
+    const notices = collectRuntimeNotices(
+      noVaultRoot(),
+      {
+        searchOperations,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+      },
+      env.configPath,
+      searchMembers,
+    );
+    expect(notices.map((n) => n.code)).not.toContain("vault_not_bound");
+    expect(JSON.stringify(notices)).not.toContain("o2b init");
+  } finally {
+    env.cleanup();
+  }
 });

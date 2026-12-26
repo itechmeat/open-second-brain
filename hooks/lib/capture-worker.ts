@@ -57,6 +57,7 @@ import {
 } from "./hook-vault.ts";
 import { armProcessCeiling, ceilingSafeguard } from "./process-ceiling.ts";
 import {
+  CROWDED_FLAG,
   END_PART_CEILING_MS,
   END_PART_EXIT,
   END_PART_FLAG,
@@ -82,7 +83,17 @@ const CHILD_MARGIN_MS = 5_000;
 const CHILD_STOP_MS = 1_000;
 
 /** What a child answers its worker, as the first line of its standard output. */
-type ChildAnswer = { readonly outcome: CaptureOutcome | "gone" } | { readonly failure: string };
+type ChildAnswer =
+  | { readonly outcome: CaptureOutcome | "gone" }
+  | { readonly failure: string; readonly name?: string };
+
+/** The answer for `error`: its code, or without one its class. Causes that share a code differ by `name`. */
+export function failureAnswer(error: unknown): ChildAnswer {
+  const failure = errorName(error);
+  return error instanceof Error && error.name !== failure
+    ? { failure, name: error.name }
+    : { failure };
+}
 
 const OUTCOMES: ReadonlySet<unknown> = new Set(
   Object.keys({ done: 0, refused: 0, unfinished: 0, gone: 0 } satisfies Record<
@@ -112,6 +123,7 @@ type EventOptions = Pick<
   | "now"
   | "transcriptBytes"
   | "othersAt"
+  | "crowded"
   | "resumed"
   | "suppressed"
   | "goneProject"
@@ -234,6 +246,7 @@ function stepsUntil(
         eventId: entry.id,
         now: new Date(entry.at),
         othersAt: context.othersAt(),
+        crowded: context.crowded(),
         resumed: context.resumed(),
         onWriteRefused: (error) => refusals.push(error),
         ...(entry.transcriptBytes === undefined ? {} : { transcriptBytes: entry.transcriptBytes }),
@@ -249,12 +262,12 @@ function stepsUntil(
       }
       return { refused, resumed: result.resumed === true };
     },
-    endParts: (entry, { resumed }) => {
+    endParts: (entry, { resumed }, { crowded }) => {
       leaveGoneFolder(entry.cwd);
       const gone = goneProjectOf(entry);
       const payload =
         gone === undefined ? entry.payload : { ...entry.payload, [GONE_PROJECT_FIELD]: gone };
-      return runEndParts(payload, resumed, ceilingAt);
+      return runEndParts(payload, { resumed, crowded: crowded() }, ceilingAt);
     },
     afterwards: async () => {
       const next = look;
@@ -299,16 +312,17 @@ async function programs(): Promise<MaintenanceProgramsGroup> {
  */
 async function runEndParts(
   payload: unknown,
-  resumed: boolean,
+  { resumed, crowded }: { readonly resumed: boolean; readonly crowded: boolean },
   ceilingAt: number,
 ): Promise<"done" | "refused"> {
   const { runSelf, selfCommand } = await programs();
+  const flags = crowded ? [END_PART_FLAG, CROWDED_FLAG] : [END_PART_FLAG];
   const failures: unknown[] = [];
   let refused = false;
   for (const part of resumed ? [GAP_PROMOTE] : [PULSE_END, GAP_PROMOTE]) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- both write to one store, one at a time
-      const { exitCode } = await runSelf([...selfCommand(part), END_PART_FLAG], {
+      const { exitCode } = await runSelf([...selfCommand(part), ...flags], {
         env: process.env,
         cwd: process.cwd(),
         input: JSON.stringify(payload),
@@ -335,11 +349,11 @@ class SessionEndPartFailed extends Error {
 /** A child that captured an entry ended without a known answer, or with an error of this name. */
 class CaptureChildFailed extends Error {
   readonly code: string | undefined;
-  constructor(name?: string) {
+  constructor(failure?: string, name?: string) {
     super("the capture in a process of its own failed");
-    this.name = name ?? "CaptureChildFailed";
     // A child names a system error by its code, which no class name looks like.
-    this.code = name?.includes("_") === true ? name : undefined;
+    this.code = failure?.includes("_") === true ? failure : undefined;
+    this.name = (this.code === undefined ? failure : (name ?? failure)) ?? "CaptureChildFailed";
   }
 }
 
@@ -364,15 +378,18 @@ function leaveGoneFolder(folder: string): void {
   process.chdir(existingFolder(folder));
 }
 
-function answerOf(stdout: string): CaptureOutcome | "gone" {
-  let answer: Partial<{ outcome: unknown; failure: unknown }> | null;
+/** The outcome a child answered; the failure it answered is thrown. */
+export function answerOf(stdout: string): CaptureOutcome | "gone" {
+  let answer: Partial<{ outcome: unknown; failure: unknown; name: unknown }> | null;
   try {
     answer = JSON.parse(stdout) as typeof answer;
   } catch {
     throw new CaptureChildFailed();
   }
   if (OUTCOMES.has(answer?.outcome)) return answer!.outcome as CaptureOutcome | "gone";
-  throw new CaptureChildFailed(typeof answer?.failure === "string" ? answer.failure : undefined);
+  const text = (value: unknown): string | undefined =>
+    typeof value === "string" ? value : undefined;
+  throw new CaptureChildFailed(text(answer?.failure), text(answer?.name));
 }
 
 /** The worker, started in `cwd`: capture what waits in `outbox`, then look for what older versions left. */
@@ -451,7 +468,7 @@ export async function runClaimedEntry(
     try {
       answer = { outcome: await captureClaimedEntry(outbox, name, steps) };
     } catch (error) {
-      answer = { failure: errorName(error) };
+      answer = failureAnswer(error);
     }
     // At once: this process may be ended during the look.
     writeSync(1, `${JSON.stringify(answer)}\n`);
@@ -494,7 +511,7 @@ export async function captureNow(payload: unknown, ceilingAt: number): Promise<v
 /** The parts of an end that is in no outbox; a failure of theirs hides none of the capture. */
 async function runEndPartsOnce(payload: unknown, ceilingAt: number): Promise<void> {
   try {
-    await runEndParts(payload, false, ceilingAt);
+    await runEndParts(payload, { resumed: false, crowded: false }, ceilingAt);
   } catch (error) {
     auditCapture("session_end_part_failed", { error: errorName(error) });
   }

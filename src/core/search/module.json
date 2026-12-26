@@ -194,10 +194,6 @@
       "until": "core/paths claims this file and the import uses its door"
     },
     {
-      "imports": "core/shell-quote.ts",
-      "until": "core/text claims this file and the import uses its door"
-    },
-    {
       "imports": "core/sources/owner-scope-view.ts",
       "until": "core/sources claims this file and the import uses its door"
     },

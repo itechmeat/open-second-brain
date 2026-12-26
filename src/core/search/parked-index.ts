@@ -16,7 +16,7 @@ import { existsSync, statSync } from "node:fs";
 
 import { closeDatabase } from "../sqlite-close.ts";
 import { sqliteJournalsPresent, SQLITE_SIBLING_SUFFIXES } from "../sqlite-file-set.ts";
-import { shellWord, windowsShellWords } from "../shell-quote.ts";
+import { shellWord, windowsShellWords } from "../text/index.ts";
 import { formatEstimateBytes } from "./index-estimate.ts";
 import { STORE_PARK_MARKER_SUFFIX } from "../sqlite-file-set.ts";
 

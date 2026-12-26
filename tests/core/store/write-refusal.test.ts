@@ -24,8 +24,16 @@ import {
   PartitionUnavailableError,
   RecordTooLargeError,
 } from "../../../src/core/store-engine/index.ts";
+import {
+  VaultBindingMismatchError,
+  VaultBindingsUnreadableError,
+} from "../../../src/core/vault-adapter/vault-binding.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
-import { isLastingRefusal, isTemporaryRefusal } from "../../../src/core/store/write-refusal.ts";
+import {
+  isLastingRefusal,
+  isTemporaryRefusal,
+  isUnboundVaultRefusal,
+} from "../../../src/core/store/write-refusal.ts";
 
 const { MachineConfigUnreadableError } = await openPolicy({
   vault: null,
@@ -60,6 +68,8 @@ describe("a refusal that passes", () => {
     ["a vault its migration holds", new MigrationInProgressError(GATE)],
     ["settings that cannot be read", new BrainSettingsUnreadableError("unreadable", null)],
     ["a machine config that cannot be read", new MachineConfigUnreadableError(new Error("no"))],
+    ["a vault that is not the bound one", new VaultBindingMismatchError("/vault", "other")],
+    ["a list of bound vaults that is damaged", new VaultBindingsUnreadableError("/list")],
     ["a config file that cannot be read", new ConfigReadError("/config.yaml", "a folder")],
   ];
   for (const [what, error] of passing) {
@@ -69,6 +79,14 @@ describe("a refusal that passes", () => {
       expect(isLastingRefusal(inStore(error))).toBe(false);
     });
   }
+
+  test("only another vault than the bound one is told apart from what passes by itself", () => {
+    for (const [what, error] of passing) {
+      const unbound = what === "a vault that is not the bound one";
+      expect(isUnboundVaultRefusal(error)).toBe(unbound);
+      expect(isUnboundVaultRefusal(inStore(error))).toBe(unbound);
+    }
+  });
 
   test("an append whose entry stands is no refusal, whatever failed after it", () => {
     const logged = errno("ENOSPC", { entryLogged: true });

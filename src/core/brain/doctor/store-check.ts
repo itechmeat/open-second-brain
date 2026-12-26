@@ -16,6 +16,8 @@
  *    `o2b store init`;
  *  - a store root the configuration cannot use (inside the vault, or
  *    partitions of different stores);
+ *  - on a machine whose brain is the store, a vault that is not the one
+ *    bound to it, as an error: every write made for the vault is refused;
  *  - state-digest findings (`checkStateDigests`): a fold that diverges
  *    between machines over the same cut, and roster devices that have
  *    published no digest for a week;
@@ -82,6 +84,11 @@ import {
   type ResolvedStoreRoot,
 } from "../../store/store-paths.ts";
 import { partitionDir } from "../../store-engine/index.ts";
+import {
+  bindingRemedy,
+  unboundVaultText,
+  vaultBindingStatus,
+} from "../../vault-adapter/vault-binding.ts";
 import { STORE_MISSING_CODE } from "../../paths/index.ts";
 import { returnedRetiredDevices } from "../../store/device-roster.ts";
 import type { DoctorIssue } from "../types.ts";
@@ -121,6 +128,10 @@ export const STORE_PARTITION_LOST_CODE = "store-partition-lost";
 export const STORE_DIGEST_DIVERGENT_CODE = "store-digest-divergent";
 /** A roster device has published no state digest for a week. */
 export const STORE_DIGEST_SILENT_CODE = "store-digest-silent";
+/** The vault is not the one bound to the store, so every write for it is refused. */
+export const STORE_VAULT_MISMATCH_CODE = "store-vault-mismatch";
+/** The same of a vault that holds old brain files, which the migration imports and binds. */
+export const STORE_VAULT_UNIMPORTED_CODE = "store-vault-unimported";
 /** One record id was delivered with different content. */
 export const STORE_RECORD_ID_CONFLICT_CODE = "store-record-id-conflict";
 /** A partition this machine holds could not be read. */
@@ -638,6 +649,32 @@ function storeInUse(
   return rootError instanceof StoreRootInsideVaultError && rootError.origin !== "default";
 }
 
+/**
+ * The finding on a vault that is not the one bound to the store, on a machine
+ * whose brain is the store. A vault with old brain files has a code of its
+ * own, because another command helps there ({@link bindingRemedy}).
+ */
+function vaultBindingFinding(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+  const { vault, configPath } = ctx;
+  if (vault === null) return;
+  const options = configPath !== undefined ? { configPath } : {};
+  const status = vaultBindingStatus(vault, options);
+  if (status.state !== "mismatch" || !isStoreOnly({ vault, ...options })) return;
+  // The bound vault is another folder of this device: named at local reach only.
+  const far = withholdsPrivate(ctx);
+  const remedy = bindingRemedy(vault, far ? "<path>" : vault);
+  const issue = {
+    severity: "error",
+    path: vault,
+    message: unboundVaultText(far ? status.reason : status.detail, remedy),
+  } as const;
+  out.issues.push(
+    remedy.imports
+      ? { ...issue, code: STORE_VAULT_UNIMPORTED_CODE }
+      : { ...issue, code: STORE_VAULT_MISMATCH_CODE },
+  );
+}
+
 export const storeCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
@@ -700,6 +737,7 @@ export const storeCheck: StoreSideDoctorCheck = {
       );
       return;
     }
+    vaultBindingFinding(ctx, out);
     storeFindings(store, ctx, out);
   },
 };

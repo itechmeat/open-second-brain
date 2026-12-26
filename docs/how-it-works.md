@@ -304,7 +304,7 @@ The hook writes one file per event into `capture-outbox` in this device's state 
 
 An event leaves the outbox when its capture is complete:
 
-1. While the store is busy, read-only, full or out of reach, the event waits, and the next hook run tries again.
+1. While the store is busy, read-only, full or out of reach, the event waits, and the next hook run tries again. So does an event of a vault the store is not bound to, while less than half of the outbox is taken; beyond that its capture counts as failed (step 3), and room stays for the events of the bound vault.
 2. When a worker is killed, the next one repeats the event. Nothing is stored twice: facts and signals are recognised by their content, and the line in the log by the event's id.
 3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text. Doctor also says how old the oldest is, and names waiting events once one has waited for more than ten minutes, longer than any capture takes.
 4. Waiting and parked events are kept for 14 days, 256 of each at most. When a worker cannot be started, the hook captures the event itself, and one the store refuses waits. When no file can be kept (the outbox is full, the event is larger than 1 MiB), the hook tries once: what the store refuses then is lost, and only a refused signal, fact or log line is counted as a skipped write.

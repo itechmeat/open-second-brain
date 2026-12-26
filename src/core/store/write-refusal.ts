@@ -5,8 +5,9 @@
  * is the same for a machine whose brain is the store and for one with a
  * vault: the lock is held, the place is read-only, full, unreachable or not
  * permitted, the settings cannot be read, the machine is short of memory or
- * file handles. A vault whose migration runs
- * is not permitted until that run ends.
+ * file handles, the vault is not the one bound to the store. A vault whose
+ * migration runs is not permitted until that run ends, and one that is not
+ * bound until the owner binds it (`o2b init --vault`).
  */
 
 import { isEntryLogged } from "../brain/log.ts";
@@ -20,6 +21,7 @@ import {
   RelocatedStoreUnavailableError,
 } from "../store-engine/index.ts";
 import { StoreWriteError } from "./store-write.ts";
+import { isVaultBindingRefusal } from "./vault-of-store.ts";
 
 /** The errno codes of the temporary causes. */
 const TEMPORARY_CODES: ReadonlySet<string> = new Set([
@@ -54,6 +56,13 @@ const TEMPORARY_CODES: ReadonlySet<string> = new Set([
 
 /** A device config the policy module could not read; its class stays behind that module's door. */
 const MACHINE_CONFIG_UNREADABLE = "MachineConfigUnreadableError";
+
+/**
+ * A vault that is not the bound one. A damaged list of bindings has the same
+ * code, and what the worker of the capture outbox learns of a failure in a
+ * process of its own is a code and a name, so the name decides.
+ */
+const VAULT_NOT_BOUND = "VaultBindingMismatchError";
 
 /** An errno code, unlike Node's own `ERR_` codes of a wrong call. */
 const ERRNO_RE = /^E(?!RR_)[A-Z0-9]+$/;
@@ -92,6 +101,7 @@ function isTemporaryCause(error: Error): boolean {
     error instanceof MigrationInProgressError ||
     error instanceof BrainSettingsUnreadableError ||
     error instanceof ConfigReadError ||
+    isVaultBindingRefusal(error) ||
     error.name === MACHINE_CONFIG_UNREADABLE
   );
 }
@@ -102,6 +112,14 @@ function isTemporaryCause(error: Error): boolean {
  */
 export function isTemporaryRefusal(error: unknown): boolean {
   return !isEntryLogged(error) && causesOf(error).some(isTemporaryCause);
+}
+
+/**
+ * Whether a write was refused because its vault is not the one bound to the
+ * store: of the temporary causes the one that no waiting ends.
+ */
+export function isUnboundVaultRefusal(error: unknown): boolean {
+  return !isEntryLogged(error) && causesOf(error).some((at) => at.name === VAULT_NOT_BOUND);
 }
 
 /** Whether a store write failed over the record itself: what it holds, or where it belongs. */

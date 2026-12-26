@@ -2303,7 +2303,7 @@ interface PrintedConfig {
 async function printedConfig(given: string): Promise<PrintedConfig | undefined> {
   const path = resolve(given);
   if (path === resolve(configPathFromEnv(processDirsEnv()))) return undefined;
-  const { shellWord, windowsShellWords } = await import("../core/shell-quote.ts");
+  const { shellWord, windowsShellWords } = await import("../core/text/index.ts");
   if (process.platform !== "win32") {
     const word = shellWord(path);
     return {

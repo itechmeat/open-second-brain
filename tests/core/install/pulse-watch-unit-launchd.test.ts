@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 
 import { keepPulseWatchUnit } from "../../../src/cli/install/pulse-watch-unit.ts";
 import type { PlatformDirsEnv } from "../../../src/core/paths/index.ts";
-import { shellWord } from "../../../src/core/shell-quote.ts";
+import { shellWord } from "../../../src/core/text/index.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
   FakeLaunchd,

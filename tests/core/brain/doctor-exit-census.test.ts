@@ -319,6 +319,8 @@ const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "store-outside-vault",
   "store-set-aside",
   "store-shard-corrupt-line",
+  "store-vault-mismatch",
+  "store-vault-unimported",
   "sync-conflict-log",
   "tier-drift",
   "topic-key-collision",

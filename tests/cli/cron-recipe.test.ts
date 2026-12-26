@@ -26,7 +26,7 @@ import {
   renderSystemdTimer,
   type CronRecipeSpec,
 } from "../../src/cli/cron-recipe.ts";
-import { shellWord } from "../../src/core/shell-quote.ts";
+import { shellWord } from "../../src/core/text/index.ts";
 
 /** Sentinels chosen so no two are a substring of another. */
 const SENTINEL = Object.freeze({

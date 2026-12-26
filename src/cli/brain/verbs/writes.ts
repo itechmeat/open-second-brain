@@ -16,7 +16,7 @@ import type {
 import { brainVerbContext, parse, usageError, viewGuardOperations } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
-import { shellWord } from "../../cron-recipe.ts";
+import { shellWord } from "../../../core/text/index.ts";
 import { LockedPageError } from "../../../core/fs-atomic.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
 
