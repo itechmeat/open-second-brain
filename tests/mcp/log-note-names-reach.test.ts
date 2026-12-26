@@ -35,19 +35,20 @@ const LINKS = [
   "[[Pit:12]]",
   // A path with its lines, as plain text.
   "Notes/deep/Cavern.md:L3-L9",
+  "Notes/deep/Cavern.md:-5",
   // A rule, live and retired, whose id stands in another letter case.
   "[[pref-QUARRIED]]",
   "[it](pref-QUARRIED.md)",
   "[[ret-SPENT]]",
   // A rule, live and retired since, whose id holds a space and a sign.
-  ...["pref-tea & milk", "pref-old & gone", "ret-old & gone"].flatMap((id) => [
+  ...["pref-tea & milk", "pref-a^b", "pref-old & gone", "ret-old & gone"].flatMap((id) => [
     `[[${id}]]`,
     `[[${id}.md|a label]]`,
     `[[${id}\\|a label]]`,
     `[[${id}:L3-L9]]`,
     `[[./${id}]]`,
     `[[.\\${id}]]`,
-    `[[${id}^b1]]`,
+    ...(id.includes("^") ? [] : [`[[${id}^b1]]`]),
     `[it](${id}.md)`,
     `[it](./${id}.md)`,
     `[it](<${id}.md>)`,
@@ -58,6 +59,10 @@ const LINKS = [
 const LOGGED = "[[ret-ro:]]";
 /** As a whole reference alone: the page of a rule that is gone may have been private. */
 const GONE = "[[pref-nowhere.md:12]]";
+/** The same: an id without brackets, which the timeline makes of a link. */
+const BARE_IDS = ["pref-tea & milk", "ret-old & gone", "pref-old & gone", "pref-a^b"].flatMap(
+  (id) => [`./${id}`, `/${id}`, `.\\${id}`],
+);
 const NAMES = [
   ...PRIVATE.flatMap(plainNamesOf),
   "the old pit",
@@ -73,13 +78,15 @@ const OPEN = [
   "[it](Meadow.md)",
   "Meadow",
   "[[src/cli/main.ts:12-14]]",
+  "[[Meadow.md:L3-L9]]",
+  "docs/mcp.md:L3-L9",
   "[[nowhere]]",
 ];
 
 /** One mark for each text of each kind of record. */
 const marksOf = (kind: string, texts: ReadonlyArray<string>) =>
   texts.map((text, index) => ({ text, mark: `${kind}zq${index}q` }));
-const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES, LOGGED, GONE]);
+const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES, LOGGED, GONE, ...BARE_IDS]);
 /** The second of the artifacts one event lists. */
 const LISTED = marksOf("l", ["Quarry", "[[Cavern]]", "Notes/deep/Cavern"]);
 /** The rule an event is about, by its id alone. */
@@ -124,6 +131,7 @@ describe("a private note named by its name, below local reach", () => {
       "Notes/ret-ro.md": notePage("Private.", { reserved }),
       "Brain/preferences/pref-quarried.md": notePage("Private.", { reserved }),
       "Brain/preferences/pref-tea & milk.md": notePage("Private.", { reserved }),
+      "Brain/preferences/pref-a^b.md": notePage("Private.", { reserved }),
       "Brain/retired/ret-old & gone.md":
         "---\nvisibility: [private]\naliases: [pref-old & gone]\n---\n\nPrivate.\n",
       "Brain/retired/ret-spent.md": notePage("Private.", { reserved }),

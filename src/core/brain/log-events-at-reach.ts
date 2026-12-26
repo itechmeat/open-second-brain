@@ -42,7 +42,7 @@ import {
 } from "./wikilink.ts";
 import { logEntryArtifactRefs, type BrainLogEntry, type BrainLogEntryPayload } from "./log.ts";
 import {
-  calledName,
+  calledNames,
   linkTargets,
   markdownTargets,
   type NamedPages,
@@ -132,7 +132,10 @@ const TO_LINK_END_RE = /(?<![^\]\n])[^\]\n]+\]\]/gu;
 const WORD_RE = /[^\s[\]()<>"'`|,;]+/gu;
 
 /** The lines a reference points at, after its page. */
-const LINE_RANGE_RE = /:(?:L?\d[\dL-]*|-*)$/u;
+const LINE_RANGE_RE = /:[\d-]*$/u;
+
+/** A path to a page and lines in the form a code host writes them. */
+const PAGE_LINES_RE = /\.md:L\d/u;
 
 /** What ends a word and is no part of a name. */
 const WORD_END_RE = /(?<![.:!?-])[.:!?-]+$/u;
@@ -251,13 +254,9 @@ function addNames(names: TextNames, text: string): void {
   const addWhole = (name: string): void => {
     if (WHOLE_ID_RE.test(name)) names.ids.add(name.replace(PAGE_EXT_RE, ""));
   };
-  const addCalled = (called: string): void => {
-    names.destinations.add(called);
-    addWhole(calledName(called));
-  };
   addWhole(text);
   const whole = targetOf(text).trim();
-  if (WHOLE_ID_NAME_RE.test(whole)) addCalled(whole);
+  if (WHOLE_ID_NAME_RE.test(whole)) names.destinations.add(whole);
   if (text.includes("[[")) {
     for (const [part] of text.matchAll(TO_LINK_END_RE)) {
       const open = part.indexOf("[[");
@@ -266,13 +265,12 @@ function addNames(names: TextNames, text: string): void {
       const target = called.replace(LINE_RANGE_RE, "");
       addWhole(target);
       // A note can have the form of an id, or an ending like a line, in its name.
-      addCalled(called);
-      addCalled(target);
+      names.destinations.add(called).add(target);
       if (target !== "" && !isRecordId(target)) addPage(names, target);
     }
   }
   for (const rest of text.split("](").slice(1)) {
-    for (const target of markdownTargets(rest)) addCalled(target);
+    for (const target of markdownTargets(rest)) names.destinations.add(target);
   }
   if (text.includes("-")) {
     for (const [word] of text.matchAll(RECORD_ID_RE)) {
@@ -286,6 +284,7 @@ function addNames(names: TextNames, text: string): void {
       const slash = word.indexOf("/", 1);
       if (slash < 0 || slash === word.length - 1) continue;
       const spelled = stripWikilinkDecoration(word).replace(WORD_END_RE, "");
+      if (PAGE_LINES_RE.test(spelled)) names.destinations.add(spelled);
       const path = spelled.replace(LINE_RANGE_RE, "");
       addPath(names, path);
       // Emphasis around a path is no part of it, but a name can begin or end so too.
@@ -404,17 +403,17 @@ function retiredSinceShown(refs: ArtifactRefView, path: string, at?: string): bo
 }
 
 /** May the reader see the page a text names? One that is not there is nothing to hide. */
-function pageShown(refs: ArtifactRefView, page: string): boolean {
+function pageShown(refs: ArtifactRefView, page: string, at?: string): boolean {
   if (!refs.visible(page)) {
     if (refs.pages === undefined || !isGone(refs.pages, page)) return false;
     // A memory page keeps its name in the folder it moved to.
     const name = page.slice(page.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
-    return refs.pages.hasPage(name) ? refs.visible(name) : calledShown(refs, page);
+    return refs.pages.hasPage(name) ? refs.visible(name) : calledShown(refs, page, at);
   }
   // A note is linked by its name alone, whatever folder it is in.
   return (
     (page.includes("/") || (refs.pages?.notes(page) ?? []).every(refs.visible)) &&
-    calledShown(refs, page)
+    calledShown(refs, page, at)
   );
 }
 
@@ -429,11 +428,15 @@ const rulePageOf = (name: string): string =>
  * it had. It asks for the id as it is written, so one in another letter case is
  * the name of a note here.
  */
-function calledShown(refs: ArtifactRefView, target: string): boolean {
+function calledShown(refs: ArtifactRefView, target: string, at?: string): boolean {
   const { pages } = refs;
   if (refs.withholdsPrivate !== true || pages === undefined) return true;
-  const id = calledName(target);
-  const lives = WHOLE_ID_RE.test(id) ? pages.lives(stripBrainIdPrefix(id)) : [];
+  // With a colon it is an id and its lines, unless a page is called so.
+  const ids = calledNames(target).filter(
+    (name) => WHOLE_ID_RE.test(name) && (!name.includes(":") || pages.hasPage(name)),
+  );
+  if (!ids.every((id) => recordShown(refs, id, at))) return false;
+  const lives = ids.flatMap((id) => pages.lives(stripBrainIdPrefix(id)));
   const rulePages = new Set(lives.map(({ name }) => rulePageOf(name)));
   return notesCalled(pages, target).every((rel) => rulePages.has(rel) || refs.visible(rel));
 }
@@ -444,7 +447,7 @@ function calledShown(refs: ArtifactRefView, target: string): boolean {
  * the timeline has lost the brackets of a link, so a path in it is asked as one.
  */
 export function artifactShown(refs: ArtifactRefView, artifact: string, at?: string): boolean {
-  return textShown(refs, artifact, at) && calledShown(refs, targetOf(artifact));
+  return textShown(refs, artifact, at) && calledShown(refs, targetOf(artifact), at);
 }
 
 /** Whether `page` spells the path of a page that is not there. */
@@ -463,14 +466,16 @@ const isPagePath = (text: string): boolean =>
   !ANCHORED_WIKILINK_RE.test(text.trim()) && PAGE_EXT_RE.test(pathOf(text));
 
 /** Whether `text` is the id of a rule, or a link to one with whatever follows it. */
-function isRuleRef(text: string): boolean {
+function isRuleRef(refs: ArtifactRefView, text: string): boolean {
   const target = targetOf(text);
   const isRule = (id: string): boolean =>
     WHOLE_ID_RE.test(id) && !id.startsWith(SIGNAL_ID_PREFIX) && !PAGE_EXT_RE.test(id);
   if (isRecordId(target)) return isRule(target);
-  // Text in double brackets that ends in `.md` is a path, whose page may be gone.
-  const called = PAGE_EXT_RE.test(pathOf(text)) ? [] : linkTargets(text);
-  return called.length > 0 && called.map(calledName).every(isRule);
+  // In double brackets a name with `.md` is a path, whose page may be gone. Any
+  // other link is judged as a rule by {@link calledShown}, below local reach alone.
+  if (refs.withholdsPrivate !== true || /\.md(?::[\dL:-]*)?$/u.test(target)) return false;
+  const called = linkTargets(text);
+  return called.length > 0 && called.every((each) => calledNames(each).some(isRule));
 }
 
 /** May the reader see everything `text`, logged at `at`, names? */
@@ -485,7 +490,7 @@ export function textShown(refs: ArtifactRefView, text: string, at?: string): boo
   const isNoPage = (value: string): boolean =>
     refs.pages?.hasPath(pathOf(text)) === true && isGone(refs.pages, pathOf(value));
   if (
-    !isRuleRef(text) &&
+    !isRuleRef(refs, text) &&
     !(
       [text, pathOf(text)].every(valueShown) &&
       [...values].every((value) => valueShown(value) || isNoPage(value))
@@ -496,8 +501,8 @@ export function textShown(refs: ArtifactRefView, text: string, at?: string): boo
   const idShown = (id: string): boolean => recordShown(refs, id, at);
   return (
     [...ids].every(idShown) &&
-    [...pages].every((page) => pageShown(refs, page)) &&
-    [...destinations].every((target) => calledShown(refs, target)) &&
+    [...pages].every((page) => pageShown(refs, page, at)) &&
+    [...destinations].every((target) => calledShown(refs, target, at)) &&
     [...spaced].every((page) => refs.pages?.hasPath(page) === false || refs.visible(page)) &&
     [...inPaths].every(([path, held]) => {
       const page = [path, `${path}.md`].find((each) => refs.pages?.hasPath(each) === true);

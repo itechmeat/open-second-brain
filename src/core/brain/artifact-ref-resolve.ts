@@ -1063,23 +1063,8 @@ const FILE_SCHEME_RE = /^file:(?:\/\/(?:localhost)?)?(?=\/)(?:\/(?=[a-z]:))?/iu;
 /** `/`, `./` and `../` before a path: which folder a link counts from is not known. */
 const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
 
-/** The name in what a link calls its target: no way there, no lines, no `.md`. */
-export const calledName = (called: string): string =>
-  [LINK_START_RE, ROW_BAR_RE, LINK_BLOCK_RE, LINK_LINES_RE, LINK_LINES_RE, NOTE_EXT_RE].reduce(
-    (name, part) => name.replace(part, ""),
-    called.trim().replaceAll("\\", "/"),
-  );
-
-/**
- * The files a link may lead to, given what it calls its target: the one at that
- * path, or every note with that name or alias when it gives no folder or none
- * is there. The id of a memory record names the record alone. A name with a dot
- * may be a note too (`Plan.draft`), so only an address is left out unasked.
- */
-export function notesCalled(
-  pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes" | "relOf">,
-  called: string,
-): ReadonlyArray<string> {
+/** What a link may mean by `called`: as it stands, without its lines, without its block. */
+function calledPaths(called: string): ReadonlyArray<string> {
   const whole = called
     .trim()
     .replace(FILE_SCHEME_RE, "")
@@ -1093,9 +1078,27 @@ export function notesCalled(
     placed.replace(LINK_LINES_RE, ""),
     whole.replace(LINK_BLOCK_RE, ""),
   ];
-  const paths = new Set(spelled.map((path) => path.trim().replace(NOTE_EXT_RE, "")));
-  return [...paths].flatMap((path) => {
-    const name = path.replace(LINK_START_RE, "");
+  return [...new Set(spelled.map((path) => path.trim().replace(NOTE_EXT_RE, "")))];
+}
+
+const nameAt = (path: string): string => path.replace(LINK_START_RE, "");
+
+/** The names {@link notesCalled} asks about, without the way there. */
+export const calledNames = (called: string): ReadonlyArray<string> =>
+  calledPaths(called).map(nameAt);
+
+/**
+ * The files a link may lead to, given what it calls its target: the one at that
+ * path, or every note with that name or alias when it gives no folder or none
+ * is there. The id of a memory record names the record alone. A name with a dot
+ * may be a note too (`Plan.draft`), so only an address is left out unasked.
+ */
+export function notesCalled(
+  pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes" | "relOf">,
+  called: string,
+): ReadonlyArray<string> {
+  return calledPaths(called).flatMap((path) => {
+    const name = nameAt(path);
     if (name === "" || ADDRESS_RE.test(name)) return [];
     if (isBrainArtifactId(name) && pages.hasPage(name)) return [];
     const places = [...(isAbsolute(path) ? [path] : []), ...(name.includes("/") ? [name] : [])];
