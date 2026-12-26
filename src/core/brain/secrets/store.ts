@@ -11,6 +11,11 @@
  * operation appends a no-values record to
  * `Brain/log/secret-custody/` so custody is auditable from inside
  * the vault.
+ *
+ * What a secret may start, its variable and its allowed commands, counts
+ * on a machine only where it was set, imported or confirmed there: the
+ * store may travel with the vault, the confirmations never do
+ * ({@link confirmSecret}).
  */
 
 import {
@@ -22,10 +27,10 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 
-import { removeTreeSync, renameWithRetry } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, removeTreeSync, renameWithRetry } from "../../fs-atomic.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
@@ -44,12 +49,25 @@ import {
 import { SecretStoreKeyfileMissingError } from "../../paths/index.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
-import { machineStatePath } from "../../state/machine-state.ts";
+import {
+  machineRecordKey,
+  machineRecordPath,
+  machineStatePath,
+  stateFolderBeganHere,
+} from "../../state/machine-state.ts";
+import { withLocalLock } from "../../store/local-lock.ts";
 import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { lockDirSync } from "../../fs-lock.ts";
 import { sleepSync } from "../../fs-atomic.ts";
 
 export const SECRETS_SCHEMA_VERSION = 1;
+
+/** The mark of a folder of secrets that was taken over from a vault. */
+const TAKEN_OVER_MARK = "taken-over-from-a-vault";
+
+/** The record of this machine: which secrets are confirmed here, by place and name. */
+const CONFIRMED_FILE = "confirmed-secrets.json";
+const CONFIRMED_SCHEMA_VERSION = 1;
 
 const NAME_RE = /^[a-z0-9][a-z0-9_-]*$/;
 const ENV_VAR_RE = /^[A-Z_][A-Z0-9_]*$/;
@@ -74,6 +92,11 @@ export interface SecretMetadata {
   readonly allow: ReadonlyArray<string>;
   readonly created_at: string;
   readonly last_used_at: string | null;
+}
+
+/** {@link SecretMetadata}, and whether the secret may start its commands on this machine. */
+export interface SecretMetadataHere extends SecretMetadata {
+  readonly confirmed: boolean;
 }
 
 export interface SetSecretInput {
@@ -127,6 +150,8 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
       copyOwnerOnly(join(legacy, name), join(staging, name), staging, protectToOwner);
+    // These may have come with the vault, and stay so when its folder goes.
+    writeFileSync(join(staging, TAKEN_OVER_MARK), "", { mode: 0o600 });
     try {
       renameSync(staging, dir);
     } catch (err) {
@@ -168,6 +193,72 @@ export function isValidSecretName(name: string): boolean {
 /** The env-var rule `set` enforces, shared with the bundle importer. */
 export function isValidSecretEnvVar(envVar: string): boolean {
   return ENV_VAR_RE.test(envVar);
+}
+
+/**
+ * Variables that decide what a shell, a loader, a runtime or a build tool
+ * loads or starts, by their beginning, their end or their whole name. The
+ * list cannot be complete, a program may read one of its own, so the
+ * confirmation shows the variable too.
+ */
+const STEERING_PREFIXES = [
+  ..."BASH_ BUN_ CARGO_BUILD_ CARGO_TARGET_ COR_PROFILER CORECLR_ DYLD_ GIT_ LD_ LUA_INIT".split(
+    " ",
+  ),
+  ..."NPM_CONFIG_ PERL5 PYTHON XDG_".split(" "),
+];
+const STEERING_SUFFIXES = ["_ASKPASS", "_CMD", "_COMMAND"];
+const STEERING_NAMES: ReadonlySet<string> = new Set([
+  // Shells, and what a system looks up by itself.
+  ..."PATH PATHEXT IFS CDPATH ENV SHELL SHELLOPTS BASHOPTS PS4 ZDOTDIR FPATH INPUTRC".split(" "),
+  ..."COMSPEC SYSTEMROOT WINDIR PSMODULEPATH PSEXECUTIONPOLICYPREFERENCE".split(" "),
+  ..."HOME USERPROFILE APPDATA LOCALAPPDATA PROGRAMDATA".split(" "),
+  ..."GLIBC_TUNABLES GCONV_PATH LOCPATH HOSTALIASES".split(" "),
+  ..."OPENSSL_CONF OPENSSL_MODULES OPENSSL_ENGINES".split(" "),
+  // Programs started for a person to see or edit something, and remote shells.
+  ..."EDITOR VISUAL PAGER MANPAGER BROWSER LESS LESSOPEN LESSCLOSE".split(" "),
+  ..."VIMINIT EXINIT RSYNC_RSH CVS_RSH SVN_SSH".split(" "),
+  // Runtimes.
+  ..."NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_REPL_EXTERNAL_MODULE".split(" "),
+  ..."ELECTRON_RUN_AS_NODE YARN_YARN_PATH YARN_RC_FILENAME YARN_PLUGINS".split(" "),
+  ..."PERLLIB RUBYOPT RUBYLIB RUBYSHELL GEM_HOME GEM_PATH BUNDLE_GEMFILE".split(" "),
+  ..."PHPRC PHP_INI_SCAN_DIR LUA_PATH LUA_CPATH TCLLIBPATH UV_PYTHON".split(" "),
+  ..."CLASSPATH JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS JAVA_OPTS JAVA_HOME".split(" "),
+  ..."MAVEN_OPTS GRADLE_OPTS DOTNET_STARTUP_HOOKS COR_ENABLE_PROFILING".split(" "),
+  ..."R_PROFILE R_PROFILE_USER R_ENVIRON R_ENVIRON_USER JULIA_LOAD_PATH".split(" "),
+  ..."ERL_AFLAGS ERL_FLAGS ERL_ZFLAGS ERL_LIBS".split(" "),
+  // Build tools, and tools that read a file of theirs at every start.
+  ..."CC CXX CPP LD AR GCC_EXEC_PREFIX COMPILER_PATH".split(" "),
+  ..."MAKEFLAGS GNUMAKEFLAGS MFLAGS MAKEFILES GOFLAGS GOROOT".split(" "),
+  ..."CARGO_HOME RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER RUSTFLAGS".split(" "),
+  ..."CURL_HOME WGETRC OPEN_SECOND_BRAIN_CONFIG".split(" "),
+]);
+
+/** Whether a variable steers what a program loads or starts; its case does not count. */
+export function steersPrograms(envVar: string): boolean {
+  const name = envVar.toUpperCase();
+  return (
+    STEERING_NAMES.has(name) ||
+    STEERING_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    STEERING_SUFFIXES.some((suffix) => name.endsWith(suffix))
+  );
+}
+
+/** The sentence every refusal of such a variable ends with. */
+export const steeringVariableText = (envVar: string): string =>
+  `the variable ${envVar} decides what programs load or start, so no secret is handed over in it; ` +
+  "store the secret under another variable";
+
+/** A stored secret that may not start a command on this machine. */
+export class SecretRefusedError extends Error {
+  constructor(
+    readonly secret: string,
+    readonly reason: "steering-variable" | "not-confirmed",
+    message: string,
+  ) {
+    super(message);
+    this.name = "SecretRefusedError";
+  }
 }
 
 /**
@@ -245,6 +336,7 @@ export function setSecret(
   if (!ENV_VAR_RE.test(envVar)) {
     throw new Error(`secret env var must match ${ENV_VAR_RE}: ${JSON.stringify(envVar)}`);
   }
+  if (steersPrograms(envVar)) throw new Error(steeringVariableText(envVar));
   const allow = normalizeAllowPatterns(input.allow ?? []);
 
   const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
@@ -273,6 +365,8 @@ export function setSecret(
     () => {
       const file = readStore(vault, protectToOwner);
       const current = file.secrets[name];
+      // Before the entry: a record that cannot be written leaves nothing stored.
+      recordConfirmed(vault, [[name, { env_var: envVar, allow }]], input.now, protectToOwner);
       const updated: SecretsFile = {
         version: SECRETS_SCHEMA_VERSION,
         secrets: {
@@ -307,6 +401,48 @@ export function listSecrets(vault: string, protectToOwner: OwnerProtection): Sec
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
+/** {@link listSecrets}, each with whether it may start its commands on this machine. */
+export function listSecretsHere(
+  vault: string,
+  protectToOwner: OwnerProtection,
+): SecretMetadataHere[] {
+  requireOwnerProtection(protectToOwner);
+  const isConfirmed = confirmationsOf(vault, protectToOwner);
+  return listSecrets(vault, protectToOwner).map((secret) => ({
+    ...secret,
+    confirmed: !steersPrograms(secret.env_var) && isConfirmed(secret.name, secret),
+  }));
+}
+
+/**
+ * Confirm on this machine what a stored secret may start: its variable and
+ * its allowed commands as they stand now, which are returned to be shown.
+ * The value is no part of it. Another variable or another list, wherever it
+ * was written, asks again. The owner's call; the store itself is not changed.
+ */
+export function confirmSecret(
+  vault: string,
+  name: string,
+  ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
+): SecretMetadata {
+  requireOwnerProtection(protectToOwner);
+  assertVaultIdentityForWrite(vault);
+  const normalized = name.trim().toLowerCase();
+  const stored = readStore(vault, protectToOwner).secrets[normalized];
+  if (stored === undefined) throw new Error(`unknown secret "${normalized}"`);
+  if (steersPrograms(stored.env_var)) throw new Error(steeringVariableText(stored.env_var));
+  if (!isValidSecretName(normalized) || !isValidSecretEnvVar(stored.env_var)) {
+    throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
+  }
+  normalizeAllowPatterns(stored.allow);
+  if (machineRecordPath(vault, CONFIRMED_FILE) === null) throw new Error(STATE_IN_VAULT);
+  recordConfirmed(vault, [[normalized, stored]], ctx.now, protectToOwner);
+  const { env_var, allow } = stored;
+  audit(vault, ctx, "secret_confirmed", normalized, { env_var, allow });
+  return toMetadata(normalized, stored);
+}
+
 export function removeSecret(
   vault: string,
   name: string,
@@ -322,6 +458,7 @@ export function removeSecret(
     () => {
       const file = readStore(vault, protectToOwner);
       if (file.secrets[normalized] === undefined) return false;
+      forgetConfirmed(vault, normalized, protectToOwner);
       const secrets = { ...file.secrets };
       delete secrets[normalized];
       writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
@@ -346,6 +483,10 @@ export interface ResolvedSecret {
  * material; everything it returns must go straight into a subprocess
  * env and nowhere else. Audited as `secret_resolved_for_exec`.
  *
+ * A secret under a steering variable, or one that is not confirmed on this
+ * machine, is refused before the key is read: {@link SecretRefusedError},
+ * audited as `secret_exec_denied` with the `command` it was asked for.
+ *
  * READ-SHAPED BUT A WRITER. It stamps `last_used_at` through
  * {@link touchLastUsed} and appends a custody record, so it carries the
  * vault-identity guard like any other writer. The guard is at the top,
@@ -355,7 +496,7 @@ export interface ResolvedSecret {
 export function resolveSecretForExec(
   vault: string,
   name: string,
-  ctx: SecretAuditContext,
+  ctx: SecretAuditContext & { readonly command?: string },
   protectToOwner: OwnerProtection,
 ): ResolvedSecret {
   requireOwnerProtection(protectToOwner);
@@ -370,6 +511,12 @@ export function resolveSecretForExec(
     // wrong name, including ones a narrow allowlist was meant to keep
     // out of the inventory.
     throw new Error(`unknown secret "${normalized}"`);
+  }
+  const refused = refusalHere(vault, normalized, stored, protectToOwner);
+  if (refused !== null) {
+    const { reason } = refused;
+    audit(vault, ctx, "secret_exec_denied", normalized, { command: ctx.command, reason }, false);
+    throw refused;
   }
   const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   const value = decryptValue(key, stored);
@@ -569,6 +716,155 @@ export function custodyTargets(
   return targets;
 }
 
+// ----- Confirmations of this machine -----------------------------------------
+
+/** What of an entry decides what starts here. */
+type StartsWith = Pick<StoredSecret, "env_var" | "allow">;
+
+/**
+ * The record: under each place the names confirmed there. A place is the
+ * vault or the folder of its secrets, by the digest of the real path, and an
+ * entry under either counts, so it stands when the state moves.
+ */
+interface ConfirmedFile {
+  readonly version: number;
+  readonly places: Record<string, Record<string, { digest: string; confirmed_at: string }>>;
+}
+
+const NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again';
+const STATE_IN_VAULT =
+  "the state folder of this machine lies inside the vault, so nothing can be confirmed here; " +
+  "move it out of the vault (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
+
+function digestOf(name: string, { env_var, allow }: StartsWith): string {
+  return createHash("sha256")
+    .update(JSON.stringify([name, env_var, allow]))
+    .digest("hex");
+}
+
+/** A record that cannot be parsed confirms nothing; one of a newer format is refused by name. */
+function readConfirmed(path: string): ConfirmedFile {
+  const none: ConfirmedFile = { version: CONFIRMED_SCHEMA_VERSION, places: {} };
+  if (!existsSync(path)) return none;
+  const text = readFileSync(path, "utf8");
+  let parsed: Partial<ConfirmedFile> | null;
+  try {
+    parsed = JSON.parse(text) as Partial<ConfirmedFile> | null;
+  } catch {
+    return none;
+  }
+  if (typeof parsed?.version === "number" && parsed.version > CONFIRMED_SCHEMA_VERSION) {
+    throw new Error(`the confirmed secrets of this machine are from a newer version: ${path}`);
+  }
+  const places = parsed?.places;
+  const usable = typeof places === "object" && places !== null && !Array.isArray(places);
+  return parsed?.version === CONFIRMED_SCHEMA_VERSION && usable ? { ...none, places } : none;
+}
+
+function confirmedPlaces(vault: string, protectToOwner: OwnerProtection): string[] {
+  return [vault, secretsDir(vault, protectToOwner)].map(machineRecordKey);
+}
+
+/** Whether an entry as it stands is confirmed on this machine, with the record read once. */
+function confirmationsOf(
+  vault: string,
+  protectToOwner: OwnerProtection,
+): (name: string, entry: StartsWith) => boolean {
+  const path = machineRecordPath(vault, CONFIRMED_FILE);
+  if (path === null) return () => false;
+  const places = confirmedPlaces(vault, protectToOwner);
+  // A store only this machine can have written needs no record.
+  if (
+    stateFolderBeganHere(vault, "secrets") &&
+    !existsSync(join(secretsDir(vault, protectToOwner), TAKEN_OVER_MARK))
+  ) {
+    return () => true;
+  }
+  const { places: recorded } = readConfirmed(path);
+  return (name, entry) => {
+    const digest = digestOf(name, entry);
+    return places.some((place) => {
+      const names = recorded[place];
+      return names !== undefined && Object.hasOwn(names, name) && names[name]?.digest === digest;
+    });
+  };
+}
+
+/** Why the entry may not start a command on this machine; `null` when it may. */
+function refusalHere(
+  vault: string,
+  name: string,
+  entry: StoredSecret,
+  protectToOwner: OwnerProtection,
+): SecretRefusedError | null {
+  if (steersPrograms(entry.env_var)) {
+    return new SecretRefusedError(name, "steering-variable", steeringVariableText(entry.env_var));
+  }
+  if (confirmationsOf(vault, protectToOwner)(name, entry)) return null;
+  // The owner types the call as it stands, so only a name `set` takes goes into it.
+  const remedy = !isValidSecretName(name)
+    ? `it is ${NOT_STORED_BY_SET}`
+    : machineRecordPath(vault, CONFIRMED_FILE) === null
+      ? STATE_IN_VAULT
+      : `look at its variable and its commands with "o2b brain secret list"; the owner then runs ` +
+        `"o2b brain secret confirm ${name}"`;
+  return new SecretRefusedError(
+    name,
+    "not-confirmed",
+    `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`,
+  );
+}
+
+/** Change the record of this machine under its lock; nothing is written where nothing changes. */
+function changeConfirmed(
+  vault: string,
+  protectToOwner: OwnerProtection,
+  change: (names: Record<string, { digest: string; confirmed_at: string }>) => boolean,
+): void {
+  const path = machineRecordPath(vault, CONFIRMED_FILE);
+  if (path === null) return;
+  withLocalLock(path, () => {
+    const places = { ...readConfirmed(path).places };
+    let changed = false;
+    for (const place of confirmedPlaces(vault, protectToOwner)) {
+      const names = { ...places[place] };
+      if (!change(names)) continue;
+      changed = true;
+      places[place] = names;
+    }
+    if (!changed) return;
+    const next: ConfirmedFile = { version: CONFIRMED_SCHEMA_VERSION, places };
+    atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+  });
+}
+
+/** Record the entries as confirmed here: this machine set, imported or confirmed them. */
+export function recordConfirmed(
+  vault: string,
+  entries: ReadonlyArray<readonly [string, StartsWith]>,
+  now: Date,
+  protectToOwner: OwnerProtection,
+): void {
+  requireOwnerProtection(protectToOwner);
+  const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
+  changeConfirmed(vault, protectToOwner, (names) => {
+    for (const [name, entry] of entries) {
+      names[name] = { digest: digestOf(name, entry), confirmed_at };
+    }
+    return entries.length > 0;
+  });
+}
+
+function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProtection): void {
+  const path = machineRecordPath(vault, CONFIRMED_FILE);
+  if (path === null || !existsSync(path)) return;
+  changeConfirmed(
+    vault,
+    protectToOwner,
+    (names) => Object.hasOwn(names, name) && delete names[name],
+  );
+}
+
 // ----- Internals -------------------------------------------------------------
 
 function toMetadata(name: string, stored: StoredSecret): SecretMetadata {
@@ -675,6 +971,7 @@ function audit(
   action: string,
   name: string,
   details: Record<string, unknown>,
+  ok = true,
 ): void {
   appendAuditRecord(
     join(brainDirsForWrite(vault).log, SECRET_CUSTODY_AUDIT_DIR),
@@ -683,7 +980,7 @@ function audit(
       actor: ctx.agent,
       action,
       target: name,
-      ok: true,
+      ok,
       details,
     },
     vault,

@@ -1,6 +1,6 @@
 --- a/src/core/brain/secrets/exec.ts
 +++ b/src/core/brain/secrets/exec.ts
-@@ -165,7 +165,7 @@
+@@ -167,7 +167,7 @@
      argv: frozen,
      injection: { name: resolved.env_var, value: resolved.value },
    });

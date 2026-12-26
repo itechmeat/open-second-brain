@@ -6,6 +6,8 @@ Open Second Brain runs a few programs its user names in a setting: a judge of th
 
 What a machine runs is for the person at that machine to say.
 
+The secret store of a brain holds a second kind of such lines: the commands a stored secret may be handed to, and the variable it is handed in. A store that lies in the vault travels with it. It is confirmed on each machine now.
+
 ## What Changes
 
 1. A setting that names a program or a command line counts only from this machine's own configuration file or its environment. In the settings of a brain it has no effect.
@@ -14,6 +16,9 @@ What a machine runs is for the person at that machine to say.
 4. `o2b brain settings set hygiene.resolver_cmd "<command>"` writes the command the owner types into the configuration of this machine. It is the owner's call, and it never reads the command from the brain.
 5. `o2b brain doctor` and `o2b doctor` name a line left in the settings of a brain, and a line in this machine's configuration that an earlier version may have copied. Settings that cannot be read are said to be, and neither doctor shows a value of a block.
 6. The rule is one type in one place. A command line reaches a shell only as a value that the readers of the machine's configuration make, so a setting that goes around the rule does not compile.
+7. The commands and the variable of a stored secret count on a machine once they were set, imported or confirmed there. `o2b brain secret confirm <name>` confirms one; it is the owner's command. `o2b brain secret list` and `brain_secrets` say which are confirmed. The confirmation is a record of the machine and lies in no vault. Secrets that only this machine can have stored need no step.
+8. A variable that steers a shell, a loader or a runtime is refused where a secret is set, imported, confirmed and used.
+9. `brain_secrets` with `run` is refused below local reach.
 
 A machine that is not switched to the brain store now reads `brain_hygiene_resolver_cmd` from its configuration, as a switched one did before.
 
@@ -22,6 +27,7 @@ A machine that is not switched to the brain store now reads `brain_hygiene_resol
 ### New Capabilities
 
 - `machine-commands`: a command that Open Second Brain runs because a setting names it is named by this machine alone.
+- `confirmed-secrets`: a stored secret starts a command only where this machine confirmed the command and the variable.
 
 ### Modified Capabilities
 
@@ -30,6 +36,7 @@ None.
 ## Impact
 
 - A user who set `hygiene.resolver_cmd` in a brain on purpose sets it once on each machine that should run it. Until then contested facts wait for review, as they do without a resolver.
+- A user whose secrets lie in the vault confirms each once on every machine that runs commands with it.
 - The policy settings, the import of the migration, the hygiene command and tool, two doctors, the settings command, the template of `_brain.yaml`.
 - No load point gains a file. No stored record changes its form.
 - A write to the machine configuration keeps the other `brain_*` lines as they are written.

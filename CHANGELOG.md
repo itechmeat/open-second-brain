@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-A command that a setting names now counts from the configuration of the machine that runs it.
+What runs on a machine is now said on that machine: a command that a setting names counts from its own configuration, and what a stored secret may start is confirmed there. Each can need one step from you, and only when you use it.
 
 ### After the update
 
 1. **Set the command that decides contested facts on this machine.** Only when you use one: `hygiene.resolver_cmd` in the settings of a brain no longer counts. Run `o2b brain doctor`; it names the line. Look at the command, then run `o2b brain settings set hygiene.resolver_cmd "<command>"` on each machine that should run it. Delete a line `brain_hygiene_resolver_cmd` in a machine's configuration that you did not set. See [the upgrade steps](docs/updating.md#a-command-that-decides-contested-facts).
+2. **Confirm the secrets that run commands on this machine.** Only when you use `o2b brain secret run` or `brain_secrets` with `run`: run `o2b brain secret list`, look at the ones that are not confirmed here, and type `o2b brain secret confirm <name>` for each, on every machine. It is a command of yours alone: a script of yours adds `--as-owner`. See [the upgrade steps](docs/updating.md#secrets-are-confirmed-on-each-machine).
 
 ### Security
 
 - **A command that runs is named by this machine alone.** `hygiene.resolver_cmd`, the command that decides contested facts, counts from the configuration of the machine and no longer from the settings of a brain. Where a brain names one and the machine does not, nothing runs, contested facts stay for review, and `o2b brain hygiene` and `brain_hygiene` say so once with the call that sets it. No migration, installation or update copies it, `o2b brain settings set hygiene.resolver_cmd` writes what you type into the configuration of this machine, and `o2b brain doctor` and `o2b doctor` name a line left in the brain or on the machine. Where the settings cannot be read, they say so. Neither shows the command.
+- **What a stored secret may start is confirmed on each machine now.** The allowed commands and the variable of a secret count where the secret was set, imported or confirmed, and `o2b brain secret confirm <name>`, your command, confirms one; `o2b brain secret list` shows what each may start. A machine that began with the brain store and never took state over from a vault has nothing to do. A variable that steers a shell, a loader or a runtime, such as `PATH`, `LD_*` or `NODE_OPTIONS`, is refused for a secret, and `brain_secrets` runs commands at local reach only.
 
 ### Fixed
 

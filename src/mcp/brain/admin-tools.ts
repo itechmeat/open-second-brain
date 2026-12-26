@@ -384,7 +384,7 @@ export const ADMIN_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_secrets",
     kind: "write",
     description:
-      "Capability-gated secret custody, agent-facing subset: list stored secret metadata (never values) or run an allowlisted command with the secret injected as its declared env var - output comes back redacted. Storing and removing secrets stays on the operator's CLI (o2b brain secret).",
+      "Secret custody, the agent's part: list secret metadata (never values), or run an allowlisted command with a secret in its env var, output redacted. run needs local reach and a secret confirmed on this machine. Storing, confirming and removing are the operator's CLI (o2b brain secret).",
     inputSchema: {
       type: "object",
       properties: {

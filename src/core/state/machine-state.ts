@@ -49,14 +49,14 @@
  * not brought back.
  */
 
-import { pathPresent } from "../fs/index.ts";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { landingPath, pathPresent } from "../fs/index.ts";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
-import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault, pathIsInside } from "../path-safety.ts";
 import { switchMarkerStamp } from "../store/store-only.ts";
 import { configuredStoreStamp } from "../store/store-paths.ts";
 import {
@@ -401,6 +401,63 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
   const path = ensureInsideVault(join(root, ...segments), root);
   assertOutsideCore(root, path);
   return path;
+}
+
+/**
+ * The file `name` in the state folder of all stores, for a record of this
+ * machine about `vault` that must not travel with it; `null` where that
+ * folder lies inside the vault, by its real path.
+ */
+export function machineRecordPath(vault: string, name: string): string | null {
+  const dir = deviceStateDir(null);
+  return pathIsInside(landingPath(dir), landingPath(vault)) ? null : join(dir, name);
+}
+
+/** What names the folder `path` in a record of this machine: a digest of its real path. */
+export function machineRecordKey(path: string): string {
+  const real = landingPath(path);
+  return vaultKey(process.platform === "win32" ? real.toLowerCase() : real);
+}
+
+/**
+ * Whether the files of `<state>/.open-second-brain/<folder>` can only have
+ * been written by this machine: the state lies outside the vault, the vault
+ * holds no such folder, no seed of a vault brought a file of it, and no
+ * migration did. Nothing is recorded: what cannot be told is `false`. The
+ * takeover of one folder is its owner's to mark. Read-only.
+ */
+export function stateFolderBeganHere(vault: string, folder: string): boolean {
+  const layout = peekStateLayout(vault);
+  if (layout.kind === "vault" || pathIsInside(landingPath(layout.root), landingPath(vault))) {
+    return false;
+  }
+  if (pathPresent(vault, join(vault, DERIVED_STORE_DIR, folder))) return false;
+  try {
+    if (layout.kind === "local") {
+      const besides = namesIn(dirname(layout.root)).filter((name) => name !== MIGRATION_LOCAL_DIR);
+      if (besides.length > 0) return false;
+    }
+    const markers = join(layout.root, SEEDED_MARKER_DIR);
+    return namesIn(markers).every((name) => {
+      const { seeded } = JSON.parse(readFileSync(join(markers, name), "utf8")) as {
+        seeded: ReadonlyArray<string>;
+      };
+      return !seeded.some((rel) => rel.startsWith(`${folder}/`));
+    });
+  } catch {
+    // A folder or a marker that cannot be read says nothing.
+    return false;
+  }
+}
+
+/** The names in `dir`; none when there is no such folder, and any other fault is thrown. */
+function namesIn(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
 }
 
 /** Files a switch kept aside in one `adopt-conflicts/` folder, and the live folder they met. */

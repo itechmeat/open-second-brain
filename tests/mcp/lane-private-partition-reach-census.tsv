@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 272
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 274
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -113,6 +113,8 @@ src/core/brain/secrets/envelope.ts::writeRawKeyfileBytes::unlinkSync	no-lane-dec
 src/core/brain/secrets/owner-copy.ts::copyOwnerOnly::atomicCopyFileSync	no-lane-decision	copies one secret or key file whole and owner-only; no lane is read for it	1
 src/core/brain/secrets/store.ts::adoptVaultSecrets::renameSync	no-lane-decision	-	1
 src/core/brain/secrets/store.ts::adoptVaultSecrets::removeTreeSync	no-lane-decision	-	2
+src/core/brain/secrets/store.ts::adoptVaultSecrets::writeFileSync	no-lane-decision	-	1
+src/core/brain/secrets/store.ts::changeConfirmed::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/secrets/store.ts::writeStore::writeFileSync	no-lane-decision	-	1
 src/core/brain/secrets/token-store.ts::writeTokenStore::rmSync	no-lane-decision	drops the empty new token map that could not be restricted to its owner; no lane is read for it	1
 src/core/brain/secrets/token-store.ts::writeTokenStore::writeFileSync	no-lane-decision	-	2

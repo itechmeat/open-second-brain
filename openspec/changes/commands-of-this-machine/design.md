@@ -56,3 +56,25 @@ The call is shown with quotes everywhere, since a command with arguments is one 
 Another writer of the machine configuration wrote every line again as a text in double quotes. A `brain_*` line is read as JSON where it can be, so a path with backslashes changed its meaning and a number became a text. Each such line now keeps its value as it is written.
 
 No environment variable is added for this setting; nobody asked for one.
+
+## Decision 7. A secret starts a command only where this machine confirmed it
+
+A stored secret carries two things that decide what starts: the list of commands it may be handed to and the name of the variable it is handed in. Both lie beside the value in the secret store, which on a machine without the brain store is a folder of the vault. Setting a secret is a statement of the person at one machine; the entry then travels with the vault. So the two count on a machine only when they were set or confirmed there.
+
+**What is confirmed.** One digest over the name, the variable and the list, in order. The value is not part of it: replacing a key elsewhere changes nothing about what starts here. Any other change asks again.
+
+**Where it is kept.** One file for the machine, `confirmed-secrets.json`, in the state folder of all brain stores, beside the marker that says which machine was switched. It never lies in a vault, a store or a backup of either. An entry stands under the vault and under the folder of the secrets, by the digest of the real path, and either is enough, so the switch to the brain store asks for nothing again. A vault that is moved to another folder is confirmed again. A file that cannot be parsed confirms nothing; one of a newer format is refused by name.
+
+**Who confirms.** `set` and `import` record it, since the person at this machine typed the entry or opened the bundle with its passphrase. For everything else there is `o2b brain secret confirm <name>`, one of the owner's commands. It prints what it confirmed. There is no form for all secrets at once: the point is to look at each.
+
+**What an existing user meets.** The place says whether a store can only be this machine's own: the state lies outside the vault, the vault holds no folder of secrets, nothing in the state was copied from a vault (the seeding of a bare vault and the taking over of its secrets each leave a mark), and no migration brought it. Then its secrets work on without a step. A store in a vault cannot be told from one that arrived with it, whatever its dates say, so each secret there needs one confirmation. The refusal names the call.
+
+**What is not asked.** `$secret:` references in the configuration of this machine read the value alone and start nothing, so they need no confirmation.
+
+## Decision 8. Variables that steer a program
+
+The child of a run gets a short list of variables and the secret. A secret named `PATH` or `NODE_OPTIONS` would decide what an allowed command loads, so such names are refused where a secret is set, imported, confirmed and used. The list names families by their beginning (`LD_`, `DYLD_`, `BUN_`, `PYTHON`, `GIT_`, `PERL5` and others), single names of shells, runtimes, build tools and pagers, and the endings by which programs take a command (`_ASKPASS`, `_CMD`, `_COMMAND`). It is compared without case, since a system may not tell the case apart. A list cannot be complete: a program can read a variable of its own that names a command. The confirmation shows the variable for that reason.
+
+## Decision 9. No run from another machine
+
+The document of the tool promises no run over the network, and the caller of `brain_secrets` below local reach is not at this machine. `run` is refused there with a fixed sentence, as the run of the maintenance lane is. `list` answers as before.

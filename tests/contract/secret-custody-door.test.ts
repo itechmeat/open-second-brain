@@ -47,7 +47,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "keyPath",
       "tokenStorePath",
       "listSecrets",
+      "listSecretsHere",
       "setSecret",
+      "confirmSecret",
+      "SecretRefusedError",
       "removeSecret",
       "lockSecretKeyfile",
       "unlockSecretKeyfile",
@@ -106,7 +109,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./context.ts": { values: [], types: ["OwnerProtection", "SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 52;
+const VALUE_COUNT = 55;
 const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */

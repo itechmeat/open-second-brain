@@ -34,7 +34,7 @@ import {
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
 import { readLabels } from "../../core/text/index.ts";
-import { normalizeAgentArgument } from "../../core/paths/index.ts";
+import { normalizeAgentArgument, TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceStrList, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -339,11 +339,15 @@ export function frontmatterValueFromSnapshot(
 
 // ----- brain_secrets (t_0b134404) ---------------------------------------------
 
+/** The refusal of a secret's command below local reach; it names no secret. */
+const SECRETS_RUN_LOCAL_ONLY = "brain_secrets: run executes at local reach only";
+
 /**
  * Capability-gated custody, agent-facing subset: list metadata and
  * run an allowlisted command. Deliberately NO set/get over MCP - the
  * material enters via the operator's CLI and leaves only into a
- * subprocess env.
+ * subprocess env. Nor can it confirm: that is the owner's call. A caller
+ * below local reach is not at this machine and runs nothing on it.
  */
 export async function toolBrainSecrets(
   ctx: ServerContext,
@@ -353,12 +357,15 @@ export async function toolBrainSecrets(
   if (op !== "list" && op !== "run") {
     throw unknownOperationError("brain_secrets: operation must be list|run");
   }
+  if (op === "run" && contextReach(ctx) !== TRANSPORT_REACH.local) {
+    throw new MCPError(INVALID_PARAMS, SECRETS_RUN_LOCAL_ONLY);
+  }
   // The demand point: the door is loaded here, after the operation check,
   // so an unknown operation loads no custody; the argument checks of `run`
   // follow it.
   const door: typeof Custody = await import("../../core/brain/secrets/index.ts");
   if (op === "list") {
-    return { secrets: door.listSecrets(ctx.vault, restrictToOwner) };
+    return { secrets: door.listSecretsHere(ctx.vault, restrictToOwner) };
   }
   const name = args["name"];
   if (typeof name !== "string" || name.trim() === "") {
@@ -391,7 +398,7 @@ export async function toolBrainSecrets(
     });
     return { exit_code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
   } catch (exc) {
-    if (exc instanceof door.SecretExecDeniedError) {
+    if (exc instanceof door.SecretExecDeniedError || exc instanceof door.SecretRefusedError) {
       throw new MCPError(INVALID_PARAMS, `brain_secrets run: ${exc.message}`);
     }
     throw exc;

@@ -1,6 +1,6 @@
 # Tasks
 
-One pull request.
+One pull request, the secret store of a brain in a commit of its own.
 
 ## 1. Failing first
 
@@ -14,6 +14,12 @@ One pull request.
 - [x] 1.7 Settings that cannot be read, a block of another form, two lines of one setting, the quotes, and the lines of the configuration another write keeps.
 - [x] 1.8 `o2b doctor` loads no more than before, and `o2b brain doctor` reads the settings file no more often.
 
+- [x] 1.9 A secret that came with a vault starts nothing by the command and by the tool, until it is confirmed; one set or imported here runs; a changed variable or list asks again and a changed value does not; a removed one is forgotten.
+- [x] 1.10 An agent cannot confirm; the record lies outside the vault; a state folder inside the vault confirms nothing.
+- [x] 1.11 A store of this machine works on without a step, and each way a store can have come from a vault needs one.
+- [x] 1.12 A steering variable is refused by set, import, confirm and run.
+- [x] 1.13 `run` below local reach is refused before any secret is looked up.
+
 ## 2. The rule
 
 - [x] 2.1 The type and its maker in `core/paths`; the shells take it.
@@ -24,8 +30,12 @@ One pull request.
 - [x] 2.6 The settings command and its guard.
 - [x] 2.7 The doctors.
 
+- [x] 2.8 The record of the confirmations and what the state folder can say of the origin of its files.
+- [x] 2.9 The check where a secret is used, the variables, the command, the list and the tool.
+
 ## 3. Texts and gates
 
 - [x] 3.1 The template of `_brain.yaml`, the command line reference, the tool page, the upgrade page, the catalog and the changelog.
 - [x] 3.2 Snapshots by their commands; no load pin raised.
-- [ ] 3.3 The full gate, the version, and this change archived.
+- [x] 3.3 The page of the secrets module, the custody texts, the upgrade step and the notes of the custody model.
+- [ ] 3.4 The full gate, the version, and this change archived.

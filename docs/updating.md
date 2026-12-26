@@ -71,6 +71,8 @@ beneath an open session has not been tried there.
 
 ## Upgrading from 2.7.0
 
+Two things can need a step, each only when you use it.
+
 ### A command that decides contested facts
 
 The command that decides contested facts, `hygiene.resolver_cmd`, counts from
@@ -95,6 +97,32 @@ You have something to do only when you set this command on purpose, or when
 
 Until then contested facts wait for review, and `o2b brain hygiene` says so.
 Details: [Commands a setting names](cli-reference.md#commands-a-setting-names).
+
+### Secrets are confirmed on each machine
+
+The commands a stored secret may be handed to, and the variable it is handed
+in, are confirmed on each machine now. You have something to do only when you
+use `o2b brain secret run` or the tool `brain_secrets` with `run`, and your
+secrets lie in the vault or came from one:
+
+1. Run `o2b brain secret list`. It shows each secret with its variable, its
+   allowed commands and `confirmed here: yes` or `no`.
+2. Look at the ones that say `no`, then type for each
+   `o2b brain secret confirm <name>`. It is
+   [the owner's command](cli-reference.md#the-owners-commands).
+3. Do the same on every machine that runs commands with them.
+
+What you set or import on a machine is confirmed there. A machine
+that began with the brain store and never took state over from a vault has
+nothing to do. Another variable or another list of commands asks again; a new value
+does not, and a vault that moved to another folder does. `$secret:` references
+in the configuration work as before. The record is a file of the machine,
+`confirmed-secrets.json` in the state folder, and goes with no vault, store or
+backup.
+
+A secret in a variable that steers a shell, a loader or a runtime, such as
+`PATH` or `NODE_OPTIONS`, cannot be confirmed: store it again under another
+variable. `brain_secrets` with `run` answers at local reach only.
 
 ## Upgrading to 2.7.0
 

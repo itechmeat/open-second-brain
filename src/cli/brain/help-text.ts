@@ -228,6 +228,7 @@ Common flags:
 const SECRET_OP_FLAGS: Record<string, ReadonlyArray<string>> = {
   set: ["env-var", "allow", "from-env", "passphrase-from-env", "agent"],
   list: [],
+  confirm: ["agent"],
   rm: ["passphrase-from-env"],
   run: ["passphrase-from-env", "agent"],
   lock: [],
@@ -270,6 +271,7 @@ export const SECRET_VERB_USAGE =
   [
     secretOpUsage("set", "set <name>"),
     secretOpUsage("list", "list"),
+    secretOpUsage("confirm", "confirm <name>"),
     secretOpUsage("rm", "rm <name>"),
     secretOpUsage("lock", "lock"),
     secretOpUsage("unlock", "unlock"),
@@ -875,7 +877,11 @@ export const VERB_HELP: Record<string, string> = {
     "the value. set reads the value from stdin or --from-env (never argv);\n" +
     "run injects it as the declared env var into a subprocess whose command\n" +
     "matches the allowlist declared at set time, and the captured output is\n" +
-    "redacted before it reaches the caller. Every operation lands a\n" +
+    "redacted before it reaches the caller. A secret runs a command only on a\n" +
+    "machine where it was set, imported or confirmed: list says which are, and\n" +
+    "confirm <name> confirms its variable and its allowlist as they stand and\n" +
+    "prints them. A variable that steers a shell, a loader or a runtime\n" +
+    "(PATH, LD_PRELOAD, NODE_OPTIONS) is refused. Every operation lands a\n" +
     "no-values record in Brain/log/secret-custody/. Protects against\n" +
     "context leakage and vault sync exposure - not against root.\n" +
     "unlock wraps the keyfile under a passphrase (read from stdin or\n" +
@@ -893,7 +899,9 @@ export const VERB_HELP: Record<string, string> = {
     "given.\n" +
     "WARNING: a lost passphrase is unrecoverable - every stored value and\n" +
     "every exported bundle stays unreadable forever, and nothing recovers\n" +
-    "them.\n",
+    "them.\n" +
+    "Of confirm:\n" +
+    OWNER_CALL_HELP,
   maintenance:
     MAINTENANCE_USAGE +
     "\n" +

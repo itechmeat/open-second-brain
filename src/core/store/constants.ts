@@ -431,6 +431,12 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
   // What is hidden is the owner's to say, and what is shown again too.
   { words: [["brain"], ["redaction"], ["add", "remove"]] },
   { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
+  // What a stored secret may start on this machine.
+  {
+    words: [["brain"], ["secret"], ["confirm"]],
+    flagsBeforeLast: true,
+    agent: "shows what a secret may start with `o2b brain secret list`",
+  },
   { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true },
   {
     words: [["brain"], ["bank-import"]],

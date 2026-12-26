@@ -6,8 +6,9 @@
  * injected into the child's environment by the host invocation the
  * caller binds, and captured stdout/stderr
  * pass through the redactor with the resolved value as a known
- * literal before reaching the caller. Denials are audited as
- * `secret_exec_denied`.
+ * literal before reaching the caller. A secret whose allowlist and
+ * variable this machine has not confirmed starts nothing. Denials are
+ * audited as `secret_exec_denied`.
  */
 
 import { requireOwnerProtection } from "../../paths/index.ts";
@@ -130,7 +131,8 @@ export async function runWithSecret(
     redactInfra: true,
     maxInput: Number.POSITIVE_INFINITY,
   });
-  const resolved = resolveSecretForExec(vault, name, ctx, protectToOwner);
+  const asked = { agent: ctx.agent, now: ctx.now, command: auditCommand };
+  const resolved = resolveSecretForExec(vault, name, asked, protectToOwner);
   if (!matchesAllowlist(resolved.allow, frozen)) {
     appendAuditRecord(
       join(brainDirsForWrite(vault).log, SECRET_CUSTODY_AUDIT_DIR),

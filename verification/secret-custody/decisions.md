@@ -32,7 +32,10 @@ the halves have no counterpart in the code.
 
 Ciphertext bytes, passphrase derivation, filesystem permissions, the host child
 process and its environment list, audit file encoding, the secret reference
-grammar, bundle expedience, MCP transports, network peers and the text of real
+grammar, bundle expedience, the confirmation of a secret on a machine (every
+entry of the model is set where it is used, which confirms it; a refusal for
+want of it only takes behaviour away and is tested in
+`tests/core/brain/secrets/confirmed.test.ts`), MCP transports, network peers and the text of real
 credential values. Which tool call reads and which writes is decided by the MCP
 layer and tested there; the model takes the wanted access as given. A stored
 access or end that nobody defined lies outside the two sets of the model: the

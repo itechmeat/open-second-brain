@@ -34,7 +34,7 @@ const SHELL_REASON =
   "o2b brain pulse answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move, " +
   "o2b brain settings set|unset (of what is the owner's), o2b view accept --apply, " +
   "o2b brain rules classify, o2b brain rules restore --apply, o2b brain forget-source --folder --confirm, o2b brain repair withdraw, o2b brain repair undo, " +
-  "o2b brain standing-rules set|clear, o2b brain redaction add|remove, o2b dream queue approve|reject, " +
+  "o2b brain standing-rules set|clear, o2b brain redaction add|remove, o2b dream queue approve|reject, o2b brain secret confirm, " +
   "o2b brain schema apply --adopt-unattested, o2b brain bank-import --trusted-restore, " +
   "o2b mcp token mint|limit|rotate, o2b bootstrap --token, o2b bootstrap --rotate, " +
   "o2b install --allow-writes --apply, o2b setup --allow-writes --apply. " +

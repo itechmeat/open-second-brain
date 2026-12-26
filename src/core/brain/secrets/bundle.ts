@@ -56,8 +56,11 @@ import {
   keyPath,
   normalizeAllowPatterns,
   readStore,
+  recordConfirmed,
   SECRETS_SCHEMA_VERSION,
   type SecretAuditContext,
+  steeringVariableText,
+  steersPrograms,
   withSecretsLock,
   writeStore,
 } from "./store.ts";
@@ -361,6 +364,12 @@ export function importSecretBundle(
           JSON.stringify(entry.env_var),
       );
     }
+    if (steersPrograms(entry.env_var)) {
+      throw new SecretBundleError(
+        BUNDLE_REFUSAL_CODES.entry,
+        `entry "${name}": ${steeringVariableText(entry.env_var)}`,
+      );
+    }
     // The third rule `set` enforces, applied to the imported allowlist:
     // trim each pattern, refuse empty ones. The allow list rides in the
     // clear, so without this a rewritten bundle could land entries the
@@ -413,6 +422,8 @@ export function importSecretBundle(
         );
       }
       const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+      // Who opens a bundle with its passphrase on this machine confirms what it holds.
+      recordConfirmed(vault, [...decrypted], input.now, protectToOwner);
       const secrets = { ...file.secrets };
       const overwritten: string[] = [];
       for (const [name, entry] of decrypted) {

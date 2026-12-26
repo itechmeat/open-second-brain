@@ -33,6 +33,7 @@ const BRAIN_COMMAND_SETTINGS: ReadonlyArray<{ readonly name: string }> =
 const FROM = {
   machine: "configuration of this machine",
   typed: "the command line the user typed",
+  confirmed: "its caller, and this machine has confirmed the program for the stored secret",
   host: "what a host of this machine has registered",
   own: "this install or its runtime",
   fixed: "a name written in the source",
@@ -71,7 +72,7 @@ const STARTS: Readonly<Record<string, ReadonlyArray<(typeof FROM)[keyof typeof F
   "src/core/runtime/process-identity.ts": [FROM.fixed],
   "src/core/runtime/pulse-command.ts": [FROM.caller],
   "src/core/runtime/run-program.ts": [FROM.machine],
-  "src/core/runtime/secret-invocation.ts": [FROM.typed],
+  "src/core/runtime/secret-invocation.ts": [FROM.confirmed],
   "src/core/search/indexer.ts": [FROM.native],
   "src/core/search/store/vectors.ts": [FROM.native],
   "src/core/search/store/writer-lock.ts": [FROM.own],

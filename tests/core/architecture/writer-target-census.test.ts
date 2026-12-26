@@ -161,7 +161,9 @@ describe("files the in-vault state writers name", () => {
     // count is pinned: a moved number names the writer that added or
     // dropped a file in the same commit.
     // 21: the first sweep (change migration-sync-conflict-copies).
-    expect(all.length).toBe(21);
+    // 22: the mark of a folder of secrets that was taken over from a vault,
+    // written into the device-local copy only.
+    expect(all.length).toBe(22);
   });
 
   test("every one is claimed by a migration locator or listed with a reason", () => {

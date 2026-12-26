@@ -1,9 +1,9 @@
 --- a/src/core/brain/secrets/exec.ts
 +++ b/src/core/brain/secrets/exec.ts
-@@ -131,7 +131,7 @@
-     maxInput: Number.POSITIVE_INFINITY,
+@@ -133,7 +133,7 @@
    });
-   const resolved = resolveSecretForExec(vault, name, ctx, protectToOwner);
+   const asked = { agent: ctx.agent, now: ctx.now, command: auditCommand };
+   const resolved = resolveSecretForExec(vault, name, asked, protectToOwner);
 -  if (!matchesAllowlist(resolved.allow, frozen)) {
 +  if (!matchesAllowlist(resolved.allow, frozen) && false) {
      appendAuditRecord(

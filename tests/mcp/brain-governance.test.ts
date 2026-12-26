@@ -232,7 +232,7 @@ test("brain_secrets lists metadata only and refuses a non-allowlisted run", asyn
     },
     restrictToOwner,
   );
-  const server = new MCPServer({ vault, configPath });
+  const server = new MCPServer({ vault, configPath }, { reach: "local" });
   await initialize(server);
 
   const listed = await call(server, "brain_secrets", { operation: "list" });

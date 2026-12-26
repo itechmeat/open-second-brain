@@ -1,9 +1,11 @@
 /**
- * `o2b brain secret <set|list|rm|run|lock|unlock|unwrap|export|import>`
+ * `o2b brain secret <set|list|confirm|rm|run|lock|unlock|unwrap|export|import>`
  * (t_0b134404, t_e6667a56, t_592d9e91): capability-gated secret custody.
  * `set` ingests the value from stdin or --from-env - NEVER from argv,
  * where it would land in shell history and process lists; `list` shows
- * metadata only; `run <name> -- cmd...` injects the secret into an
+ * metadata only and whether a secret is confirmed on this machine;
+ * `confirm <name>` confirms its variable and its allowed commands here,
+ * the owner's call, and prints them; `run <name> -- cmd...` injects the secret into an
  * allowlisted subprocess env and returns redacted output; `unlock` wraps
  * the keyfile under a passphrase (first unlock) and holds the key for
  * this process only; `lock` clears that holder; `unwrap` writes the raw
@@ -76,6 +78,19 @@ const UNLOCK_NUDGE =
   "note: a lost passphrase is unrecoverable - the stored values stay unreadable forever " +
   `without it. To keep a restorable backup, run "o2b brain secret export --out FILE" with a ` +
   "passphrase you will not lose, before relying on the wrap.\n";
+
+/**
+ * Text of the store as the owner reads it before confirming: a character
+ * that moves the cursor, turns the direction or shows nothing is written out.
+ */
+const shown = (text: string): string =>
+  text.replace(
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+    (character) => `\\u{${character.codePointAt(0)!.toString(16)}}`,
+  );
+
+const allowText = (allow: ReadonlyArray<string>): string =>
+  allow.length === 0 ? "(exec denied)" : shown(allow.join(", "));
 
 /** The declared egress site of the bundle export (src/core/egress/registry.ts). */
 const BUNDLE_EGRESS_SITE = "brain-secret-bundle-export" as const;
@@ -185,6 +200,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
   if (
     op !== "set" &&
     op !== "list" &&
+    op !== "confirm" &&
     op !== "rm" &&
     op !== "run" &&
     op !== "lock" &&
@@ -207,7 +223,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
     }
   }
   const name = positional[1];
-  const needsName = op === "set" || op === "rm" || op === "run" || op === "import";
+  const needsName =
+    op === "set" || op === "confirm" || op === "rm" || op === "run" || op === "import";
   if (needsName && !name) {
     const what = op === "import" ? "a bundle file path is required" : "a secret name is required";
     process.stderr.write(`brain secret ${op}: ${what}\n${USAGE}\n`);
@@ -284,15 +301,33 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         return 0;
       }
       case "list": {
-        const secrets = door.listSecrets(vault, restrictToOwner);
+        const secrets = door.listSecretsHere(vault, restrictToOwner);
         if (asJson) okJson({ secrets });
         else {
           ok(`secrets: ${secrets.length}`);
           for (const s of secrets) {
             ok(
-              `  ${s.name}  env: ${s.env_var}  allow: ${s.allow.length === 0 ? "(exec denied)" : s.allow.join(", ")}`,
+              `  ${shown(s.name)}  env: ${shown(s.env_var)}  allow: ${allowText(s.allow)}  ` +
+                `confirmed here: ${s.confirmed ? "yes" : "no"}`,
             );
           }
+        }
+        return 0;
+      }
+      case "confirm": {
+        const secret = door.confirmSecret(vault, name!, { agent, now }, restrictToOwner);
+        if (secret.allow.includes("*")) {
+          process.stderr.write(
+            `warning: secret confirm: "${secret.name}" carries the open exec allowlist "*" - ` +
+              "every command is allowed.\n",
+          );
+        }
+        if (asJson) okJson({ ...secret, confirmed: true });
+        else {
+          ok(
+            `secret confirmed on this machine: ${secret.name}  env: ${secret.env_var}  ` +
+              `allow: ${allowText(secret.allow)}`,
+          );
         }
         return 0;
       }
@@ -483,7 +518,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
     }
     return 2;
   } catch (exc) {
-    if (exc instanceof door.SecretExecDeniedError) {
+    if (exc instanceof door.SecretExecDeniedError || exc instanceof door.SecretRefusedError) {
       process.stderr.write(`brain secret: ${exc.message}\n`);
       return 2;
     }
