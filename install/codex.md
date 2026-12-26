@@ -45,7 +45,8 @@ manual command instead of dying with a module-not-found trace. Running
 state.
 
 Or install the CLI from the registry instead (Bun is the only
-prerequisite; do not combine it with `install-cli` on one machine):
+prerequisite; do not also publish the launcher of the plugin with
+`install-cli` on one machine):
 
 ```bash
 bun add -g open-second-brain

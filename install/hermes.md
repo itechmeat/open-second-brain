@@ -46,7 +46,8 @@ Creates symlinks for `o2b`, `o2b-mcp`, `vault-log` and `o2b-hook` in
 `~/.local/bin`. Survives `hermes plugins update`.
 
 Or install the CLI from the registry instead (Bun is the only
-prerequisite; do not combine it with `install-cli` on one machine):
+prerequisite; do not also publish the launcher of the plugin with
+`install-cli` on one machine):
 
 ```bash
 bun add -g open-second-brain

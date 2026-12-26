@@ -17371,7 +17371,7 @@ var init_held_ledger = __esm(() => {
 });
 
 // package.json
-var version = "2.6.4";
+var version = "2.7.0";
 var init_package = () => {};
 
 // src/core/version.ts

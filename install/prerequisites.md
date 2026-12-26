@@ -16,7 +16,8 @@ fallback exists.
 ## Get the `o2b` CLI
 
 Install the package from the registry. It provides `o2b`, `o2b-mcp` and
-`o2b-hook`, with Bun `>= 1.1.0` on `PATH` as the only prerequisite:
+`o2b-hook`, with Bun `>= 1.1.0` on `PATH` as the only prerequisite (1.4.3
+or newer is recommended):
 
 ```bash
 bun add -g open-second-brain
@@ -24,13 +25,14 @@ o2b version
 ```
 
 Then run `o2b setup --target <host> ... --apply --yes` as
-[`install.md`](../install.md#install-from-the-registry) shows. The package
-does not ship `vault-log`; use `o2b brain note` instead.
+[`install.md`](../install.md#install-from-the-registry) shows. To record an
+event, use `o2b brain note`: the launcher `vault-log`, which comes along,
+calls a command that no longer exists.
 
 Plugin hosts (Claude Code, Codex, Hermes, OpenClaw) also ship the launcher
 with the plugin; their install page shows how to publish it. As an
-alternative to the registry install, use a clone. Do not install both:
-doctor reports several different `o2b` on `PATH`.
+alternative to the registry install, use a clone. Do not install both: the
+two are updated separately, and the first on `PATH` runs.
 
 ```bash
 git clone https://github.com/itechmeat/open-second-brain ~/open-second-brain

@@ -102,6 +102,13 @@ Breaking changes ship only in a major release, with tombstones or
 documented migrations, and are listed in the upgrade guide
 ([`docs/updating.md`](updating.md)).
 
+One exception: a security repair, the correction of an exit code or an
+answer that reported success where there was none, the refusal of
+input that was silently read as something else, and a lower limit on the
+length of a text that is written for display may ship in a minor
+release. Each is then listed under "After the update" in the changelog,
+and the upgrade guide points to that list.
+
 ## What is explicitly NOT frozen
 
 - The exact wording of human-readable (non-JSON) CLI output and error
