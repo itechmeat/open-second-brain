@@ -97,8 +97,10 @@ test.skipIf(!canBuild)(
     console.log(output);
     expect(code).toBe("0");
     expect(output).toMatch(/^\s*[1-9]\d* pass$/m);
-    // The case before this file's groups is the one that needs the job.
-    expect(output).toMatch(/^\s*1 skip$/m);
+    // The case before this file's groups is the one that needs the job; the
+    // compiler case runs only when CI is set.
+    const skips = process.env["CI"] === "true" ? 1 : 2;
+    expect(output).toMatch(new RegExp(`^\\s*${skips} skip$`, "m"));
   },
   { timeout: WHOLE_FILE_MS + 60_000 },
 );
