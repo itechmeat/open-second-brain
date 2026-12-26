@@ -71,3 +71,31 @@ A write SHALL be refused when the permissions document or the mark refuses it. S
 
 - **WHEN** a creation or an update sends `locked`
 - **THEN** it is refused as `reserved_frontmatter_key` and nothing is written
+
+### Requirement: The mark belongs to the vault of its owner
+
+An export SHALL write a copy of a locked page without locking the copy, and an import SHALL NOT lock a page by what a bundle or a pack says. A trusted import of a bundle this product exported SHALL set the mark back. An export into a folder that holds a locked page SHALL be refused before any file is written.
+
+#### Scenario: A bundle is written again
+
+- **WHEN** a vault with a locked page is exported twice into one folder
+- **THEN** the second export replaces the whole bundle
+
+#### Scenario: A bundle of someone else holds the mark
+
+- **WHEN** a bundle or a pack with a page that says `locked: true` is imported
+- **THEN** the imported page can be changed as any other
+
+#### Scenario: The owner restores a bundle
+
+- **WHEN** the owner imports the bundle of their own vault as trusted
+- **THEN** the page is locked again
+
+### Requirement: A page that cannot be read stays
+
+A write to a page that is there and cannot be read SHALL be refused, since it cannot be known whether its owner locked it.
+
+#### Scenario: No permission to read
+
+- **WHEN** a pass writes to a note whose permissions refuse reading
+- **THEN** the note stays as it is and the refusal names it

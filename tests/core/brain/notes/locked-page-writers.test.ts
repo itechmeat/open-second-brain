@@ -727,6 +727,7 @@ describe("a page its owner locks while a writer waits for it", () => {
 const HELD_ELSEWHERE: Readonly<Record<string, string>> = {
   "src/core/brain/notes/revert.ts": "tests/core/brain/notes/revert.test.ts",
   "src/cli/brain/verbs/tiers.ts": "tests/cli/brain-tiers.test.ts",
+  "src/core/brain/portability/okf.ts": "tests/core/brain/portability/okf.test.ts",
   "src/core/surface/skill-proposals.ts": "tests/core/brain/skill-proposals-rewrite.test.ts",
   "src/core/view/page-io.ts": "tests/core/view/page-io.test.ts",
   "src/mcp/brain/lifecycle-file-tools.ts": "tests/mcp/note-lifecycle.test.ts",

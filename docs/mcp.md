@@ -4034,6 +4034,8 @@ owner takes the line out. No tool sets or removes the mark.
 - A rename of another note goes on. A locked note that links to it keeps its
   link and is named in the answer. A pass over many notes leaves a locked one
   out, names it and goes on.
+- A page that comes from a bundle or a pack arrives without the mark. Only a
+  bundle of the owner's own vault, imported as trusted, brings it back.
 
 The mark is read from the file, in any letter case and with or without
 quotes. `locked: false` and a nested field of that name lock nothing. Pages
