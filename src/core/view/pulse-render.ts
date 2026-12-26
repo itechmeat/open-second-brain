@@ -326,16 +326,18 @@ const linkAddress = (target: string): string =>
 const own = (text: string): Piece => ({ text, code: false });
 
 const LETTER = /\p{L}/u;
+const FORMAT_SIGN = /\p{Cf}/u;
 
 /**
  * Whether a reader of the page would take a mark for text because of
  * `outside`, the character beside it, while the reader of the details took
  * it for a mark: a character of two units, of which some readers see half,
- * and a letter when the text inside the mark ends (`edge`) in a code span
+ * a format character, which is no punctuation though nobody sees it, and a
+ * letter when the text inside the mark ends (`edge`) in a code span
  * the rule wrote. A character reference reads as punctuation there.
  */
 const hidesMark = (outside: string, edge: Piece): boolean =>
-  outside.length > 1 || (edge.code && LETTER.test(outside));
+  outside.length > 1 || FORMAT_SIGN.test(outside) || (edge.code && LETTER.test(outside));
 
 /** Write the first or the last character of `part`, the pieces of a text, as a character reference when `such` holds for it. */
 function refer(part: Piece[], side: "first" | "last", such: (char: string) => boolean): void {
