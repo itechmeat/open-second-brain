@@ -813,6 +813,8 @@ const NO_NOTE: Readonly<Record<string, ReadonlyArray<string>>> = {
     "src/core/vault-adapter/vault-binding.ts",
   ],
   "the view's own pages, the pulse page and their stamps, temp files and day marks": [
+    "src/core/board/departure.ts",
+    "src/core/board/observed-record.ts",
     "src/core/board/quiet-notice-day.ts",
     "src/core/board/scan-ledger.ts",
     "src/core/board/session-paths.ts",
