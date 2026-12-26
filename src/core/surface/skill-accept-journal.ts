@@ -96,7 +96,7 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { atomicCopyFileSync, atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { deviceStateDir, vaultKey } from "../state/layout.ts";
 import { machineStatePath, machineStateRoot } from "../state/machine-state.ts";
@@ -420,16 +420,17 @@ export function clearSkillAcceptJournal(vault: string, slug: string): void {
 }
 
 /**
- * Give the prior-content copy of `entry` a name no accept writes or clears,
+ * Copy the prior content of `entry` to a name no accept writes or clears,
  * and return its path: a rollback that may not put the text back leaves the
- * only copy of it to the owner.
+ * only copy of it to the owner. The first copy stays until the journal is
+ * cleared, so a rollback that stops in between can run again.
  */
 export function keepSkillAcceptPrior(vault: string, entry: SkillAcceptJournalEntry): string {
   assertLaneWrite(vault);
   const copy = skillAcceptPriorContentPath(vault, entry.slug);
   const started = entry.startedAt.replace(/\D/g, "").slice(0, 20);
   const kept = join(dirname(copy), `${entry.slug}.kept-${started}.md`);
-  renameWithRetry(copy, kept);
+  atomicCopyFileSync(copy, kept);
   return kept;
 }
 

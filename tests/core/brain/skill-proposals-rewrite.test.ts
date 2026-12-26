@@ -55,6 +55,7 @@ import {
 } from "../../../src/core/surface/skill-proposals.ts";
 import {
   clearSkillAcceptJournal,
+  keepSkillAcceptPrior,
   readSkillAcceptJournals,
   writeSkillAcceptJournal,
 } from "../../../src/core/surface/skill-accept-journal.ts";
@@ -555,6 +556,11 @@ describe("the journal captures prior content", () => {
         materializedPath: skillPath,
         ...(existed ? { priorContentPath: prior } : {}),
       });
+      if (existed) {
+        // A rollback that stopped before it cleared the journal runs again.
+        const [entry] = readSkillAcceptJournals(vault).entries;
+        expect(existsSync(keepSkillAcceptPrior(vault, entry!))).toBe(true);
+      }
       const [recovered] = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
       expect(readFileSync(skillPath, "utf8")).toBe(locked);
       expect(readSkillAcceptJournals(vault).entries).toEqual([]);

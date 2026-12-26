@@ -437,7 +437,8 @@ function commentEnds(text: string): ReadonlyMap<number, number> {
   for (const line of text.split("\n").toReversed()) {
     offset -= line.length + 1;
     const heading = HEADING_BREAK_RE.test(line);
-    if (heading || isParagraphBreak(line)) inParagraph = undefined;
+    const breaks = heading || isParagraphBreak(line);
+    if (breaks) inParagraph = undefined;
     const marks = [...line.matchAll(/-->/g)];
     // `<!-->` is a whole comment: its end may begin inside its start.
     const endsFrom = (column: number): void => {
@@ -452,7 +453,7 @@ function commentEnds(text: string): ReadonlyMap<number, number> {
       if (end !== undefined) ends.set(offset + index, end);
     }
     endsFrom(0);
-    if (heading || COMMENT_LINE_RE.test(line)) inParagraph = undefined;
+    if (breaks || COMMENT_LINE_RE.test(line)) inParagraph = undefined;
   }
   return ends;
 }

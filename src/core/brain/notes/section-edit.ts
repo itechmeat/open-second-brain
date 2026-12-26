@@ -145,10 +145,11 @@ function hidesHeading(
       from = to + find.length;
       to = from + around[++part]!.length;
     }
-    // Below a new text that ends its line the heading still begins its own.
-    const joined = at < from || (at === from && !put.endsWith("\n"));
+    const now = at + part * (put.length - find.length);
+    // Right below a place the heading is touched where it no longer begins its line.
+    const joined = at < from || (at === from && now > 0 && edited[now - 1] !== "\n");
     const touched = (part > 0 && joined) || (part < around.length - 1 && end >= to);
-    if (!touched && !after.has(`${at + part * (put.length - find.length)} ${name}`)) return true;
+    if (!touched && !after.has(`${now} ${name}`)) return true;
   }
   return false;
 }

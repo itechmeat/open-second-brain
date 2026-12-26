@@ -1982,23 +1982,35 @@ const PRIVATE_KEY_BLOCK_RE =
  * each line equal to one that was taken out.
  */
 export function hiddenPartsMasked(text: string): string {
-  const masked = maskPrivateRegions(text).replace(
+  const open = maskPrivateRegions(text);
+  const masked = open.replace(
     PRIVATE_KEY_BLOCK_RE,
     (block) => PLACEHOLDER + block.replace(/[^\n]+/g, ""),
   );
-  const redacted = redactRawOutput(masked, {
+  const shown = credentialsMaskedByLine(masked);
+  if (masked === open) return shown.join("\n");
+  // A key that takes in the end of a value around it leaves that value without
+  // one: a line is shown only where the text with its keys shows it too.
+  const lines = open.split("\n");
+  const whole = credentialsMaskedByLine(open);
+  return shown
+    .map((line, i) => (whole[i] === lines[i] || line === whole[i] ? line : PLACEHOLDER))
+    .join("\n");
+}
+
+/** The lines of `text` without credentials, each in its place. */
+function credentialsMaskedByLine(text: string): string[] {
+  const redacted = redactRawOutput(text, {
     redactVendorTokens: true,
     redactUrlCredentials: true,
     maxInput: Number.POSITIVE_INFINITY,
   }).split("\n");
-  const lines = masked.split("\n");
-  if (redacted.length === lines.length) return redacted.join("\n");
+  const lines = text.split("\n");
+  if (redacted.length === lines.length) return redacted;
   const missing = new Map<string, number>();
   for (const line of lines) missing.set(line, (missing.get(line) ?? 0) + 1);
   for (const line of redacted) missing.set(line, (missing.get(line) ?? 0) - 1);
-  return lines
-    .map((line) => (line.trim() === "" || missing.get(line) === 0 ? line : PLACEHOLDER))
-    .join("\n");
+  return lines.map((line) => (line.trim() === "" || missing.get(line) === 0 ? line : PLACEHOLDER));
 }
 
 /**

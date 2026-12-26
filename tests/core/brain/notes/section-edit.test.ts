@@ -280,6 +280,9 @@ describe("a text that takes in what follows it", () => {
     expect(refused("# A\nx\n# B\n-->\n", change("x", "<!--")).code).toBe("invalid_operation");
     expect(refused("# A\nx\n# B\n```\n", change("x", "```")).code).toBe("invalid_operation");
     expect(refused("# A\nx\n# B\n-->\n", change("x\n", "<!--\n")).code).toBe("invalid_operation");
+    const comment = "<!--\nold\n-->\n# B\ntext\n<!-- c -->\n# C\n";
+    expect(refused(comment, change("old\n-->\n", "")).code).toBe("invalid_operation");
+    expect(edited("x\n# B\n", change("x\n", ""))).toBe("# B\n");
     // A heading in the place itself, or joined to it, is the caller's to change.
     expect(edited(note, change("# B", "Text."))).toBe(note.replace("# B", "Text."));
     expect(edited("# A\n# B\n# C\n", change("# B\n", ""))).toBe("# A\n# C\n");
