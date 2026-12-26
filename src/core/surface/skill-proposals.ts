@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, rmdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { assertPageNotLocked, atomicWriteFileSync, isLockedPageFile } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
@@ -39,6 +39,7 @@ import {
 import { requireNextStep } from "../answers/next-step.ts";
 import {
   clearSkillAcceptJournal,
+  keepSkillAcceptPrior,
   judgeSkillAcceptRollback,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
@@ -267,6 +268,8 @@ export type SkillAcceptRecoveryAction = "rolled_back" | "completed";
 export interface SkillAcceptRecovery {
   readonly slug: string;
   readonly action: SkillAcceptRecoveryAction;
+  /** Where the text the skill had before is kept, when its owner locked it meanwhile. */
+  readonly keptCopy?: string;
 }
 
 /**
@@ -1593,7 +1596,7 @@ function resolveOutstandingAccepts(
       : [
           {
             slug: journal.slug,
-            action: withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)),
+            ...withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)),
           },
         ],
   );
@@ -1629,12 +1632,12 @@ function resolveSkillAccept(
   vault: string,
   journal: SkillAcceptJournalEntry,
   snapshotGate: DestructiveSnapshotGate,
-): SkillAcceptRecoveryAction {
+): Omit<SkillAcceptRecovery, "slug"> {
   if (!acceptCommitted(vault, journal)) {
     // Judged before anything is undone: a refusal leaves the whole sequence
     // as it is, for the machine that started it or for the operator.
     const undo = judgeSkillAcceptRollback(vault, journal);
-    let keepCopy = false;
+    let keptCopy: string | undefined;
     if (!journal.acceptedExisted) {
       removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug), snapshotGate);
     }
@@ -1660,9 +1663,11 @@ function resolveSkillAccept(
       journal.materializedPath !== undefined &&
       isLockedPageFile(journal.materializedPath)
     ) {
-      // The owner locked the rewrite, so it stays. The captured body is then
-      // the only copy of what stood there: it stays beside the journals.
-      keepCopy = true;
+      // The owner locked the page, so it stays. Where the rewrite stands in it,
+      // the captured body is the only copy of what stood there.
+      if (!undo.restore.equals(readFileSync(journal.materializedPath))) {
+        keptCopy = keepSkillAcceptPrior(vault, journal);
+      }
     } else if (undo.restore !== null && journal.materializedPath !== undefined) {
       // The incumbent EXISTED and a scored rewrite may have replaced its
       // bytes mid-sequence: restore the captured incumbent body. This is
@@ -1672,13 +1677,13 @@ function resolveSkillAccept(
       // atomic writer leaves either the incumbent or the candidate.
       writeLaneText(vault, journal.materializedPath, undo.restore.toString("utf8"));
     }
-    clearSkillAcceptJournal(vault, journal.slug, keepCopy);
-    return "rolled_back";
+    clearSkillAcceptJournal(vault, journal.slug);
+    return { action: "rolled_back", ...(keptCopy !== undefined ? { keptCopy } : {}) };
   }
 
   rebuildProceduralProjections(vault);
   clearSkillAcceptJournal(vault, journal.slug);
-  return "completed";
+  return { action: "completed" };
 }
 
 /**
@@ -1694,10 +1699,11 @@ function compensateSkillAccept(
   snapshotGate: DestructiveSnapshotGate,
 ): never {
   let repairFailure: unknown = null;
+  let keptCopy: string | undefined;
   try {
     // On the whole fold: an archive this accept wrote into `private` is
     // its own write, removed like any other (lane-private-partition-reach).
-    withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate));
+    ({ keptCopy } = withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)));
   } catch (repairError) {
     repairFailure = repairError;
   }
@@ -1707,6 +1713,13 @@ function compensateSkillAccept(
     throw new Error(
       `skill proposal accept failed and could not be resolved (${errorMessage(repairFailure)}); ` +
         `journal retained for recovery: ${skillAcceptJournalPath(vault, journal.slug)}`,
+      { cause: error },
+    );
+  }
+  if (keptCopy !== undefined) {
+    throw new Error(
+      `${errorMessage(error)}; the skill was locked meanwhile and stays as it is, and the text ` +
+        `it had before this accept is kept in ${keptCopy}`,
       { cause: error },
     );
   }

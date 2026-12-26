@@ -24,7 +24,12 @@
  */
 
 import { existsSync } from "node:fs";
-import { isLockedPageFile, isViewPageFile, LockedPageError } from "../../fs-atomic.ts";
+import {
+  isLockedPageFile,
+  isViewPageFile,
+  LockedPageError,
+  UnreadablePageError,
+} from "../../fs-atomic.ts";
 import { isPrivatePageFile } from "../../store/lane-pages.ts";
 import { withNoteLock } from "../../store/local-lock.ts";
 import {
@@ -302,7 +307,7 @@ function appendEdge(abs: string, target: string, apply: boolean): EdgeOutcome {
   } catch (err) {
     // The owner may lock the page after the look at it.
     if (err instanceof LockedPageError) return "locked";
-    if (err instanceof FrontmatterEditError) return "unsafe";
+    if (err instanceof FrontmatterEditError || err instanceof UnreadablePageError) return "unsafe";
     throw err;
   }
 }

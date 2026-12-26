@@ -54,6 +54,7 @@ import {
   rejectSkillProposal,
 } from "../../../src/core/surface/skill-proposals.ts";
 import {
+  clearSkillAcceptJournal,
   readSkillAcceptJournals,
   writeSkillAcceptJournal,
 } from "../../../src/core/surface/skill-accept-journal.ts";
@@ -554,11 +555,16 @@ describe("the journal captures prior content", () => {
         materializedPath: skillPath,
         ...(existed ? { priorContentPath: prior } : {}),
       });
-      recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
+      const [recovered] = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
       expect(readFileSync(skillPath, "utf8")).toBe(locked);
       expect(readSkillAcceptJournals(vault).entries).toEqual([]);
-      // Where it replaced a skill, the copy is all that is left of that one.
-      if (existed) expect(readFileSync(prior, "utf8")).toBe(INCUMBENT_BODY);
+      // Where it replaced a skill, the copy is all that is left of that one: it
+      // is named, and stays when a later accept writes and clears its own.
+      expect(existsSync(prior)).toBe(false);
+      expect(recovered!.keptCopy !== undefined).toBe(existed);
+      if (!existed) return;
+      clearSkillAcceptJournal(vault, slug);
+      expect(readFileSync(recovered!.keptCopy!, "utf8")).toBe(INCUMBENT_BODY);
     },
   );
 

@@ -1690,8 +1690,8 @@ function marksIn(text: string): number {
 
 /**
  * Whether `next` holds a mark where `held` holds a credential the caller, who
- * reads through `shown`, is not shown. A text that holds the mark itself does
- * not tell which of the marks came back.
+ * reads through `shown`, is not shown. How many marks each of them holds does
+ * not tell: one that stood there may be shown as part of the hidden value.
  */
 function sendsCredentialMark(
   held: string,
@@ -1700,7 +1700,10 @@ function sendsCredentialMark(
 ): boolean {
   const sent = marksIn(next);
   if (shown === undefined || sent === 0) return false;
-  return sent > marksIn(held) || marksIn(shown(held)) > marksIn(held);
+  // A mark that stands alone as a value is shown in quotes: nothing is hidden there.
+  const bare = (text: string): string =>
+    text.replaceAll(`"${REDACTION_PLACEHOLDER}"`, REDACTION_PLACEHOLDER);
+  return sent > marksIn(held) || bare(shown(held)) !== bare(held);
 }
 
 const CREDENTIAL_MARK_SENT =

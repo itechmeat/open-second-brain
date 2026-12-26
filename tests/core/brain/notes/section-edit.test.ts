@@ -279,7 +279,8 @@ describe("a text that takes in what follows it", () => {
     expect(refused(note, change("first mark", "<!--")).message).toContain("close it");
     expect(refused("# A\nx\n# B\n-->\n", change("x", "<!--")).code).toBe("invalid_operation");
     expect(refused("# A\nx\n# B\n```\n", change("x", "```")).code).toBe("invalid_operation");
-    // A heading in the place itself, or right beside it, is the caller's to change.
+    expect(refused("# A\nx\n# B\n-->\n", change("x\n", "<!--\n")).code).toBe("invalid_operation");
+    // A heading in the place itself, or joined to it, is the caller's to change.
     expect(edited(note, change("# B", "Text."))).toBe(note.replace("# B", "Text."));
     expect(edited("# A\n# B\n# C\n", change("# B\n", ""))).toBe("# A\n# C\n");
     expect(edited("# A\n\n# B\n", change("\n\n#", " #"))).toBe("# A # B\n");

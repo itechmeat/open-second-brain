@@ -260,7 +260,7 @@ function recover(argv: string[]): number {
   const vault = brainVerbContext(flags).vault;
 
   let discarded: ReadonlyArray<string>;
-  let recovered: ReadonlyArray<{ slug: string; action: string }>;
+  let recovered: ReturnType<typeof recoverSkillProposalAccepts>;
   try {
     discarded = flags["discard-unreadable"] ? discardUnreadableSkillAcceptJournals(vault) : [];
     recovered = recoverSkillProposalAccepts(vault, defaultConfigSnapshotGate());
@@ -280,7 +280,13 @@ function recover(argv: string[]): number {
       `${discarded.length} unreadable marker(s) discarded\n`,
   );
   for (const path of discarded) process.stdout.write(`  discarded ${path}\n`);
-  for (const item of recovered) process.stdout.write(`  ${item.action} ${item.slug}\n`);
+  for (const { action, slug, keptCopy } of recovered) {
+    const kept =
+      keptCopy === undefined
+        ? ""
+        : `: the skill is locked and stays, the text it had before is kept in ${keptCopy}`;
+    process.stdout.write(`  ${action} ${slug}${kept}\n`);
+  }
   return 0;
 }
 

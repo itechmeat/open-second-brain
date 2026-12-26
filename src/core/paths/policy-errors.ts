@@ -223,10 +223,11 @@ export class ReadNoteError extends Error {
 /** How many of several headings of one name a refusal lists. */
 const MAX_HEADINGS_NAMED = 10;
 
-/** Why a request that names one section by `name` has none: `found` are the headings it fits. */
+/** Why a request that names one section by `name` has none: `found` are the headings it fits, `otherwise` what names a part without a heading. */
 export function sectionRefusal(
   name: string,
   found: ReadonlyArray<{ readonly section: string; readonly line: number }>,
+  otherwise: string,
 ): {
   readonly code: "section_not_found" | "section_ambiguous";
   readonly message: string;
@@ -240,7 +241,7 @@ export function sectionRefusal(
   return {
     code: "section_ambiguous",
     message:
-      `${found.length} sections are named ${JSON.stringify(name)}; ask for one by a longer path, or by its lines where it has none: ` +
+      `${found.length} sections are named ${JSON.stringify(name)}; ask for one by a longer path, or where it has none ${otherwise}: ` +
       headings.map(({ section, line }) => `${section} (line ${line})`).join(", "),
     details: { headings },
   };

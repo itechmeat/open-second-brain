@@ -359,6 +359,12 @@ describe("a caller on another machine", () => {
     const swapped = await call(remote, "brain_update_note", { path: NOTE, content: masked });
     expect(swapped.text).toContain("private_parts_held");
     expect(page()).toBe(beside);
+    // Nor where the hidden value takes in the mark that stands behind it.
+    const behind = CREDENTIAL.replace(MASKED, `${MASKED} ***REDACTED***`);
+    put(behind);
+    const taken = await call(remote, "brain_update_note", { path: NOTE, content: masked });
+    expect(taken.text).toContain("private_parts_held");
+    expect(page()).toBe(behind);
     // On a page that holds the mark itself, it is a text like any other.
     put(`${masked}`);
     const again = await call(remote, "brain_update_note", { path: NOTE, content: `${masked}\nx` });

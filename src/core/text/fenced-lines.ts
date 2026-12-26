@@ -447,9 +447,8 @@ function commentEnds(text: string): ReadonlyMap<number, number> {
     };
     for (const { index } of [...line.matchAll(/<!--/g)].toReversed()) {
       endsFrom(index + 2);
-      const end = COMMENT_LINE_RE.test(line.slice(0, index + COMMENT_OPEN.length))
-        ? (below ?? text.length)
-        : inParagraph;
+      // Only the one that begins the line; a later one stands in its text.
+      const end = /^ {0,3}$/.test(line.slice(0, index)) ? (below ?? text.length) : inParagraph;
       if (end !== undefined) ends.set(offset + index, end);
     }
     endsFrom(0);
@@ -522,6 +521,8 @@ function walkNonProse(
 } {
   const codeEnds = codeSpanEnds(text, asBlocks);
   const blockEnds = asBlocks ? commentEnds(text) : null;
+  const endOfComment = (start: number): number | undefined =>
+    blockEnds === null ? commentEnd(text, start) : blockEnds.get(start);
   const openers = [...text.matchAll(INLINE_OPENER_RE)];
   const walk = (plain: ReadonlySet<number>): FenceWalk & { inline: Array<[number, number]> } => {
     const inline: Array<[number, number]> = [];
@@ -531,12 +532,7 @@ function walkNonProse(
       for (; next < openers.length && openers[next]!.index < to; next++) {
         const { index, 0: opener } = openers[next]!;
         if (index < at) continue;
-        const end =
-          opener !== COMMENT_OPEN
-            ? codeEnds.get(index)
-            : blockEnds === null
-              ? commentEnd(text, index)
-              : blockEnds.get(index);
+        const end = opener === COMMENT_OPEN ? endOfComment(index) : codeEnds.get(index);
         at = end ?? index + opener.length;
         if (end !== undefined) inline.push([index, end]);
       }

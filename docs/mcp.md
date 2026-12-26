@@ -3978,7 +3978,8 @@ a heading outside the place.
 A caller on another machine that is not shown the whole body gets
 `private_parts_held` for every `edit` of that note, whatever it names. A whole
 `content` of such a caller is refused as well when it holds the mark of a
-hidden credential more often than the note does. Appending stays possible.
+hidden credential more often than the note does, or holds it at all while the
+note has a credential the caller is not shown. Appending stays possible.
 
 **Fields.** `null` in the `frontmatter` of an update removes that field. The
 fields that say who may read or write the note (`owner`, `visibility`,

@@ -96,7 +96,7 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { deviceStateDir, vaultKey } from "../state/layout.ts";
 import { machineStatePath, machineStateRoot } from "../state/machine-state.ts";
@@ -409,15 +409,28 @@ export function removeSkillAcceptJournalFile(vault: string, path: string): void 
 /**
  * Remove the journal for `slug`, and the prior-content copy beside it
  * when a rewrite captured one. Idempotent: both removals are forced, so
- * clearing a journal that never captured anything is not an error. With
- * `keepCopy` the copy stays, until the next accept of `slug` captures its own.
+ * clearing a journal that never captured anything is not an error.
  */
-export function clearSkillAcceptJournal(vault: string, slug: string, keepCopy = false): void {
+export function clearSkillAcceptJournal(vault: string, slug: string): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   rmSync(skillAcceptJournalPath(vault, slug), { force: true });
-  if (!keepCopy) rmSync(skillAcceptPriorContentPath(vault, slug), { force: true });
+  rmSync(skillAcceptPriorContentPath(vault, slug), { force: true });
   rmSync(localRecordPath(vault, `${slug}${JOURNAL_SUFFIX}`), { force: true });
+}
+
+/**
+ * Give the prior-content copy of `entry` a name no accept writes or clears,
+ * and return its path: a rollback that may not put the text back leaves the
+ * only copy of it to the owner.
+ */
+export function keepSkillAcceptPrior(vault: string, entry: SkillAcceptJournalEntry): string {
+  assertLaneWrite(vault);
+  const copy = skillAcceptPriorContentPath(vault, entry.slug);
+  const started = entry.startedAt.replace(/\D/g, "").slice(0, 20);
+  const kept = join(dirname(copy), `${entry.slug}.kept-${started}.md`);
+  renameWithRetry(copy, kept);
+  return kept;
 }
 
 /** Registry code for a marker file this module cannot parse. */

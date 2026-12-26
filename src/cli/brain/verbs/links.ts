@@ -163,12 +163,15 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
         if (result.changed > 0) viewPages.push(file.relPath);
         continue;
       }
-      if (isLockedPage(file.absPath, before)) {
+      const leaveLocked = (): void => {
         if (result.changed > 0) lockedPages.push(file.relPath);
         // Nothing is written, and an ambiguous link is still the owner's to settle.
         if (result.ambiguous.length > 0) {
           changes.push({ path: file.relPath, changed: 0, ambiguous: result.ambiguous });
         }
+      };
+      if (isLockedPage(file.absPath, before)) {
+        leaveLocked();
         continue;
       }
       if (write && result.changed > 0) {
@@ -196,7 +199,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
         } catch (err) {
           if (isGone(err, abs)) continue;
           if (err instanceof LockedPageError) {
-            lockedPages.push(file.relPath);
+            leaveLocked();
             continue;
           }
           if (!refusedByBusyLock(err) && !isFileDrift(err)) throw err;

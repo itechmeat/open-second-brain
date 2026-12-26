@@ -80,6 +80,7 @@ function sectionOf(text: string, lines: ReadonlyArray<string>, name: string): He
   const { code, message, details } = sectionRefusal(
     name,
     found.map(({ path }) => ({ section: headingBreadcrumb(path), line: path.at(-1)!.line })),
+    "by its lines",
   );
   throw new ReadNoteError(code, message, details);
 }

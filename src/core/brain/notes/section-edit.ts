@@ -87,6 +87,7 @@ function sectionOf(text: string, firstLine: number, name: string): HeadingSectio
   const { code, message, details } = sectionRefusal(
     name,
     found.map(({ path }) => ({ section: headingBreadcrumb(path), line: path.at(-1)!.line })),
+    "by an exact text in it, with replace_text",
   );
   throw new NoteEditError(code, message, details);
 }
@@ -144,7 +145,9 @@ function hidesHeading(
       from = to + find.length;
       to = from + around[++part]!.length;
     }
-    const touched = (part > 0 && at <= from) || (part < around.length - 1 && end >= to);
+    // Below a new text that ends its line the heading still begins its own.
+    const joined = at < from || (at === from && !put.endsWith("\n"));
+    const touched = (part > 0 && joined) || (part < around.length - 1 && end >= to);
     if (!touched && !after.has(`${at + part * (put.length - find.length)} ${name}`)) return true;
   }
   return false;

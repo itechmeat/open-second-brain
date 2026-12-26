@@ -427,10 +427,10 @@ describe("promise 6: a page its owner locked stays as it is", () => {
     expect(codeOf(() => undo(p, selector, digest))).not.toHaveProperty("answered");
     // A plan made now names the page and leaves it too.
     const now = planNoteRevert(p.vault, selector);
-    expect(now.entries.map((entry) => [entry.target, entry.action])).toEqual([
-      ["Notes/mine.md", "refuse"],
+    expect(now.entries.map(({ target, action, reason }) => [target, action, reason])).toEqual([
+      ["Notes/mine.md", "refuse", "PAGE_LOCKED"],
     ]);
-    codeOf(() => undo(p, selector, now.digest));
+    expect(codeOf(() => undo(p, selector, now.digest))).toBe("nothing_to_apply");
     expect(bytesUnder(p.vault)).toEqual(before);
   });
 });

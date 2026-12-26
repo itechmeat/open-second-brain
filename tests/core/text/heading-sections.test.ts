@@ -46,6 +46,8 @@ describe("noteSections", () => {
     expect(spans("# A\n   <!-- one\n\n## no\n\n--> x\n## B")).toHaveLength(2);
     expect(spans("# A\ntext\n<!-- one\n## no")).toHaveLength(1);
     expect(spans("# A\n<!-->\n## B")).toHaveLength(2);
+    // The second of a line is none of these.
+    expect(spans("# A\n<!-- a --> see <!-- b\n\n## B\n-->")).toHaveLength(2);
   });
 
   test("a comment between two stray marks of a code span is a comment", () => {
