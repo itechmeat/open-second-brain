@@ -37,7 +37,7 @@ import {
   type RootUse,
 } from "../core/paths/index.ts";
 import { accountHome } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { noVaultRoot, processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { readRelocationMarker, STORE_PARTITIONS } from "../core/store-engine/index.ts";
 import { ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
@@ -125,12 +125,18 @@ export function refuseBroadFolder(
 /**
  * {@link refuseBroadFolder} for the `--vault` of a command that chooses a
  * vault and keeps it: one that creates a brain or a profile there,
- * or writes the path into the configuration of a host. A flag that is
- * absent or blank names nothing.
+ * or writes the path into the configuration of a host. The stand-in folder
+ * for no vault is refused as well. A flag that is absent or blank names nothing.
  */
 export function refuseBroadVault(raw: unknown, configPath?: string | null): void {
   const named = normalizeFlagString(raw);
-  if (named !== null) refuseBroadFolder(named, configPath);
+  if (named === null) return;
+  if (resolve(named) === noVaultRoot()) {
+    throw new CliError(
+      `${named} stands for no vault on this machine and cannot be one; name the folder of your notes`,
+    );
+  }
+  refuseBroadFolder(named, configPath);
 }
 
 /** The folders {@link warnOfBroadVault} has spoken of: one line for each in a process. */

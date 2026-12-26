@@ -102,6 +102,7 @@ describe("a store bound to another vault than the configured one", () => {
     expect(found!.path).toBe(env.vault);
     expect(found!.message).toContain("o2b init --vault");
     expect(found!.message).toContain(other);
+    expect(found!.message).toContain("To keep a second vault");
     // Below local reach the finding stays, and the other vault is not named.
     const remote = pass(env, { reach: "remote" });
     expect(codes(remote)).toEqual(["store-vault-mismatch"]);

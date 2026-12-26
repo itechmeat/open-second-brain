@@ -20,7 +20,7 @@ import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { noVaultRoot, processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 
@@ -511,6 +511,7 @@ test("a vault that is not the bound one is told with the command that helps, unt
         : connectStoreCommand(env.vault);
       expect(told(false)).toContain("is refused");
       expect(told(false)).toContain(command);
+      expect(told(false)).toContain("To keep a second vault");
       expect(told(true)).toContain("<path>");
       expect(told(true)).not.toContain(env.parent);
       bindVaultToStore(env.vault, { configPath: env.configPath });
@@ -518,5 +519,30 @@ test("a vault that is not the bound one is told with the command that helps, unt
     } finally {
       env.cleanup();
     }
+  }
+});
+
+test("with no vault configured, the vault bound to the store is no reason for a notice", () => {
+  const env = makeStoreEnv("o2b-notices-no-vault-", {
+    legacyTree: false,
+    configureVault: false,
+  });
+  try {
+    bindVaultToStore(env.vault, { configPath: env.configPath });
+    const notices = collectRuntimeNotices(
+      noVaultRoot(),
+      {
+        searchOperations,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+      },
+      env.configPath,
+      searchMembers,
+    );
+    expect(notices.map((n) => n.code)).not.toContain("vault_not_bound");
+    expect(JSON.stringify(notices)).not.toContain("o2b init");
+  } finally {
+    env.cleanup();
   }
 });

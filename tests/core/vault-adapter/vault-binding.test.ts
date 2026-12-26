@@ -19,6 +19,7 @@ import {
 import { dirname, join, sep } from "node:path";
 
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
+import { noVaultRoot } from "../../../src/core/runtime/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { storeWrite } from "../../../src/core/store/store-write.ts";
@@ -63,6 +64,18 @@ function keepRecordOf(more: { dev?: string; ino?: string; vault?: string }): voi
 
 /** A number no disk of the test machine has. */
 const NUMBER_BEFORE = "987654321";
+
+test("the stand-in folder for no vault is neither judged nor bound", () => {
+  const e = fresh("o2b-vbind-stand-in-");
+  bindVaultToStore(e.vault, { configPath: e.configPath });
+  const kept = readFileSync(vaultBindingPath(), "utf8");
+  expect(vaultBindingStatus(noVaultRoot(), { configPath: e.configPath }).state).toBe("unbound");
+  mkdirSync(noVaultRoot(), { recursive: true });
+  expect(vaultBindingStatus(noVaultRoot(), { configPath: e.configPath }).state).toBe("unbound");
+  expect(bindVaultToStore(noVaultRoot(), { configPath: e.configPath })).toBeNull();
+  expect(readFileSync(vaultBindingPath(), "utf8")).toBe(kept);
+  rmSync(noVaultRoot(), { recursive: true });
+});
 
 describe("the disk of the bound vault has another number after a restart", () => {
   const named = (vault: string): boolean => bindingNamesVault(readVaultBindings()[0]!, vault);

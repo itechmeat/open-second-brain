@@ -21,7 +21,6 @@ import {
   RelocatedStoreUnavailableError,
 } from "../store-engine/index.ts";
 import { StoreWriteError } from "./store-write.ts";
-import { VaultBindingMismatchError } from "../vault-adapter/vault-binding.ts";
 import { isVaultBindingRefusal } from "./vault-of-store.ts";
 
 /** The errno codes of the temporary causes. */
@@ -57,6 +56,13 @@ const TEMPORARY_CODES: ReadonlySet<string> = new Set([
 
 /** A device config the policy module could not read; its class stays behind that module's door. */
 const MACHINE_CONFIG_UNREADABLE = "MachineConfigUnreadableError";
+
+/**
+ * A vault that is not the bound one. A damaged list of bindings has the same
+ * code, and what the worker of the capture outbox learns of a failure in a
+ * process of its own is a code and a name, so the name decides.
+ */
+const VAULT_NOT_BOUND = "VaultBindingMismatchError";
 
 /** An errno code, unlike Node's own `ERR_` codes of a wrong call. */
 const ERRNO_RE = /^E(?!RR_)[A-Z0-9]+$/;
@@ -113,9 +119,7 @@ export function isTemporaryRefusal(error: unknown): boolean {
  * store: of the temporary causes the one that no waiting ends.
  */
 export function isUnboundVaultRefusal(error: unknown): boolean {
-  return (
-    !isEntryLogged(error) && causesOf(error).some((at) => at instanceof VaultBindingMismatchError)
-  );
+  return !isEntryLogged(error) && causesOf(error).some((at) => at.name === VAULT_NOT_BOUND);
 }
 
 /** Whether a store write failed over the record itself: what it holds, or where it belongs. */

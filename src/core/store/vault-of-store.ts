@@ -44,7 +44,6 @@ export function foreignVaultProblem(
   configPath?: string,
 ): ForeignVaultProblem | null {
   if (vault === undefined || vault === null || vault.trim() === "") return null;
-  if (isNoVaultRootPath(vault)) return null;
   const options = configPath !== undefined ? { configPath } : {};
   const status = vaultBindingStatus(vault, options);
   if (status.state === "match") keepDeviceNumber(vault, status.binding, options);

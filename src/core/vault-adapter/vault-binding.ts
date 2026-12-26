@@ -48,7 +48,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { readDeviceId } from "../config.ts";
 import { atomicWriteFileSync, sleepSync } from "../fs-atomic.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { noVaultRootFrom, type PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { vaultCommand } from "../text/index.ts";
 import { holdsLegacyBrain } from "../brain/vault-identity.ts";
@@ -139,7 +139,8 @@ export function bindingRemedy(vault: string, named: string = vault): BindingReme
 export function unboundVaultText(what: string, { command }: BindingRemedy): string {
   return (
     `${what}. Every write made for this vault is refused, and its session events wait. If it is ` +
-    `the vault you mean to use, run ${command}; the events that wait are then captured`
+    `the vault you mean to use, run ${command}; the events that wait are then captured. To keep a ` +
+    "second vault, give it its own configuration or its own store"
   );
 }
 
@@ -210,6 +211,15 @@ function identityOf(vault: string): DirIdentity {
 
 function samePath(a: string, b: string): boolean {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+/**
+ * Whether `vault` is the stand-in folder for no vault (`noVaultRootFrom`): a
+ * write made for it is a write without a vault, so it is held against no
+ * binding, and it never becomes the bound one.
+ */
+function isStandIn(vault: string): boolean {
+  return samePath(resolve(vault), noVaultRootFrom(processDirsEnv()));
 }
 
 /**
@@ -474,7 +484,7 @@ export interface VaultBindingStore {
  * one. Returns `null`, binding nothing, when there is no store or this
  * machine has no device id: the binding is device-local state, and a
  * machine without a device id keeps none (it cannot write store records
- * either).
+ * either). The stand-in folder for no vault is not bound either.
  *
  * The store migration's integration point: once it has switched this
  * machine it calls `bindVaultToStore(vault, { store })` with its own
@@ -484,6 +494,7 @@ export function bindVaultToStore(
   vault: string,
   options: VaultBindingOptions & { readonly store?: VaultBindingStore } = {},
 ): VaultBinding | null {
+  if (isStandIn(vault)) return null;
   const device = options.store?.device ?? readDeviceId(options.configPath ?? null);
   if (device === null || device === "") return null;
   let store: VaultBindingStore | null = options.store ?? null;
@@ -602,11 +613,15 @@ export function keepDeviceNumber(
   }
 }
 
-/** Whether `vault` is the vault bound to the configured store on this machine. */
+/**
+ * Whether `vault` is the vault bound to the configured store on this machine.
+ * No vault, as its stand-in folder says it, is bound to none.
+ */
 export function vaultBindingStatus(
   vault: string,
   options: VaultBindingOptions = {},
 ): VaultBindingStatus {
+  if (isStandIn(vault)) return { state: "unbound" };
   let root: string;
   try {
     root = resolveConfiguredStoreRoot(options.configPath, undefined, options.dirs).root;

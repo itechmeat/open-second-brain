@@ -18834,6 +18834,9 @@ function identityOf(vault) {
 function samePath2(a, b) {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
+function isStandIn(vault) {
+  return samePath2(resolve29(vault), noVaultRootFrom(processDirsEnv()));
+}
 function isBoundFolder(bound, now) {
   const atBoundPath = samePath2(bound.vault, now.path);
   if (bound.ino === null || now.ino === null)
@@ -18916,6 +18919,8 @@ function keepDeviceNumber(vault, binding, options = {}) {
   } catch {}
 }
 function vaultBindingStatus(vault, options = {}) {
+  if (isStandIn(vault))
+    return { state: "unbound" };
   let root;
   try {
     root = resolveConfiguredStoreRoot(options.configPath, undefined, options.dirs).root;
@@ -18949,6 +18954,7 @@ var VAULT_BINDING_FILE = "vault-binding.json", VAULT_BINDING_MISMATCH_CODE = "va
 var init_vault_binding = __esm(() => {
   init_config();
   init_fs_atomic();
+  init_paths();
   init_platform_dirs2();
   init_text();
   init_vault_identity();
@@ -18983,13 +18989,8 @@ var init_vault_binding = __esm(() => {
 });
 
 // src/core/store/vault-of-store.ts
-function isNoVaultRootPath(vault) {
-  return vault === noVaultRoot();
-}
 function foreignVaultProblem(vault, configPath) {
   if (vault === undefined || vault === null || vault.trim() === "")
-    return null;
-  if (isNoVaultRootPath(vault))
     return null;
   const options = configPath !== undefined ? { configPath } : {};
   const status = vaultBindingStatus(vault, options);

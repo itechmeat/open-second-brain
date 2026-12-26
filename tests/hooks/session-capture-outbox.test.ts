@@ -455,8 +455,57 @@ describe("whose event it is", () => {
     await processesEnded(at.env);
     await runHook(at, null, { ...WORKER, env });
     expect(topics(at)).toEqual(["tabs"]);
-    expect(waitingIn(at.outbox)).toHaveLength(free - 1);
+    // With the event of the bound vault half was taken again: one more made room.
+    expect(waitingIn(at.outbox)).toHaveLength(free - 2);
   });
+
+  test(
+    "events of an unbound vault from other folders leave room to the bound one as well",
+    async () => {
+      const at = machine("store");
+      const bound = join(at.parent, "bound");
+      mkdirSync(bound);
+      bindVaultToStore(bound, { configPath: at.configPath });
+      const boundConfig = join(at.parent, "bound.yaml");
+      writeFileSync(boundConfig, `vault: ${bound}\n`);
+      const env = { OPEN_SECOND_BRAIN_CONFIG: boundConfig };
+      const last = CAPTURE_OUTBOX_MAX_ENTRIES - 1;
+      for (let i = 0; i <= last; i++) {
+        const cwd = i === last ? join(at.parent, "work") : join(at.parent, `folder-${i % 8}`);
+        mkdirSync(cwd, { recursive: true });
+        // The last one is of the bound vault, in a session the unbound one took part in.
+        const event = prompt(i === last ? marker("shared") : `words ${i}`, `other-${i % 8}`);
+        // oxlint-disable-next-line no-await-in-loop -- the entries keep their order
+        const write = await handOverEvent(at.outbox, i === last ? { ...event, cwd } : event, {
+          cwd,
+          env: i === last ? { ...at.env, ...env } : at.env,
+          now: new Date(Date.now() - 10 * 60_000 + i),
+          suppressed: () => false,
+        });
+        expect(write?.written).toBe(true);
+      }
+      // Two runs have failed before: what this one sets aside has no attempt left.
+      for (const name of waitingIn(at.outbox)) {
+        const spent = name.replace(/\.json$/, "-a2.json");
+        renameSync(join(at.outbox, name), join(at.outbox, spent));
+      }
+      await runHook(at, null, { ...WORKER, env });
+      const free = CAPTURE_OUTBOX_MAX_ENTRIES / 2;
+      expect(topics(at)).toEqual(["shared"]);
+      expect(parkedIn(at.outbox).filter((name) => name.endsWith(".json"))).toHaveLength(free + 1);
+      expect(waitingIn(at.outbox)).toHaveLength(free - 2);
+
+      const release = holdStoreLock(at);
+      await runHook(at, prompt(marker("tabs"), "good"), { env });
+      release();
+      await processesEnded(at.env);
+      await runHook(at, null, { ...WORKER, env });
+      expect(topics(at)).toEqual(["shared", "tabs"]);
+      expect(waitingIn(at.outbox)).toHaveLength(free - 2);
+      // Each event of another folder is captured in a process of its own.
+    },
+    4 * CLI_SPAWN_BUDGET_MS,
+  );
 
   test("a vault that is gone: the event goes to the store, and without one it is set aside", async () => {
     const at = machine("vault");

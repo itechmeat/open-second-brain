@@ -972,7 +972,7 @@ export async function captureClaimedEntry(
     return await captureEntry(steps, read.entry, slot, contextOf(tools, dir, slot, read.entry));
   } catch (error) {
     // The capture answers for its own refusals: this one is the outbox's.
-    if (await waitsForItsPlace(error)) return "gone";
+    if (await waitsForItsPlace(error, () => slotsCrowd(dir))) return "gone";
     throw error;
   } finally {
     release?.();

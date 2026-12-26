@@ -82,7 +82,17 @@ const CHILD_MARGIN_MS = 5_000;
 const CHILD_STOP_MS = 1_000;
 
 /** What a child answers its worker, as the first line of its standard output. */
-type ChildAnswer = { readonly outcome: CaptureOutcome | "gone" } | { readonly failure: string };
+type ChildAnswer =
+  | { readonly outcome: CaptureOutcome | "gone" }
+  | { readonly failure: string; readonly name?: string };
+
+/** The answer for `error`: its code, or without one its class. Causes that share a code differ by `name`. */
+export function failureAnswer(error: unknown): ChildAnswer {
+  const failure = errorName(error);
+  return error instanceof Error && error.name !== failure
+    ? { failure, name: error.name }
+    : { failure };
+}
 
 const OUTCOMES: ReadonlySet<unknown> = new Set(
   Object.keys({ done: 0, refused: 0, unfinished: 0, gone: 0 } satisfies Record<
@@ -337,11 +347,11 @@ class SessionEndPartFailed extends Error {
 /** A child that captured an entry ended without a known answer, or with an error of this name. */
 class CaptureChildFailed extends Error {
   readonly code: string | undefined;
-  constructor(name?: string) {
+  constructor(failure?: string, name?: string) {
     super("the capture in a process of its own failed");
-    this.name = name ?? "CaptureChildFailed";
     // A child names a system error by its code, which no class name looks like.
-    this.code = name?.includes("_") === true ? name : undefined;
+    this.code = failure?.includes("_") === true ? failure : undefined;
+    this.name = (this.code === undefined ? failure : (name ?? failure)) ?? "CaptureChildFailed";
   }
 }
 
@@ -366,15 +376,18 @@ function leaveGoneFolder(folder: string): void {
   process.chdir(existingFolder(folder));
 }
 
-function answerOf(stdout: string): CaptureOutcome | "gone" {
-  let answer: Partial<{ outcome: unknown; failure: unknown }> | null;
+/** The outcome a child answered; the failure it answered is thrown. */
+export function answerOf(stdout: string): CaptureOutcome | "gone" {
+  let answer: Partial<{ outcome: unknown; failure: unknown; name: unknown }> | null;
   try {
     answer = JSON.parse(stdout) as typeof answer;
   } catch {
     throw new CaptureChildFailed();
   }
   if (OUTCOMES.has(answer?.outcome)) return answer!.outcome as CaptureOutcome | "gone";
-  throw new CaptureChildFailed(typeof answer?.failure === "string" ? answer.failure : undefined);
+  const text = (value: unknown): string | undefined =>
+    typeof value === "string" ? value : undefined;
+  throw new CaptureChildFailed(text(answer?.failure), text(answer?.name));
 }
 
 /** The worker, started in `cwd`: capture what waits in `outbox`, then look for what older versions left. */
@@ -453,7 +466,7 @@ export async function runClaimedEntry(
     try {
       answer = { outcome: await captureClaimedEntry(outbox, name, steps) };
     } catch (error) {
-      answer = { failure: errorName(error) };
+      answer = failureAnswer(error);
     }
     // At once: this process may be ended during the look.
     writeSync(1, `${JSON.stringify(answer)}\n`);

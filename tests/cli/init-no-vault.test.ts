@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { noVaultRootFrom } from "../../src/core/paths/index.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { inspectStore } from "../../src/core/store/store-inspect.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
@@ -202,4 +203,19 @@ describe("init without --vault on an install that has one", () => {
     expect(r.stderr).toContain("--vault");
     expect(readFileSync(configPath, "utf8")).not.toContain("vault:");
   });
+});
+
+test("the stand-in folder for no vault is refused as a vault, and the bound one stays bound", async () => {
+  const vault = join(parent, "vault");
+  mkdirSync(vault);
+  expect((await runCli(["init", "--vault", vault], { env: env() })).returncode).toBe(0);
+  const dirs = { platform: process.platform, home: join(parent, "home"), env: env() };
+  const kept = readFileSync(join(storesStateDir(dirs), VAULT_BINDING_FILE), "utf8");
+  const config = readFileSync(configPath, "utf8");
+  const standIn = noVaultRootFrom(dirs);
+  const r = await runCli(["init", "--vault", standIn], { env: env() });
+  expect(r.returncode).not.toBe(0);
+  expect(r.stderr).toContain("stands for no vault");
+  expect(readFileSync(configPath, "utf8")).toBe(config);
+  expect(readFileSync(join(storesStateDir(dirs), VAULT_BINDING_FILE), "utf8")).toBe(kept);
 });
