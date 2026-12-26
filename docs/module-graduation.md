@@ -144,9 +144,9 @@ In the copy the gate runs as `bun run boundaries:check`, without `--base`. A vio
 
 ## After the plan
 
-The planned work on modules ended on 2026-12-24. The [record of its check](../openspec/changes/modularity-stop-rule/check.md) gives the command, the figure and the outcome of each of the nine conditions.
+The planned work on modules ended on 2026-12-26 with version 2.7.0. The [record of its check](../openspec/changes/modularity-stop-rule/check.md) gives the command, the figure and the outcome of each of the nine conditions.
 
-Of the product changes below the entry units in 90 days, 84.8 percent belong to a row with a declaration, and the floor is 80. That figure counts ownership and nothing else. 67.6 percent lie in files inside a declared root, and the floor is 67.6. A third of the changes therefore lies behind no door.
+Of the product changes below the entry units in 90 days, 84.7 percent belong to a row with a declaration, and the floor is 80. That figure counts ownership and nothing else. 67.6 percent lie in files inside a declared root, and the floor is 67.6. A third of the changes therefore lies behind no door.
 
 ### Code that is touched later
 
@@ -191,16 +191,16 @@ The touches are those from 2026-09-24T00:00:00Z to 2026-12-23T00:00:00Z, and the
 
 | Row | Files | Touches, share | Last 30 days | Fix touches, commits | Imports of callers | Exceptions a door ends, needs | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `core/sources` | 55 | 137, 3.3 % | 27 | 31, 13 | 109 | 28, 59 | Review |
-| `core/delivery` | 43 | 101, 2.4 % | 19 | 24, 15 | 75 | 1, 123 | Review |
-| `core/audit` | 55 | 97, 2.3 % | 7 | 18, 11 | 107 | 93, 58 | Review |
-| `core/repairs` | 24 | 50, 1.2 % | 45 | 15, 5 | 14 | 8, 62 | Review |
-| `core/snapshots` | 9 | 29, 0.7 % | 1 | 22, 17 | 43 | 8, 30 | Review, for its protocol |
-| `core/commitments` | 26 | 77, 1.8 % | 25 | 34, 9 | 41 | 6, 45 | No door |
-| `core/brain/temporal` | 27 | 52, 1.2 % | 5 | 8, 8 | 53 | 1, 66 | No door |
-| `core/surface` | 20 | 35, 0.8 % | 11 | 11, 3 | 27 | 1, 43 | No door |
-| `core/egress` | 7 | 22, 0.5 % | 6 | 5, 5 | 17 | 22, 1 | No door |
-| `core/answers` | 12 | 8, 0.2 % | 2 | 1, 1 | 86 | 31, 4 | No door |
+| `core/sources` | 56 | 137, 3.3 % | 27 | 31, 13 | 119 | 28, 66 | Review |
+| `core/delivery` | 44 | 101, 2.4 % | 19 | 24, 15 | 77 | 2, 124 | Review |
+| `core/audit` | 55 | 97, 2.3 % | 7 | 18, 11 | 111 | 93, 61 | Review |
+| `core/repairs` | 24 | 50, 1.2 % | 45 | 15, 5 | 14 | 8, 63 | Review |
+| `core/snapshots` | 9 | 29, 0.7 % | 1 | 22, 17 | 43 | 8, 32 | Review, for its protocol |
+| `core/commitments` | 26 | 77, 1.8 % | 25 | 34, 9 | 41 | 6, 46 | No door |
+| `core/brain/temporal` | 27 | 52, 1.2 % | 5 | 8, 8 | 53 | 1, 67 | No door |
+| `core/surface` | 20 | 35, 0.8 % | 11 | 11, 3 | 29 | 1, 44 | No door |
+| `core/egress` | 8 | 25, 0.6 % | 6 | 7, 7 | 26 | 30, 1 | No door |
+| `core/answers` | 12 | 8, 0.2 % | 2 | 1, 1 | 87 | 31, 4 | No door |
 | `core/graph` | 4 | 8, 0.2 % | 0 | 0, 0 | 2 | 11, 1 | No door |
 
 No row reaches 4 percent. A cheap door without a fault to prevent is the door these tests exist to refuse, so the balance of the last column alone gives `core/audit`, `core/egress`, `core/answers` and `core/graph` none.
@@ -209,7 +209,7 @@ No row reaches 4 percent. A cheap door without a fault to prevent is the door th
 
 ### Flat files that stay
 
-These 89 files lie directly in `src/core` or `src/core/brain`. "Room" means that the owner is declared and the file moves on the day its door can offer the names without a load point gaining a file. "Declaration, then room" means that the owner has no declaration yet.
+These 88 files lie directly in `src/core` or `src/core/brain`. "Room" means that the owner is declared and the file moves on the day its door can offer the names without a load point gaining a file. "Declaration, then room" means that the owner has no declaration yet.
 
 | File under `src/core/` | Owner | Waits for |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ These 89 files lie directly in `src/core` or `src/core/brain`. "Room" means that
 | `brain/claude-memory-parser.ts` | `core/brain/sessions` | Room |
 | `brain/claude-memory-paths.ts` | `core/brain/sessions` | Room |
 | `brain/config-template.ts` | `core/install` | Room |
-| `brain/dedup-hash.ts` | `core/paths` | Room |
+| `brain/dedup-hash.ts` | `core/egress` | Declaration, then room |
 | `brain/derived-artifact.ts` | `core/store-engine` | Room |
 | `brain/export-transcripts.ts` | `core/brain/sessions` | Room |
 | `brain/freeze-marker.ts` | `core/store-engine` | Room |
@@ -272,7 +272,6 @@ These 89 files lie directly in `src/core` or `src/core/brain`. "Room" means that
 | `brain/undated-quantity.ts` | `core/text` | Room |
 | `brain/vault-identity.ts` | `core/store-engine` | Room |
 | `brain/vault-instruction-file.ts` | `core/runtime` | Room |
-| `brain/vault-seed.ts` | `core/store-engine` | Room |
 | `brain/wikilink.ts` | `core/text` | Room |
 | `brain/yaml-parse.ts` | `core/text` | Room |
 | `config.ts` | `core/runtime` | Room |

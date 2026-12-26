@@ -1,12 +1,12 @@
 # Open ends
 
-Every exception with an end condition, every date and every promised follow-up of the planned work. Keep: it stays, recorded, and ends by its own condition. Do: it is finished before the check. Done: it was finished before the check. Drop: it is no longer an intention.
+Every exception with an end condition, every date and every promised follow-up of the planned work. Keep: it stays, recorded, and ends by its own condition. Done: it was finished before the check. Drop: it is no longer an intention.
 
 ## Exceptions with an end condition
 
 | Open end | Where it is recorded | Ends when | Verdict |
 | --- | --- | --- | --- |
-| 82 to 89 flat files | The graduation page, with a table read from the tree on the day of the check; until then `flat-files.md` of `caller-report-and-flat-gate` | The door of the owner can take the file; for 7 of them the row is declared first, by `host-group-doors` | Keep |
+| 88 flat files | The graduation page, with a table read from the tree on the day of the check | The door of the owner can take the file; for 2 of them, those of `core/egress`, the row is declared first | Keep |
 | Imports of callers past a door, 457 | `boundaries/callers/reasons.jsonl` | Per reason: room, load, condition, shim | Keep |
 | Undeclared files the callers reach | `boundaries/callers/*.txt` | The last caller takes the names elsewhere | Keep |
 | The `exceptions` of the declarations | each `module.json` | The fixed condition of each line | Keep |
@@ -47,20 +47,22 @@ These designs lie in folders that are archived. The date that counts stands in t
 | Load sets that grew during the work, 58 of 271 load points | Drop as an aim of the plan. Whether the start of a command or a hook became slower was not measured; a measured delay is a fault and is repaired as one |
 | A model of the restore of a snapshot | Decided at the review |
 | A gate for new lines under `exceptions` | Drop, for the reason in Decision 2 |
-| A given configuration decides which brain an operation works on, for the operations `given-config-path` lists | Do, in that change |
-| The same fault in places that change does not list | Do, as a repair of behaviour outside this plan |
-| Archiving the 13 merged changes of the plan | Do, before the check: Decision 7 lists them |
+| A given configuration decides which brain an operation works on, for the operations `given-config-path` lists | Done, in that change |
+| The same fault in places that change does not list | Done as far as they were found: that change grew to every operation and command. A place found later is a fault and is repaired as one |
+| Archiving the merged changes of the plan | Done: Decision 7 lists them |
 
-## Merged and not archived, not part of the plan
+## Archived with the plan, not part of it
 
-These 29 folders are archived in the same pull request as the 13. They do not hold up the end. If one of them is refused by the tool and its delta needs work, it is left to its own subject.
+These 29 folders were merged and not archived when the rule was written. They are archived in the same pull request as the 13, and none was left out: where the tool refused one, its delta was brought up to date.
 
 - `agent-neutral-dream`, `agent-parity`, `content-repairs`, `setup-verb`, `registry-package`, `registry-publish`
-- `brain-store-and-topics`, refused today: requirements without a scenario
+- `brain-store-and-topics`, refused at first: requirements without a scenario
 - `dream-closed-questions`, `dream-launched-agent`, `dream-one-brain`, `dream-replay`, `dream-session-trigger`, `dream-window-context`, `dream-work-queue`
 - `host-file-and-history-guards`, `init-store-home`, `interrupted-migration-moves`, `upkeep-data-guards`
 - `pulse-causal-scope`, `pulse-project-names`, `pulse-repair`, `pulse-sentence-key`, `pulse-spoken-text`, `pulse-writing-language`
-- `pulse-app-start`, `pulse-notices`, `pulse-project-order`, refused today: their deltas no longer fit the present specification
+- `pulse-app-start`, `pulse-notices`, `pulse-project-order`, refused at first: their deltas no longer fitted the specification of that day
 - `session-log-profiles`, `stale-session-after-update`
 
-Seven of them still show open boxes besides the archive, most of them steps of a release that is long out: `brain-store-and-topics`, `pulse-notices`, `pulse-project-names`, `pulse-project-order`, `pulse-repair`, `session-log-profiles`, `stale-session-after-update`. Whoever archives them ticks or strikes each box with a word on what happened.
+Seven of them still showed open boxes besides the archive, most of them steps of a release that was long out: `brain-store-and-topics`, `pulse-notices`, `pulse-project-names`, `pulse-project-order`, `pulse-repair`, `session-log-profiles`, `stale-session-after-update`. Each box is ticked or struck with a word on what happened.
+
+Another 29 changes reached `main` between then and version 2.7.0. They are archived after these, in the order in which they reached `main`.

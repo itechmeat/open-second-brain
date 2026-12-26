@@ -1,6 +1,6 @@
 # Design
 
-Marks: M measured on the tree of this proposal, F forecast, J judged by a person.
+Marks: M measured on the tree of this proposal, F forecast, J judged by a person. "Today" is the day the rule was written. The figures of the check are in [check.md](check.md).
 
 ## Decision 1. The rule
 
@@ -14,19 +14,21 @@ The planned work is over on the day all nine conditions hold on `main`.
 | 4 | Every row with a planned door is declared or has its reason in the table of Decision 3, and no declaration is invalid | the report, `modules.declared`, `modules.invalid` | 15, 0 | 29 less the rows without room, 0 |
 | 5 | The lists of the callers cover the flat roots and the units, and the callers have no more recorded imports past a door than `caller-imports-through-doors` left | the report, `recorded.flatRoots`, `recorded.units` and the sum of `callers.*.innerEdges`, against the lines of `boundaries/callers/reasons.jsonl` in the commit that added that file | true, false; 182, no such file | true, true; 457 (the forecast was 193 to 240), and not above the file |
 | 6 | Every file has an owner, and every flat-root file that stays has an end condition that has not come true | `bun run boundaries:cycles`, `unassignedFiles`; the report, `flatRootFiles`; the table of the flat files, read from the tree on the day | 62; 141 | 0; 82 to 89 |
-| 7 | The evidence of every declared module of tier 2 passes | `bun run verify:models` | 6 protocols, not run for this proposal | 6 |
+| 7 | The evidence of every declared module of tier 2 passes | `bun run verify:models` | 6 protocols, not run for this proposal | 14 (the forecast was 6) |
 | 8 | Rows with a declaration own at least 80 percent of the product changes below the entry units, and at least 67.6 percent lie in files inside a declared root | [coverage.py](coverage.py) | 46.3 and 31.4 percent | at least 83.5 and 67.6 percent |
 | 9 | A release that holds all of this is out, the whole suite passed on its commit, and every change of the plan is archived | the `full-suite` run; each id of Decision 7 under `openspec/changes/archive` | no | yes |
 
 Condition 9 has one part a program cannot decide: that no planned change was forgotten. The maintainer decides it with [open-ends.md](open-ends.md) in hand (J).
 
-**The answer today is no.** Conditions 1, 2 and 3 hold. Conditions 4, 5, 6, 8 and 9 do not, and 7 was not run. When the planned changes are merged as specified, all nine are expected to hold.
+**The answer on the day the rule was written was no.** Conditions 1, 2 and 3 held. Conditions 4, 5, 6, 8 and 9 did not, and 7 was not run. All nine hold on version 2.7.0.
 
 **Condition 4, a row without room.** The 29 are the 15 of today and the 14 that the changes of Decision 7 declare. The second pull request of `host-group-doors` declares four of them, `core/runtime`, `core/pages`, `core/project-history` and `core/maintenance`, and makes the last one depend on a measurement of its hooks. If the change that owns a row measures that a load point would gain a file, the row stays undeclared and joins the table of Decision 3 with that measurement as its reason. The number is read from the report on the day and is 29 less these rows. It is not agreed in advance, and a row without a measured reason fails the condition.
 
 **Condition 5, a figure that rises.** The 182 become 193 to 240 although no caller takes more: each new declaration turns imports that are ordinary today into imports past a door. The bound is therefore the file that `caller-imports-through-doors` commits, one line for each import, and not the figure of today. From then on the gate refuses a new line. The forecast was made from 371 imports; the rewrite began on 693, because four more modules had been declared, and 457 stayed.
 
-**Condition 6, a table that shrinks.** 81 of the 89 files belong to rows that are declared, and wait for room in their door. 7 wait for the declaration of install, runtime or serving, and one for that of `core/egress`. When the three are declared, each of the 7 has moved into its module, or it stays with the reason of the 81. So the figure lies between 82 and 89, and the table is read from the tree on the day, not copied from `caller-report-and-flat-gate`.
+**Condition 6, a table that shrinks.** 81 of the 89 files belong to rows that are declared, and wait for room in their door. 7 wait for the declaration of install, runtime or serving, and one for that of `core/egress`. When the three are declared, each of the 7 has moved into its module, or it stays with the reason of the 81. So the figure lies between 82 and 89, and it is 88 on version 2.7.0. The table is read from the tree on the day, not copied from `caller-report-and-flat-gate`.
+
+**Condition 7, a number that rises.** The condition asks for the evidence of every protocol and not for a count. Eight protocols came with changes merged after the rule was written, so 14 are expected and not 6.
 
 ## Decision 2. What the rule gives up
 
@@ -94,7 +96,7 @@ No row passes the first test, so no row gets a door now. The reasons that speak 
 
 A row that condition 4 excuses joins this table with its figures of the day, the measured reason and the verdict "review".
 
-**`core/snapshots` is the serious case.** It is the only row of tier 2 without a model. A restore replaces the brain folder, and six repairs were made for the archive and the restore alone, the last on 2026-11-21. Against a door now: 51 of its shipped imports go to 5 files, 58 more come from tests and scripts, and a door proves nothing about the order of the steps. What would prove it is a model, and a model can be written against the code where it lies: rule 14 of the verification page allows evidence before the declaration. Against a model now: on a machine that uses the brain store the archive covers local state only, and a restore touches neither vault nor store. The danger is left to machines that never switched. So the review has one question for this row: are such machines still supported? If yes, the restore gets a model, without a door. If no, the row loses tier 2. Until then, a change to the order of the restore steps brings its model along, and a declaration of this row owes the protocol first. Condition 7 covers 6 protocols because this row is not declared, not because it needs none.
+**`core/snapshots` is the serious case.** It is the only row of tier 2 without a model. A restore replaces the brain folder, and six repairs were made for the archive and the restore alone, the last on 2026-11-21. Against a door now: 51 of its shipped imports go to 5 files, 58 more come from tests and scripts, and a door proves nothing about the order of the steps. What would prove it is a model, and a model can be written against the code where it lies: rule 14 of the verification page allows evidence before the declaration. Against a model now: on a machine that uses the brain store the archive covers local state only, and a restore touches neither vault nor store. The danger is left to machines that never switched. So the review has one question for this row: are such machines still supported? If yes, the restore gets a model, without a door. If no, the row loses tier 2. Until then, a change to the order of the restore steps brings its model along, and a declaration of this row owes the protocol first. Condition 7 does not cover this row because it is not declared, not because it needs none.
 
 The other rows are not looked at on the review date unless Decision 6 opens them.
 
@@ -136,7 +138,7 @@ A failing gate does not open the work. It is repaired in the change that made it
 
 ## Decision 7. Order and size
 
-Two pull requests, the last ones. The first only archives merged changes, which moves many files and rewrites specifications by the tool. The second holds the check and the rule. The rule could land earlier and the check later, but until the planned work is merged the rule would forbid that work.
+One pull request, the last one, after the release that holds the plan. Its commits keep apart what belongs apart: the archive of the merged changes, which moves many files and rewrites specifications by the tool, and the check with the rule. The rule could land earlier and the check later, but until the planned work is merged the rule would forbid that work.
 
 **The changes of the plan.** Each must be merged and archived:
 
@@ -160,7 +162,7 @@ Two pull requests, the last ones. The first only archives merged changes, which 
 - `caller-imports-through-doors`
 - `given-config-path`
 
-**Merged and only not archived.** 42 folders on `main` are in this state (M). 13 belong to the plan and are archived before the check: `claims-light-door`, `decision-model-and-claims-doors`, `link-graph-module`, `model-check-limit`, `notes-module`, `policy-door`, `portability-module`, `relocation-rules`, `rule-lifecycle-door`, `rule-writer-inputs`, `rules-light-door`, `secret-custody-door`, `sessions-module`. The other 29 are listed in [open-ends.md](open-ends.md). They go into the same pull request because the order of the archive runs across both groups.
+**Merged and only not archived.** 42 folders on `main` are in this state (M). 13 belong to the plan and are archived before the check: `claims-light-door`, `decision-model-and-claims-doors`, `link-graph-module`, `model-check-limit`, `notes-module`, `policy-door`, `portability-module`, `relocation-rules`, `rule-lifecycle-door`, `rule-writer-inputs`, `rules-light-door`, `secret-custody-door`, `sessions-module`. The other 29 are listed in [open-ends.md](open-ends.md). They go into the same pull request because the order of the archive runs across both groups. The 29 changes that reached `main` between then and version 2.7.0 are archived there as well.
 
 In a scratch copy 37 of the 42 were archived in the order in which they reached `main` (M). Five were refused and need their delta brought up to date first: `claims-light-door`, `brain-store-and-topics`, `pulse-app-start`, `pulse-project-order` and `pulse-notices`. Only the first belongs to the plan.
 
@@ -178,7 +180,7 @@ The change `remaining-module-doors`, which the design of `rule-lifecycle-door` a
 
 ## Risks
 
-- The figures after the merge are forecasts. The second pull request of `host-group-doors` and the door of `store-migration-door` are specified and not built. A different number is likely in conditions 4, 5 and 6.
+- The figures after the merge were forecasts. Those of conditions 5 and 7 were missed, and [check.md](check.md) gives the reasons.
 - That ownership at 80 percent is enough to end the plan is an assumption until the maintainer confirms it. If the strict count has to reach 80, all ten rows need a door, and this change is written anew.
 - The 4 percent was set with the present figures in view. It is anchored in a declared module, but modules with a smaller share were declared as well, for the sake of what depends on them.
 - The rule can be used to refuse a sound improvement. Point 2 of Decision 5 leaves the way open inside a feature or a fix.

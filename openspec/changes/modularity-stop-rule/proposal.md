@@ -12,7 +12,7 @@ The work that gives the source tree of Open Second Brain modules with doors has 
 4. One review by the maintainer on 2027-03-31, which either names a row by its figures or ends the dates.
 5. A list of every open end with keep, do or drop: [open-ends.md](open-ends.md).
 
-No product file, no gate and no test changes. No command, tool, hook, setting or stored byte changes.
+No product file and no gate changes. Two comments of one test change, and the vault that version 2.7.0 writes is kept with its test. No command, tool, hook, setting or stored byte changes.
 
 ## What it does not claim
 
@@ -31,7 +31,7 @@ None.
 
 ## Impact
 
-- About 8 files in the pull request of the rule: the graduation page, the catalogue page, `CLAUDE.md`, two specifications, the changelog and this folder. `coverage.py` lies in this folder as evidence and is not a tool of the repository.
-- One pull request before it archives the merged changes that still lie among the open ones. It changes only `openspec/`.
-- Merges last, after every change the design lists by id. Until then the figures are forecasts.
+- The rule itself takes the graduation page, the catalogue page, `CLAUDE.md`, two specifications and this folder. `coverage.py` lies in this folder as evidence and is not a tool of the repository.
+- The same pull request archives the merged changes that still lay among the open ones, keeps the vault of version 2.7.0 for later tests and adds the measured test times of its complete run.
+- Merges last, after every change the design lists by id and after the release that holds them.
 - Reverting it changes nothing but the rule.
