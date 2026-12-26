@@ -407,7 +407,7 @@ export const WRITE_BATCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               allow_empty: {
                 type: "boolean",
                 description:
-                  "update_note only: allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false; a blank body over a note that has text is refused.",
+                  "update_note only: allow blank content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear.",
               },
               expected_checksum: EXPECTED_CHECKSUM_SCHEMA,
               pref_id: { type: "string", description: "Preference id for apply_evidence." },

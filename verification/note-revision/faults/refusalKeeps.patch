@@ -1,6 +1,6 @@
 --- a/src/core/brain/notes/write-batch.ts
 +++ b/src/core/brain/notes/write-batch.ts
-@@ -1438,7 +1438,9 @@
+@@ -1448,7 +1448,9 @@
      storeBeforeImage(vault, before);
      mkdirSync(dirname(target.abs), { recursive: true });
      try {

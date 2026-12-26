@@ -1982,21 +1982,29 @@ const PRIVATE_KEY_BLOCK_RE =
  * each line equal to one that was taken out.
  */
 export function hiddenPartsMasked(text: string): string {
-  const open = maskPrivateRegions(text);
-  const masked = open.replace(
+  const masked = maskPrivateRegions(text).replace(
     PRIVATE_KEY_BLOCK_RE,
     (block) => PLACEHOLDER + block.replace(/[^\n]+/g, ""),
   );
   const shown = credentialsMaskedByLine(masked);
-  if (masked === open) return shown.join("\n");
-  // A key that takes in the end of a value around it leaves that value without
-  // one: a line is shown only where the text with its keys shows it too.
-  const lines = open.split("\n");
-  const whole = credentialsMaskedByLine(open);
+  if (masked === text) return shown.join("\n");
+  // A region or a key that takes in the end of a value around it leaves that
+  // value without one: a line is shown only where the whole text, read without
+  // the tags of its regions, shows it too.
+  const bare = text.replace(ANY_TAG_RE, (tag) => tag.replace(/[^\n]+/g, ""));
+  const lines = bare.split("\n");
+  const whole = credentialsMaskedByLine(bare);
   return shown
-    .map((line, i) => (whole[i] === lines[i] || line === whole[i] ? line : PLACEHOLDER))
+    .map((line, i) =>
+      whole[i] === lines[i] || line === whole[i] || BARE_MARK_LINE.has(line.trim())
+        ? line
+        : PLACEHOLDER,
+    )
     .join("\n");
 }
+
+/** What a line holds that shows nothing of the text. */
+const BARE_MARK_LINE: ReadonlySet<string> = new Set(["", PLACEHOLDER, PRIVATE_REGION_PLACEHOLDER]);
 
 /** The lines of `text` without credentials, each in its place. */
 function credentialsMaskedByLine(text: string): string[] {

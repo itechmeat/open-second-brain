@@ -235,8 +235,11 @@ describe("a caller on another machine", () => {
     ]);
   });
 
-  test("sees no line of a value whose end stands in a private key", async () => {
-    const value = `${["sec", "ret = '"].join("")}\nhunter2hunter2\n${edge("BEGIN")}\nbm90\n'\n`;
+  test.each([
+    ["private key", `${edge("BEGIN")}\nbm90\n'\n`],
+    ["private region", "<private>\nbm90\n'\n</private>\nend\n"],
+  ])("sees no line of a value whose end stands in a %s", async (_, end) => {
+    const value = `${["sec", "ret = '"].join("")}\nhunter2hunter2\n${end}`;
     const { afar } = fixture({ "Notes/a.md": `# A\n${value}` });
     const { content } = await read(afar, { path: "Notes/a.md" });
     expect(content).toContain("[1] # A");

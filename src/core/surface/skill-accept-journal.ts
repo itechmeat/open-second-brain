@@ -422,15 +422,16 @@ export function clearSkillAcceptJournal(vault: string, slug: string): void {
 /**
  * Copy the prior content of `entry` to a name no accept writes or clears,
  * and return its path: a rollback that may not put the text back leaves the
- * only copy of it to the owner. The first copy stays until the journal is
+ * only copy of it to the owner, as a file no page tool or search reads and only
+ * this account opens, whatever the skill allowed. The first copy stays until the journal is
  * cleared, so a rollback that stops in between can run again.
  */
 export function keepSkillAcceptPrior(vault: string, entry: SkillAcceptJournalEntry): string {
   assertLaneWrite(vault);
   const copy = skillAcceptPriorContentPath(vault, entry.slug);
   const started = entry.startedAt.replace(/\D/g, "").slice(0, 20);
-  const kept = join(dirname(copy), `${entry.slug}.kept-${started}.md`);
-  atomicCopyFileSync(copy, kept);
+  const kept = join(dirname(copy), `${entry.slug}.kept-${started}.bak`);
+  atomicCopyFileSync(copy, kept, { mode: 0o600, exactMode: true });
   return kept;
 }
 

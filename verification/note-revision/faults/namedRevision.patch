@@ -1,10 +1,10 @@
 --- a/src/core/brain/notes/write-batch.ts
 +++ b/src/core/brain/notes/write-batch.ts
-@@ -1835,7 +1835,7 @@
-     throw new WriteBatchError(code, index, `operation ${index}: ${message}`, { path: relPath });
+@@ -1866,7 +1866,7 @@
    }
+   if (named === undefined) return raw;
    const checksum = checksumShown(raw, { shown });
--  if (named !== undefined && named !== checksum) {
+-  if (named !== checksum) {
 +  if (named === "" && named !== checksum) {
      throw new WriteBatchError(
        "checksum_mismatch",

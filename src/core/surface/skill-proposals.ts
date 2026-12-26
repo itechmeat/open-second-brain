@@ -1233,12 +1233,17 @@ export function acceptSkillProposal(
   const now = (opts.now ?? new Date()).toISOString();
 
   const lock = acquireAcceptLock(vault);
+  let keptCopies: string[] = [];
   try {
-    const keptCopies = resolveOutstandingAccepts(
+    keptCopies = resolveOutstandingAccepts(
       vault,
       snapshotGate,
       recoverableAcceptJournals(vault),
-    ).flatMap(({ keptCopy }) => keptCopy ?? []);
+    ).flatMap(({ slug: resolved, keptCopy }) =>
+      keptCopy !== undefined && skillProposalShown(vault, resolved, opts.readable)
+        ? [keptCopy]
+        : [],
+    );
 
     const pendingPath = skillProposalPendingPath(vault, slug);
     if (!proposalPageShown(vault, pendingPath, opts.readable)) {
@@ -1462,6 +1467,14 @@ export function acceptSkillProposal(
         : { skillPath: materializedPath }),
       ...(keptCopies.length > 0 ? { keptCopies } : {}),
     };
+  } catch (error) {
+    // With their journal gone, nothing else names them.
+    if (keptCopies.length > 0 && error instanceof Error) {
+      error.message +=
+        `; an earlier accept was taken back first, and the text its locked skill ` +
+        `had before is kept in ${keptCopies.join(", ")}`;
+    }
+    throw error;
   } finally {
     lock.release();
   }

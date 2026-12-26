@@ -20,6 +20,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -580,10 +581,19 @@ describe("the journal captures prior content", () => {
       if (!existed) return;
       clearSkillAcceptJournal(vault, slug);
       expect(readFileSync(recovered!.keptCopy!, "utf8")).toBe(INCUMBENT_BODY);
+      // No page, so neither the search nor a note tool shows a text the skill kept private.
+      expect(recovered!.keptCopy!).toEndWith(".bak");
+      if (process.platform !== "win32") {
+        expect(statSync(recovered!.keptCopy!).mode & 0o777).toBe(0o600);
+      }
     },
   );
 
-  test("an accept that first takes back another one names the text it kept", () => {
+  test.each([
+    ["names the text it kept", "accepted"],
+    ["names it to a caller that may read it only", "hidden"],
+    ["names it where it fails itself", "failed"],
+  ])("an accept that first takes back another one %s", (_, how) => {
     const { slug } = seedCompletedGateRound();
     const skillPath = writeIncumbentUnderVaultSkills();
     writeFileSync(skillPath, "---\nname: example-skill\nlocked: true\n---\n\nMine now.\n");
@@ -602,9 +612,21 @@ describe("the journal captures prior content", () => {
       materializedPath: skillPath,
       priorContentPath: prior,
     });
-    const { status, keptCopies } = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot });
+    if (how === "failed") {
+      const kept = "other.kept-20260601090000000.bak";
+      expect(() => acceptSkillProposal(vault, "absent", SNAPSHOT_GATE, { skillsRoot })).toThrow(
+        kept,
+      );
+      return;
+    }
+    const hidden = skillProposalPendingPath(vault, "other");
+    const { status, keptCopies } = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, {
+      skillsRoot,
+      ...(how === "hidden" ? { readable: (path: string) => !hidden.endsWith(path) } : {}),
+    });
     expect(status).toBe("accepted");
-    expect(keptCopies!.map((path) => readFileSync(path, "utf8"))).toEqual([INCUMBENT_BODY]);
+    const texts = keptCopies?.map((path) => readFileSync(path, "utf8"));
+    expect(texts).toEqual(how === "hidden" ? undefined : [INCUMBENT_BODY]);
   });
 
   test("the copy is read beside the journal, whatever path the journal recorded", () => {
