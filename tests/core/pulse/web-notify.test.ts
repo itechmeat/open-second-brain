@@ -12,6 +12,7 @@ import {
   pulseNotifications,
 } from "../../../src/core/pages/pulse/web-notify.ts";
 import {
+  LONG_SUMMARIES,
   MOVED_NOTIFY_CASES,
   NEWS_NOTIFY_CASES,
   NOTIFY_CASES,
@@ -293,9 +294,6 @@ describe("the summary in a notification (change pulse-short-titles, D2)", () => 
   test("one within the limit of a new write is whole, a longer one is cut at a word", () => {
     const whole = "\u00e9".repeat(120);
     expect(notifiedSummary(whole)).toBe(whole);
-    // Five phrases of 24 characters, the space behind the last one given to the ellipsis.
-    const phrase = "Une phrase qui continue ";
-    expect(notifiedSummary(phrase.repeat(20).trim())).toBe(`${phrase.repeat(5).trim()}…`);
-    expect(notifiedSummary("\u00e9".repeat(400))).toBe(`${"\u00e9".repeat(119)}…`);
+    for (const [, summary, shown] of LONG_SUMMARIES) expect(notifiedSummary(summary)).toBe(shown);
   });
 });

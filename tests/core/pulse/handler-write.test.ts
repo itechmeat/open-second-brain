@@ -1179,11 +1179,18 @@ describe("a summary longer than a new write may hold", () => {
     expect(longItem().fields.summary).toBe("Published");
   });
 
-  test("a notice that replaces it keeps its summary whole, and the owner ends it", () => {
+  test("a notice that replaces it keeps its summary whole", () => {
     storedLong("dev-b", "notice");
     ok(write({ changes: [notice("newer", { replaces: ["al2"] })] }));
     const newer = [...fold().items.values()].find((i) => i.fields.summary === "newer")!;
     expect(JSON.stringify(newer)).toContain(LONG);
-    expect(ok(write({ changes: [{ action: "close", number: "al1" }] }, owner)).status).toBe("ok");
+  });
+
+  test("the owner ends a notice that holds one, and it keeps its summary", () => {
+    storedLong("dev-b", "notice");
+    const answer = ok(write({ changes: [{ action: "close", number: "al2" }] }, owner));
+    expect(answer.results[0]!.outcome).toBe("recorded");
+    expect(longItem().state).toBe("done");
+    expect(longItem().fields.summary).toBe(LONG);
   });
 });

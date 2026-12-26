@@ -28,8 +28,21 @@ const first = webItem({
   last_change: change("rec-raise-1", "raised", "Which schema do we keep"),
 });
 
-/** A summary an earlier release stored, longer than a new one may be. */
-const LONG = "Le texte entier ".repeat(25).trim();
+/** Summaries an earlier release stored, longer than a new one may be, and what a notification shows of each. */
+export const LONG_SUMMARIES: ReadonlyArray<
+  readonly [name: string, summary: string, shown: string]
+> = [
+  // Seven times sixteen characters and the word that still fits: 117 with the ellipsis.
+  ["cut inside a word", "Le texte entier ".repeat(25).trim(), `${"Le texte entier ".repeat(7)}Le…`],
+  // Five phrases of 24 characters, the space behind the last one given to the ellipsis.
+  [
+    "cut right behind a word",
+    "Une phrase qui continue ".repeat(20).trim(),
+    `${"Une phrase qui continue ".repeat(5).trim()}…`,
+  ],
+  ["without white space", "\u00e9".repeat(400), `${"\u00e9".repeat(119)}…`],
+  ["of signs of two units", "\u{1F600}".repeat(400), `${"\u{1F600}".repeat(119)}…`],
+];
 
 const edited = (id: string, text: string, over: Partial<PulseWebItem> = {}): PulseWebItem => ({
   ...first,
@@ -507,10 +520,10 @@ const targetGroup = (items: ReadonlyArray<PulseWebItem>, displayName: string | n
  * script mirrors the `moved` body rule.
  */
 export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
-  {
-    name: "a moved item with a summary longer than a new write may hold",
+  ...LONG_SUMMARIES.map(([name, summary, body]): NotifyCase => ({
+    name: `a moved item with a summary longer than a new write may hold: ${name}`,
     previous: webBoard([
-      webGroup({ id: "p-o2b", name: "open-second-brain", items: [{ ...first, summary: LONG }] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [{ ...first, summary }] }),
       targetGroup([]),
     ]),
     next: webBoard([
@@ -518,7 +531,7 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
       targetGroup([
         {
           ...first,
-          summary: LONG,
+          summary,
           token: "fx45",
           last_change: change("rec-move-0", "moved", "Moved to another project by the owner."),
         },
@@ -526,9 +539,8 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
     ]),
     expected: ["rec-move-0"],
     titles: ["Pulse: fx-app: moved"],
-    // Seven times sixteen characters and the word that still fits: 117 with the ellipsis.
-    bodies: [`${"Le texte entier ".repeat(7)}Le…`],
-  },
+    bodies: [body],
+  })),
   {
     name: "an open ask moved to another project",
     previous: webBoard([
