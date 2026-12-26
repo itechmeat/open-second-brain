@@ -2035,11 +2035,14 @@ jobs:
               echo "protocol folder $protocol holds no checks.json"
               exit 1
             fi
-            # A list whose checks name their part gets one leg for each part.
+            # A list whose checks name their part gets one leg for each part;
+            # a part that is no positive integer would name no leg, so it fails.
             case "$protocol" in
               *.[1-9]*) echo "the folder name $protocol reads like a part"; exit 1 ;;
             esac
-            parts=$(jq -r '[.checks[]?.part // empty] | unique[]' "${dir}checks.json")
+            parts=$(jq -r '[.checks[]? | select(has("part")) | .part
+              | if type == "number" and . >= 1 and . == floor then . else error("a part is no positive integer") end]
+              | unique[]' "${dir}checks.json")
             legs=("$protocol")
             if [ -n "$parts" ]; then
               legs=()

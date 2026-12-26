@@ -355,6 +355,16 @@ describe.skipIf(process.platform === "win32")(
       expect((await listProtocols({ queue: "no list" })).code).not.toBe(0);
     });
 
+    test("a part that is no positive integer fails the listing beside a sound protocol", async () => {
+      for (const part of [" ", "", "1", null, 0, 1.5]) {
+        const listed = await listProtocols({
+          pulse: true,
+          queue: JSON.stringify({ checks: [{ part }] }),
+        });
+        expect([part, listed.code === 0, listed.output]).toEqual([part, false, ""]);
+      }
+    });
+
     test("the legs of this tree run every check of every protocol once", async () => {
       const listed = await listIn(REPO_ROOT);
       expect(listed.code).toBe(0);
