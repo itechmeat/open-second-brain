@@ -46,6 +46,11 @@ describe("noteSections", () => {
     expect(spans("# A\n   <!-- one\n\n## no\n\n--> x\n## B")).toHaveLength(2);
     expect(spans("# A\ntext\n<!-- one\n## no")).toHaveLength(1);
     expect(spans("# A\n<!-->\n## B")).toHaveLength(2);
+    // Only `-->` ends a comment of Markdown.
+    expect(spans("# A\n<!-- one --!>\n## no\n-->\n## B").map(([name]) => name)).toEqual([
+      "A",
+      "A > B",
+    ]);
     // An end on the line of a fence belongs to the code block.
     expect(spans("# A\nx <!-- y\n~~~ -->\n# no\n~~~\n# B").map(([name]) => name)).toEqual([
       "A",

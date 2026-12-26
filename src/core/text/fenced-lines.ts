@@ -423,6 +423,17 @@ function isParagraphBreak(line: string): boolean {
   );
 }
 
+/** Where each mark that ends a comment begins in `line`, from the left. */
+function commentCloses(line: string): number[] {
+  const at: number[] = [];
+  let next = line.indexOf(COMMENT_CLOSE);
+  while (next !== -1) {
+    at.push(next);
+    next = line.indexOf(COMMENT_CLOSE, next + COMMENT_CLOSE.length);
+  }
+  return at;
+}
+
 /**
  * Where each comment of `text` ends, by its start. One that begins its line
  * ends at the next mark of its end, or with the text. One inside a paragraph
@@ -439,11 +450,11 @@ function commentEnds(text: string): ReadonlyMap<number, number> {
     const heading = HEADING_BREAK_RE.test(line);
     const breaks = heading || isParagraphBreak(line);
     if (breaks) inParagraph = undefined;
-    const marks = [...line.matchAll(/-->/g)];
+    const marks = commentCloses(line);
     // `<!-->` is a whole comment: its end may begin inside its start.
     const endsFrom = (column: number): void => {
-      while (marks.length > 0 && marks.at(-1)!.index >= column) {
-        below = inParagraph = offset + marks.pop()!.index + COMMENT_CLOSE.length;
+      while (marks.length > 0 && marks.at(-1)! >= column) {
+        below = inParagraph = offset + marks.pop()! + COMMENT_CLOSE.length;
       }
     };
     for (const { index } of [...line.matchAll(/<!--/g)].toReversed()) {
