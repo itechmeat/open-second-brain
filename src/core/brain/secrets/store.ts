@@ -324,6 +324,11 @@ export function normalizeAllowPatterns(patterns: ReadonlyArray<string>): string[
 export function withSecretsLock<T>(vault: string, fn: () => T, protectToOwner: OwnerProtection): T {
   requireOwnerProtection(protectToOwner);
   loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+  return holdSecretsLock(vault, fn, protectToOwner);
+}
+
+/** {@link withSecretsLock} over a folder of secrets that is there, without the key. */
+function holdSecretsLock<T>(vault: string, fn: () => T, protectToOwner: OwnerProtection): T {
   // The sync lockfile API has no retry option; spin briefly the same
   // way the search store's writer lock does.
   const maxAttempts = 20;
@@ -447,7 +452,8 @@ export function listSecretsHere(
   return Object.entries(secrets)
     .map(([name, stored]) => ({
       ...toMetadata(name, stored),
-      confirmed: !steersPrograms(stored.env_var) && isConfirmed(name, stored),
+      confirmed:
+        hasStoredForm(stored) && !steersPrograms(stored.env_var) && isConfirmed(name, stored),
     }))
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
@@ -467,16 +473,35 @@ export function confirmSecret(
   requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const normalized = name.trim().toLowerCase();
-  const stored = readStore(vault, protectToOwner).secrets[normalized];
-  if (stored === undefined) throw new Error(`unknown secret "${normalized}"`);
-  if (steersPrograms(stored.env_var)) throw steeringRefusal(normalized, stored.env_var);
-  if (!isValidSecretName(normalized) || !isValidSecretEnvVar(stored.env_var)) {
-    throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
-  }
-  normalizeAllowPatterns(stored.allow);
-  const blocked = confirmationBlocked(vault);
-  if (blocked !== null) throw new Error(blocked);
-  recordConfirmed(vault, [[normalized, stored]], ctx.now, protectToOwner);
+  const read = (): StoredSecret => {
+    const found = readStore(vault, protectToOwner).secrets[normalized];
+    if (found === undefined) throw new Error(`unknown secret "${normalized}"`);
+    return found;
+  };
+  // An unknown name takes no lock: there may be no folder to take it in.
+  read();
+  // What is recorded is what stands: no writer replaces or removes the entry in between.
+  const stored = holdSecretsLock(
+    vault,
+    () => {
+      const entry = read();
+      const steers = hasStoredForm(entry) && steersPrograms(entry.env_var);
+      if (steers) throw steeringRefusal(normalized, entry.env_var);
+      if (
+        !isValidSecretName(normalized) ||
+        !hasStoredForm(entry) ||
+        !isValidSecretEnvVar(entry.env_var)
+      ) {
+        throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
+      }
+      normalizeAllowPatterns(entry.allow);
+      const blocked = confirmationBlocked(vault);
+      if (blocked !== null) throw new Error(blocked);
+      recordConfirmed(vault, [[normalized, entry]], ctx.now, protectToOwner);
+      return entry;
+    },
+    protectToOwner,
+  );
   const { env_var, allow } = stored;
   audit(vault, ctx, "secret_confirmed", normalized, { env_var, allow });
   return toMetadata(normalized, stored);
@@ -538,6 +563,24 @@ export function resolveSecretForExec(
   ctx: SecretAuditContext & { readonly command?: string },
   protectToOwner: OwnerProtection,
 ): ResolvedSecret {
+  const { name: normalized, stored } = startableSecret(vault, name, ctx, protectToOwner);
+  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+  const value = decryptValue(key, stored);
+  touchLastUsed(vault, normalized, ctx.now, protectToOwner);
+  audit(vault, ctx, "secret_resolved_for_exec", normalized, { env_var: stored.env_var });
+  return { name: normalized, env_var: stored.env_var, allow: stored.allow, value };
+}
+
+/**
+ * The stored secret `name` when it may start a command on this machine, or
+ * the audited refusal {@link resolveSecretForExec} describes. No key is read.
+ */
+export function startableSecret(
+  vault: string,
+  name: string,
+  ctx: SecretAuditContext & { readonly command?: string },
+  protectToOwner: OwnerProtection,
+): { readonly name: string; readonly stored: StoredSecret } {
   requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const file = readStore(vault, protectToOwner);
@@ -557,11 +600,7 @@ export function resolveSecretForExec(
     audit(vault, ctx, "secret_exec_denied", normalized, { command: ctx.command, reason }, false);
     throw refused;
   }
-  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
-  const value = decryptValue(key, stored);
-  touchLastUsed(vault, normalized, ctx.now, protectToOwner);
-  audit(vault, ctx, "secret_resolved_for_exec", normalized, { env_var: stored.env_var });
-  return { name: normalized, env_var: stored.env_var, allow: stored.allow, value };
+  return { name: normalized, stored };
 }
 
 /**
@@ -775,13 +814,22 @@ interface ConfirmedFile {
 }
 
 const NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again';
-const STATE_IN_VAULT =
-  "the state folder of this machine lies inside the vault, so nothing can be confirmed here; " +
-  "move it out of the vault (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
+const STATE_IN_BRAIN =
+  "the state folder of this machine lies inside the vault or the brain store, so nothing can be " +
+  "confirmed here; move it out of there (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
 
 /** Why nothing can be confirmed on this machine for `vault`; `null` when it can. */
 export function confirmationBlocked(vault: string): string | null {
-  return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_VAULT : null;
+  return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_BRAIN : null;
+}
+
+/** Whether an entry has the form `set` stores; a store that was edited elsewhere can hold any. */
+function hasStoredForm({ env_var, allow }: StartsWith): boolean {
+  return (
+    typeof env_var === "string" &&
+    Array.isArray(allow) &&
+    allow.every((pattern) => typeof pattern === "string")
+  );
 }
 
 function digestOf(name: string, { env_var, allow, ciphertext, iv, tag }: StartsWith): string {
@@ -823,14 +871,17 @@ function allWrittenHere(vault: string, protectToOwner: OwnerProtection): boolean
 
 /**
  * Before entries nobody confirmed are written: where the store counts as
- * this machine's own, record the ones that count so far, then mark it, so
- * the new ones do not count with them. The caller holds the secrets lock.
+ * this machine's own, record the ones that count so far. Then mark it, so
+ * the new ones do not count with them. The mark is set also where the store
+ * does not count as such now: it can look so later, when the state or a
+ * folder of the vault was moved. The caller holds the secrets lock.
  */
 export function admitUnconfirmed(vault: string, now: Date, protectToOwner: OwnerProtection): void {
   requireOwnerProtection(protectToOwner);
-  if (confirmationBlocked(vault) !== null || !allWrittenHere(vault, protectToOwner)) return;
-  const { secrets } = readStore(vault, protectToOwner);
-  recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+  if (confirmationBlocked(vault) === null && allWrittenHere(vault, protectToOwner)) {
+    const { secrets } = readStore(vault, protectToOwner);
+    recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+  }
   const mark = join(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
   writeFileSync(mark, "", { mode: 0o600 });
 }
@@ -861,16 +912,18 @@ function refusalHere(
   entry: StoredSecret,
   protectToOwner: OwnerProtection,
 ): SecretRefusedError | null {
-  if (steersPrograms(entry.env_var)) return steeringRefusal(name, entry.env_var);
-  if (confirmationsOf(vault, protectToOwner)(name, entry)) return null;
+  const formed = hasStoredForm(entry);
+  if (formed && steersPrograms(entry.env_var)) return steeringRefusal(name, entry.env_var);
+  if (formed && confirmationsOf(vault, protectToOwner)(name, entry)) return null;
   const blocked = confirmationBlocked(vault);
   return new SecretRefusedError(name, "not-confirmed", (vaultFlag) => {
     // The owner types the call as it stands, so only a name `set` takes goes into it.
-    const remedy = !isValidSecretName(name)
-      ? `it is ${NOT_STORED_BY_SET}`
-      : (blocked ??
-        `look at its variable and its commands with ${typed("list", vaultFlag)}; ` +
-          confirmCall(name, vaultFlag));
+    const remedy =
+      !formed || !isValidSecretName(name)
+        ? `it is ${NOT_STORED_BY_SET}`
+        : (blocked ??
+          `look at its variable and its commands with ${typed("list", vaultFlag)}; ` +
+            confirmCall(name, vaultFlag));
     return `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`;
   });
 }

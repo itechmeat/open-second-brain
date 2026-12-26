@@ -493,6 +493,7 @@ export const OWNER_VERB_SWITCHES: ReadonlySet<string> = Object.freeze(
     "--no-vault",
     "--read-only",
     "--allow-writes",
+    "--replace",
     OWNER_STATEMENT_FLAG,
   ]),
 );

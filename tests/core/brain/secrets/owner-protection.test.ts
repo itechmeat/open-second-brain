@@ -168,6 +168,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   ["store.recordConfirmed", (v) => store.recordConfirmed(v, [], CTX.now, ABSENT)],
   ["store.admitUnconfirmed", (v) => store.admitUnconfirmed(v, CTX.now, ABSENT)],
   ["store.removeSecret", (v) => store.removeSecret(v, "embed-key", CTX, ABSENT)],
+  ["store.startableSecret", (v) => store.startableSecret(v, "embed-key", CTX, ABSENT)],
   ["store.resolveSecretForExec", (v) => store.resolveSecretForExec(v, "embed-key", CTX, ABSENT)],
   ["store.resolveSecretReadOnly", (v) => store.resolveSecretReadOnly(v, "embed-key", ABSENT)],
   ["store.unlockSecretKeyfile", (v) => store.unlockSecretKeyfile(v, "pass", CTX, ABSENT)],
@@ -181,6 +182,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
   [
     "envelope.wrapKeyfile",
     (v) => envelope.wrapKeyfile(join(v, "keys", "secret.key"), "pass", Buffer.alloc(32), ABSENT),
+  ],
+  [
+    "exec.requireStartableSecret",
+    (v) =>
+      exec.requireStartableSecret(v, "embed-key", ["true"], { ...CTX, protectToOwner: ABSENT }),
   ],
   [
     "exec.runWithSecret",

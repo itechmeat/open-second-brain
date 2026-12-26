@@ -20,7 +20,7 @@ import { escapeRegex } from "../../strings.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { join } from "node:path";
-import { resolveSecretForExec } from "./store.ts";
+import { resolveSecretForExec, startableSecret } from "./store.ts";
 
 export class SecretExecDeniedError extends Error {
   readonly secret: string;
@@ -100,6 +100,37 @@ function requireInvocation(invoke: SecretInvocation | undefined): SecretInvocati
 }
 
 /**
+ * What the audit trail says of `argv`. The trail is long-lived. The custody
+ * store's own secret never reaches argv, but an agent may pass some OTHER
+ * credential as a bare positional argument; scrub the logged command through
+ * the bare-token and infra passes so a foreign secret is not persisted in
+ * cleartext. The raw command still drives the allowlist match and the denial
+ * error (the agent already holds its own input).
+ */
+const auditedCommand = (argv: ReadonlyArray<string>): string =>
+  redactRawOutput(argv.join(" "), {
+    redactTokens: true,
+    redactInfra: true,
+    maxInput: Number.POSITIVE_INFINITY,
+  });
+
+/**
+ * Refuse, as {@link runWithSecret} would and with the same record, a secret
+ * that may start nothing on this machine. For a caller that takes a
+ * passphrase to unlock the store: it asks here first, so a refused call
+ * neither takes one nor reads the key.
+ */
+export function requireStartableSecret(
+  vault: string,
+  name: string,
+  argv: ReadonlyArray<string>,
+  ctx: Pick<SecretContext, "agent" | "now" | "protectToOwner">,
+): void {
+  const asked = { agent: ctx.agent, now: ctx.now, command: auditedCommand(argv) };
+  startableSecret(vault, name, asked, requireOwnerProtection(ctx.protectToOwner));
+}
+
+/**
  * Run `argv` with the secret injected as its declared env var.
  * Allowlist-gated, audited both ways, output redacted. The child's
  * environment is the host invocation's to build: a minimal safe
@@ -120,17 +151,7 @@ export async function runWithSecret(
   if (argv.length === 0) throw new Error("secret run: a command is required after --");
   const command = argv.join(" ");
   const frozen = Object.freeze([...argv]);
-  // The audit trail is long-lived. The custody store's own secret never
-  // reaches argv, but an agent may pass some OTHER credential as a bare
-  // positional argument; scrub the logged command through the bare-token
-  // and infra passes so a foreign secret is not persisted in cleartext.
-  // The raw `command` still drives the allowlist match and the denial error
-  // (the agent already holds its own input).
-  const auditCommand = redactRawOutput(command, {
-    redactTokens: true,
-    redactInfra: true,
-    maxInput: Number.POSITIVE_INFINITY,
-  });
+  const auditCommand = auditedCommand(argv);
   const asked = { agent: ctx.agent, now: ctx.now, command: auditCommand };
   const resolved = resolveSecretForExec(vault, name, asked, protectToOwner);
   if (!matchesAllowlist(resolved.allow, frozen)) {

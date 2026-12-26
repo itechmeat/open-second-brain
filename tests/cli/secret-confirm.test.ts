@@ -11,6 +11,7 @@ import { OWNER_STATEMENT_FLAG } from "../../src/core/store/constants.ts";
 import { platformWord } from "../../src/core/shell-quote.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { codePointsMatching } from "../helpers/unicode-samples.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -104,16 +105,72 @@ describe("o2b brain secret confirm", () => {
     const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
     const stored = JSON.parse(readFileSync(file, "utf8"));
     const [escape, override] = [String.fromCodePoint(0x1b), String.fromCodePoint(0x202e)];
-    stored.secrets.api.allow = [`tool *${escape}[2K\r`, `x${override}y *`];
+    // A letter that shows nothing, which is no control or format character.
+    const blank = codePointsMatching(/(?=\p{L})\p{Default_Ignorable_Code_Point}/u, 1)[0]!;
+    stored.secrets.api.allow = [`tool *${escape}[2K\r`, `x${override}y *`, `z${blank} *`];
     writeFileSync(file, JSON.stringify(stored));
     for (const args of [["list"], ["confirm", "api"]]) {
       // oxlint-disable-next-line no-await-in-loop -- one after the other
       const { returncode, stdout } = await on("two", [...args, "--vault", vault]);
       expect(returncode).toBe(0);
-      expect(stdout).toContain("tool *\\u{1b}[2K\\u{d}, x\\u{202e}y *");
+      const written = `\\u{${blank.codePointAt(0)!.toString(16)}}`;
+      expect(stdout).toContain(`tool *\\u{1b}[2K\\u{d}, x\\u{202e}y *, z${written} *`);
+      expect(stdout).not.toContain(blank);
       expect(stdout).not.toContain(escape);
       expect(stdout).not.toContain(override);
     }
+  });
+
+  test("an open list with blanks around it is warned of too", async () => {
+    await set("one");
+    const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    stored.secrets.api.allow = [" * "];
+    writeFileSync(file, JSON.stringify(stored));
+    const confirm = await on("two", ["confirm", "api", "--vault", vault]);
+    expect(confirm.returncode).toBe(0);
+    expect(confirm.stderr).toContain("every command is allowed");
+  });
+
+  test("an entry without a variable is listed beside the others", async () => {
+    await set("one");
+    const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    delete stored.secrets.api.env_var;
+    writeFileSync(file, JSON.stringify(stored));
+    const listed = await on("one", ["list", "--vault", vault]);
+    expect(listed.returncode).toBe(0);
+    expect(listed.stdout).toContain("confirmed here: no");
+  });
+
+  test("a wrapped store: the refusal comes before the passphrase is asked for", async () => {
+    await set("one");
+    await on("one", ["unlock", "--vault", vault], "a passphrase\n");
+    const wrong = ["run", "api", "--passphrase-from-env", "NO_SUCH_PASS", "--vault", vault];
+    for (const args of [["run", "api", "--vault", vault], wrong]) {
+      // oxlint-disable-next-line no-await-in-loop -- one store
+      const refused = await on("two", [...args, "--", ...command()], "not the passphrase\n");
+      expect(refused.returncode).toBe(2);
+      expect(refused.stderr).toContain("o2b brain secret confirm api");
+      expect(refused.stderr).not.toContain("passphrase");
+    }
+    expect((await on("two", ["confirm", "api", "--vault", vault])).returncode).toBe(0);
+    const ran = await on(
+      "two",
+      ["run", "api", "--vault", vault, "--", ...command()],
+      "a passphrase\n",
+    );
+    expect([ran.returncode, existsSync(mark)]).toEqual([0, true]);
+  });
+
+  test("a refusal answers --json as one", async () => {
+    await set("one");
+    const refused = await on("two", ["run", "api", "--vault", vault, "--json", "--", ...command()]);
+    expect([refused.returncode, refused.stderr]).toEqual([2, ""]);
+    expect(JSON.parse(refused.stdout)).toEqual({
+      ok: false,
+      message: expect.stringContaining("o2b brain secret confirm api"),
+    });
   });
 
   test("a state folder inside the vault: set says that no command can be started", async () => {
@@ -218,10 +275,12 @@ describe("where nothing shows the owner", () => {
       imported: ["api"],
       replaced: ["api"],
       confirmed: [],
+      unconfirmed: [{ name: "api", env_var: "API", allow: ["bun -e *"] }],
       refused: [],
     });
     expect(JSON.parse((await importAt(["--json", OWNER_STATEMENT_FLAG])).stdout)).toMatchObject({
       confirmed: [{ name: "api", env_var: "API", allow: ["bun -e *"] }],
+      unconfirmed: [],
     });
   });
 

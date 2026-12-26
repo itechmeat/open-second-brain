@@ -440,6 +440,7 @@ describe("o2b brain secret through the command path", () => {
         imported: ["api-key"],
         replaced: [],
         confirmed: [{ name: "api-key", env_var: "CUSTODY_CANARY", allow: ["curl *"] }],
+        unconfirmed: [],
         refused: [],
       },
     ]);

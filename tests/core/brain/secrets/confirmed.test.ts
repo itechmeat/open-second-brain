@@ -12,10 +12,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import {
   confirmSecret,
@@ -29,6 +30,7 @@ import {
   SecretRefusedError,
   setSecret,
 } from "../../../../src/core/brain/secrets/index.ts";
+import { lockDirSync } from "../../../../src/core/fs-lock.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/index.ts";
 import {
@@ -291,6 +293,46 @@ describe("a secret in a vault", () => {
     expect(started).toHaveLength(1);
   });
 
+  test("a state folder inside a brain store confirms nothing", async () => {
+    initStore({ root: env.storeRoot, partitions: PARTITIONS });
+    onMachine(join(relative(env.parent, env.storeRoot), "state"));
+    set();
+    expect(records()).toEqual([]);
+    expect((await refusal()).message).toContain("the brain store");
+    expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/the brain store/);
+  });
+
+  test("an entry that is not in the form set stores hides no other one", async () => {
+    set();
+    setSecret(env.vault, { name: "second", value: VALUE, ...CTX }, restrictToOwner);
+    for (const change of [{ env_var: undefined }, { env_var: 5 }, { allow: "*" }, { allow: [5] }]) {
+      set();
+      edit(change);
+      const here = listSecretsHere(env.vault, restrictToOwner);
+      expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([
+        ["api", false],
+        ["second", true],
+      ]);
+      // oxlint-disable-next-line no-await-in-loop -- one store
+      expect((await refusal()).message).toContain("not in a form");
+      expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/not in a form/);
+    }
+  });
+
+  test("a confirmation waits for a writer of the secrets, and records what stands then", () => {
+    set();
+    onMachine("other");
+    const release = lockDirSync(custodyDir(), { stale: 10_000 });
+    try {
+      expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/another writer/);
+      expect(confirmed()).toBe(false);
+    } finally {
+      void release();
+    }
+    confirmSecret(env.vault, "api", CTX, restrictToOwner);
+    expect(confirmed()).toBe(true);
+  });
+
   test("a state folder inside the vault confirms nothing", async () => {
     onMachine(join("vault", "state"));
     set();
@@ -299,6 +341,12 @@ describe("a secret in a vault", () => {
     const refused = await refusal();
     expect(refused.message).toContain("inside the vault");
     expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/inside the vault/);
+    // The owner's import confirms nothing there either, and its record says so.
+    importIt(exportIt(), { confirm: true });
+    expect(audit().at(-1)).toMatchObject({
+      action: "secret_bundle_imported",
+      details: { confirmed: false },
+    });
   });
 
   test("a stored name that is none is never put into the call the refusal gives", async () => {
@@ -385,6 +433,28 @@ describe("a store of this machine", () => {
     confirmSecret(env.vault, "api", CTX, restrictToOwner);
     await run();
     expect(started).toHaveLength(1);
+  });
+
+  test.each([
+    ["a folder of secrets in the vault", false] as const,
+    ["a state folder inside the vault", true] as const,
+  ])("an import without the owner stays unconfirmed when %s is gone", async (_name, inside) => {
+    open({ partitions: PARTITIONS, legacyTree: false });
+    set();
+    const bundle = exportIt();
+    const away = join(env.vault, ".open-second-brain", "secrets");
+    if (inside) onMachine(join("vault", "state"));
+    else mkdirSync(away, { recursive: true });
+    importIt(bundle);
+    expect(confirmed()).toBe(false);
+    if (inside) {
+      renameSync(join(env.vault, "state"), join(env.parent, "moved"));
+      onMachine("moved");
+    }
+    rmSync(join(env.vault, ".open-second-brain"), { recursive: true, force: true });
+    forgetMachineStateCache();
+    expect(existsSync(storeFile())).toBe(true);
+    expect((await refusal()).reason).toBe("not-confirmed");
   });
 
   test("a state that was ever seeded from the vault needs the step, whatever came with it", async () => {

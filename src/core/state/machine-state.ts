@@ -58,7 +58,7 @@ import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
 import { assertOutsideCore, ensureInsideVault, pathIsInside } from "../path-safety.ts";
 import { switchMarkerStamp } from "../store/store-only.ts";
-import { configuredStoreStamp } from "../store/store-paths.ts";
+import { configuredStoreStamp, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import {
   configuredStoreId,
   deviceStateDir,
@@ -406,11 +406,13 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
 /**
  * The file `name` in the state folder of all stores, for a record of this
  * machine about `vault` that must not travel with it; `null` where that
- * folder lies inside the vault, by its real path.
+ * folder lies inside the vault or the configured brain store, by its real
+ * path.
  */
 export function machineRecordPath(vault: string, name: string): string | null {
   const dir = deviceStateDir(null);
-  return pathIsInside(landingPath(dir), landingPath(vault)) ? null : join(dir, name);
+  const travelling = [vault, resolveConfiguredStoreRoot().root].map(landingPath);
+  return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join(dir, name);
 }
 
 /** What names the folder `path` in a record of this machine: a digest of its real path. */

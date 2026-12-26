@@ -496,6 +496,7 @@ describe("the table", () => {
         "redaction",
         "repair",
         "rules",
+        "secret",
         "settings",
         "standing-rules",
       ].map((name) => `brain/verbs/${name}.ts`),
@@ -516,7 +517,9 @@ describe("the table", () => {
     const both = [...switches].filter((name) => valued.has(name));
     expect(both).toEqual([...new Set(marked)]);
     expect(
-      [...switches, OWNER_STATEMENT_FLAG].filter((name) => !both.includes(name)).toSorted(),
+      [...new Set([...switches, OWNER_STATEMENT_FLAG])]
+        .filter((name) => !both.includes(name))
+        .toSorted(),
     ).toEqual([...OWNER_VERB_SWITCHES].toSorted());
     expect([...valued].filter((name) => OWNER_VERB_SWITCHES.has(name))).toEqual([]);
   });

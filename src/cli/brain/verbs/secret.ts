@@ -86,7 +86,7 @@ const UNLOCK_NUDGE =
  */
 const shown = (text: string): string =>
   text.replace(
-    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu,
     (character) => `\\u{${character.codePointAt(0)!.toString(16)}}`,
   );
 
@@ -97,7 +97,8 @@ const allowText = (allow: ReadonlyArray<string>): string =>
 const startsText = (
   secret: Pick<ReturnType<CustodyDoor["listSecretsHere"]>[number], "name" | "env_var" | "allow">,
 ): string =>
-  `${shown(secret.name)}  env: ${shown(secret.env_var)}  allow: ${allowText(secret.allow)}`;
+  // A store that was edited elsewhere can hold an entry without a variable.
+  `${shown(secret.name)}  env: ${shown(String(secret.env_var))}  allow: ${allowText(secret.allow)}`;
 
 /** The declared egress site of the bundle export (src/core/egress/registry.ts). */
 const BUNDLE_EGRESS_SITE = "brain-secret-bundle-export" as const;
@@ -327,7 +328,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
       }
       case "confirm": {
         const secret = door.confirmSecret(vault, name!, { agent, now }, restrictToOwner);
-        if (secret.allow.includes("*")) {
+        // As the matcher reads a pattern, without the blanks around it.
+        if (secret.allow.some((pattern) => pattern.trim() === "*")) {
           process.stderr.write(
             `warning: secret confirm: "${secret.name}" carries the open exec allowlist "*" - ` +
               "every command is allowed.\n",
@@ -491,17 +493,16 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // What the store says of each entry now, not what the call meant to do.
         const confirmed = restored.filter((s) => s.confirmed);
         const unconfirmed = restored.filter((s) => !s.confirmed);
+        const entries = (of: typeof restored) =>
+          of.map(({ name: entry, env_var, allow }) => ({ name: entry, env_var, allow }));
         const complete = result.refused.length === 0;
         if (asJson) {
           okJson({
             ok: complete,
             imported: result.imported,
             replaced: result.replaced,
-            confirmed: confirmed.map(({ name: entry, env_var, allow }) => ({
-              name: entry,
-              env_var,
-              allow,
-            })),
+            confirmed: entries(confirmed),
+            unconfirmed: entries(unconfirmed),
             refused: result.refused.map((refusal) => refusal.secret),
           });
         } else {
@@ -533,6 +534,10 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
           process.stderr.write(`brain secret run: a command is required after --\n${USAGE}\n`);
           return 2;
         }
+        // A secret that may start nothing here is refused before a passphrase
+        // is asked for and before the key is read.
+        const run = { agent, now, protectToOwner: restrictToOwner };
+        door.requireStartableSecret(vault, name!, commandArgs, run);
         // A wrapped store unlocks first. The subprocess inherits this
         // process's stdin, so an operator piping the passphrase should
         // know the child sees the drained pipe; --passphrase-from-env is
@@ -543,9 +548,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // caller's folder now and runs the vector the door matched.
         const { bindSecretInvocation } = await import("../../../core/runtime/secret-invocation.ts");
         const result = await door.runWithSecret(vault, name!, commandArgs, {
-          agent,
-          now,
-          protectToOwner: restrictToOwner,
+          ...run,
           invoke: bindSecretInvocation(),
         });
         if (asJson) {
@@ -565,7 +568,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
     }
     if (exc instanceof door.SecretRefusedError) {
       const message = exc.messageFor(await vaultFlagFor(vault, config));
-      process.stderr.write(`brain secret: ${message}\n`);
+      if (asJson) okJson({ ok: false, message });
+      else process.stderr.write(`brain secret: ${message}\n`);
       return 2;
     }
     const message = `secret ${op} failed: ${(exc as Error).message ?? exc}`;

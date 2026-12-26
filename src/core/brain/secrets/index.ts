@@ -23,7 +23,7 @@ export {
   unwrapSecretKeyfile,
   storeLockedForThisProcess,
 } from "./store.ts";
-export { runWithSecret, SecretExecDeniedError } from "./exec.ts";
+export { requireStartableSecret, runWithSecret, SecretExecDeniedError } from "./exec.ts";
 export {
   exportSecretBundle,
   importSecretBundle,

@@ -1,7 +1,7 @@
 --- a/src/core/brain/secrets/exec.ts
 +++ b/src/core/brain/secrets/exec.ts
-@@ -133,7 +133,7 @@
-   });
+@@ -154,7 +154,7 @@
+   const auditCommand = auditedCommand(argv);
    const asked = { agent: ctx.agent, now: ctx.now, command: auditCommand };
    const resolved = resolveSecretForExec(vault, name, asked, protectToOwner);
 -  if (!matchesAllowlist(resolved.allow, frozen)) {

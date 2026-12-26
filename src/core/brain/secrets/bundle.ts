@@ -57,6 +57,7 @@ import {
   normalizeAllowPatterns,
   readStore,
   admitUnconfirmed,
+  confirmationBlocked,
   recordConfirmed,
   SECRETS_SCHEMA_VERSION,
   type SecretAuditContext,
@@ -462,7 +463,8 @@ export function importSecretBundle(
   auditBundle(vault, input, "secret_bundle_imported", {
     imported,
     replaced: replaced.toSorted(),
-    confirmed: input.confirm === true,
+    // Where nothing can be confirmed, the owner's call recorded nothing either.
+    confirmed: input.confirm === true && confirmationBlocked(vault) === null,
     ...(refused.length > 0 ? { refused: refused.map(({ secret }) => secret) } : {}),
   });
   return { imported, replaced: replaced.toSorted(), refused };
