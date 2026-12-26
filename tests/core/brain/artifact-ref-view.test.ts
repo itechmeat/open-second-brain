@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import {
   artifactRefView,
@@ -262,7 +263,9 @@ describe("a link that calls a note by its name", () => {
     for (const rel of [...NOTES, "Plan.md"]) writeFileSync(join(vault, rel), "text\n");
   });
 
-  const isShown = (rel: string): boolean => !NOTES.includes(rel);
+  // A disk that ignores letter case finds a file by the path a link spells.
+  const hidden = new Set(NOTES.map((rel) => rel.toLowerCase()));
+  const isShown = (rel: string): boolean => !hidden.has(rel.toLowerCase());
   const belowLocal = () => artifactRefView(vault, isShown, () => false, true);
 
   test("is judged by every note of that name below local reach", () => {
@@ -285,7 +288,8 @@ describe("a link that calls a note by its name", () => {
     const view = belowLocal();
     const path = join(vault, "Notes", "deep", "Cavern");
     const round = `${vault}/Notes/deep/../deep//Cavern.md`;
-    for (const link of [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`, `[it](${round})`]) {
+    const links = [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`, `[it](${round})`];
+    for (const link of [...links, `[it](${pathToFileURL(path).href}.md)`]) {
       expect(view.visible(link), link).toBe(false);
     }
     // Another note has the name too; the path is the one of the open note alone.

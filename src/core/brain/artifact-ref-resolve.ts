@@ -1058,20 +1058,27 @@ export function linkedNoteName(ref: string): string {
 
 const LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
 const LINK_BLOCK_RE = /\^[^^/]*$/u;
+/** What makes an address of a path on this machine; a drive follows a third slash. */
+const FILE_SCHEME_RE = /^file:\/\/(?:\/(?=[a-z]:))?/iu;
 /** `/`, `./` and `../` before a path: which folder a link counts from is not known. */
-const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+export const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
 
 /**
  * The files a link may lead to, given what it calls its target: the one at that
  * path, or every note with that name or alias when it gives no folder or none
- * is there. The id of a memory record names the record alone. A name with a dot
- * may be a note too (`Plan.draft`), so only an address is left out unasked.
+ * is there. The id of a memory record names the record alone, and is answered as
+ * it is. A name with a dot may be a note too (`Plan.draft`), so only an address
+ * is left out unasked.
  */
 export function notesCalled(
   pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes" | "relOf">,
   called: string,
 ): ReadonlyArray<string> {
-  const whole = called.trim().replaceAll("\\", "/").replace(ROW_BAR_RE, "");
+  const whole = called
+    .trim()
+    .replace(FILE_SCHEME_RE, "")
+    .replaceAll("\\", "/")
+    .replace(ROW_BAR_RE, "");
   const placed = whole.replace(LINK_LINES_RE, "");
   // Without its line, or without its line and its column.
   const spelled = [
@@ -1084,7 +1091,7 @@ export function notesCalled(
   return [...paths].flatMap((path) => {
     const name = path.replace(LINK_START_RE, "");
     if (name === "" || ADDRESS_RE.test(name)) return [];
-    if (isBrainArtifactId(name) && pages.hasPage(name)) return [];
+    if (isBrainArtifactId(name) && pages.hasPage(name)) return [name];
     const places = [...(isAbsolute(path) ? [path] : []), ...(name.includes("/") ? [name] : [])];
     const at = places.flatMap((place) => [`${place}${PAGE_EXT}`, place]).find(pages.hasPath);
     return at === undefined ? pages.notes(name) : [pages.relOf(at)];
@@ -1107,10 +1114,10 @@ export const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
 
 /** What the text after the `](` of a Markdown link may call its target. */
 export function markdownTargets(rest: string): ReadonlyArray<string> {
-  // An ending may be a title or a part of the name.
+  // An ending may be a title, a query or a part of the name.
   const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? destinationOf(rest).trim();
-  const readings = [whole, whole.replace(/\s["'(].*$/su, ""), whole.replace(LAST_TITLE_RE, "")];
-  return readings.map((target) => {
+  const readings = [/\s["'(].*$/su, LAST_TITLE_RE, /\?.*$/su].map((end) => whole.replace(end, ""));
+  return [whole, ...readings].map((target) => {
     const plain = target.split("#", 1)[0]!;
     try {
       return decodeURIComponent(plain);

@@ -42,6 +42,7 @@ import {
 } from "./wikilink.ts";
 import { logEntryArtifactRefs, type BrainLogEntry, type BrainLogEntryPayload } from "./log.ts";
 import {
+  LINK_START_RE,
   markdownTargets,
   type NamedPages,
   notesCalled,
@@ -130,7 +131,7 @@ const TO_LINK_END_RE = /(?<![^\]\n])[^\]\n]+\]\]/gu;
 const WORD_RE = /[^\s[\]()<>"'`|,;]+/gu;
 
 /** The lines a reference points at, after its page. */
-const LINE_RANGE_RE = /:[\d-]*$/u;
+const LINE_RANGE_RE = /:[\dL-]*$/u;
 
 /** What ends a word and is no part of a name. */
 const WORD_END_RE = /(?<![.:!?-])[.:!?-]+$/u;
@@ -250,7 +251,8 @@ function addNames(names: TextNames, text: string): void {
     if (WHOLE_ID_RE.test(name)) names.ids.add(name.replace(PAGE_EXT_RE, ""));
   };
   addWhole(text);
-  if (WHOLE_ID_NAME_RE.test(text)) names.destinations.add(text);
+  const whole = pathOf(text).trim();
+  if (WHOLE_ID_NAME_RE.test(whole)) names.destinations.add(whole);
   if (text.includes("[[")) {
     for (const [part] of text.matchAll(TO_LINK_END_RE)) {
       const open = part.indexOf("[[");
@@ -264,7 +266,10 @@ function addNames(names: TextNames, text: string): void {
     }
   }
   for (const rest of text.split("](").slice(1)) {
-    for (const target of markdownTargets(rest)) names.destinations.add(target);
+    for (const target of markdownTargets(rest)) {
+      names.destinations.add(target);
+      addWhole(target.replace(LINK_START_RE, "").replace(LINE_RANGE_RE, ""));
+    }
   }
   if (text.includes("-")) {
     for (const [word] of text.matchAll(RECORD_ID_RE)) {
@@ -428,7 +433,7 @@ function calledShown(refs: ArtifactRefView, target: string): boolean {
   if (called.length === 0) return true;
   const id = target.replace(PAGE_EXT_RE, "");
   const lives = WHOLE_ID_RE.test(id) ? pages.lives(stripBrainIdPrefix(id)) : [];
-  const rulePages = new Set(lives.map(({ name }) => rulePageOf(name)));
+  const rulePages = new Set(lives.flatMap(({ name }) => [name, rulePageOf(name)]));
   return called.every((rel) => rulePages.has(rel) || refs.visible(rel));
 }
 

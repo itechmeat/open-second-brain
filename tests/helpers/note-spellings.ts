@@ -23,7 +23,7 @@ const namesOf = (path: string): ReadonlyArray<string> => [
   ...new Set(tailsOf(path).flatMap(casesOf)),
 ];
 
-const PLACES = ["", "#Part one", "#^b1", "^b1", ":12", ":12:5"];
+const PLACES = ["", "#Part one", "#^b1", "^b1", ":12", ":12:5", ":L3-L9"];
 
 /** The wikilinks to the note at `path`, which has no `.md`. */
 export function wikilinksTo(path: string): ReadonlyArray<string> {
@@ -52,6 +52,7 @@ export function markdownLinksTo(path: string): ReadonlyArray<string> {
       `[it](${encodeURIComponent(name)}.md)`,
       `![it](${name}.md)`,
       `[it](${name}.md:12:5)`,
+      `[it](${name}.md?plain=1)`,
       `[![it](picture.png)](${name}.md)`,
       `[[1]](${name}.md)`,
     ]),

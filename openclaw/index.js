@@ -6625,8 +6625,8 @@ function redactPasses(text, opts) {
     out = hideMarkedValues(out, cookieMark, false);
     out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
-  out = out.replace(HIDDEN_SCHEME_USERINFO_RE, `$1${PLACEHOLDER}@`);
-  return quoteRedactedFrontmatter(redactShareLinks(out));
+  out = redactShareLinks(out).replace(HIDDEN_SCHEME_USERINFO_RE, `$1${PLACEHOLDER}@`);
+  return quoteRedactedFrontmatter(out);
 }
 function redactRawOutput(text, opts = {}) {
   return scanRawOutput(text, opts).text;

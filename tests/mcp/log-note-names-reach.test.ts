@@ -34,6 +34,18 @@ const LINKS = [
   "[[pref-QUARRIED]]",
   "[it](pref-QUARRIED.md)",
   "[[ret-SPENT]]",
+  // A rule, live and retired since, whose id holds a space and a sign.
+  ...["pref-tea & milk", "pref-old & gone", "ret-old & gone"].flatMap((id) => [
+    `[[${id}]]`,
+    `[[${id}.md|a label]]`,
+    `[[${id}\\|a label]]`,
+    `[[${id}:L3-L9]]`,
+    `[[./${id}]]`,
+    `[it](${id}.md)`,
+    `[it](./${id}.md)`,
+    `[it](<${id}.md>)`,
+    `[it](${encodeURIComponent(id)}.md#part)`,
+  ]),
 ];
 const NAMES = [
   ...PRIVATE.flatMap(plainNamesOf),
@@ -67,6 +79,10 @@ const RULES = marksOf("p", [
   "ret-SPENT",
   "pref-quarried",
   "pref-TEA & MILK",
+  "pref-tea & milk",
+  "pref-old & gone",
+  "pref-QUARRIED#part",
+  "PREF-QUARRIED|a label",
 ]);
 const OPEN_RULES = marksOf("q", ["pref-shared"]);
 const SENTENCES = marksOf("s", LINKS);
@@ -96,6 +112,8 @@ describe("a private note named by its name, below local reach", () => {
       "Notes/ret-ro.md": notePage("Private.", { reserved }),
       "Brain/preferences/pref-quarried.md": notePage("Private.", { reserved }),
       "Brain/preferences/pref-tea & milk.md": notePage("Private.", { reserved }),
+      "Brain/retired/ret-old & gone.md":
+        "---\nvisibility: [private]\naliases: [pref-old & gone]\n---\n\nPrivate.\n",
       "Brain/retired/ret-spent.md": notePage("Private.", { reserved }),
       "Archive/Plan.md": notePage("The private plan.", { reserved }),
       "Plan.md": notePage("The open plan."),
