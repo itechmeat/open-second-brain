@@ -39,6 +39,7 @@ import {
   WRITER_LEASE_BLOCKING_BUDGET_MS,
   type WriterLease,
 } from "./writer-lock.ts";
+import { synchronousWaitLimitMs } from "../../lock-wait-allowance.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
 import {
   atomicWriteFileSync,
@@ -142,7 +143,7 @@ function applyPragmas(db: Database, journalMode: JournalMode): JournalModeSwitch
   // another one holds it (a search reading a rebuild's staging file while
   // the rebuild reopens it) can meet SQLITE_BUSY_RECOVERY on its first
   // statement, and the rebuild used to die of that.
-  db.exec("PRAGMA busy_timeout = 5000");
+  db.exec(`PRAGMA busy_timeout = ${synchronousWaitLimitMs(5_000)}`);
   let switched: JournalModeSwitch = "set";
   try {
     db.exec(`PRAGMA journal_mode = ${journalMode}`);

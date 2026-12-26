@@ -175,20 +175,88 @@ export function installConnectionScopedProcess(): void {
   process.cwd = callerCwd;
 }
 
+/** How a process that serves several sessions bounds the commands it waits for on its one thread. */
+export interface CommandWaitBound {
+  /** Run `fn` with the time limit it may use of the `limitMs` it asks for. */
+  readonly run: <T>(limitMs: number, fn: (allowedMs: number) => T) => T;
+  /** The longest a command that asks for `limitMs` may take now, whatever was spent. */
+  readonly longest: (limitMs: number) => number;
+}
+
+/** The bound of this process, or null in a process of one session, which has none. */
+let commandWaitBound: CommandWaitBound | null = null;
+
+/**
+ * Bound every command this process waits for synchronously, for the shared
+ * process at its start (`src/core/lock-wait-allowance.ts` holds the
+ * allowance). It lies here so that a process of one session loads nothing
+ * for it. Returns what ends it.
+ */
+export function boundCommandWaits(bound: CommandWaitBound): () => void {
+  commandWaitBound = bound;
+  return () => {
+    if (commandWaitBound === bound) commandWaitBound = null;
+  };
+}
+
+/**
+ * Run `fn`, which waits synchronously for a command with a time limit of
+ * `limitMs`, and hand it the limit to use: less than `limitMs` only in a
+ * process with a bound.
+ */
+export function waitingForCommand<T>(limitMs: number, fn: (allowedMs: number) => T): T {
+  return commandWaitBound === null ? fn(limitMs) : commandWaitBound.run(limitMs, fn);
+}
+
+/** Whether a command that asks for `limitMs` may be ended before it, so that no answer proves little. */
+export function commandWaitCut(limitMs: number): boolean {
+  return commandWaitBound !== null && commandWaitBound.longest(limitMs) < limitMs;
+}
+
 /**
  * A frozen-at-hello connection built from what a launcher sent: its own
- * copy of the environment (string values only) and its folder.
+ * copy of the environment (string values only; on Windows found in any
+ * letter case) and its folder.
  */
 export function connectionFrom(
   id: string,
   env: Readonly<Record<string, unknown>>,
   cwd: string,
+  platform: string = process.platform,
 ): ConnectionContext {
-  const own: Record<string, string | undefined> = {};
+  const own: Record<string, string | undefined> = platform === "win32" ? readInAnyCase({}) : {};
   for (const [name, value] of Object.entries(env)) {
     if (typeof value === "string") own[name] = value;
   }
   return Object.freeze({ id, env: own, cwd });
+}
+
+/**
+ * An environment as Windows keeps one: a variable is found whatever the case
+ * of its letters, and keeps the spelling it came with.
+ */
+function readInAnyCase(
+  base: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const spelled = new Map<string, string>();
+  const known = (key: string | symbol): string | symbol =>
+    typeof key === "string" ? (spelled.get(key.toUpperCase()) ?? key) : key;
+  return new Proxy(base, {
+    get: (kept, key) => Reflect.get(kept, known(key)),
+    has: (kept, key) => Reflect.has(kept, known(key)),
+    getOwnPropertyDescriptor: (kept, key) => Reflect.getOwnPropertyDescriptor(kept, known(key)),
+    defineProperty(kept, key, descriptor) {
+      if (typeof key === "string" && !spelled.has(key.toUpperCase())) {
+        spelled.set(key.toUpperCase(), key);
+      }
+      return Reflect.defineProperty(kept, known(key), descriptor);
+    },
+    deleteProperty(kept, key) {
+      const gone = Reflect.deleteProperty(kept, known(key));
+      if (typeof key === "string") spelled.delete(key.toUpperCase());
+      return gone;
+    },
+  });
 }
 
 /**

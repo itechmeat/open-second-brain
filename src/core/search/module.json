@@ -170,6 +170,10 @@
       "until": "core/graph claims this file and the import uses its door"
     },
     {
+      "imports": "core/lock-wait-allowance.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
       "imports": "core/math.ts",
       "until": "core/text claims this file and the import uses its door"
     },

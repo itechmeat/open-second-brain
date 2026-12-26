@@ -47,7 +47,7 @@ import {
   UNRESOLVED_AGENT,
   vaultFrozenRefusal,
 } from "./frozen-refusal.ts";
-import { StaleServerGuard } from "./stale-server.ts";
+import { rememberPackagePaths, StaleServerGuard } from "./stale-server.ts";
 import { assertNoCallerSuppliedReach } from "./reach-refusal.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { configuredVaultMissing, servedVault, type ServedVault } from "../core/store/store-only.ts";
@@ -1394,4 +1394,7 @@ export const MCP_ASSEMBLY: McpAssembly<MCPServerRuntimeOptions> = Object.freeze(
   errorResponse: (requestId: unknown, code: JsonRpcErrorCode, message: string) =>
     errorResponse(requestId, code, message),
   internalErrorResponse,
+  rememberPackagePaths: () => {
+    rememberPackagePaths();
+  },
 });

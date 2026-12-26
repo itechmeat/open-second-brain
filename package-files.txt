@@ -1,11 +1,12 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 10126146 bytes
-# Maximum unpacked size: 34963447 bytes
+# Maximum packed size: 10196644 bytes
+# Maximum unpacked size: 35195218 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
 ? native/forward/bin/darwin-x64/o2b-forward
 ? native/forward/bin/darwin-arm64/o2b-forward
+? native/forward/bin/win32-x64/o2b-forward.exe
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -27,7 +28,6 @@ hooks/hooks.json
 hooks/hygiene-digest.ts
 hooks/lib/active-context.ts
 hooks/lib/agent-context-blocks.ts
-hooks/lib/automated-run.ts
 hooks/lib/backlog-nudge-state.ts
 hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
@@ -78,6 +78,8 @@ hooks/stop-log-guardrail.ts
 hooks/subagent-inject.ts
 hooks/view-render.ts
 native/forward/build.sh
+native/forward/forward-core.h
+native/forward/o2b-forward-win.c
 native/forward/o2b-forward.c
 openclaw.plugin.json
 openclaw/index.js
@@ -1404,6 +1406,7 @@ src/core/project-history/index.ts
 src/core/project-history/module.json
 src/core/project-history/note-history.ts
 src/core/project-history/open.ts
+src/core/project-history/partner/codegraph-awaited.ts
 src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts
@@ -1844,6 +1847,7 @@ src/core/serving/network-server.ts
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts
+src/core/serving/shared/address.ts
 src/core/serving/shared/control.ts
 src/core/serving/shared/fd-channel.ts
 src/core/serving/shared/handed-over.ts
@@ -1853,7 +1857,9 @@ src/core/serving/shared/load-shared.ts
 src/core/serving/shared/lock.ts
 src/core/serving/shared/protocol.ts
 src/core/serving/shared/server.ts
+src/core/serving/shared/turns.ts
 src/core/serving/shared/watch-module.ts
+src/core/serving/shared/win32.ts
 src/core/serving/stdio.ts
 src/core/serving/token-source.ts
 src/core/serving/tool-profiles.ts

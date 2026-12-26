@@ -297,21 +297,22 @@
       "summary": "One MCP process per user, code root, version and config serves every session through a native forwarder.",
       "status": "experimental",
       "capabilities": [
-        "`OPEN_SECOND_BRAIN_SHARED_SERVER=on` makes `scripts/o2b mcp` run the C forwarder instead of a Bun server",
-        "The forwarder starts `mcp shared serve` on a 0700 Unix socket when none answers, and falls back on failure",
+        "`OPEN_SECOND_BRAIN_SHARED_SERVER` on, 1, true or yes: `o2b mcp`, npm install too, runs the native forwarder",
+        "The forwarder starts `mcp shared serve` on a private socket or pipe when none answers, or falls back",
         "Each connection gets its own scope, tool table, folder and environment, resolved as `o2b mcp` would",
-        "One write gate and eight read slots for all sessions; refuses another version, root, config or wide variable",
-        "A `flock` keeps one process per socket; it exits after `mcp_shared_idle_exit_s` (600 s) with no connection",
+        "One write gate and eight read slots for all sessions; refuses another version, root, config, variable or right",
+        "A file lock keeps one process per address; it exits after `mcp_shared_idle_exit_s` (600 s) with no connection",
         "`mcp shared status`, `drain` and `handover`; `o2b update` hands older versions over to their sessions' end",
-        "After a crash the forwarder reconnects and replays `initialize`; at the fourth it runs a server of its own",
+        "After a crash the forwarder reconnects; at the fourth, or after 25 s of silence, it runs a server of its own",
         "Sessions are served as plain descriptors and the runtime's heap timer is off: an idle process barely wakes",
         "With the switch on, `brain pulse watch` runs the pulse watch as a module of the process and holds it",
         "`o2b doctor` and the session start name an older process still serving a session, with the restart"
       ],
       "limits": [
-        "Off by default; Linux and macOS only, Windows keeps one process per session",
+        "Off by default; Windows on arm64 keeps one process per session",
         "A request in flight when the shared process ends gets an error; it may still have been carried out",
-        "The package carries a forwarder binary only for the four platforms the release builds"
+        "The package carries a forwarder binary only for the five platforms the release builds",
+        "The setting `mcp_shared_server` only turns sharing off; the variable goes before it"
       ],
       "surfaces": {
         "cli": ["mcp shared serve", "mcp shared status", "mcp shared drain", "mcp shared handover"]
@@ -330,6 +331,7 @@
         "shared server",
         "stdio forwarder",
         "unix socket",
+        "named pipe",
         "memory footprint",
         "idle exit"
       ]

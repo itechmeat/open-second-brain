@@ -35,6 +35,8 @@ const VALUES: Names = {
     "runInConnection",
     "absoluteVaultRoot",
     "currentConnection",
+    "boundCommandWaits",
+    "waitingForCommand",
   ],
   "./host-facts.ts": [
     "RUNTIME_FACTS",

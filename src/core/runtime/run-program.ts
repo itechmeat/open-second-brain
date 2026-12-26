@@ -17,6 +17,14 @@ import { spawn as nodeSpawn, spawnSync as nodeSpawnSync } from "node:child_proce
 import { closeSync, existsSync, openSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 
+import { waitingForCommand } from "./connection-context.ts";
+
+/** How long ending a tree on Windows may take. */
+const END_TREE_TIMEOUT_MS = 5_000;
+
+/** How long a program may take to say its version. */
+const VERSION_TIMEOUT_MS = 10_000;
+
 /** Wait between the termination signal and the kill signal. */
 export const RUN_PROGRAM_KILL_GRACE_MS = 5_000;
 
@@ -158,7 +166,9 @@ export function endTree(
   const invocation = treeKillInvocation(pid, platform);
   if (invocation !== null) {
     try {
-      spawnSync(invocation.command, [...invocation.args], { stdio: "ignore" });
+      waitingForCommand(END_TREE_TIMEOUT_MS, (timeout) =>
+        spawnSync(invocation.command, [...invocation.args], { stdio: "ignore", timeout }),
+      );
     } catch {
       // Best effort: the child may have left no tree to clean up.
     }
@@ -255,11 +265,9 @@ export function runProgram(
 
 /** The first line `<path> --version` prints, or `null` (ten second cap). */
 export function programVersion(path: string): string | null {
-  const out = nodeSpawnSync(path, ["--version"], {
-    timeout: 10_000,
-    encoding: "utf8",
-    shell: false,
-  });
+  const out = waitingForCommand(VERSION_TIMEOUT_MS, (timeout) =>
+    nodeSpawnSync(path, ["--version"], { timeout, encoding: "utf8", shell: false }),
+  );
   const line = (out.stdout ?? "").split("\n")[0]?.trim();
   return line !== undefined && line !== "" ? line : null;
 }

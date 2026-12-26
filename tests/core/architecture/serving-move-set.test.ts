@@ -23,7 +23,12 @@ const SHARED_DIR = "src/core/serving/shared";
 const SOURCE_SUFFIX = ".ts";
 const SHARED_FILES = 9;
 /** Added to the directory after the move, beside the nine files of the move set. */
-const LATER_SHARED_FILE = "load-shared.ts";
+const LATER_SHARED_FILES: ReadonlyArray<string> = [
+  "address.ts",
+  "load-shared.ts",
+  "turns.ts",
+  "win32.ts",
+];
 /** The files the next change moves besides `src/core/serving/shared/`. */
 const MOVED_BESIDE_SHARED: ReadonlyArray<string> = [
   "src/core/serving/http.ts",
@@ -40,7 +45,7 @@ const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
 
 function moveSet(): ReadonlySet<string> {
   const shared = readdirSync(join(ROOT, SHARED_DIR))
-    .filter((name) => name.endsWith(SOURCE_SUFFIX) && name !== LATER_SHARED_FILE)
+    .filter((name) => name.endsWith(SOURCE_SUFFIX) && !LATER_SHARED_FILES.includes(name))
     .map((name) => `${SHARED_DIR}/${name}`);
   return new Set([...shared, ...MOVED_BESIDE_SHARED]);
 }

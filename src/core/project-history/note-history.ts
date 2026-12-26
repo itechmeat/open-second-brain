@@ -19,8 +19,8 @@
 
 import { relative, resolve, sep } from "node:path";
 
-import { readCommits } from "./git/reader.ts";
-import type { GitCommit } from "./git/reader.ts";
+import { answeredByGit, GIT_MAX_OUTPUT_BYTES, gitCallIn, readCommitsSteps } from "./git/reader.ts";
+import type { GitCommit, GitSteps } from "./git/reader.ts";
 
 export interface NoteHistoryPhase {
   /** 0-based phase index, oldest first. */
@@ -72,6 +72,15 @@ export function decomposeNoteHistory(
   notePath: string,
   opts: DecomposeNoteHistoryOptions = {},
 ): NoteHistoryResult {
+  return answeredByGit(opts.repoPath ?? vault, noteHistorySteps(vault, notePath, opts));
+}
+
+/** The steps of {@link decomposeNoteHistory}. */
+function* noteHistorySteps(
+  vault: string,
+  notePath: string,
+  opts: DecomposeNoteHistoryOptions,
+): GitSteps<NoteHistoryResult> {
   const path = notePath.trim();
   if (path.length === 0) {
     return Object.freeze({
@@ -87,10 +96,10 @@ export function decomposeNoteHistory(
   if (opts.include !== undefined && !opts.include(vaultRelativePosix(vault, path))) {
     // The repository's own availability is asked without the path, so the
     // answer is the one a never-written path gets in this same vault.
-    const available = readCommits(repoPath, { maxCount: 1 }) !== null;
+    const available = (yield* readCommitsSteps(repoPath, { maxCount: 1 })) !== null;
     return available ? noCommits(path) : noHistory(path);
   }
-  const commits = readCommits(repoPath, {
+  const commits = yield* readCommitsSteps(repoPath, {
     path,
     ...(opts.maxCount !== undefined ? { maxCount: opts.maxCount } : {}),
   });
@@ -175,4 +184,42 @@ function noCommits(notePath: string): NoteHistoryResult {
 /** `path` as the vault-relative POSIX form the visibility predicate speaks. */
 function vaultRelativePosix(vault: string, path: string): string {
   return relative(resolve(vault), resolve(vault, path)).split(sep).join("/");
+}
+
+/** How long one git run may take while its caller waits for an answer. */
+const AWAITED_GIT_TIMEOUT_MS = 60_000;
+
+/**
+ * {@link decomposeNoteHistory} for a process that answers others while git
+ * reads the note: the same steps, results and refusals, with each git run
+ * awaited. What runs git that way is loaded here, for this caller alone.
+ */
+export async function decomposeNoteHistoryAwaited(
+  vault: string,
+  notePath: string,
+  opts: DecomposeNoteHistoryOptions = {},
+): Promise<NoteHistoryResult> {
+  const { awaitCommand, awaitSteps } = await import("../reliability/command-bridge.ts");
+  // A git run that was stopped says nothing about the repository, and the next
+  // one could still answer: together they would read as a repository whose
+  // commits do not touch the note. Once stopped, git gives no answer at all.
+  let stopped = false;
+  return awaitSteps(noteHistorySteps(vault, notePath, opts), async ({ args }) => {
+    if (stopped) return null;
+    const call = gitCallIn(opts.repoPath ?? vault, args);
+    try {
+      const run = await awaitCommand({
+        command: "git",
+        args: call.args,
+        env: call.env,
+        timeoutMs: AWAITED_GIT_TIMEOUT_MS,
+        maxOutputBytes: GIT_MAX_OUTPUT_BYTES,
+      });
+      stopped = run.status === null;
+      return run.status === 0 ? run.stdout : null;
+    } catch {
+      // No git on this machine reads as no history.
+      return null;
+    }
+  });
 }

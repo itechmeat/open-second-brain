@@ -93,6 +93,10 @@ carries the host.
   `.cmd` launchers set the same variable for their `bun` lookup. The
   install refuses a vault path containing `& | < > ^ % " !`, which cmd
   would split, expand or execute.
+- **Sessions that share a server** (`OPEN_SECOND_BRAIN_SHARED_SERVER=on`, off
+  by default) keep `o2b-forward.exe` running for as long as they are open.
+  Windows does not let a running program be replaced: close these sessions
+  before you update the package.
 - **Codex** runs a plugin hook's `commandWindows` on Windows, and
   codex-cli 0.172.0 runs it through PowerShell (reported on Windows
   PowerShell 5.1); codex-cli 0.169.0 ran it through `cmd.exe`. Every hook

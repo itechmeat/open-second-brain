@@ -32,7 +32,7 @@ import {
   repositoryFiltersOff,
   type RepositoryFiltersOff,
 } from "../../paths/index.ts";
-import { callerEnv } from "../../runtime/index.ts";
+import { callerEnv, waitingForCommand } from "../../runtime/index.ts";
 import {
   canonicalizeGitRemote,
   checkoutStateOf,
@@ -103,12 +103,21 @@ function isGitRepo(repoPath: string): boolean {
   return existsSync(join(resolve(repoPath), ".git"));
 }
 
+/**
+ * How long a git run without a bound of its own may take: a history of a
+ * million commits is read within it, and a git that hangs ends.
+ */
+export const GIT_COMMAND_TIMEOUT_MS = 10 * 60_000;
+
+/** The most output taken from one git run. */
+export const GIT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+
 interface RunGitOptions {
   /**
-   * Hard wall-clock bound for this invocation. Absent means "no bound",
-   * which is the historical behaviour every pre-existing caller keeps.
-   * A bounded caller (the workspace probe below, which runs inside a
-   * hook's process ceiling) passes the remaining slice of its budget.
+   * Hard wall-clock bound for this invocation, {@link GIT_COMMAND_TIMEOUT_MS}
+   * when absent. The shared MCP process allows less, what is left of its
+   * stretch (`lock-wait-allowance.ts`). A bounded caller (the workspace probe
+   * below, which runs inside a hook's process ceiling) passes the remaining slice of its budget.
    */
   readonly timeoutMs?: number;
   /** Discard git's stderr instead of inheriting the parent's. */
@@ -151,27 +160,55 @@ function childEnv(mode: RunGitOptions["env"]): NodeJS.ProcessEnv {
 function startGit(repoPath: string, args: ReadonlyArray<string>, opts: RunGitOptions): string {
   const call = gitFolderCall(resolve(repoPath), args, childEnv(opts.env));
   const told = opts.englishErrors === true;
-  return execFileSync("git", call.args, {
-    env: told ? { ...call.env, LC_ALL: "C" } : call.env,
-    encoding: "utf8",
-    maxBuffer: opts.maxOutputBytes ?? 64 * 1024 * 1024,
-    ...(opts.input !== undefined ? { input: opts.input } : {}),
-    // SIGKILL rather than SIGTERM: a git process wedged on a stalled
-    // network filesystem is exactly the case the bound exists for, and
-    // it is the case least likely to honour a polite signal.
-    ...(opts.timeoutMs !== undefined
-      ? { timeout: opts.timeoutMs, killSignal: "SIGKILL" as const }
-      : {}),
-    ...(opts.quiet === true || told
-      ? {
-          stdio: [
-            opts.input === undefined ? "ignore" : "pipe",
-            "pipe",
-            told ? "pipe" : "ignore",
-          ] as const,
-        }
-      : {}),
-  });
+  return waitingForCommand(opts.timeoutMs ?? GIT_COMMAND_TIMEOUT_MS, (timeout) =>
+    execFileSync("git", call.args, {
+      env: told ? { ...call.env, LC_ALL: "C" } : call.env,
+      encoding: "utf8",
+      maxBuffer: opts.maxOutputBytes ?? GIT_MAX_OUTPUT_BYTES,
+      ...(opts.input !== undefined ? { input: opts.input } : {}),
+      // SIGKILL rather than SIGTERM: a git process wedged on a stalled
+      // network filesystem is exactly the case the bound exists for, and
+      // it is the case least likely to honour a polite signal.
+      timeout,
+      killSignal: "SIGKILL",
+      ...(opts.quiet === true || told
+        ? {
+            stdio: [
+              opts.input === undefined ? "ignore" : "pipe",
+              "pipe",
+              told ? "pipe" : "ignore",
+            ] as const,
+          }
+        : {}),
+    }),
+  );
+}
+
+/** One git run a reading asks for. */
+export interface GitQuestion {
+  readonly args: ReadonlyArray<string>;
+  readonly quiet?: boolean;
+}
+
+/**
+ * The steps of a reading that stops at every git run and goes on with its
+ * output, or with null when it failed. {@link readCommits} runs git where
+ * it stands; `decomposeNoteHistoryAwaited` awaits it.
+ */
+export type GitSteps<T> = Generator<GitQuestion, T, string | null>;
+
+/** The call a git run in a folder is made with. */
+export function gitCallIn(repoPath: string, args: ReadonlyArray<string>) {
+  return gitFolderCall(resolve(repoPath), args, childEnv(undefined));
+}
+
+/** Run the steps in this process. */
+export function answeredByGit<T>(repoPath: string, steps: GitSteps<T>): T {
+  let step = steps.next();
+  while (step.done !== true) {
+    step = steps.next(runGit(repoPath, step.value.args, { quiet: step.value.quiet === true }));
+  }
+  return step.value;
 }
 
 function runGit(
@@ -208,8 +245,8 @@ const PARTIAL_CLONE_KEYS =
  * There only a rename that changed nothing is one, which the names of the
  * objects show, and a file renamed and edited is listed under both paths.
  */
-function logArgs(repoPath: string): string[] {
-  const partial = runGit(repoPath, ["config", "--get-regexp", PARTIAL_CLONE_KEYS], { quiet: true });
+function* logArgs(): GitSteps<string[]> {
+  const partial = yield { args: ["config", "--get-regexp", PARTIAL_CLONE_KEYS], quiet: true };
   return partial === null ? [...LOG_ARGS] : [...LOG_ARGS, "--find-renames=100%"];
 }
 
@@ -221,22 +258,30 @@ export function readCommits(
   repoPath: string,
   opts: ReadCommitsOptions,
 ): ReadonlyArray<GitCommit> | null {
+  return answeredByGit(repoPath, readCommitsSteps(repoPath, opts));
+}
+
+/** The steps of {@link readCommits}. */
+export function* readCommitsSteps(
+  repoPath: string,
+  opts: ReadCommitsOptions,
+): GitSteps<ReadonlyArray<GitCommit> | null> {
   if (!isGitRepo(repoPath)) return null;
   if (opts.sinceSha !== undefined && !isFullSha(opts.sinceSha)) {
     throw new Error(`sinceSha must be a full 40-hex git sha, got: ${String(opts.sinceSha)}`);
   }
-  const args = logArgs(repoPath);
+  const args = yield* logArgs();
   if (opts.maxCount !== undefined) {
     args.push(`--max-count=${Math.max(1, Math.floor(opts.maxCount))}`);
   }
   if (opts.sinceSha !== undefined) args.push(`${opts.sinceSha}..HEAD`);
   const pathspec = opts.path?.trim();
   if (pathspec !== undefined && pathspec.length > 0) args.push("--", pathspec);
-  const raw = runGit(repoPath, args);
+  const raw = yield { args };
   if (raw === null) {
     // `git log` exits non-zero on a repo with zero commits; report that
     // as empty history rather than breakage when the repo itself is fine.
-    return emptyRepoOrNull(repoPath);
+    return (yield { args: ["rev-parse", "--git-dir"] }) === null ? null : Object.freeze([]);
   }
   return Object.freeze(parseCommits(raw).toReversed());
 }
@@ -286,9 +331,13 @@ export function readCommitsBySha(
   const odd = shas.find((sha) => !isFullSha(sha));
   if (odd !== undefined) throw new Error(`not a full 40-hex git sha: ${odd}`);
   if (shas.length === 0) return [];
-  const raw = runGit(repoPath, [...logArgs(repoPath), "--no-walk=unsorted", "--stdin"], {
-    input: `${shas.join("\n")}\n`,
-  });
+  const raw = runGit(
+    repoPath,
+    [...answeredByGit(repoPath, logArgs()), "--no-walk=unsorted", "--stdin"],
+    {
+      input: `${shas.join("\n")}\n`,
+    },
+  );
   if (raw !== null) return parseCommits(raw);
   if (shas.length === 1) return null;
   const middle = Math.ceil(shas.length / 2);
@@ -366,10 +415,6 @@ export function readNewestShas(repoPath: string, head: string): ReadonlyArray<st
 /** Whether git runs and takes the directory for a repository, whatever its history. */
 export function isRepository(repoPath: string): boolean {
   return isGitRepo(repoPath) && runGit(repoPath, ["rev-parse", "--git-dir"]) !== null;
-}
-
-function emptyRepoOrNull(repoPath: string): ReadonlyArray<GitCommit> | null {
-  return isRepository(repoPath) ? Object.freeze([]) : null;
 }
 
 /**
@@ -1035,10 +1080,14 @@ export function derivedStoreGitState(vault: string, storeDir: string): DerivedSt
 function isIgnored(vault: string, path: string): boolean | null {
   const call = gitFolderCall(resolve(vault), ["check-ignore", "-q", "--", path], callerEnv());
   try {
-    execFileSync("git", call.args, {
-      env: call.env,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
+    waitingForCommand(GIT_COMMAND_TIMEOUT_MS, (timeout) =>
+      execFileSync("git", call.args, {
+        env: call.env,
+        stdio: ["ignore", "ignore", "ignore"],
+        timeout,
+        killSignal: "SIGKILL",
+      }),
+    );
     return true;
   } catch (error) {
     const status = (error as NodeJS.ErrnoException & { status?: number | null }).status;

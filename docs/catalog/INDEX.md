@@ -82,7 +82,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 - `mcp-server` — Serves the tools over stdio or HTTP with tool profiles, a two-pass catalog, parked large results and latency metrics. | kw: mcp server, model context protocol, tool filtering, lazy tool loading, result truncation
 - `mcp-access-tokens` [optional] — Named per-agent tokens for the HTTP transport, and one-command provisioning of a host, optionally with its token. | kw: api tokens, bearer authentication, per-agent credentials, token rotation, credential provisioning
 - `background-mcp-server` [optional] — Runs the HTTP server as a background service of the user. | kw: systemd, launchd, background service, restart
-- `shared-mcp-process` [experimental] — One MCP process per user, code root, version and config serves every session through a native forwarder. | kw: daemon, shared server, stdio forwarder, unix socket, memory footprint
+- `shared-mcp-process` [experimental] — One MCP process per user, code root, version and config serves every session through a native forwarder. | kw: daemon, shared server, stdio forwarder, unix socket, named pipe
 - `install-health` — Reports configuration, vault and plugin health, the installed version and a redacted config snapshot. | kw: health check, diagnostics, doctor command, self-test, readiness probe
 - `mcp-server-safeguards` — The MCP server refuses unknown arguments, survives stray faults, drains on shutdown and stops writing once outdated. | kw: graceful shutdown, input validation, fault tolerance, crash resilience, version skew
 

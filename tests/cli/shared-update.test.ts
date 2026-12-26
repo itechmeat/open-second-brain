@@ -42,7 +42,12 @@ import type {
   SharedWatchModule,
   WatchModuleState,
 } from "../../src/core/serving/shared/watch-module.ts";
-import { helloFor, openShared, type SharedTestClient } from "../helpers/shared-client.ts";
+import {
+  helloFor,
+  openShared,
+  type SharedTestClient,
+  TEST_SURROUNDINGS,
+} from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
@@ -99,12 +104,16 @@ function fakeWatch(on: boolean): SharedWatchModule & { stops: number } {
   return module;
 }
 
-function echoServer(): MCPServer {
+function echoServer(hangs: Array<() => void> = []): MCPServer {
   return {
     vault: null,
     reach: "local",
-    classifiesWrite: () => false,
+    classifiesWrite: (request: Record<string, unknown>) =>
+      String(request["method"]).startsWith("write"),
     async handleRequest(request: Record<string, unknown>) {
+      if (request["method"] === "write/hangs") {
+        await new Promise<void>((end) => hangs.push(end));
+      }
       return { jsonrpc: "2.0", id: request["id"], result: { method: request["method"] } };
     },
   } as unknown as MCPServer;
@@ -115,12 +124,17 @@ async function startAt(
   run: string,
   key: string,
   version: string,
-  options: { watch?: SharedWatchModule; root?: string; config?: string } = {},
+  options: {
+    watch?: SharedWatchModule;
+    root?: string;
+    config?: string;
+    /** Collects what ends each call whose method names a hang. */
+    hangs?: Array<() => void>;
+    setTimer?: (fn: () => void, ms: number) => { cancel(): void };
+  } = {},
 ): Promise<{ handle: SharedServerHandle; socket: string }> {
   const socket = join(run, "open-second-brain", `s-${key}.sock`);
-  const lock = await takeSharedLock(pathsBeside(socket).lock);
-  if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
-  locks.push(lock);
+  const lock = mustLock(await takeSharedLock(pathsBeside(socket).lock));
   const handle = await startSharedServer({
     assembly: MCP_ASSEMBLY,
     socketPath: socket,
@@ -130,13 +144,22 @@ async function startAt(
     idleExitMs: 60_000,
     log: () => {},
     ownEnv: { ...process.env },
+    surroundings: TEST_SURROUNDINGS,
     resolveLaunch: resolveMcpLaunch,
-    makeServer: () => echoServer(),
+    makeServer: () => echoServer(options.hangs),
+    ...(options.setTimer !== undefined ? { setTimer: options.setTimer } : {}),
     releaseLock: () => lock.release(),
     ...(options.watch !== undefined ? { watch: options.watch, held: true } : {}),
   });
   servers.push(handle);
   return { handle, socket };
+}
+
+/** The lock, which the test expects to get; let go after the test. */
+function mustLock(answer: Awaited<ReturnType<typeof takeSharedLock>>): SharedLock {
+  if (answer.kind !== "taken") throw new Error(`lock ${answer.kind}`);
+  locks.push(answer);
+  return answer;
 }
 
 /** What a key's socket adds to the runtime folder. */
@@ -194,6 +217,80 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     expect(current.handle.status().handed_over).toBe(false);
   });
 
+  test("an older version's process that let its sessions go and kept the watch gives it up", async () => {
+    const run = runtimeDir();
+    const watch = fakeWatch(true);
+    const calls: Array<() => void> = [];
+    const clock: Array<() => void> = [];
+    const old = await startAt(run, "1111111111111111", "0.0.1", {
+      watch,
+      hangs: calls,
+      setTimer: (fn) => {
+        clock.push(fn);
+        return { cancel: () => void clock.splice(clock.indexOf(fn), 1) };
+      },
+    });
+    const joined = async (): Promise<SharedTestClient> => {
+      const client = await openShared(
+        old.socket,
+        helloFor({
+          root: SHARED_CODE_ROOT,
+          version: "0.0.1",
+          cwd: mkTemp("o2b-shared-update-cwd-"),
+          env: { ...process.env },
+        }),
+      );
+      clients.push(client);
+      return client;
+    };
+    // A write hangs, another one waited its minute: the process hands over by itself.
+    const [a, b] = [await joined(), await joined()];
+    const hung = a.request("write/hangs");
+    // oxlint-disable-next-line no-await-in-loop -- until the write runs
+    while (calls.length === 0) await Bun.sleep(2);
+    const before = clock.length;
+    const waited = b.request("write/waits");
+    // oxlint-disable-next-line no-await-in-loop -- until the write waits
+    while (clock.length === before) await Bun.sleep(2);
+    clock.at(-1)?.();
+    expect((await waited)["error"]).toBeDefined();
+    expect(old.handle.status().watch?.state).toBe("on");
+
+    let started = 0;
+    const step = (dryRun: boolean, running = SERVER_VERSION) =>
+      sharedUpdateStep(
+        {
+          configPath: config(),
+          env: { XDG_RUNTIME_DIR: run },
+          running,
+          dryRun,
+          startWatch: async () => {
+            started += 1;
+            return 4242;
+          },
+        },
+        SHARED_OPS,
+      );
+    const outcomes = (report: Awaited<ReturnType<typeof step>>) =>
+      report.processes.map((p) => [p.action, p.watch, p.connections]);
+    // Not one of this very version, and nothing in a dry run.
+    expect(outcomes(await step(false, "0.0.1"))).toEqual([]);
+    expect(outcomes(await step(true))).toEqual([["would-hand-over", "stopped", 1]]);
+    expect([watch.stops, started]).toEqual([0, 0]);
+
+    const report = await step(false);
+    expect(outcomes(report)).toEqual([["handed-over", "stopped", 1]]);
+    expect(report.watch_started).toBe(4242);
+    expect([watch.stops, started]).toEqual([1, 1]);
+    // The hung call's session is kept.
+    calls[0]?.();
+    expect((await hung)["result"]).toEqual({ method: "write/hangs" });
+    // A second run finds nothing left to ask of it.
+    expect(await old.handle.done).toBe("handed-over");
+    servers.splice(servers.indexOf(old.handle), 1);
+    expect(outcomes(await step(false))).toEqual([]);
+  });
+
   test("a dry run hands nothing over; another install's process is left alone", async () => {
     const run = runtimeDir();
     const old = await startAt(run, "3333333333333333", "0.0.1");
@@ -222,7 +319,12 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     for (const ext of ["sock", "lock", "start", "log"]) {
       writeFileSync(join(dir, `s-5555555555555555.${ext}`), "");
     }
+    // What a process of Windows left that ended before its address was in place.
+    writeFileSync(join(dir, "s-5555555555555555.sock.77.tmp"), "");
+    writeFileSync(join(dir, "s-7777777777777777.sock.78.tmp"), "");
     const live = await startAt(run, "6666666666666666", SERVER_VERSION);
+    const starting = mustLock(await takeSharedLock(join(dir, "s-8888888888888888.lock")));
+    writeFileSync(join(dir, "s-8888888888888888.sock.79.tmp"), "");
     const report = await sharedUpdateStep(
       {
         configPath: config(),
@@ -233,8 +335,10 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
       },
       SHARED_OPS,
     );
-    expect(report.removed.length).toBe(4);
-    expect(readdirSync(dir).filter((n) => n.startsWith("s-5555"))).toEqual([]);
+    expect(report.removed.length).toBe(6);
+    expect(readdirSync(dir).filter((n) => /^s-(?:5555|7777)/.test(n))).toEqual([]);
+    expect(existsSync(join(dir, "s-8888888888888888.sock.79.tmp"))).toBe(true);
+    starting.release();
     expect(existsSync(live.socket)).toBe(true);
     expect(existsSync(pathsBeside(live.socket).lock)).toBe(true);
   });
@@ -365,7 +469,7 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     const dir = join(run, "open-second-brain");
     writeFileSync(join(dir, "s-bbbbbbbbbbbbbbbb.log"), "");
     const start = await takeSharedLock(join(dir, "s-bbbbbbbbbbbbbbbb.start"));
-    if (start === "held" || start === "unavailable") throw new Error(`lock ${start}`);
+    if (start.kind !== "taken") throw new Error(`lock ${start.kind}`);
     locks.push(start);
     const report = await sharedUpdateStep(
       {

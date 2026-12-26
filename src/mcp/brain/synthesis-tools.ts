@@ -466,8 +466,8 @@ async function toolBrainNoteHistory(
   const gapHours = positiveIntArg(args, "gap_hours");
   const maxCount = positiveIntArg(args, "max_count");
   const { openProjectHistory } = await import("../../core/project-history/index.ts");
-  const { decomposeNoteHistory } = await openProjectHistory().noteHistory();
-  const result = decomposeNoteHistory(ctx.vault, pathRaw.trim(), {
+  const { decomposeNoteHistoryAwaited } = await openProjectHistory().noteHistory();
+  const result = await decomposeNoteHistoryAwaited(ctx.vault, pathRaw.trim(), {
     ...(gapHours !== undefined ? { gapHours } : {}),
     ...(maxCount !== undefined ? { maxCount } : {}),
     // A page the caller may not read at its reach answers as a path no

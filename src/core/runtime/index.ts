@@ -25,6 +25,8 @@ export {
   startedForCheck,
   absoluteVaultRoot,
   currentConnection,
+  boundCommandWaits,
+  waitingForCommand,
 } from "./connection-context.ts";
 export type { ConnectionContext } from "./connection-context.ts";
 export {

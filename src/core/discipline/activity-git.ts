@@ -3,12 +3,15 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 import { gitFolderCall } from "../paths/index.ts";
-import { callerEnv } from "../runtime/index.ts";
+import { callerEnv, waitingForCommand } from "../runtime/index.ts";
 
 export interface ActivityWindow {
   readonly startUtc: Date;
   readonly endUtc: Date;
 }
+
+/** How long git may take over the commits of one window. */
+const ACTIVITY_GIT_TIMEOUT_MS = 60_000;
 
 export interface GitActivity {
   readonly commits: number;
@@ -38,7 +41,14 @@ export function gitActivity(path: string, win: ActivityWindow): GitActivity | nu
   );
   let raw: string;
   try {
-    raw = execFileSync("git", call.args, { encoding: "utf8", env: call.env });
+    raw = waitingForCommand(ACTIVITY_GIT_TIMEOUT_MS, (timeout) =>
+      execFileSync("git", call.args, {
+        encoding: "utf8",
+        env: call.env,
+        timeout,
+        killSignal: "SIGKILL",
+      }),
+    );
   } catch {
     // Surface git failure as `null` so the orchestrator can fall back to
     // mtime activity for this watched path. Returning zeros would mask a

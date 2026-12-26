@@ -17,7 +17,11 @@ import { tmpdir } from "node:os";
 
 import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
-import { resolveConflictFindings } from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
+import {
+  resolveConflictFindings,
+  resolveConflictFindingsAwaited,
+} from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
+import { runJsonCommandBridgeAwaited } from "../../../src/core/reliability/command-bridge.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { hygieneScanPort, resolveConflict } from "../../helpers/upkeep-ports.ts";
 
@@ -125,6 +129,20 @@ describe("resolveConflictFindings", () => {
     });
     expect(resolved[0]?.proposed_action).toBe("review");
     expect(String(resolved[0]?.evidence["resolver_error"])).toContain("exited 7");
+  });
+
+  test("the awaited form gives the findings of the synchronous one", async () => {
+    const findings = conflictFindings();
+    for (const command of [undefined, resolverCmd("supersede"), "exit 7"]) {
+      // eslint-disable-next-line no-await-in-loop
+      const awaited = await resolveConflictFindingsAwaited(vault, findings, {
+        resolveConflict: runJsonCommandBridgeAwaited,
+        resolverCmd: command,
+      });
+      expect(awaited).toEqual(
+        resolveConflictFindings(vault, findings, { resolveConflict, resolverCmd: command }),
+      );
+    }
   });
 
   test("non-conflict findings pass through untouched", () => {

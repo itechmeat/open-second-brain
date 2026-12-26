@@ -23,7 +23,7 @@ import {
 import {
   alive,
   BUN,
-  canRun,
+  canShare,
   forwarderHarness,
   handshake,
   INIT,
@@ -33,6 +33,7 @@ import {
   socketOf,
   statusOf,
   waitFor,
+  whyNot,
 } from "./fixtures/forwarder-sessions.ts";
 import { trapFolder } from "../../helpers/trapped-folder.ts";
 
@@ -158,7 +159,7 @@ async function loseFourTimes(session: Session, taken: readonly Taken[]): Promise
   }
 }
 
-describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
+describe.skipIf(!canShare)(`a session outlives a failing shared process${whyNot}`, () => {
   test(
     "after three crashes a shared process serves it, after the fourth a server of its own, and other sessions share as before",
     async () => {
@@ -201,7 +202,7 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
       }
       const { takeSharedLock } = await loadSharedLock();
       const free = await takeSharedLock(pathsBeside(socket).lock);
-      if (typeof free === "string") throw new Error(`the lock is ${free}`);
+      if (free.kind !== "taken") throw new Error(`the lock is ${free.kind}`);
       free.release();
 
       // Another session starts the shared process, which alone holds the
@@ -210,7 +211,7 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
       expect(await handshake(other)).toBe(tools);
       const status = await statusOf(socket);
       expect(status?.["connections"]).toHaveLength(1);
-      expect(await takeSharedLock(pathsBeside(socket).lock)).toBe("held");
+      expect(await takeSharedLock(pathsBeside(socket).lock)).toEqual({ kind: "held" });
       if (process.platform === "linux") {
         expect(sharedPidsUnder(run)).toEqual([Number(status?.["pid"])]);
       }
@@ -349,7 +350,7 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
     { timeout: 60_000 },
   );
 
-  // The forwarder waits 30 seconds for the answer to the replayed handshake.
+  // The forwarder waits ten seconds for the answer to the replayed handshake.
   test(
     "a shared process that welcomes the session and stays silent: a server of its own answers the next call",
     async () => {

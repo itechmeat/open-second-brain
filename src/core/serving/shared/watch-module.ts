@@ -13,10 +13,13 @@
  *    The process does not exit for idleness while it holds the module.
  *  - `auto`: the process was started by a session's forwarder. The module
  *    starts only where nothing else would run the service: the machine
- *    switch allows it, no unit of the installer is on the machine, the
- *    machine is on the brain store and serves the web page or writes the
- *    Markdown page. The process still exits after its idle period with no
- *    session, and the service with it.
+ *    switch allows it, that session was no automated run, no unit of the
+ *    installer is on the machine, the machine is on the brain store and
+ *    serves the web page or writes the Markdown page. The process still
+ *    exits after its idle period with no session, and the service with it.
+ *    In a process an automated run started the module stays off for good: a
+ *    later session's start hook starts the service, which takes the place
+ *    of the process.
  *
  * A machine never runs two services for one store: the module goes through
  * the service's own single-instance claim (`startPulseWatch` reports a
@@ -27,6 +30,7 @@
  */
 
 import type { PulseWatchService, WatchClock } from "../../pages/index.ts";
+import { automatedRun } from "../../text/index.ts";
 
 /** How the module was asked to run. */
 export type WatchModuleMode = "held" | "auto";
@@ -61,7 +65,7 @@ export class WatchModuleConfigError extends Error {}
 export interface PulseWatchModuleOptions {
   readonly mode: WatchModuleMode;
   readonly configPath: string;
-  /** The process environment the auto checks read (the machine switch). */
+  /** The process environment the auto checks read: that of the session which started the process. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly log: (line: string) => void;
   /** Test seam: the service's clocks. */
@@ -106,6 +110,7 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
       const { pulseWatchAutoOff, pulseWatchUnitInstalled } = await openPages().unit();
       const { processDirsEnv } = await import("../../runtime/index.ts");
       if (pulseWatchAutoOff(opts.env)) return off("the machine switch keeps it from starting");
+      if (automatedRun(opts.env)) return off("an automated run started this process");
       if (pulseWatchUnitInstalled(processDirsEnv())) {
         return off("the installer's unit runs the service on this machine");
       }

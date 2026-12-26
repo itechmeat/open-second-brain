@@ -125,4 +125,17 @@ describe("connection context", () => {
     );
     expect(seen).toBe("timer");
   });
+
+  test("on Windows a variable is found in any letter case and keeps its spelling", () => {
+    const { env } = connectionFrom("w", { Path: "a", OTHER: "o" }, "/w", "win32");
+    expect([env["PATH"], env["path"], "pATH" in env]).toEqual(["a", "a", true]);
+    env["PATH"] = "b";
+    expect({ ...env }).toEqual({ Path: "b", OTHER: "o" });
+    delete env["path"];
+    expect([env["Path"], Object.keys(env)]).toEqual([undefined, ["OTHER"]]);
+    env["PATH"] = "c";
+    expect({ ...env }).toEqual({ OTHER: "o", PATH: "c" });
+    const elsewhere = connectionFrom("l", { Path: "a" }, "/l", "linux");
+    expect(elsewhere.env["PATH"]).toBeUndefined();
+  });
 });

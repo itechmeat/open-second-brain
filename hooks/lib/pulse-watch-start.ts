@@ -34,12 +34,15 @@
  * only then. Never throws.
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   noteMissingPulseOperation,
   pulseViewOperations,
 } from "../../src/core/maintenance/pulse-operations.ts";
-import { automatedRun } from "./automated-run.ts";
-import { readDeviceId } from "../../src/core/config.ts";
+import { readDeviceId, resolveMcpSharedServer } from "../../src/core/config.ts";
+import { automatedRun, sharedForwarderPath, sharedWatchWanted } from "../../src/core/text/index.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
 import { openPages, runningPulseWatch } from "../../src/core/pages/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
@@ -78,6 +81,12 @@ const answer = (outcome: PulseWatchSessionOutcome, pid: number | null = null) =>
   outcome,
   pid,
 });
+
+/** Whether this install brings the program a session joins the shared MCP process with. */
+function forwarderInstalled(): boolean {
+  const path = sharedForwarderPath(process.platform, process.arch);
+  return path !== null && existsSync(join(import.meta.dir, "..", "..", ...path));
+}
 
 /** Start the watch service of this machine's store when nothing else runs it (see the module docblock). */
 export async function startPulseWatchAtSessionStart(
@@ -121,7 +130,13 @@ export async function startPulseWatchAtSessionStart(
     const watch = await openPages().watch();
     try {
       const { HOST_PULSE_LAUNCH } = await import("../../src/core/maintenance/detached-launcher.ts");
-      const pid = watch.spawnPulseWatch(store, configPath, HOST_PULSE_LAUNCH);
+      const pid = watch.spawnPulseWatch(store, configPath, HOST_PULSE_LAUNCH, {
+        shared: sharedWatchWanted(
+          process.env,
+          resolveMcpSharedServer(configPath),
+          forwarderInstalled,
+        ),
+      });
       watch.appendPulseWatchLog(
         store,
         `session start: started the watch service (pid ${pid})`,

@@ -127,7 +127,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  */
 
 import { MissingOperationError } from "../../src/core/paths/index.ts";
-import { sessionStamp } from "../../src/core/text/index.ts";
+import { automatedRun, sessionStamp } from "../../src/core/text/index.ts";
 import {
   discoverConfig,
   readDeviceId,
@@ -144,7 +144,6 @@ import type { AskVerdictFn } from "../../src/core/pulse/index.ts";
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
 import { detectHookRuntimeOnDemand, runsPulseToolWrite } from "./detect.ts";
-import { automatedRun } from "./automated-run.ts";
 import { resolveHookModelVault } from "./hook-vault.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/index.ts";

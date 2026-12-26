@@ -22,7 +22,7 @@ export const FORBIDDEN_PACKED_PATHS = [
 
 /**
  * What a release tarball must carry beyond the manifest: every optional
- * path (the four forwarder binaries the release job built), as a regular
+ * path (the five forwarder binaries the release job built), as a regular
  * file with the owner's execute bit, read from `tar -tvzf` lines. A local
  * build leaves them out, and that is never an error there; a release that
  * lacks one would run every session of that platform on the old path.
@@ -211,9 +211,13 @@ function runPack(): { paths: string[]; sizes: PackSizes } {
 
 /** The forwarder binaries the package carries when CI built them (`native/forward/build.sh`). */
 export const OPTIONAL_PACKED_PATHS: readonly string[] = Object.freeze(
-  ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"].map(
-    (platform) => `native/forward/bin/${platform}/o2b-forward`,
-  ),
+  [
+    "linux-x64/o2b-forward",
+    "linux-arm64/o2b-forward",
+    "darwin-x64/o2b-forward",
+    "darwin-arm64/o2b-forward",
+    "win32-x64/o2b-forward.exe",
+  ].map((binary) => `native/forward/bin/${binary}`),
 );
 
 function manifestText(paths: string[], sizes: PackSizes): string {
@@ -246,7 +250,7 @@ function main(): void {
     }
     process.stdout.write(
       process.argv.includes("--release")
-        ? "tarball paths, sizes and the four forwarder binaries verified\n"
+        ? "tarball paths, sizes and the five forwarder binaries verified\n"
         : "tarball paths and sizes verified\n",
     );
     return;

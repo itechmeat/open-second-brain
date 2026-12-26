@@ -822,15 +822,23 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "inside `withDestructiveSnapshot`, which the destructive-site census holds, and the " +
       "plan is re-measured inside that recovery point so a newly referenced payload survives.",
   },
-  "src/core/serving/shared/server.ts": {
+  "src/core/serving/shared/address.ts": {
     categories: [C.machineArtifact],
-    calls: ["renameSync", "unlinkSync"],
+    calls: ["renameSync", "rmSync", "unlinkSync", "writeFileSync"],
     reason:
-      "the shared MCP process (behind OPEN_SECOND_BRAIN_SHARED_SERVER) removes its own Unix " +
-      "socket when it stops, and moves it to a name of its own when it hands over to a newer " +
-      "process, in both cases only while the file is still the one it bound (same inode). " +
-      "The socket lives in the user's runtime folder, never in a vault, and is no content a " +
-      "shared writer could author.",
+      "the shared MCP process (behind OPEN_SECOND_BRAIN_SHARED_SERVER) removes its own address " +
+      "when it stops, and moves it to a name of its own when it hands over to a newer process, " +
+      "in both cases only while the address is still its own. At its start it moves the new " +
+      "address over what an ended process left; the caller holds the lock then. The address is its " +
+      "Unix socket, on Windows a file that names its pipe, written whole under another name first, and that one is removed when it could not be put in place. It lives in the user's runtime folder, never in " +
+      "a vault, and is no content a shared writer could author.",
+  },
+  "src/core/serving/shared/lock.ts": {
+    categories: [C.machineArtifact],
+    calls: ["unlinkSync"],
+    reason:
+      "whether a file of the runtime folder can be locked at all is asked with an empty file of " +
+      "its own name, removed before the question (on Windows after it); never in a vault.",
   },
   "src/core/brain/notes/pending/settlement.ts": {
     categories: [C.machineArtifact],
@@ -1698,15 +1706,16 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 91 -> 92: `src/core/dream/trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 93 -> 94: the anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
- * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
+ * 94 -> 95: the shared MCP process (`src/core/serving/shared/address.ts`) removes its own socket in the user's runtime folder when it stops.
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
  * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
  * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 101 -> 100: `src/core/store-migration/transition-watermark.ts` writes the watermark through the shared atomic writer, owner-only.
  * 100 -> 105: the audit ledger, the symlink-safe file layer of the store, two device-local records of the store migration and the page writer of the human view join when the vocabulary is read through a door as well; none of the five is a new write.
  * 105 -> 106: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are claimed by a rename and deleted once told, in device-local state, never in a vault.
+ * 106 -> 107: the shared MCP process's lock (`src/core/serving/shared/lock.ts`) removes the empty file with which it asks whether its runtime folder has file locks.
  */
-const DIRECT_WRITE_ROWS = 106;
+const DIRECT_WRITE_ROWS = 107;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -2161,7 +2170,7 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/delivery/anticipatory-queue.ts`), device-local machine state, no note.
- * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/server.ts`), machine state, no note.
+ * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/address.ts`), machine state, no note.
  * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
@@ -2170,8 +2179,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 100 -> 99: the watermark of the transition import (`src/core/store-migration/transition-watermark.ts`) goes through the shared atomic writer.
  * 99 -> 104: the five modules that join when the vocabulary is read through a door as well; none writes a note a channel is stamped on.
  * 104 -> 105: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
+ * 105 -> 106: the lock probe of the shared MCP process (`src/core/serving/shared/lock.ts`), an empty file of the runtime folder, no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 105;
+const UNSTAMPED_DIRECT_ROWS = 106;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

@@ -23,6 +23,7 @@
 
 import type { DrainOutcome } from "./drain-state.ts";
 import {
+  INTERNAL_ERROR,
   INVALID_REQUEST,
   PARSE_ERROR,
   type JsonRpcNotification,
@@ -87,6 +88,23 @@ export interface StdioTransportHandle {
  */
 const TOOLS_LIST_METHOD = "tools/list";
 
+/** One call's place in a queue it shares with other sessions. */
+export interface CallTurn {
+  /** Its turn is here: `false` when it was dismissed meanwhile, and must not run. */
+  came(): boolean;
+}
+
+/** The queues of a process that serves several sessions, watched from outside. */
+export interface CallTurns {
+  /** A call begins to wait; `dismissed` is called at most once, when its turn will not come. */
+  wait(dismissed: () => void): CallTurn;
+}
+
+/** What a call reads whose turn never came. Safe to repeat, and it says so. */
+const TURN_NEVER_CAME =
+  "the request was not carried out: calls of other sessions kept the shared MCP server busy for " +
+  "too long. The session continues on a new server; send the request again";
+
 export interface ServeStdioOptions {
   readonly stdin?: Readable;
   readonly stdout?: Writable;
@@ -133,6 +151,12 @@ export interface ServeStdioOptions {
    */
   readonly readSlots?: ReadSlots;
   /**
+   * Told of every call that waits for the gate or a slot above, so the
+   * process can end the wait. A process of its own leaves it unset: its
+   * calls wait for calls of the same session only.
+   */
+  readonly turns?: CallTurns;
+  /**
    * Run each dispatch inside this scope. The shared MCP process passes its
    * connection's context here (`runInConnection`), so a request's work,
    * and everything it starts, reads that connection's caller.
@@ -174,13 +198,21 @@ export const STDIO_READ_CONCURRENCY = 4;
  */
 export class WriteGate {
   #tail: Promise<void> = Promise.resolve();
+  readonly #between: () => Promise<void> | void;
+
+  /**
+   * `between` runs after each write, before the next one starts. The shared
+   * MCP process passes a turn of its event loop: writes of several sessions
+   * would otherwise follow each other without one, and nobody would be
+   * answered until the last was done.
+   */
+  constructor(between: () => Promise<void> | void = () => {}) {
+    this.#between = between;
+  }
 
   run(body: () => Promise<void>): Promise<void> {
     const run = this.#tail.then(body);
-    this.#tail = run.then(
-      () => undefined,
-      () => undefined,
-    );
+    this.#tail = run.then(this.#between, this.#between);
     return run;
   }
 }
@@ -368,6 +400,32 @@ export async function serveStdio<R extends TransportRuntime>(
     }
   };
 
+  // Run `body` when `enter` gives it its turn. A turn that never comes
+  // answers the request, ends its window and settles here, so the loop and
+  // a drain stop waiting for it; `body` then does not run even when the
+  // queue reaches it later.
+  const inTurn = (
+    request: Record<string, unknown>,
+    finish: () => void,
+    enter: (body: () => Promise<void>) => Promise<void>,
+    body: () => Promise<void>,
+  ): Promise<void> => {
+    const turns = ioOpts.turns;
+    if (turns === undefined) return enter(body);
+    return new Promise<void>((settled) => {
+      const turn = turns.wait(() => {
+        if ("id" in request) {
+          writeFrame(stdout, ops.errorResponse(request["id"], INTERNAL_ERROR, TURN_NEVER_CAME));
+        }
+        finish();
+        settled();
+      });
+      enter(async () => {
+        if (turn.came()) await body();
+      }).then(settled, () => settled());
+    });
+  };
+
   // The read path. `readsInFlight` is the slot count; the loop is the
   // only reader, so the single-waiter `slotFreed` release is enough.
   const readPromises = new Set<Promise<void>>();
@@ -388,13 +446,19 @@ export async function serveStdio<R extends TransportRuntime>(
     const run = (
       slots === undefined
         ? dispatch(request, finish)
-        : slots.acquire().then(async (release) => {
-            try {
-              await dispatch(request, finish);
-            } finally {
-              release();
-            }
-          })
+        : inTurn(
+            request,
+            finish,
+            async (body) => {
+              const release = await slots.acquire();
+              try {
+                await body();
+              } finally {
+                release();
+              }
+            },
+            () => dispatch(request, finish),
+          )
     ).then(
       () => undefined,
       () => undefined,
@@ -432,17 +496,20 @@ export async function serveStdio<R extends TransportRuntime>(
     // does, and the loop awaits this twin - a rejection here would fall
     // out of the `for await` and kill the loop a framed error already
     // answered for.
-    const run = writeGate
-      .run(async () => {
+    const run = inTurn(
+      request,
+      finish,
+      (body) => writeGate.run(body),
+      async () => {
         while (readPromises.size > 0) {
           await Promise.all(readPromises);
         }
         await dispatch(request, finish);
-      })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+      },
+    ).then(
+      () => undefined,
+      () => undefined,
+    );
     writePromises.add(run);
     void run.finally(() => {
       writePromises.delete(run);

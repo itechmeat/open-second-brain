@@ -186,6 +186,7 @@ import {
   unparkSqliteFileSet,
 } from "../sqlite-file-set.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
+import { lockWaitAllowanceLeft, spendingArchiveCommand } from "../lock-wait-allowance.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 
 // ----- Errors ---------------------------------------------------------------
@@ -987,7 +988,7 @@ function describeExistingPath(path: string): string {
  *   2. Cover the derived store FIRST, so a refusal leaves no tar behind.
  *   3. List the top-level entries under `Brain/`, drop the excluded ones.
  *   4. `tar -c -C <vault> Brain/<entry> ...` streamed into `zstd -19`
- *      (or `gzip -9` fallback) → output file.
+ *      (or `gzip -9` fallback; {@link packingLevels}) → output file.
  *
  * Using `--exclude=Brain/.snapshots` is tempting, but tar's exclude
  * pattern matching is shell-dependent and prone to subtle surprises
@@ -1575,6 +1576,26 @@ function discardStoreArchive(
   }
 }
 
+/** The compression levels of an archive, by the tool that packs it. */
+interface PackingLevels {
+  readonly zstd: string;
+  readonly gzip: number;
+}
+
+const THOROUGH_PACKING: PackingLevels = { zstd: "-19", gzip: 9 };
+
+/**
+ * A process that bounds its synchronous waits serves other callers on the
+ * same thread, and the compressor blocks them all. Measured on 106 MB of
+ * text, level 19 took 18.5 s and level 9 took 0.6 s for an archive a fifth
+ * larger. The archive is read by the same decompressor either way.
+ */
+const QUICK_PACKING: PackingLevels = { zstd: "-9", gzip: 6 };
+
+function packingLevels(): PackingLevels {
+  return lockWaitAllowanceLeft() === null ? THOROUGH_PACKING : QUICK_PACKING;
+}
+
 /**
  * Compress the producer's stdout into `outPath`, choosing zstd when the
  * host has it and gzip otherwise.
@@ -1621,12 +1642,12 @@ function compressInto(
     // zstd gives its output the mode of its input.
     chmodSync(payload.path, ARCHIVE_MODE);
     if (tools.zstd) {
-      runCompressor("zstd", ["-19", "-q", "-o", partial, payload.path], runId);
+      runCompressor("zstd", [packingLevels().zstd, "-q", "-o", partial, payload.path], runId);
     } else {
       // No zstd: gzip in-process. `node:zlib` ships with every runtime this
       // tool supports, so a snapshot never depends on a `gzip` binary -
-      // which native Windows does not have. Level 9 matches the `gzip -9`
-      // this replaced, byte format included, so older readers restore it
+      // which native Windows does not have. Level 9 (THOROUGH_PACKING)
+      // matches the `gzip -9` this replaced, byte format included, so older readers restore it
       // unchanged.
       gzipFileExclusive(payload.path, partial, runId);
     }
@@ -1796,15 +1817,16 @@ function gzipFileExclusive(source: string, outPath: string, runId: string): void
     const input = openSync(source, "r");
     try {
       const chunk = Buffer.allocUnsafe(GZIP_MEMBER_INPUT_BYTES);
+      const level = packingLevels().gzip;
       let wroteMember = false;
       for (;;) {
         const read = readSync(input, chunk, 0, chunk.length, null);
         if (read === 0) break;
-        writeFully(out, gzipSync(chunk.subarray(0, read), { level: 9 }));
+        writeFully(out, gzipSync(chunk.subarray(0, read), { level }));
         wroteMember = true;
       }
       // An empty source still produces a valid (one-member) gzip file.
-      if (!wroteMember) writeFully(out, gzipSync(Buffer.alloc(0), { level: 9 }));
+      if (!wroteMember) writeFully(out, gzipSync(Buffer.alloc(0), { level }));
     } finally {
       closeSync(input);
     }
@@ -1938,7 +1960,8 @@ export function resolveMaxInflatedBytes(env: NodeJS.ProcessEnv = process.env): n
 }
 
 /**
- * `spawnSync` with the snapshot tool timeout. A run that hits it is killed
+ * `spawnSync` with the snapshot tool timeout, or what the archive programs'
+ * allowance has left in a process that serves several sessions. A run that hits it is killed
  * (SIGKILL: a tool that ignored its input closing will not honour a polite
  * signal either) and reported as a {@link BrainSnapshotError} that names
  * the tool and the bound. Every other outcome is returned unchanged for
@@ -1950,23 +1973,31 @@ function spawnSnapshotTool(
   options: SpawnSyncOptions,
   runId: string,
 ): SpawnSyncReturns<Buffer> {
-  const timeoutMs = resolveSnapshotToolTimeoutMs();
+  const limitMs = resolveSnapshotToolTimeoutMs();
+  let timeoutMs = limitMs;
   // A writer lock held across this run (the restore's, a store archive's)
   // is kept fresh while the thread is blocked in the child, bounded by the
   // timeout the child is killed at plus one stale window for the kill.
-  const r = keepWriterLeasesFresh(
-    timeoutMs + resolveWriterLockStaleMs(),
-    () =>
-      spawnSync(cmd, [...args], {
-        ...options,
-        timeout: timeoutMs,
-        killSignal: "SIGKILL",
-      }) as SpawnSyncReturns<Buffer>,
-  );
+  const r = spendingArchiveCommand(limitMs, (allowedMs) => {
+    timeoutMs = allowedMs;
+    return keepWriterLeasesFresh(
+      timeoutMs + resolveWriterLockStaleMs(),
+      () =>
+        spawnSync(cmd, [...args], {
+          ...options,
+          timeout: timeoutMs,
+          killSignal: "SIGKILL",
+        }) as SpawnSyncReturns<Buffer>,
+    );
+  });
   if ((r.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    const wayOut =
+      timeoutMs < limitMs
+        ? "this process serves several sessions and cannot wait longer; run the same operation with the o2b command"
+        : `raise ${SNAPSHOT_TOOL_TIMEOUT_ENV} for a very large tree`;
     throw new BrainSnapshotError(
       `${cmd} did not finish within ${timeoutMs} ms and was stopped; ` +
-        `no archive was published (raise ${SNAPSHOT_TOOL_TIMEOUT_ENV} for a very large tree)`,
+        `no archive was published (${wayOut})`,
       runId,
       { cause: r.error },
     );

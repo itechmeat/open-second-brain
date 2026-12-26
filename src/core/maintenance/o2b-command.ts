@@ -20,7 +20,7 @@
  * for any other entry script and on Windows.
  */
 import { bunStartFlags, readerRequestRuns } from "../paths/index.ts";
-import { callerCwd, callerSpawnCwd } from "../runtime/index.ts";
+import { callerCwd, callerSpawnCwd, waitingForCommand } from "../runtime/index.ts";
 import { closeSync, mkdirSync, openSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -293,27 +293,29 @@ export function spawnSelfDetached(
   const limitMs = opts.startLimitMs ?? REPARENT_LAUNCHER_TIMEOUT_MS;
   const fd = openStderrLog(opts);
   try {
-    const result = Bun.spawnSync({
-      cmd: [process.execPath, ...bunStartFlags(REPO_ROOT, platform), "-e", REPARENT_LAUNCHER],
-      // The launcher runs in the root folder; the child runs in this
-      // process's folder, as a direct child would.
-      cwd: "/",
-      env: {
-        ...env,
-        [REPARENT_PAYLOAD_ENV]: JSON.stringify({ argv: [...argv], cwd: callerCwd() }),
-      },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: fd ?? "ignore",
-      timeout: limitMs,
-    });
+    const result = waitingForCommand(limitMs, (timeout) =>
+      Bun.spawnSync({
+        cmd: [process.execPath, ...bunStartFlags(REPO_ROOT, platform), "-e", REPARENT_LAUNCHER],
+        // The launcher runs in the root folder; the child runs in this
+        // process's folder, as a direct child would.
+        cwd: "/",
+        env: {
+          ...env,
+          [REPARENT_PAYLOAD_ENV]: JSON.stringify({ argv: [...argv], cwd: callerCwd() }),
+        },
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: fd ?? "ignore",
+        timeout,
+      }),
+    );
     const out = result.stdout.toString();
     const pid = /^pid:(\d+)$/.exec(out)?.[1];
     if (result.exitCode === 0 && pid !== undefined) return { pid: Number(pid) };
     const reason = out.startsWith("error:")
       ? out.slice("error:".length)
       : result.exitedDueToTimeout === true
-        ? `the launcher did not answer within ${limitMs} ms`
+        ? `the launcher did not answer within its time limit of at most ${limitMs} ms`
         : `the launcher exited with ${result.signalCode ?? `code ${result.exitCode}`}`;
     throw new Error(`could not start ${argv[0] ?? "the child"}: ${reason}`);
   } finally {

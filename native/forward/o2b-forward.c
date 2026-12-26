@@ -2,13 +2,14 @@
  * o2b-forward: the stdio forwarder of the shared MCP process.
  *
  * `scripts/o2b mcp ...` runs this program instead of a Bun server of its own
- * when OPEN_SECOND_BRAIN_SHARED_SERVER=on and the binary for the platform
+ * when the switch of the shared process is on and the binary for the platform
  * exists. It connects the session's stdin and stdout to the shared process's
  * Unix socket and copies bytes both ways; it holds no MCP state but the
  * session's handshake lines, which it replays to the next server after a loss.
  *
  *   o2b-forward <code-root> <bun> mcp [argv...]
  *   o2b-forward --print-socket <code-root> <bun> mcp [argv...]
+ *   o2b-forward --surroundings
  *
  * What it does, in order (docs/mcp.md "Shared server"):
  *
@@ -20,17 +21,28 @@
  *    The socket folder is $XDG_RUNTIME_DIR/open-second-brain, else
  *    $TMPDIR/open-second-brain-<uid>; it must be a real folder of this user
  *    with mode 0700, or the session runs as a process of its own.
+ *    A machine config that says `mcp_shared_server: off` ends here with a
+ *    server of the session's own, unless the variable says on. So does a
+ *    session whose inherited rights cannot all be read (read_inherited):
+ *    nothing says that they are those of the other sessions.
  * 2. Connects. When nothing answers, it takes the start lock beside the
  *    socket (flock), connects once more, and otherwise starts
  *    `<bun> run <root>/src/cli/main.ts mcp shared serve --socket <path>`
  *    detached (own session, folder /, stdin and stdout /dev/null, stderr to
- *    the log beside the socket), waiting at most O2B_FORWARD_START_MS
- *    milliseconds (default 5000) for it to answer.
- * 3. Sends the hello (protocol, version, root, argv, folder, environment) and
- *    reads one line back. A welcome starts the copy; a refusal, like every
- *    failure before the first byte of stdin is read, replaces this program
- *    with `<bun> run <root>/src/cli/main.ts mcp [argv...]`, the path a
- *    session took before the shared process existed.
+ *    the log beside the socket). It learns how that process ended when it
+ *    ends before anybody answers: exit code 2 says that this machine cannot
+ *    share, after any other end it starts another one, and after the second
+ *    end that was no orderly one it gives up. When half of the time passed
+ *    without an end or an answer it starts one more: the first may be one
+ *    that waits. All of this and step 3, over every try, take at most
+ *    O2B_FORWARD_START_MS milliseconds (default 5000).
+ * 3. Sends the hello (protocol, version, root, argv, folder, environment, what
+ *    the session inherited) and
+ *    reads one line back. A welcome starts the copy; a refusal of a process
+ *    that is ending is asked again as in step 2; every other refusal, like
+ *    every failure before the first byte of stdin is read, replaces this
+ *    program with `<bun> run <root>/src/cli/main.ts mcp [argv...]`, the path
+ *    a session took before the shared process existed.
  * 4. Copies whole lines both ways with poll(). When the socket ends while
  *    stdin is open (the shared process crashed or was drained), every request
  *    it had taken and not answered is answered here with a JSON-RPC error,
@@ -41,8 +53,14 @@
  *    After each of the first RECONNECTS losses it connects again (starting a
  *    process if needed), sends the hello and the cached `initialize` and
  *    `notifications/initialized` lines, drops the answer to that `initialize`,
- *    and goes on.
- * 5. After the next loss, and when no shared process can be reached or one
+ *    and goes on. A connection that lasted STEADY_MS begins the count of
+ *    losses again. The machine config is read once more before each of them:
+ *    a switch that says off by now ends in step 5.
+ *    A process that owes an answer and says nothing for ASK_MS is asked, below
+ *    the JSON-RPC lines, whether it is there; one that says nothing for
+ *    QUIET_SPANS times that counts as lost, and is not asked again: step 5.
+ * 5. After the next loss, a silent process or a switch that says off, and when
+ *    no shared process can be reached or one
  *    welcomes the session and does not answer the replayed `initialize`, it
  *    starts the Bun server of its own as a child, says so in one line on
  *    stderr, replays the same lines to it and stays with it: it never goes
@@ -52,10 +70,15 @@
  * 6. Ends when stdin ends: it half-closes the socket, copies what is still
  *    coming to stdout, and exits when the socket ends.
  *
- * Standard C and POSIX only; no library beyond the C library.
+ * What does not depend on the system lies in forward-core.h, which the
+ * forwarder for Windows (o2b-forward-win.c) includes too. Standard C and POSIX
+ * only; no library beyond the C library.
  */
 
 #define _GNU_SOURCE
+#ifdef __APPLE__
+#include <dlfcn.h>
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -66,6 +89,7 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -74,35 +98,9 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "forward-core.h"
+
 extern char **environ;
-
-#define PROTOCOL 1
-#define LINE_MAX_BYTES (1024 * 1024)
-/* The longest hello the server reads (SHARED_HELLO_MAX_BYTES in
-   src/core/serving/shared/protocol.ts; a test holds the two equal). */
-#define HELLO_MAX_BYTES (1024 * 1024)
-#define HELLO_REPLY_MS 10000
-/* How long a shared process may take to answer the replayed `initialize`. */
-#define REPLAY_REPLY_MS 30000
-/* The losses of the shared process after which a session connects to it again;
-   after the next one it goes on with a server of its own (reconnect). */
-#define RECONNECTS 3
-
-/*
- * Variables that name one session, its agent or its secret, never the shared
- * process (SHARED_SESSION_ONLY_ENV in src/core/runtime/connection-context.ts; a test holds
- * the two lists equal): removed from the environment the shared process starts
- * with, so the first session's identity is not the process's own.
- */
-static const char *const SESSION_ONLY_ENV[] = {
-    "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
-    "OPEN_SECOND_BRAIN_SESSION_ID",
-    "CLAUDE_CODE_SESSION_ID",
-    "OPEN_SECOND_BRAIN_SESSION_ROLE",
-    "OPEN_SECOND_BRAIN_LANE_ID",
-    "OPEN_SECOND_BRAIN_WORK_ID",
-    "VAULT_AGENT_NAME",
-};
 
 static const char *g_root;
 static const char *g_bun;
@@ -114,10 +112,10 @@ static char g_config_arg[4096];
 
 /* ---------- small helpers ---------- */
 
-static long now_ms(void) {
+static ms_t now_ms(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
-  return (long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+  return (ms_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
 static void sleep_ms(long ms) {
@@ -144,48 +142,219 @@ static int write_all(int fd, const char *buf, size_t len) {
   return 0;
 }
 
+static int to_session(const char *data, size_t len) { return write_all(1, data, len); }
+
 static void set_cloexec(int fd) { fcntl(fd, F_SETFD, FD_CLOEXEC); }
 
-/* A growable byte buffer. */
-typedef struct {
-  char *data;
-  size_t len, cap;
-} buf_t;
-
-static int buf_add(buf_t *b, const char *s, size_t n) {
-  if (b->len + n + 1 > b->cap) {
-    size_t cap = b->cap ? b->cap : 4096;
-    while (cap < b->len + n + 1) cap *= 2;
-    char *d = realloc(b->data, cap);
-    if (!d) return -1;
-    b->data = d;
-    b->cap = cap;
+/*
+ * Send to a shared process, which may stop reading at any moment: 0, or -1 when
+ * it is gone or made no room by `deadline`. `sent` counts what it took.
+ */
+static int send_by(int s, const char *data, size_t len, size_t *sent, ms_t deadline) {
+  while (*sent < len) {
+    ssize_t n = send(s, data + *sent, len - *sent, MSG_DONTWAIT);
+    if (n >= 0) {
+      *sent += (size_t)n;
+      continue;
+    }
+    if (errno == EINTR) continue;
+    if (errno != EAGAIN && errno != EWOULDBLOCK) return -1;
+    ms_t left = deadline - now_ms();
+    if (left <= 0) {
+      errno = ETIMEDOUT;
+      return -1;
+    }
+    struct pollfd p = {s, POLLOUT, 0};
+    poll(&p, 1, (int)left);
   }
-  memcpy(b->data + b->len, s, n);
-  b->len += n;
-  b->data[b->len] = 0;
   return 0;
 }
 
-static int buf_str(buf_t *b, const char *s) { return buf_add(b, s, strlen(s)); }
+/* ---------- what this process inherited ---------- */
 
-/* Append `s` as a JSON string literal. */
-static int buf_json(buf_t *b, const char *s) {
-  if (buf_str(b, "\"")) return -1;
-  for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
-    char esc[8];
-    if (*p == '"' || *p == '\\') {
-      esc[0] = '\\';
-      esc[1] = (char)*p;
-      if (buf_add(b, esc, 2)) return -1;
-    } else if (*p < 0x20) {
-      snprintf(esc, sizeof esc, "\\u%04x", *p);
-      if (buf_str(b, esc)) return -1;
-    } else if (buf_add(b, (const char *)p, 1)) {
-      return -1;
-    }
+/* The limits that end a program or fail its reads and writes. The soft limit of open files is
+   left out: the runtime raises it itself. So are those of core dumps and locked memory. */
+static int read_limits(void) {
+  static const struct {
+    const char *name;
+    int which;
+  } limits[] = {{"fsize", RLIMIT_FSIZE}, {"as", RLIMIT_AS},       {"data", RLIMIT_DATA},
+                {"cpu", RLIMIT_CPU},     {"nproc", RLIMIT_NPROC}, {"stack", RLIMIT_STACK},
+                {"nofile", RLIMIT_NOFILE}};
+  buf_t text = {0};
+  char one[64];
+  int bad = 0, whole = 1;
+  for (size_t i = 0; !bad && i < sizeof limits / sizeof *limits; i++) {
+    struct rlimit l;
+    whole = getrlimit(limits[i].which, &l) == 0;
+    if (!whole) break;
+    if (limits[i].which == RLIMIT_NOFILE) l.rlim_cur = l.rlim_max;
+    snprintf(one, sizeof one, "%s%s=%llu/%llu", i ? " " : "", limits[i].name,
+             (unsigned long long)l.rlim_cur, (unsigned long long)l.rlim_max);
+    bad = buf_str(&text, one);
   }
-  return buf_str(b, "\"");
+  bad = bad || fact("limits", whole ? text.data : NULL);
+  free(text.data);
+  return bad;
+}
+
+static int by_gid(const void *a, const void *b) {
+  const gid_t x = *(const gid_t *)a, y = *(const gid_t *)b;
+  return x < y ? -1 : x > y;
+}
+
+/* The group of new files and the groups that open others, which a user may be given and taken
+   while programs run. */
+static int read_groups(void) {
+  int n = getgroups(0, NULL);
+  gid_t *all = n < 0 ? NULL : malloc(((size_t)n + 1) * sizeof *all);
+  if (all) n = getgroups(n, all);
+  if (!all || n < 0) {
+    free(all);
+    return fact("groups", NULL);
+  }
+  qsort(all, (size_t)n, sizeof *all, by_gid);
+  buf_t text = {0};
+  char one[24];
+  snprintf(one, sizeof one, "%lu:", (unsigned long)getegid());
+  int bad = buf_str(&text, one);
+  for (int i = 0; !bad && i < n; i++) {
+    if (i > 0 && all[i] == all[i - 1]) continue;
+    snprintf(one, sizeof one, " %lu", (unsigned long)all[i]);
+    bad = buf_str(&text, one);
+  }
+  bad = bad || fact("groups", text.data);
+  free(text.data);
+  free(all);
+  return bad;
+}
+
+#ifdef __APPLE__
+
+/* A sandbox names no profile a program could compare, so only its absence is a value. The
+   system has no header for the question. */
+static int read_confinement(void) {
+  int (*check)(pid_t, const char *, int, ...) = NULL;
+  *(void **)&check = dlsym(RTLD_DEFAULT, "sandbox_check");
+  return fact("confinement", check && check(getpid(), NULL, 0) == 0 ? "none" : NULL);
+}
+
+static int read_kernel_facts(void) { return read_confinement(); }
+
+#else
+
+/* The start of a small file of /proc into `out`: its length, or -1. */
+static ssize_t small_file(const char *path, char *out, size_t size) {
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return -1;
+  ssize_t n = read(fd, out, size - 1);
+  int err = errno;
+  close(fd);
+  errno = err;
+  if (n >= 0) out[n] = 0;
+  return n;
+}
+
+/* A namespace by its number. A kernel without one of a kind has no two of it. */
+static int read_namespace(const char *name, const char *file) {
+  char path[64], id[64];
+  snprintf(path, sizeof path, "/proc/self/ns/%s", file);
+  ssize_t n = readlink(path, id, sizeof id - 1);
+  if (n > 0) {
+    id[n] = 0;
+    return fact(name, id);
+  }
+  return fact(name, errno == ENOENT && access("/proc/self/ns/mnt", F_OK) == 0 ? "none" : NULL);
+}
+
+/* The word after `name` on its line of /proc/self/status, or NULL. */
+static const char *status_word(const char *status, const char *name, char out[32]) {
+  const size_t n = strlen(name);
+  for (const char *at = status; at; at = strchr(at, '\n')) {
+    at += *at == '\n';
+    if (strncmp(at, name, n) != 0 || at[n] != ':') continue;
+    at += n + 1 + strspn(at + n + 1, " \t");
+    const size_t len = strcspn(at, " \t\n");
+    if (len == 0 || len >= 32) return NULL;
+    memcpy(out, at, len);
+    out[len] = 0;
+    return out;
+  }
+  return NULL;
+}
+
+/*
+ * What the kernel lets this process do. A system call filter does not say what
+ * it lets through, and neither does a file system sandbox (Landlock), which any
+ * process with NoNewPrivs may have: only the absence of both is a value.
+ */
+static int read_rights(void) {
+  char status[8192], word[32];
+  if (small_file("/proc/self/status", status, sizeof status) <= 0) status[0] = 0;
+  static const char *const sets[] = {"CapPrm", "CapEff", "CapBnd", "CapAmb"};
+  buf_t caps = {0};
+  int bad = 0, whole = 1;
+  for (int i = 0; !bad && i < 4; i++) {
+    const char *set = status_word(status, sets[i], word);
+    whole = whole && set;
+    bad = buf_str(&caps, i ? " " : "") || buf_str(&caps, set ? set : "");
+  }
+  bad = bad || fact("capabilities", whole ? caps.data : NULL);
+  free(caps.data);
+  const char *kept = status_word(status, "NoNewPrivs", word);
+  int free_ = kept && strcmp(kept, "0") == 0;
+  const char *filter = status_word(status, "Seccomp", word);
+  free_ = free_ && filter && strcmp(filter, "0") == 0;
+  return bad || fact("rights", free_ ? "whole" : NULL) ? -1 : 0;
+}
+
+/* The label of the security module; every profile that confines nothing is one. */
+static int read_confinement(void) {
+  char label[4096];
+  ssize_t n = small_file("/proc/self/attr/current", label, sizeof label);
+  if (n < 0) return fact("confinement", errno == EINVAL || errno == ENOENT ? "none" : NULL);
+  size_t len = strcspn(label, "\n");
+  label[len] = 0;
+  if (len == 0 || (size_t)n == sizeof label - 1) return fact("confinement", len ? NULL : "none");
+  /* "a program (unconfined)" of AppArmor. */
+  const char *mode = strrchr(label, '(');
+  return fact("confinement", mode && strcmp(mode, "(unconfined)") == 0 ? "unconfined" : label);
+}
+
+static int read_kernel_facts(void) {
+  return read_namespace("mount", "mnt") || read_namespace("network", "net") ||
+                 read_namespace("user", "user") || read_namespace("process", "pid") ||
+                 read_namespace("host", "uts") || read_namespace("time", "time") ||
+                 read_rights() || read_confinement()
+             ? -1
+             : 0;
+}
+
+#endif
+
+/*
+ * Fill `g_inherited`: 0, or -1 without memory. A fact counts when another value
+ * of it would change what a session reads, writes or reaches, or the files it
+ * leaves. Left out: the control group, priorities and processors, which decide
+ * how fast and not what; the keyring, which nothing here reads; the terminal,
+ * the folder, the signals and the open files, which start_shared sets anew.
+ */
+static int read_inherited(void) {
+  struct stat top;
+  char text[64];
+  const mode_t mask = umask(077);
+  umask(mask);
+  snprintf(text, sizeof text, "%04o", (unsigned)mask);
+  int bad = fact("umask", text);
+  const int seen = stat("/", &top) == 0;
+  if (seen) {
+    snprintf(text, sizeof text, "%llu:%llu", (unsigned long long)top.st_dev,
+             (unsigned long long)top.st_ino);
+  }
+  return bad || fact("root", seen ? text : NULL) || read_groups() || read_limits() ||
+                 read_kernel_facts() || buf_str(&g_inherited, "}")
+             ? -1
+             : 0;
 }
 
 /* ---------- the old path ---------- */
@@ -207,7 +376,7 @@ static int add_bun_flags(char **args, int i) {
 static void run_own_server(const char *why) {
   if (why) {
     char line[512];
-    snprintf(line, sizeof line, "%s; running this session as a process of its own", why);
+    snprintf(line, sizeof line, OWN_FROM_THE_START, why);
     note(line);
   }
   char entry[4096];
@@ -228,15 +397,6 @@ static void run_own_server(const char *why) {
 
 /* ---------- where the shared process lives ---------- */
 
-static uint64_t fnv_add(uint64_t h, const char *s, int nul) {
-  for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
-    h ^= *p;
-    h *= 0x100000001b3ULL;
-  }
-  if (nul) h *= 0x100000001b3ULL; /* the NUL byte: h ^= 0 then multiply */
-  return h;
-}
-
 static const char *env_or_empty(const char *name) {
   const char *v = getenv(name);
   return v ? v : "";
@@ -251,31 +411,14 @@ static int read_version(void) {
   size_t n = fread(text, 1, sizeof text - 1, f);
   fclose(f);
   text[n] = 0;
-  char *p = strstr(text, "\"version\"");
-  if (!p) return -1;
-  p = strchr(p + 9, '"');
-  if (!p) return -1;
-  char *q = strchr(++p, '"');
-  if (!q || (size_t)(q - p) >= sizeof g_version) return -1;
-  memcpy(g_version, p, (size_t)(q - p));
-  g_version[q - p] = 0;
-  return 0;
+  return version_in(text, g_version, sizeof g_version);
 }
 
 /* The --config value, made absolute against this folder (the server runs in /). */
 static void find_config_arg(void) {
-  const char *found = NULL;
-  for (int i = 1; i <= g_argc; i++) {
-    const char *w = g_argv[i];
-    if (strcmp(w, "--config") == 0 && i + 1 <= g_argc) {
-      found = g_argv[i + 1];
-      i++;
-    } else if (strncmp(w, "--config=", 9) == 0) {
-      found = w + 9;
-    }
-  }
+  const char *found = config_word(g_argc, g_argv);
   g_config_arg[0] = 0;
-  if (!found || !found[0]) return;
+  if (!found) return;
   if (found[0] == '/') {
     snprintf(g_config_arg, sizeof g_config_arg, "%s", found);
     return;
@@ -325,6 +468,35 @@ static void config_for_key(char *out, size_t size) {
   snprintf(out, size, "%.*s/.config/open-second-brain/config.yaml", hl, home);
 }
 
+/* ---------- the switch ---------- */
+
+/* Whether the machine config says `mcp_shared_server: off` (setting_word). A config that is
+   there and cannot be read may say off. */
+static int setting_is_off(void) {
+  char path[4096];
+  config_for_key(path, sizeof path);
+  FILE *f = fopen(path, "r");
+  if (!f) return errno != ENOENT;
+  buf_t text = {0};
+  char chunk[4096];
+  size_t got;
+  int broken = 0;
+  while (!broken && (got = fread(chunk, 1, sizeof chunk, f)) > 0) broken = buf_add(&text, chunk, got);
+  broken = broken || ferror(f);
+  int word = broken ? -1 : setting_word(text.data, text.len);
+  free(text.data);
+  fclose(f);
+  return broken || word == 0;
+}
+
+/* Whether the session shall not be shared: the launcher read the variable alone, and a host
+   started from a desktop has none, so the machine config can still say off. */
+static int switched_off(void) {
+  const char *variable = env_or_empty("OPEN_SECOND_BRAIN_SHARED_SERVER");
+  int word = on_off_word(variable, strlen(variable));
+  return word == 0 || (word < 0 && setting_is_off());
+}
+
 /* 0 when the paths are set and the folder is this user's alone. */
 static int derive_paths(int make_dir, const char **why) {
   char dir[200];
@@ -348,11 +520,7 @@ static int derive_paths(int make_dir, const char **why) {
   }
   char config[4096];
   config_for_key(config, sizeof config);
-  uint64_t h = 0xcbf29ce484222325ULL;
-  h = fnv_add(h, g_root, 1);
-  h = fnv_add(h, g_version, 1);
-  h = fnv_add(h, config, 1);
-  h = fnv_add(h, env_or_empty("HOME"), 0);
+  const uint64_t h = key_of(g_root, g_version, config, env_or_empty("HOME"));
   char stem[224];
   snprintf(stem, sizeof stem, "%s/s-%016llx", dir, (unsigned long long)h);
   snprintf(g_sock, sizeof g_sock, "%s.sock", stem);
@@ -384,6 +552,9 @@ static int try_connect(void) {
   memset(&a, 0, sizeof a);
   a.sun_family = AF_UNIX;
   memcpy(a.sun_path, g_sock, strlen(g_sock));
+  /* A process that takes nobody fills its queue: this one asks again instead of waiting in it.
+     It stays so: not every system lets one send alone go without waiting. */
+  fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK);
   if (connect(s, (struct sockaddr *)&a, sizeof a) != 0) {
     close(s);
     return -1;
@@ -391,38 +562,15 @@ static int try_connect(void) {
   return s;
 }
 
-/* Start the shared process, detached; the caller holds the start lock. */
-static void start_shared(void) {
-  pid_t pid = fork();
-  if (pid < 0) return;
-  if (pid > 0) {
-    int status;
-    waitpid(pid, &status, 0); /* the middle child exits at once */
-    return;
-  }
-  setsid();
-  if (fork() != 0) _exit(0); /* the server is nobody's child */
-  if (chdir("/") != 0) _exit(1);
-  int devnull = open("/dev/null", O_RDWR);
-  struct stat st;
-  int trunc = (stat(g_log, &st) == 0 && st.st_size > 4 * 1024 * 1024) ? O_TRUNC : O_APPEND;
-  int log = open(g_log, O_WRONLY | O_CREAT | trunc, 0600);
-  if (devnull >= 0) {
-    dup2(devnull, 0);
-    dup2(devnull, 1);
-  }
-  if (log >= 0) dup2(log, 2);
-  else if (devnull >= 0) dup2(devnull, 2);
-  /* The server keeps nothing of this session but its three standard
-     descriptors: not the two opened here, not one the host handed down. */
-  long open_max = sysconf(_SC_OPEN_MAX);
-  if (open_max < 0 || open_max > 65536) open_max = 65536;
-  for (int fd = 3; fd < open_max; fd++) close(fd);
-  for (size_t k = 0; k < sizeof SESSION_ONLY_ENV / sizeof *SESSION_ONLY_ENV; k++)
-    unsetenv(SESSION_ONLY_ENV[k]);
+/* What the program in between tells of a process that a signal ended. */
+#define BY_SIGNAL 255
+
+/* The shared process itself: never returns. */
+static void run_shared(void) {
+  for (size_t k = 0; k < SESSION_ONLY_COUNT; k++) unsetenv(SESSION_ONLY_ENV[k]);
   char entry[4096];
   snprintf(entry, sizeof entry, "%s/src/cli/main.ts", g_root);
-  char *args[12 + BUN_FLAGS];
+  char *args[14 + BUN_FLAGS];
   int i = 0;
   args[i++] = (char *)g_bun;
   args[i++] = "run";
@@ -433,6 +581,8 @@ static void start_shared(void) {
   args[i++] = "serve";
   args[i++] = "--socket";
   args[i++] = g_sock;
+  args[i++] = "--surroundings";
+  args[i++] = g_inherited.data;
   if (g_config_arg[0]) {
     args[i++] = "--config";
     args[i++] = g_config_arg;
@@ -441,18 +591,150 @@ static void start_shared(void) {
   /* The runtime's repeating heap timer off (SHARED_GC_TIMER_ENV in
      src/core/serving/shared-socket.ts): an idle shared process then barely wakes. */
   setenv("BUN_GC_TIMER_DISABLE", "1", 1);
+  /* A host may block a signal, and that would last for every session. */
+  sigset_t none;
+  sigemptyset(&none);
+  sigprocmask(SIG_SETMASK, &none, NULL);
   execvp(g_bun, args);
   _exit(127);
 }
 
-static long start_budget_ms(void) {
-  const char *v = getenv("O2B_FORWARD_START_MS");
-  long ms = v ? strtol(v, NULL, 10) : 0;
-  return ms > 0 && ms <= 60000 ? ms : 5000;
+/*
+ * One start of the shared process: the program in between, and this side of a
+ * pair with it. The shared process must be nobody's child, since some hosts
+ * end the children of a server, and only a parent learns how a process ended.
+ * So a program in between is its parent while this one waits for an answer,
+ * tells one byte when it ends, and is gone as soon as this side is closed.
+ */
+typedef struct {
+  pid_t pid;
+  int fd;
+} start_t;
+
+/* Start the shared process, detached; the caller holds the start lock. -1 when that failed. */
+static int start_shared(start_t *st) {
+  int sv[2];
+  if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) return -1;
+  set_cloexec(sv[0]);
+  set_cloexec(sv[1]);
+  st->pid = fork();
+  if (st->pid != 0) {
+    close(sv[1]);
+    if (st->pid < 0) {
+      close(sv[0]);
+      return -1;
+    }
+    st->fd = sv[0];
+    return 0;
+  }
+  setsid();
+  if (chdir("/") != 0) _exit(1);
+  int devnull = open("/dev/null", O_RDWR);
+  /* Without it the server would keep the host's own input and output. */
+  if (devnull < 0) _exit(1);
+  struct stat info;
+  /* Always to append: another process may write to the same log. */
+  int trunc = stat(g_log, &info) == 0 && info.st_size > LOG_MAX_BYTES ? O_TRUNC : 0;
+  int log = open(g_log, O_WRONLY | O_CREAT | O_APPEND | trunc, 0600);
+  dup2(devnull, 0);
+  dup2(devnull, 1);
+  dup2(log >= 0 ? log : devnull, 2);
+  /* The server keeps nothing of this session but its three standard
+     descriptors: not those opened here, not one the host handed down. */
+  long open_max = sysconf(_SC_OPEN_MAX);
+  if (open_max < 0 || open_max > 65536) open_max = 65536;
+  for (int fd = 3; fd < open_max; fd++)
+    if (fd != sv[1]) close(fd);
+  pid_t server = fork();
+  if (server < 0) _exit(1);
+  if (server == 0) run_shared();
+  for (;;) {
+    int status;
+    pid_t gone = waitpid(server, &status, WNOHANG);
+    if (gone == server) {
+      unsigned char how = WIFEXITED(status) ? (unsigned char)WEXITSTATUS(status) : BY_SIGNAL;
+      write_all(sv[1], (const char *)&how, 1);
+      _exit(0);
+    }
+    /* The other side is closed: somebody answers, or the forwarder is gone. */
+    struct pollfd p = {sv[1], POLLIN, 0};
+    if (poll(&p, 1, 20) > 0) _exit(0);
+  }
+}
+
+/* Let go of a start: the program in between ends, the shared process stays. */
+static void start_left(start_t *st) {
+  close(st->fd);
+  while (waitpid(st->pid, NULL, 0) < 0 && errno == EINTR) {
+  }
+}
+
+/* How the process of a start ended, or -1 while it runs. */
+static int start_ended(const start_t *st) {
+  struct pollfd p = {st->fd, POLLIN, 0};
+  if (poll(&p, 1, 0) <= 0) return -1;
+  unsigned char how;
+  return read(st->fd, &how, 1) == 1 ? how : BY_SIGNAL;
+}
+
+/* The way to a shared process that welcomes the session: one time limit over every try. */
+typedef struct {
+  ms_t deadline;
+  int broken; /* starts that ended in no orderly way */
+} way_t;
+
+static way_t way_begins(void) {
+  way_t w = {now_ms() + ms_of(getenv("O2B_FORWARD_START_MS"), START_MOST_MS, START_MS), 0};
+  return w;
+}
+
+/*
+ * Start shared processes until one answers; the caller holds the start lock.
+ * The connected socket, or -1.
+ */
+static int start_until_answered(way_t *w, const char **why) {
+  start_t starts[STARTS];
+  int running = 0;
+  int s = -1;
+  ms_t half = now_ms() + (w->deadline - now_ms()) / 2;
+  *why = WHY_LATE;
+  for (;;) {
+    for (int i = 0; i < running;) {
+      int how = start_ended(&starts[i]);
+      if (how < 0) {
+        i++;
+        continue;
+      }
+      start_left(&starts[i]);
+      starts[i] = starts[--running];
+      if (how == CANNOT_SHARE) {
+        *why = WHY_CANNOT_SHARE;
+        goto out;
+      }
+      if (how != SERVED_ALREADY && how != NO_PLACE && ++w->broken >= 2) {
+        *why = WHY_ENDED_TWICE;
+        goto out;
+      }
+    }
+    /* Looked at after the ends: one that ended because another serves is no reason to start. */
+    if ((s = try_connect()) >= 0 || now_ms() >= w->deadline) goto out;
+    if (running == 0 || (running < STARTS && now_ms() >= half)) {
+      if (start_shared(&starts[running]) == 0) {
+        running++;
+      } else if (running == 0) { /* else the one that runs may still answer */
+        *why = WHY_NOT_STARTED;
+        goto out;
+      }
+    }
+    sleep_ms(20);
+  }
+out:
+  while (running > 0) start_left(&starts[--running]);
+  return s;
 }
 
 /* A connected socket to the shared process, starting one when needed; -1 on failure. */
-static int reach_shared(const char **why) {
+static int reach_shared(way_t *w, const char **why) {
   int s = try_connect();
   if (s >= 0) return s;
   int lk = open(g_lock, O_RDWR | O_CREAT, 0600);
@@ -461,27 +743,21 @@ static int reach_shared(const char **why) {
     return -1;
   }
   set_cloexec(lk);
-  long deadline = now_ms() + start_budget_ms();
   while (flock(lk, LOCK_EX | LOCK_NB) != 0) {
     if (errno != EWOULDBLOCK && errno != EINTR) {
       close(lk);
       *why = "the start lock cannot be taken";
       return -1;
     }
-    if (now_ms() > deadline) {
+    if (now_ms() > w->deadline) {
       close(lk);
-      *why = "the shared server did not start in time";
+      *why = WHY_LATE;
       return -1;
     }
     sleep_ms(10);
   }
-  s = try_connect();
-  if (s < 0) {
-    start_shared();
-    while ((s = try_connect()) < 0 && now_ms() < deadline) sleep_ms(20);
-  }
+  s = start_until_answered(w, why);
   close(lk); /* releases the start lock */
-  if (s < 0) *why = "the shared server did not start in time";
   return s;
 }
 
@@ -492,30 +768,9 @@ static int build_hello(buf_t *out) {
   buf_t b = {0};
   char cwd[4096];
   if (!getcwd(cwd, sizeof cwd)) return -1;
-  char num[32];
-  snprintf(num, sizeof num, "%d", PROTOCOL);
-  int bad = buf_str(&b, "{\"o2b_hello\":1,\"protocol\":") || buf_str(&b, num) ||
-            buf_str(&b, ",\"version\":") || buf_json(&b, g_version) ||
-            buf_str(&b, ",\"root\":") || buf_json(&b, g_root) || buf_str(&b, ",\"argv\":[");
-  for (int i = 1; !bad && i <= g_argc; i++) {
-    bad = (i > 1 && buf_str(&b, ",")) || buf_json(&b, g_argv[i]);
-  }
-  bad = bad || buf_str(&b, "],\"cwd\":") || buf_json(&b, cwd) || buf_str(&b, ",\"env\":{");
-  int first = 1;
-  for (char **e = environ; !bad && *e; e++) {
-    char *eq = strchr(*e, '=');
-    if (!eq || eq == *e) continue;
-    char *name = strndup(*e, (size_t)(eq - *e));
-    if (!name) {
-      bad = 1;
-      break;
-    }
-    bad = (!first && buf_str(&b, ",")) || buf_json(&b, name) || buf_str(&b, ":") ||
-          buf_json(&b, eq + 1);
-    free(name);
-    first = 0;
-  }
-  bad = bad || buf_str(&b, "}}\n");
+  int bad = hello_begin(&b, g_version, g_root, g_argc, g_argv, cwd);
+  for (char **e = environ; !bad && *e; e++) bad = hello_env(&b, *e);
+  bad = bad || hello_inherited(&b) || buf_str(&b, "}\n");
   if (bad) {
     free(b.data);
     return -1;
@@ -524,39 +779,30 @@ static int build_hello(buf_t *out) {
   return 0;
 }
 
-/* What a wait for a line ends with besides 0 and -1: the peer hung up first. */
-#define PEER_CLOSED (-2)
-/* What a replay ends with besides those: the host ended the session meanwhile. */
-#define HOST_GONE (-3)
+/* Whether the error of a read says nothing about the peer, so that it is tried again. */
+static int read_again(int err) { return err == EINTR || err == EAGAIN || err == EWOULDBLOCK; }
 
 /* Whether the error of a read or a write says that the peer is gone. */
 static int peer_gone(int err) { return err == EPIPE || err == ECONNRESET || err == ENOTCONN; }
 
 /*
- * Read one line from `s` within `ms`: 0 and the line, PEER_CLOSED when the peer
+ * Read one line from `s` by `deadline`: 0 and the line, PEER_CLOSED when the peer
  * hung up before it, or -1. Bytes after it are kept in `rest`.
  */
-static int read_line(int s, buf_t *line, buf_t *rest, long ms) {
-  long deadline = now_ms() + ms;
-  char chunk[65536];
+static int read_line(int s, buf_t *line, buf_t *rest, ms_t deadline) {
+  char chunk[READ_CHUNK_BYTES];
   for (;;) {
-    char *nl = line->len ? memchr(line->data, '\n', line->len) : NULL;
-    if (nl) {
-      size_t keep = (size_t)(nl - line->data);
-      if (buf_add(rest, nl + 1, line->len - keep - 1)) return -1;
-      line->len = keep;
-      line->data[keep] = 0;
-      return 0;
-    }
+    int cut = cut_line(line, rest);
+    if (cut != 0) return cut > 0 ? 0 : -1;
     if (line->len > LINE_MAX_BYTES) return -1;
-    long left = deadline - now_ms();
+    ms_t left = deadline - now_ms();
     if (left <= 0) return -1;
     struct pollfd p = {s, POLLIN, 0};
     int r = poll(&p, 1, (int)left);
     if (r < 0 && errno == EINTR) continue;
     if (r <= 0) return -1;
     ssize_t n = read(s, chunk, sizeof chunk);
-    if (n < 0 && errno == EINTR) continue;
+    if (n < 0 && read_again(errno)) continue;
     if (n == 0 || (n < 0 && peer_gone(errno))) return PEER_CLOSED;
     if (n < 0) return -1;
     if (buf_add(line, chunk, (size_t)n)) return -1;
@@ -565,24 +811,21 @@ static int read_line(int s, buf_t *line, buf_t *rest, long ms) {
 
 /*
  * 0: welcomed (bytes after the reply in `rest`); 1: refused (message in
- * `why_buf`); PEER_CLOSED: the peer hung up without an answer; -1: broken.
+ * `why_buf`), or PEER_ENDING; PEER_CLOSED: the peer hung up without an answer; -1: broken.
  */
-static int handshake(int s, const buf_t *hello, buf_t *rest, char *why_buf, size_t why_len) {
+static int handshake(int s, const buf_t *hello, buf_t *rest, ms_t deadline, char *why_buf,
+                     size_t why_len) {
+  size_t sent = 0;
   errno = 0;
-  if (write_all(s, hello->data, hello->len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
+  if (send_by(s, hello->data, hello->len, &sent, deadline) != 0)
+    return peer_gone(errno) ? PEER_CLOSED : -1;
   buf_t line = {0};
-  int rc = read_line(s, &line, rest, HELLO_REPLY_MS);
+  int rc = read_line(s, &line, rest, deadline);
   if (rc != 0) {
     free(line.data);
     return rc;
   }
-  int out;
-  if (strstr(line.data, "\"o2b_welcome\"")) {
-    out = 0;
-  } else {
-    snprintf(why_buf, why_len, "the shared server refused this session: %.400s", line.data);
-    out = 1;
-  }
+  int out = read_reply(line.data, why_buf, why_len);
   free(line.data);
   return out;
 }
@@ -593,39 +836,38 @@ static int handshake(int s, const buf_t *hello, buf_t *rest, char *why_buf, size
  * hello is a process that is ending: the kernel closes the connections of a
  * killed process one by one, so its listening socket can take one more
  * connection after the session's own broke. That is no answer about the next
- * process, so the connection is tried again within the start budget, and
- * starts one when nothing listens any more. A refusal and a silent server are
- * answers, and are not asked again. A hello longer than the server reads is
+ * process, and neither is the refusal of one that says it is ending, so the
+ * connection is tried again while the time of `way` lasts, and starts one when
+ * nothing listens any more. Another refusal and a silent server are answers,
+ * and are not asked again. A hello longer than the server reads is
  * never sent: every server would hang up on it, so no wait changes that.
  */
-static int open_shared(buf_t *rest, char *why_buf, size_t why_len) {
-  long deadline = now_ms() + start_budget_ms();
+static int open_shared(way_t *way, buf_t *rest, char *why_buf, size_t why_len) {
   buf_t hello = {0};
   if (build_hello(&hello) != 0) {
-    snprintf(why_buf, why_len, "the hello of this session cannot be written");
+    snprintf(why_buf, why_len, WHY_NO_HELLO);
     return -1;
   }
   int s = -1;
   if (hello.len > HELLO_MAX_BYTES) {
-    snprintf(why_buf, why_len,
-             "the environment of this session is larger than the shared server reads");
+    snprintf(why_buf, why_len, WHY_LONG_HELLO);
     free(hello.data);
     return -1;
   }
   for (;;) {
     const char *why = NULL;
-    s = reach_shared(&why);
+    s = reach_shared(way, &why);
     if (s < 0) {
       snprintf(why_buf, why_len, "%s", why);
       break;
     }
-    int h = handshake(s, &hello, rest, why_buf, why_len);
+    int h = handshake(s, &hello, rest, way->deadline, why_buf, why_len);
     if (h == 0) break;
     close(s);
     s = -1;
     rest->len = 0; /* nothing a refusing peer sent reaches the next server */
-    if (h != PEER_CLOSED || now_ms() >= deadline) {
-      if (h <= 0) snprintf(why_buf, why_len, "the shared server did not answer the hello");
+    if ((h != PEER_CLOSED && h != PEER_ENDING) || now_ms() >= way->deadline) {
+      if (h <= 0) snprintf(why_buf, why_len, WHY_NO_ANSWER);
       break;
     }
     sleep_ms(20);
@@ -635,186 +877,6 @@ static int open_shared(buf_t *rest, char *why_buf, size_t why_len) {
 }
 
 /* ---------- the copy ---------- */
-
-/*
- * The top level of one JSON-RPC line: the raw text of its "id" value (a
- * number or a closed string, as written) and of its "method" value (a closed
- * string). Nested objects, arrays and strings are skipped, so an "id" or a
- * "method" inside "params" is never taken for the message's own. -1 when the
- * line is not an object or a string in it never closes; an id that is neither
- * a closed string nor a number token is not taken.
- */
-typedef struct {
-  const char *id;
-  size_t id_len;
-  const char *method; /* the string literal, quotes included */
-  size_t method_len;
-} frame_t;
-
-/* l[i] is an opening quote: the index after its closing one, or 0 when it never closes. */
-static size_t skip_string(const char *l, size_t i, size_t len) {
-  for (i++; i < len; i++) {
-    if (l[i] == '\\') i++;
-    else if (l[i] == '"') return i + 1;
-  }
-  return 0;
-}
-
-static int number_char(char c) {
-  return (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E';
-}
-
-static int scan_frame(const char *l, size_t len, frame_t *f) {
-  f->id = NULL;
-  f->id_len = 0;
-  f->method = NULL;
-  f->method_len = 0;
-  if (memchr(l, 0, len)) return -1; /* a NUL is no JSON */
-  size_t i = 0;
-  while (i < len && (l[i] == ' ' || l[i] == '\t' || l[i] == '\r')) i++;
-  if (i >= len || l[i] != '{') return -1;
-  i++;
-  int depth = 1;
-  int expect_key = 1;
-  const char *key = NULL;
-  size_t key_len = 0;
-  while (i < len && depth > 0) {
-    char c = l[i];
-    if (c == '"') {
-      size_t end = skip_string(l, i, len);
-      if (end == 0) return -1;
-      if (depth == 1 && expect_key) {
-        key = l + i + 1;
-        key_len = end - i - 2;
-      } else if (depth == 1 && key && key_len == 2 && memcmp(key, "id", 2) == 0) {
-        f->id = l + i;
-        f->id_len = end - i;
-      } else if (depth == 1 && key && key_len == 6 && memcmp(key, "method", 6) == 0) {
-        f->method = l + i;
-        f->method_len = end - i;
-      }
-      i = end;
-      continue;
-    }
-    if (c == '{' || c == '[') {
-      depth++;
-    } else if (c == '}' || c == ']') {
-      depth--;
-    } else if (depth == 1 && c == ':') {
-      expect_key = 0;
-    } else if (depth == 1 && c == ',') {
-      expect_key = 1;
-      key = NULL;
-    } else if (depth == 1 && !expect_key && key && key_len == 2 && memcmp(key, "id", 2) == 0 &&
-               number_char(c)) {
-      size_t start = i;
-      while (i < len && number_char(l[i])) i++;
-      f->id = l + start;
-      f->id_len = i - start;
-      continue;
-    }
-    i++;
-  }
-  return depth == 0 ? 0 : -1;
-}
-
-/* Whether a frame's method is `name`. */
-static int method_is(const frame_t *f, const char *name) {
-  size_t n = strlen(name);
-  return f->method && f->method_len == n + 2 && memcmp(f->method + 1, name, n) == 0;
-}
-
-/* The ids of requests the session sent that the server has not answered yet. */
-static char **g_pending;
-static size_t g_pending_len, g_pending_cap;
-
-static void pending_add(const char *id, size_t len) {
-  if (g_pending_len == g_pending_cap) {
-    size_t cap = g_pending_cap ? g_pending_cap * 2 : 16;
-    char **d = realloc(g_pending, cap * sizeof *d);
-    if (!d) return;
-    g_pending = d;
-    g_pending_cap = cap;
-  }
-  char *copy = strndup(id, len);
-  if (copy) g_pending[g_pending_len++] = copy;
-}
-
-static void pending_remove(const char *id, size_t len) {
-  for (size_t i = 0; i < g_pending_len; i++) {
-    if (strlen(g_pending[i]) == len && memcmp(g_pending[i], id, len) == 0) {
-      free(g_pending[i]);
-      g_pending[i] = g_pending[--g_pending_len];
-      return;
-    }
-  }
-}
-
-/* A line the session sent: a request (an id and a method) is in flight until answered. */
-static void note_outgoing(const char *line, size_t len) {
-  frame_t f;
-  if (scan_frame(line, len, &f) == 0 && f.id && f.method) pending_add(f.id, f.id_len);
-}
-
-/* A line the server sent: an answer (an id, no method) ends that request. */
-static void note_incoming(const char *line, size_t len) {
-  frame_t f;
-  if (scan_frame(line, len, &f) == 0 && f.id && !f.method) pending_remove(f.id, f.id_len);
-}
-
-/* What the session reads for a request in flight at a loss. Neither text says
-   that nothing was done: the lost server may have done it, or still do it. */
-static const char LOST_SHARED[] =
-    "the shared MCP server stopped while this request ran; the session continues on a new "
-    "server. The request may have been carried out, in full or in part: check its effect "
-    "before you send it again";
-static const char LOST_OWN[] =
-    "the MCP server of this session stopped while this request ran, and the session ends. The "
-    "request may have been carried out, in full or in part: check its effect before you send it "
-    "again in a new session";
-
-/* Answer every request in flight with an error: the server that held it is gone. */
-static int answer_pending(const char *message) {
-  int rc = 0;
-  for (size_t i = 0; i < g_pending_len; i++) {
-    buf_t b = {0};
-    if (buf_str(&b, "{\"jsonrpc\":\"2.0\",\"id\":") == 0 && buf_str(&b, g_pending[i]) == 0 &&
-        buf_str(&b, ",\"error\":{\"code\":-32603,\"message\":") == 0 &&
-        buf_json(&b, message) == 0 && buf_str(&b, "}}\n") == 0) {
-      if (write_all(1, b.data, b.len) != 0) rc = -1;
-    }
-    free(b.data);
-    free(g_pending[i]);
-  }
-  g_pending_len = 0;
-  return rc;
-}
-
-static buf_t g_init, g_inited; /* cached handshake lines, newline included */
-
-/* Look at whole lines of stdin as they pass, to cache the handshake. */
-static buf_t g_inbuf;
-static void watch_stdin(const char *data, size_t n) {
-  if (g_init.len && g_inited.len) return;
-  buf_add(&g_inbuf, data, n);
-  char *start = g_inbuf.data;
-  char *end = g_inbuf.data + g_inbuf.len;
-  char *nl;
-  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
-    size_t len = (size_t)(nl - start) + 1;
-    frame_t f;
-    if (scan_frame(start, len - 1, &f) == 0) {
-      if (!g_init.len && f.id && method_is(&f, "initialize")) buf_add(&g_init, start, len);
-      else if (!g_inited.len && method_is(&f, "notifications/initialized"))
-        buf_add(&g_inited, start, len);
-    }
-    start = nl + 1;
-  }
-  size_t left = (size_t)(end - start);
-  memmove(g_inbuf.data, start, left);
-  g_inbuf.len = left;
-  if (g_inbuf.len > LINE_MAX_BYTES) g_inbuf.len = 0; /* a giant line is never a handshake */
-}
 
 static int from_server(const char *data, size_t n);
 
@@ -849,15 +911,6 @@ static void reap_own(void) {
   for (int i = 0; i < 100 && waitpid(g_own, NULL, WNOHANG) == 0; i++) sleep_ms(10);
 }
 
-/*
- * Set while the answer to a replayed `initialize` is awaited: from_server drops
- * that one line, which the session read when it opened.
- */
-static int g_replaying;
-
-/* Bytes of each direction since its last whole line, and whole lines no server took. */
-static buf_t g_up, g_down;
-
 /* Whether the host closed our stdin and left nothing in it, nor in `g_up`. */
 static int host_gone(void) {
   int unread = 0;
@@ -872,15 +925,17 @@ static int host_gone(void) {
  */
 static int replay(int s, const buf_t *rest) {
   g_replaying = g_init.len > 0;
+  ms_t deadline = now_ms() + REPLAY_REPLY_MS;
+  size_t sent = 0;
   errno = 0;
-  if (write_all(s, g_init.data, g_init.len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
+  if (send_by(s, g_init.data, g_init.len, &sent, deadline) != 0)
+    return peer_gone(errno) ? PEER_CLOSED : -1;
   if (rest->len && from_server(rest->data, rest->len) != 0) return HOST_GONE;
-  long deadline = now_ms() + REPLAY_REPLY_MS;
-  char chunk[65536];
+  char chunk[READ_CHUNK_BYTES];
   /* Stdin is asked for its end alone, its lines wait for the new server. */
   struct pollfd p[2] = {{s, POLLIN, 0}, {0, 0, 0}};
   while (g_replaying) {
-    long left = deadline - now_ms();
+    ms_t left = deadline - now_ms();
     if (left <= 0) return -1;
     int r = poll(p, 2, (int)left);
     if (r < 0 && errno == EINTR) continue;
@@ -891,13 +946,15 @@ static int replay(int s, const buf_t *rest) {
     }
     if (!p[0].revents) continue;
     ssize_t n = read(s, chunk, sizeof chunk);
-    if (n < 0 && errno == EINTR) continue;
+    if (n < 0 && read_again(errno)) continue;
     if (n == 0 || (n < 0 && peer_gone(errno))) return PEER_CLOSED;
     if (n < 0) return -1;
     if (from_server(chunk, (size_t)n) != 0) return HOST_GONE;
   }
+  sent = 0;
   errno = 0;
-  if (write_all(s, g_inited.data, g_inited.len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
+  if (send_by(s, g_inited.data, g_inited.len, &sent, deadline) != 0)
+    return peer_gone(errno) ? PEER_CLOSED : -1;
   return 0;
 }
 
@@ -909,7 +966,7 @@ static int replay(int s, const buf_t *rest) {
  */
 static int go_own(const char *why) {
   char line[640];
-  snprintf(line, sizeof line, "%s; continuing with a server of this session's own", why);
+  snprintf(line, sizeof line, OWN_FROM_NOW_ON, why);
   note(line);
   int s = spawn_own_child();
   if (s < 0) return -1;
@@ -926,16 +983,18 @@ static int go_own(const char *why) {
  * handshake replayed; -1 when none could be made, HOST_GONE when the session
  * ended meanwhile. Up to RECONNECTS losses it is a shared process again. One
  * that hangs up between its welcome and its answer to the handshake is one that
- * is ending, as in open_shared: the next one is asked within the start budget.
- * In every other case it is a server of the session's own.
+ * is ending, as in open_shared: the next one is asked within the same time.
+ * In every other case it is a server of the session's own, and so it is once
+ * the switch says off: it is asked before each try.
  */
 static int reconnect(int losses) {
-  if (losses > RECONNECTS) return go_own("the shared server was lost too often");
-  long deadline = now_ms() + start_budget_ms();
+  if (losses > RECONNECTS) return go_own(WHY_LOST_OFTEN);
+  way_t way = way_begins();
   for (;;) {
+    if (switched_off()) return go_own(WHY_SWITCHED_OFF);
     buf_t rest = {0};
     char why[512];
-    int s = open_shared(&rest, why, sizeof why);
+    int s = open_shared(&way, &rest, why, sizeof why);
     int rc = s < 0 ? -1 : replay(s, &rest);
     free(rest.data);
     if (s >= 0 && rc == 0) return s;
@@ -944,111 +1003,75 @@ static int reconnect(int losses) {
     if (s < 0) return go_own(why);
     close(s);
     if (rc == HOST_GONE) return rc;
-    if (rc != PEER_CLOSED) return go_own("the shared server does not answer the handshake");
+    if (rc != PEER_CLOSED) return go_own(WHY_NO_REPLAY);
     sleep_ms(20);
-    if (now_ms() >= deadline) return go_own("the shared server cannot be reached");
+    if (now_ms() >= way.deadline) return go_own(WHY_UNREACHED);
   }
 }
 
-/*
- * Whether a line of the server is an answer (an id, no method). The first one
- * after a replay is that of the `initialize`: every server answers it before
- * what follows, and ids are not compared, since a server may write one another
- * way than the session did.
- */
-static int is_answer(const char *line, size_t len) {
-  frame_t f;
-  return scan_frame(line, len, &f) == 0 && f.id && !f.method;
-}
+/* What a send ends with when the server made no room for QUIET_SPANS spans. */
+#define SILENT 2
 
-/* Take what came from the server: write its whole lines to the session, noting answers. */
-static int from_server(const char *data, size_t n) {
-  if (buf_add(&g_down, data, n)) return -1;
-  char *start = g_down.data;
-  char *end = g_down.data + g_down.len;
-  char *nl;
-  char *done = start; /* written to the session, or dropped, up to here */
-  int rc = 0;
-  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
-    if (g_replaying && is_answer(start, (size_t)(nl - start))) {
-      g_replaying = 0;
-      if (start > done) rc = write_all(1, done, (size_t)(start - done));
-      done = nl + 1;
-      if (rc != 0) break;
-    } else {
-      note_incoming(start, (size_t)(nl - start));
-    }
-    start = nl + 1;
+/* The first `len` bytes of `g_up` to the server, as many as it takes into `sent`: 0, -1 when it
+   is gone, or SILENT. A server of the session's own has all the time it wants. */
+static int send_up(int s, size_t len, size_t *sent, ms_t ask) {
+  for (int spans = 0; spans < QUIET_SPANS;) {
+    const size_t before = *sent;
+    if (send_by(s, g_up.data, len, sent, now_ms() + ask) == 0) return 0;
+    if (errno != ETIMEDOUT) return -1;
+    spans = g_own || *sent > before ? 0 : spans + 1;
   }
-  if (rc == 0 && start > done) rc = write_all(1, done, (size_t)(start - done));
-  size_t left = (size_t)(end - start);
-  memmove(g_down.data, start, left);
-  g_down.len = left;
-  return rc;
+  return SILENT;
 }
 
 /*
  * Take what came from the session: send its whole lines to the server, noting
- * requests. When the server is gone (-1), the lines it took no byte of stay in
- * `g_up` for the next one; a line it took a part of counts as sent, so none is
- * ever sent twice.
+ * requests. When the server is gone or silent (as send_up), the lines it took
+ * no byte of stay in `g_up` for the next one; a line it took a part of counts
+ * as sent, so none is ever sent twice.
  */
-static int from_session(int s, const char *data, size_t n) {
+static int from_session(int s, const char *data, size_t n, ms_t ask) {
   if (buf_add(&g_up, data, n)) return -1;
   size_t whole = g_up.len;
   while (whole > 0 && g_up.data[whole - 1] != '\n') whole--;
   size_t sent = 0;
-  int rc = 0;
-  while (sent < whole) {
-    ssize_t w = write(s, g_up.data + sent, whole - sent);
-    if (w < 0 && errno == EINTR) continue;
-    if (w < 0) {
-      rc = -1;
-      break;
-    }
-    sent += (size_t)w;
-  }
-  size_t start = 0;
-  while (start < sent) {
-    size_t len = (size_t)((char *)memchr(g_up.data + start, '\n', whole - start) -
-                          (g_up.data + start)) + 1;
-    watch_stdin(g_up.data + start, len);
-    note_outgoing(g_up.data + start, len - 1);
-    start += len;
-  }
-  memmove(g_up.data, g_up.data + start, g_up.len - start);
-  g_up.len -= start;
+  int rc = send_up(s, whole, &sent, ask);
+  up_taken(sent);
   return rc;
 }
 
-/* Count what is left in `g_up` as sent, when no other server will take it: its requests are
-   in flight. */
-static void note_rest(void) {
-  size_t start = 0;
-  while (start < g_up.len) {
-    char *nl = memchr(g_up.data + start, '\n', g_up.len - start);
-    size_t len = nl ? (size_t)(nl - (g_up.data + start)) : g_up.len - start;
-    note_outgoing(g_up.data + start, len);
-    start += len + 1;
-  }
-  g_up.len = 0;
-}
-
 static int copy_loop(int s) {
-  char chunk[65536];
+  char chunk[READ_CHUNK_BYTES];
   int stdin_open = 1;
   int losses = 0;
+  ms_t since = now_ms();
+  const ms_t steady = ms_of(getenv("O2B_FORWARD_STEADY_MS"), STEADY_MS, STEADY_MS);
+  quiet_t quiet = {ms_of(getenv("O2B_FORWARD_ASK_MS"), ASK_MS, ASK_MS), 0, 0, 0};
+  int silent = 0;
   for (;;) {
+    /* An idle session waits without a clock. After the end of the input nothing can be asked. */
+    const int owed = !g_own && stdin_open && g_pending_len > 0;
+    if (!owed) quiet_ends(&quiet);
     struct pollfd p[2] = {{stdin_open ? 0 : -1, POLLIN, 0}, {s, POLLIN, 0}};
-    int r = poll(p, 2, -1);
+    int r = silent ? 0 : poll(p, 2, owed ? (int)quiet_left(&quiet, now_ms()) : -1);
     if (r < 0) {
       if (errno == EINTR) continue;
       return 1;
     }
-    if (p[1].revents) {
+    if (owed && !p[1].revents) {
+      const int turn = quiet_turn(&quiet, now_ms());
+      if (turn == QUIET_LOST) silent = 1;
+      /* A socket without room says as much as no answer does. Between whole lines, always. */
+      if (turn == QUIET_ASK)
+        quiet.asked = send(s, ASK_LINE, sizeof ASK_LINE - 1, MSG_DONTWAIT) == sizeof ASK_LINE - 1;
+    }
+    if (p[1].revents || silent) {
+      /* What came while it took nothing is read before it is given up. */
       ssize_t n = read(s, chunk, sizeof chunk);
-      if (n < 0 && errno == EINTR) continue;
+      if (n < 0 && silent && errno != EINTR) n = 0;
+      if (n < 0 && read_again(errno)) continue;
       if (n > 0) {
+        quiet_ends(&quiet);
         if (from_server(chunk, (size_t)n) != 0) return 0; /* the host stopped reading */
       } else {
         close(s);
@@ -1061,19 +1084,26 @@ static int copy_loop(int s) {
         if (answer_pending(g_own || !stdin_open ? LOST_OWN : LOST_SHARED) != 0) return 0;
         if (!stdin_open) return 0; /* the session's end */
         if (g_own) {
-          note("the server of this session's own ended; ending this session");
+          note(NOTE_OWN_ENDED);
           return 1;
         }
-        s = reconnect(++losses);
+        if (now_ms() - since >= steady) losses = 0;
+        /* A silent process keeps its place: another try would find it again. */
+        s = silent ? go_own(WHY_SILENT) : reconnect(++losses);
+        silent = 0;
+        quiet_ends(&quiet); /* that silence says nothing about the next server */
+        since = now_ms();
         if (s == HOST_GONE) return 0;
         if (s < 0) {
           note_rest();
           answer_pending(LOST_OWN);
-          note("the server of this session's own cannot be started; ending this session");
+          note(NOTE_OWN_NOT_STARTED);
           return 1;
         }
         /* The lines the lost server took nothing of. */
-        if (from_session(s, "", 0) != 0) shutdown(s, SHUT_WR);
+        const int sent = from_session(s, "", 0, quiet.ask);
+        silent = sent == SILENT;
+        if (sent == -1) shutdown(s, SHUT_WR);
         continue;
       }
     }
@@ -1081,13 +1111,16 @@ static int copy_loop(int s) {
       ssize_t n = read(0, chunk, sizeof chunk);
       if (n < 0 && errno == EINTR) continue;
       if (n > 0) {
-        if (from_session(s, chunk, (size_t)n) != 0) {
-          /* the read side shows the break on the next turn */
-          shutdown(s, SHUT_WR);
-        }
+        const int sent = from_session(s, chunk, (size_t)n, quiet.ask);
+        silent = sent == SILENT;
+        /* the read side shows the break on the next turn */
+        if (sent == -1) shutdown(s, SHUT_WR);
       } else {
         stdin_open = 0;
-        if (g_up.len && write_all(s, g_up.data, g_up.len) == 0) note_rest();
+        size_t sent = 0;
+        const int last = g_up.len ? send_up(s, g_up.len, &sent, quiet.ask) : 0;
+        if (last != -1) note_rest();
+        silent = last == SILENT;
         shutdown(s, SHUT_WR);
       }
     }
@@ -1096,17 +1129,25 @@ static int copy_loop(int s) {
 
 int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
+  /* A host that ignores the end of its children hands that down, and the end of a start
+     would then never be told. */
+  signal(SIGCHLD, SIG_DFL);
+  if (argc == 2 && strcmp(argv[1], "--surroundings") == 0) {
+    if (read_inherited() != 0) return 1;
+    printf("%s\n", g_inherited.data);
+    return 0;
+  }
   int print_only = argc > 1 && strcmp(argv[1], "--print-socket") == 0;
   int base = print_only ? 2 : 1;
   if (argc < base + 3 || strcmp(argv[base + 2], "mcp") != 0) {
-    fprintf(stderr, "usage: o2b-forward [--print-socket] <code-root> <bun> mcp [argv...]\n");
+    fprintf(stderr, USAGE_TEXT "\n");
     return 2;
   }
   g_root = argv[base];
   g_bun = argv[base + 1];
   g_argv = argv + base + 2;
   g_argc = argc - (base + 3);
-  if (read_version() != 0) run_own_server("cannot read the installed version");
+  if (read_version() != 0) run_own_server(WHY_NO_VERSION);
   find_config_arg();
   const char *why = NULL;
   if (print_only) {
@@ -1117,14 +1158,21 @@ int main(int argc, char **argv) {
     printf("%s\n", g_sock);
     return 0;
   }
+  if (switched_off()) run_own_server(NULL);
   /* The shared process would refuse such a session (it never holds a
      session's secret): it runs as a process of its own, starting nothing. */
   const char *passphrase = getenv("OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE");
-  if (passphrase && passphrase[0]) run_own_server("the session carries the secret store's passphrase");
+  if (passphrase && passphrase[0]) run_own_server(WHY_PASSPHRASE);
+  char refusal[512];
+  if (read_inherited() != 0) run_own_server(WHY_NO_HELLO);
+  if (g_unread) {
+    snprintf(refusal, sizeof refusal, WHY_APART, g_unread);
+    run_own_server(refusal);
+  }
   if (derive_paths(1, &why) != 0) run_own_server(why);
   buf_t rest = {0};
-  char refusal[512];
-  int s = open_shared(&rest, refusal, sizeof refusal);
+  way_t way = way_begins();
+  int s = open_shared(&way, &rest, refusal, sizeof refusal);
   if (s < 0) run_own_server(refusal);
   if (rest.len && from_server(rest.data, rest.len) != 0) return 0;
   free(rest.data);
