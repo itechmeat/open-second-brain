@@ -115,8 +115,8 @@ the machine steps. The capability overview of every surface is in
 1. **From a clone.** Clone the repository and publish the launchers with
    `scripts/o2b install-cli`; see
    [`install/prerequisites.md`](install/prerequisites.md#get-the-o2b-cli).
-   Do not mix a clone install and a registry install on one machine:
-   doctor reports several different `o2b` on `PATH`.
+   Do not mix a clone install and a registry install on one machine: the
+   two are updated separately, and the first on `PATH` runs.
 2. **Through a host plugin.** Claude Code, Codex, Hermes and OpenClaw ship
    the launcher with their plugin; each guide shows how to publish it.
 3. **Guided.** `o2b init --interactive` prints the full plan, asks for an

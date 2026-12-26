@@ -23,7 +23,8 @@ O2B_SCRIPT="$(find ~/.claude/plugins/cache -path '*open-second-brain*/scripts/o2
 ```
 
 Or install the CLI from the registry instead (Bun is the only
-prerequisite; do not combine it with `install-cli` on one machine):
+prerequisite; do not also publish the launcher of the plugin with
+`install-cli` on one machine):
 
 ```bash
 bun add -g open-second-brain
