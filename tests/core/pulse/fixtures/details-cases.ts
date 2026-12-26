@@ -702,6 +702,7 @@ const WORDS: ReadonlyArray<string> = [
   "50 %, 9 \u20ac, n\u00b0 5",
   "and/or (a, b)",
   "std::vector",
+  "point:3",
   "Done. Next",
   "26.12.2026",
 ];
@@ -854,12 +855,16 @@ export const LINES_MARKED: ReadonlyArray<LineCase> = [
   ),
   line(
     "a text that names another port of the host",
-    "[e.fr:8443](https://e.fr/) [e.fr:443](http://e.fr/) [localhost:7857](http://localhost/)",
+    "[e.fr:8443](https://e.fr/) [e.fr:443](http://e.fr/) [localhost:7857](http://localhost/) [e.fr:8](https://e.fr/) [e.fr:0443](https://e.fr/)",
     link("https://e.fr/", ["e.fr:8443"], "e.fr"),
     " ",
     link("http://e.fr/", ["e.fr:443"], "e.fr"),
     " ",
     link("http://localhost/", ["localhost:7857"], "localhost"),
+    " ",
+    link("https://e.fr/", ["e.fr:8"], "e.fr"),
+    " ",
+    link("https://e.fr/", ["e.fr:0443"]),
   ),
   line(
     "a text that names the port the link opens, and the host with a number behind it",

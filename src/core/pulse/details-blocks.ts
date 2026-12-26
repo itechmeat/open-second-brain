@@ -631,7 +631,7 @@ const DIRECTION_MARK = /\p{Bidi_Control}/u;
 /** A name with a full stop in it, a number of four parts, or the machine itself; behind a full stop more may follow ("example.org\u20262026"). */
 const HOST_NAME =
   /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)(?=\.|$)/u;
-/** A name without a full stop, which reads as a host before a port alone. */
+/** A name without a full stop, which reads as a host before a port of two to five digits alone. */
 const PLAIN_NAME = /^\p{L}[\p{L}\p{N}-]*$/u;
 /** A number of four parts wherever it stands among full stops. */
 const NUMBER_HOST = /(?:^|\.)(\d{1,3}(?:\.\d{1,3}){3})(?=\.|$)/gu;
@@ -739,9 +739,14 @@ function namesOtherHost(text: string, { name, port }: PulseDetailsAddress): bool
     const parts = run.split(":");
     for (let i = 0; i < parts.length; i += 1) {
       const word = parts[i]!.replace(/^\.|\.$/gu, "");
-      const asked = /^\d{2,5}(?=\.|$)/u.exec(parts[i + 1] ?? "")?.[0] ?? null;
-      const named = HOST_NAME.exec(word) ?? (asked === null ? null : PLAIN_NAME.exec(word));
-      if (named !== null && (!isOwn(named[0]) || (asked !== null && asked !== port))) return true;
+      const asked = /^\d+(?=\.|$)/u.exec(parts[i + 1] ?? "")?.[0] ?? null;
+      const named =
+        HOST_NAME.exec(word) ?? (/^\d{2,5}$/u.test(asked ?? "") ? PLAIN_NAME.exec(word) : null);
+      if (
+        named !== null &&
+        (!isOwn(named[0]) || (asked !== null && Number(asked) !== Number(port)))
+      )
+        return true;
       const rest = named === null ? word : word.slice(named[0].length);
       for (const [, other] of rest.matchAll(NUMBER_HOST)) if (!isOwn(other!)) return true;
     }
