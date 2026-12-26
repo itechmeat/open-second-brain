@@ -312,6 +312,12 @@ export interface SearchLinksGroup extends Pick<
   "DANGLING_SCAN" | "DANGLING_SCAN_DEFAULT_LIMIT" | "listDanglingTargets"
 > {}
 
+/** What a page names outside its private regions. */
+export interface SearchOpenLinksGroup extends Pick<
+  typeof import("./open-links.ts"),
+  "openNamesOf"
+> {}
+
 /** The access events and the activation state. */
 export interface SearchActivationGroup extends Pick<
   typeof import("./activation/store.ts"),
@@ -547,6 +553,7 @@ export interface SearchGroups {
   memoryBench: SearchMemoryBenchGroup;
   providers: SearchProvidersGroup;
   links: SearchLinksGroup;
+  openLinks: SearchOpenLinksGroup;
   activation: SearchActivationGroup;
   stamp: SearchStampGroup;
   text: SearchTextGroup;
@@ -609,6 +616,7 @@ export interface SearchHandle {
   memoryBench(): Promise<SearchMemoryBenchGroup>;
   providers(): Promise<SearchProvidersGroup>;
   links(): Promise<SearchLinksGroup>;
+  openLinks(): Promise<SearchOpenLinksGroup>;
   activation(): Promise<SearchActivationGroup>;
   stamp(): Promise<SearchStampGroup>;
   text(): Promise<SearchTextGroup>;
@@ -1020,6 +1028,12 @@ export function openSearch(): SearchHandle {
         DANGLING_SCAN: danglingTargets.DANGLING_SCAN,
         DANGLING_SCAN_DEFAULT_LIMIT: danglingTargets.DANGLING_SCAN_DEFAULT_LIMIT,
         listDanglingTargets: danglingTargets.listDanglingTargets,
+      };
+    },
+    async openLinks(): Promise<SearchOpenLinksGroup> {
+      const openLinks = await import("./open-links.ts");
+      return {
+        openNamesOf: openLinks.openNamesOf,
       };
     },
     async activation(): Promise<SearchActivationGroup> {

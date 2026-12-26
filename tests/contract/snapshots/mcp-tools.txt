@@ -9028,6 +9028,37 @@
       }
     },
     {
+      "name": "brain_note_links",
+      "description": "The notes linked to a note, with directions, or with `to` the shortest chain of links between two notes, at most 6 steps, a link followed either way. Shows the links the search index resolves. Name a note by its path, or by its file name when only one note has it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The note, relative to the vault."
+          },
+          "to": {
+            "type": "string",
+            "description": "The note the chain leads to."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Most rows returned without `to` (default 50); `total` counts all."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "brain_read_note",
       "description": "Read part of a vault note as the file stands now: lines from a start, the lines a search pointer names, or one section by its heading. Returns numbered lines, the lines before and after, and the page checksum. Needs no index. Read-only.",
       "inputSchema": {

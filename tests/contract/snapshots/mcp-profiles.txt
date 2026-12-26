@@ -131,6 +131,7 @@ profile full scope full
   listed second_brain_wiring
   listed tool_hydrate
   listed brain_search_fields
+  listed brain_note_links
   listed brain_read_note
 profile writer scope writer
   listed brain_feedback
@@ -209,6 +210,7 @@ profile catalog scope catalog
   hidden brain_moc_audit
   hidden brain_note_history
   hidden brain_note_lifecycle
+  hidden brain_note_links
   hidden brain_obligation
   hidden brain_observed_use
   hidden brain_pledge
@@ -343,6 +345,7 @@ profile recall scope full
   withheld brain_moc_audit
   withheld brain_note_history
   withheld brain_note_lifecycle
+  withheld brain_note_links
   withheld brain_obligation
   withheld brain_observed_use
   withheld brain_pledge
@@ -473,6 +476,7 @@ profile minimal scope full
   withheld brain_moc_audit
   withheld brain_note_history
   withheld brain_note_lifecycle
+  withheld brain_note_links
   withheld brain_obligation
   withheld brain_observed_use
   withheld brain_pledge

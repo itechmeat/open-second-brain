@@ -226,6 +226,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["storedVectorSimilarities"],
     types: ["StoredVectorSimilarity", "StoredVectorStatus"],
   },
+  "./open-links.ts": { values: ["openNamesOf"], types: [] },
   "./pack-stamp.ts": {
     values: ["PACK_STAMP_READ_MEMBERS", "buildPackStamp", "packStampTokens"],
     types: ["PackStampReads"],

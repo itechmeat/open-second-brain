@@ -330,9 +330,11 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // ownerless recipe - a subject names a rule and whom it is about.
 // 115 -> 116, the partial read of a note: brain_read_note, two recipes -
 // the caller names the page, and the answer holds that page alone.
-export const PROBE_ENTRY_COUNT = 116;
-export const PROBE_RECIPE_COUNT = 260;
-export const PROBE_TWO_SIDED_COUNT = 32;
+// 116 -> 117, the links of a note: brain_note_links, one recipe that reaches
+// the other owner's page as a row.
+export const PROBE_ENTRY_COUNT = 117;
+export const PROBE_RECIPE_COUNT = 261;
+export const PROBE_TWO_SIDED_COUNT = 33;
 
 /**
  * `brain_trigger` read arguments, with the queue populated first.
@@ -990,6 +992,7 @@ export const NON_CONTENT: ReadonlyArray<ProbeEntry> = [
     ],
   },
   { name: "brain_moc_audit", calls: one({ id: HUB_ID }, REASON.ownerFiltered) },
+  { name: "brain_note_links", calls: one({ path: SHARED_ID }, REASON.ownerFiltered) },
   { name: "brain_note", calls: one({ text: "probe note" }, REASON.writerEcho) },
   {
     name: "brain_note_lifecycle",

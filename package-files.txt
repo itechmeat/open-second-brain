@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9967749 bytes
-# Maximum unpacked size: 34313974 bytes
+# Maximum packed size: 9981154 bytes
+# Maximum unpacked size: 34358475 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -682,6 +682,7 @@ src/core/brain/link-graph/hub-candidates.ts
 src/core/brain/link-graph/index.ts
 src/core/brain/link-graph/moc-audit.ts
 src/core/brain/link-graph/module.json
+src/core/brain/link-graph/note-links.ts
 src/core/brain/link-graph/open.ts
 src/core/brain/link-graph/orphan-repair.ts
 src/core/brain/link-graph/repair-lane.ts
@@ -1697,6 +1698,7 @@ src/core/search/mmr.ts
 src/core/search/module.json
 src/core/search/near-duplicate-vectors.ts
 src/core/search/negative-recall.ts
+src/core/search/open-links.ts
 src/core/search/open.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
@@ -2339,6 +2341,7 @@ src/mcp/brain/lifecycle-file-tools.ts
 src/mcp/brain/lifecycle-tools.ts
 src/mcp/brain/memory-bridge-tools.ts
 src/mcp/brain/ner-tools.ts
+src/mcp/brain/note-links-tool.ts
 src/mcp/brain/notes-shared.ts
 src/mcp/brain/notes-tools.ts
 src/mcp/brain/notes-write-tools.ts

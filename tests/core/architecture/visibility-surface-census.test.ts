@@ -797,8 +797,11 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  *
  * 92 -> 93: `brain_read_note` returns the text of one page. It is
  * classified covered.
+ *
+ * 93 -> 94: `brain_note_links`, the notes linked to a note and the chain
+ * between two, is classified covered.
  */
-const MCP_TOOL_POPULATION_SIZE = 93;
+const MCP_TOOL_POPULATION_SIZE = 94;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**
@@ -902,6 +905,7 @@ describe("visibility surface census", () => {
         "brain_lifecycle",
         "brain_maintenance",
         "brain_note_lifecycle",
+        "brain_note_links",
         "brain_obligation",
         "brain_pledge",
         "brain_pre_compress_pack",

@@ -95,6 +95,7 @@ import { progressCounter, withProgressAsync, type ProgressCounter } from "../ans
 import { extractEntities } from "./entities.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 
+import { aliasesFromFrontmatter } from "./store/aliases.ts";
 import {
   acquireWriterLease,
   type WriterLease,
@@ -475,17 +476,6 @@ function pageTypeFromFrontmatter(frontmatter: Record<string, unknown>): string |
   if (typeof raw !== "string") return null;
   const normalized = normalizeSchemaToken(raw);
   return normalized.length > 0 ? normalized : null;
-}
-
-/**
- * The page's declared frontmatter `aliases` as raw strings (the store
- * normalises). Tolerant by design: a non-array value or non-string
- * entries never fail indexing, they are simply skipped.
- */
-function aliasesFromFrontmatter(frontmatter: Record<string, unknown>): string[] {
-  const raw = frontmatter["aliases"];
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((v): v is string => typeof v === "string");
 }
 
 /**

@@ -401,6 +401,9 @@ export const PREVIEW_BUDGET_EXEMPT: Readonly<Record<string, string>> = Object.fr
   brain_sources: "per-(agent, source_type) counts only",
   brain_stale_scan: "bounded staleness list with caps in the handler",
   brain_moc_audit: "bounded audit summary",
+  brain_note_links:
+    "rows capped at limit (default 50, at most 200) with the exact total beside them, or one " +
+    "chain of at most 6 steps; a head preview would cut off the default page",
   brain_mcp_landscape: "fixed-shape landscape summary",
   brain_session_describe: "single-session metadata only",
   brain_context_receipts: "bounded receipt list per session",

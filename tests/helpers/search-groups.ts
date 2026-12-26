@@ -74,6 +74,7 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
     "./near-duplicate-vectors.ts",
   ],
   links: ["./dangling-targets.ts"],
+  openLinks: ["./open-links.ts"],
   activation: ["./activation/store.ts"],
   stamp: ["./attestation-index-stamp.ts", "./belief-semantic-load.ts"],
   text: [

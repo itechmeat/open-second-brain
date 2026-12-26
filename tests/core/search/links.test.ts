@@ -1,4 +1,7 @@
 import { test, expect } from "bun:test";
+import * as fc from "fast-check";
+
+import { WIKILINK_ALIAS_RE } from "../../../src/core/brain/wikilink.ts";
 import { renderExcerptSection } from "../../../src/core/sources/provenance/capture-scope.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
 import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
@@ -205,4 +208,54 @@ test("link extraction stays linear on a long line of fence marks", () => {
     extractLinks(`${mark.repeat(256 * 1024)} [[x]]`);
     expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
   }
+});
+
+test("link extraction stays linear on a long line of openings that start no link", () => {
+  for (const opening of ["[", "[[", "[[a ", "[[a|", "![[", "[a](", "[a](b ", "[a][", "[a]:"]) {
+    // A definition makes the search for reference links run as well.
+    const text = `[a]: b.md\n${opening.repeat(Math.ceil((256 * 1024) / opening.length))}`;
+    const started = performance.now();
+    extractLinks(text);
+    expect(performance.now() - started, opening).toBeLessThan(LINEAR_CEILING_MS);
+  }
+});
+
+test("the links of any text are those of the plain patterns", () => {
+  const inline = /(?<!!)\[([^\]\n]*)\]\(([^)\n\s]+)(?:\s+"[^"\n]*")?\)/g;
+  const marks = ["[", "[[", "]", "]]", "](", "(", ")", "|", "!", '"', " ", "\n", "\r", "a", "b"];
+  let found = 0;
+  fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom(...marks), { minLength: 6, maxLength: 24, size: "max" }),
+      (parts) => {
+        const text = parts.join("");
+        const plain = [
+          ...[...text.matchAll(WIKILINK_ALIAS_RE)].map(([, target, alias]) => ({
+            targetPath: target!.trim(),
+            linkText: alias === undefined ? null : alias.trim(),
+            linkType: "wikilink",
+          })),
+          ...[...text.matchAll(inline)].map(([, words, target]) => ({
+            targetPath: target!,
+            linkText: words!.trim() || null,
+            linkType: "markdown_link",
+          })),
+        ].filter(({ targetPath }) => targetPath !== "");
+        const once = new Map(plain.map((link) => [JSON.stringify(link), link]));
+        found += once.size;
+        expect(extractLinks(text) as unknown[]).toEqual([...once.values()]);
+      },
+    ),
+    { seed: 20261225, numRuns: 20_000 },
+  );
+  expect(found).toBeGreaterThan(2000);
+});
+
+test("a reference link after an opening that starts none is found", () => {
+  const define = "[a]: note.md\n\n";
+  const texts = (body: string) =>
+    extractLinks(define + body).map(({ targetPath, linkText }) => `${linkText} > ${targetPath}`);
+  expect(texts("[ never closed\n[a]")).toEqual(["a > note.md"]);
+  expect(texts("[] [a] [words][a] [a][]")).toEqual(["a > note.md", "words > note.md"]);
+  expect(texts("![a] ![x][a] [a][ [a")).toEqual(["a > note.md"]);
 });

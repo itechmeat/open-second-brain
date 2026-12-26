@@ -225,6 +225,14 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_moc_audit: { pages: [(name) => ({ id: rule(name) })] },
   brain_note: { never: CALLER_TEXT },
   brain_note_history: { pages: [(name) => ({ path: note(name) })] },
+  brain_note_links: {
+    lists: [{ path: "notes/shared.md" }, { path: "pref-shared" }],
+    pages: [
+      (name) => ({ path: note(name) }),
+      (name) => ({ path: name }),
+      (name) => ({ path: "notes/linker.md", to: note(name) }),
+    ],
+  },
   brain_note_lifecycle: {
     pages: [(name) => ({ action: "rename", path: note(name), to: "notes/other.md" })],
   },

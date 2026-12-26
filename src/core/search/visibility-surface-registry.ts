@@ -219,6 +219,18 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "the one response shape that proves the page exists.",
   },
   {
+    surface: "brain_note_links",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "openNoteGraph() (core/brain/link-graph/note-links.ts) builds rows, totals and chains from " +
+      "the written links of the index and asks the caller's reach and owner rule about every note " +
+      "an answer depends on, the notes a written name can mean included. Below local reach a link " +
+      "or an alias counts only while its page shows it outside its private regions. A withheld " +
+      "note is refused in the words for an unknown one, and a chain that needs it answers as " +
+      "no chain.",
+  },
+  {
     surface: "brain_unlinked_mentions",
     kind: K.mcpTool,
     category: C.covered,

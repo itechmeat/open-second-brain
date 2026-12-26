@@ -88,6 +88,15 @@ const TOOLS: ReadonlyArray<{
     pin: 1030,
     base: 1618,
   },
+  {
+    // Refused before the index is opened, after the search and the graph are loaded.
+    label: "brain_note_links",
+    name: "brain_note_links",
+    args: { path: "alpha.md" },
+    answer: { isError: true, code: "INDEX_MISSING" },
+    pin: 1065,
+    base: 1618,
+  },
 ];
 
 let template: Fixture;

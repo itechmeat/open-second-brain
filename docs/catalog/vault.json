@@ -194,7 +194,8 @@
         "Lists, checks and removes project links from the registry without scanning the filesystem (`brain project`)",
         "Attaches other vaults as read-only recall sources, kept per owning vault (`brain source add|list|remove`)",
         "Searches the active vault, profile vaults, read sources and the shared namespace with origin labels",
-        "Activates a profile from MCP (`brain_switch_vault`); the change applies at the next server launch"
+        "Activates a profile from MCP (`brain_switch_vault`); the change applies at the next server launch",
+        "Shows the `purpose` line of the vault's instruction file when an agent connects to its MCP server"
       ],
       "limits": [
         "A recall source is only read: no write and no index build happens inside it",

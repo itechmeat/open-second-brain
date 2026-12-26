@@ -22,9 +22,9 @@ import type { SearchConfigOperations } from "./types.ts";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { REDACTION_PLACEHOLDER, stripPrivateRegions } from "../redactor.ts";
+import { REDACTION_PLACEHOLDER, privateRegionSpans } from "../redactor.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import type { extractLinks } from "./links.ts";
+import type { OpenNames, openNamesOf } from "./open-links.ts";
 import { requireNextStep } from "../answers/next-step.ts";
 import type { DanglingLinkTarget } from "../brain/wikilink.ts";
 import {
@@ -250,7 +250,7 @@ async function visibleTargets(
   readable: ((rel: string) => boolean) | undefined,
 ): Promise<ReadonlyArray<DanglingLinkTarget>> {
   const linked = privateWithheld()
-    ? openLinksOf(vault, (await import("./links.ts")).extractLinks)
+    ? openLinksOf(vault, (await import("./open-links.ts")).openNamesOf)
     : null;
   if (scope === null && readable === undefined && linked === null) return targets;
   const { ownerScopeView } = await import("../sources/owner-scope-view.ts");
@@ -280,37 +280,24 @@ async function visibleTargets(
  */
 function openLinksOf(
   vault: string,
-  linksOf: typeof extractLinks,
+  namesOf: typeof openNamesOf,
 ): (rel: string, target: string) => boolean {
-  const pages = new Map<string, ((target: string) => boolean) | null>();
-  return (rel, target) => {
-    let named = pages.get(rel);
-    if (named === undefined) {
-      named = openLinks(vault, rel, linksOf);
-      pages.set(rel, named);
+  const pages = new Map<string, OpenNames | "whole" | "unreadable">();
+  const read = (rel: string): OpenNames | "whole" | "unreadable" => {
+    let text: string;
+    try {
+      text = readFileSync(join(vault, rel), "utf8");
+    } catch {
+      return "unreadable";
     }
-    return named === null || named(target);
+    return privateRegionSpans(text).length === 0 ? "whole" : namesOf(text);
   };
-}
-
-/** The test of {@link openLinksOf} for one page, or null when it has no private region. */
-function openLinks(
-  vault: string,
-  rel: string,
-  linksOf: typeof extractLinks,
-): ((target: string) => boolean) | null {
-  let text: string;
-  try {
-    text = readFileSync(join(vault, rel), "utf8");
-  } catch {
-    return () => false;
-  }
-  const open = stripPrivateRegions(text);
-  if (open === text) return null;
-  const names = new Set(linksOf(open).map((link) => link.targetPath));
-  // A relation is a link of the frontmatter, written there without brackets too.
-  const head = /^---\r?\n[\s\S]*?\r?\n---/.exec(open)?.[0] ?? "";
-  return (target) => names.has(target) || head.includes(target);
+  return (rel, target) => {
+    let names = pages.get(rel);
+    if (names === undefined) pages.set(rel, (names = read(rel)));
+    if (typeof names === "string") return names === "whole";
+    return names.wikilinks.has(target) || names.markdownLinks.has(target);
+  };
 }
 
 /**

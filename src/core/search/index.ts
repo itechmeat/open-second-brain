@@ -31,6 +31,7 @@ export type {
   SearchIndexGroup,
   SearchLinesGroup,
   SearchLinksGroup,
+  SearchOpenLinksGroup,
   SearchMaintenanceGroup,
   SearchMemoryBenchGroup,
   SearchMigrationReadsGroup,

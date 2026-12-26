@@ -920,6 +920,7 @@ export const MCP_CENSUS: Readonly<Record<string, McpRow>> = Object.freeze({
   brain_note: { kind: "writer", guard: V },
   brain_note_history: { kind: "reader" },
   brain_note_lifecycle: { kind: "writer", guard: V, undriven: true },
+  brain_note_links: { kind: "reader" },
   brain_obligation: { kind: "writer", guard: V },
   brain_observed_use: { kind: "writer", guard: V, undriven: true },
   brain_pinned_context: { kind: "writer", guard: V },
