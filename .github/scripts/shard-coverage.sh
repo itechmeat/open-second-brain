@@ -14,7 +14,7 @@
 # one observed file per line. Bun's `--update-timings` writes only the files a shard ran, so the
 # keys of the uploads are the files the run ran.
 #
-# Without --plan the run was complete: shards 1..4 on Linux and 1..10 on
+# Without --plan the run was complete: shards 1..6 on Linux and 1..10 on
 # Windows (or --shards), cut natively, and their union must be every test
 # file git tracks. With --plan the run was an affected subset: the shards
 # are the plan's slices for the platform, each upload must hold exactly
@@ -51,7 +51,7 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$dir" ] || { echo "usage: shard-coverage.sh <dir> [options]" >&2; exit 2; }
 case "$platform" in
-  linux) full_count=4 ;;
+  linux) full_count=6 ;;
   windows) full_count=10 ;;
   *) echo "unknown platform '$platform'" >&2; exit 2 ;;
 esac

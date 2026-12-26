@@ -313,7 +313,7 @@ jobs:
           fi
         working-directory: tests/python
 
-  # The TypeScript suite on Linux. A complete run cuts it into four shards
+  # The TypeScript suite on Linux. A complete run cuts it into six shards
   # natively: `--shard` balances by the staged Linux timings (the starting
   # map `.github/linux-test-timings.json` with the run files under
   # `.github/test-timings/linux/` replayed, the bytes the selector cut its
@@ -322,23 +322,23 @@ jobs:
   # (`linux-failed-<shard>`, always) and, when green, what it measured
   # (`linux-timings-<shard>`), from which `validate` proves the coverage.
   # A verified none skips the job; anything else that is not a verified
-  # affected plan runs the four complete shards.
+  # affected plan runs the six complete shards.
   validate-tests:
-    name: validate (${{ matrix.shard }}/4)
+    name: validate (${{ matrix.shard }}/6)
     needs: [changes, plan]
     if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'none') }}
     runs-on: ubuntu-26.04
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
       SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
-    # A shard takes about 4 minutes, twice that on a slow runner. The bound
+    # A shard takes about 8 minutes, half as much again on a slow runner. The bound
     # is there so a hung run cannot hold a runner for GitHub's six-hour
     # default; the watchdog below fires first and names what was running.
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && (needs.plan.outputs.linux_slices == '1' && '[1]' || needs.plan.outputs.linux_slices == '2' && '[1,2]' || needs.plan.outputs.linux_slices == '3' && '[1,2,3]') || '[1,2,3,4]') }}
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && (needs.plan.outputs.linux_slices == '1' && '[1]' || needs.plan.outputs.linux_slices == '2' && '[1,2]' || needs.plan.outputs.linux_slices == '3' && '[1,2,3]' || needs.plan.outputs.linux_slices == '4' && '[1,2,3,4]' || needs.plan.outputs.linux_slices == '5' && '[1,2,3,4,5]') || '[1,2,3,4,5,6]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -399,10 +399,10 @@ jobs:
 
       # One worker per core (each file in a fresh global, `--parallel`
       # implies `--isolate`). The watchdog bounds a shard at 15 minutes (a
-      # healthy one is about 4) and, past it, prints which test file and
+      # healthy one is about 8) and, past it, prints which test file and
       # test every worker was still running before it stops the run. The
       # last line names the shard's file count and wall-clock.
-      - name: TypeScript test suite (shard ${{ matrix.shard }}/4)
+      - name: TypeScript test suite (shard ${{ matrix.shard }}/6)
         id: full
         if: env.SELECTION == 'full'
         timeout-minutes: 20
@@ -411,7 +411,7 @@ jobs:
           status=0
           timings="$RUNNER_TEMP/timings/linux-timings.json"
           .github/scripts/test-watchdog.sh 900 \
-            bun test --shard=${{ matrix.shard }}/4 --parallel \
+            bun test --shard=${{ matrix.shard }}/6 --parallel \
             --timings="$timings" --update-timings \
             --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
           echo "exit=$status" >> "$GITHUB_OUTPUT"
@@ -420,7 +420,7 @@ jobs:
           else
             files="$(jq '.files | length' "$timings") test files"
           fi
-          echo "::notice title=validate (${{ matrix.shard }}/4)::$files in $((SECONDS - start)) s, exit $status"
+          echo "::notice title=validate (${{ matrix.shard }}/6)::$files in $((SECONDS - start)) s, exit $status"
           exit "$status"
 
       - name: TypeScript test suite (affected slice ${{ matrix.shard }})
@@ -440,7 +440,7 @@ jobs:
             cp "$RUNNER_TEMP/junit/observed.txt" "$RUNNER_TEMP/timings/observed.txt"
           fi
           echo "exit=$status" >> "$GITHUB_OUTPUT"
-          echo "::notice title=validate (${{ matrix.shard }}/4)::affected slice in $((SECONDS - start)) s, exit $status"
+          echo "::notice title=validate (${{ matrix.shard }}/6)::affected slice in $((SECONDS - start)) s, exit $status"
           exit "$status"
 
       - name: Record what this shard ran
@@ -1128,7 +1128,7 @@ jobs:
   # Its artifacts carry names of their own, so a partial primary run and a
   # recovery run are never spliced together.
   recover-linux:
-    name: recover (linux ${{ matrix.shard }}/4)
+    name: recover (linux ${{ matrix.shard }}/6)
     needs: execution
     if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
     runs-on: ubuntu-26.04
@@ -1138,7 +1138,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1173,13 +1173,13 @@ jobs:
       - name: Publish o2b on PATH
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
 
-      - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/4)
+      - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/6)
         id: full
         timeout-minutes: 20
         run: |
           status=0
           .github/scripts/test-watchdog.sh 900 \
-            bun test --shard=${{ matrix.shard }}/4 --parallel \
+            bun test --shard=${{ matrix.shard }}/6 --parallel \
             --timings="$RUNNER_TEMP/timings/linux-timings.json" --update-timings \
             --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
           echo "exit=$status" >> "$GITHUB_OUTPUT"

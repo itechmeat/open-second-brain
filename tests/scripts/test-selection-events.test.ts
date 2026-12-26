@@ -262,7 +262,7 @@ describe.skipIf(!POSIX)("ci.yml: from event to plan", () => {
       const bad = await select(event, { mode: "affected", selected: ["tests/core/alpha.test.ts"] });
       expect(bad.run.jobs.get("changes")!.result).toBe("failure");
       expect(bad.run.jobs.get("plan")!.outputs).toMatchObject({ verified: "false", mode: "full" });
-      expect(bad.run.jobs.get("validate-tests")!.instances).toHaveLength(4);
+      expect(bad.run.jobs.get("validate-tests")!.instances).toHaveLength(6);
     }
   });
 
