@@ -897,61 +897,76 @@ describe("applyWriteBatch note operations", () => {
     expect(readFileSync(plain, "utf8")).toBe("---\ntitle: Open\n\nText.\n");
   });
 
-  test("an edit keeps the kind of line end and every line it does not name", async () => {
-    const abs = seedNote("Notes/Lines.md", "seed");
-    const io = {
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
-    };
-    const words = fc.stringMatching(/^[a-z#][a-z #]{0,8}[a-z]$/);
-    const lines = fc.array(fc.oneof(words, fc.constant("")), { minLength: 1, maxLength: 5 });
-    await fc.assert(
-      fc.property(
-        fc.constantFrom("\n", "\r\n"),
-        fc.boolean(),
-        fc.constantFrom([], ["---", "a: 1", "# mine", "b:", "  - x", "---"]),
-        lines,
-        lines,
-        (end, marked, block, held, sent) => {
-          const mark = marked ? "\uFEFF" : "";
-          const page = mark + [...block, ...held, "end", ""].join(end);
-          const text = sent.join("\n");
-
-          writeFileSync(abs, page);
-          applyWriteBatch(
-            vault,
-            [{ kind: "append_note", path: "Notes/Lines.md", content: `x${text}x` }],
-            io,
-          );
-          expect(readFileSync(abs, "utf8")).toBe(
-            `${page}${end}${`x${text}x`.replaceAll("\n", end)}${end}`,
-          );
-
-          writeFileSync(abs, page);
-          applyWriteBatch(
-            vault,
-            [{ kind: "update_note", path: "Notes/Lines.md", body: `x${text}x` }],
-            io,
-          );
-          const updated = readFileSync(abs, "utf8");
-          expect(updated.startsWith(mark + block.map((line) => line + end).join(""))).toBe(true);
-          expect(updated.replaceAll("\r\n", "").includes("\n")).toBe(end === "\n");
-          expect(parseFrontmatterText(updated)[1].replaceAll("\r\n", "\n")).toBe(`x${text}x`);
-
-          if (block.length === 0) return;
-          writeFileSync(abs, page);
-          applyWriteBatch(
-            vault,
-            [{ kind: "update_note", path: "Notes/Lines.md", frontmatter: { a: "2" } }],
-            io,
-          );
-          expect(readFileSync(abs, "utf8")).toBe(page.replace("a: 1", 'a: "2"'));
-        },
-      ),
-      { numRuns: 60 },
-    );
-  });
+  interface LinePage {
+    readonly page: string;
+    readonly end: string;
+    /** What stands above the text: the byte-order mark and the block. */
+    readonly above: string;
+    readonly sent: string;
+  }
+  type LineEdit = readonly [
+    kind: string,
+    operation: (sent: string) => WriteOperation,
+    check: (after: string, page: LinePage) => void,
+  ];
+  const path = "Notes/Lines.md";
+  const LINE_EDITS: ReadonlyArray<LineEdit> = [
+    [
+      "an added text",
+      (sent) => ({ kind: "append_note", path, content: sent }),
+      (after, { page, end, sent }) => {
+        expect(after).toBe(`${page}${end}${sent.replaceAll("\n", end)}${end}`);
+      },
+    ],
+    [
+      "a new text",
+      (sent) => ({ kind: "update_note", path, body: sent }),
+      (after, { above, end, sent }) => {
+        expect(after.startsWith(above)).toBe(true);
+        expect(after.replaceAll("\r\n", "").includes("\n")).toBe(end === "\n");
+        expect(parseFrontmatterText(after)[1].replaceAll("\r\n", "\n")).toBe(sent);
+      },
+    ],
+    [
+      "a field",
+      () => ({ kind: "update_note", path, frontmatter: { a: "2" } }),
+      (after, { page, above, end }) => {
+        const had = above.includes("a: 1");
+        if (had) expect(after).toBe(page.replace("a: 1", 'a: "2"'));
+        else expect(after.endsWith(`---${end}${end}${page.slice(above.length)}`)).toBe(true);
+      },
+    ],
+  ];
+  for (const [kind, operation, check] of LINE_EDITS) {
+    test(`an edit keeps the kind of line end and every line it does not name: ${kind}`, async () => {
+      const abs = seedNote(path, "seed");
+      const io = {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      };
+      const words = fc.stringMatching(/^[a-z#][a-z #]{0,8}[a-z]$/);
+      const lines = fc.array(fc.oneof(words, fc.constant("")), { minLength: 1, maxLength: 5 });
+      await fc.assert(
+        fc.property(
+          fc.constantFrom("\n", "\r\n"),
+          fc.boolean(),
+          fc.constantFrom([], ["---", "a: 1", "# mine", "b:", "  - x", "---"]),
+          lines,
+          lines,
+          (end, marked, block, held, added) => {
+            const above = (marked ? "\uFEFF" : "") + block.map((line) => line + end).join("");
+            const page = above + [...held, "end", ""].join(end);
+            const sent = `x${added.join("\n")}x`;
+            writeFileSync(abs, page);
+            applyWriteBatch(vault, [operation(sent)], io);
+            check(readFileSync(abs, "utf8"), { page, end, above, sent });
+          },
+        ),
+        { numRuns: 40 },
+      );
+    });
+  }
 
   test("no edit makes a page that is not there", async () => {
     const text = fc.string({ maxLength: 12 });
