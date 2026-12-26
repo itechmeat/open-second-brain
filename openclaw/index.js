@@ -16174,6 +16174,8 @@ function vaultNoteNames(vault) {
     return byAlias;
   };
   const byName = (name) => {
+    if (key(name) === "")
+      return [];
     const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
     if (held.length === 0 || !name.includes("/"))
       return held;
@@ -16182,6 +16184,7 @@ function vaultNoteNames(vault) {
   };
   return {
     paths,
+    filed: byName,
     named: (name) => {
       if (key(name) === "")
         return [];
@@ -18561,7 +18564,7 @@ var init_private_region = __esm(() => {
 
 // src/core/store/reference-privacy.ts
 import { existsSync as existsSync12, statSync as statSync31 } from "node:fs";
-import { resolve as resolve28 } from "node:path";
+import { isAbsolute as isAbsolute16, resolve as resolve28 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
   return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION) || linkTargets(trimmed).some(isPagePath);
@@ -18633,6 +18636,15 @@ function batchScope(b, vault, fromStore, configPath) {
   }
   return scope;
 }
+function notesOf(vault, notes, target) {
+  const lookup = {
+    hasPage: () => true,
+    hasPath: (path) => isVaultFile(vault, isAbsolute16(path) ? vaultRelative(path, vault) : path),
+    notes: CODE_FILE_RE.test(target) ? notes.filed : notes.named,
+    relOf: (path) => path
+  };
+  return notesCalled(lookup, target);
+}
 function recordLink(ref) {
   if (!/^!?\[(?!\[)/u.test(ref.trim()))
     return ref;
@@ -18681,8 +18693,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
-    const lookup = notes === undefined ? undefined : noteLookup(vault, notes);
-    const named = lookup && linkTargets(ref).flatMap((target) => notesCalled(lookup, target));
+    const named = notes && linkTargets(ref).flatMap((target) => notesOf(vault, notes, target));
     if (named?.some((path) => isPrivatePageFile(resolve28(vault, path), vault)))
       return true;
     if (rel === null)
@@ -18693,15 +18704,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
   }
   return false;
 }
-var PAGE_EXTENSION = ".md", isPagePath = (target) => /\.md$/iu.test(target) && !ADDRESS_RE.test(target), PREFERENCE_DIRS, batch = null, judgingOff = false, CODE_FILE_RE, noteLookup = (vault, notes) => ({
-  hasPage: () => true,
-  hasPath: (path) => {
-    const at = resolve28(vault, path);
-    return pathIsInside(at, vault) && statSync31(at, { throwIfNoEntry: false })?.isFile() === true;
-  },
-  notes: (name) => CODE_FILE_RE.test(name) ? [] : notes.named(name),
-  relOf: (path) => path
-});
+var PAGE_EXTENSION = ".md", isPagePath = (target) => /\.md$/iu.test(target) && !ADDRESS_RE.test(target), PREFERENCE_DIRS, batch = null, judgingOff = false, CODE_FILE_RE;
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
   init_paths();
@@ -18717,7 +18720,7 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
-  CODE_FILE_RE = /\/[^/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
+  CODE_FILE_RE = /[\\/][^\\/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
 });
 
 // src/core/vault-adapter/vault-binding.ts
@@ -20940,7 +20943,7 @@ import {
   readSync as readSync11,
   realpathSync as realpathSync13
 } from "node:fs";
-import { basename as basename21, dirname as dirname33, isAbsolute as isAbsolute16, join as join51, relative as relative16, resolve as resolve33 } from "node:path";
+import { basename as basename21, dirname as dirname33, isAbsolute as isAbsolute17, join as join51, relative as relative16, resolve as resolve33 } from "node:path";
 
 // src/core/install/origin.ts
 import { readFileSync as readFileSync37, realpathSync as realpathSync12 } from "node:fs";
@@ -21178,7 +21181,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix17 ? isAbsolute16(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix17 ? isAbsolute17(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;

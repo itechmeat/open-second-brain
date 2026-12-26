@@ -76,7 +76,7 @@ const LOGGED = "[[ret-ro:]]";
 const GONE = "[[pref-nowhere.md:12]]";
 /** The same: an id without brackets, which the timeline makes of a link. */
 const BARE_IDS = ["pref-tea & milk", "ret-old & gone", "pref-old & gone", "pref-a^b"].flatMap(
-  (id) => [`./${id}`, `/${id}`, `.\\${id}`],
+  (id) => [`./${id}`, `/${id}`, `.\\${id}`, `${id}.md:-5`],
 );
 const NAMES = [
   ...PRIVATE.flatMap(plainNamesOf),

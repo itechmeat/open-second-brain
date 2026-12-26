@@ -37,13 +37,14 @@
  */
 
 import { existsSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
 import {
   type ArtifactRefScope,
   artifactRefScope,
   laneRefMatch,
   ADDRESS_RE,
+  isVaultFile,
   linkTargets,
   markdownTargets,
   type NoteLookup,
@@ -60,7 +61,7 @@ import {
   retiredPathUnder,
 } from "../brain/paths.ts";
 import { extractId } from "../brain/wikilink.ts";
-import { pathIsInside } from "../path-safety.ts";
+import { pathIsInside, vaultRelative } from "../path-safety.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { extractWikilinks, type NoteNames, vaultNoteNames } from "../vault.ts";
 import {
@@ -308,21 +309,25 @@ function runPrivacyBatch<T>(fn: () => T): T {
   }
 }
 
-/** A file of code or data in a folder: a link to it asks for no note by its name. */
+/** A file of code or data in a folder. A link that ends in `.md` leads to none. */
 const CODE_FILE_RE =
-  /\/[^/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
+  /[\\/][^\\/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
 
-/** The notes of `vault`, as the remote readers look for what a link names. */
-const noteLookup = (vault: string, notes: NoteNames): NoteLookup => ({
-  // An id names its record alone, and that one was looked for.
-  hasPage: () => true,
-  hasPath: (path) => {
-    const at = resolve(vault, path);
-    return pathIsInside(at, vault) && statSync(at, { throwIfNoEntry: false })?.isFile() === true;
-  },
-  notes: (name) => (CODE_FILE_RE.test(name) ? [] : notes.named(name)),
-  relOf: (path) => path,
-});
+/**
+ * The notes of `vault` that `target` may lead to, as the remote readers look for
+ * them. Agents cite files of code all the time, so for one the notes are asked by
+ * the names of their files alone, and none is read for its aliases.
+ */
+function notesOf(vault: string, notes: NoteNames, target: string): ReadonlyArray<string> {
+  const lookup: NoteLookup = {
+    // An id names its record alone, and that one was looked for.
+    hasPage: () => true,
+    hasPath: (path) => isVaultFile(vault, isAbsolute(path) ? vaultRelative(path, vault) : path),
+    notes: CODE_FILE_RE.test(target) ? notes.filed : notes.named,
+    relOf: (path) => path,
+  };
+  return notesCalled(lookup, target);
+}
 
 /** Each link in `text` as a reference of its own. */
 function linksIn(text: string): ReadonlyArray<string> {
@@ -398,8 +403,7 @@ function refsNamePrivatePage(
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
-    const lookup = notes === undefined ? undefined : noteLookup(vault, notes);
-    const named = lookup && linkTargets(ref).flatMap((target) => notesCalled(lookup, target));
+    const named = notes && linkTargets(ref).flatMap((target) => notesOf(vault, notes, target));
     if (named?.some((path) => isPrivatePageFile(resolve(vault, path), vault))) return true;
     if (rel === null) continue;
     // A path outside the vault names no page anyone may be shown. `resolve`,

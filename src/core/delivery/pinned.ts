@@ -349,9 +349,10 @@ function clearUnderConfig(vault: string | null): PinnedContext {
     // the same partition register as that set. The text is read only for
     // the dual write: with the flag off a clear never depends on reading
     // the old file, and one that cannot be read is judged private (fail
-    // closed), never shared.
-    let namesPrivate = true;
-    if (pinnedStoreOnly(vault) || isDualWriteEnabled()) {
+    // closed), never shared. In the store alone the register that was read
+    // holds the text, whatever it links by now, and the clear goes there.
+    let namesPrivate = !pinnedStoreOnly(vault);
+    if (namesPrivate && isDualWriteEnabled()) {
       try {
         namesPrivate = pinnedTextIsPrivate(vault, readPinnedContext(vault).content);
       } catch {
