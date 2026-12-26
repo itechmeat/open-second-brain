@@ -48,6 +48,6 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 8. Closing
 
-- [ ] 8.1 `docs/mcp.md`, `docs/catalog/vault.json`, `docs/catalog/trust.json`, the contract page; the index stays inside its limit by shorter texts.
-- [ ] 8.2 The surface snapshots, the boundary records, the package list and the bundle where they change.
-- [ ] 8.3 `CHANGELOG.md` under Unreleased, with the two changes of behaviour: no empty block, and pages that carry `locked: true` already.
+- [x] 8.1 `docs/mcp.md`, `docs/catalog/vault.json`, `docs/catalog/trust.json`, the contract page; the index stays inside its limit by shorter texts.
+- [x] 8.2 The surface snapshots, the boundary records, the package list and the bundle where they change.
+- [x] 8.3 `CHANGELOG.md` under Unreleased, with the two changes of behaviour: no empty block, and pages that carry `locked: true` already.
