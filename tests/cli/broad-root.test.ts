@@ -275,6 +275,8 @@ describe("a folder that is no vault", () => {
     const full = join(root, "notes");
     for (const space of [" ", "\t", "  "]) {
       expect(vaultFolder(space + full)).toBe(resolve(full));
+      // The white space behind it is, as it is without any before it.
+      expect(vaultFolder(`${space}${full} `)).toBe(resolve(`${full} `));
       expect(vaultFolder(`${space}notes `)).toBe(resolve(`${space}notes `));
     }
   });
