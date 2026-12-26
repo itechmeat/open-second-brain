@@ -23,7 +23,7 @@ With semantic search switched on and a provider on another machine, Open Second 
 13. A page whose visibility cannot be told is closed to a remote reader as a private page is, with the answer a missing page gives. Reading on this machine does not change.
 14. A private region of an open page is replaced by a placeholder for a remote reader, and links, tags and headings inside it are left out of reports. A caller that is shown the placeholder cannot write over the region.
 15. A claim, a log row and a recall record that cite a note follow it for a remote reader however the reference is written, by the name of the note alone too. Where several notes have the name, one private note among them is enough. A refusal names no page its caller may not read.
-16. An address in the place of a `Bearer` token is hidden with its user and password, not with its scheme alone.
+16. Of an address in the place of a `Bearer` token the user and the password are hidden, not the scheme alone. Its host and path stay readable.
 
 The text of a query is sent as before. No setting is added.
 
@@ -39,7 +39,8 @@ The text of a query is sent as before. No setting is added.
 - A successor, a link or a relation the owner names in a command is written as it is named, on an open page too.
 - A private capture is not filed; carrying its mark over to the page it would become is left for later.
 - An evidence line about a note that was deleted cannot be judged any more. A retired page, a mined draft and an entity page that exist are not written again.
-- A claim or a log row whose link names no note stays visible, also when the note was private and is deleted. A word without brackets in the text of a log row is no reference.
+- A claim or a log row whose link names no note stays visible, also when the note was private and is deleted. A word without brackets in the text of a log row is no reference. A whole reference that ends in `.md` and leads to no file is held back, also in double brackets.
+- The order of search results, the gaps of recall and the use a context receipt reports rest on every recall record, also on one that cites a private note.
 - What a marker made does not follow its note later: it has the visibility the note had when the marker was read. A signal that exists already is not written again when a private note repeats it.
 
 ## Capabilities

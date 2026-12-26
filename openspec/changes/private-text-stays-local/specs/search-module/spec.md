@@ -234,6 +234,13 @@ A claim, a finding, a log row and a recall record that cite a note SHALL be show
 - **WHEN** the claims, a log row or a recall record cite the note with `.md`, a heading, a block, an alias, another letter case, a part of its folders or a Markdown link
 - **THEN** a remote reader is shown none of them, for each of these spellings alike
 
+#### Scenario: Figures worked out from recall records and log rows
+
+- **GIVEN** a recall record that cites a private note beside an open one
+- **WHEN** a remote reader asks for the cost or the dead weight of recall, or for the unused rules in a hygiene scan
+- **THEN** each figure is the one of a brain without this record
+- **AND** the observed reuse, which holds a verdict for each artifact, leaves out the one about the private note alone
+
 ### Requirement: A name several notes have is judged by all of them
 
 An entry that cites a name several notes have SHALL be shown to a remote reader only when that reader may read each of these notes.
@@ -247,13 +254,18 @@ An entry that cites a name several notes have SHALL be shown to a remote reader 
 
 ### Requirement: A link that names no note hides nothing
 
-A claim, a log row or a recall record whose link names no note SHALL be shown to a remote reader. One that cites a path that ends in `.md`, without a link, and leads to no file SHALL be withheld.
+A claim, a log row or a recall record whose link names no note SHALL be shown to a remote reader. A reference that is, as a whole, a path that ends in `.md` and leads to no file SHALL be withheld, as plain text and in double brackets, since the page may have been private before it was moved or deleted. Such a path inside a sentence of a log row names nothing and hides nothing.
 
 #### Scenario: A note nobody has written
 
 - **GIVEN** a claim that cites `[[a note to write]]`, and no note of that name
 - **WHEN** a remote reader asks for the claims
 - **THEN** the claim is shown
+
+#### Scenario: A path that leads to no file
+
+- **WHEN** a claim cites `Notes/gone.md` or `[[Notes/gone.md]]`, and there is no such file
+- **THEN** a remote reader is not shown the claim
 
 ### Requirement: A refusal names no page its caller may not read
 
