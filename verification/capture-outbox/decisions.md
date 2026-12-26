@@ -130,10 +130,23 @@ They let a short bound reach what else needs up to sixteen steps. For each but `
 a kept trace leads there from `fresh`, and a test compares its last state with the
 initial state, so no state is assumed that the machine cannot reach.
 
-The model and its witnesses begin in all nine (`STARTS`). A control begins in the one
-its violation needs, which its row in `invariants.md` names. Its histories are a part of
-those of the same machine with all nine, so a violation it shows is one there too. It
-only finds it sooner: the two slowest took 19 seconds this way and 44 to 46 before.
+The model and its witnesses begin in all nine (`STARTS`), but `noEventLost` is checked
+in four parts of them, each with a control and a witness of its own at the same bound:
+
+1. `modelFirstEnd`, the first end and nothing behind it: `fresh`, `refused`, `ended`;
+2. `modelInterrupted`, a capture that was cut off: `orphaned`, `worn`;
+3. `modelParkedStart`, a start that was parked: `aside`, `behindParked`;
+4. `modelTwoEnds`, two ends with no start between them in the outbox: `echoed`,
+   `behindLost`.
+
+A history begins in one initial state, so the histories of the four parts together are
+those of all nine, and the parts prove what the one check proved. A test holds that every
+state is in exactly one part and that a control begins in the part it guards. Each of the
+four weakened rules was also seen to fail from all states of its part.
+
+A control begins in the one state its violation needs, which its row in `invariants.md`
+names. Its histories are a part of those of the same machine with all nine, so a
+violation it shows is one there too. It only finds it sooner: the two slowest took 19 seconds this way and 44 to 46 before.
 
 ## Guided export
 
@@ -163,18 +176,19 @@ guard reads them.
 ## Bounds
 
 The table is held to `checks.json` by a test. Every row has the four events, one
-worker with one child, three attempts and the nine initial states, and one bound.
+worker with one child, three attempts and the nine initial states, and one bound. The
+four parts of `noEventLost` share its row.
 
-| Id                  | maxSteps | The longest control or witness                                                 |
-| ------------------- | -------- | ------------------------------------------------------------------------------ |
-| noEventLost         | 8        | `sizeControl`: the whole capture of the end behind a lost start                |
-| oneLinePerEvent     | 8        | `eventLockControl`: the second firing is written and captured beside the child |
-| refusalParksNothing | 8        | `neverRefusedToTheLimit`: the last refused attempts, from `worn`               |
-| endPartsRun         | 8        | `neverEndLeftAfterCrash`: a crash and a whole attempt behind the line          |
-| runningSessionKept  | 8        | `resumeControl`: a second firing is written and captured behind a parked start |
+| Definition          | maxSteps | The longest control or witness                                                  |
+| ------------------- | -------- | ------------------------------------------------------------------------------- |
+| noEventLost         | 8        | `neverLeftAfterRefusal` from `worn`: a refusal and a whole capture, seven steps |
+| oneLinePerEvent     | 8        | `eventLockControl`: the second firing is written and captured beside the child  |
+| refusalParksNothing | 8        | `neverRefusedToTheLimit`: the last refused attempts, from `worn`                |
+| endPartsRun         | 8        | `neverEndLeftAfterCrash`: a crash and a whole attempt behind the line           |
+| runningSessionKept  | 8        | `resumeControl`: a second firing is written and captured behind a parked start  |
 
 The states `behindParked`, `behindLost` and `worn` let six steps reach what else takes
-nine, so every control and every witness lies well inside the bound. What the checks do
+nine, so every control and every witness lies inside the bound. What the checks do
 not cover:
 
 1. a history of nine or more steps from each initial state. A whole capture takes six,
@@ -247,9 +261,19 @@ unpatched copy passes every property and replays every kept trace.
 ## Versions and time
 
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts` pins.
-The twenty-five checks of `checks.json` ran one after the other in 848 seconds on a
-development machine of 16 cores at a load of about 9. The longest were `noEventLost`
-with 252 seconds, `endPartsRun` with 174 and `refusalParksNothing` with 122. About 9 seconds of each check are the start of the checker. The sum stays within the
-900 seconds rule 13 allows a leg of 30 minutes. The times of the
-checks and of the trace rederivation (`traces.ts --check`) are measured on the run of
-the pull request, and a leg that takes too long there is split.
+The thirty-one checks of `checks.json` ran one after the other in 1,075 seconds on a
+development machine of 16 cores at a load of 8 to 17. About 9 seconds of each check are
+the start of the checker. The list is divided into three parts, each checked in a leg of
+its own, within the 900 seconds rule 13 allows a leg of 30 minutes:
+
+| Part | Checks                                                                          | Seconds | The longest             |
+| ---- | ------------------------------------------------------------------------------- | ------- | ----------------------- |
+| 1    | `noEventLost` in `modelFirstEnd` and `modelInterrupted`, `runningSessionKept`   | 360     | `modelInterrupted`, 124 |
+| 2    | `noEventLost` in `modelParkedStart` and `modelTwoEnds`, `oneLinePerEvent`       | 346     | `modelTwoEnds`, 98      |
+| 3    | `refusalParksNothing`, `endPartsRun`                                            | 369     | `endPartsRun`, 169      |
+
+Undivided, `noEventLost` took 252 to 322 seconds there and reached the limit of 360
+seconds of one check on GitHub's machine, which needs up to one and a half times as long,
+and the one leg took 1,202 seconds. The rederivation of the traces (`traces.ts --check`)
+takes 15 seconds. The times of the three legs on GitHub's machine are those of the run of
+the pull request that brings the division, and are still to be entered here.

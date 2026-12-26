@@ -12,6 +12,12 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import {
+  partOf,
+  readProtocol,
+  selectionOf,
+  selectProtocols,
+} from "../../../scripts/verification/checks.ts";
 import { runShellCase } from "../../helpers/shell-case.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -125,7 +131,7 @@ function legProblems(workflow: string): string[] {
   }
   const traceStep = protocolSteps.get(TRACE_STEP) ?? "";
   if (
-    !traceStep.includes(`traces="tests/verification/$PROTOCOL/${TRACES_SCRIPT}"`) ||
+    !traceStep.includes(`traces="tests/verification/\${PROTOCOL%.[1-9]*}/${TRACES_SCRIPT}"`) ||
     !traceStep.includes(`if [ -f "$traces" ]; then bun "$traces" ${CHECK_ARGUMENT}; fi`)
   ) {
     problems.push(`${PROTOCOL} does not rederive traces when the protocol keeps them`);
@@ -287,16 +293,9 @@ function listingScript(workflow: string): string {
     .join("\n");
 }
 
-/** Run the listing script over a tree of protocol folders, each with or without a checks.json. */
-async function listProtocols(
-  folders: Record<string, boolean>,
-): Promise<{ code: number | null; output: string }> {
-  const root = mkTemp("ci-listing-");
-  for (const [name, hasChecks] of Object.entries(folders)) {
-    mkdirSync(join(root, "verification", name), { recursive: true });
-    if (hasChecks) writeFileSync(join(root, "verification", name, "checks.json"), "{}\n");
-  }
-  const outputFile = join(root, "github-output");
+/** Run the listing script in `root`. */
+async function listIn(root: string): Promise<{ code: number | null; output: string }> {
+  const outputFile = join(mkTemp("ci-listing-output-"), "github-output");
   writeFileSync(outputFile, "");
   const result = await runShellCase(listingScript(readFileSync(WORKFLOW, "utf8")), {
     shell: "bash",
@@ -304,6 +303,27 @@ async function listProtocols(
     env: { ...process.env, GITHUB_OUTPUT: outputFile },
   });
   return { code: result.status, output: readFileSync(outputFile, "utf8") };
+}
+
+/** The legs a listing gives, in its order. */
+const legsOf = (output: string): string[] =>
+  JSON.parse(output.trim().slice("protocols=".length)) as string[];
+
+/**
+ * Run the listing script over a tree of protocol folders, each without a
+ * checks.json, with an empty one, or with the text given.
+ */
+async function listProtocols(
+  folders: Record<string, boolean | string>,
+): Promise<{ code: number | null; output: string }> {
+  const root = mkTemp("ci-listing-");
+  for (const [name, hasChecks] of Object.entries(folders)) {
+    mkdirSync(join(root, "verification", name), { recursive: true });
+    if (hasChecks === false) continue;
+    const text = hasChecks === true ? "{}\n" : hasChecks;
+    writeFileSync(join(root, "verification", name, "checks.json"), text);
+  }
+  return listIn(root);
 }
 
 describe.skipIf(process.platform === "win32")(
@@ -322,6 +342,36 @@ describe.skipIf(process.platform === "win32")(
       const listed = await listProtocols({ pulse: true, sample: true, "store-append": false });
       expect(listed.code).toBe(1);
       expect(listed.output).toBe("");
+    });
+
+    test("a list with parts gets a leg for each part, and none for the whole", async () => {
+      const checks = { checks: [{ part: 2 }, { part: 1 }, { part: 2 }] };
+      for (const list of [JSON.stringify(checks), JSON.stringify(checks, null, 2)]) {
+        const listed = await listProtocols({ pulse: true, queue: list });
+        expect(listed.code).toBe(0);
+        expect(legsOf(listed.output)).toEqual(["pulse", "queue.1", "queue.2"]);
+      }
+      expect((await listProtocols({ "queue.1": true })).code).toBe(1);
+      expect((await listProtocols({ queue: "no list" })).code).not.toBe(0);
+    });
+
+    test("the legs of this tree run every check of every protocol once", async () => {
+      const listed = await listIn(REPO_ROOT);
+      expect(listed.code).toBe(0);
+      const ran = legsOf(listed.output).flatMap((leg) => {
+        const { name, part } = selectionOf(REPO_ROOT, leg);
+        return partOf(readProtocol(REPO_ROOT, name), part).checks.map(({ id }) => `${name}/${id}`);
+      });
+      const all = selectProtocols(REPO_ROOT, null).flatMap((name) =>
+        readProtocol(REPO_ROOT, name).checks.map(({ id }) => `${name}/${id}`),
+      );
+      expect(ran.toSorted()).toEqual(all.toSorted());
+      // A step that names a protocol runs in a leg of that name, so none may be divided away.
+      const named = [
+        ...readFileSync(WORKFLOW, "utf8").matchAll(/if: matrix\.protocol == '([^']+)'/g),
+      ].map(([, leg]) => leg!);
+      expect(named.length).toBeGreaterThan(0);
+      expect(named.filter((leg) => !legsOf(listed.output).includes(leg))).toEqual([]);
     });
 
     test("no protocol folder fails the listing", async () => {

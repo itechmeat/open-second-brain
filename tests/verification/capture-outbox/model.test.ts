@@ -18,6 +18,7 @@ const read = (name: string): string =>
 interface Check {
   readonly id: string;
   readonly kind: "invariant" | "control" | "witness";
+  readonly file: string;
   readonly main: string;
   readonly name: string;
   readonly maxSteps: number;
@@ -26,6 +27,24 @@ interface Check {
 
 const checks = (JSON.parse(read("checks.json")) as { checks: Check[] }).checks;
 const invariants = checks.filter((check) => check.kind === "invariant");
+/** The definitions checked as invariants; one may be checked in several parts of the initial states. */
+const definitions = [...new Set(invariants.map((check) => check.name))];
+const nameById = new Map(invariants.map((check) => [check.id, check.name]));
+
+/** The states a `STARTS = Set(...)` or `INITIAL_STATES = Set(...)` of the text lists. */
+const statesOf = (text: string): string[] =>
+  [...text.matchAll(/"([A-Za-z]+)"/g)].map(([, state]) => state!);
+
+/** The initial states a module of `model.qnt` or `controls.qnt` begins in. */
+const startsOf = (check: Pick<Check, "file" | "main">): string[] => {
+  const text = read(check.file);
+  const module = new RegExp(`^module ${check.main} \\{\\n([\\s\\S]*?)^\\}`, "m").exec(text)?.[1];
+  if (module === undefined) throw new Error(`${check.file} has no module ${check.main}`);
+  const starts = /STARTS = (INITIAL_STATES|Set\([^)]*\))/.exec(module)?.[1];
+  if (starts === undefined) throw new Error(`${check.main} in ${check.file} names no STARTS`);
+  const all = /INITIAL_STATES = Set\(([^)]*)\)/.exec(read("model.qnt"))![1]!;
+  return statesOf(starts === "INITIAL_STATES" ? all : starts);
+};
 
 /** The rows of the tables of a document whose first cell matches, without their code marks. */
 const rowsOf = (name: string, first: RegExp): string[][] =>
@@ -44,7 +63,7 @@ describe("the capture outbox model", () => {
   test("every control is the machine with the one rule and the one initial state its row names", () => {
     const rows = rowsOf("invariants.md", /Control$/);
     const controls = checks.filter((check) => check.kind === "control");
-    expect(controls.map(({ main, guards }) => [main, guards]).toSorted()).toEqual(
+    expect(controls.map(({ main, guards }) => [main, nameById.get(guards!)]).toSorted()).toEqual(
       rows.map(([main, , , breaks]) => [main, breaks]).toSorted(),
     );
     const starts = ["fresh", ...Object.keys(REACHES)];
@@ -63,27 +82,51 @@ describe("the capture outbox model", () => {
     );
   });
 
+  test("every invariant is checked from all nine initial states, each in one part, with controls that begin there", () => {
+    const all = startsOf({ file: "model.qnt", main: "model" });
+    expect(all).toHaveLength(9);
+    for (const name of definitions) {
+      const parts = invariants.filter((check) => check.name === name);
+      expect([name, parts.flatMap(startsOf).toSorted()]).toEqual([name, all.toSorted()]);
+      for (const part of parts) {
+        for (const check of checks.filter((c) => c.guards === part.id)) {
+          const outside = startsOf(check).filter((state) => !startsOf(part).includes(state));
+          expect([check.id, outside]).toEqual([check.id, []]);
+        }
+        const text = read("model.qnt");
+        const machine = new RegExp(
+          `^module ${part.main} \\{\\n  import outbox\\.\\* from "./model"\\n  import machine\\(rule = NO_RULE, STARTS = (?:INITIAL_STATES|Set\\([^)]*\\)), guided = false, INITIAL = "", SCHEDULE = \\[\\]\\)\\.\\*(?: from "./model")?\\n\\}`,
+          "m",
+        );
+        expect([part.main, machine.test(text)]).toEqual([part.main, true]);
+      }
+    }
+  });
+
   test("every invariant has a control and a witness, the witnesses its row names", () => {
-    const rows = rowsOf(
-      "invariants.md",
-      new RegExp(`^(${invariants.map((c) => c.name).join("|")})$`),
-    );
-    expect(rows.map((cells) => cells[0])).toEqual(invariants.map((check) => check.name));
+    const rows = rowsOf("invariants.md", new RegExp(`^(${definitions.join("|")})$`));
+    expect(rows.map((cells) => cells[0])).toEqual(definitions);
     for (const [name, , , witnesses] of rows) {
-      const guarding = checks.filter((check) => check.guards === name);
-      expect(guarding.some((check) => check.kind === "control")).toBe(true);
-      expect(guarding.filter((c) => c.kind === "witness").map((c) => c.name)).toEqual(
+      const guarding = checks.filter((check) => nameById.get(check.guards ?? "") === name);
+      expect([...new Set(guarding.filter((c) => c.kind === "witness").map((c) => c.name))]).toEqual(
         witnesses!.split(", "),
       );
+      for (const { id } of invariants.filter((check) => check.name === name)) {
+        const kinds = new Set(guarding.filter((check) => check.guards === id).map((c) => c.kind));
+        expect([id, [...kinds].toSorted()]).toEqual([id, ["control", "witness"]]);
+      }
     }
   });
 
   test("every check runs at the bound of its invariant in the table", () => {
-    const names = new RegExp(`^(${invariants.map((c) => c.id).join("|")})$`);
-    const bounds = new Map(rowsOf("decisions.md", names).map(([id, steps]) => [id, Number(steps)]));
-    expect([...bounds.keys()]).toEqual(invariants.map((check) => check.id));
+    const names = new RegExp(`^(${definitions.join("|")})$`);
+    const bounds = new Map(
+      rowsOf("decisions.md", names).map(([name, steps]) => [name, Number(steps)]),
+    );
+    expect([...bounds.keys()]).toEqual(definitions);
     for (const check of checks) {
-      expect([check.id, check.maxSteps]).toEqual([check.id, bounds.get(check.guards ?? check.id)!]);
+      const bound = bounds.get(nameById.get(check.guards ?? check.id)!)!;
+      expect([check.id, check.maxSteps]).toEqual([check.id, bound]);
     }
   });
 

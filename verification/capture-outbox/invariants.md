@@ -21,13 +21,13 @@ each of its seeded faults in `faults/` makes that property report its wrong resu
 
 ## The rows
 
-| Definition            | Sentence                                                                                                                                     | Sources | Witnesses                             |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------- |
-| `noEventLost`         | An event that left the outbox has its fact and its line in the store, where the line of the other firing stands for both firings of one end. | S1, S2  | `neverLeftAfterRefusal`               |
-| `oneLinePerEvent`     | No event has two lines, and the two firings of one end have one line together.                                                               | S2, S6  | `neverFoundLine`, `neverSecondFiring` |
-| `refusalParksNothing` | An event is parked only after three attempts that failed or crashed.                                                                         | S3      | `neverRefusedToTheLimit`              |
-| `endPartsRun`         | An end that left the outbox has promoted its gaps and ended its pulse lines, except those of a session that runs again.                      | S4      | `neverEndLeftAfterCrash`              |
-| `runningSessionKept`  | The pulse part never runs for an end whose session runs again and whose start reached the outbox.                                            | S5      | `neverOmitted`                        |
+| Definition            | Sentence                                                                                                                                     | Sources | Witnesses                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------- |
+| `noEventLost`         | An event that left the outbox has its fact and its line in the store, where the line of the other firing stands for both firings of one end. | S1, S2  | `neverLeftAfterRefusal`, `neverLaterEndLeft` |
+| `oneLinePerEvent`     | No event has two lines, and the two firings of one end have one line together.                                                               | S2, S6  | `neverFoundLine`, `neverSecondFiring`        |
+| `refusalParksNothing` | An event is parked only after three attempts that failed or crashed.                                                                         | S3      | `neverRefusedToTheLimit`                     |
+| `endPartsRun`         | An end that left the outbox has promoted its gaps and ended its pulse lines, except those of a session that runs again.                      | S4      | `neverEndLeftAfterCrash`                     |
+| `runningSessionKept`  | The pulse part never runs for an end whose session runs again and whose start reached the outbox.                                            | S5      | `neverOmitted`                               |
 
 ## The controls
 

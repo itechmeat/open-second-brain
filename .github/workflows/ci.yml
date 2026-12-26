@@ -1996,7 +1996,8 @@ jobs:
   # The model checks of `verification/` (docs/verification.md), split
   # into one leg per protocol folder (decision 9 of the change
   # relocation-rules, recorded as a contract change under rule 7 of
-  # that page): `verification-plan` lists every protocol folder at run
+  # that page), or one per part of a list that names parts (rule 13):
+  # `verification-plan` lists every protocol folder and part at run
   # time and fails on one without a checks.json, `verification-protocol`
   # checks each of them in its own matrix leg, `verify-self-test` proves the runner
   # can fail, and `verification` is the aggregate. The legs run in
@@ -2034,11 +2035,23 @@ jobs:
               echo "protocol folder $protocol holds no checks.json"
               exit 1
             fi
-            if [ "$protocols" = '[]' ]; then
-              protocols="[\"$protocol\"]"
-            else
-              protocols="${protocols%]},\"$protocol\"]"
+            # A list whose checks name their part gets one leg for each part.
+            case "$protocol" in
+              *.[1-9]*) echo "the folder name $protocol reads like a part"; exit 1 ;;
+            esac
+            parts=$(jq -r '[.checks[]?.part // empty] | unique[]' "${dir}checks.json")
+            legs=("$protocol")
+            if [ -n "$parts" ]; then
+              legs=()
+              for part in $parts; do legs+=("$protocol.$part"); done
             fi
+            for leg in "${legs[@]}"; do
+              if [ "$protocols" = '[]' ]; then
+                protocols="[\"$leg\"]"
+              else
+                protocols="${protocols%]},\"$leg\"]"
+              fi
+            done
           done
           if [ "$protocols" = '[]' ]; then
             echo "no protocol folder under verification/ holds a checks.json"
@@ -2110,7 +2123,7 @@ jobs:
         env:
           PROTOCOL: ${{ matrix.protocol }}
         run: |
-          traces="tests/verification/$PROTOCOL/traces.ts"
+          traces="tests/verification/${PROTOCOL%.[1-9]*}/traces.ts"
           if [ -f "$traces" ]; then bun "$traces" --check; fi
 
       - name: Rule lifecycle conformance and property tests

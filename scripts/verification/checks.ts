@@ -24,6 +24,8 @@ export interface Check {
   readonly name: string;
   readonly maxSteps: number;
   readonly guards: string | null;
+  /** The part of the list the check belongs to, or `null` when the list is not divided. */
+  readonly part: number | null;
 }
 
 /** One protocol directory and its validated checks. */
@@ -42,6 +44,10 @@ export const CHECKS_FILE = "checks.json";
 const STRING_FIELDS = ["id", "file", "main", "name"] as const;
 const BASE_FIELDS: ReadonlyArray<string> = ["file", "id", "kind", "main", "maxSteps", "name"];
 const GUARDED_FIELDS: ReadonlyArray<string> = [...BASE_FIELDS, "guards"].toSorted();
+/** The optional field that divides a list into parts, each checked in a CI leg of its own. */
+const PART_FIELD = "part";
+/** The name of one part of a protocol: the protocol, a dot and the number of the part. */
+const PART_NAME = /^(.+)\.([1-9][0-9]*)$/;
 const DRIVE_PREFIX = /^[A-Za-z]:/;
 
 function isInside(parent: string, child: string): boolean {
@@ -124,6 +130,34 @@ export function selectProtocols(root: string, only: string | null): string[] {
   return names;
 }
 
+/** What `--only` asks for: a protocol, or one part of its list. */
+export interface Selection {
+  readonly name: string;
+  readonly part: number | null;
+}
+
+/**
+ * The protocol and the part `only` names. A folder of exactly that name is
+ * the whole protocol; otherwise `<protocol>.<number>` is one part of it.
+ */
+export function selectionOf(root: string, only: string): Selection {
+  const named = isSafeComponent(only) ? PART_NAME.exec(only) : null;
+  const base = join(root, VERIFICATION_DIR);
+  const isDirectory = lstatSync(base, { throwIfNoEntry: false })?.isDirectory() === true;
+  if (named === null || (isDirectory && readdirSync(base).includes(only))) {
+    return { name: only, part: null };
+  }
+  return { name: named[1]!, part: Number(named[2]) };
+}
+
+/** The protocol with the checks of one part alone; a part without a check is an input error. */
+export function partOf(protocol: Protocol, part: number | null): Protocol {
+  if (part === null) return protocol;
+  const checks = protocol.checks.filter((check) => check.part === part);
+  if (checks.length === 0) throw new InputError(`${protocol.name} has no part ${part}`);
+  return { ...protocol, checks };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -149,7 +183,9 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
     if (typeof kind !== "string" || !CHECK_KINDS.includes(kind as CheckKind)) {
       return fail(`${at} has no valid kind`);
     }
-    const fields = kind === "invariant" ? BASE_FIELDS : GUARDED_FIELDS;
+    const required = kind === "invariant" ? BASE_FIELDS : GUARDED_FIELDS;
+    const divided = Object.hasOwn(entry, PART_FIELD);
+    const fields = divided ? [...required, PART_FIELD].toSorted() : required;
     if (!sameKeys(entry, fields)) return fail(`${at} does not have exactly ${fields.join(", ")}`);
     for (const field of STRING_FIELDS) {
       const text = entry[field];
@@ -159,6 +195,10 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
     const maxSteps = entry["maxSteps"];
     if (typeof maxSteps !== "number" || !Number.isInteger(maxSteps) || maxSteps < 1) {
       return fail(`${at}: maxSteps is not a positive integer`);
+    }
+    const part = divided ? entry[PART_FIELD] : null;
+    if (divided && (typeof part !== "number" || !Number.isInteger(part) || part < 1)) {
+      return fail(`${at}: ${PART_FIELD} is not a positive integer`);
     }
     const guards = kind === "invariant" ? null : entry["guards"];
     if (kind !== "invariant" && (typeof guards !== "string" || guards === "")) {
@@ -186,6 +226,7 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
       name: entry["name"] as string,
       maxSteps,
       guards: guards as string | null,
+      part: part as number | null,
     });
   }
   const ids = new Set<string>();
@@ -200,6 +241,8 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
       fail(`${check.id} guards ${check.guards}, which is no invariant of this list`);
     } else if (guarded.maxSteps !== check.maxSteps) {
       fail(`${check.id} has another bound than ${guarded.id}`);
+    } else if (guarded.part !== check.part) {
+      fail(`${check.id} is in another part than ${guarded.id}`);
     }
   }
   for (const invariant of checks.filter((check) => check.kind === "invariant")) {
@@ -207,6 +250,13 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
       if (!checks.some((check) => check.kind === kind && check.guards === invariant.id)) {
         fail(`invariant ${invariant.id} has no ${kind}`);
       }
+    }
+  }
+  const parts = new Set(checks.map((check) => check.part));
+  if (parts.has(null) && parts.size > 1) fail("some checks name a part and some do not");
+  if (!parts.has(null)) {
+    for (let part = 1; part <= parts.size; part += 1) {
+      if (!parts.has(part)) fail(`the parts are not numbered from 1 on: no part ${part}`);
     }
   }
   return checks;

@@ -110,3 +110,12 @@ The verification SHALL list the protocol folders of the tree at run time and che
 
 - **WHEN** two protocol legs finish
 - **THEN** each report is kept under a name that holds its protocol
+
+### Requirement: A divided list is checked part by part
+
+Where the checks of a protocol name parts, the verification SHALL check each part in a leg of its own in place of one leg for the protocol, and the parts together SHALL hold every check of the list once. A control and a witness SHALL be in the part of their invariant. An invariant that is checked in parts of its initial states SHALL keep its bound, and every initial state SHALL be in exactly one part.
+
+#### Scenario: A list divided into parts
+
+- **WHEN** the checks of a protocol name two parts
+- **THEN** the next run checks each part in a leg of its own, and no check of the list is left out
