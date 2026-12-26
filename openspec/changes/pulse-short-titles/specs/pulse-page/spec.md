@@ -20,7 +20,7 @@ Every text an agent wrote (a summary, a work line, a meanwhile text, an answer) 
 
 #### Scenario: An address the editor could read marks in
 - **WHEN** the details hold a link or a bare address with `[[`, `==` or a dollar sign in its path or query
-- **THEN** the page holds these signs percent-encoded in the address, and decoded it is the address as written
+- **THEN** the page holds these signs percent-encoded in the address, and the address on the page and the one written are the same when both are decoded
 
 ### Requirement: The details of an item are drawn as blocks inside their quote
 

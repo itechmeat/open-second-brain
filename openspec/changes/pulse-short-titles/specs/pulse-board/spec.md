@@ -54,7 +54,7 @@ Characters SHALL be counted as Unicode code points, and a line break is any char
 
 ### Requirement: A change text is bounded
 
-A `change_text` of other than 1 to 140 code points, or with a line break, SHALL be refused with reason `invalid` naming the field.
+A `change_text` that, after both ends are trimmed, has other than 1 to 140 code points or holds a line break SHALL be refused with reason `invalid` naming the field.
 
 #### Scenario: A change text over its limit
 - **WHEN** an agent raises an item whose `change_text` has 141 code points
