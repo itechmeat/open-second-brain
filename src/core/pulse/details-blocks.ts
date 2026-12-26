@@ -626,9 +626,11 @@ const ADDRESS_ENCODED =
   /%(?:[01][0-9a-f]|7f|c2%[89][0-9a-f]|d8%9c|e2%80%(?:8[ef]|a[89a-e])|e2%81%a[6-9]|(?![0-9a-f]{2}))/iu;
 const VISIBLE = /[^\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
 const DIRECTION_MARK = /\p{Bidi_Control}/u;
-/** A name with a full stop in it, a number of four parts, or the machine itself. */
+/** A name with a full stop in it, a number of four parts, or the machine itself; behind a full stop more may follow ("example.org\u20262026"). */
 const HOST_NAME =
-  /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)$/u;
+  /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)(?=\.|$)/u;
+/** A name without a full stop, which reads as a host before a port alone. */
+const PLAIN_NAME = /^\p{L}[\p{L}\p{N}-]*$/u;
 const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
 /** White space that is no plain space: thin ones beside a full stop look like none. */
 const OTHER_SPACE = /[^\P{Z} ]+/gu;
@@ -641,22 +643,33 @@ const HOST_RUN = /[\p{L}\p{N}](?:[\p{L}\p{N}.:-]*[\p{L}\p{N}])?/gu;
 const COLON_HOST =
   /(?:^|[^\p{L}\p{N}:])(?=[0-9a-f:]*::|(?:[0-9a-f]+:){7})([0-9a-f:]{2,39})(?![\p{L}\p{N}])/gu;
 
+/** Where an address leads: {@link addressOf}. */
+interface PulseDetailsAddress {
+  readonly host: string;
+  readonly name: string;
+  readonly port: string;
+  readonly written: string;
+}
+
 /**
- * The host a browser goes to for `address` and the one its letters say, or
- * `null` when it is no link: another scheme than `https` or `http`, more
+ * The host a browser goes to for `address`, its name and its port, the one
+ * of the scheme included, and the host its letters say, or `null` when it
+ * is no link: another scheme than `https` or `http`, more
  * than {@link ADDRESS_MAX} characters, one of {@link ADDRESS_REFUSED}, a
  * user name or a percent sign before the path, or one of
  * {@link ADDRESS_ENCODED}.
  */
-function addressOf(address: string): { host: string; written: string } | null {
+function addressOf(address: string): PulseDetailsAddress | null {
   if (address.length > ADDRESS_MAX) return null;
   const parts = /^(https?):\/\/([^/?#]+)/iu.exec(address);
   if (parts === null || ADDRESS_REFUSED.test(address) || ADDRESS_ENCODED.test(address)) return null;
   const authority = parts[2]!.toLowerCase();
   if (/[@%]/u.test(authority)) return null;
   try {
-    const { host } = new URL(address);
-    return { host, written: authority.replace(parts[1]!.length === 5 ? /:443$/u : /:80$/u, "") };
+    const { host, hostname: name, port } = new URL(address);
+    const own = parts[1]!.length === 5 ? "443" : "80";
+    const written = authority.endsWith(`:${own}`) ? authority.slice(0, -own.length - 1) : authority;
+    return { host, name, port: port || own, written };
   } catch {
     return null;
   }
@@ -709,24 +722,22 @@ function asSeen(text: string): string {
 
 /**
  * Whether the words of a link hold anything that reads as a host and is
- * not `host`, the one the link opens, with or without `www.` before it: a
+ * not the one the link opens, with or without `www.` before it: a
  * {@link HOST_NAME}, a name before a port or behind the slashes of a
  * scheme, or a {@link COLON_HOST}.
  */
-function namesOtherHost(text: string, host: string): boolean {
+function namesOtherHost(text: string, { name, port }: PulseDetailsAddress): boolean {
   const seen = asSeen(text);
-  const [, name, port] = /^(.*?)(?::(\d+))?$/u.exec(host)!;
-  const own = name!.replace(/^www\./u, "");
+  const own = name.replace(/^www\./u, "");
   const isOwn = (word: string): boolean => word.replace(/^www\./u, "") === own;
   for (const [run] of seen.matchAll(HOST_RUN)) {
     const parts = run.split(":");
     for (let i = 0; i < parts.length; i += 1) {
       const word = parts[i]!.replace(/^\.|\.$/gu, "");
       const asked = i + 1 < parts.length && /^\d{2,5}$/u.test(parts[i + 1]!) ? parts[i + 1]! : null;
-      if (!HOST_NAME.test(word) && (asked === null || !/^\p{L}[\p{L}\p{N}-]*$/u.test(word)))
-        continue;
-      if (!isOwn(word) || (asked !== null && asked !== (port ?? asked) && port !== undefined))
-        return true;
+      const named = HOST_NAME.exec(word) ?? (asked === null ? null : PLAIN_NAME.exec(word));
+      if (named === null) continue;
+      if (!isOwn(named[0]) || (asked !== null && asked !== port)) return true;
     }
   }
   for (const [, word] of seen.matchAll(/:\/{2}([\p{L}\p{N}-]+)(?![\p{L}\p{N}.-])/gu))
@@ -745,7 +756,7 @@ function namedLinkAt(line: string, at: number): { span: PulseDetailsLink; end: n
   const address = addressOf(target);
   if (address === null || !VISIBLE.test(text) || DIRECTION_MARK.test(text)) return null;
   const spans = spansOf(text, false);
-  const misleads = address.host !== address.written || namesOtherHost(textOf(spans), address.host);
+  const misleads = address.host !== address.written || namesOtherHost(textOf(spans), address);
   const host = misleads ? address.host : null;
   return {
     span: { kind: "link", target, bare: false, host, spans },

@@ -665,6 +665,11 @@ const LOOKALIKES: ReadonlyArray<readonly [string, string]> = [
   ["a name with a port", "router:8080"],
   ["an address with a name alone", "https://router/x"],
   ["the host of the link and another one", "evil.test or good.fr"],
+  ["a host and a number behind an ellipsis", "good.fr\u20262026"],
+  ["an address and a number behind an arrow", "https://good.fr\u21972"],
+  ["a host and a number behind a full stop", "good.fr.2"],
+  ["a number for a host and one more behind it", "192.168.0.1\u20265"],
+  ["the machine itself and a number behind it", "localhost\u20262"],
 ];
 
 /** Link texts of plain words, numbers and signs: nothing in them reads as a host. */
@@ -808,6 +813,24 @@ export const LINES_MARKED: ReadonlyArray<LineCase> = [
     link("https://www.e.fr/", ["e.fr"]),
     " ",
     link("https://e.fr/", ["www.E.fr:443/a"]),
+  ),
+  line(
+    "a text that names another port of the host",
+    "[e.fr:8443](https://e.fr/) [e.fr:443](http://e.fr/) [localhost:7857](http://localhost/)",
+    link("https://e.fr/", ["e.fr:8443"], "e.fr"),
+    " ",
+    link("http://e.fr/", ["e.fr:443"], "e.fr"),
+    " ",
+    link("http://localhost/", ["localhost:7857"], "localhost"),
+  ),
+  line(
+    "a text that names the port the link opens, and the host with a number behind it",
+    "[e.fr:8443](https://e.fr:8443/) [e.fr:80](http://e.fr/) [e.fr\u20262026](https://e.fr/)",
+    link("https://e.fr:8443/", ["e.fr:8443"]),
+    " ",
+    link("http://e.fr/", ["e.fr:80"]),
+    " ",
+    link("https://e.fr/", ["e.fr\u20262026"]),
   ),
   line(
     "a text that names a host above the one it opens",
