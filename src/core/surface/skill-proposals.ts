@@ -47,7 +47,7 @@ import { requireNextStep } from "../answers/next-step.ts";
 import {
   clearSkillAcceptJournal,
   keepSkillAcceptPrior,
-  KEPT_SUFFIX,
+  KEPT_NAME_RE,
   judgeSkillAcceptRollback,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
@@ -1526,7 +1526,7 @@ export function recoverSkillProposalAccepts(
 export function listKeptSkillAcceptPriors(vault: string): ReadonlyArray<string> {
   const dir = machineStatePath(vault, BRAIN_SKILL_ACCEPT_JOURNAL_REL);
   if (!existsSync(dir)) return [];
-  const kept = readdirSync(dir).filter((name) => name.endsWith(KEPT_SUFFIX));
+  const kept = readdirSync(dir).filter((name) => KEPT_NAME_RE.test(name));
   return kept.toSorted().map((name) => join(dir, name));
 }
 

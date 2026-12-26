@@ -1990,7 +1990,8 @@ export function hiddenPartsMasked(text: string): string {
   if (masked === text) return shown.join("\n");
   // A region or a key that takes in the end of a value around it leaves that
   // value without one: a line is shown only where the whole text shows it too.
-  // Of a region that text has the shape: no tags, and no words of its own.
+  // Of a region that text has the shape: no tags, and no words of its own, so
+  // the lines around it do not tell what it holds.
   let bare = "";
   let cursor = 0;
   for (const { start, end } of privateRegionSpans(text)) {

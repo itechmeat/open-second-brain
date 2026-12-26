@@ -107,6 +107,7 @@ describe("o2b brain skill-proposals recover", () => {
     const recover = ["brain", "skill-proposals", "recover", "--vault", vault];
     const kept = join(dirname(corruptJournal("ghost")), "example.kept-20260601090000000.bak");
     writeFileSync(kept, "before");
+    writeFileSync(join(dirname(kept), "ghost.json.bak"), "a copy of somebody");
     const refused = await runCli(recover);
     expect(refused.returncode).toBe(1);
     expect(refused.stderr).toContain(kept);

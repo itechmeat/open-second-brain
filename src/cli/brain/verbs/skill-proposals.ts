@@ -272,9 +272,10 @@ function recover(argv: string[]): number {
     discarded = flags["discard-unreadable"] ? discardUnreadableSkillAcceptJournals(vault) : [];
     recovered = recoverSkillProposalAccepts(vault, defaultConfigSnapshotGate());
   } catch (exc) {
+    const code = failWith("recover skill-proposal accepts", exc);
     // What was resolved before the refusal is not told again.
     nameKept(listKeptSkillAcceptPriors(vault), process.stderr);
-    return failWith("recover skill-proposal accepts", exc);
+    return code;
   }
 
   const kept = listKeptSkillAcceptPriors(vault);

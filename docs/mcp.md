@@ -4017,8 +4017,8 @@ checksum is told `target_changed` in each of these cases.
 
 The checksum of a caller on another machine is taken from the text that caller
 is shown. Where a part is held back it differs from the one a caller on this
-machine gets, and it does not change with that part. The kept answer of a repeated
-`request_id` holds no checksum.
+machine gets, and other words in that part do not change it. The kept answer of a
+repeated `request_id` holds no checksum.
 
 Of two writers on one machine that name the same checksum, one is applied and
 the other refused. What stays open is what the section below names as not
