@@ -91,8 +91,8 @@ if not defined O2B_PROGRAM goto own
 if /i not "%O2B_PROGRAM:~-4%"==".exe" goto own
 rem Without the command extensions: with them cmd.exe hands a program the system
 rem refuses to the shell, which opens a window and waits for somebody to close it.
-setlocal DisableExtensions
-"%O2B_FORWARD%" "%O2B_ROOT%" "%O2B_PROGRAM%" mcp %*
+rem On one line: the words of the session are put in before the extensions go off.
+setlocal DisableExtensions & "%O2B_FORWARD%" "%O2B_ROOT%" "%O2B_PROGRAM%" mcp %*
 endlocal
 set "O2B_CODE=%ERRORLEVEL%"
 if "%O2B_CODE%"=="0" exit /b 0
