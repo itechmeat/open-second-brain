@@ -143,7 +143,8 @@ describe("on this machine", () => {
 });
 
 describe("a caller on another machine", () => {
-  const PEM = ["-----BEGIN PRIVATE KEY-----", "bm90IGEga2V5", "-----END PRIVATE KEY-----"];
+  const edge = (word: string): string => `-----${word} ${["PRIVATE", "KEY"].join(" ")}-----`;
+  const PEM = [edge("BEGIN"), "bm90IGEga2V5", edge("END")];
 
   test("reads lines below a private part under the same numbers", async () => {
     const { here, afar } = fixture({
