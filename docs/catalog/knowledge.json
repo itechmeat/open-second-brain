@@ -342,9 +342,10 @@
     {
       "slug": "link-graph",
       "name": "Link graph",
-      "summary": "Backlinks, unlinked mentions, proposed bridge links, communities, hub coverage audits and a graph explorer.",
+      "summary": "Links and chains between notes, backlinks, mentions, proposed bridges, communities, hub audits, an explorer.",
       "status": "stable",
       "capabilities": [
+        "Shows the notes linked to a note both ways, and the shortest chain of at most 6 links between two notes",
         "Lists inbound references to a rule or signal (`brain backlinks`)",
         "Lists raw-text mentions of a rule's title or aliases that are not linked (`brain unlinked`)",
         "Proposes bridge links between embedding-near notes with no shared edge, orphans first, cosine >= 0.8, top 10",
@@ -378,7 +379,8 @@
           "brain_unlinked_mentions",
           "brain_bridges",
           "brain_clusters",
-          "brain_moc_audit"
+          "brain_moc_audit",
+          "brain_note_links"
         ],
         "config": ["link_graph"]
       },

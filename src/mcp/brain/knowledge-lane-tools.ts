@@ -39,8 +39,20 @@ import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import { ownWordsReadable } from "../../core/sources/provenance/reach-read.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
-import { coercePositiveInteger, toolSafeguard } from "./shared.ts";
+import {
+  coerceAgentScope,
+  coerceInt,
+  coerceStr,
+  coerceBool,
+  unknownOperationError,
+} from "../coerce.ts";
+import {
+  coercePositiveInteger,
+  optionalStringArg,
+  requiredStringArg,
+  toolSafeguard,
+} from "./shared.ts";
+import { withSearchErrorsOnWire } from "./pack-shared.ts";
 import { lanePageExists, listLaneFiles, parseLanePage } from "../../core/store/lane-pages.ts";
 import { lanePagesInStore } from "../../core/store/lane-entry-store.ts";
 import { requestRefView, sourceRefShown } from "./reach-events.ts";
@@ -106,6 +118,10 @@ function namedNotesView(ctx: ServerContext, vault: string): ArtifactRefView {
 export const BRAIN_CLUSTERS_REL = "Brain/clusters";
 export const BRAIN_PROPOSALS_REL = "Brain/proposals";
 export const BRIDGE_PROPOSALS_FILE = "bridges.md";
+
+/** The rows `brain_note_links` returns when no limit is sent, and the most it returns. */
+export const NOTE_LINKS_LIMIT = 50;
+export const NOTE_LINKS_LIMIT_MAX = 200;
 
 /**
  * One row of the shared proposals artifact, as
@@ -189,6 +205,18 @@ export function toolBrainForesight(
 }
 
 // ----- brain_labels (t_7a41f42d) ---------------------------------------------
+
+/** The notes linked to a note, or the chain between two; what answers is loaded by the call. */
+export async function toolBrainNoteLinks(
+  ctx: ServerContext,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const path = requiredStringArg("brain_note_links", args, "path");
+  const to = optionalStringArg("brain_note_links", args, "to");
+  const limit = coerceInt(args, "limit", NOTE_LINKS_LIMIT, 1, NOTE_LINKS_LIMIT_MAX);
+  const { noteLinks } = await import("./note-links-tool.ts");
+  return withSearchErrorsOnWire(() => noteLinks(ctx, { path, to, limit }));
+}
 
 /**
  * Bridge discovery over the vec index: discover regenerates the

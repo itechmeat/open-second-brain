@@ -43,7 +43,12 @@ import { GATE_MODE } from "../../core/integrity/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
 import { withoutPrivateParts } from "../../core/redactor.ts";
-import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
+import {
+  purposeLine,
+  readVaultInstructionFile,
+  readVaultPurpose,
+  type VaultInstructionReach,
+} from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
 import { openPulse } from "../../core/pulse/index.ts";
@@ -62,7 +67,7 @@ import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { deliveryView, requestRefView, rulesShown } from "./reach-events.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { toolPath } from "./device-path.ts";
+import { holdsDeviceRoot, pathsForCaller, toolPath } from "./device-path.ts";
 import {
   appendPinnedToContextContent,
   serializePinnedContext,
@@ -373,9 +378,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
             vault,
             ctx.configPath ?? defaultConfigPath(),
             undefined,
-            contextReach(ctx) === TRANSPORT_REACH.local
-              ? undefined
-              : { readable: textReadableFor(ctx, vault), shown: withoutPrivateParts },
+            vaultInstructionReach(ctx, vault),
           );
   } catch (err) {
     vaultInstructionError = (err as Error)?.message ?? String(err);
@@ -410,6 +413,38 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       ? { vault_instruction_error: vaultInstructionError }
       : {}),
   };
+}
+
+/** What the caller may see of the instruction file; at local reach all of it. */
+function vaultInstructionReach(
+  ctx: ServerContext,
+  vault: string,
+): VaultInstructionReach | undefined {
+  return contextReach(ctx) === TRANSPORT_REACH.local
+    ? undefined
+    : { readable: textReadableFor(ctx, vault), shown: withoutPrivateParts };
+}
+
+/**
+ * The purpose of the served vault as the handshake shows it to this caller,
+ * or `null`. Throws where the instruction file cannot be read.
+ */
+export function vaultPurposeFor(ctx: ServerContext): string | null {
+  const vault = contextVault(ctx);
+  if (vault === null) return null;
+  const configPath = ctx.configPath ?? undefined;
+  const raw = readVaultPurpose(
+    vault,
+    configPath ?? defaultConfigPath(),
+    vaultInstructionReach(ctx, vault),
+  );
+  if (raw === null) return null;
+  const reach = contextReach(ctx);
+  return purposeLine(
+    raw,
+    (line) => pathsForCaller(line, vault, reach, configPath),
+    (line) => holdsDeviceRoot(line, vault, reach, configPath),
+  );
 }
 
 /** Whether the caller may read a page whose text can be read: a mark in any other file would be missed. */

@@ -71,7 +71,9 @@ export function markedProcesses(mark: string): MarkedProcess[] {
  * never after a set time.
  */
 export function markedProcessesEnded(mark: string, deadlineMs: number): Promise<void> {
-  const until = Date.now() + deadlineMs;
+  // Monotonic: a caller that froze `Date.now()` with `setSystemTime` must
+  // still get a deadline, or a process that never ends would wait forever.
+  const until = performance.now() + deadlineMs;
   return new Promise((resolveEnded, reject) => {
     const look = (): void => {
       const left = markedProcesses(mark);
@@ -79,7 +81,7 @@ export function markedProcessesEnded(mark: string, deadlineMs: number): Promise<
         resolveEnded();
         return;
       }
-      if (Date.now() >= until) {
+      if (performance.now() >= until) {
         const named = left.map((p) => `${p.pid} (${p.command})`).join(", ");
         reject(new Error(`processes this test started are still running: ${named}`));
         return;

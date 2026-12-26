@@ -794,8 +794,11 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  * 90 -> 91: `brain_design_note` takes the tensions its caller may not see
  * from the tension tools, which walk the notes a tension quotes, so the
  * file-level sweep now sees it. It is classified covered.
+ *
+ * 92 -> 93: `brain_note_links`, the notes linked to a note and the chain
+ * between two, is classified covered.
  */
-const MCP_TOOL_POPULATION_SIZE = 92;
+const MCP_TOOL_POPULATION_SIZE = 93;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**
@@ -899,6 +902,7 @@ describe("visibility surface census", () => {
         "brain_lifecycle",
         "brain_maintenance",
         "brain_note_lifecycle",
+        "brain_note_links",
         "brain_obligation",
         "brain_pledge",
         "brain_pre_compress_pack",

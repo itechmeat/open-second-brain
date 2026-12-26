@@ -100,6 +100,7 @@ const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
   brain_mcp_landscape: () => ({}),
   brain_moc_audit: () => ({ id: `pref-${RULE}` }),
   brain_note_history: () => ({ path: "notes/lattice.md" }),
+  brain_note_links: () => ({ path: "notes/lattice.md" }),
   brain_pre_compress_pack: () => ({ top_k: 5 }),
   "brain_query preference": () => ({ preference: `pref-${RULE}` }),
   "brain_query ids": () => ({ ids: [`pref-${RULE}`, "sig-2026-12-01-absent"] }),

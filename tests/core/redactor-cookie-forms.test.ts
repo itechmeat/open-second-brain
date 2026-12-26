@@ -94,6 +94,27 @@ describe("a login cookie", () => {
   });
 });
 
+test("a cookie value that opens like a hexadecimal number is hidden as any random value", () => {
+  const value = `0x${fakeCredential("9f3ac41b7de2", "0c5581aa")}`;
+  const hidden = "***REDACTED***";
+  for (const form of [
+    "cookie=#",
+    "Cookie: #",
+    "session_cookie: #",
+    "export SESSION_COOKIE=#",
+    '"session_cookie": "#"',
+  ]) {
+    expect(redactRawOutput(form.replace("#", value))).toBe(form.replace("#", hidden));
+  }
+  const tree = { sessionCookie: value, headers: [{ name: "cookie", value }] };
+  expect(redactStructured(tree).value).toEqual({
+    sessionCookie: hidden,
+    headers: [{ name: "cookie", value: hidden }],
+  });
+  // An address with no cookie's name before it stays.
+  expect(redactRawOutput(`address: ${value}`)).toBe(`address: ${value}`);
+});
+
 test("token redaction hides every pair of a cookie, also when its name looks like part of a token", async () => {
   const long = fakeCredential("aB3dE5fG7h", "I9jK1lM3nO5pQ7");
   await fc.assert(

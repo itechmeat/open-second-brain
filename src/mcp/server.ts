@@ -110,6 +110,7 @@ import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
 import { pathsForCaller } from "./brain/device-path.ts";
+import { vaultPurposeFor } from "./brain/context-active-tools.ts";
 import { redactErrorForCaller } from "./error-redaction.ts";
 import {
   resolveNamedSecret,
@@ -831,11 +832,26 @@ export class MCPServer {
       // without evaluating the window a second time.
       capabilities: this.capabilityReport,
       reach: this.reach,
+      purpose: this.purposeFor(requestIdentity),
     });
     return {
       ...answer,
       instructions: note === null ? instructions : `${instructions}\n\n${note}`,
     };
+  }
+
+  /**
+   * The vault's purpose as the caller of this handshake may see it. A file
+   * that cannot be read is none: `brain_context` reports the reason.
+   */
+  private purposeFor(identity: RequestIdentity | undefined): string | null {
+    try {
+      return withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, () =>
+        vaultPurposeFor(this.contextFor(identity)),
+      );
+    } catch {
+      return null;
+    }
   }
 
   /** This machine under the config the day check reads. */

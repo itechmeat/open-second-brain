@@ -891,6 +891,11 @@ export class Store {
     return links.resolvedDocLinkPairs(this.db);
   }
 
+  /** Every link as it was written, deduplicated, whether it resolves or not. */
+  writtenLinks(): ReadonlyArray<links.WrittenLinkRow> {
+    return links.writtenLinks(this.db);
+  }
+
   /**
    * For each chunk id, return the document ids that link TO that
    * chunk's document via wikilink or markdown_link. Pure data; the
@@ -931,6 +936,11 @@ export class Store {
   /** Normalised aliases of one document, sorted. */
   aliasesForDocument(documentId: number): ReadonlyArray<string> {
     return aliases.aliasesForDocument(this.db, documentId);
+  }
+
+  /** Every declared alias, normalised, with the document that declares it. */
+  documentAliases(): ReadonlyArray<{ readonly document: number; readonly alias: string }> {
+    return aliases.documentAliases(this.db);
   }
 
   // ── document attributes (v14, recall-quality) ───────────────────────────────

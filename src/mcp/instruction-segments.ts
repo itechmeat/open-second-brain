@@ -499,12 +499,23 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
   },
 ]);
 
-const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
-  { segments: [unconditional("Open Second Brain — two-pass catalog MCP surface.")] },
-  // Before the body's own first pass: after it the core would end 4
-  // characters before the cut at 2048 with an agent name of 64 characters.
-  PULSE_CORE_PARAGRAPH,
-  PULSE_GUARDS_PARAGRAPH,
+const CATALOG_HEADING_PARAGRAPH: InstructionParagraph = Object.freeze({
+  segments: [unconditional("Open Second Brain — two-pass catalog MCP surface.")],
+});
+
+const CATALOG_NO_SUBSTITUTES_PARAGRAPH: InstructionParagraph = Object.freeze({
+  segments: [
+    {
+      tools: [HYDRATE_TOOL],
+      text:
+        "Do not invent substitute workflows for a capability you cannot see:\n" +
+        "hydrate the catalog first; it is almost certainly here.",
+    },
+  ],
+});
+
+/** The two passes of the catalog. */
+const CATALOG_PASSES: ReadonlyArray<InstructionParagraph> = Object.freeze([
   {
     segments: [
       {
@@ -544,17 +555,33 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
       },
     ],
   },
-  {
-    segments: [
-      {
-        tools: [HYDRATE_TOOL],
-        text:
-          "Do not invent substitute workflows for a capability you cannot see:\n" +
-          "hydrate the catalog first; it is almost certainly here.",
-      },
-    ],
-  },
+]);
+
+const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
+  CATALOG_HEADING_PARAGRAPH,
+  // Before the body's own first pass: after it the core would end 4
+  // characters before the cut at 2048 with an agent name of 64 characters.
+  PULSE_CORE_PARAGRAPH,
+  PULSE_GUARDS_PARAGRAPH,
+  ...CATALOG_PASSES,
+  CATALOG_NO_SUBSTITUTES_PARAGRAPH,
   BOARD_PARAGRAPH,
+  PULSE_TAIL_PARAGRAPH,
+  ABOUT_ME_PARAGRAPH,
+]);
+
+/**
+ * The catalog body of a vault with a purpose: the purpose pushes the guards of
+ * the task board past the cut at 4096 unless two paragraphs without a guard
+ * stand behind them.
+ */
+const CATALOG_PURPOSE_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
+  PULSE_CORE_PARAGRAPH,
+  PULSE_GUARDS_PARAGRAPH,
+  ...CATALOG_PASSES,
+  BOARD_PARAGRAPH,
+  CATALOG_HEADING_PARAGRAPH,
+  CATALOG_NO_SUBSTITUTES_PARAGRAPH,
   PULSE_TAIL_PARAGRAPH,
   ABOUT_ME_PARAGRAPH,
 ]);
@@ -571,6 +598,13 @@ const SCOPE_BODIES: Readonly<Record<ToolScope, ReadonlyArray<InstructionParagrap
     [TOOL_SCOPE.writer]: WRITER_BODY,
     [TOOL_SCOPE.catalog]: CATALOG_BODY,
   });
+
+/**
+ * The paragraph on the purpose: a quotation, since a synchronised file can
+ * hold anything, and after the guards, which come first.
+ */
+const purposeParagraph = (purpose: string): string =>
+  `Vault purpose, in the owner's words: "${purpose}"`;
 
 /** Every tool name the segments of `scope` declare, in declaration order. */
 export function segmentToolNames(scope: ToolScope): string[] {
@@ -632,8 +666,16 @@ function renderWithheldBlock(scope: ToolScope, report: ToolCapabilityReport): st
  * paragraph and then explains the deletion with reasons that are not
  * true of this server - a confident wrong answer where the caller
  * passed two arguments that disagree.
+ *
+ * `purpose` is the vault's, one line without a double quotation mark, or
+ * `null`. It stands right after the guards of the pulse rule, also where
+ * those are withheld.
  */
-export function renderScopeBody(scope: ToolScope, report: ToolCapabilityReport): string {
+export function renderScopeBody(
+  scope: ToolScope,
+  report: ToolCapabilityReport,
+  purpose: string | null = null,
+): string {
   if (report.scope !== scope) {
     throw new Error(
       `capability report is for the ${report.scope} scope, not ${scope}: ` +
@@ -643,9 +685,14 @@ export function renderScopeBody(scope: ToolScope, report: ToolCapabilityReport):
   const available = new Set(report.available.map((entry) => entry.name));
   const isAvailable = (name: string): boolean => available.has(name);
   const blocks: string[] = [];
-  for (const paragraph of SCOPE_BODIES[scope]) {
+  const body =
+    purpose !== null && scope === TOOL_SCOPE.catalog ? CATALOG_PURPOSE_BODY : SCOPE_BODIES[scope];
+  for (const paragraph of body) {
     const text = renderParagraph(paragraph, isAvailable);
     if (text !== null) blocks.push(text);
+    if (purpose !== null && paragraph === PULSE_GUARDS_PARAGRAPH) {
+      blocks.push(purposeParagraph(purpose));
+    }
   }
   const withheld = renderWithheldBlock(scope, report);
   if (withheld !== null) blocks.push(withheld);
