@@ -736,6 +736,23 @@ export const LINES_MARKED: ReadonlyArray<LineCase> = [
     " ",
     em("_", b("b")),
   ),
+  line(
+    "a sign of two units right beside a mark",
+    "\u{1F600}_a_ _b_\u{1F600} \u{1F600}**(c)**",
+    "\u{1F600}",
+    em("_", "a"),
+    " ",
+    em("_", "b"),
+    "\u{1F600} \u{1F600}",
+    b("(c)"),
+  ),
+  line(
+    "bold beside letters without spaces, a tag and an address without a scheme at its ends",
+    `**${OUTSIDE[0]} #tag**${OUTSIDE[1]} ${OUTSIDE[2]}**www.e.fr**`,
+    b(`${OUTSIDE[0]} #tag`),
+    `${OUTSIDE[1]} ${OUTSIDE[2]}`,
+    b("www.e.fr"),
+  ),
   line("the later of two open marks is the one that closes", "*a *b*", "*a ", em("*", "b")),
   line("a mark another one closes over stays text", "**a *b** c*", b("a *b"), " c*"),
   line(

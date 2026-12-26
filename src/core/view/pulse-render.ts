@@ -70,6 +70,10 @@
  *    A vertical line in a cell is a character reference outside every
  *    span. Where a line holds marks and two or more `$` or `~`, each of
  *    these is a code span, so no pair forms across the marks.
+ *  - **Beside a mark.** A character right outside a mark is a character
+ *    reference where a reader of the page would not take the mark for one
+ *    beside it ({@link hidesMark}), and so is a caret before a named link,
+ *    which would open a footnote.
  *
  * The page's fixed words (states, kinds, the title, the marks) never pass
  * through here. The task board's shared escape (`escapeBoardText`) stays
@@ -318,10 +322,36 @@ function quietAddress(target: string): string {
 const linkAddress = (target: string): string =>
   quietAddress(target).replace(/&(?=#?[A-Za-z0-9]+;)/gu, "&amp;");
 
+/** Markdown of the page's own, or text that stands as it is. */
+const own = (text: string): Piece => ({ text, code: false });
+
+const LETTER = /\p{L}/u;
+
+/**
+ * Whether a reader of the page would take a mark for text because of
+ * `outside`, the character beside it, while the reader of the details took
+ * it for a mark: a character of two units, of which some readers see half,
+ * and a letter when the text inside the mark ends (`edge`) in a code span
+ * the rule wrote. A character reference reads as punctuation there.
+ */
+const hidesMark = (outside: string, edge: Piece): boolean =>
+  outside.length > 1 || (edge.code && LETTER.test(outside));
+
+/** Write the first or the last character of `part`, the pieces of a text, as a character reference when `such` holds for it. */
+function refer(part: Piece[], side: "first" | "last", such: (char: string) => boolean): void {
+  const at = side === "first" ? 0 : part.length - 1;
+  const { text, code } = part[at]!;
+  const char =
+    side === "first" ? Array.from(text.slice(0, 2))[0]! : Array.from(text.slice(-2)).pop()!;
+  if (code || !such(char)) return;
+  const reference = own(`&#${char.codePointAt(0)};`);
+  if (side === "first") part.splice(at, 1, reference, own(text.slice(char.length)));
+  else part.splice(at, 1, own(text.slice(0, -char.length)), reference);
+}
+
 /** The spans of a line as pieces: the page's own marks, and the text between them by the rule. */
 function spanPieces(spans: ReadonlyArray<DetailsSpan>, place: TextPlace): Piece[] {
-  const own = (text: string): Piece => ({ text, code: false });
-  return spans.flatMap((span, i): Piece[] => {
+  const parts = spans.map((span, i): Piece[] => {
     const inside = { ...place, lineStart: place.lineStart && i === 0 && span.kind === "text" };
     if (span.kind === "text") return literalPieces(span.text, inside);
     if (span.kind === "code") return [{ text: span.text, code: true }];
@@ -337,6 +367,17 @@ function spanPieces(spans: ReadonlyArray<DetailsSpan>, place: TextPlace): Piece[
       pieces.splice(0, 1, own("&#33;"), own(pieces[0]!.text.slice(1)));
     return [own("["), ...pieces, own(`](${linkAddress(span.target)})`), ...host];
   });
+  const isMark = (i: number): boolean =>
+    spans[i]?.kind === "strong" || spans[i]?.kind === "emphasis";
+  spans.forEach((span, i) => {
+    if (span.kind !== "text") return;
+    const next = spans[i + 1];
+    // Between the two signs of a mark stands at least one piece.
+    if (isMark(i - 1)) refer(parts[i]!, "first", (char) => hidesMark(char, parts[i - 1]!.at(-2)!));
+    if (isMark(i + 1)) refer(parts[i]!, "last", (char) => hidesMark(char, parts[i + 1]![1]!));
+    else if (next?.kind === "link" && !next.bare) refer(parts[i]!, "last", (char) => char === "^");
+  });
+  return parts.flat();
 }
 
 /** One line of details as Markdown with its marks, by where it stands. */

@@ -384,6 +384,13 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
     "$5 **x** 6$ ~a and $b ~",
     "> `$`5 **x** 6`$` `~a and $b ~`",
   ),
+  c(
+    "a caret before a named link, which would open a footnote",
+    "x^[a](https://e.fr)",
+    "> x&#94;[a](https://e.fr)",
+  ),
+  c("a caret before other text", "x^ **a** ^[b", "> x^ **a** ^`[`b"),
+  c("a sign of two units behind italic", "_a_\u{1F600} b", "> _a_&#128512; b"),
   c("one dollar sign beside a mark", "a $5 **x** ~a", "> a $5 **x** ~a"),
   c(
     "a quote whose link would open a callout",
