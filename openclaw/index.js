@@ -6961,7 +6961,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
   IPV4 = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
   BASIC_AUTH_URL_RE = /\b([a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/)([^\s/:@]{0,256}):(?!\d{1,5}\/)([^\s@]{1,4096})@/g;
-  HIDDEN_SCHEME_USERINFO_RE = new RegExp(`(${PLACEHOLDER_PATTERN}://)(?:[^\\s/:@"']{0,256}:(?!\\d{1,5}/)(?:(?!${STRING_END}|${PLACEHOLDER_PATTERN}://)[^\\s@]){1,4096}|` + `[^\\s/:?#@"']{1,4096})@(?:[^\\s/?#@"']{1,4096}@)*`, "g");
+  HIDDEN_SCHEME_USERINFO_RE = new RegExp(`(${PLACEHOLDER_PATTERN}://)(?:(?:(?!${STRING_END})[^\\s/:@]){0,256}:(?!\\d{1,5}/)(?:(?!${STRING_END}|${PLACEHOLDER_PATTERN}://)[^\\s@]){1,4096}|` + `(?:(?!${STRING_END})[^\\s/:?#@]){1,4096})@(?:(?:(?!${STRING_END})[^\\s/?#@]){1,4096}@)*`, "g");
   IPV4_PORT_RE = new RegExp(`\\b${IPV4}:\\d{1,5}\\b`, "g");
   FQDN_PORT_SOURCE_EXTS = "js|ts|tsx|jsx|py|json|rs|go|java|rb|php|c|cc|cpp|cxx|h|hpp|css|scss|sass|less|" + "html|htm|xml|yaml|yml|toml|ini|cfg|md|markdown|sh|bash|sql|vue|svelte|gradle|" + "kt|swift|scala|clj|ex|exs|erl|elm|dart|lua|pl|pm|r|jl|tf|lock|map|txt|csv|log";
   FQDN_PORT_RE = new RegExp("\\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+(?!(" + FQDN_PORT_SOURCE_EXTS + "):\\d)[a-zA-Z]{2,63}:\\d{1,5}\\b", "g");
@@ -17388,10 +17388,10 @@ function linkedNoteName(ref) {
   const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
   if (body === undefined)
     return "";
-  const name = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(NOTE_EXT_RE, "");
-  return NO_NOTE_RE.test(name) ? "" : name;
+  const name = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(ROW_BAR_RE, "").replace(NOTE_EXT_RE, "");
+  return ADDRESS_RE.test(name) || CODE_FILE_RE.test(name) ? "" : name;
 }
-var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, NO_NOTE_RE, NOTE_EXT_RE, UNLISTED_PAGE, UNLISTED_SIGNALS;
+var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, ADDRESS_RE, CODE_FILE_RE, NOTE_EXT_RE, ROW_BAR_RE, UNLISTED_PAGE, UNLISTED_SIGNALS;
 var init_artifact_ref_resolve = __esm(() => {
   init_path_safety();
   init_text();
@@ -17429,8 +17429,10 @@ var init_artifact_ref_resolve = __esm(() => {
     BRAIN_PENDING_REL
   ]);
   NONE = Object.freeze([]);
-  NO_NOTE_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
+  ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)/iu;
+  CODE_FILE_RE = /\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
   NOTE_EXT_RE = /\.md$/iu;
+  ROW_BAR_RE = /\/$/u;
   UNLISTED_PAGE = `*${PAGE_EXT2}`;
   UNLISTED_SIGNALS = new Set(MEMORY_FOLDERS.filter((folder) => folder !== BRAIN_PREFERENCES_REL && folder !== BRAIN_RETIRED_REL).map((folder) => posix16.join(folder, UNLISTED_PAGE)));
 });

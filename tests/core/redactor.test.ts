@@ -120,6 +120,9 @@ describe("redactRawOutput (cross-module backward compat)", () => {
     [`postgres://user:${secret}/a@host`, hidden],
     [`https://user:a@${secret}@host`, hidden],
     [`https://user:a"${secret}@host`, hidden],
+    [`https://o'user:${secret}@host`, hidden],
+    [`https://o'${secret}@host`, hidden],
+    [`https://user:a@b'${secret}@host`, hidden],
     [`git+ssh://user:${secret}@host`, hidden],
   ])("an address in the place of a Bearer token keeps no credential (%#)", (address, shown) => {
     for (const [before, after] of [

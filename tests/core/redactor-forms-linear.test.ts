@@ -49,6 +49,7 @@ const REDACTOR_ROWS: ReadonlyArray<Row> = [
   ["bold cookies", repeated("**Cookie:** a=")],
   ["addresses after a scheme", repeated("Bearer a://b:")],
   ["hidden schemes with no host", repeated("***REDACTED***://b:")],
+  ["hidden schemes with a quote in the name", repeated("***REDACTED***://b'c")],
   ["one endless address after a scheme", (n) => `Bearer a://${repeated("b@")(n)}`],
 ];
 
