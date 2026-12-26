@@ -186,9 +186,11 @@ function renderPulseBlock(
     let best: string | null = null;
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
-      const line = prefix + wordsWithin(points, mid) + CUT;
+      const shown = wordsWithin(points, mid);
+      const line = prefix + shown + CUT;
       if (measure(text([...lines, line], footer, more)) <= max) {
-        best = line;
+        // A cut at a word may leave less of the summary than there is room for.
+        if ([...shown].length >= MIN_SUMMARY) best = line;
         low = mid + 1;
       } else {
         high = mid - 1;

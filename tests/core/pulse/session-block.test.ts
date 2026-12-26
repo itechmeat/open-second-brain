@@ -186,6 +186,21 @@ describe("the block of a group (pulseSessionBlock)", () => {
     expect(summary.startsWith(`${shown} `)).toBe(true);
   });
 
+  test("a summary of which a cut at a word leaves too little is counted, not begun", () => {
+    const { records } = items([{ summary: `Résumé ${"é".repeat(300)}` }]);
+    const lengths = new Set<number>();
+    for (let room = 200; room < 420; room += 1) {
+      // The block measured as if its budget were `room`.
+      const block = blockOf(records, "alpha", {
+        measure: (text) => text.length + PULSE_BLOCK_CHARS - room,
+      });
+      const line = block.split("\n").find((l) => l.startsWith("="));
+      if (line?.endsWith("...")) lengths.add([...line.slice(line.indexOf("Résumé"), -3)].length);
+    }
+    expect(lengths.size).toBeGreaterThan(3);
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(12);
+  });
+
   test("items come in number order, stale items are marked, answered items are replies waiting", () => {
     const { records, ids } = items([
       { summary: "goes on meanwhile", waiting: "continuing", meanwhile: "writing tests" },
