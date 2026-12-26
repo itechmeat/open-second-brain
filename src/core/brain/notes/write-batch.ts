@@ -1704,7 +1704,12 @@ function partEdited(
     const count = text.split("\n").length;
     // Asked before a heading is looked up or a place is counted: the answer is
     // the same whatever the edit names.
-    if (shown !== undefined && shown(raw).split("\n").slice(-count).join("\n") !== text) {
+    const seen = shown?.(raw)
+      .replace(/^\uFEFF/, "")
+      .split("\n")
+      .slice(-count)
+      .join("\n");
+    if (seen !== undefined && text !== "" && seen !== text) {
       throw refused(
         PRIVATE_PARTS_HELD_CODE,
         "this caller is not shown the whole text of the page, so no part of it can be edited " +

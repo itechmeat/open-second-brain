@@ -48,6 +48,14 @@ function refused(text: string, edit: NoteEdit, allowEmpty = false): NoteEditErro
 }
 
 describe("replacing a section", () => {
+  test("a run of backticks inside a line hides no heading, whatever its length", () => {
+    for (const run of ["`", "``", "```", "`````"]) {
+      const text = `# A\n\ntext ${run}a\n# H\nb${run} x\n\n# Z\nz\n`;
+      const edit: NoteEdit = { mode: "replace_section", section: "A", text: "# A\n\nnew" };
+      expect(edited(text, edit)).toBe(`# A\n\nnew\n# H\nb${run} x\n\n# Z\nz\n`);
+    }
+  });
+
   test("one of two sections of the same name is found by its path, its subsections go with it", () => {
     const text = "## Decisions\n\nKeys never expire.";
     const whole = "## Decisions\n\nKeys expire.\n\n### Open\n\nWho rotates them?";

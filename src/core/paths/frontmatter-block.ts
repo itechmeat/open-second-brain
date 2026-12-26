@@ -90,6 +90,17 @@ export function matchFrontmatterBlock(text: string): { block: string; length: nu
 }
 
 /**
+ * Where the text below the leading block of `text` begins, 0 without a block.
+ * The matcher also takes in the indentation of the first line that holds
+ * something; it belongs to the text, where it makes a line code.
+ */
+export function noteTextStart(text: string): number {
+  const length = matchFrontmatterBlock(text)?.length ?? 0;
+  const lineStart = text.lastIndexOf("\n", length - 1) + 1;
+  return length > 0 && text.slice(lineStart, length).trim() === "" ? lineStart : length;
+}
+
+/**
  * The key grammar, written once and used by BOTH directions.
  *
  * The scanner has only ever recognised this shape, so it is also the

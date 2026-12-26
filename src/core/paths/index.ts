@@ -52,7 +52,12 @@ export {
   isInstallTargetId,
 } from "./host-ids.ts";
 export type { InstallTargetId, PluginHostId, SetupHostId } from "./host-ids.ts";
-export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./frontmatter-block.ts";
+export {
+  FRONTMATTER_KEY_RE,
+  KEY_VALUE_RE,
+  matchFrontmatterBlock,
+  noteTextStart,
+} from "./frontmatter-block.ts";
 export { normalisePathSegments, pathCovers, resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
 export {

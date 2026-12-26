@@ -142,6 +142,15 @@ describe("on this machine", () => {
   });
 });
 
+test("a code block on the first line of the text hides what looks like a heading in it", async () => {
+  const { here } = fixture({ "Notes/a.md": "---\nt: A\n---\n\n  ```\n# not\n  ```\n\n# B\nend\n" });
+  expect(await refusal(here, { path: "Notes/a.md", section: "not" })).toContain(
+    "section_not_found",
+  );
+  const b = await read(here, { path: "Notes/a.md", section: "B" });
+  expect(linesOf(b)).toEqual(["[9] # B", "[10] end"]);
+});
+
 describe("a caller on another machine", () => {
   const edge = (word: string): string => `-----${word} ${["PRIVATE", "KEY"].join(" ")}-----`;
   const PEM = [edge("BEGIN"), "bm90IGEga2V5", edge("END")];

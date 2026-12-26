@@ -193,6 +193,18 @@ describe("an edit of a part", () => {
     expect(text).toContain("A (line 5), A (line 6)");
   });
 
+  test("a text that starts with indented code stays code below what is put on top", async () => {
+    const head = "---\ntitle: A\n---\n\n";
+    put(`${head}    code one\n    code two\n`);
+    await update({ mode: "prepend", text: "Intro." });
+    expect(page()).toBe(`${head}Intro.\n\n    code one\n    code two\n`);
+    // The indented line is no heading, for a reader and for an edit alike.
+    put(`${head}    # install\n\n# install\n\nold\n`);
+    const { refused, text } = await update({ mode: "insert_after", section: "install", text: "x" });
+    expect(refused, text).toBe(false);
+    expect(page()).toBe(`${head}    # install\n\n# install\n\nold\n\nx\n`);
+  });
+
   test("a text is put on top of a page whose body it could turn into fields", async () => {
     put("Text.\n");
     const { refused } = await update({ mode: "prepend", text: "---\na: b\n---" });
@@ -264,6 +276,20 @@ describe("a caller on another machine", () => {
       }
     });
   }
+
+  test("edits a page it is shown whole, however the text begins", async () => {
+    const pages = [
+      ["---\ntitle: A\n---\n\n    code\n", "---\ntitle: A\n---\n\nx\n\n    code\n"],
+      ["\uFEFF# Real\n\nold\n", "\uFEFFx\n\n# Real\n\nold\n"],
+      ["---\ntitle: A\n---", "---\ntitle: A\n---\nx\n"],
+    ] as const;
+    for (const [held, expected] of pages) {
+      put(held);
+      const { refused, text } = await update({ mode: "prepend", text: "x" }, {}, remote);
+      expect(refused, text).toBe(false);
+      expect(page()).toBe(expected);
+    }
+  });
 
   test("names the checksum of the text it is shown, and gets no other", async () => {
     const held = (secret: string): string => PRIVATE.replace("zzkept", secret);

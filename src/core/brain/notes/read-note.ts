@@ -11,7 +11,7 @@
 import { existsSync, statSync } from "node:fs";
 
 import {
-  matchFrontmatterBlock,
+  noteTextStart,
   ReadNoteError,
   requirePolicyOperations,
   sectionRefusal,
@@ -74,7 +74,7 @@ function linesOf(text: string): string[] {
 /** The one section of `text` that `name` means. */
 function sectionOf(text: string, lines: ReadonlyArray<string>, name: string): HeadingSection {
   const bare = text.replace(BYTE_ORDER_MARK, "");
-  const fields = linesOf(bare.slice(0, matchFrontmatterBlock(bare)?.length ?? 0)).length;
+  const fields = linesOf(bare.slice(0, noteTextStart(bare))).length;
   const found = sectionsNamed(noteSections(lines.slice(fields), fields + 1), name);
   if (found.length === 1) return found[0]!;
   const { code, message, details } = sectionRefusal(

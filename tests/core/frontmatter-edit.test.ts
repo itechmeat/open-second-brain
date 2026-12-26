@@ -299,6 +299,13 @@ describe("editNoteText", () => {
     expect(editNoteText(kept, { e: "f" })).toBe("---\ne: f\n---\n\n---\nc: d\n---\nT\n");
   });
 
+  test("the last field that goes leaves the indentation of the text below it", () => {
+    const code = "    code\n    more\n";
+    for (const blank of ["", "\n", "\n\n"]) {
+      expect(editNoteText(`---\na: b\n---\n${blank}${code}`, { a: null })).toBe(code);
+    }
+  });
+
   test("a page without a block gets none for a new text", () => {
     expect(editNoteText("Old.\n", {}, "New.")).toBe("New.\n");
     expect(parseFrontmatterText(editNoteText("Old.\n", {}, "---\na: b\n---\nT"))).toEqual([
@@ -335,6 +342,23 @@ describe("editNoteBody", () => {
         expect(parseFrontmatterText(after)[0]).toEqual(fields);
       }),
       { numRuns: 1000 },
+    );
+  });
+
+  test("the indentation of the first line belongs to the text", () => {
+    const seen: string[] = [];
+    editNoteBody("---\na: b\n---\n\n    code\n", (text) => {
+      seen.push(text);
+      return text;
+    });
+    expect(seen[0]!.trimStart()).toBe("code\n");
+    expect(seen[0]).toEndWith("    code\n");
+  });
+
+  test("a text below a block without a line end after it starts on a line of its own", () => {
+    expect(editNoteBody("---\na: b\n---", () => "Text.\n")).toBe("---\na: b\n---\nText.\n");
+    expect(editNoteBody("---\r\na: b\r\n---", () => "Text.\r\n")).toBe(
+      "---\r\na: b\r\n---\r\nText.\r\n",
     );
   });
 

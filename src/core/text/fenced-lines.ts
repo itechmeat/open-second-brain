@@ -141,23 +141,21 @@ export function headingSections(
   return sections;
 }
 
-/** A code span: it ends before a heading, so it hides none. A longer run may open a fence. */
-const SHORT_CODE_RUN_RE = /^`{1,2}(?!`)/;
-
 /**
  * The sections of the body of a note, whose first line has the number
  * `firstLine`. An edit replaces what this finds, so a line in a code block or
  * in a comment is told by the exact walk of {@link nonProseSpans}; the search
  * index reads an indented or a longer fence more loosely and knows no comment.
+ * A code span ends before a heading, so it hides none.
  */
 export function noteSections(
   lines: ReadonlyArray<string>,
   firstLine: number,
 ): ReadonlyArray<HeadingSection> {
   const text = lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line)).join("\n");
-  const hidden = nonProseSpans(text).filter(
-    ([start]) => !SHORT_CODE_RUN_RE.test(text.slice(start, start + 3)),
-  );
+  const { inline, blocks } = walkNonProse(text);
+  const comments = inline.filter(([start]) => text[start] !== "`");
+  const hidden = inOrder([...comments, ...blocks]);
   const headings: HeadingMark[] = [];
   let offset = 0;
   let next = 0;
@@ -451,6 +449,19 @@ const MAX_WALKS = 20;
  * indented line that looks like a fence is one only when it closes.
  */
 export function nonProseSpans(text: string): Array<[number, number]> {
+  const { inline, blocks } = walkNonProse(text);
+  return inOrder([...inline, ...blocks]);
+}
+
+function inOrder(spans: Array<[number, number]>): Array<[number, number]> {
+  return spans.toSorted(([a], [b]) => a - b);
+}
+
+/** The spans of {@link nonProseSpans}: comments and code spans, and the fenced blocks. */
+function walkNonProse(text: string): {
+  readonly inline: Array<[number, number]>;
+  readonly blocks: Array<[number, number]>;
+} {
   const codeEnds = codeSpanEnds(text);
   const openers = [...text.matchAll(INLINE_OPENER_RE)];
   const walk = (plain: ReadonlySet<number>): FenceWalk & { inline: Array<[number, number]> } => {
@@ -487,9 +498,9 @@ export function nonProseSpans(text: string): Array<[number, number]> {
     }
     found = walk(plain);
   }
-  const spans = [...found.inline, ...found.spans, ...found.left];
-  if (found.openStart !== null) spans.push([found.openStart, text.length]);
-  return spans.toSorted(([a], [b]) => a - b);
+  const blocks = [...found.spans, ...found.left];
+  if (found.openStart !== null) blocks.push([found.openStart, text.length]);
+  return { inline: found.inline, blocks };
 }
 
 /** Where the comment that opens at `start` ends: the end of `text` when it never closes. */

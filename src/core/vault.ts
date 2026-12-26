@@ -108,7 +108,12 @@ import {
   tokenise,
 } from "./text/index.ts";
 
-import { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./paths/index.ts";
+import {
+  FRONTMATTER_KEY_RE,
+  KEY_VALUE_RE,
+  matchFrontmatterBlock,
+  noteTextStart,
+} from "./paths/index.ts";
 
 export { matchFrontmatterBlock } from "./paths/index.ts";
 
@@ -812,12 +817,13 @@ export function editNoteBody(raw: string, change: (text: string) => string): str
   const text = raw.slice(mark.length);
   const block = matchFrontmatterBlock(text);
   if (block === null && OPENING_FENCE_RE.test(text)) throw unclosedBlock();
-  const head = text.slice(0, block?.length ?? 0);
+  let head = text.slice(0, noteTextStart(text));
   const held = text.slice(head.length);
   const next = change(held);
   if (next === held) return raw;
   const fields = JSON.stringify(parseFrontmatterText(text)[0]);
   const eol = lineEndOf(text);
+  if (block !== null && held === "" && !head.endsWith("\n") && !/^\r?\n/.test(next)) head += eol;
   const heads = block === null ? ["", `---${eol}---${eol}${eol}`] : [head];
   for (const above of heads) {
     const [after, afterText] = parseFrontmatterText(above + next);
@@ -892,7 +898,7 @@ function editedPage(
     throw unclosedBlock();
   }
   const eol = lineEndOf(text);
-  let head = block === null ? "" : text.slice(0, block.length);
+  let head = text.slice(0, noteTextStart(text));
   let rest = text.slice(head.length);
   if (names.length > 0) {
     const cr = eol === "\r\n" ? "\r" : "";
@@ -903,7 +909,7 @@ function editedPage(
       const from = text.indexOf("\n") + 1;
       open = text.slice(0, from);
       lines = block.block === "" && text.startsWith("---", from) ? [] : block.block.split("\n");
-      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), block.length);
+      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), head.length);
     }
     for (const key of names) {
       const value = changes[key];
@@ -913,9 +919,7 @@ function editedPage(
           : `${key}: ${formatYamlValue(value, asNote)}${cr}`;
       lines = editFrontmatterLines(lines, key, line);
     }
-    // An empty block reads back only with a blank line after it. Insert the
-    // separator before any indentation the block matcher kept as body space,
-    // so indented text stays code instead of becoming a paragraph.
+    // An empty block reads back only with a blank line after it.
     if (lines.length === 0 && rest !== "" && !/\n[^\S\n]*\n/.test(close)) {
       const lineEnd = close.indexOf("\n");
       close =
@@ -943,7 +947,6 @@ function editedPage(
       head = head === "" ? "" : `${head.trimEnd()}${eol}${eol}`;
       rest = `${newBody}${eol}`;
     } else {
-      if (!indented) head = head.replace(/[^\S\n]+$/, "");
       rest = lead + newBody + tail;
     }
   }

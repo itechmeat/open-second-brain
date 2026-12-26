@@ -365,6 +365,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "FRONTMATTER_KEY_RE",
       "KEY_VALUE_RE",
       "matchFrontmatterBlock",
+      "noteTextStart",
       "normalisePathSegments",
       "pathCovers",
       "resolveNotePath",
