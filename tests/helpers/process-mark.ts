@@ -22,7 +22,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 
-import { runningDescendants, windowsProcesses } from "./windows-processes.ts";
+import { runningDescendants, windowsProcesses, windowsStartOf } from "./windows-processes.ts";
 
 /** The environment variable whose value marks the processes of one test. */
 export const PROCESS_MARK_ENV = "O2B_TEST_PROCESS_MARK";
@@ -35,24 +35,22 @@ export interface MarkedProcess {
   readonly command: string;
 }
 
-/** Per mark, the processes of it seen so far, on Windows. */
-const noted = new Map<string, Set<number>>();
+/** Per mark, the processes of it seen so far on Windows, each with its start. */
+const noted = new Map<string, Map<number, bigint>>();
 
-/**
- * Say that this test started process `pid` with the mark `mark`. Its handle
- * is this process's, so Windows gives the number to no other one before the
- * wait for it.
- */
+/** Say that this test started process `pid`, right after its start, with the mark `mark`. */
 export function noteMarked(mark: string, pid: number): void {
   if (process.platform !== "win32") return;
-  const known = noted.get(mark) ?? new Set();
-  noted.set(mark, known.add(pid));
+  const start = windowsStartOf(pid);
+  if (start === null) throw new Error(`process ${pid} ended before the test could note it`);
+  const known = noted.get(mark) ?? new Map<number, bigint>();
+  noted.set(mark, known.set(pid, start));
 }
 
 function markedOnWindows(mark: string): MarkedProcess[] {
   const known = noted.get(mark);
   if (known === undefined) return [];
-  return runningDescendants(known, windowsProcesses()).map(({ pid, program }) => ({
+  return runningDescendants(known, windowsProcesses(), windowsStartOf).map(({ pid, program }) => ({
     pid,
     command: program,
   }));

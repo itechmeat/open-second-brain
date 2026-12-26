@@ -6,6 +6,8 @@
  */
 import { dlopen, FFIType, ptr } from "bun:ffi";
 
+import { processStartIdentity } from "../../src/core/runtime/index.ts";
+
 export interface WindowsProcess {
   readonly pid: number;
   readonly parent: number;
@@ -42,11 +44,10 @@ export function windowsProcesses(): WindowsProcess[] {
     const entry = Buffer.alloc(ENTRY_BYTES);
     entry.writeUInt32LE(ENTRY_BYTES, 0);
     const found: WindowsProcess[] = [];
-    for (
-      let more = toolhelp.Process32FirstW(snapshot, ptr(entry));
-      more !== 0;
-      more = toolhelp.Process32NextW(snapshot, ptr(entry))
-    ) {
+    let more = toolhelp.Process32FirstW(snapshot, ptr(entry));
+    // There is always one process, so none is a failed call and not an empty list.
+    if (more === 0) throw new Error("Windows named no process in the list of its processes");
+    for (; more !== 0; more = toolhelp.Process32NextW(snapshot, ptr(entry))) {
       found.push({
         pid: entry.readUInt32LE(PID_AT),
         parent: entry.readUInt32LE(PARENT_AT),
@@ -59,18 +60,40 @@ export function windowsProcesses(): WindowsProcess[] {
   }
 }
 
+/** When a process started, as a number that grows with time; `null` when it does not run or hides it. */
+export type StartOf = (pid: number) => bigint | null;
+
+/** The start of a running process of this user. */
+export const windowsStartOf: StartOf = (pid) => {
+  const identity = processStartIdentity(pid);
+  return identity === null ? null : BigInt(identity.slice("win32:".length));
+};
+
 /**
  * The running processes among `known` and all they started, however deep.
+ * `known` holds the start of each beside its number, because Windows gives
+ * the number of an ended process to another one and leaves it as the parent
+ * of those the ended one started: a process older than its parent was not
+ * started by it, and a known number with another start is another process.
  * Each one found is added to `known`, so a later look still finds what it
- * started after it has ended itself.
+ * started after it has ended itself. One that starts another and ends
+ * between two looks is not seen, and neither is what it started.
  */
 export function runningDescendants(
-  known: Set<number>,
+  known: Map<number, bigint>,
   table: ReadonlyArray<WindowsProcess>,
+  startOf: StartOf,
 ): WindowsProcess[] {
-  for (let before = -1; before !== known.size;) {
-    before = known.size;
-    for (const { pid, parent } of table) if (known.has(parent)) known.add(pid);
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const { pid, parent } of table) {
+      const parentStart = known.get(parent);
+      if (parentStart === undefined) continue;
+      const start = startOf(pid);
+      if (start === null || start < parentStart || start === known.get(pid)) continue;
+      known.set(pid, start);
+      grown = true;
+    }
   }
-  return table.filter(({ pid }) => known.has(pid));
+  return table.filter(({ pid }) => known.has(pid) && known.get(pid) === startOf(pid));
 }
