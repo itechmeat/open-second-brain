@@ -174,7 +174,9 @@ describe("what a read may touch", () => {
     const outside = mkTemp("read-note-outside-");
     writeFileSync(join(outside, "b.md"), "outside\n");
     expect(refused({ path: "../b.md" })[0]).toBe("invalid_path");
-    expect(refused({ path: join(outside, "b.md") })[0]).toBe("invalid_path");
+    // A full path of Windows begins with a drive, not with a separator.
+    const full = process.platform === "win32" ? "outside_vault" : "invalid_path";
+    expect(refused({ path: join(outside, "b.md") })[0]).toBe(full);
     expect(refused({ path: "Notes/a.txt" })[0]).toBe("invalid_path");
   });
 
