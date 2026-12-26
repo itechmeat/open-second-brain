@@ -85,8 +85,9 @@ You have something to do only when you set this command on purpose, or when
    machine's configuration, with the file and the line number.
 2. If you want the command to run, look at what it names, then type it once on
    each machine that should run it:
-   `o2b brain settings set hygiene.resolver_cmd <command>`. A machine whose
-   configuration has the line already needs nothing.
+   `o2b brain settings set hygiene.resolver_cmd "<command>"`. A command with
+   arguments is one text, so keep the quotes. A machine whose configuration has
+   the line already needs nothing.
 3. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
    The move of a machine to the brain store could write one in an earlier
    version, and it looks like a line written by hand.

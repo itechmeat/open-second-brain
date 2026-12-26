@@ -51,11 +51,11 @@ No start of a session, migration, install, update or settings tool SHALL write a
 
 ### Requirement: The owner sets the command on this machine
 
-`o2b brain settings set` of such a setting SHALL write the command the owner typed into the configuration of this machine. It SHALL be refused where nothing shows that the owner makes the call. It SHALL change no line that is there already. `brain_settings` SHALL refuse the setting.
+`o2b brain settings set` of such a setting SHALL write the command the owner typed into the configuration of this machine. It SHALL be refused where nothing shows that the owner makes the call. It SHALL change no line that is there already. `brain_settings` SHALL refuse the setting. Every text that shows the call SHALL show the command in quotes. A write of another key into that configuration SHALL keep the value of each `brain_*` line as it is written.
 
 #### Scenario: The owner sets it
 
-- **WHEN** the owner runs `o2b brain settings set hygiene.resolver_cmd <command>`
+- **WHEN** the owner runs `o2b brain settings set hygiene.resolver_cmd "<command>"`
 - **THEN** the configuration holds the line, the next scan runs the command, and no file of the brain changes
 
 #### Scenario: The configuration holds another one
@@ -63,18 +63,42 @@ No start of a session, migration, install, update or settings tool SHALL write a
 - **WHEN** the configuration sets another command already
 - **THEN** the call fails, names the line, and writes nothing
 
+#### Scenario: The quotes are left out
+
+- **WHEN** the owner types a command of several words without quotes
+- **THEN** the call fails with the quoted form and writes nothing
+
+#### Scenario: Another key is written
+
+- **WHEN** the configuration holds `brain_hygiene_resolver_cmd: C:\tools\resolve.exe` and another key is set
+- **THEN** that line stands there unchanged
+
 ### Requirement: The doctors name what is left
 
-`o2b brain doctor` and `o2b doctor` SHALL name each such line in the settings of the brain and in the configuration of the machine, with the place it stands at and without the text of the command. Of a line in the configuration they SHALL say that an earlier version may have copied it, and give no verdict.
+`o2b brain doctor` and `o2b doctor` SHALL name each such line in the settings of the brain and in the configuration of the machine, with the place it stands at and without the text of the command. Of a line in the configuration they SHALL say that an earlier version may have copied it, and give no verdict. Where one setting stands on several lines, only the last SHALL be named as one that runs.
 
 #### Scenario: Both lines
 
 - **WHEN** `_brain.yaml` and the machine configuration both name a resolver
 - **THEN** both doctors name both places, `o2b doctor` does not fail for them, and `o2b brain doctor` warns of the first alone
 
+#### Scenario: Two lines of one setting
+
+- **WHEN** the machine configuration sets `brain_hygiene_resolver_cmd` twice
+- **THEN** the first line is named as one without effect and the second as the one that runs
+
+### Requirement: Settings that cannot be read are said to be
+
+`o2b doctor` SHALL say of settings it cannot read that they are unreadable, with the place and the reason, and never report them as naming no command. No doctor SHALL show the value of a block it cannot use; the kind of the value stands in its place.
+
+#### Scenario: Settings that cannot be read
+
+- **WHEN** `_brain.yaml` cannot be parsed, or writes the block `hygiene` as `{resolver_cmd: "x"}` in one line
+- **THEN** `o2b doctor` says that the settings could not be read, does not say that no setting names a command, and shows nothing of the value
+
 ### Requirement: A new setting cannot go around the rule
 
-The start of a shell for a configured command SHALL take only a value made from this machine's configuration or environment, held by the type check. The test suite SHALL fail for a source file that newly starts a process and is not listed with the origin of its program, and for a brain setting whose name reads like a command without the home of one.
+The start of a shell for a configured command SHALL take only a value made from this machine's configuration or environment, held by the type check. The test suite SHALL fail for a source file that newly starts a process and is not listed with the origin of its program, however it takes the operation that starts it, for one that newly hands a program to such an operation, and for a brain setting that is not listed with the kind of its value or whose kind is a command without the home of one.
 
 #### Scenario: A plain text
 

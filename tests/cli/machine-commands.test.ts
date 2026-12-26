@@ -3,9 +3,17 @@
  * this machine alone: what stands in the settings of a brain is not run, is
  * said once where it would have run, is copied nowhere, and is named by both
  * doctors; the owner sets the command on this machine with one call.
+ * Settings that cannot be read are said to be, and no doctor shows a value.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
@@ -273,10 +281,118 @@ describe("the doctors name what is left", () => {
     expect(issues[0]!.message).not.toContain("secret.sh");
   });
 
+  /** What the plain doctor says of the commands; its check never fails. */
+  const plainMessage = async (): Promise<string> => {
+    const plain = await cli(["doctor", "--json"]);
+    const { checks } = JSON.parse(plain.stdout) as {
+      checks: Array<{ name: string; ok: boolean; message: string }>;
+    };
+    const found = checks.filter(({ name }) => name === "machine_commands");
+    expect(found.map(({ ok }) => ok)).toEqual([true]);
+    return found[0]!.message;
+  };
+  const NONE = "no setting names a command for contested facts";
+
   test("nothing where neither names one", async () => {
     env = makeStoreEnv("o2b-command-doctor-none-", { dualWrite: false });
     expect(await findingsOf()).toEqual([]);
-    const plain = await cli(["doctor", "--json"]);
-    expect(plain.stdout).toContain('"machine_commands"');
+    expect(await plainMessage()).toBe(NONE);
+  });
+
+  test("nothing on a switched machine whose records name none", async () => {
+    const e = makeStoreEnv("o2b-command-doctor-none-store-", { legacyTree: false });
+    env = e;
+    switchDevice(e.storeRoot);
+    inStore(e, "brain.hygiene", { dedup_threshold: 0.8 });
+    expect(await findingsOf()).toEqual([]);
+    expect(await plainMessage()).toBe(NONE);
+  });
+
+  test("a record of the store, in the plain doctor too", async () => {
+    const e = makeStoreEnv("o2b-command-plain-store-", { legacyTree: false });
+    env = e;
+    switchDevice(e.storeRoot);
+    inStore(e, "brain.hygiene.resolver_cmd", "./brains-secret.sh");
+    const said = await plainMessage();
+    expect(said).toContain("hygiene.resolver_cmd");
+    expect(said).not.toContain("secret.sh");
+  });
+
+  const UNREADABLE: ReadonlyArray<readonly [what: string, text: string]> = [
+    ["a line that is no setting", "hygiene:\n  resolver_cmd ./brains-secret.sh\n"],
+    ["a key that is none", "hygiene:\n  resolver cmd ./brains-secret.sh: 1\n"],
+    ["a block in one line", 'hygiene: {resolver_cmd: "./brains-secret.sh"}\n'],
+    ["a block that is a list", "hygiene: [resolver_cmd, ./brains-secret.sh]\n"],
+  ];
+  for (const [what, text] of UNREADABLE) {
+    test(`settings that cannot be read, ${what}: said, and no value shown`, async () => {
+      const e = makeStoreEnv("o2b-command-unreadable-", { dualWrite: false });
+      env = e;
+      writeFileSync(brainConfigPath(e.vault), `schema_version: 1\n${text}`);
+      appendFileSync(e.configPath, resolverLine("./machines-secret.sh"));
+      const said = await plainMessage();
+      expect(said).toContain("could not be read");
+      expect(said).toContain(brainConfigPath(e.vault));
+      expect(said).not.toContain(NONE);
+      // The line of this machine is named all the same.
+      expect(said).toContain("line 2");
+
+      const full = await cli(["brain", "doctor", "--json"]);
+      expect(full.returncode).not.toBe(0);
+      expect(full.stdout + full.stderr).toContain(brainConfigPath(e.vault));
+      expect(said + full.stdout + full.stderr).not.toContain("secret.sh");
+    });
+  }
+
+  test("a folder in the place of the settings file is settings that cannot be read", async () => {
+    const e = makeStoreEnv("o2b-command-folder-", { dualWrite: false });
+    env = e;
+    const path = brainConfigPath(e.vault);
+    if (existsSync(path)) unlinkSync(path);
+    mkdirSync(path, { recursive: true });
+    expect(await plainMessage()).toContain("could not be read");
+  });
+
+  test("of two lines of one setting the last counts, and the first is said to do nothing", async () => {
+    const e = makeStoreEnv("o2b-command-two-lines-", { dualWrite: false });
+    env = e;
+    appendFileSync(e.configPath, resolverLine("./first.sh") + resolverLine("./second.sh"));
+    const [first, second, ...more] = (await findingsOf()).map(({ message }) => message);
+    expect(more).toEqual([]);
+    expect(first).toContain("line 2");
+    expect(first).toContain("has no effect");
+    expect(first).toContain("line 3");
+    expect(first).not.toContain("runs here");
+    expect(second).toContain("line 3");
+    expect(second).toContain("runs here");
+  });
+});
+
+describe("the call that names the command", () => {
+  test("shows its quotes wherever it is written", async () => {
+    const call = 'o2b brain settings set hygiene.resolver_cmd "<command>"';
+    const e = brain("files");
+    inBrainYaml(e, "./brains.sh");
+    const said = [
+      (await scan()).stderr,
+      (await cli(["doctor", "--json"])).stdout.replaceAll('\\"', '"'),
+      (await cli(["brain", "hygiene", "--help"])).stdout,
+    ];
+    expect(said.map((text) => text.replace(/\s+/g, " ").includes(call))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  test("typed without quotes is refused with the quoted form, and nothing is written", async () => {
+    const e = brain("files");
+    const before = readFileSync(e.configPath, "utf8");
+    const bare = ["brain", "settings", "set", "hygiene.resolver_cmd", "node", "resolve.mjs"];
+    const refused = await cli(bare);
+    expect(refused.returncode).toBe(2);
+    expect(refused.stderr).toContain('o2b brain settings set <name> "<value>"');
+    expect(refused.stderr).toContain("double quotes");
+    expect(readFileSync(e.configPath, "utf8")).toBe(before);
   });
 });

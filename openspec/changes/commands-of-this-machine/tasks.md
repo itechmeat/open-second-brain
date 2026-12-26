@@ -11,6 +11,9 @@ One pull request.
 - [x] 1.5 Both doctors name both places, without the text of the command.
 - [x] 1.6 The census of process starts, the makers of a command and the names of the brain settings.
 
+- [x] 1.7 Settings that cannot be read, a block of another form, two lines of one setting, the quotes, and the lines of the configuration another write keeps.
+- [x] 1.8 `o2b doctor` loads no more than before, and `o2b brain doctor` reads the settings file no more often.
+
 ## 2. The rule
 
 - [x] 2.1 The type and its maker in `core/paths`; the shells take it.

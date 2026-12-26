@@ -1055,8 +1055,12 @@ function resolveContext(
   configPath: string,
 ): DoctorCheckContext {
   let config;
+  let commandsInFile;
   try {
-    config = opts.policy.loadBrainConfigDetailedAt(vault, configPath).config;
+    ({ config, commands: commandsInFile } = opts.policy.loadBrainConfigDetailedAt(
+      vault,
+      configPath,
+    ));
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     config = undefined;
@@ -1078,6 +1082,7 @@ function resolveContext(
     vault,
     now: opts.now ?? new Date(),
     config,
+    ...(commandsInFile !== undefined ? { commandsInFile } : {}),
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),

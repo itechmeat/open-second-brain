@@ -197,8 +197,11 @@ export const COMMAND_IN_MACHINE_CONFIG_CODE = "command-in-machine-config";
 export const machineCommandCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx, { issues, uncertain }) {
-    for (const found of ctx.policy.commandFindings(ctx.vault, ctx.configPath)) {
+    const { vault, configPath, commandsInFile } = ctx;
+    for (const found of ctx.policy.commandFindings(vault, configPath, commandsInFile)) {
       const { path, message } = found;
+      // The check of the settings in force reports that they cannot be read.
+      if (found.unreadable && found.of === "brain" && found.inForce) continue;
       if (found.of === "machine") {
         if (withholdsPrivate(ctx)) continue;
         uncertain.push({ code: COMMAND_IN_MACHINE_CONFIG_CODE, path, message });

@@ -25,7 +25,9 @@ The table of the brain settings (`policy/settings-keys.ts`) gives each key a hom
 
 `MachineCommand` is a text with a mark only `machineCommand()` of `core/paths` gives. The start of a shell (`shellArgv`), the two bridges to an outside command, the runner of the pulse command and the runner of the maintenance commands take that type and no plain text. Three files make one: `core/config.ts`, the reader of the maintenance commands and the reader of the brain settings, each from the machine's configuration or environment. A test holds that list.
 
-What the compiler cannot see, a census holds. It lists each source file that starts a process or loads native code or a computed module, with where the program comes from; a new file fails until it is listed. And each known brain setting with a name that reads like a command must have the home `command`. A setting with an unsuspicious name that is handed as an argument to a program of this install is not found by either; the review of the listed file is what is left.
+What the compiler cannot see, a census holds. It lists each source file that starts a process or loads native code or a computed module, with where the program comes from; a new file fails until it is listed. It sees the runtime taken under another name, by its index, as an argument and from its own module, and the launcher under `bin/` as well as the sources. A second list names each file that hands a program to an operation which starts any program.
+
+A third list holds every setting of a brain with what its value is: a number, a switch, a path, a command. A new setting fails until it stands there, and what the list calls a command must have the home `command`, and nothing else may. So whoever adds a setting says what it is, whatever its name.
 
 `dream_agent_command` and `board_open_command` are a program with arguments that go to no shell. They keep their types, and the census holds the files that start them.
 
@@ -35,12 +37,22 @@ A scan or an apply that meets a contested fact without a command of this machine
 
 ## Decision 5. The doctors
 
-`o2b brain doctor` reports `command-in-brain-settings` with the file and the line as a warning: the line does nothing, and its user may believe it runs. The line in the configuration of this machine, `command-in-machine-config`, stands in the `uncertain` stream, which changes neither the exit code nor `--strict`: it may be meant. A line in a `_brain.yaml` the store took the place of stands there too. `o2b doctor` holds both in the check `machine_commands`, which does not fail. The look costs `o2b brain doctor` one more read of `_brain.yaml`, on a switched machine as well.
+`o2b brain doctor` reports `command-in-brain-settings` with the file and the line as a warning: the line does nothing, and its user may believe it runs. The line in the configuration of this machine, `command-in-machine-config`, stands in the `uncertain` stream, which changes neither the exit code nor `--strict`: it may be meant. A line in a `_brain.yaml` the store took the place of stands there too. `o2b doctor` holds both in the check `machine_commands`, which does not fail.
+
+Settings that cannot be read name no command, but that is no finding of "none": `o2b doctor` says that they could not be read, with the place and the reason, and still names the lines it can read elsewhere. `o2b brain doctor` reports unreadable settings in a check of its own. A block that is no map of keys counts as unreadable, since `{resolver_cmd: ...}` in one line reads as a text. The reason holds the line number or the kind of the value (`a string`, `a list`) and never the value, for every block.
+
+Of two lines of one setting in the configuration the last counts; the earlier is named as one without effect.
+
+The look costs little. `o2b doctor` loads no file for it: it looks at what it has read already for the name of such a setting, and opens the reader of the settings only where one may stand or something cannot be read. `o2b brain doctor` takes what the settings file names from the reading of its other checks. On a switched machine no other check reads the `_brain.yaml` that stayed beside the store as settings, so there the look is one read.
 
 The migration appended its lines without a mark and kept no list of them, so a copied line looks like one the user wrote. The doctor says where the line stands and that an earlier version could have copied it, and leaves the judgement to the reader. It does not compare the two values, since equal ones prove nothing. The text of a command is not shown: it can hold a credential. Below local reach the finding about the machine configuration is left out.
 
 ## Decision 6. One step to move it
 
-`o2b brain settings set hygiene.resolver_cmd <command>` appends `brain_hygiene_resolver_cmd` to the machine configuration. The user types the command, so what the brain says is looked at before it counts. The call is the owner's alone, as for the other settings that widen what may happen. Where the configuration holds another value already, nothing is written and the line is named. `brain_settings` refuses the setting for an agent.
+`o2b brain settings set hygiene.resolver_cmd "<command>"` appends `brain_hygiene_resolver_cmd` to the machine configuration. The user types the command, so what the brain says is looked at before it counts. The call is the owner's alone, as for the other settings that widen what may happen. Where the configuration holds another value already, nothing is written and the line is named. `brain_settings` refuses the setting for an agent.
+
+The call is shown with quotes everywhere, since a command with arguments is one text; without them the call fails and says so.
+
+Another writer of the machine configuration wrote every line again as a text in double quotes. A `brain_*` line is read as JSON where it can be, so a path with backslashes changed its meaning and a number became a text. Each such line now keeps its value as it is written.
 
 No environment variable is added for this setting; nobody asked for one.

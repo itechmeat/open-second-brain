@@ -11,11 +11,15 @@ A command that a setting names now counts from the configuration of the machine 
 
 ### After the update
 
-1. **Set the command that decides contested facts on this machine.** Only when you use one: `hygiene.resolver_cmd` in the settings of a brain no longer counts. Run `o2b brain doctor`; it names the line. Look at the command, then run `o2b brain settings set hygiene.resolver_cmd <command>` on each machine that should run it. Delete a line `brain_hygiene_resolver_cmd` in a machine's configuration that you did not set. See [the upgrade steps](docs/updating.md#a-command-that-decides-contested-facts).
+1. **Set the command that decides contested facts on this machine.** Only when you use one: `hygiene.resolver_cmd` in the settings of a brain no longer counts. Run `o2b brain doctor`; it names the line. Look at the command, then run `o2b brain settings set hygiene.resolver_cmd "<command>"` on each machine that should run it. Delete a line `brain_hygiene_resolver_cmd` in a machine's configuration that you did not set. See [the upgrade steps](docs/updating.md#a-command-that-decides-contested-facts).
 
 ### Security
 
-- **A command that runs is named by this machine alone.** `hygiene.resolver_cmd`, the command that decides contested facts, counts from the configuration of the machine and no longer from the settings of a brain. Where a brain names one and the machine does not, nothing runs, contested facts stay for review, and `o2b brain hygiene` and `brain_hygiene` say so once with the call that sets it. No migration, installation or update copies it, `o2b brain settings set hygiene.resolver_cmd` writes what you type into the configuration of this machine, and `o2b brain doctor` and `o2b doctor` name a line left in the brain or on the machine.
+- **A command that runs is named by this machine alone.** `hygiene.resolver_cmd`, the command that decides contested facts, counts from the configuration of the machine and no longer from the settings of a brain. Where a brain names one and the machine does not, nothing runs, contested facts stay for review, and `o2b brain hygiene` and `brain_hygiene` say so once with the call that sets it. No migration, installation or update copies it, `o2b brain settings set hygiene.resolver_cmd` writes what you type into the configuration of this machine, and `o2b brain doctor` and `o2b doctor` name a line left in the brain or on the machine. Where the settings cannot be read, they say so. Neither shows the command.
+
+### Fixed
+
+- **A setting you wrote into the configuration by hand keeps its meaning.** When Open Second Brain wrote another key there, it put every value in double quotes again. For a `brain_*` line that turned a number into a text and changed a path with backslashes. Those lines now keep their value as it is written.
 
 ## [2.7.0] - 2026-12-26
 

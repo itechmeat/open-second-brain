@@ -329,6 +329,24 @@ export function replaceDeclaredList(
 }
 
 /**
+ * The text of the machine config with `key` set to `value`. A `brain_*` line
+ * is JSON where it can be (`5` is a number, `"5"` a text, and a backslash
+ * between double quotes begins an escape), so each other one keeps the value
+ * as it is written, the last of its key, which is the one that counts.
+ */
+function configBody(discovery: ConfigDiscovery, key: string, value: string): string {
+  const written = new Map<string, string>();
+  const text = discovery.exists ? readFileSync(discovery.path, "utf8") : "";
+  for (const [, name, raw] of text.matchAll(/^[^\S\r\n]*(brain_[^:\r\n]*?)[^\S\r\n]*:(.*)$/gm)) {
+    written.set(name!, raw!.trim());
+  }
+  written.delete(key);
+  return Object.entries({ ...discovery.data, [key]: value })
+    .map(([k, v]) => `${k}: ${written.get(k) ?? `"${v}"`}\n`)
+    .join("");
+}
+
+/**
  * Persist a single `key: value` pair into the plugin config file.
  *
  * Atomic: writes to a temp sibling and renames, with fsync on file and parent
@@ -350,11 +368,7 @@ export function setConfigValue(key: string, value: string, path?: string): strin
 
   const resolved = path ?? defaultConfigPath();
   const discovery = discoverConfig(resolved);
-  const data = { ...discovery.data, [key]: value };
-  const body =
-    Object.entries(data)
-      .map(([k, v]) => `${k}: "${v}"`)
-      .join("\n") + "\n";
+  const body = configBody(discovery, key, value);
   ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, {
     mode: configWriteMode(resolved, discovery.exists),
@@ -377,11 +391,7 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
   }
   const resolved = path ?? defaultConfigPath();
   const discovery = discoverConfig(resolved);
-  const data = { ...discovery.data, [key]: text };
-  const body =
-    Object.entries(data)
-      .map(([k, v]) => `${k}: "${v}"`)
-      .join("\n") + "\n";
+  const body = configBody(discovery, key, text);
   ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, {
     mode: configWriteMode(resolved, discovery.exists),
@@ -1806,6 +1816,50 @@ const QUOTE_CHECK_DEFAULT = ANSWER_QUOTE_CHECK_DEFAULT;
 const quoteCheckWarnedUnknownKeys = new Set<string>();
 
 /**
+ * What the settings file at `path` holds, or `null` when it is absent. One
+ * that EXISTS but cannot be read raises, naming `field` as what was wanted.
+ */
+function readBrainYamlFor(path: string, field: string | null): Record<string, unknown> | null {
+  let stat: Stats;
+  try {
+    const probed = statSync(path, { throwIfNoEntry: false });
+    if (probed === undefined) return null;
+    stat = probed;
+  } catch (err) {
+    throw new BrainConfigError(`failed to stat: ${(err as Error).message}`, field, path);
+  }
+  if (!stat.isFile()) {
+    throw new BrainConfigError(
+      "path exists but is not a regular file; its settings are not in force and are not read as absent",
+      field,
+      path,
+    );
+  }
+  try {
+    return parseBrainYaml(
+      new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)),
+    ) as Record<string, unknown>;
+  } catch (err) {
+    throw new BrainConfigError(`failed to parse: ${(err as Error).message}`, field, path);
+  }
+}
+
+/**
+ * Whether the settings file of `vault` may hold one of `fields`: `true` too
+ * when it cannot be read. A cheap look for a caller that opens the reader of
+ * the settings only where there is something to say.
+ */
+export function brainYamlMayHold(vault: string, fields: ReadonlyArray<string>): boolean {
+  try {
+    const parsed = readBrainYamlFor(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE), null);
+    const text = JSON.stringify(parsed);
+    return fields.some((field) => text.includes(field));
+  } catch {
+    return true;
+  }
+}
+
+/**
  * The `quote_check` block parsed off `path`, or `null` when the file or
  * the block is absent - the one condition resolved to defaults, because
  * there are no operator settings to contradict. A file (or block) that
@@ -1814,38 +1868,7 @@ const quoteCheckWarnedUnknownKeys = new Set<string>();
  * turn a configured `enforce` into the default.
  */
 function readQuoteCheckBlock(path: string): Record<string, unknown> | null {
-  let stat: Stats;
-  try {
-    const probed = statSync(path, { throwIfNoEntry: false });
-    if (probed === undefined) return null;
-    stat = probed;
-  } catch (err) {
-    throw new BrainConfigError(
-      `failed to stat: ${(err as Error).message}`,
-      QUOTE_CHECK_BLOCK,
-      path,
-    );
-  }
-  if (!stat.isFile()) {
-    throw new BrainConfigError(
-      "path exists but is not a regular file; its settings are not in force and are not read as absent",
-      QUOTE_CHECK_BLOCK,
-      path,
-    );
-  }
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = parseBrainYaml(
-      new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)),
-    ) as Record<string, unknown>;
-  } catch (err) {
-    throw new BrainConfigError(
-      `failed to parse: ${(err as Error).message}`,
-      QUOTE_CHECK_BLOCK,
-      path,
-    );
-  }
-  const block = parsed[QUOTE_CHECK_BLOCK];
+  const block = readBrainYamlFor(path, QUOTE_CHECK_BLOCK)?.[QUOTE_CHECK_BLOCK];
   if (block === undefined) return null;
   if (typeof block !== "object" || block === null || Array.isArray(block)) {
     throw new BrainConfigError(

@@ -127,7 +127,10 @@ export const BRAIN_COMMAND_SETTINGS: ReadonlyArray<BrainCommandSetting> = Object
   ),
 );
 
-/** The call with which the owner names the command of `setting` on this machine. */
+/**
+ * The call with which the owner names the command of `setting` on this
+ * machine. A command with arguments is one text, so the call shows quotes.
+ */
 export function setCommandCall(setting: Pick<BrainCommandSetting, "name">): string {
-  return `o2b brain settings set ${setting.name} <command>`;
+  return `o2b brain settings set ${setting.name} "<command>"`;
 }

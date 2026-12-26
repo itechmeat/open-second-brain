@@ -693,7 +693,7 @@ export const VERB_HELP: Record<string, string> = {
     "stale/orphaned derived pages, low-usefulness candidates. Apply executes\n" +
     "only explicitly selected finding ids; review findings never execute.\n" +
     "The command that resolves contested facts is one of this machine: set it here with\n" +
-    "o2b brain settings set hygiene.resolver_cmd <command>. One a brain names is not run.\n",
+    'o2b brain settings set hygiene.resolver_cmd "<command>". One a brain names is not run.\n',
   refresh:
     "usage: o2b brain refresh --stale [--vault <path>] [--dry-run] [--json]\n" +
     "Targeted recompile: re-derive stale pages from their recorded sources\n" +
@@ -1051,8 +1051,8 @@ export const VERB_HELP: Record<string, string> = {
     "A setting of one machine (snapshots, storage, embeddings, decision-model endpoints)\n" +
     "is refused with the machine-config key to set instead. A setting that names a\n" +
     "command (hygiene.resolver_cmd) counts from this machine's own configuration alone:\n" +
-    "set writes the command you type there, and nothing copies one a brain names.\n" +
-    "Once this machine is\n" +
+    "set writes the command you type there, and nothing copies one a brain names. A value\n" +
+    "with spaces is one text in double quotes. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
     "authority, which an agent cannot override; before that it edits the settings file.\n" +
     "Some settings are the owner's alone, each a safety or privacy boundary:\n" +

@@ -135,10 +135,15 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
 
   const arity = { get: 1, set: 2, unset: 1, list: 0 }[sub as "get" | "set" | "unset" | "list"];
   if (positional.length !== arity) {
-    const shape = { get: "<name>", set: "<name> <value>", unset: "<name>", list: "" }[
+    const shape = { get: "<name>", set: '<name> "<value>"', unset: "<name>", list: "" }[
       sub as "get" | "set" | "unset" | "list"
     ];
-    return usageError(`usage: o2b brain settings ${sub} ${shape}`.trimEnd());
+    // More words than two are most often one value whose quotes were left out.
+    const quotes =
+      sub === "set" && positional.length > 2
+        ? "; a value with spaces is one text in double quotes"
+        : "";
+    return usageError(`usage: o2b brain settings ${sub} ${shape}`.trimEnd() + quotes);
   }
 
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");

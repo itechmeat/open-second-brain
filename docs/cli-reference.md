@@ -1015,10 +1015,10 @@ The first one had its place in the brain in earlier versions, as
 `hygiene.resolver_cmd`. Set it on each machine that should run it:
 
 ```bash
-o2b brain settings set hygiene.resolver_cmd <command>
+o2b brain settings set hygiene.resolver_cmd "<command>"
 ```
 
-This writes the command you type as `brain_hygiene_resolver_cmd` into the
+A command with arguments is one text, so type it in quotes. This writes the command you type as `brain_hygiene_resolver_cmd` into the
 configuration of the machine. Where another command stands there already, it
 fails, names the line and writes nothing. To take the command away, delete the
 line. No migration, installation, update or tool copies a command from a brain.
@@ -1028,8 +1028,11 @@ for review, and `o2b brain hygiene` says so once. `o2b brain doctor` and
 `o2b doctor` (`machine_commands`) name the line in the brain
 (`command-in-brain-settings`), and a line in the configuration of the machine
 (`command-in-machine-config`): an earlier version could copy one from a brain,
-and a copied line looks like one written by hand, so only you can tell. Neither
-prints the command itself.
+and a copied line looks like one written by hand, so only you can tell. Of two
+such lines the last counts, and the first is named as one without effect.
+Neither prints the command itself, or anything else of a block it cannot use.
+Where the settings cannot be read, `o2b doctor` says that instead of "no
+setting names a command".
 
 ### The pulse board
 

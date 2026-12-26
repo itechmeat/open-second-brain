@@ -1,8 +1,8 @@
 /**
  * The rule that a machine runs only the commands it names itself, held by
  * lists: which source files start a process and where each takes its program
- * from, which files make a `MachineCommand`, and which settings of a brain
- * read like a command.
+ * from, which files hand a program to one that starts it, which files make a
+ * `MachineCommand`, and every setting of a brain with what its value is.
  *
  * The compiler holds the start of a shell: it takes a `MachineCommand` and no
  * plain text. A file these lists do not name yet fails here; whoever adds it
@@ -42,6 +42,7 @@ const FROM = {
 
 /** Every published source file that starts a process or loads native or computed code. */
 const STARTS: Readonly<Record<string, ReadonlyArray<(typeof FROM)[keyof typeof FROM]>>> = {
+  "bin/_launch.js": [FROM.own],
   "plugins/hermes/bridge.py": [FROM.own],
   "plugins/opencode/open-second-brain.ts": [FROM.own, FROM.machine],
   "src/cli/aider.ts": [FROM.typed],
@@ -80,6 +81,31 @@ const STARTS: Readonly<Record<string, ReadonlyArray<(typeof FROM)[keyof typeof F
   "src/core/snapshots/snapshot.ts": [FROM.fixed],
 };
 
+/**
+ * The files that name an operation which starts any program it is handed:
+ * where the program of each comes from, or that the file only passes the
+ * operation on to one of the others.
+ */
+const PASSED_ON = "handed on, not called";
+const HANDS_A_PROGRAM: Readonly<Record<string, string>> = {
+  "src/cli/brain/helpers.ts": PASSED_ON,
+  "src/cli/brain/verbs/dream.ts": PASSED_ON,
+  "src/cli/dream/agent.ts": FROM.machine,
+  "src/cli/dream/run.ts": PASSED_ON,
+  "src/core/dream/place.ts": PASSED_ON,
+  "src/core/dream/queue/agent-executor.ts": FROM.machine,
+  "src/core/install/doctor-readiness.ts": FROM.host,
+  "src/core/install/wire-probe.ts": FROM.host,
+  "src/core/project-history/note-history.ts": FROM.fixed,
+  "src/core/project-history/partner/codegraph-awaited.ts": FROM.fixed,
+  "src/core/reliability/command-bridge.ts": FROM.caller,
+  "src/core/runtime/load-permission-warnings.ts": PASSED_ON,
+  "src/core/runtime/run-program.ts": FROM.machine,
+  "src/core/upkeep/maintenance/lane-tasks.ts": PASSED_ON,
+  "src/mcp/brain/dream-tools.ts": PASSED_ON,
+  "src/mcp/rule-claims-operations.ts": PASSED_ON,
+};
+
 /** The files that say a text is a command of this machine. */
 const MAKERS: ReadonlyArray<string> = [
   "src/core/brain/policy/settings-source.ts",
@@ -106,20 +132,26 @@ function filesUnder(root: string, endings: RegExp): string[] {
 const withoutComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 
-const SOURCES = ["src", "hooks", "plugins/opencode"]
+const SOURCES = ["bin", "src", "hooks", "plugins/opencode"]
   .flatMap((root) => filesUnder(root, /\.(ts|js|mjs|cjs)$/))
   .map((path) => ({ path, code: withoutComments(readFileSync(join(REPO, path), "utf8")) }));
 
+/** What the sources take of the runtime that starts nothing. Any other use of it counts as a start. */
+const HARMLESS_OF_BUN =
+  "file|gc|Glob|main|serve|sleep|sleepSync|stdin|Subprocess|TOML|version|which";
 const TS_START = new RegExp(
   [
     String.raw`["'](node:)?child_process["']`,
-    String.raw`\bBun\s*\.\s*(spawn|spawnSync|\$)`,
+    // Neither one of its harmless members nor a word of a sentence.
+    String.raw`\bBun\b(?=\s*(\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*\.\s*(${HARMLESS_OF_BUN})\b)`,
+    String.raw`\bBun\b\s+as\b(?!\s+(unknown\s+as\s+)?\{\s*which\b)`,
+    String.raw`(from|require\(|import\()\s*["']bun["']`,
+    String.raw`\bexecve\b`,
     String.raw`["']bun:ffi["']`,
     String.raw`\.loadExtension\(`,
     String.raw`\.dlopen\(`,
     String.raw`(from|require\(|import\()\s*["'](node:)?(worker_threads|cluster)["']`,
     String.raw`\bnew Worker\(`,
-    String.raw`import\s*\{[^}]*(\$|\bspawn(Sync)?\b)[^}]*\}\s*from\s*["']bun["']`,
     String.raw`\bimport\(\s*[^\s"')]`,
     String.raw`\brequire\(\s*[^\s"')]`,
     String.raw`\beval\(`,
@@ -129,10 +161,45 @@ const TS_START = new RegExp(
 const PY_START =
   /\bsubprocess\.(Popen|run|call|check_call|check_output)\b|\bos\.(system|exec\w*|spawn\w*|popen)\b/;
 
+/** The runtime taken from the global object as something that has the hint for the collector only. */
+const HINT_ONLY = /\(globalThis as \{ Bun\?: \{ gc\([^{}]*\} \}\)\.Bun\b/g;
+const starts = (code: string): boolean =>
+  TS_START.test(withoutComments(code).replace(HINT_ONLY, "runtime"));
+
 describe("what starts a process", () => {
+  test("is seen in every spelling", () => {
+    for (const code of [
+      `import { spawnSync } from "node:child_process";`,
+      `Bun.spawn([x]);`,
+      "Bun.$`ls`;",
+      `const { spawn } = Bun;\nspawn([x]);`,
+      `const { spawn } = Bun\nspawn([x]);`,
+      `Bun["spawn"]([x]);`,
+      `const own = [Bun];`,
+      `start(Bun);`,
+      `(Bun as { spawn: Start }).spawn([x]);`,
+      `import { spawn } from "bun";`,
+      `import * as bun from "bun";`,
+      `const { spawn } = await import("bun");`,
+      `(globalThis as { Bun: Runtime }).Bun.spawn([x]);`,
+      `process.execve(program, words);`,
+    ]) {
+      expect([code, starts(code)]).toEqual([code, true]);
+    }
+    for (const code of [
+      `Bun.sleepSync(5);`,
+      `if (typeof Bun !== "undefined") Bun.gc(true);`,
+      "say(`needs Bun ${version} or newer`);",
+      `(Bun as unknown as { which: Find }).which(name);`,
+      `// Bun.spawn([x])`,
+    ]) {
+      expect([code, starts(code)]).toEqual([code, false]);
+    }
+  });
+
   test("each file that does is listed with the origin of its program", () => {
     const found = [
-      ...SOURCES.filter(({ code }) => TS_START.test(code)).map(({ path }) => path),
+      ...SOURCES.filter(({ code }) => starts(code)).map(({ path }) => path),
       ...filesUnder("plugins/hermes", /\.py$/).filter((path) =>
         PY_START.test(readFileSync(join(REPO, path), "utf8").replace(/"""[\s\S]*?"""|#.*$/gm, "")),
       ),
@@ -140,10 +207,20 @@ describe("what starts a process", () => {
     expect(found.toSorted()).toEqual(Object.keys(STARTS).toSorted());
   });
 
+  test("each file that hands a program to one that starts it is listed", () => {
+    const found = SOURCES.filter(({ code }) =>
+      /\b(awaitCommand|AGENT_PROGRAMS|runProgram|programInvocation)\b/.test(code),
+    );
+    expect(found.map(({ path }) => path).toSorted()).toEqual(
+      Object.keys(HANDS_A_PROGRAM).toSorted(),
+    );
+  });
+
   test("the three files that say what a command of this machine is are the listed ones", () => {
+    // By the name alone, so that an import under another name is seen too.
+    const door = ["src/core/paths/config-values.ts", "src/core/paths/index.ts"];
     const makers = SOURCES.filter(
-      ({ path, code }) =>
-        path !== "src/core/paths/config-values.ts" && /\bmachineCommand\(/.test(code),
+      ({ path, code }) => !door.includes(path) && /\bmachineCommand\b/.test(code),
     );
     expect(makers.map(({ path }) => path).toSorted()).toEqual([...MAKERS]);
   });
@@ -153,6 +230,11 @@ describe("what starts a process", () => {
       /\bas\s+(unknown\s+as\s+)?MachineCommand\b/.test(code),
     );
     expect(casts.map(({ path }) => path)).toEqual(["src/core/paths/config-values.ts"]);
+    // A value of no type passes for every type, so no file that names this one holds any.
+    const loose = SOURCES.filter(
+      ({ code }) => /\bMachineCommand\b/.test(code) && /[:<|]\s*any\b|\bas any\b/.test(code),
+    );
+    expect(loose.map(({ path }) => path)).toEqual([]);
   });
 
   test("a shell takes no plain text", () => {
@@ -164,29 +246,188 @@ describe("what starts a process", () => {
   });
 });
 
-/** A setting name that reads like a program or a command line. */
-const READS_LIKE_A_COMMAND =
-  /(^|[._])(cmd|command|commands|exec|executable|program|binary|bin|shell|script|argv|interpreter|launcher|opener|hook_path)($|[._])/;
+/** What the value of a setting is. A `command` is a program or a command line that is run. */
+type Kind =
+  | "choice"
+  | "command"
+  | "date"
+  | "document"
+  | "names"
+  | "number"
+  | "paths"
+  | "patterns"
+  | "switch"
+  | "text";
+
+/**
+ * Every setting of a brain with what its value is. A new setting fails here
+ * until it stands in this list, and one that names a program or a command
+ * line is a `command`, whatever its name.
+ */
+const SETTINGS: Readonly<Record<string, Kind>> = {
+  schema_version: "number",
+  primary_agent: "text",
+  "dream.candidate_threshold": "number",
+  "dream.unconfirmed_window_days": "number",
+  "dream.contradiction_window_days": "number",
+  "dream.heal_enrich_enabled": "switch",
+  "dream.salience_threshold": "number",
+  "dream.archive_stale_signals": "switch",
+  "dream.model_budget_ms": "number",
+  "dream.replay_budget_ms": "number",
+  "retire.stale_evidence_days": "number",
+  "retire.confirmed_evidence_min_threshold": "number",
+  "confidence.low_max_applied": "number",
+  "confidence.medium_min": "number",
+  "confidence.high_min": "number",
+  "snapshots.retention_count": "number",
+  "snapshots.include_derived_store": "switch",
+  "snapshots.derived_store_max_bytes": "number",
+  "vault.ignore_paths": "paths",
+  "vault.include_paths": "paths",
+  "active.most_applied_window_days": "number",
+  "active.most_applied_limit": "number",
+  "active.inject_budget_chars": "number",
+  "active.standing_rules_max_chars": "number",
+  "active.scoped_rules_max_chars": "number",
+  "active.topic_heads_max": "number",
+  "active.topic_heads_max_chars": "number",
+  "active.pinned_max_chars": "number",
+  "recall_inject.slices": "names",
+  "lessons.half_life_days": "number",
+  "lessons.corroboration_min": "number",
+  "lessons.limit": "number",
+  "maintenance.host_pressure_percent": "number",
+  "maintenance.failure_streak_limit": "number",
+  "install.hook_timeout_seconds": "number",
+  "install.tool_profile": "choice",
+  "discipline_report.enabled": "switch",
+  "discipline_report.timezone": "text",
+  "discipline_report.watched_paths": "paths",
+  "discipline_report.known_agents": "names",
+  "guardrails.promotion_min_signals": "number",
+  "guardrails.promotion_min_distinct_agents": "number",
+  "guardrails.promotion_min_age_days": "number",
+  "guardrails.instruction_file_max_lines": "number",
+  "guardrails.ambient_ttl_days": "number",
+  "guardrails.untrusted_source_delimiting": "switch",
+  "guardrails.derived_fact_synthesis": "switch",
+  "guardrails.provenance_trust_ordering": "switch",
+  "guardrails.owner_scoped_facts": "switch",
+  "guardrails.marker_writeback": "switch",
+  "guardrails.ambient_writeback": "choice",
+  "rollup.fact_threshold": "number",
+  "rollup.identity_threshold": "number",
+  "link_graph.moc_min_outbound_links": "number",
+  "link_graph.moc_min_link_ratio": "number",
+  "link_graph.vault_instruction_file": "paths",
+  "temporal.stale_pref_days": "number",
+  "temporal.stale_signal_days": "number",
+  "temporal.stale_log_days": "number",
+  "temporal.weekly_start_dow": "number",
+  "temporal.daily_window_offset_hours": "number",
+  "health.contradiction_jaccard": "number",
+  "health.concept_gap_min_frequency": "number",
+  "health.stale_claim_max_age_days": "number",
+  "health.remediation_step_cap": "number",
+  "health.materialize_max_age_days": "number",
+  "health.silence_before": "date",
+  "embeddings.sunset_model": "text",
+  "embeddings.sunset_at": "date",
+  "integrity.owner_scope_delivery": "choice",
+  "integrity.embedding_abi": "choice",
+  "integrity.owner_scope_writes": "choice",
+  "integrity.pack_validity_seconds": "number",
+  "notes.read_paths": "paths",
+  "write_binding.path_prefixes": "paths",
+  "sessions.ignore_patterns": "patterns",
+  "sessions.stateless_patterns": "patterns",
+  "sessions.ignore_message_patterns": "patterns",
+  "sessions.payload_max_inline_chars": "number",
+  "sessions.payload_max_text_chars": "number",
+  "schema.preference_types": "names",
+  "schema.signal_types": "names",
+  "schema.page_types": "names",
+  "schema.log_event_kinds": "names",
+  "schema.aliases": "names",
+  "schema.prefixes": "names",
+  "schema.link_types": "names",
+  "schema.extractable": "names",
+  "schema.expert_routing": "names",
+  "hygiene.resolver_cmd": "command",
+  "hygiene.dedup_threshold": "number",
+  "anticipatory.ttl_seconds": "number",
+  "anticipatory.max_tokens": "number",
+  "recall.degradation": "choice",
+  "feedback.default_scope": "text",
+  "quote_check.recall": "choice",
+  "quote_check.active": "choice",
+  "quote_check.subagent": "choice",
+  "decision_model.enabled": "switch",
+  "storage.cap_bytes": "number",
+  "storage.warn_percent": "number",
+  "storage.critical_percent": "number",
+  "storage.pause_percent": "number",
+  "storage.warn_days": "number",
+  "storage.critical_days": "number",
+  "cross_topic.enabled": "switch",
+  "cross_topic.min_topics": "number",
+  "cross_topic.jaccard": "number",
+  "context.window_tokens": "number",
+  "board.capture": "switch",
+  "board.session_cards": "number",
+  "board.vault_board": "switch",
+  "board.vault_notes": "switch",
+  "board.vault_cap": "number",
+  "board.obligation_lead_days": "number",
+  "board.due_soon_days": "number",
+  "board.inbox_expiry_days": "number",
+  "board.quiet_days": "number",
+  "board.done_window_days": "number",
+  "board.trigger_daily_cap": "number",
+  "topics.new_min_records": "number",
+  "topics.new_min_sessions": "number",
+  "topics.new_min_notes": "number",
+  "topics.new_min_note_sessions": "number",
+  "topics.new_min_note_days": "number",
+  "topics.quiet_days": "number",
+  "permissions.document": "document",
+  "vault_map.document": "document",
+  "dream.apply_drafts": "choice",
+  "dream.auto": "choice",
+  "migration.silent_device_days": "number",
+  "pulse.turn_reminder": "choice",
+  "pulse.project_order": "names",
+  "pulse.project_names": "names",
+  "view.about_me_limit": "number",
+  "rules.strike_limit": "number",
+  "repairs.off": "names",
+};
 
 describe("the settings of a brain", () => {
-  test("each that reads like a command is one of this machine alone", () => {
-    const { subKeys, topLevel } = brainConfigKnownKeys();
-    const names = [...topLevel].flatMap((block) => [
-      block,
-      ...[...(subKeys.get(block) ?? [])].map((field) => `${block}.${field}`),
-    ]);
-    const commands = names.filter((name) => READS_LIKE_A_COMMAND.test(name));
-    expect(commands).toEqual(["hygiene.resolver_cmd"]);
+  const { subKeys, topLevel } = brainConfigKnownKeys();
+  const ofTheFile = [...topLevel].flatMap((block) => {
+    const fields = [...(subKeys.get(block) ?? [])];
+    return fields.length === 0 ? [block] : fields.map((field) => `${block}.${field}`);
+  });
+  const ofTheStore = [
+    ...Object.keys(STORE_NATIVE_SETTINGS),
+    ...BOARD_SETTINGS.map(({ key }) => key),
+  ];
+  const commands = Object.keys(SETTINGS).filter((name) => SETTINGS[name] === "command");
+
+  test("each is listed with what its value is", () => {
+    const names = [...new Set([...ofTheFile, ...ofTheStore])];
+    expect(names.toSorted()).toEqual(Object.keys(SETTINGS).toSorted());
+  });
+
+  test("each that names a command is one of this machine alone, and no other is", () => {
+    expect(commands).toEqual(BRAIN_COMMAND_SETTINGS.map(({ name }) => name));
     for (const name of commands) {
       const [block, field] = name.split(".") as [string, string | undefined];
       expect([name, brainKeyHome(block, field)]).toEqual([name, "command"]);
     }
-  });
-
-  test("no setting that lives in the store alone reads like one", () => {
-    const names = [...Object.keys(STORE_NATIVE_SETTINGS), ...BOARD_SETTINGS.map(({ key }) => key)];
-    expect(names.length).toBeGreaterThan(5);
-    expect(names.filter((name) => READS_LIKE_A_COMMAND.test(name))).toEqual([]);
+    expect(ofTheStore.filter((name) => commands.includes(name))).toEqual([]);
   });
 
   test("the owner's commands know each one, with and without the prefix", () => {

@@ -15,6 +15,15 @@ import { describe } from "../../text/index.ts";
 export { assertNoYamlUnsafeChars } from "../../paths/index.ts";
 
 /**
+ * The kind of a value given in the place of a whole block, without the value:
+ * a block can hold the text of a command, and with it a credential.
+ */
+export function kindOf(value: unknown): string {
+  if (value === null) return "null";
+  return Array.isArray(value) ? "a list" : `a ${typeof value}`;
+}
+
+/**
  * Narrow a raw config value to a plain object, or throw a field-named
  * `BrainConfigError`. Centralizes the "block must be a map of keys" guard
  * that used to be copy-pasted at every optional-block site with two
@@ -29,7 +38,7 @@ export function requireMapBlock(
   source: string | null,
 ): Record<string, unknown> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new BrainConfigError(`must be a map of keys; got ${describe(raw)}`, blockKey, source);
+    throw new BrainConfigError(`must be a map of keys; got ${kindOf(raw)}`, blockKey, source);
   }
   return raw as Record<string, unknown>;
 }

@@ -32,11 +32,7 @@ import { isRegularFile, readRegularText } from "../../fs/index.ts";
 import type { BrainConfig, BrainInstallConfig, ResolvedBrainIntegrityConfig } from "../types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../yaml-parse.ts";
 import { brainConfigPath } from "../paths.ts";
-import {
-  BrainConfigError,
-  BrainSettingsUnreadableError,
-  discoverConfigAt,
-} from "../../paths/index.ts";
+import { BrainConfigError, BrainSettingsUnreadableError } from "../../paths/index.ts";
 import type { BrainConfigLoadWarning, MachineCommand } from "../../paths/index.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
@@ -53,6 +49,7 @@ import {
   setCommandCall,
   type BrainCommandSetting,
 } from "./settings-keys.ts";
+import { requireMapBlock } from "./field-checks.ts";
 import type { PolicyReadMemo } from "./read-memo.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { BRAIN_STORAGE_DEFAULTS, resolveStorage } from "./blocks/storage.ts";
@@ -71,6 +68,8 @@ export interface LoadBrainConfigResult {
   readonly config: BrainConfig;
   readonly warnings: ReadonlyArray<BrainConfigLoadWarning>;
   readonly path: string;
+  /** What the settings file names a command with; absent where the store was read. */
+  readonly commands?: ReadonlyArray<BrainCommandPlace>;
 }
 
 /**
@@ -129,12 +128,18 @@ export function loadBrainConfigDetailed(
       path,
     );
   }
-  const { config, warnings } = validateBrainConfigDetailed(readBrainYaml(path).parsed, path);
-  return { config, warnings, path };
+  const read = readBrainYaml(path);
+  const { config, warnings } = validateBrainConfigDetailed(read.parsed, path);
+  return { config, warnings, path, commands: commandsIn(read, path) };
+}
+
+interface BrainYamlRead {
+  readonly text: string;
+  readonly parsed: ParsedBlock;
 }
 
 /** The text of the settings file at `path` and what it holds; throws {@link BrainConfigError}. */
-function readBrainYaml(path: string): { readonly text: string; readonly parsed: ParsedBlock } {
+function readBrainYaml(path: string): BrainYamlRead {
   let text: string;
   try {
     // Only a regular file, a link followed to one, opened without waiting:
@@ -179,40 +184,46 @@ function lineOfField(text: string, { block, field }: BrainCommandSetting): numbe
   return null;
 }
 
+/** The commands a settings file names; throws {@link BrainConfigError} for a block of another form. */
+function commandsIn({ text, parsed }: BrainYamlRead, path: string): BrainCommandPlace[] {
+  return BRAIN_COMMAND_SETTINGS.flatMap((setting) => {
+    if (parsed[setting.block] === undefined) return [];
+    const block = requireMapBlock(parsed[setting.block], setting.block, path);
+    if (!Object.hasOwn(block, setting.field)) return [];
+    return [{ setting, path, line: lineOfField(text, setting) }];
+  });
+}
+
+/** The commands the settings file of `vault` names, which stays beside the store after a migration. */
+function commandsOfFile(vault: string | null): BrainCommandPlace[] {
+  const path = vault === null || vault.trim() === "" ? null : brainConfigPath(vault);
+  return path === null || !existsSync(path) ? [] : commandsIn(readBrainYaml(path), path);
+}
+
+/** The commands the shared records name, where the settings come from the store. */
+function commandsOfStore(vault: string | null, configPath: string): BrainCommandPlace[] {
+  if (!brainSettingsFromStore(vault, configPath)) return [];
+  return commandSettingsInStore(configPath).map((setting) => ({ setting, path: null, line: null }));
+}
+
 /**
- * Every place in the settings of a brain that names a command: the settings
- * file of `vault`, which stays beside the store after a migration, and the
- * shared records where the settings come from the store. Throws
- * {@link BrainConfigError} when they cannot be read.
+ * Every place in the settings of a brain that names a command: its settings
+ * file and the shared records. Throws {@link BrainConfigError} when they
+ * cannot be read.
  */
 export function commandsOfBrain(vault: string | null, configPath: string): BrainCommandPlace[] {
   const resolvedConfigPath = requireConfigPath(configPath, "commandsOfBrain");
-  const places: BrainCommandPlace[] = [];
-  const path = vault === null || vault.trim() === "" ? null : brainConfigPath(vault);
-  if (path !== null && existsSync(path)) {
-    const { text, parsed } = readBrainYaml(path);
-    for (const setting of BRAIN_COMMAND_SETTINGS) {
-      const block = parsed[setting.block];
-      if (typeof block !== "object" || block === null || !Object.hasOwn(block, setting.field)) {
-        continue;
-      }
-      places.push({ setting, path, line: lineOfField(text, setting) });
-    }
-  }
-  if (brainSettingsFromStore(vault, resolvedConfigPath)) {
-    for (const setting of commandSettingsInStore(resolvedConfigPath)) {
-      places.push({ setting, path: null, line: null });
-    }
-  }
-  return places;
+  return [...commandsOfFile(vault), ...commandsOfStore(vault, resolvedConfigPath)];
 }
 
-/** One line or record that names a command, as both doctors report it. */
+/** One line or record that names a command, or settings that cannot be read, as both doctors report it. */
 export interface CommandFinding {
   /** Where it stands: in the brain, where it has no effect, or on this machine, where it counts. */
   readonly of: "brain" | "machine";
   /** Whether this machine still reads the settings it stands in. */
   readonly inForce: boolean;
+  /** Whether the settings at `path` cannot be read, so what they name is unknown. */
+  readonly unreadable: boolean;
   readonly path: string;
   /** What to know about it, without the command. */
   readonly message: string;
@@ -222,47 +233,70 @@ export interface CommandFinding {
  * Every place that names a command for `vault` on this machine. An earlier
  * version copied such lines from a brain into the machine config without a
  * mark, so a line there is named and not judged. Settings that cannot be
- * read name none: the check of the settings reports them.
+ * read are named as such: whether they name one is not known. A caller that
+ * has read the settings file already hands over what it names, `inFile`.
  */
-export function commandFindings(vault: string | null, configPath: string): CommandFinding[] {
+export function commandFindings(
+  vault: string | null,
+  configPath: string,
+  inFile?: ReadonlyArray<BrainCommandPlace>,
+): CommandFinding[] {
   const resolvedConfigPath = requireConfigPath(configPath, "commandFindings");
-  const readable = <T>(read: () => T[]): T[] => {
+  const fromStore = brainSettingsFromStore(vault, resolvedConfigPath);
+  /** What `read` finds at one place, or the one finding that it cannot be read. */
+  const look = (
+    place: Pick<CommandFinding, "of" | "inForce" | "path">,
+    read: () => ReadonlyArray<Omit<CommandFinding, "of" | "inForce" | "path" | "unreadable">>,
+  ): CommandFinding[] => {
     try {
-      return read();
+      return read().map((found) => ({ ...place, ...found, unreadable: false }));
     } catch (err) {
-      if (err instanceof BrainConfigError) return [];
-      throw err;
+      if (!(err instanceof BrainConfigError)) throw err;
+      const lead = `${err.source}: `;
+      const why = err.message.startsWith(lead) ? err.message.slice(lead.length) : err.message;
+      const message =
+        "the settings there could not be read, so it is not known whether one names a command: " +
+        why.replace(/\s+/g, " ");
+      return [{ ...place, unreadable: true, message }];
     }
   };
-  const fromStore = brainSettingsFromStore(vault, resolvedConfigPath);
-  const ofBrain = readable(() => commandsOfBrain(vault, resolvedConfigPath));
-  const ofMachine = readable(() => commandsOfMachine(resolvedConfigPath));
+  const inBrain = (what: string, setting: BrainCommandSetting, after = ""): string =>
+    `${what} sets ${setting.name}, which has no effect there: a command counts only from this ` +
+    "machine's own configuration. To run one here, look at what it names and set it with " +
+    `\`${setCommandCall(setting)}\`${after}`;
   return [
-    ...ofBrain.map(({ setting, path, line }): CommandFinding => {
-      const file = line === null ? "the settings file" : `line ${line} of the settings file`;
-      return {
-        of: "brain",
-        inForce: path === null || !fromStore,
-        path: path ?? STORE_SETTINGS_SOURCE,
-        message:
-          `${path === null ? "a record of the brain store" : file} sets ${setting.name}, which ` +
-          "has no effect there: a command counts only from this machine's own configuration. To " +
-          `run one here, look at what it names and set it with \`${setCommandCall(setting)}\`` +
-          (path === null ? "" : "; the line in the brain can be deleted"),
-      };
+    ...look(
+      { of: "brain", inForce: !fromStore, path: vault === null ? "" : brainConfigPath(vault) },
+      () =>
+        (inFile ?? commandsOfFile(vault)).map(({ setting, line }) => {
+          const what = line === null ? "the settings file" : `line ${line} of the settings file`;
+          return { message: inBrain(what, setting, "; the line in the brain can be deleted") };
+        }),
+    ),
+    ...look({ of: "brain", inForce: true, path: STORE_SETTINGS_SOURCE }, () =>
+      commandsOfStore(vault, resolvedConfigPath).map(({ setting }) => ({
+        message: inBrain("a record of the brain store", setting),
+      })),
+    ),
+    ...look({ of: "machine", inForce: true, path: resolvedConfigPath }, () => {
+      const lines = commandsOfMachine(resolvedConfigPath);
+      return lines.map(({ setting, line, command }) => {
+        const last = lines.findLast((other) => other.setting === setting)!;
+        const what = `line ${line} of this machine's configuration, ${setting.configKey}, `;
+        if (last.line !== line) {
+          return {
+            message: `${what}has no effect: line ${last.line} sets the same, and the last counts`,
+          };
+        }
+        if (command === undefined) return { message: `${what}holds no command and has no effect` };
+        return {
+          message:
+            `${what}names a command that runs here. An earlier version could copy such a line ` +
+            "from the settings of a brain, and a copied line looks like one written by hand: " +
+            "delete it if you did not set it",
+        };
+      });
     }),
-    ...ofMachine.map(({ setting, line, command }): CommandFinding => ({
-      of: "machine",
-      inForce: true,
-      path: discoverConfigAt(resolvedConfigPath).path,
-      message:
-        `line ${line} of this machine's configuration, ${setting.configKey}, ` +
-        (command === undefined
-          ? "holds no command and has no effect"
-          : "names a command that runs here. An earlier version could copy such a line from the " +
-            "settings of a brain, and a copied line looks like one written by hand: delete it " +
-            "if you did not set it"),
-    })),
   ];
 }
 

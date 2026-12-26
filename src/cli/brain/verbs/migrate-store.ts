@@ -408,7 +408,7 @@ function renderCommands(names: ReadonlyArray<string>): string[] {
   return names.map(
     (name) =>
       `${name} of this vault names a command and was not copied: a command counts only from this ` +
-      `machine's own configuration. To run one here: o2b brain settings set ${name} <command>`,
+      `machine's own configuration. To run one here: o2b brain settings set ${name} "<command>"`,
   );
 }
 

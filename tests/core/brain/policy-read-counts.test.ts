@@ -395,12 +395,9 @@ const BASE: Readonly<Record<string, Readonly<Partial<Record<Fixture, ReadCounts>
 const ACCEPTED_GROWTH: Readonly<
   Record<string, Readonly<Partial<Record<Fixture, Partial<ReadCounts>>>>>
 > = {
-  // Its look for a command in the settings of the brain reads the file once,
-  // on a switched machine too, where no other check reads it as settings.
-  "brain doctor": {
-    unswitched: { brainYaml: 1 },
-    "store-only": { brainYaml: 1, settingsShards: 11 },
-  },
+  // On a switched machine no other check reads the file that stayed beside
+  // the store as settings, so its look for a command there is a read more.
+  "brain doctor": { "store-only": { brainYaml: 1, settingsShards: 11 } },
   "one search": { "store-only": { settingsShards: 2 } },
   "one dream pass": { unswitched: { settingsShards: 7 }, "store-only": { settingsShards: 7 } },
   "the session start hook": { unswitched: { settingsShards: 5 } },

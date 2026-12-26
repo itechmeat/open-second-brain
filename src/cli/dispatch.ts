@@ -53,6 +53,7 @@ import {
   declaredListSource,
   configuredVaultKey,
   defaultConfigPath,
+  brainYamlMayHold,
   discoverConfig,
   installNamedSecretResolver,
   resolveMcpToolProfile,
@@ -779,20 +780,45 @@ async function absentPrograms(
 }
 
 /**
+ * Whether a setting may name a command, in the settings of the brain or in
+ * this machine's configuration, or whether that is unknown. Nothing is loaded
+ * for it that the doctor has not loaded.
+ */
+async function mayNameCommand(vault: string, config: string): Promise<boolean> {
+  const { MACHINE_COMMAND_SETTINGS } = await import("../core/store/constants.ts");
+  const { isStoreOnly, storedSettingMayHold } = await import("../core/store/store-only.ts");
+  const { resolveConfiguredStoreRoot } = await import("../core/store/store-paths.ts");
+  const names = [...MACHINE_COMMAND_SETTINGS];
+  const fields = names.map((name) => name.slice(name.indexOf(".") + 1));
+  try {
+    const { data } = discoverConfig(config);
+    return (
+      names.some((name) => Object.hasOwn(data, `brain_${name.replaceAll(".", "_")}`)) ||
+      brainYamlMayHold(vault, fields) ||
+      (isStoreOnly({ vault, configPath: config }) &&
+        storedSettingMayHold(resolveConfiguredStoreRoot(config, vault).root, fields))
+    );
+  } catch {
+    return true;
+  }
+}
+
+/**
  * The lines that name a command Open Second Brain runs: in the settings of
  * the brain, where they have no effect, and in this machine's configuration.
- * It never fails: neither is a fault of the installation.
+ * It never fails: neither is a fault of the installation. Settings that
+ * cannot be read are said to be.
  */
 async function checkMachineCommands(vault: string, config: string) {
   const name = "machine_commands";
+  const none = { name, ok: true, message: "no setting names a command for contested facts" };
+  if (!(await mayNameCommand(vault, config))) return none;
   const { openPolicy } = await import("../core/brain/policy/index.ts");
   const { commandFindings } = await openPolicy({ vault, configPath: config }).settingReads();
   try {
     const found = commandFindings(vault, config);
-    const message =
-      found.length === 0
-        ? "no setting names a command for contested facts"
-        : found.map((line) => `${line.path}: ${line.message}`).join("; ");
+    if (found.length === 0) return none;
+    const message = found.map((line) => `${line.path}: ${line.message}`).join("; ");
     return { name, ok: true, message };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;

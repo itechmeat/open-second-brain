@@ -5563,6 +5563,16 @@ function declaredListSource(path) {
     return { text: undefined, unreadable: true };
   }
 }
+function configBody(discovery, key, value) {
+  const written = new Map;
+  const text = discovery.exists ? readFileSync4(discovery.path, "utf8") : "";
+  for (const [, name, raw] of text.matchAll(/^[^\S\r\n]*(brain_[^:\r\n]*?)[^\S\r\n]*:(.*)$/gm)) {
+    written.set(name, raw.trim());
+  }
+  written.delete(key);
+  return Object.entries({ ...discovery.data, [key]: value }).map(([k, v]) => `${k}: ${written.get(k) ?? `"${v}"`}
+`).join("");
+}
 function setConfigValue(key, value, path) {
   if (typeof value !== "string") {
     throw new TypeError(`config value for ${JSON.stringify(key)} must be a string`);
@@ -5574,10 +5584,7 @@ function setConfigValue(key, value, path) {
   }
   const resolved = path ?? defaultConfigPath();
   const discovery = discoverConfig(resolved);
-  const data = { ...discovery.data, [key]: value };
-  const body = Object.entries(data).map(([k, v]) => `${k}: "${v}"`).join(`
-`) + `
-`;
+  const body = configBody(discovery, key, value);
   ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, {
     mode: configWriteMode(resolved, discovery.exists),
@@ -14004,6 +14011,7 @@ var init_store_only = __esm(() => {
   init_fs();
   init_local_lock();
   init_digest_streams();
+  init_stream_read();
   init_shard_list();
   init_store_inspect();
   init_store_engine();
