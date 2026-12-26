@@ -728,7 +728,7 @@ function pageCandidate(vault: string, bare: string, scope: ArtifactRefScope): st
  * cannot be asked about is taken to be there: the visibility rule then refuses
  * what it cannot read.
  */
-function isVaultFile(vault: string, rel: string): boolean {
+export function isVaultFile(vault: string, rel: string): boolean {
   const path = join(vault, rel);
   if (!pathIsInside(path, vault)) return false;
   try {

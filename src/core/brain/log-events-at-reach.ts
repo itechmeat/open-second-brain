@@ -511,7 +511,7 @@ const isPagePath = (text: string): boolean =>
 
 /** Whether `text` is the id of a rule, or a reference to one with whatever follows it. */
 function isRuleRef(refs: ArtifactRefView, text: string): boolean {
-  const target = targetOf(text);
+  const target = targetOf(text).replace(/(?<!\.md):[\d-]*$/u, "");
   if (isRecordId(target)) return !target.startsWith(SIGNAL_ID_PREFIX) && !PAGE_EXT_RE.test(target);
   const called = linkTargets(text);
   return (called.length > 0 ? called : [target]).every((each) => callsRule(refs, each));

@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
-import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -238,22 +238,67 @@ test("a row is private when any link in it, however it is written, leads to a pr
   expect(open.filter((link) => judged(link).includes(true))).toEqual([]);
 });
 
-test("a link to a file of code lists no folder of the vault", () => {
+test("a link to a file of code reads no note, and finds one that is called so", () => {
   env = makeStoreEnv("o2b-store-privacy-");
   const { vault } = env;
-  const listed = spyOn(fs, "readdirSync");
-  const listsVault = (link: string): boolean => {
-    listed.mockClear();
-    expect(rowNamesPrivatePage(vault, { artifact: link })).toBe(false);
-    return listed.mock.calls.some(([folder]) => String(folder) === vault);
+  const deep = join(vault, "Notes", "deep");
+  mkdirSync(deep, { recursive: true });
+  writeFileSync(join(vault, "Notes", "open.md"), "Text.\n");
+  const read = spyOn(fs, "readFileSync");
+  const readsNote = (link: string): boolean => {
+    read.mockClear();
+    expect(rowNamesPrivatePage(vault, { artifact: link }), link).toBe(false);
+    return read.mock.calls.some(([path]) => String(path).endsWith("open.md"));
   };
   try {
-    for (const link of ["[[src/cli/main.ts:12-14]]", "[[src/cli/main.ts]]", "[it](src/main.ts)"]) {
-      expect(listsVault(link), link).toBe(false);
+    for (const link of [
+      "[[src/cli/main.ts:12-14]]",
+      "[[src/cli/main.ts]]",
+      "[[src\\cli\\main.ts]]",
+      "[it](src/main.ts)",
+    ]) {
+      expect(readsNote(link), link).toBe(false);
     }
-    expect(listsVault("[[nowhere]]")).toBe(true);
+    expect(readsNote("[[nowhere]]")).toBe(true);
   } finally {
-    listed.mockRestore();
+    read.mockRestore();
+  }
+  for (const name of ["Node.js", "package.json"]) {
+    writeFileSync(join(deep, `${name}.md`), "---\nvisibility: [private]\n---\n\nText.\n");
+    for (const link of [
+      ...wikilinksTo(`Notes/deep/${name}`),
+      ...markdownLinksTo(`Notes/deep/${name}`),
+    ]) {
+      expect(rowNamesPrivatePage(vault, { text: `read ${link} today` }), link).toBe(true);
+    }
+  }
+});
+
+test("a link that can lead to no file names nothing, and one that cannot be asked about is private", () => {
+  env = makeStoreEnv("o2b-store-privacy-");
+  const { vault } = env;
+  mkdirSync(join(vault, "Notes"), { recursive: true });
+  writeFileSync(join(vault, "Notes", "open.md"), "Text.\n");
+  for (const link of [
+    "[[Notes/open.md/Part]]",
+    "[it](a%00/b.md)",
+    `[[a/${"x".repeat(5000)}]]`,
+    `![shot](data:image/png;base64,${"iVBOR/w0KGgo".repeat(500)})`,
+    `see list[at](a/b ${"and more words ".repeat(400)}`,
+  ]) {
+    expect(rowNamesPrivatePage(vault, { text: link }), link.slice(0, 40)).toBe(false);
+    expect(logRefsNamePrivatePage(vault, [link]), link.slice(0, 40)).toBe(false);
+  }
+  if (CHMOD_CANNOT_DENY) return;
+  symlinkSync("loop", join(vault, "loop"));
+  mkdirSync(join(vault, "locked"));
+  chmodSync(join(vault, "locked"), 0o000);
+  try {
+    for (const link of ["[it](loop/a.md)", "[it](locked/a.md)"]) {
+      expect(rowNamesPrivatePage(vault, { text: link }), link).toBe(true);
+    }
+  } finally {
+    chmodSync(join(vault, "locked"), 0o755);
   }
 });
 

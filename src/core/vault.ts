@@ -1688,6 +1688,8 @@ export interface NoteNames {
   readonly paths: () => ReadonlyArray<string>;
   /** The notes with that name, or with that end of their path, else those with that alias. */
   readonly named: (name: string) => ReadonlyArray<string>;
+  /** The notes with that name or that end of their path alone: no note is read for it. */
+  readonly filed: (name: string) => ReadonlyArray<string>;
 }
 
 export interface ListVaultPagesOptions extends VaultWalkOptions {
@@ -2179,6 +2181,7 @@ export function vaultNoteNames(vault: string): NoteNames {
     return byAlias;
   };
   const byName = (name: string): ReadonlyArray<string> => {
+    if (key(name) === "") return [];
     const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
     if (held.length === 0 || !name.includes("/")) return held;
     const asked = `/${key(name)}.md`;
@@ -2186,6 +2189,7 @@ export function vaultNoteNames(vault: string): NoteNames {
   };
   return {
     paths,
+    filed: byName,
     named: (name) => {
       if (key(name) === "") return [];
       const held = byName(name);

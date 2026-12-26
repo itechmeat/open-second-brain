@@ -352,6 +352,23 @@ describe("a link that calls a note by its name", () => {
     expect(costOf(() => textShown(counted, "[[index#3]]"))).toBeLessThan(10);
   });
 
+  test("the lines after the id of a rule leave it the rule of its time for an owner here too", () => {
+    const page = (rel: string, head: string): void => {
+      mkdirSync(join(vault, rel, ".."), { recursive: true });
+      writeFileSync(join(vault, rel), `---\n${head}\n---\n\ntext\n`);
+    };
+    page(
+      "Brain/retired/ret-tea.md",
+      "id: ret-tea\ncreated_at: 2026-01-01T00:00:00Z\nretired_at: 2026-04-01T00:00:00Z\naliases: [pref-tea]",
+    );
+    page("Brain/preferences/pref-tea.md", "id: pref-tea\ncreated_at: 2026-04-10T00:00:00Z");
+    const view = artifactRefView(vault, (rel) => rel !== "Brain/preferences/pref-tea.md");
+    for (const link of ["[[pref-tea]]", "[[pref-tea:12]]", "[[pref-tea:12|a label]]"]) {
+      expect(textShown(view, link, "2026-03-01T00:00:00Z"), link).toBe(true);
+      expect(textShown(view, link, "2026-05-01T00:00:00Z"), link).toBe(false);
+    }
+  });
+
   test("a link of any length is read in time that grows with it", () => {
     const view = belowLocal();
     const started = performance.now();
