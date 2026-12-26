@@ -115,7 +115,7 @@ The outbox SHALL lie in the state folder of this device, readable only by its ow
 #### Scenario: A worker on Windows names itself
 
 - **WHEN** a worker on Windows takes the lock of the outbox
-- **THEN** it learns the start time of its own process from the system library, before it holds the mutex of the lock, and starts no other program for it
+- **THEN** it learns the start time of its own process before it holds the mutex of the lock, from the system library and without another program, or from PowerShell where its runtime cannot reach the library
 - **AND** the time equals the one an earlier release recorded for the same process
 
 #### Scenario: A credential in a prompt

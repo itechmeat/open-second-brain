@@ -42,7 +42,7 @@ A page under `docs/` SHALL state: what a model must cover, when a property is ac
 
 #### Scenario: The checks outgrow the job
 
-- **WHEN** the warm time of one protocol's model checks and trace rederivation, or of the self-test, exceeds half of the timeout in force of the leg that runs it
+- **WHEN** the warm time of the model checks one leg runs, of a protocol or of one part of a divided list, and trace rederivation, or of the self-test, exceeds half of the timeout in force of the leg that runs it
 - **THEN** the page makes the acceptance of the change that adds or alters the checks fail, lists the three escalations of the pulse verification pilot, each stated as a contract change, and never permits a lower bound to fit the time
 
 #### Scenario: A guided run that stops early
