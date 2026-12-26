@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
 
-import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isLockedPage, isViewPageText } from "../../fs-atomic.ts";
 import { realpathInsideVault } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
@@ -64,6 +64,11 @@ export interface WikilinkRewriteFailure {
 export const VIEW_PAGE_LINKS_KEPT =
   "a page of the human view, written by the view writer only; its links stay as they are";
 
+/** Why a page of {@link WikilinkRetargetReport.lockedPages} keeps its links. */
+export const LOCKED_PAGE_LINKS_KEPT =
+  "PAGE_LOCKED: its owner locked the page; its links stay as they are until the line " +
+  "`locked: true` is taken out of its front matter in an editor";
+
 /** What one {@link retargetWikilinks} pass read, matched and wrote. */
 export interface WikilinkRetargetReport {
   /**
@@ -98,6 +103,12 @@ export interface WikilinkRetargetReport {
    * applying pass names only those whose links it would have changed.
    */
   readonly viewPages: ReadonlyArray<string>;
+  /**
+   * Pages their owner locked that hold a matched spelling, sorted. They stand
+   * in {@link matched}, and an applying pass, which leaves them as they are,
+   * lists in {@link failed} those whose links it would have changed.
+   */
+  readonly lockedPages: ReadonlyArray<string>;
   /**
    * How many files the `readable` predicate refused. Zero when no
    * predicate was given.
@@ -450,6 +461,7 @@ export function retargetWikilinks(
     failed: Object.freeze([]),
     unread: Object.freeze([]),
     viewPages: Object.freeze([]),
+    lockedPages: Object.freeze([]),
     withheld: 0,
   });
   // Store-only (task 2.10): the legacy `Brain/` tree is read-only to this
@@ -470,6 +482,7 @@ export function retargetWikilinks(
   const failed: WikilinkRewriteFailure[] = [];
   const unread: WikilinkRewriteFailure[] = [];
   const viewPages: string[] = [];
+  const lockedPages: string[] = [];
   let withheld = 0;
   const miss = (rel: string, err: unknown, folder: boolean): void => {
     // Gone since it was listed: it links to nothing any more. The legacy
@@ -550,12 +563,18 @@ export function retargetWikilinks(
       continue;
     }
     matched.push(file.rel);
+    const locked = isLockedPage(file.abs, raw);
+    if (locked) lockedPages.push(file.rel);
     if (!apply) continue;
     if (neverRewrite.some((prefix) => policy.pathCovers(prefix, file.rel))) continue;
     const next = segments
       .map((segment) => (segment.code ? segment.text : ordered.reduce(rewriteOne, segment.text)))
       .join("");
     if (next === raw) continue;
+    if (locked) {
+      failed.push({ path: file.rel, reason: LOCKED_PAGE_LINKS_KEPT });
+      continue;
+    }
     try {
       const wrote = withNoteLock(file.abs, () => {
         // The walk may have read this note long ago; text another writer
@@ -586,6 +605,7 @@ export function retargetWikilinks(
     failed: Object.freeze(failed.toSorted(byPath)),
     unread: Object.freeze(unread.toSorted(byPath)),
     viewPages: Object.freeze(viewPages.toSorted()),
+    lockedPages: Object.freeze(lockedPages.toSorted()),
     withheld,
   });
 }

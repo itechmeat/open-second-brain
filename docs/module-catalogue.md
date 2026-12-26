@@ -47,7 +47,7 @@ Rows of the data file as of 2026-12-13; the dependency lists are estimates. The 
 | `core/decision-model` | domain | 1 | yes | `core/decision-model`; 0 flat-root groups; hypothesis | `core/brain/secrets`, `core/fs`, `core/integrity`, `core/paths`, `core/text` |
 | `core/claims` | domain | 1 | yes | `core/claims`; 0 flat-root groups; hypothesis | `core/brain/policy`, `core/brain/secrets`, `core/decision-model`, `core/fs`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |
 | `core/rules` | domain | 2 | yes | `core/rules`; 1 flat-root groups; hypothesis | `core/brain/policy`, `core/brain/secrets`, `core/claims`, `core/decision-model`, `core/fs`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |
-| `core/brain/notes` | domain | 1 | yes | `core/brain/notes`; 1 flat-root groups | `core/brain/policy`, `core/brain/secrets`, `core/claims`, `core/fs`, `core/integrity`, `core/paths`, `core/rules`, `core/text`; intended: `core/audit`, `core/egress`, `core/graph`, `core/store-engine` |
+| `core/brain/notes` | domain | 2 | yes | `core/brain/notes`; 1 flat-root groups | `core/brain/policy`, `core/brain/secrets`, `core/claims`, `core/fs`, `core/integrity`, `core/paths`, `core/rules`, `core/text`; intended: `core/audit`, `core/egress`, `core/graph`, `core/store-engine` |
 | `core/sources` | domain | 1 | yes | `core/sources`; 0 flat-root groups; hypothesis | `core/answers`, `core/audit`, `core/brain/notes`, `core/brain/policy`, `core/brain/secrets`, `core/claims`, `core/egress`, `core/fs`, `core/graph`, `core/integrity`, `core/paths`, `core/rules`, `core/store-engine`, `core/text` |
 | `core/brain/portability` | domain | 1 | yes | `core/brain/portability`; 0 flat-root groups | `core/fs`, `core/paths`, `core/rules`, `core/text`; intended: `core/audit`, `core/brain/policy`, `core/egress`, `core/graph`, `core/integrity`, `core/sources`, `core/store-engine` |
 | `core/brain/link-graph` | domain | 1 | yes | `core/brain/link-graph`; 0 flat-root groups | `core/brain/notes`, `core/brain/policy`, `core/claims`, `core/integrity`, `core/paths`, `core/rules`, `core/text`; intended: `core/audit`, `core/egress`, `core/fs`, `core/graph`, `core/store-engine` |
@@ -297,6 +297,7 @@ The owner of such a protocol is tier 2 whatever its size. When the protocol is a
 | --- | --- |
 | `core/store-engine` | 1: append, partitions, clocks and the sync layout |
 | `core/brain/secrets` | 3: encrypted custody of credentials |
+| `core/brain/notes` | 1: which of several writers that read the same state of a note may write over it; a text lost there is stored and spreads with the vault |
 | `core/rules` | 2: retires, merges, supersedes and expires rules, keeping what it replaces |
 | `core/snapshots` | 2: a restore replaces the brain directory, which only the recovery point it archives first can rebuild |
 | `core/store-migration` | 2: converts a legacy brain and removes it after its own backup |

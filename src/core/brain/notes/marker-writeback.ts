@@ -45,7 +45,13 @@ import {
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
-import { isViewPageFile, isViewPageText } from "../../fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  isViewPageFile,
+  isViewPageText,
+  LockedPageError,
+  UnreadablePageError,
+} from "../../fs-atomic.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
@@ -262,12 +268,25 @@ function markerRefusal(
   if (isViewPageText(content)) {
     return `${file} is a page of the human view, written by the view writer only; move the marker to a note`;
   }
+  const lockedSource = lockRefusal(resolveVaultNotePath(vault, file), content);
+  if (lockedSource !== null) return lockedSource;
   const governed = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
   if (governed !== null) return governed;
   if (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))) {
     return `${resolvedPath} is a page of the human view, written by the view writer only`;
   }
-  return null;
+  return lockRefusal(resolveVaultNotePath(vault, resolvedPath));
+}
+
+/** The refusal of a page its owner locked, or that cannot be read, or `null`. */
+function lockRefusal(path: string, text?: string): string | null {
+  try {
+    assertPageNotLocked(path, text);
+    return null;
+  } catch (err) {
+    if (err instanceof LockedPageError || err instanceof UnreadablePageError) return err.message;
+    throw err;
+  }
 }
 
 /**
@@ -433,10 +452,10 @@ export async function applyMarkerWritebacks(
       // ---- 3. Write. Report mode takes the same path short of the write. -
       // The frontmatter WRITE itself still propagates on failure - a
       // mutation that never landed is a hard error, not a partial state.
-      // Two refusals are a verdict instead: a page that cannot be changed
-      // safely, and a governance refusal. The walls ran in step 1b, but the
-      // filesystem or the binding can change between that check and this
-      // write. Either is a verdict about THIS marker, not a reason to
+      // Three refusals are a verdict instead: a page that cannot be changed
+      // safely, one its owner locked, and a governance refusal. The walls ran
+      // in step 1b, but the filesystem or the binding can change between that
+      // check and this write. Either is a verdict about THIS marker, not a reason to
       // abandon the rest of the run.
       try {
         opts.policy.assignNoteAttribute(
@@ -457,7 +476,9 @@ export async function applyMarkerWritebacks(
           !(err instanceof opts.policy.GovernedPathWriteRefusedError) &&
           !(err instanceof StandingRulesWriteRefusedError) &&
           // A page that cannot be changed safely: the other markers go on.
-          !(err instanceof FrontmatterEditError)
+          !(err instanceof FrontmatterEditError) &&
+          !(err instanceof LockedPageError) &&
+          !(err instanceof UnreadablePageError)
         ) {
           throw err;
         }

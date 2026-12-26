@@ -1,5 +1,5 @@
 /**
- * The five promises of the notes contract page, exercised through the door
+ * The seven promises of the notes contract page, exercised through the door
  * of `core/brain/notes` only, and the stamps a pinned instant leaves. Every
  * vault is temporary with a store and a configuration of its own; the
  * property test over staged target paths uses a fixed seed.
@@ -38,6 +38,7 @@ const {
   noteLifecycle,
   openArtifactSession,
   planNoteRevert,
+  readNotePart,
   readWriteSession,
   rejectPendingLane,
   stageForReview,
@@ -48,6 +49,7 @@ const {
   "lifecycle",
   "log",
   "pending",
+  "read",
   "session",
 );
 
@@ -377,7 +379,119 @@ describe("promise 4: a moved note keeps its bytes and the links that name it", (
   });
 });
 
-describe("promise 5: vaults do not affect each other", () => {
+describe("promise 5: a write that names a state of the note never writes over another one", () => {
+  test("of two writers that read one state the first is applied and the second is told", () => {
+    const p = place();
+    create(p, "Notes/a.md", "text\n");
+    const { checksum } = readNotePart(p.vault, { ...io(p), path: "Notes/a.md" });
+    const write = (body: string) =>
+      applyWriteBatch(
+        p.vault,
+        [{ kind: "update_note", path: "Notes/a.md", body, expectedChecksum: checksum }],
+        io(p),
+      );
+    write("of the first\n");
+    const before = bytesUnder(p.vault);
+    expect(codeOf(() => write("of the second\n"))).toBe("checksum_mismatch");
+    expect(bytesUnder(p.vault)).toEqual(before);
+    expect(read(p, "Notes/a.md")).toContain("of the first");
+  });
+});
+
+describe("promise 6: a page its owner locked stays as it is", () => {
+  test("a write, a move, a batch and a revert leave it, and an open page beside it too", async () => {
+    const p = place();
+    put(p, "Notes/open.md", "open\n");
+    create(p, "Notes/mine.md", "text\n");
+    const { digest } = planNoteRevert(p.vault, { agent: "agent-a" });
+    put(p, "Notes/mine.md", "---\nlocked: true\n---\n\ntext\n");
+    const before = bytesUnder(p.vault);
+    const both = () =>
+      applyWriteBatch(
+        p.vault,
+        [
+          { kind: "append_note", path: "Notes/open.md", content: "more" },
+          { kind: "append_note", path: "Notes/mine.md", content: "more" },
+        ],
+        io(p),
+      );
+    expect([codeOf(() => update(p, "Notes/mine.md", "other\n")), codeOf(both)]).toEqual([
+      "PAGE_LOCKED",
+      "PAGE_LOCKED",
+    ]);
+    const moved = move(p, { path: "Notes/mine.md", to: "Notes/other.md", apply: true });
+    expect(await moved.then(String, (error) => (error as { code?: string }).code)).toBe(
+      "PAGE_LOCKED",
+    );
+    const selector = { agent: "agent-a" };
+    expect(codeOf(() => undo(p, selector, digest))).not.toHaveProperty("answered");
+    // A plan made now names the page and leaves it too.
+    const now = planNoteRevert(p.vault, selector);
+    expect(now.entries.map(({ target, action, reason }) => [target, action, reason])).toEqual([
+      ["Notes/mine.md", "refuse", "PAGE_LOCKED"],
+    ]);
+    expect(codeOf(() => undo(p, selector, now.digest))).toBe("nothing_to_apply");
+    expect(bytesUnder(p.vault)).toEqual(before);
+  });
+});
+
+/** A write of a note, as an update of its text, its fields or a part, or an append. */
+const anyWrite = fc.oneof(
+  fc.record({ kind: fc.constant("update_note" as const), body: fc.string({ minLength: 1 }) }),
+  fc.record({
+    kind: fc.constant("update_note" as const),
+    frontmatter: fc.dictionary(
+      fc.constantFrom("title", "tags", "due", "locked", "Locked"),
+      fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null)),
+      { minKeys: 1 },
+    ),
+  }),
+  fc.record({
+    kind: fc.constant("update_note" as const),
+    edit: fc.record({ mode: fc.constant("prepend" as const), text: fc.constant("Top.") }),
+  }),
+  fc.record({ kind: fc.constant("append_note" as const), content: fc.constant("More.") }),
+);
+
+describe("promise 6: the mark is the one of the file", () => {
+  test("whatever a write sends, the page stays until the line is gone from the file", async () => {
+    const p = place();
+    const path = "Notes/closed.md";
+    const line = fc.constantFrom("locked: true", "Locked: TRUE", 'locked: "true"');
+    const field = fc.array(fc.constantFrom("title: A", "# mine", "due: 2026-01-31"), {
+      maxLength: 2,
+    });
+    let sent = 0;
+    await fc.assert(
+      fc.property(
+        line,
+        field,
+        fc.constantFrom("\n", "\r\n"),
+        anyWrite,
+        (mark, held, end, write) => {
+          const page = (lines: ReadonlyArray<string>): string =>
+            ["---", ...held, ...lines, "---", "", "# A", "Text.", ""].join(end);
+          const run = (): unknown => {
+            const [only] = applyWriteBatch(p.vault, [{ ...write, path }], io(p)).results;
+            return only;
+          };
+          put(p, path, page([mark]));
+          expect(codeOf(run)).toBe("PAGE_LOCKED");
+          expect(read(p, path)).toBe(page([mark]));
+
+          put(p, path, page([]));
+          const open = codeOf(run);
+          expect(open).not.toBe("PAGE_LOCKED");
+          if (read(p, path) !== page([])) sent += 1;
+        },
+      ),
+      { seed: SEED, numRuns: 150 },
+    );
+    expect(sent).toBeGreaterThan(80);
+  });
+});
+
+describe("promise 7: vaults do not affect each other", () => {
   test("writes, reverts and staged notes run alternately in two vaults", () => {
     const [a, b] = [place("agent-a"), place("agent-b")];
     create(a, "Notes/same.md", "of a\n");

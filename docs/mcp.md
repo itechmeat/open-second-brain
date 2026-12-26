@@ -520,7 +520,7 @@ unchanged.
 
 ## Tool Highlights
 
-The full server currently advertises 131 tools; the 18 deprecated predecessor
+The full server currently advertises 132 tools; the 18 deprecated predecessor
 names were removed in 1.0.0 and now answer a precise INVALID_PARAMS tombstone
 (see "Consolidated views and deprecated aliases" below). The table highlights
 the operator-facing core,
@@ -728,7 +728,7 @@ empty string being the legacy un-sharded log rather than an unknown machine.
 `since`, `until`) and returns the sealed plan for undoing the writes it names:
 one entry per target with `action` (`restore`, `delete`, `refuse`), `reason`
 when refused (`drift`, `interleaved`, `image-missing`, `unrecorded`,
-`already-reverted`), the selected `writes` oldest first, and `hash_now` /
+`already-reverted`, `PAGE_LOCKED`), the selected `writes` oldest first, and `hash_now` /
 `hash_to`; plus the `digest` that seals it and `next_command`. A selector
 naming none of `agent`, `device` or `path` is refused with `INVALID_PARAMS`
 carrying `unbounded_selector` - a time window alone is a vault rollback. There
@@ -3915,6 +3915,144 @@ file that starts with the generated line is the page, edited or not. With
 the view folder at the vault root, the note tools refuse `pulse.md`
 and its copies as they refuse the other view pages.
 
+## Reading a part of a note
+
+`brain_read_note` reads a note, or a part of it, from the page as it stands
+now. It asks no index and writes nothing. The part is named in one of three
+ways, and two of them together are refused:
+
+- `line_start` and `line_count`. Without them the note is read from its
+  first line.
+- `path` as the pointer of a search hit, such as `Notes/plan.md:L120-L159`.
+- `section`: the heading, with its level or without, or its path, such as
+  `Plan > Decisions`. The section comes with its subsections. A heading in a
+  code block or in a comment is no heading here.
+
+Each line of `content` starts with its number in the file, front matter
+included. `total_lines`, `lines_before` and `lines_after` say what stands
+around the part, `pointer` names it again, and `checksum` names the state of
+the whole page. One answer holds up to 20000 characters and ends between two
+lines; when it ends early, `next_line` and `asked_end` say how to read on. A
+line longer than that is given whole.
+
+The paths are those the note tools may touch, and pages below `Brain/` can be
+read as well, on a machine that switched to the brain store from the store and
+not from the files it left behind. The daily log and the compiled pages, such as
+`Brain/active.md`, are no pages of the store: there they answer
+`target_missing`, and the resources `o2b://log/{date}` and
+`o2b://preferences/active` give them. The write binding does not limit a read. The codes of a refusal
+are `target_missing`, `target_unreadable`, `line_past_end` with
+`total_lines`, `section_not_found`, and `section_ambiguous` with the paths
+and lines of up to ten headings of that name.
+
+A caller on another machine reads the page without its private parts, private
+keys and credentials. Every line keeps its number, and an empty line or a
+placeholder stands where something is held back. Numbers, headings and the
+checksum are taken from that text, so where something is held back its checksum
+differs from the one a caller on this machine gets for the same page. A page it
+may not read answers like a page that is not there.
+
+## Editing a part of a note
+
+`brain_update_note`, and `update_note` in `brain_write_batch`, take `edit` in
+place of `content`. It changes one place of the body and keeps every other
+byte. `text` is the new text, and `mode` says where it goes:
+
+- `replace_section` replaces the section `section` with its subsections.
+  `text` starts with a heading line of the same level, as `brain_read_note`
+  shows it. The blank lines at the end of the section stay. An empty `text`
+  removes the section and needs `allow_empty`.
+- `insert_before` and `insert_after` put `text` before the heading of
+  `section`, or after the end of its last subsection.
+- `prepend` puts `text` below the front matter.
+- `replace_text` replaces the exact text `find` everywhere in the body, when it
+  stands there `expected_count` times. Places are counted from left to right
+  and do not overlap.
+
+An insert adds a blank line above and below its text where none stands. A
+section is named as in a read. An edit that leaves the note as it was writes
+nothing and answers `updated: false`. A missing note is refused and not made.
+
+The codes of a refusal are `section_not_found`, `section_ambiguous`,
+`section_heading_missing`, `count_mismatch` with the `count` found,
+`blank_overwrite_refused`, and `invalid_operation`, among others for a text
+that opens a code block or a comment and does not close it, or that would hide
+a heading outside the place.
+
+A caller on another machine that is not shown the whole body gets
+`private_parts_held` for every `edit` of that note, whatever it names. A whole
+`content` of such a caller is refused as well when it holds the mark of a
+hidden credential more often than the note does, or holds it at all while the
+note has a credential the caller is not shown. Appending stays possible.
+
+**Fields.** `null` in the `frontmatter` of an update removes that field. The
+fields that say who may read or write the note (`owner`, `visibility`,
+`access`, `confidentiality`, `sensitivity`, `locked`, `content_class` and
+`origin_channel`) are not removed, and no tool sets `locked`. A text keeps
+its type: `42` sent as a string is written as `"42"`, sent as a number as `42`;
+the words `yes`, `no`, `on` and `off` are quoted, a date is not. A field that
+holds nested values, a block text or a comment is not rewritten:
+`target_frontmatter_lossy`.
+
+**Lines.** What a write does not name stays byte for byte. One field is
+excepted: a note stamped `origin_channel: cli` gets the channel of the tool
+that changes it. A note whose line
+ends are all CRLF gets the text of the caller with CRLF; one that mixes both
+kinds gets it as sent. A note without front matter gets no empty block, unless
+its text would be read as fields without one.
+
+## Writing over the state that was read
+
+`brain_read_note` and every creation, update and append of a note return a
+`checksum`: 16 hexadecimal digits that name the state of the whole page.
+`brain_update_note`, `brain_append_note` and those two operations of
+`brain_write_batch` take it back as `expected_checksum`. The write is then
+made only when the note is still at that state right before it is replaced.
+Otherwise it is refused as `checksum_mismatch` with the current `checksum`,
+and the note stays as it is; read it again before deciding what to write. A
+write that would change nothing is refused for an old checksum too. A call
+that names none works as before.
+
+One checksum that does not match refuses a batch before its first write. A
+note can change while a call runs: the answer is then `checksum_mismatch`,
+`target_missing` or `PAGE_LOCKED`, by what became of it, or `target_changed`
+when all that changed is a part the caller is not shown. A call that named no
+checksum is told `target_changed` in each of these cases.
+
+The checksum of a caller on another machine is taken from the text that caller
+is shown. Where a part is held back it differs from the one a caller on this
+machine gets, and other words in that part do not change it. The kept answer of a
+repeated `request_id` holds no checksum.
+
+Of two writers on one machine that name the same checksum, one is applied and
+the other refused. What stays open is what the section below names as not
+covered: a program that takes no lock, and a writer that was stopped for longer
+than its lock lasts.
+
+## Pages the owner locked
+
+A note whose front matter holds `locked: true` is changed by its owner only,
+in an editor. No tool, command or background pass writes it, moves it,
+renames it or removes it; the refusal is `PAGE_LOCKED`. To allow a change, the
+owner takes the line out. No tool sets or removes the mark. A note that cannot
+be read is left alone too, since it may hold the mark; only a confirmed delete
+of that note removes it.
+
+- A batch with a locked note writes nothing, and `index` names the operation.
+- A rename or a move of a folder that holds a locked note is refused, and
+  nothing in it is moved. A caller on another machine is told only of notes it
+  may read.
+- A rename of another note goes on. A locked note that links to it keeps its
+  link and is named in the answer. A pass over many notes leaves a locked one
+  out, names it and goes on.
+- A page that comes from a bundle or a pack arrives without the mark. Only a
+  bundle of the owner's own vault, imported as trusted, brings it back.
+
+The mark is read from the file, in any letter case and with or without
+quotes. `locked: false` and a nested field of that name lock nothing. Pages
+the product keeps below `Brain/` and pages of the human view are not covered,
+and neither are an editor, a sync tool or a process of an older release.
+
 ## Two writers of one note
 
 Sessions, tools and commands on one machine may write the same note outside
@@ -3962,8 +4100,8 @@ between that look and the write is replaced.
 
 What the lock does not cover:
 
-- A delete takes no lock. One that runs at the same moment can take an
-  applied append with it.
+- A delete waits for the lock, and does not compare the note with an earlier
+  state. It can take an append with it that was applied right before.
 - The lock holds for the processes that share one state folder. The locks
   lie there, never in the vault, so they do not reach another machine, a
   session with a state folder of its own, an editor or a process of an older

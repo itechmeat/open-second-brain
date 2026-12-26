@@ -31,6 +31,7 @@ import {
   NoteLifecycleError,
   NoteTemplateError,
   NoteTitleResolutionError,
+  ReadNoteError,
   NOTE_REVERT_ERROR,
   NoteRevertError,
   ScaffoldStubError,
@@ -56,6 +57,7 @@ import {
   InvalidExpirationTargetError,
 } from "../core/rules/expiration-set.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
+import { LockedPageError, UnreadablePageError } from "../core/fs-atomic.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
 import type { HostMemoryWriteErrorCode } from "../core/brain/host-memory-write.ts";
 import { HostMemoryWriteError } from "../core/brain/host-memory-write.ts";
@@ -64,6 +66,7 @@ import type {
   NoteLifecycleErrorCode,
   NoteTemplateErrorCode,
   NoteTitleResolutionErrorCode,
+  ReadNoteErrorCode,
   ScaffoldStubErrorCode,
   WriteBatchErrorCode,
   StorageErrorCode,
@@ -216,6 +219,10 @@ function exhaustiveMembers<Union extends string>() {
 }
 
 const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
+  "section_not_found",
+  "section_ambiguous",
+  "section_heading_missing",
+  "count_mismatch",
   "invalid_operation",
   "invalid_path",
   "excluded",
@@ -224,6 +231,8 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
   "target_missing",
   "target_unreadable",
   "target_changed",
+  "checksum_mismatch",
+  "PAGE_LOCKED",
   "note_busy",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
@@ -240,6 +249,7 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
 ]);
 
 const CREATE_NOTE_CODES = exhaustiveMembers<CreateNoteErrorCode>()([
+  "reserved_frontmatter_key",
   "invalid_path",
   "excluded",
   "exists",
@@ -249,6 +259,14 @@ const CREATE_NOTE_CODES = exhaustiveMembers<CreateNoteErrorCode>()([
   "write_binding",
   "config_invalid",
   "owner_write_refused",
+]);
+
+const READ_NOTE_CODES = exhaustiveMembers<ReadNoteErrorCode>()([
+  "target_missing",
+  "target_unreadable",
+  "line_past_end",
+  "section_not_found",
+  "section_ambiguous",
 ]);
 
 const NOTE_LIFECYCLE_CODES = exhaustiveMembers<NoteLifecycleErrorCode>()([
@@ -376,9 +394,12 @@ export const TOOL_ERROR_CODES = Object.freeze([
     REACH_REFUSAL,
     // A server older than the install or the machine's layout writes nothing.
     STALE_SERVER_REFUSAL,
+    // A page its owner locked, whichever writer met it.
+    "PAGE_LOCKED",
     ...OWNER_SCOPE_REFUSALS,
     ...WRITE_BATCH_CODES,
     ...CREATE_NOTE_CODES,
+    ...READ_NOTE_CODES,
     ...NOTE_LIFECYCLE_CODES,
     ...Object.values(NOTE_REVERT_ERROR),
     ...SCAFFOLD_STUB_CODES,
@@ -487,8 +508,11 @@ function carried<E extends Error & { readonly code: string }>(
  * {@link isToolErrorCode} before it reaches the wire.
  */
 const CLASSIFICATION: ReadonlyArray<ClassificationRule> = Object.freeze([
+  carried(LockedPageError),
+  fixed(UnreadablePageError, "target_unreadable"),
   carried(WriteBatchError),
   carried(CreateNoteError),
+  carried(ReadNoteError),
   carried(NoteLifecycleError),
   carried(NoteRevertError),
   carried(ScaffoldStubError),

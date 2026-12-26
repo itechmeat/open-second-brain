@@ -14,7 +14,14 @@ import {
   machineConfiguredVault,
   resolveVault,
 } from "../core/config.ts";
-import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  isLockedPage,
+  isViewPageFile,
+  isViewPageText,
+  LockedPageError,
+  ViewPageWriteError,
+} from "../core/fs-atomic.ts";
 import { isPathInside, isPathInsideResolved, landingPath } from "../core/fs/index.ts";
 import {
   BroadRootError,
@@ -401,12 +408,12 @@ function namesMarkdown(path: string): boolean {
   return MARKDOWN_FILE_RE.test(basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
 }
 
-/** Whether the file at `path` has a second name and holds a page of the human view. */
-function isHardLinkToViewPage(path: string): boolean {
+/** The text of the file at `path` when it has a second name, so that a write to it changes that one too. */
+function textOfHardLink(path: string): string | null {
   try {
-    return statSync(path).nlink > 1 && isViewPageText(readFileSync(path, "utf8"));
+    return statSync(path).nlink > 1 ? readFileSync(path, "utf8") : null;
   } catch {
-    return false; // absent, or the write itself says what stands in its way
+    return null; // absent, or the write itself says what stands in its way
   }
 }
 
@@ -416,7 +423,8 @@ function isHardLinkToViewPage(path: string): boolean {
  * of the view: the view would read the export as the owner's edit. A file
  * that is no Markdown page, by its own name or the one a link leads to, is
  * none of the view's inputs and is not judged, unless it is a second name of
- * a page. `holds` names the folders an
+ * a page. A page its owner locked, or one that cannot be read, is refused as
+ * a file too. `holds` names the folders an
  * export makes in its destination: each is judged as the destination is.
  * `configPath` is the machine config the command was given, if any.
  */
@@ -432,17 +440,26 @@ export async function assertDestinationOutsideView(
   const path = resolve(destination);
   const host = processDirsEnv();
   if (kind === "file") {
-    if (isHardLinkToViewPage(path)) {
+    const linked = textOfHardLink(path);
+    if (linked !== null && isViewPageText(linked)) {
       throw new CliError(
         `${destination} is a link to a page of the human view, which the export would overwrite; ` +
           "name another destination",
       );
+    }
+    if (linked !== null && isLockedPage(path, linked)) {
+      throw new CliError(new LockedPageError(path).message);
     }
     const places = [path, landingPath(path)];
     if (!places.some(namesMarkdown)) return;
     // Where the path lands first: that names the page, not a link to it.
     const page = places.toReversed().find(isViewPageFile);
     if (page !== undefined) throw new CliError(new ViewPageWriteError(page).message);
+    try {
+      for (const place of places.toReversed()) assertPageNotLocked(place);
+    } catch (err) {
+      throw new CliError((err as Error).message);
+    }
   } else {
     // A folder outside the view, and outside the name the default view
     // folder had before, needs no page name to be judged.

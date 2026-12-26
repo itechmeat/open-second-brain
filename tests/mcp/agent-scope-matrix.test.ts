@@ -38,6 +38,7 @@ import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -727,6 +728,9 @@ async function seedTwoOwnerFixture(): Promise<void> {
     join(vault, "notes", `${CROSS_OWNER_MARKER}-a.md`),
     `---\nowner: ${OWNER_A}\n---\n\n${QUERY} ${PROBE_TERMS} [[missing-${CROSS_OWNER_MARKER}-target]]\n`,
   );
+  // A page whose text holds the marker and whose name does not: a caller that
+  // names the page reads its own argument in a refusal.
+  appendFileSync(join(vault, "notes", "owned-a.md"), `${CROSS_OWNER_MARKER}\n`);
 
   for (const slug of [ownedPref, ownedPrefOnSharedTopic]) {
     appendLogEvent(

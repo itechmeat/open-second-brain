@@ -1019,6 +1019,34 @@ const DREAM_QUEUE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["dream-queue", "privateNote-witness", "witness", "sharedBeforeUnreached", 10, "FAIL", "FAIL"],
 ];
 
+/** The protocol of the note revision model. */
+const NOTE_REVISION_PROTOCOL = "note-revision";
+
+/** The 13 note revision checks (`verification/note-revision/checks.json`) as the runner reports them. */
+const NOTE_REVISION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["note-revision", "namedRevision", "invariant", "namedRevision", 10, "PASS", "PASS"],
+  ["note-revision", "namedRevision-control", "control", "namedRevision", 10, "FAIL", "FAIL"],
+  [
+    "note-revision",
+    "namedRevision-witness",
+    "witness",
+    "namedAppliedUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["note-revision", "namedRevision-gap", "witness", "saveReplacedUnreached", 10, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner", "invariant", "oneWinner", 12, "PASS", "PASS"],
+  ["note-revision", "oneWinner-control", "control", "oneWinner", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-witness", "witness", "oneRefusedUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-back", "witness", "cameBackUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-overtaken", "witness", "overtakenUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-early", "witness", "overtakenEarlyUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "refusalKeeps", "invariant", "refusalKeeps", 12, "PASS", "PASS"],
+  ["note-revision", "refusalKeeps-control", "control", "refusalKeeps", 12, "FAIL", "FAIL"],
+  ["note-revision", "refusalKeeps-witness", "witness", "refusedLastUnreached", 12, "FAIL", "FAIL"],
+];
+
 /** The protocol of the observed work model. */
 const OBSERVED_WORK_PROTOCOL = "observed-work";
 
@@ -1173,6 +1201,7 @@ function discoveryMismatch(
           ...CAPTURE_OUTBOX_ROWS,
           ...DREAM_OWNER_ROWS,
           ...DREAM_QUEUE_ROWS,
+          ...NOTE_REVISION_ROWS,
           ...OBSERVED_WORK_ROWS,
           ...PULSE_MATRIX_ROWS,
           ...RULE_LIFECYCLE_ROWS,
@@ -1195,7 +1224,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the capture outbox, dream owner, dream queue, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the capture outbox, dream owner, dream queue, note revision, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -1219,6 +1248,7 @@ describe("the real sample", () => {
       CAPTURE_OUTBOX_PROTOCOL,
       DREAM_OWNER_PROTOCOL,
       DREAM_QUEUE_PROTOCOL,
+      NOTE_REVISION_PROTOCOL,
       OBSERVED_WORK_PROTOCOL,
       SECRET_CUSTODY_PROTOCOL,
       SETTLEMENT_REPORT_PROTOCOL,

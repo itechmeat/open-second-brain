@@ -56,7 +56,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift, isLockedPage } from "../../fs-atomic.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import type { BrainLogParseWarning } from "../log.ts";
@@ -144,6 +144,12 @@ export const NOTE_REVERT_REFUSAL = Object.freeze({
    * of such a target could ever be safe.
    */
   targetInvalid: "target-invalid",
+  /**
+   * The owner locked the note by the line `locked: true` in its front matter.
+   * The revert is possible once that line is taken out in an editor. Spelled
+   * as every tool and command spells this refusal.
+   */
+  pageLocked: "PAGE_LOCKED",
 } as const);
 
 export type NoteRevertRefusal = (typeof NOTE_REVERT_REFUSAL)[keyof typeof NOTE_REVERT_REFUSAL];
@@ -476,8 +482,8 @@ function revertTargetPath(vault: string, target: string): string {
 
 /**
  * Resolve one target, applying the design's rules in the order they are
- * stated: what cannot be judged, then what would destroy unrecorded
- * work, then what would undo somebody else's write, then what is already
+ * stated: what cannot be judged, then what the owner locked, then what
+ * would destroy unrecorded work, then what would undo somebody else's write, then what is already
  * done, and only then the two actions.
  */
 function planTarget(
@@ -510,6 +516,9 @@ function planTarget(
 
   if (current.kind === "unreadable") {
     return refuse(target, writes, NOTE_REVERT_REFUSAL.unrecorded, hashNow, oldest.hash_before);
+  }
+  if (current.kind === "bytes" && isLockedPage(abs, current.bytes)) {
+    return refuse(target, writes, NOTE_REVERT_REFUSAL.pageLocked, hashNow, oldest.hash_before);
   }
   if (hashNow !== newest.hash_after) {
     return refuse(target, writes, NOTE_REVERT_REFUSAL.drift, hashNow, oldest.hash_before);
@@ -740,6 +749,9 @@ export function applyNoteRevert(
           // after the plan read the note is drift, never overwritten.
           const outcome = withNoteLock(abs, (): RevertOutcome => {
             const current = readCurrent(abs);
+            if (current.kind === "bytes" && isLockedPage(abs, current.bytes)) {
+              return { refusal: NOTE_REVERT_REFUSAL.pageLocked };
+            }
             if (entry.action === NOTE_REVERT_ACTION.delete && current.kind !== "bytes") {
               return { refusal: NOTE_REVERT_REFUSAL.unrecorded };
             }

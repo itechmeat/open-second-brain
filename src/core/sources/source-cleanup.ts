@@ -45,6 +45,7 @@
  */
 
 import { realPathOf } from "../fs/index.ts";
+import { assertPageNotLocked, LockedPageError, UnreadablePageError } from "../fs-atomic.ts";
 import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import {
   existsSync,
@@ -1066,7 +1067,7 @@ interface Originals {
  * Original source file(s) outside `Brain/`: the imported artifact itself.
  * A source that lives inside `Brain/` (or that has no on-disk file — e.g. a
  * URL identity) contributes no original, and one in the fixed core of the
- * vault only a kept one.
+ * vault, or one its owner locked, only a kept one.
  */
 function findOriginals(
   vault: string,
@@ -1088,8 +1089,13 @@ function findOriginals(
   if (insideDir(abs, brainDirs(vault).brain)) return none;
   try {
     assertOutsideCore(vault, abs);
+    assertPageNotLocked(abs);
   } catch (err) {
-    if (!(err instanceof CoreFolderError)) throw err;
+    const stays =
+      err instanceof CoreFolderError ||
+      err instanceof LockedPageError ||
+      err instanceof UnreadablePageError;
+    if (!stays) throw err;
     return { removable: [], kept: [Object.freeze({ path: canonical, reason: err.message })] };
   }
   return { removable: [canonical], kept: [] };
@@ -1100,8 +1106,8 @@ function findOriginals(
  * idempotent re-run), `true` when it was removed. Any other fs error throws:
  * callers that sweep many files collect per-file failures around this call
  * ({@link deleteBySource} does; the retire applier consumes it the same way),
- * never silently. So does a file in the fixed core of the vault, judged here
- * once more because the disk may have changed since the caller planned.
+ * never silently. So does a file in the fixed core of the vault and a page its
+ * owner locked, judged here once more because the disk may have changed since the caller planned.
  */
 export function removeFile(
   vault: string,
@@ -1119,6 +1125,7 @@ export function removeFile(
     return false;
   }
   assertOutsideCore(vault, abs);
+  assertPageNotLocked(abs);
   try {
     rmSync(abs);
     return true;

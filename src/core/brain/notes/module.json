@@ -1,6 +1,6 @@
 {
   "layer": "domain",
-  "tier": 1,
+  "tier": 2,
   "allow": [
     "core/brain/policy",
     "core/brain/secrets",

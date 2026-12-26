@@ -469,7 +469,7 @@ function regenerateUnderConfig(
     // The cache is this product's own file: an unreadable one is replaced, so
     // a session start gets its digest. The vault's page is a page like any.
     const [held] = cached ? parseFrontmatter(path) : readPageToReplace(path);
-    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document));
+    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document), { ownFile: cached });
   }
 
   return { path, changed, counts: rendered.counts };

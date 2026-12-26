@@ -2,7 +2,11 @@ import { closeSync, existsSync, openSync, readSync, unlinkSync, writeSync } from
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { atomicWriteFileSync, renameWithRetry } from "../../../core/fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  atomicWriteFileSync,
+  renameWithRetry,
+} from "../../../core/fs-atomic.ts";
 import type { ExportFormat, PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import type {
   TranscriptConversation,
@@ -511,7 +515,8 @@ function deliverBody(body: string, outPath: string | undefined): number {
 function deliverSpool(spool: string, outPath: string | undefined): number {
   try {
     if (outPath !== undefined) {
-      renameWithRetry(spool, outPath);
+      // The owner may have locked the page while the export ran.
+      renameWithRetry(spool, outPath, {}, () => assertPageNotLocked(outPath));
       ok(`wrote ${outPath}`);
       return 0;
     }

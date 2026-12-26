@@ -4633,7 +4633,7 @@
     },
     {
       "name": "brain_update_note",
-      "description": "Update an existing vault note: merge frontmatter keys and/or replace the body, atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
+      "description": "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically. A missing target is refused, as are the paths a creation refuses: traversal, the Brain root, excluded ones, bad write bindings. An applied update claims an index refresh.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4643,13 +4643,14 @@
           },
           "frontmatter": {
             "type": "object",
-            "description": "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays.",
+            "description": "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays; null removes a key.",
             "additionalProperties": {
               "type": [
                 "string",
                 "number",
                 "boolean",
-                "array"
+                "array",
+                "null"
               ]
             }
           },
@@ -4657,9 +4658,53 @@
             "type": "string",
             "description": "Replacement Markdown body. Omit to keep the existing body."
           },
+          "edit": {
+            "type": "object",
+            "description": "Change one part of the body, in place of content; every other byte stays.",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "replace_section",
+                  "insert_before",
+                  "insert_after",
+                  "prepend",
+                  "replace_text"
+                ],
+                "description": "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text."
+              },
+              "section": {
+                "type": "string",
+                "description": "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it."
+              },
+              "find": {
+                "type": "string",
+                "description": "replace_text: the exact text to replace, everywhere."
+              },
+              "expected_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "replace_text: how many times find stands in the body; another number is refused."
+              },
+              "text": {
+                "type": "string",
+                "description": "The new text."
+              }
+            },
+            "required": [
+              "mode",
+              "text"
+            ],
+            "additionalProperties": false
+          },
           "allow_empty": {
             "type": "boolean",
-            "description": "Allow empty or whitespace-only content to clear the note. Default false: a blank body over a note that has text is refused as an accidental clear."
+            "description": "Allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear."
+          },
+          "expected_checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
           }
         },
         "required": [
@@ -4686,6 +4731,11 @@
           "content": {
             "type": "string",
             "description": "Markdown text appended below the current body, separated by a blank line."
+          },
+          "expected_checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
           }
         },
         "required": [
@@ -4730,13 +4780,14 @@
                 },
                 "frontmatter": {
                   "type": "object",
-                  "description": "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array.",
+                  "description": "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array; in update_note null removes a key.",
                   "additionalProperties": {
                     "type": [
                       "string",
                       "number",
                       "boolean",
-                      "array"
+                      "array",
+                      "null"
                     ]
                   }
                 },
@@ -4744,9 +4795,53 @@
                   "type": "string",
                   "description": "Note body: create_note/update_note replacement, or append_note appended text."
                 },
+                "edit": {
+                  "type": "object",
+                  "description": "update_note only. Change one part of the body, in place of content; every other byte stays.",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "replace_section",
+                        "insert_before",
+                        "insert_after",
+                        "prepend",
+                        "replace_text"
+                      ],
+                      "description": "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text."
+                    },
+                    "section": {
+                      "type": "string",
+                      "description": "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it."
+                    },
+                    "find": {
+                      "type": "string",
+                      "description": "replace_text: the exact text to replace, everywhere."
+                    },
+                    "expected_count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "replace_text: how many times find stands in the body; another number is refused."
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The new text."
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
                 "allow_empty": {
                   "type": "boolean",
-                  "description": "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused."
+                  "description": "update_note only: allow blank content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear."
+                },
+                "expected_checksum": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{16}$",
+                  "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
                 },
                 "pref_id": {
                   "type": "string",
@@ -8953,6 +9048,41 @@
             "minimum": 1,
             "maximum": 200,
             "description": "Most rows returned without `to` (default 50); `total` counts all."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "brain_read_note",
+      "description": "Read part of a vault note as the file stands now: lines from a start, the lines a search pointer names, or one section by its heading. Returns numbered lines, the lines before and after, and the page checksum. Needs no index. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Vault-relative path of the note, or the pointer of a search hit: `path.md:L12-L40`."
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "First line to read. Default 1."
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many lines. Default: to the end; a long answer is cut at `next_line`."
+          },
+          "section": {
+            "type": "string",
+            "description": "Heading of the section to read, with its subsections, or the end of its path: `Auth/Decisions`. Not with lines or a pointer."
           }
         },
         "required": [

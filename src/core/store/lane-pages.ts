@@ -40,6 +40,7 @@ import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
+  assertPageNotLocked,
   atomicCreateFileSyncExclusive,
   atomicWriteFileSync,
   FileAlreadyExistsError,
@@ -674,10 +675,12 @@ export function removeLanePage(
     );
   }
   assertOutsideCore(vault, path);
+  assertPageNotLocked(path);
   return snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
     beforeRemoval?.();
     guardUserVaultWrite(vault, path);
     assertOutsideCore(vault, path);
+    assertPageNotLocked(path);
     let removed = true;
     try {
       rmSync(path);
@@ -736,8 +739,10 @@ export function moveLanePage(
       );
       return;
     }
+    assertPageNotLocked(from);
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, from);
+      assertPageNotLocked(from);
       // Read before the rename replaces it, as a write over the page reads it.
       const destinationPrivate = legacyPagePrivate(vault, to);
       mkdirSync(dirname(to), { recursive: true });

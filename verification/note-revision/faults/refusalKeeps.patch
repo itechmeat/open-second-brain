@@ -1,0 +1,13 @@
+--- a/src/core/brain/notes/write-batch.ts
++++ b/src/core/brain/notes/write-batch.ts
+@@ -1448,7 +1448,9 @@
+     storeBeforeImage(vault, before);
+     mkdirSync(dirname(target.abs), { recursive: true });
+     try {
+-      return atomicWriteFileSync(target.abs, contents, { expectBefore: before });
++      const changed = !fileMatchesExpected(target.abs, before);
++      const replaced = atomicWriteFileSync(target.abs, contents);
++      return changed ? throwNoteChanged(target, index, named, opts) : replaced;
+     } catch (err) {
+       // Locked by its owner since the batch read it: it changed as well.
+       if (!(err instanceof FileDriftError || err instanceof LockedPageError)) throw err;

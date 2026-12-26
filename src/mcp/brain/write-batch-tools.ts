@@ -42,13 +42,19 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import {
+  callerView,
   loadWriteLint,
   noteWriteResult,
+  partEditorFor,
   parseFrontmatterArg,
+  EXPECTED_CHECKSUM_SCHEMA,
+  NOTE_EDIT_SCHEMA,
+  parseExpectedChecksumArg,
+  parseFrontmatterChangesArg,
+  parseNoteEditArg,
   writeBatchErrorToMcp,
 } from "./notes-tools.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
-import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { nextCommandField } from "../../core/answers/next-step.ts";
@@ -104,6 +110,20 @@ function mapOperation(
   }
   const obj = raw as Record<string, unknown>;
   const op = obj["op"];
+  const checksum = parseExpectedChecksumArg(obj["expected_checksum"], "brain_write_batch");
+  if (checksum !== undefined && op !== "update_note" && op !== "append_note") {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `brain_write_batch: operations[${index}] ${String(op)} takes no 'expected_checksum'`,
+    );
+  }
+  if (obj["edit"] !== undefined && obj["edit"] !== null && op !== "update_note") {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `brain_write_batch: operations[${index}] ${String(op)} takes no 'edit'`,
+    );
+  }
+  const named = checksum !== undefined ? { expectedChecksum: checksum } : {};
   switch (op) {
     case "create_note":
       return {
@@ -117,13 +137,14 @@ function mapOperation(
           : {}),
       };
     case "update_note": {
-      const frontmatter = parseFrontmatterArg(obj["frontmatter"], "brain_write_batch");
+      const frontmatter = parseFrontmatterChangesArg(obj["frontmatter"], "brain_write_batch");
       const content = optionalStr(obj, "content");
       const allowEmpty = optionalBool(obj, "allow_empty");
-      if (frontmatter === undefined && content === undefined) {
+      const edit = parseNoteEditArg(obj["edit"], "brain_write_batch");
+      if (frontmatter === undefined && content === undefined && edit === undefined) {
         throw new MCPError(
           INVALID_PARAMS,
-          `brain_write_batch: operations[${index}] update_note requires frontmatter or content`,
+          `brain_write_batch: operations[${index}] update_note requires frontmatter, content or edit`,
         );
       }
       return {
@@ -131,7 +152,9 @@ function mapOperation(
         path: requireStr(obj, "path", "update_note"),
         ...(frontmatter !== undefined ? { frontmatter } : {}),
         ...(content !== undefined ? { body: content } : {}),
+        ...(edit !== undefined ? { edit } : {}),
         ...(allowEmpty !== undefined ? { allowEmpty } : {}),
+        ...named,
       };
     }
     case "append_note":
@@ -139,6 +162,7 @@ function mapOperation(
         kind: "append_note",
         path: requireStr(obj, "path", "append_note"),
         content: requireStr(obj, "content", "append_note"),
+        ...named,
       };
     case "apply_evidence": {
       const outcome = optionalStr(obj, "outcome");
@@ -282,7 +306,8 @@ async function toolBrainWriteBatch(
     },
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
-    readable: readableAtContextReach(ctx),
+    ...callerView(ctx),
+    ...(await partEditorFor(operations)),
     origin: contextRecordOrigin(ctx),
     configPath: ctx.configPath ?? defaultConfigPath(),
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
@@ -367,19 +392,24 @@ export const WRITE_BATCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               frontmatter: {
                 type: "object",
                 description:
-                  "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array.",
-                additionalProperties: { type: ["string", "number", "boolean", "array"] },
+                  "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array; in update_note null removes a key.",
+                additionalProperties: { type: ["string", "number", "boolean", "array", "null"] },
               },
               content: {
                 type: "string",
                 description:
                   "Note body: create_note/update_note replacement, or append_note appended text.",
               },
+              edit: {
+                ...NOTE_EDIT_SCHEMA,
+                description: `update_note only. ${NOTE_EDIT_SCHEMA.description}`,
+              },
               allow_empty: {
                 type: "boolean",
                 description:
-                  "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused.",
+                  "update_note only: allow blank content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear.",
               },
+              expected_checksum: EXPECTED_CHECKSUM_SCHEMA,
               pref_id: { type: "string", description: "Preference id for apply_evidence." },
               artifact: { type: "string", description: "Artifact wikilink for apply_evidence." },
               result: {

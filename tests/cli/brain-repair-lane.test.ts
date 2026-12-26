@@ -90,6 +90,20 @@ test("dry-run reports a candidate and writes nothing", async () => {
   expect(readFileSync(join(vault, "Notes/alpha.md"), "utf8")).toBe(before);
 });
 
+test("a note its owner locked is skipped with what to do about it", async () => {
+  const alpha = join(vault, "Notes/alpha.md");
+  const locked = readFileSync(alpha, "utf8").replace("---\n", "---\nlocked: true\n");
+  writeFileSync(alpha, locked);
+  for (const args of [[], ["--apply", "--confirm", "apply repair"]]) {
+    // oxlint-disable-next-line no-await-in-loop -- one vault
+    const res = await runCli(["brain", "repair-lane", ...args], { env: env() });
+    expect(res.returncode).toBe(0);
+    expect(res.stdout).toContain("skip-page-locked: Notes/alpha.md");
+    expect(res.stdout).toContain("take the line `locked: true` out");
+    expect(readFileSync(alpha, "utf8")).toBe(locked);
+  }
+});
+
 test("apply without the exact confirmation phrase is refused", async () => {
   const res = await runCli(["brain", "repair-lane", "--apply", "--confirm", "nope"], {
     env: env(),
