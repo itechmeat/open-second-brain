@@ -69,7 +69,7 @@ package. The system does not let a running program be replaced, so the package
 manager may stop at `o2b-forward.exe` or leave the old one, and an update
 beneath an open session has not been tried there.
 
-## Upgrading from 2.6.4
+## Upgrading to 2.7.0
 
 Do the steps under "After the update" in the entry of this release in
 [`CHANGELOG.md`](../CHANGELOG.md), in their order. They cover the new version
@@ -1811,7 +1811,7 @@ already marked unconfirmed, and the run names every row it reset. **Fix:**
 for a backup you vouch for, pass `--trusted-restore`, with `--as-owner`
 outside your own terminal. (Releases after 2.6.4
 leave a rule this brain holds as confirmed, in quarantine or pinned, and a
-rule you retired, as they are; see "Upgrading from 2.6.4".)
+rule you retired, as they are; see "Upgrading to 2.7.0".)
 
 **OKF import strips machinery frontmatter unless `--trusted`.** The bundle's
 `producer` field no longer decides it. Without `--trusted`, `_status`,
@@ -2315,7 +2315,7 @@ The repairs of the releases since 2.6.3:
   where the pages read it; see "Upgrading to 2.6.4".
 - `rule-states-follow-rules` (since 2.7.0): the state of a rule the shared
   partition holds (retired, confirmed, and when) that sits in `private` is
-  copied to `shared`, where the pages read it; see "Upgrading from 2.6.4".
+  copied to `shared`, where the pages read it; see "Upgrading to 2.7.0".
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
 - `topics-by-project`: topics an earlier release made, and every topic
