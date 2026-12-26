@@ -4,7 +4,15 @@
  * claims: none is quoted, counted or paired with another.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 
 import { markdownLinksTo, plainNamesOf, wikilinksTo } from "../helpers/note-spellings.ts";
 import {
@@ -14,6 +22,10 @@ import {
   remoteAnswers,
   toolAnswer,
 } from "../helpers/private-entry-pair.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain with many notes is built before the cases; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const reserved = true;
 const HOUR_MS = 60 * 60 * 1000;

@@ -9,7 +9,7 @@
  * declares takes it with it. Local reach shows them all.
  */
 
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,10 @@ import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts
 import { emitIngestDedupReport } from "../../src/core/audit/dedup-telemetry.ts";
 import { notePage, preferencePage, toolAnswer } from "../helpers/private-entry-pair.ts";
 import { buildReachLogFixture, type ReachLogFixture } from "../helpers/reach-log-fixture.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain with many notes is built before the cases; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const SAVED_CONFIG = process.env["OPEN_SECOND_BRAIN_CONFIG"];
 const bases: string[] = [];

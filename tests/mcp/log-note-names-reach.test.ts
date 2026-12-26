@@ -4,7 +4,15 @@
  * inside a sentence.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,6 +28,10 @@ import { markdownLinksTo, plainNamesOf, wikilinksTo } from "../helpers/note-spel
 import { notePage } from "../helpers/private-entry-pair.ts";
 import { buildReachLogFixture, type ReachLogFixture } from "../helpers/reach-log-fixture.ts";
 import { callTool, request } from "./remote-reader-fixture.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain with many notes is built before the cases; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const reserved = true;
 const PRIVATE = ["Quarry", "Notes/deep/Cavern", "Notes/deep/Survey.draft", "Notes/ret-ro"];
