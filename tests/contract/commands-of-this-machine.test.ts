@@ -148,7 +148,9 @@ const TS_START = new RegExp(
   [
     String.raw`["'](node:)?child_process["']`,
     // Neither one of its harmless members nor a word of a sentence.
-    String.raw`\bBun\b(?=\s*(\?\.|!(?!=)|\.|\[|;|,|:|\)|\]|\}|\n|$))(?!\s*[?!]?\.\s*(${HARMLESS_OF_BUN})\b)`,
+    String.raw`\bBun\b(?=\s*(\?\.|\?\?|\|\||!(?!=)|\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*[?!]?\.\s*(${HARMLESS_OF_BUN})\b)`,
+    // The runtime taken out of the global object under another name.
+    String.raw`[{,]\s*Bun\s*:`,
     // The runtime by its name as a text: `runtime["Bun"]`.
     String.raw`\[\s*["'\x60]Bun["'\x60]\s*\]`,
     String.raw`\bBun\b\s+as\b(?!\s+(unknown\s+as\s+)?\{\s*which\b)`,
@@ -167,7 +169,7 @@ const TS_START = new RegExp(
 );
 /** Any use of the module that starts processes, and the starting operations of the others. */
 const PY_START =
-  /\bsubprocess\b|\bcreate_subprocess_(exec|shell)\b|\bpty\b|\bos\.(system|exec\w*|(posix_)?spawn\w*|popen)\b|\bimport\s+os\s+as\b|\bfrom\s+os\s+import\b(\s*\([^)]*|[^\n]*)\b(system|exec\w*|(posix_)?spawn\w*|popen)\b/;
+  /\bsubprocess\b|\bcreate_subprocess_(exec|shell)\b|\bpty\b|\bos\.(system|exec\w*|(posix_)?spawn\w*|popen)\b|\bimport\s+([^\n]*,\s*)?os\s+as\b|\bfrom\s+os\s+import\b(\s*\([^)]*|[^\n]*)\b(system|exec\w*|(posix_)?spawn\w*|popen)\b/;
 const pythonStarts = (code: string): boolean =>
   PY_START.test(code.replace(/"""[\s\S]*?"""|#.*$/gm, ""));
 
@@ -194,6 +196,7 @@ describe("what starts a process", () => {
       `process.execve(program, words);`,
       `Bun?.spawn([x]);`,
       `Bun!.spawn([x]);`,
+      `const runtime = globalThis.Bun ?? other;`,
       `const { Bun: runtime } = globalThis;\nruntime.spawn([x]);`,
       `(globalThis as Host)["Bun"].spawn([x]);`,
       // A text that holds the beginning of a comment begins none.
@@ -212,6 +215,7 @@ describe("what starts a process", () => {
       "from os import path, system",
       "from os import (\n    path,\n    system,\n)",
       "import os as platform",
+      "import sys, os as platform",
     ]) {
       expect([code, pythonStarts(code)]).toEqual([code, true]);
     }
@@ -220,6 +224,7 @@ describe("what starts a process", () => {
       `Bun.sleepSync(5);`,
       `if (typeof Bun !== "undefined") Bun.gc(true);`,
       "say(`needs Bun ${version} or newer`);",
+      `say("Bun: ready");`,
       `(Bun as unknown as { which: Find }).which(name);`,
       `// Bun.spawn([x])`,
       `/* "quoted" Bun.spawn([x]) */`,

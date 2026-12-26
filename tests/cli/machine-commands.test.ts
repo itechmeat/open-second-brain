@@ -388,6 +388,7 @@ describe("the doctors name what is left", () => {
 
   test("a vault given on the line is judged by the store the settings are read from", async () => {
     const e = makeStoreEnv("o2b-command-other-vault-", { legacyTree: false, partitions: [] });
+    env = e;
     // The default store, which lies in the vault, so each vault names another one.
     delete process.env[STORE_ROOT_ENV];
     const storeRoot = resolveConfiguredStoreRoot(e.configPath).root;
