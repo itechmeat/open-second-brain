@@ -1397,6 +1397,18 @@ describe("on page files", () => {
     );
   });
 
+  test("a page elsewhere that shares the name of a retired rule is judged by itself", async () => {
+    const at = brain("files");
+    usedAgain(at, [false], true);
+    log(at, 1, BRAIN_LOG_EVENT_KIND.note, { text: "read [[pref-again.md]] today" });
+    const rows = async () => (await query(at, REMOTE, { since: DAY })).events.length;
+    expect(await rows()).toBe(1);
+    const copy = join(at.vault, "Brain", "archive", "ret-again.md");
+    mkdirSync(dirname(copy), { recursive: true });
+    writeFileSync(copy, MARKED.replace("---\n", "---\naliases: [pref-again]\n"));
+    expect(await rows()).toBe(0);
+  });
+
   test("a path in a sentence is judged with the spaces of its name", async () => {
     const at = brain("files");
     pageAt(at, `Brain/entities/The ${HIDDEN} plan.md`, true);

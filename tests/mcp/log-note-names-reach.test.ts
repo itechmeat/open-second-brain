@@ -60,7 +60,14 @@ const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES]);
 /** The second of the artifacts one event lists. */
 const LISTED = marksOf("l", ["Quarry", "[[Cavern]]", "Notes/deep/Cavern"]);
 /** The rule an event is about, by its id alone. */
-const RULES = marksOf("p", ["pref-QUARRIED", "ret-SPENT", "pref-quarried"]);
+const RULES = marksOf("p", [
+  "pref-QUARRIED",
+  "PREF-QUARRIED",
+  "Pref-quarried",
+  "ret-SPENT",
+  "pref-quarried",
+  "pref-TEA & MILK",
+]);
 const OPEN_RULES = marksOf("q", ["pref-shared"]);
 const SENTENCES = marksOf("s", LINKS);
 const RECALLS = marksOf("r", [...LINKS, ...NAMES]);
@@ -88,6 +95,7 @@ describe("a private note named by its name, below local reach", () => {
       // A note whose name has the form of an id.
       "Notes/ret-ro.md": notePage("Private.", { reserved }),
       "Brain/preferences/pref-quarried.md": notePage("Private.", { reserved }),
+      "Brain/preferences/pref-tea & milk.md": notePage("Private.", { reserved }),
       "Brain/retired/ret-spent.md": notePage("Private.", { reserved }),
       "Archive/Plan.md": notePage("The private plan.", { reserved }),
       "Plan.md": notePage("The open plan."),

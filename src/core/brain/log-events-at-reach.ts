@@ -49,7 +49,7 @@ import {
 } from "./artifact-ref-resolve.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
-import { BRAIN_PREFERENCES_REL } from "./path-constants.ts";
+import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "./path-constants.ts";
 
 /**
  * Every spelling a preference record answers to across its retirement:
@@ -179,6 +179,9 @@ const isRecordId = (name: string): boolean =>
 /** A name that stands alone can be an id with any character a slug can hold (`validateSlug`). */
 const WHOLE_ID_RE = /^(?:pref|ret|sig)-[^\\/\r\n]+$/u;
 
+/** The same in any letter case, as a page is called by its name. */
+const WHOLE_ID_NAME_RE = new RegExp(WHOLE_ID_RE.source, "iu");
+
 /** What one string of a log event names. */
 interface TextNames {
   /** The string as the name of one page, in each of its spellings. */
@@ -247,7 +250,7 @@ function addNames(names: TextNames, text: string): void {
     if (WHOLE_ID_RE.test(name)) names.ids.add(name.replace(PAGE_EXT_RE, ""));
   };
   addWhole(text);
-  if (isRecordId(text)) names.destinations.add(text);
+  if (WHOLE_ID_NAME_RE.test(text)) names.destinations.add(text);
   if (text.includes("[[")) {
     for (const [part] of text.matchAll(TO_LINK_END_RE)) {
       const open = part.indexOf("[[");
@@ -407,6 +410,10 @@ function pageShown(refs: ArtifactRefView, page: string): boolean {
   );
 }
 
+/** Where the page of the rule `name` is, live or retired. */
+const rulePageOf = (name: string): string =>
+  `${name.startsWith(RETIRED_ID_PREFIX) ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL}/${name}.md`;
+
 /**
  * May a reader below local reach see each note that a link, or a field that
  * holds a reference and nothing else, calls `target`? See {@link notesCalled}.
@@ -420,12 +427,9 @@ function calledShown(refs: ArtifactRefView, target: string): boolean {
   const called = notesCalled(pages, target);
   if (called.length === 0) return true;
   const id = target.replace(PAGE_EXT_RE, "");
-  const lives = isRecordId(id) ? pages.lives(stripBrainIdPrefix(id)) : [];
-  const own = new Set(lives.map(({ name }) => name));
-  const isRulePage = (rel: string): boolean =>
-    rel.startsWith(BRAIN_PREFIX) &&
-    own.has(rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, ""));
-  return called.every((rel) => isRulePage(rel) || refs.visible(rel));
+  const lives = WHOLE_ID_RE.test(id) ? pages.lives(stripBrainIdPrefix(id)) : [];
+  const rulePages = new Set(lives.map(({ name }) => rulePageOf(name)));
+  return called.every((rel) => rulePages.has(rel) || refs.visible(rel));
 }
 
 /**
