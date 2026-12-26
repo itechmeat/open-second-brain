@@ -100,7 +100,7 @@ When an item is moved to another project with `o2b brain pulse move`, the board 
 
 #### Scenario: A long summary an earlier release stored
 - **WHEN** an item whose summary has 400 characters is moved to another project while the page is open
-- **THEN** the notification's body holds at most 120 characters and ends with an ellipsis behind a whole word, and the item's row shows the whole summary
+- **THEN** the notification's body holds at most 120 characters and ends with an ellipsis behind a whole word, or inside a word that fills more than half of that room, and the item's row shows the whole summary
 
 ## ADDED Requirements
 

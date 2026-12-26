@@ -52,9 +52,9 @@ Characters SHALL be counted as Unicode code points, and a line break is any char
 
 ## ADDED Requirements
 
-### Requirement: A change text and the tag of the owner's language are bounded
+### Requirement: A change text is bounded
 
-An item text outside its limit SHALL be refused with reason `invalid` naming the field for these two as well: `change_text` 1 to 140 code points, no line break; `owner_language` a language tag.
+A `change_text` of other than 1 to 140 code points, or with a line break, SHALL be refused with reason `invalid` naming the field.
 
 #### Scenario: A change text over its limit
 - **WHEN** an agent raises an item whose `change_text` has 141 code points
