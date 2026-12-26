@@ -17,10 +17,12 @@ import { computeMemoryCostMeter } from "../../core/audit/memory-cost-meter.ts";
 import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { DEAD_WEIGHT_MAX_LIMIT } from "../../core/paths/index.ts";
 import { openUpkeep } from "../../core/upkeep/index.ts";
-import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import { type ArtifactRefView, everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import { logEntryAtReach } from "../../core/brain/log-events-at-reach.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import {
   listRecallTelemetry,
+  recordArtifactRefs,
   summarizeRecallTelemetryRecords,
 } from "../../core/audit/continuity/telemetry-facts.ts";
 import { isoSecond } from "../../core/paths/index.ts";
@@ -29,7 +31,8 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput } from "../tool-contract.ts";
 import { privateWithheld } from "../../core/store/caller-reach.ts";
-import { refWithheld, requestRefView } from "./reach-events.ts";
+import { requestRefView } from "./reach-events.ts";
+import { sourceRefView } from "./reach-readable.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
@@ -51,11 +54,11 @@ import { searchConfigOperations } from "../rule-claims-operations.ts";
  *   - a record whose artifact refs (its `sourceRefs`, or the
  *     `top_artifacts` in its payload) name anything the composed
  *     request's reach and ownership view withholds is dropped whole -
- *     the same view the `observed_reuse` and `dead_weight` operations
- *     apply to the same keys, and the same drop-whole rule the cluster
- *     batches follow for a subject that cannot be resolved. A ref names
- *     something through its `path` when the emitter had one and through
- *     its bare `id` otherwise, so both spellings are asked.
+ *     the figures of `dead_weight` and `cost` rest on none of them either.
+ *     The cluster batches follow the same drop-whole rule for a subject that
+ *     cannot be resolved. A ref names something through its `path` when the
+ *     emitter had one and through its bare `id` otherwise, so both spellings
+ *     are asked.
  * Gate telemetry carries no artifact refs, so only the private half
  * applies to it below local reach.
  */
@@ -63,36 +66,38 @@ function callerVisibleTelemetry(
   ctx: ServerContext,
   records: ReadonlyArray<ContinuityRecord>,
 ): ReadonlyArray<ContinuityRecord> {
-  const local = contextReach(ctx) === TRANSPORT_REACH.local;
-  const refs = everyArtifactRefView(
+  return records.filter(telemetryShown(ctx, telemetryRefs(ctx)));
+}
+
+/** The pages the caller of one request may see. */
+function telemetryPages(ctx: ServerContext): ArtifactRefView {
+  return everyArtifactRefView(
     requestRefView(ctx),
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
   );
-  if (local && refs.filtersNothing) return records;
-  const withheld = refWithheld(ctx);
-  const hiddenRef = (ref: unknown): boolean =>
-    typeof ref === "string" &&
-    ref !== "" &&
-    !refs.filtersNothing &&
-    (!refs.visible(ref) || withheld?.(ref) === true);
-  return records.filter((record) => {
-    if (!local && record.private) return false;
-    if (refs.filtersNothing) return true;
-    // An emitter that had no path for an artifact still carries its id
-    // (`pref-…` of a withheld preference, say), so both spellings are
-    // asked of the view - the same keys the `observed_reuse` branch
-    // filters, which arrive as bare ids just as often.
-    if (
-      record.sourceRefs.some((ref) => hiddenRef(ref.path) || hiddenRef(ref.id)) ||
-      (Array.isArray(record.payload["top_artifacts"]) &&
-        (
-          record.payload["top_artifacts"] as ReadonlyArray<{ id?: unknown; path?: unknown } | null>
-        ).some((artifact) => hiddenRef(artifact?.path) || hiddenRef(artifact?.id)))
-    )
-      return false;
-    return true;
-  });
 }
+
+/** {@link telemetryPages} asked in whatever spelling a record names a page. */
+const telemetryRefs = (ctx: ServerContext, pages = telemetryPages(ctx)): ArtifactRefView =>
+  sourceRefView(ctx, pages);
+
+/** The rule of {@link callerVisibleTelemetry} for one record. */
+function telemetryShown(
+  ctx: ServerContext,
+  refs: ArtifactRefView,
+): (record: ContinuityRecord) => boolean {
+  const local = contextReach(ctx) === TRANSPORT_REACH.local;
+  return (record) =>
+    (local || !record.private) &&
+    (refs.filtersNothing || recordArtifactRefs(record).every(refs.visible));
+}
+
+/** {@link telemetryShown} for a figure, which counts every record for a local caller. */
+const countedBelowLocal = (
+  ctx: ServerContext,
+  refs: ArtifactRefView,
+): ReturnType<typeof telemetryShown> | undefined =>
+  contextReach(ctx) === TRANSPORT_REACH.local ? undefined : telemetryShown(ctx, refs);
 
 /**
  * The caller's `limit` page, applied AFTER the visibility filter: the
@@ -333,19 +338,10 @@ export async function toolBrainRecallTelemetry(
     // same view the dead_weight branch applies. A key the caller cannot
     // see is dropped BEFORE `total`, per the views' identical-to-absent
     // rule: a total that still counted it would leak its number.
-    const refs = everyArtifactRefView(
-      requestRefView(ctx),
-      gatedOwnerScopeView(
-        ctx.vault,
-        ctx.agentName,
-        defaultConfigPath(),
-        OWNER_SCOPE_DELIVERY_POLICY,
-      ),
-    );
+    const refs = telemetryRefs(ctx);
+    // A use record holds a verdict for each artifact, so each stands by itself.
     const rates = [...observedReuseRates(ctx.vault).entries()];
-    const withheld = refWithheld(ctx);
-    const shown = (key: string): boolean => refs.visible(key) && withheld?.(key) !== true;
-    const artifacts = (refs.filtersNothing ? rates : rates.filter(([key]) => shown(key)))
+    const artifacts = (refs.filtersNothing ? rates : rates.filter(([key]) => refs.visible(key)))
       .map(([key, r]) => ({ key, ...r }))
       .toSorted((a, b) => (a.score !== b.score ? b.score - a.score : a.key < b.key ? -1 : 1));
     return { vault_path: vaultPathField(ctx), total: artifacts.length, artifacts };
@@ -367,8 +363,14 @@ export async function toolBrainRecallTelemetry(
     const writeCost = coerceNonNegativeNumber("write_cost", args["write_cost"]);
     const readCost = coerceNonNegativeNumber("read_cost", args["read_cost"]);
     const writeHeavyRatio = coerceNonNegativeNumber("write_heavy_ratio", args["write_heavy_ratio"]);
+    const recordShown = countedBelowLocal(ctx, telemetryRefs(ctx));
+    const logged = requestRefView(ctx);
     const meter = computeMemoryCostMeter(ctx.vault, {
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      recordShown,
+      ...(recordShown === undefined
+        ? {}
+        : { entryShown: (entry) => logEntryAtReach(logged, entry) !== null }),
       ...(filter.since !== undefined ? { since: filter.since } : {}),
       ...(filter.until !== undefined ? { until: filter.until } : {}),
       ...(writeCost !== undefined || readCost !== undefined
@@ -408,15 +410,7 @@ export async function toolBrainRecallTelemetry(
     // every count answer only what this caller may see - a total that
     // still included the hidden rows would leak their number (the
     // analytics rule). A local caller filters nothing, by construction.
-    const refs = everyArtifactRefView(
-      requestRefView(ctx),
-      gatedOwnerScopeView(
-        ctx.vault,
-        ctx.agentName,
-        defaultConfigPath(),
-        OWNER_SCOPE_DELIVERY_POLICY,
-      ),
-    );
+    const pages = telemetryPages(ctx);
     const report = computeDeadWeight(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
       policy: await (await import("../rule-claims-operations.ts")).policyGroups("scope"),
       ...(filter.since !== undefined ? { since: filter.since } : {}),
@@ -424,7 +418,8 @@ export async function toolBrainRecallTelemetry(
       ...(filter.limit !== undefined
         ? { deadLimit: Math.min(filter.limit, DEAD_WEIGHT_MAX_LIMIT) }
         : {}),
-      ...(refs.filtersNothing ? {} : { includePath: (rel: string) => refs.visible(rel) }),
+      ...(pages.filtersNothing ? {} : { includePath: (rel: string) => pages.visible(rel) }),
+      recordShown: countedBelowLocal(ctx, telemetryRefs(ctx, pages)),
     });
     return { vault_path: vaultPathField(ctx), ...report };
   }

@@ -73,8 +73,9 @@ export interface HygieneDetectorContext {
    */
   readonly visible?: (ref: string) => boolean;
   /**
-   * May that caller see what the source of a claim names, in any spelling? A
-   * claim is read only when it may. Without it {@link visible} is asked.
+   * May that caller see what the source of a claim or a recall record names, in
+   * any spelling? Either is read only when it may. Without it {@link visible}
+   * is asked about a claim.
    */
   readonly sourceVisible?: (source: string) => boolean;
 }
