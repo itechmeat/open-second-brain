@@ -48,7 +48,7 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     // unbound, and the migration imports the files and binds it.
     code: "store-vault-unimported",
     issueClass: "the vault is not the bound one and holds old brain files",
-    nextCommand: "o2b brain migrate-store",
+    nextCommand: "o2b brain migrate-store --vault <path>",
     autoRepairable: false,
   },
   {

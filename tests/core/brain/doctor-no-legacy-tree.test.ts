@@ -136,7 +136,9 @@ describe("a store bound to another vault than the configured one", () => {
       vaultCommand("brain migrate-store", env.vault, process.platform),
     );
     expect(found?.message).not.toContain("o2b init");
-    expect(nextCommandField(found!.code)).toEqual({ next_command: "o2b brain migrate-store" });
+    expect(nextCommandField(found!.code)).toEqual({
+      next_command: "o2b brain migrate-store --vault <path>",
+    });
     expect(codes(result)).not.toContain("store-vault-mismatch");
     expect(result.uncertain!.map((entry) => entry.code)).toContain("migration-available");
   });
