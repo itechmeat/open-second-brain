@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-26
+
 This release repairs many ways in which an edit, a file or a setting could be lost, sent to the wrong brain or shown to a reader who may not see it. The task board fills itself from the work it sees, an agent can read and change a part of a note, and a host can be set up to read only. Several Hermes profiles can share one brain over the network, a session start says where the project stands, and a search hit says which section it stands in and when it is from. Some of the repairs change what a command answers, so read the steps below before you update a machine that runs scripts of yours.
 
 ### After the update
@@ -9950,6 +9952,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.7.0]: https://github.com/itechmeat/open-second-brain/compare/v2.6.4...v2.7.0
 [2.6.4]: https://github.com/itechmeat/open-second-brain/compare/v2.6.3...v2.6.4
 [2.6.3]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.3
 [2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...e1e29309eefdca5569ec6b97bdc8873f17242ee7
