@@ -329,12 +329,13 @@ test("a switched machine answers for a page below Brain from its store alone", a
   const lane = makeLaneEnv("store", "read-note-lane-");
   try {
     const { vault, env } = lane;
-    const [held, gone, rule] = ["entities/ann", "entities/bob", "preferences/pref-gone"].map(
+    const held = "Brain/entities/ann.md";
+    const missing = ["entities/bob", "preferences/pref-gone", "My Notes/x"].map(
       (name) => `Brain/${name}.md`,
-    ) as [string, string, string];
+    );
     writeLanePage(vault, join(vault, held), { title: "Ann" }, "new words\n");
     // The files of the tree the machine left behind.
-    for (const path of [held, gone, rule]) {
+    for (const path of [held, ...missing]) {
       mkdirSync(dirname(join(vault, path)), { recursive: true });
       writeFileSync(join(vault, path), "---\ntitle: x\n---\nold words\n");
     }
@@ -346,7 +347,7 @@ test("a switched machine answers for a page below Brain from its store alone", a
       const { content } = await read(server, { path: held });
       expect(content).toContain("new words");
       expect(content).not.toContain("old words");
-      for (const path of [gone, rule]) {
+      for (const path of missing) {
         expect(await refusal(server, { path })).toContain("target_missing");
       }
     }

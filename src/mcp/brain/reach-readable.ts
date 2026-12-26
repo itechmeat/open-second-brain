@@ -41,6 +41,7 @@ import { remoteDenyVisibilityTokens } from "../../core/paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
 import { isRemotelyReadable } from "../../core/paths/index.ts";
 import {
+  isLaneEntryPath,
   laneEntryInPrivate,
   lanePagesInStore,
   type LanePage,
@@ -1198,7 +1199,10 @@ export function storedPageText(ctx: ServerContext): (rel: string) => string | nu
     if (!underBrain(root, path)) return undefined;
     const mode = storeOnlyMode({ vault: ctx.vault, ...(configPath ? { configPath } : {}) });
     if (!mode.storeOnly) return undefined;
-    const held = storedMemoryPageText(cache, ctx.vault, rel) ?? readLaneText(ctx.vault, path);
+    const held =
+      storedMemoryPageText(cache, ctx.vault, rel) ??
+      // No store entry has a name such as one in a folder with a space.
+      (isLaneEntryPath(ctx.vault, path) ? readLaneText(ctx.vault, path) : null);
     return held ?? (mode.reason === "device-switched" ? null : undefined);
   };
 }
