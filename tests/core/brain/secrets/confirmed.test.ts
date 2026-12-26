@@ -310,20 +310,36 @@ describe("a secret in a vault", () => {
   });
 
   test("a secret removed after its folder moved is not confirmed when the folder is back", () => {
-    set();
-    expect(confirmed()).toBe(true);
-    const before = custodyDir();
-    const kept = join(env.parent, "kept");
-    cpSync(before, kept, { recursive: true });
     initStore({ root: env.storeRoot, partitions: PARTITIONS });
-    switchDevice(env.storeRoot);
+    set();
+    const before = custodyDir();
+    const [tree, aside] = [join(env.vault, "Brain"), join(env.parent, "aside")];
+    // Without its tree the state of a vault lies outside it, with a copy of the secrets.
+    renameSync(tree, aside);
     forgetMachineStateCache();
-    cpSync(kept, custodyDir(), { recursive: true });
     expect(custodyDir()).not.toBe(before);
     expect(confirmed()).toBe(true);
     removeSecret(env.vault, "api", CTX, restrictToOwner);
-    const [record] = records();
-    expect(readFileSync(record!, "utf8")).not.toContain('"api"');
+    expect(confirmed()).toBeUndefined();
+
+    rmSync(tree, { recursive: true, force: true });
+    renameSync(aside, tree);
+    forgetMachineStateCache();
+    expect(custodyDir()).toBe(before);
+    expect(confirmed()).toBe(false);
+  });
+
+  test("a secret removed from one copy of a vault stays confirmed in the other", () => {
+    set();
+    const copy = join(env.parent, "copy");
+    cpSync(env.vault, copy, { recursive: true });
+    cpSync(custodyDir(), join(copy, ".open-second-brain", "secrets"), { recursive: true });
+    confirmSecret(copy, "api", CTX, restrictToOwner);
+    removeSecret(env.vault, "api", CTX, restrictToOwner);
+    expect(listSecretsHere(env.vault, restrictToOwner)).toEqual([]);
+    expect(listSecretsHere(copy, restrictToOwner).map((secret) => secret.confirmed)).toEqual([
+      true,
+    ]);
   });
 
   test("a record that travels with the vault stops no removal and is not changed", () => {
@@ -410,14 +426,19 @@ describe("a secret in a vault", () => {
   });
 
   test("a secret removed while nothing can be confirmed is not confirmed when it is back", () => {
-    set();
-    const stored = readFileSync(storeFile(), "utf8");
     const root = process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
-    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(env.vault, "notes");
-    removeSecret(env.vault, "api", CTX, restrictToOwner);
-    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = root;
-    writeFileSync(storeFile(), stored);
-    expect(confirmed()).toBe(false);
+    // A place that is refused, and one that holds the state folder.
+    for (const elsewhere of [join(env.vault, "notes"), join(env.parent, "state")]) {
+      set();
+      expect(confirmed()).toBe(true);
+      const stored = readFileSync(storeFile(), "utf8");
+      process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = elsewhere;
+      expect(confirmed()).toBe(false);
+      removeSecret(env.vault, "api", CTX, restrictToOwner);
+      process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = root;
+      writeFileSync(storeFile(), stored);
+      expect(confirmed()).toBe(false);
+    }
   });
 
   test("a confirmation waits for a writer of the secrets, and records what stands then", () => {

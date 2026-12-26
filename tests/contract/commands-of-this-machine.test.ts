@@ -196,7 +196,10 @@ function takesRuntime(node: ts.Node): boolean {
   const { parent } = node;
   // A text counts only where it names a member: `global["Bun"]`, `{ "Bun": runtime }`.
   if (ts.isStringLiteralLike(node)) {
-    const names = ts.isElementAccessExpression(parent) || ts.isBindingElement(parent);
+    const names =
+      ts.isElementAccessExpression(parent) ||
+      ts.isBindingElement(parent) ||
+      ts.isComputedPropertyName(parent);
     if (!names) return false;
   }
   if (ts.isPropertySignature(parent) || ts.isTypeReferenceNode(parent)) return false;
@@ -210,9 +213,14 @@ function takesRuntime(node: ts.Node): boolean {
   }
   for (;;) {
     const around = used.parent;
-    if (ts.isAsExpression(around) || ts.isSatisfiesExpression(around)) {
+    // `as` leaves the members it names alone; `satisfies` leaves them all.
+    if (ts.isAsExpression(around)) {
       if (harmlessShape(around.type)) return false;
-    } else if (!ts.isParenthesizedExpression(around) && !ts.isNonNullExpression(around)) {
+    } else if (
+      !ts.isParenthesizedExpression(around) &&
+      !ts.isNonNullExpression(around) &&
+      !ts.isSatisfiesExpression(around)
+    ) {
       if (ts.isTypeOfExpression(around)) return false;
       return !(
         ts.isPropertyAccessExpression(around) &&
@@ -256,6 +264,8 @@ describe("what starts a process", () => {
       `const runtime = own ? globalThis.Bun : other;`,
       `const runtime = own ? globalThis.Bun satisfies object : other;`,
       `const { "Bun": runtime } = globalThis;`,
+      `const { ["Bun"]: runtime } = globalThis;`,
+      `const runtime = Bun satisfies { version: string };`,
       `const { Bun: runtime } = globalThis;\nruntime.spawn([x]);`,
       `(globalThis as Host)["Bun"].spawn([x]);`,
       // A text that holds the beginning of a comment begins none.

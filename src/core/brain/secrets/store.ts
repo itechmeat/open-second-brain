@@ -51,8 +51,8 @@ import type { OwnerProtection } from "../../paths/index.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 import {
   machineRecordKey,
+  machineRecordFile,
   machineRecordPath,
-  machineRecordToClear,
   machineStatePath,
   stateFolderBeganHere,
 } from "../../state/machine-state.ts";
@@ -524,7 +524,7 @@ export function removeSecret(
     () => {
       const file = readStore(vault, protectToOwner);
       if (file.secrets[normalized] === undefined) return false;
-      forgetConfirmed(vault, normalized, file.secrets[normalized], protectToOwner);
+      forgetConfirmed(vault, normalized, protectToOwner);
       const secrets = { ...file.secrets };
       delete secrets[normalized];
       writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
@@ -947,27 +947,18 @@ function refusalHere(
   });
 }
 
-/**
- * Change the record of this machine under its lock, place by place, with
- * whether a place is one the secrets of `vault` lie under now; nothing is
- * written where nothing changes.
- */
+/** Change what the record says under `keys`, under its lock; nothing is written where nothing changes. */
 function changeConfirmed(
-  vault: string,
-  protectToOwner: OwnerProtection,
   path: string,
-  change: (
-    names: Record<string, { digest: string; confirmed_at: string }>,
-    isHere: boolean,
-  ) => boolean,
+  keys: ReadonlyArray<string>,
+  change: (names: Record<string, { digest: string; confirmed_at: string }>) => boolean,
 ): void {
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
-    const here = confirmedPlaces(vault, protectToOwner);
     let changed = false;
-    for (const place of new Set([...here, ...Object.keys(places)])) {
+    for (const place of keys) {
       const names = { ...places[place] };
-      if (!change(names, here.includes(place))) continue;
+      if (!change(names)) continue;
       changed = true;
       places[place] = names;
     }
@@ -988,8 +979,7 @@ export function recordConfirmed(
   const path = machineRecordPath(vault, CONFIRMED_FILE);
   if (path === null) return;
   const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(vault, protectToOwner, path, (names, isHere) => {
-    if (!isHere) return false;
+  changeConfirmed(path, confirmedPlaces(vault, protectToOwner), (names) => {
     for (const [name, entry] of entries) {
       names[name] = { digest: digestOf(name, entry), confirmed_at };
     }
@@ -998,23 +988,20 @@ export function recordConfirmed(
 }
 
 /**
- * Drop the confirmation of a removed secret: also where the store cannot be
- * resolved now, and also under a folder the secrets lay in before, by the
- * very entry that is removed, since either can come back and count again.
+ * Drop the confirmation of a removed secret, also while the record does not
+ * count and also for the folder in the vault the secrets may have moved from:
+ * either can count again. A record that does not count stops no removal.
  */
-function forgetConfirmed(
-  vault: string,
-  name: string,
-  entry: StoredSecret | null,
-  protectToOwner: OwnerProtection,
-): void {
-  const path = machineRecordToClear(vault, CONFIRMED_FILE);
-  if (path === null || !existsSync(path)) return;
-  const digest = holdsValue(entry) ? digestOf(name, entry) : null;
-  changeConfirmed(vault, protectToOwner, path, (names, isHere) => {
-    if (!Object.hasOwn(names, name)) return false;
-    return (isHere || names[name]?.digest === digest) && delete names[name];
-  });
+function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProtection): void {
+  const path = machineRecordFile(CONFIRMED_FILE);
+  if (!existsSync(path)) return;
+  const inVault = machineRecordKey(join(vault, DERIVED_STORE_DIR, "secrets"));
+  const keys = new Set([...confirmedPlaces(vault, protectToOwner), inVault]);
+  try {
+    changeConfirmed(path, [...keys], (names) => Object.hasOwn(names, name) && delete names[name]);
+  } catch (err) {
+    if (machineRecordPath(vault, CONFIRMED_FILE) !== null) throw err;
+  }
 }
 
 // ----- Internals -------------------------------------------------------------

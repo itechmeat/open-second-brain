@@ -14539,21 +14539,19 @@ function machineStatePathIn(root, ...segments) {
   assertOutsideCore(root, path);
   return path;
 }
-function storeRootOrNull() {
+function machineRecordFile(name) {
+  return join33(deviceStateDir(null), name);
+}
+function machineRecordPath(vault, name) {
+  const path = machineRecordFile(name);
+  let store;
   try {
-    return resolveConfiguredStoreRoot().root;
+    store = resolveConfiguredStoreRoot().root;
   } catch {
     return null;
   }
-}
-function machineRecordToClear(vault, name) {
-  const dir = deviceStateDir(null);
-  const store = storeRootOrNull();
-  const travelling = (store === null ? [vault] : [vault, store]).map(landingPath);
-  return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join33(dir, name);
-}
-function machineRecordPath(vault, name) {
-  return storeRootOrNull() === null ? null : machineRecordToClear(vault, name);
+  const folder = landingPath(dirname22(path));
+  return [vault, store].some((root) => pathIsInside(folder, landingPath(root))) ? null : path;
 }
 function machineRecordKey(path) {
   const real = landingPath(path);
@@ -20731,7 +20729,7 @@ function removeSecret(vault, name, ctx, protectToOwner) {
     const file = readStore(vault, protectToOwner);
     if (file.secrets[normalized] === undefined)
       return false;
-    forgetConfirmed(vault, normalized, file.secrets[normalized], protectToOwner);
+    forgetConfirmed(vault, normalized, protectToOwner);
     const secrets = { ...file.secrets };
     delete secrets[normalized];
     writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
@@ -20918,14 +20916,13 @@ function refusalHere(vault, name, entry, protectToOwner) {
     return `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`;
   });
 }
-function changeConfirmed(vault, protectToOwner, path, change) {
+function changeConfirmed(path, keys, change) {
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
-    const here = confirmedPlaces(vault, protectToOwner);
     let changed = false;
-    for (const place of new Set([...here, ...Object.keys(places)])) {
+    for (const place of keys) {
       const names = { ...places[place] };
-      if (!change(names, here.includes(place)))
+      if (!change(names))
         continue;
       changed = true;
       places[place] = names;
@@ -20943,25 +20940,25 @@ function recordConfirmed(vault, entries, now, protectToOwner) {
   if (path === null)
     return;
   const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(vault, protectToOwner, path, (names, isHere) => {
-    if (!isHere)
-      return false;
+  changeConfirmed(path, confirmedPlaces(vault, protectToOwner), (names) => {
     for (const [name, entry] of entries) {
       names[name] = { digest: digestOf(name, entry), confirmed_at };
     }
     return entries.length > 0;
   });
 }
-function forgetConfirmed(vault, name, entry, protectToOwner) {
-  const path = machineRecordToClear(vault, CONFIRMED_FILE);
-  if (path === null || !existsSync15(path))
+function forgetConfirmed(vault, name, protectToOwner) {
+  const path = machineRecordFile(CONFIRMED_FILE);
+  if (!existsSync15(path))
     return;
-  const digest = holdsValue(entry) ? digestOf(name, entry) : null;
-  changeConfirmed(vault, protectToOwner, path, (names, isHere) => {
-    if (!Object.hasOwn(names, name))
-      return false;
-    return (isHere || names[name]?.digest === digest) && delete names[name];
-  });
+  const inVault = machineRecordKey(join49(vault, DERIVED_STORE_DIR, "secrets"));
+  const keys = new Set([...confirmedPlaces(vault, protectToOwner), inVault]);
+  try {
+    changeConfirmed(path, [...keys], (names) => Object.hasOwn(names, name) && delete names[name]);
+  } catch (err) {
+    if (machineRecordPath(vault, CONFIRMED_FILE) !== null)
+      throw err;
+  }
 }
 function toMetadata(name, entry) {
   const stored = entry ?? {};
