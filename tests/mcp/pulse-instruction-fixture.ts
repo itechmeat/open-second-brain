@@ -47,7 +47,7 @@ export const SHORT_AGENT = "pin-agent";
 
 /** The four sentences of the notice rule (design D1; the second is design D9.3, shortened as D9.3 point 1 orders). */
 export const NOTICE_RULE_SENTENCES: ReadonlyArray<string> = [
-  "Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one line, result first, then what it concerns.",
+  "Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one short line, result first, rest in details.",
   "Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate.",
   "Routine progress (edits, commits, green checks, retries) goes to work lines, never a notice.",
   "An outcome that also needs the owner's decision is one ask led by the result, not a notice.",

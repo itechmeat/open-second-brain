@@ -194,13 +194,21 @@ same. The browser computes none of them itself:
    renumber a list that does not count by one); a bulleted list for lines
    that start with `-`, `*` or `•`; a blank line between blocks; an
    ordered block of one item is a paragraph, since a list needs two items
-   ("1. 5 May 2026" reads as written). A text of one line that counts its
+   ("1. 5 May 2026" reads as written), unless its number goes on from, or
+   into, a numbered list of two or more, with a code block or a text
+   between them. A text of one line that counts its
    options inline with at least three markers of one spelling ("... 1)
    first 2) second 3) third") is shown as a numbered list too, when the
    text before the first marker introduces it and the
-   options do not just pass the markers. Nothing else in the details
-   renders: emphasis, links, headings
-   and tags stay text. Then the block of news: one heading "News: N" with
+   options do not just pass the markers. The details also hold lists
+   inside items, tables, code blocks, quotes, small headings, bold,
+   italic, inline code and links, by the rules in
+   [mcp.md](mcp.md#the-details-of-an-item); a wide table and a long line
+   of code scroll in a box of their own, never the page. A link opens in a
+   new tab and leaves the item open, shows its whole address as a tooltip,
+   keeps the keyboard focus across a live update, and names its host in
+   brackets when its words name another. Everything else in the details,
+   HTML and images among it, stays text. Then the block of news: one heading "News: N" with
    the count of the project's open notices, the five most recently raised
    notices under it, each with its kind's icon, its summary, its agent
    and since when, and the rest behind one line "N more" that opens on a
@@ -257,9 +265,11 @@ one, a group an earlier version wrote and "Outside projects". The page
 puts it in a text node marked `dir="auto"`, never as markup.
 
 The page's fixed words are English and the page is `lang="en"`; every text
-an agent wrote is shown exactly as stored, inserted as text and never as
-markup, so a summary that holds HTML, Markdown or an address is shown as
-those characters and runs or loads nothing. Such a text is marked
+an agent wrote is inserted as text and never as markup, so a summary that
+holds HTML, Markdown or an address is shown as those characters and runs
+or loads nothing. The details alone are formatted: the page builds the
+elements itself and takes one thing from the record besides text, the
+address of a link. Such a text is marked
 `dir="auto"` and `lang=""`: the board has no language, an agent writes in
 the language it speaks with the user, so the page does not claim English
 for it (change pulse-writing-language). Times are shown in the

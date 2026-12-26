@@ -796,7 +796,7 @@ describe("no board language (change pulse-writing-language)", () => {
     expect(records().every((r) => !("owner_language" in r.body))).toBe(true);
   });
 
-  test("the tool carries the one instruction once; no field names a board language; details are plain text", () => {
+  test("the tool carries the one instruction once; no field names a board language; details say what is drawn", () => {
     const tool = PULSE_TOOLS[0]!;
     // Once, on owner_language: the tool's description is held to 300 characters.
     expect(JSON.stringify(tool).split(PULSE_LANGUAGE_RULE)).toHaveLength(2);
@@ -812,13 +812,12 @@ describe("no board language (change pulse-writing-language)", () => {
       >;
     };
     const change = schema.properties["changes"]!.items!.properties;
-    expect(change["details"]!.description).toContain("plain text");
     expect(change["details"]!.description).not.toContain("Markdown");
-    // Details are written in lines (change pulse-notices, D6): one option or
-    // step per line, numbered for a choice, and what the pages draw of them.
+    // Details are written in lines (change pulse-notices, D6): one option per
+    // line, numbered for a choice, and what the pages draw of them.
     expect(change["details"]!.description).toBe(
-      "raise, edit: plain text, at most 1500; one option or step per " +
-        "line, numbered for a choice; lines and lists render, no other markup (null clears).",
+      "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...) links, " +
+        "**bold**, `code`, quotes, headings. One option a line, numbered for a choice.",
     );
     expect(change["details"]!.description.length).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
     // The change text (design D15), written for the ear (change pulse-spoken-text):

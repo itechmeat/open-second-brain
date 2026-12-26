@@ -3052,25 +3052,24 @@ the browser, in the session block and in the prompt hook's lines.
 
 1. `kind`: `question`, `approval`, `action` or `notice`. A notice keeps
    its kind (see "Notices" below).
-2. `summary`: 1 to 400 characters, one line, at least one of them
+2. `summary`: 1 to 120 characters, one line, at least one of them
    visible: a summary of white space only is refused `invalid` naming
    `summary` ("summary must hold a visible character"), on a raise, an
-   edit and a restating raise, for every kind. Text such as
-   `Promise<void>` is fine, since the page shows it as literal text. The
-   summary of a notice leads with the result, then what it concerns.
+   edit and a restating raise, for every kind. It holds the essence
+   alone, the result first: it is the line of a listing, a card and a
+   notification. Quotations, addresses, lists of names and the reasons go
+   to `details`, and a longer summary is refused with that advice. Text
+   such as `Promise<void>` or a name in quotation marks is fine, since the
+   page shows it as literal text. The limit binds new writes: an item an
+   earlier version stored with up to 400 characters is read, shown whole,
+   answered, closed and edited in its other fields as before, and cut at
+   the end of a word where one line has less room.
 3. `details`, a close's `answer` and an `answer`'s `text`: 1 to 1500
-   characters of plain text, several lines allowed. Write `details` in
-   short lines: one option or step per line, numbered ("1." or "1)") when
-   the owner picks among them. The pages show the line breaks and the
-   list lines as written: a run of lines as a paragraph, lines that start
-   with a number as a numbered list under those numbers, lines that start
-   with `-`, `*` or `•` as a bulleted list, a blank line between blocks,
-   and a one-line text that counts its options inline with at least three
-   markers of one spelling ("... 1) first 2) second 3) third") as a
-   numbered list. A nested list and markers other than
-   `1.`, `1)`, `-`, `*` and `•` are shown as written. No other markup
-   renders: a heading, an image, emphasis or a tag is recorded and shown
-   as text.
+   characters, several lines allowed. The pages show an answer as
+   written and `details` as a small part of Markdown
+   (["The details of an item"](#the-details-of-an-item) below). Write them
+   in short lines: one option or step per line, numbered ("1." or "1)")
+   when the owner picks among them.
 4. `waiting`: `blocked` (the agent stopped this line of work) or
    `continuing`, with `meanwhile` (1 to 200 characters, one line) saying
    what the agent does meanwhile and on which assumption. A `notice`
@@ -3094,6 +3093,59 @@ the browser, in the session block and in the prompt hook's lines.
    text above;
    `letters`: two to four lower-case letters and digits, the last a letter,
    never `q`; `quote`: 1 to 400 characters.
+
+##### The details of an item
+
+The web page and the Markdown page draw the same parts of a details text,
+of an open, an answered, a closed and a replaced item alike. What is none
+of them is shown as written, never dropped.
+
+1. A run of lines is a paragraph with its line breaks; a blank line ends a
+   block.
+2. Lines that start with a number and `.` or `)` are a numbered list under
+   those numbers, lines that start with `-`, `*` or `•` a bulleted one. A
+   list line two columns or more deeper than the item above it opens a
+   list inside that item, to four levels. A numbered list needs two items,
+   so "1. 5 May 2026" stays as written; a single item after a code block or
+   a text belongs to the list whose numbers it goes on with. One line that counts its options
+   inline with at least three markers of one spelling ("... 1) first 2)
+   second 3) third") is a numbered list too.
+3. A row with vertical lines, a line of dashes with as many cells
+   (`:---`, `:---:` and `---:` align a column) and further rows are a
+   table; `\|` is a vertical line inside a cell. A line with a vertical
+   line and no line of dashes under it is text.
+4. Lines between two lines of three backticks are a code block, lines that
+   start with `> ` a quote, and `#` to `######` before a text a small
+   heading.
+5. Inside a line: `**bold**`, `*italic*` or `_italic_`, code between
+   backticks, `[text](address)`, and an address on its own. A mark counts
+   at the edge of a word only, so `snake_case` and `*.ts` stay as written;
+   a backslash before a mark keeps it as text.
+6. A link opens an `https://` or `http://` address, on the web page in a
+   new tab, and carries the whole address as its tooltip. A full stop, a
+   comma or a closing bracket behind an address alone is not part of it.
+   An address of more than 60 characters is shortened on the web page,
+   never in its target. An address that hides where it goes (an unseen
+   character, a direction mark, a backslash, a user name before `@`, an
+   encoded line break) stays text, and where the words of a link name
+   another host than the one it opens, that host stands behind it in
+   brackets.
+7. HTML, images and other schemes stay text and load nothing.
+
+A short title, and everything else in the details:
+
+```json
+{
+  "action": "raise",
+  "kind": "notice",
+  "summary": "Reply published in the thread about shared agent memory",
+  "details": "[Open the reply](https://social.example/agent/status/1024), 2 minutes after the post.\n\n| Part | What it says |\n|---|---|\n| Question | How long to keep the notes a curator rejects |\n| Answer | **Two weeks**, then delete them |\n\nNext:\n- watch the thread until Friday\n- report replies as one notice",
+  "change_text": "A reply went out in the thread about shared agent memory.",
+  "spoken_text": "A reply is published in the thread about shared agent memory."
+}
+```
+
+##### What a write answers
 
 A successful write answers `{ status: "ok", group, lines:
 "recorded" | "already_recorded" | null, results: [ { index, action, token,
@@ -3762,7 +3814,7 @@ texts, like every fixed word of the board.
 **The notice rule.** The next sentences of the instructions say when an
 outcome goes on the board though nobody asked for it:
 
-> Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one line, result first, then what it concerns. Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate. Routine progress (edits, commits, green checks, retries) goes to work lines, never a notice. An outcome that also needs the owner's decision is one ask led by the result, not a notice.
+> Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one short line, result first, rest in details. Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate. Routine progress (edits, commits, green checks, retries) goes to work lines, never a notice. An outcome that also needs the owner's decision is one ask led by the result, not a notice.
 
 The rule is a test with examples, not a closed list. It is defined once,
 in `src/core/pulse/notice-rule.ts`, and every surface that carries it is
@@ -4121,8 +4173,11 @@ notice a successor replaced reads `replaced by <the successor's token>`
 instead. A successor's line is followed by a line naming the notices it
 replaced (`Replaces: fx26, fx29`). Every text
 an agent wrote is written as literal text, so a summary, a work line or
-details never render as an image, a link, HTML or a heading, and the one
-list a record forms is the list of the list lines of its details. It is written after every board change on that machine, when the
+an answer never renders as an image, a link, HTML or a heading. The
+details form the blocks and marks named under
+["The details of an item"](#the-details-of-an-item) and nothing else: no
+image, no HTML, no code block with a language a plugin could run, no link
+but to an `https` or `http` address. It is written after every board change on that machine, when the
 view folder exists, and by every render pass (`o2b view render`, the end
 of a dream pass, the session start hook), which rewrites it when its bytes
 differ, so a change from another machine shows after the next board call

@@ -1097,8 +1097,9 @@ kind, and an agent of the former project gets `other-project`. Moving an
 item to the project it already belongs to writes nothing and exits 0 with
 "nothing to move". The trigger document and the page report the change as
 `moved` under the target project (browser notification title
-`Pulse: <target project>: moved` with the item's summary as body; the
-former project raises no notification).
+`Pulse: <target project>: moved` with the item's summary as body, cut at
+the end of a word when it has more than 120 characters; the former project
+raises no notification).
 
 The two pulse settings, `pulse.project_order` and `pulse.project_names`,
 are the owner's. `brain_settings` refuses either to an agent
