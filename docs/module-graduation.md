@@ -187,7 +187,7 @@ A row gets a door when all three hold:
 2. No load point gains a file.
 3. The door ends more exceptions of other modules than its own declaration adds, or it closes a protocol of tier 2.
 
-The touches are those from 2026-09-24T00:00:00Z to 2026-12-23T00:00:00Z, and the last 30 days are the end of that window. A fix touch is a file named by a commit of the kind fix. "Imports of callers" counts pairs of a file of the commands, tools or hooks and a file of the row. The last column gives the lines under `exceptions` that name a file of the row, and the files of other rows, no door, that the row imports.
+The touches are those from 2026-09-24T00:00:00Z to 2026-12-23T00:00:00Z, and the last 30 days are the end of that window. A fix touch is a file named by a commit of the kind fix. "Imports of callers" counts pairs of a file of the commands, the tools, the hooks or the OpenClaw plugin and a file of the row. The last column gives the lines under `exceptions` that name a file of the row, and the files of other rows, no door, that the row imports.
 
 | Row | Files | Touches, share | Last 30 days | Fix touches, commits | Imports of callers | Exceptions a door ends, needs | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -18,8 +18,8 @@ Every exception with an end condition, every date and every promised follow-up o
 | The other forwarding files and shims | the design of `forwarder-removal` | That change, which is merged and removed 29 files | Done |
 | The exception of the store engine for `core/store/format-doc-text.ts` | its declaration | The file is claimed into the engine | Keep |
 | Values kept per process: secrets 4, decision model 4, claims 4, search 9, topics 3, board 3, dream 1 | the contract page of each module | Composition opens one handle per vault or process | Keep |
-| Recorded process state (47 files), programs started (7 files), `require` (16 files), one `export *` | baseline, rules C2, C3, L1, D2 | The use goes | Keep |
-| Imports of tests to inner files, 3973 of the 4743 entries under D1 | baseline, rule D1 | Never by itself; rule D5 allows them | Keep |
+| Recorded process state (25 files), programs started (2 files), `require` (14 files), one `export *` | baseline, rules C2, C3, L1, D2 | The use goes | Keep |
+| Imports of tests to inner files, 8857 of the 9630 entries under D1 | baseline, rule D1 | Never by itself; rule D5 allows them | Keep |
 | The pairs `relocation-target.ts` and `safe-fs.ts`, which differ in behaviour | design of `store-engine-release` | It is decided which rule holds | Keep; it matters when one of them is changed |
 | Adapters over process defaults and their caches in the storage code | the same design | As the cycle | Keep |
 

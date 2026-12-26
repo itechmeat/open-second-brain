@@ -16,7 +16,7 @@ No product file and no gate changes. Two comments of one test change, and the va
 
 ## What it does not claim
 
-The rule does not say that the tree is modular throughout. No module is graduated, and one cycle of four planned modules stays. The 80 percent of condition 8 count changes in files that have an owner with a contract. They do not lie behind doors: about a third of the changes below the entry units will still land outside every declared root. Nor does the rule say that commands load no more than before the work. Most load points load less, 58 of 271 load more. The design names each of these.
+The rule does not say that the tree is modular throughout. One of the twenty-nine declared modules is graduated, `core/integrity`, and one cycle of four planned modules stays. The 80 percent of condition 8 count changes in files that have an owner with a contract. They do not lie behind doors: about a third of the changes below the entry units will still land outside every declared root. Nor does the rule say that commands load no more than before the work. Most load points load less, 58 of 271 load more. The design names each of these.
 
 ## Capabilities
 

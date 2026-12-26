@@ -38,6 +38,8 @@ The 90 days from 2026-09-27 to 2026-12-26 hold 171 commits with 5110 touches bel
 
 On the released commit 25 of the 32 changes still lay among the open ones; the archive was brought up to date after the release, without a change of code. That no planned change was forgotten is the part a program cannot decide. The maintainer decides it with [open-ends.md](open-ends.md) in hand.
 
+After the archive the specifications were held against the changelog of the versions 2.0.1 to 2.7.0. Corrected were places where a release had changed a behaviour without a change of its own, so that an older demand stood as the current one: where the store and the pages live by default, what runs by itself, what the check at the end of a turn sends and says, who names a project's letters, and which machine plans topics.
+
 ## Differences from the expected figures
 
 1. **457 imports and not 193 to 240.** The forecast is too low by more than 200. It was made from 371 such imports. The tree the rewrite began on held 693, because `core/runtime`, `core/maintenance`, `core/pages` and `core/project-history` had been declared since. 236 of them went to a door. The other 457 stay, each with a recorded reason.
