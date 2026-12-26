@@ -486,6 +486,19 @@ describe("--propose-backlog batches the distill proposals ask-once", () => {
     expect(body.report_only_sessions).toEqual([]);
   });
 
+  test("a marker inside a block of the host is proposed no more than it is imported", async () => {
+    const path = claudeLog("one.jsonl", "alpha");
+    const line = JSON.parse(readFileSync(path, "utf8").split("\n")[0]!);
+    const marker = '@o2b feedback positive topic=reminded principle="wear a hat"';
+    line.message.content = `<system-reminder>\n${marker}\n</system-reminder>\ncontinue`;
+    writeFileSync(path, `${JSON.stringify(line)}\n`);
+    expect((await run(["--discover", "--all", "--recall", "--json"])).returncode).toBe(0);
+    const res = await run(["--propose-backlog", "--json"]);
+    expect(res.returncode).toBe(0);
+    const body = JSON.parse(res.stdout) as ProposeBacklogJson;
+    expect([body.undistilled, body.proposals, body.dropped]).toEqual([1, [], []]);
+  });
+
   test("material the vault already holds is dropped from the ask and named", async () => {
     // Two sessions raise the SAME marker; the first import writes it and
     // the second is deduped at write time - but without the batching layer

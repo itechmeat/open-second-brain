@@ -211,7 +211,11 @@ function grounds(request: WriteRequest): Record<string, string> {
   return relay === undefined ? {} : { relay };
 }
 
-/** The writes of a card action, or `null` when it would change nothing. */
+/**
+ * The writes of a card action, or `null` when it would change nothing. Each
+ * names the lifecycle its writer read, also where it changes none: the fold
+ * tells by it which moves of the rule `observed` come second.
+ */
 export function cardWrites(
   request: WriteRequest,
   local: LocalRead,
@@ -329,7 +333,7 @@ export function cardWrites(
       ];
     case "release":
       if (!card.claims.some((claim) => claim.agent === agent)) return null;
-      return [{ kind: CARD_RELEASE_KIND, body: { card: id, ...grounds(request), seen: {} } }];
+      return [{ kind: CARD_RELEASE_KIND, body: { card: id, ...grounds(request), ...lifecycle() } }];
     case "note": {
       const progress = text(request.progress);
       const remainder = text(request.remainder);
@@ -343,7 +347,7 @@ export function cardWrites(
             ...(remainder !== undefined ? { remainder } : {}),
             ...inSession,
             ...grounds(request),
-            seen: {},
+            ...lifecycle(),
           },
         },
       ];
@@ -352,7 +356,7 @@ export function cardWrites(
       if (card.proposals.length === 0) return null;
       return card.proposals.map((p) => ({
         kind: CARD_ACK_KIND,
-        body: { card: id, proposal: p.record, ...grounds(request), seen: {} },
+        body: { card: id, proposal: p.record, ...grounds(request), ...lifecycle() },
       }));
     case "undo":
       return undoWrites(request, local, card);
@@ -405,7 +409,7 @@ function editWrites(
     body["waiting_on"] = request.waitingOn;
   }
   if (Object.keys(body).length === 0) return null;
-  const groups = groupOfRecord(CARD_EDIT_KIND, body);
+  const groups = [GROUP_LIFECYCLE as FieldGroup, ...groupOfRecord(CARD_EDIT_KIND, body)];
   return [
     {
       kind: CARD_EDIT_KIND,
@@ -426,10 +430,9 @@ function undoWrites(request: WriteRequest, local: LocalRead, card: BoardCard): B
   if (last === undefined) return null;
   const target = local.records.get(last.record);
   if (target === undefined) return null;
-  const groups =
-    target.kind === BOARD_UNDO_KIND || target.kind === CARD_CLAIM_KIND
-      ? [GROUP_LIFECYCLE as FieldGroup]
-      : groupOfRecord(target.kind, target.body);
+  // A record of no group names the lifecycle, as every write of a card does.
+  const own = target.kind === BOARD_UNDO_KIND ? [] : groupOfRecord(target.kind, target.body);
+  const groups: ReadonlyArray<FieldGroup> = own.length === 0 ? [GROUP_LIFECYCLE] : own;
   const seen = seenFor(
     local,
     card,

@@ -32,7 +32,14 @@ import { canonicalPlan } from "../../scripts/test-selection/plan.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const COVERAGE = join(ROOT, ".github/scripts/shard-coverage.sh");
-const TRACKED = ["tests/a.test.ts", "tests/b/c.test.ts", "tests/d.test.ts", "tests/e.test.ts"];
+const TRACKED = [
+  "tests/a.test.ts",
+  "tests/b/c.test.ts",
+  "tests/d.test.ts",
+  "tests/e.test.ts",
+  "tests/f.test.ts",
+  "tests/g.test.ts",
+];
 const mkTemp = tempDirs();
 
 type Uploads = Record<string, Record<string, string>>;
@@ -79,7 +86,7 @@ const upload = (files: string[], observed?: string[]): Record<string, string> =>
   ...(observed === undefined ? {} : { "observed.txt": `${observed.join("\n")}\n` }),
 });
 
-/** Four complete Linux shards over `TRACKED`, one file each. */
+/** Six complete Linux shards over `TRACKED`, one file each. */
 function fullLinux(): Uploads {
   return Object.fromEntries(TRACKED.map((file, i) => [`linux-timings-${i + 1}`, upload([file])]));
 }
@@ -108,9 +115,9 @@ function subsetUploads(platform: "linux" | "windows"): Uploads {
 }
 
 describe.skipIf(process.platform === "win32")("shard-coverage.sh accepts exact covers", () => {
-  test("four complete Linux shards that ran every tracked file once", () => {
+  test("six complete Linux shards that ran every tracked file once", () => {
     const r = coverage(fullLinux());
-    expect(r.out).toContain("4 assigned test files; the linux shards ran 4");
+    expect(r.out).toContain("6 assigned test files; the linux shards ran 6");
     expect(r.status).toBe(0);
   });
 
@@ -242,21 +249,21 @@ describe.skipIf(process.platform === "win32")(
         "a missing shard upload",
         () => {
           const u = fullLinux();
-          delete u["linux-timings-4"];
-          u["linux-timings-3"] = upload(["tests/d.test.ts", "tests/e.test.ts"]);
+          delete u["linux-timings-6"];
+          u["linux-timings-3"] = upload(["tests/d.test.ts", "tests/g.test.ts"]);
           return coverage(u);
         },
-        "no upload from linux shard(s) 4",
+        "no upload from linux shard(s) 6",
       ],
       [
         "a shard number outside the run",
         () => {
           const u = fullLinux();
-          u["linux-timings-5"] = u["linux-timings-4"]!;
-          delete u["linux-timings-4"];
+          u["linux-timings-7"] = u["linux-timings-6"]!;
+          delete u["linux-timings-6"];
           return coverage(u);
         },
-        "upload from unexpected linux shard(s) 5",
+        "upload from unexpected linux shard(s) 7",
       ],
       [
         "an affected run with more shards than slices",
@@ -351,9 +358,9 @@ describe.skipIf(process.platform === "win32")("validate and windows accept exact
     const published = publish(plan, event);
     const uploads: Uploads = {};
     if (mode === "full") {
-      for (let k = 1; k <= 4; k += 1)
+      for (let k = 1; k <= 6; k += 1)
         uploads[`linux-timings-${k}`] = {
-          "linux-timings.json": timingsUpload(nativeShard(WORKSPACE_TESTS, k, 4)),
+          "linux-timings.json": timingsUpload(nativeShard(WORKSPACE_TESTS, k, 6)),
         };
       for (let k = 1; k <= 10; k += 1)
         uploads[`windows-timings-${k}`] = {

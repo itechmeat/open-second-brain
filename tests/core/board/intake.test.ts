@@ -546,6 +546,28 @@ describe("generated sources are refused (8.2a)", () => {
     });
   });
 
+  test("a background task's notification is no source of a quote", async () => {
+    const e = setup("o2b-intake-notification-");
+    const words = "Renew the house policy this week.";
+    const text = `<task-notification>\n${words}\n</task-notification>`;
+    const source = await claudeSource(e, "s-note", [
+      { role: "user", text, inserted: "notification" },
+    ]);
+    const answer = expectRefusedUnwritten(
+      e,
+      source,
+      [item("Renew the policy", [quote(words, 0, "user")])],
+      INTAKE_GENERATED_SOURCE,
+    );
+    expect(answer.refused?.quote).toBe(words);
+    // The same words without the mark are a source: the refusal is the mark's.
+    const typed = await claudeSource(e, "s-typed", [{ role: "user", text }]);
+    const { answer: taken } = intakeWithSpy(e, typed, [
+      item("Renew the policy", [quote(words, 0, "user")]),
+    ]);
+    expect(taken.written.length).toBe(1);
+  });
+
   test("two sessions whose only requests are inserted lines promote nothing", async () => {
     const e = setup("o2b-intake-inserted-two-");
     const words = "Rewrite the parser before the release.";

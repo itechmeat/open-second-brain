@@ -52,6 +52,7 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./o2b-command.ts": [
       "currentRuntime",
       "o2bCommand",
+      "runSelf",
       "selfCommand",
       "spawnFreshenChild",
       "spawnSelfDetached",

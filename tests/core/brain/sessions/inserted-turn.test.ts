@@ -3,9 +3,10 @@
  * D7.1): a user-role line whose text the host or a model wrote, not the
  * person. The Claude adapter marks the lines its format flags (`isMeta`:
  * a slash command's expansion, a skill's body; `isCompactSummary`: the
- * summary of a compaction); the Codex adapter marks the two envelopes the
- * repository's hooks already treat as synthetic (`<environment_context>`,
- * `<user_instructions>`). The Hermes, opencode and Grok formats carry no
+ * summary of a compaction) and those whose `origin.kind` is not the
+ * person's, and marks a line of the person's `typed`; the Codex adapter
+ * marks the two envelopes the repository's hooks already treat as synthetic
+ * (`<environment_context>`, `<user_instructions>`). The Hermes, opencode and Grok formats carry no
  * such mark, so their turns never carry the key. An ordinary turn carries
  * no key at all, so its shape is the one it had before the mark.
  */
@@ -92,6 +93,33 @@ describe("the Claude adapter marks the user lines the host or a model wrote", ()
     // An ordinary turn has no key at all: its shape is the one it had before the mark.
     expect(Object.keys(turns[0]!).toSorted()).toEqual(["role", "text", "timestamp", "turnId"]);
     expect(Object.keys(turns[5]!).toSorted()).toEqual(["role", "text", "timestamp", "turnId"]);
+  });
+
+  test("origin.kind tells the person's lines from those of the host and of other agents", async () => {
+    const line = (i: number, over: Record<string, unknown>): Record<string, unknown> =>
+      claudeLine(i, { type: "user", message: { role: "user", content: `Line ${i}.` }, ...over });
+    const path = file("origin.jsonl", [
+      line(0, { origin: { kind: "human" } }),
+      line(1, { origin: { kind: "task-notification" } }),
+      line(2, { origin: { kind: "peer" } }),
+      line(3, { origin: { kind: "a kind of a later version" } }),
+      line(4, {}),
+      line(5, { origin: null }),
+      line(6, { origin: {} }),
+      line(7, { origin: { kind: "human" }, isMeta: true }),
+    ]);
+    const turns = await collect(claudeAdapter, path);
+    expect(turns.map((t) => [t.typed, t.inserted])).toEqual([
+      [true, undefined],
+      [undefined, true],
+      [undefined, true],
+      [undefined, true],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, true],
+    ]);
+    expect(Object.keys(turns[4]!).toSorted()).toEqual(["role", "text", "timestamp", "turnId"]);
   });
 
   test("absence check: the repository's Claude fixture has no inserted line", async () => {

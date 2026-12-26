@@ -8,10 +8,11 @@
  * read that way is unknown, never dead.
  *
  * This file is storage: it judges what a lock or a gate recorded and never
- * looks at a running process itself. The two looks it needs are explicit
- * inputs, {@link HolderProbes}: the signal probe of `core/runtime/process-alive.ts`
- * and the start identity of `core/runtime/process-identity.ts`, both host
- * code, which each caller supplies.
+ * looks at a running process or at a file itself. The looks it needs are
+ * explicit inputs, which each caller supplies: how the text of a holder
+ * file is read, and {@link HolderProbes}, the signal probe of
+ * `core/runtime/process-alive.ts` and the start identity of
+ * `core/runtime/process-identity.ts`, both host code.
  *
  * Reading an identity can cost an external query (PowerShell on Windows,
  * `ps` on macOS and the BSDs). Paths that must stay cheap (a session start,
@@ -118,4 +119,71 @@ export function gateHolderLiveness(
 ): HolderLiveness {
   if (judge === "cheap") return probes.alive(gate.pid) ? "unknown" : "dead";
   return holderLiveness(gate.pid, gate.started, probes);
+}
+
+/** Suffix of the file beside the lock target that names the holder. */
+export const HOLDER_SUFFIX = ".holder";
+
+/** The holder of a process lock as it recorded itself; `token` tells its own record at the release. */
+export interface ProcessLockHolder {
+  readonly pid: number;
+  readonly started: string | null;
+  readonly at: number;
+  readonly token: string;
+}
+
+/** What the holder file of a lock says, for a caller that judges it itself: no record, a record, or one that cannot be read. */
+export type ProcessLockHolderSeen =
+  | { readonly kind: "absent" }
+  | {
+      readonly kind: "record";
+      readonly holder: {
+        readonly pid: number;
+        /** The holder's start identity as it recorded it; null when it recorded none. */
+        readonly started: string | null;
+        readonly at: number;
+      };
+    }
+  | { readonly kind: "unreadable" };
+
+/** The record in the text of a holder file, or `null` when it is none. */
+export function parseHolder(text: string): ProcessLockHolder | null {
+  try {
+    const v = JSON.parse(text) as Record<string, unknown>;
+    const { pid, started, at, token } = v;
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
+    if (typeof at !== "number" || typeof token !== "string") return null;
+    if (started !== null && typeof started !== "string") return null;
+    return { pid, started, at, token };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the holder file of the lock named by `lockTarget` says, read only
+ * and without judging it: no record (`absent`), a record (its pid, its
+ * start identity as it recorded it, and when it was taken), or a record
+ * that cannot be read. Never throws and takes nothing: for a path that
+ * must stay cheap (a hook's, where the holder's exact check can cost an
+ * external query) and leaves the judgement to its caller or a worker.
+ * Unknown is reported as what it is. `readText` is the caller's look at the
+ * file.
+ */
+export function processLockHolderSeen(
+  lockTarget: string,
+  readText: (path: string) => string,
+): ProcessLockHolderSeen {
+  let text: string;
+  try {
+    text = readText(`${lockTarget}${HOLDER_SUFFIX}`);
+  } catch (err) {
+    return (err as { readonly code?: unknown }).code === "ENOENT"
+      ? { kind: "absent" }
+      : { kind: "unreadable" };
+  }
+  const holder = parseHolder(text);
+  if (holder === null) return { kind: "unreadable" };
+  const { pid, started, at } = holder;
+  return { kind: "record", holder: { pid, started, at } };
 }

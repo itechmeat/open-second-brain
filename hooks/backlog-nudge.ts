@@ -91,7 +91,7 @@ async function main(): Promise<void> {
         await buildMiningCensus(vault, {
           policy,
           platformDirsEnv: processDirsEnv(),
-          safeguard: ceilingSafeguard(ceilingMs),
+          safeguard: await ceilingSafeguard(ceilingMs),
           configPath: defaultConfigPath(),
         })
       ).undistilled;

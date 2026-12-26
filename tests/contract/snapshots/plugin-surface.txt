@@ -104,18 +104,6 @@
             "statusMessage": "O2B: capturing session end",
             "timeout": 10,
             "type": "command"
-          },
-          {
-            "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" pulse-session-end; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-session-end; exit 0",
-            "statusMessage": "O2B: ending this session's pulse work lines",
-            "timeout": 10,
-            "type": "command"
-          },
-          {
-            "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" gap-promote; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook gap-promote; exit 0",
-            "statusMessage": "O2B: promoting recurring recall gaps (opt-in)",
-            "timeout": 10,
-            "type": "command"
           }
         ],
         "matcher": "*"

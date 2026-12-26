@@ -253,13 +253,22 @@ describe("parseTranscript — the owner's last message (the pulse ask rule)", ()
       [
         ccUser("Earlier question"),
         ccAssistantText("Earlier answer"),
-        ccUser("Merge the fix when it is green.<system-reminder>vault text</system-reminder>"),
+        ccUser("Merge the fix when it is green.\n<system-reminder>vault text</system-reminder>"),
         ccAssistantToolUse("Bash", { command: "bun test" }),
         ccToolResult("toolu_Bash"),
         ccAssistantText("Waiting for your word."),
       ].join("\n"),
     );
-    expect(sig.userPrompt).toBe("Merge the fix when it is green. ");
+    expect(sig.userPrompt).toBe("Merge the fix when it is green.\n");
+  });
+
+  test("Claude: a reminder that never closes hides its text, a tag named in a sentence stays", () => {
+    const promptOf = (text: string): string | null =>
+      parseTranscript([ccUser(text), ccAssistantText("Done.")].join("\n")).userPrompt;
+    expect(promptOf("Ship it.\n<system-reminder>\nvault text")).toBe("Ship it.\n");
+    expect(promptOf("Why does <system-reminder> stand here?")).toBe(
+      "Why does <system-reminder> stand here?",
+    );
   });
 
   test("Claude: a turn the person did not start has no owner message", () => {
@@ -274,7 +283,12 @@ describe("parseTranscript — the owner's last message (the pulse ask rule)", ()
       isCompactSummary: true,
       message: { role: "user", content: "This session is being continued" },
     });
-    for (const start of [meta, notification, compact])
+    const peer = JSON.stringify({
+      type: "user",
+      origin: { kind: "peer" },
+      message: { role: "user", content: "A message of another agent" },
+    });
+    for (const start of [meta, notification, compact, peer])
       expect(parseTranscript([start, ccAssistantText("Done.")].join("\n")).userPrompt).toBeNull();
   });
 

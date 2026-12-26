@@ -99,7 +99,15 @@ export {
   dreamSessionRunOf,
   insideDreamSession,
 } from "./session-adapter.ts";
-export type { SessionAdapterId, SessionToolCall, SessionTurn } from "./session-adapter.ts";
+export type {
+  PlacedTurn,
+  SessionAdapterId,
+  SessionToolCall,
+  SessionToolOutcome,
+  SessionTurn,
+  TranscriptPlace,
+  TranscriptRead,
+} from "./session-adapter.ts";
 export {
   SKILL_BENCHMARKS_DIR,
   SKILL_BENCHMARKS_ROOT_REL,
@@ -146,6 +154,7 @@ export {
   isWindows,
   noVaultRootFrom,
   MissingOperationError,
+  repositoryFiltersOff,
   requireMembers,
   requireOperationFacts,
   requireOwnerProtection,
@@ -165,6 +174,7 @@ export type {
   OwnerWarning,
   DeviceIdReader,
   PlatformDirsEnv,
+  RepositoryFiltersOff,
 } from "./platform-dirs.ts";
 export {
   commandForGivenConfig,

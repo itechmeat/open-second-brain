@@ -477,6 +477,8 @@ export const BOARD_HTML_REL = "board/board.html";
 export const BOARD_HTML_STAMP_REL = "board/html-opened.json";
 export const BOARD_HTML_LOCK_REL = "board/html-open.lock";
 export const BOARD_HTML_STAGE_REL = "board/html-stage";
+/** The records of observed work, which go with the page. */
+export const BOARD_OBSERVED_WORK_REL = "board/observed-work";
 
 /**
  * The device-local dual-write status file (failure and skip counters):

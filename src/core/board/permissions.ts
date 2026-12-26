@@ -3,9 +3,9 @@
  *
  * {@link permitTransition} decides whether one record may make its
  * transition, keyed by the source state (the state the record's `seen`
- * heads give, design D3.5), the state it asks for, its actor and what it
- * carries (`relay`, `evidence`, `rule`). Authority does not order
- * records: this table is the decision. The writers ask it before writing
+ * heads give, design D3.5; for the rule `observed` the state the applied
+ * records give), the state it asks for, its actor and what it carries
+ * (`relay`, `evidence`, `rule`). Authority does not order records: this table is the decision. The writers ask it before writing
  * and the fold asks it again for every record, so a record an old or
  * foreign writer wrote that merely names a rule is refused when the
  * rule's condition does not hold in the records the fold holds.
@@ -53,9 +53,11 @@ import {
   REFUSAL_EXPIRY_NOT_DUE,
   REFUSAL_GRANDCHILD,
   REFUSAL_LOOKS_DONE,
+  REFUSAL_NEEDS_NOTE,
   REFUSAL_NEEDS_RELAY,
   REFUSAL_NOT_PERMITTED,
   REFUSAL_OPEN_CHILDREN,
+  REFUSAL_OTHER_HAND,
   REFUSAL_PARENT_CLOSED,
   REFUSAL_ROUTE_NOT_HELD,
   REFUSAL_TARGET_CLOSED,
@@ -65,6 +67,7 @@ import {
   RELAYED_ORIGIN,
   RULE_CORROBORATED,
   RULE_EXPIRY,
+  RULE_OBSERVED,
   RULE_ROUTED,
   STATE_DEFERRED,
   STATE_EXPIRED,
@@ -84,6 +87,16 @@ export type BoardSourceState = "nothing" | "projected" | BoardState;
 export interface PermitRecord {
   readonly kind: string;
   readonly body: RecordBody;
+}
+
+/** What the applied records say of a card a record of the rule `observed` concerns. */
+export interface ObservedCardFacts {
+  /** Whether the rule made the card. */
+  readonly own: boolean;
+  /** Whether another hand moved, closed, deferred or undid it: the rule is done with it. */
+  readonly otherHand: boolean;
+  /** Whether a note of the rule stands since its last move. */
+  readonly noted: boolean;
 }
 
 /** The facts of the rule checks, supplied by the fold from the records it holds. */
@@ -116,6 +129,8 @@ export interface PermitRules {
     readonly authority: Authority;
     readonly body?: RecordBody;
   };
+  /** The card a record of the rule `observed` concerns, or the one its create joins. */
+  readonly observedCard?: ObservedCardFacts;
 }
 
 /** The input of {@link permitTransition}. */
@@ -285,6 +300,47 @@ function permitCreate(
   return verdict.ok ? permitParent(body, rules) : verdict;
 }
 
+/** Whether every quote of a create is a checked one of the user's own turn. */
+function quotesChecked(body: RecordBody): boolean {
+  const entries = (body["evidence"] ?? []) as ReadonlyArray<BoardEvidenceEntry>;
+  return (
+    entries.length > 0 &&
+    entries.every((e) => e.checked === true && e.generated === false && e.role === "user")
+  );
+}
+
+/**
+ * The whole row of the rule `observed` (spec board-observed-work "The rule
+ * has a narrow permission"): it creates a request in Doing with a checked
+ * quote, and on a card it made, while no other hand moved it, it writes a
+ * note, moves between Doing and To do and closes as done with evidence.
+ * Everything else is refused here, so no other row has to name the rule.
+ */
+function permitObserved({ from, to, record, rules }: PermitInput): Permit {
+  const { kind, body } = record;
+  const card = rules.observedCard;
+  const creates = kind === CARD_CREATE_KIND;
+  if (creates) {
+    // A child would hold another hand's card open, so a card of the rule has no parent.
+    const request = from === "nothing" && to === COLUMN_DOING && body["origin"] === RELAYED_ORIGIN;
+    if (!request || (body["parent"] ?? null) !== null || !quotesChecked(body)) return NOT_PERMITTED;
+    if (card === undefined) return OK;
+  }
+  if (card === undefined || !card.own) return NOT_PERMITTED;
+  if (card.otherHand) return no(REFUSAL_OTHER_HAND);
+  if (creates || kind === CARD_NOTE_KIND) return OK;
+  if (from !== COLUMN_DOING && from !== COLUMN_TODO) return NOT_PERMITTED;
+  if (kind === CARD_MOVE_KIND) {
+    if (from === COLUMN_TODO) return to === COLUMN_DOING ? OK : NOT_PERMITTED;
+    if (to !== COLUMN_TODO) return NOT_PERMITTED;
+    return card.noted ? OK : no(REFUSAL_NEEDS_NOTE);
+  }
+  if (kind === CARD_CLOSE_KIND && body["reason"] === COLUMN_DONE && hasText(body, "evidence")) {
+    return (rules.openChildren ?? []).length > 0 ? no(REFUSAL_OPEN_CHILDREN) : OK;
+  }
+  return NOT_PERMITTED;
+}
+
 /** The fields of an edit, each with its row of the table. */
 function permitEdit(
   from: BoardSourceState,
@@ -380,6 +436,7 @@ export function permitTransition(input: PermitInput): Permit {
   if (rule !== undefined && !(BOARD_RULES as ReadonlyArray<unknown>).includes(rule)) {
     return no(REFUSAL_UNKNOWN_RULE);
   }
+  if (rule === RULE_OBSERVED) return permitObserved(input);
   if (from === "projected") {
     if (record.kind === BOARD_PLACEMENT_KIND) {
       return isOpenColumn(to) || to === from ? humanOrAgent(actor) : NOT_PERMITTED;

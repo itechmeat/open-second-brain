@@ -19,6 +19,10 @@
       "until": "core/runtime claims this file and the import uses its door"
     },
     {
+      "imports": "core/delivery/anticipatory-queue.ts",
+      "until": "core/delivery claims this file and the import uses its door"
+    },
+    {
       "imports": "core/discipline/legacy-jobs.ts",
       "until": "core/brain/sessions claims this file and the import uses its door"
     },
@@ -36,6 +40,10 @@
     },
     {
       "imports": "core/state/machine-state.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/constants.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

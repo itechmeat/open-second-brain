@@ -27,7 +27,9 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   repository: {
     "./git/reader.ts": [
       "GIT_PROBE_TIMEOUT_MS",
+      "GitUnansweredError",
       "checkoutStateOf",
+      "commitsSince",
       "derivedStoreGitState",
       "holdsCommit",
       "readCheckoutState",
@@ -35,6 +37,8 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
       "readGitWorkspaceIdentity",
       "readLocalBranches",
       "readNewestCommitSubjects",
+      "readWorkCheckout",
+      "uncommittedPaths",
     ],
   },
   history: {
@@ -73,7 +77,13 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ProjectHistoryResumeGroup",
   ],
   "./architect/manifests.ts": ["ManifestReading"],
-  "./git/reader.ts": ["CheckoutState", "GitRepositoryLayout"],
+  "./git/reader.ts": [
+    "CheckoutState",
+    "GitRepositoryLayout",
+    "GitUnansweredCode",
+    "WorkCheckout",
+    "WorkCommit",
+  ],
   "./git/store.ts": ["GitCommitFilter", "GitCommitRecord"],
   "./partner/codegraph-report.ts": ["CodegraphReport"],
   "./resume/facts.ts": ["ResumeCheckout", "ResumeEvent", "ResumeFacts", "ResumeRecord"],

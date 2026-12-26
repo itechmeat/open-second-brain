@@ -85,6 +85,12 @@ export interface BoardHealthGroup extends Pick<
   "captureHealth"
 > {}
 
+/** The cards that follow the work of sessions, brought in line after a captured event. */
+export interface BoardObservedGroup extends Pick<
+  typeof import("./observed-work.ts"),
+  "observeWork"
+> {}
+
 /** What the board pages of the human view are made with: the vault projection, the columns and the marks. */
 export interface BoardViewGroup
   extends
@@ -133,6 +139,7 @@ export interface BoardGroups {
   readonly settings: BoardSettingsGroup;
   readonly names: BoardNamesGroup;
   readonly health: BoardHealthGroup;
+  readonly observed: BoardObservedGroup;
   readonly view: BoardViewGroup;
   readonly dreamWork: BoardDreamWorkGroup;
   readonly page: BoardPageGroup;
@@ -161,6 +168,7 @@ export interface BoardHandle {
   settings(): Promise<BoardSettingsGroup>;
   names(): Promise<BoardNamesGroup>;
   health(): Promise<BoardHealthGroup>;
+  observed(): Promise<BoardObservedGroup>;
   view(): Promise<BoardViewGroup>;
   dreamWork(): Promise<BoardDreamWorkGroup>;
   page(): Promise<BoardPageGroup>;
@@ -256,6 +264,12 @@ export function openBoard(): BoardHandle {
       const captureHealth = await import("./capture-health.ts");
       return {
         captureHealth: captureHealth.captureHealth,
+      };
+    },
+    async observed(): Promise<BoardObservedGroup> {
+      const observedWork = await import("./observed-work.ts");
+      return {
+        observeWork: observedWork.observeWork,
       };
     },
     async view(): Promise<BoardViewGroup> {

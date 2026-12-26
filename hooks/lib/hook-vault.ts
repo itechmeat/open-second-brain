@@ -19,6 +19,8 @@
 import { discoverConfig, resolveVault } from "../../src/core/config.ts";
 import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
+import { inspectStore } from "../../src/core/store/store-inspect.ts";
+import { resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 import type { AnswerQuoteCheckReads } from "../../src/core/runtime/index.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
@@ -55,17 +57,30 @@ function loadHookConfig(configPath?: string): ConfigDiscovery | null {
 }
 
 function configuredHookVault(): ServedHookVault {
-  const config = loadHookConfig();
+  let config: ConfigDiscovery | null = null;
+  let failure: ServedHookVault["failure"];
+  try {
+    config = discoverConfig();
+  } catch (error) {
+    failure = { error };
+  }
   let vault: string | null;
   try {
     vault = config === null ? resolveVault() : resolveVault(config.path, { discovery: config });
-  } catch {
-    return { vault: null, unreachable: null, config };
+  } catch (error) {
+    return { vault: null, unreachable: null, config, failure: failure ?? { error } };
   }
-  if (vault === null || vault.trim() === "") return { vault: null, unreachable: null, config };
+  return { ...servedHookVault(vault), config, ...(failure === undefined ? {} : { failure }) };
+}
+
+/** How the resolved `vault` is served: its folder may be gone, or not to be examined. */
+function servedHookVault(
+  vault: string | null,
+): Pick<ServedHookVault, "vault" | "unreachable" | "missing"> {
+  if (vault === null || vault.trim() === "") return { vault: null, unreachable: null };
   // The common case costs one look and loads nothing more: a hook runs on
   // every tool call, and the store-only module pulls in the lock modules.
-  if (lookAtDirectory(vault) === "present") return { vault, unreachable: null, config };
+  if (lookAtDirectory(vault) === "present") return { vault, unreachable: null };
   try {
     const storeOnly = require("../../src/core/store/store-only.ts") as StoreOnlyModule;
     const served = storeOnly.servedVault(vault);
@@ -73,11 +88,10 @@ function configuredHookVault(): ServedHookVault {
     return {
       vault: served.vault,
       unreachable: served.unreachable,
-      config,
       ...(missing !== null ? { missing: { vault: missing.vault, notice: missing.notice } } : {}),
     };
   } catch {
-    return { vault, unreachable: null, config };
+    return { vault, unreachable: null };
   }
 }
 
@@ -87,6 +101,8 @@ interface ServedHookVault {
   readonly unreachable: UnreachableVault | null;
   /** The machine config the vault was resolved from (`null`: unreadable). */
   readonly config: ConfigDiscovery | null;
+  /** Why the machine config could not be read, or the vault not be resolved. */
+  readonly failure?: { readonly error: unknown };
   /** The configured vault's folder is not there, on a machine that has not switched. */
   readonly missing?: { readonly vault: string; readonly notice: string };
 }
@@ -120,21 +136,36 @@ export interface HookTarget {
  * cannot be reached is served from the store, and the target names why.
  */
 export function resolveHookTarget(): HookTarget | null {
-  const { vault, unreachable, missing, config } = configuredHookVault();
+  return targetOf(configuredHookVault(), () => configuredStore() !== null);
+}
+
+/** The target `served` comes to on a machine that has a store when `holdsStore` says so. */
+function targetOf(served: ServedHookVault, holdsStore: () => boolean): HookTarget | null {
+  const { vault, unreachable, missing, config } = served;
   if (vault !== null) {
     return { vault, hasVault: true, config, ...(missing !== undefined ? { missing } : {}) };
   }
-  try {
-    if (configuredStore() === null) return null;
-  } catch {
-    return null;
-  }
+  if (!holdsStore()) return null;
   return {
     vault: noVaultRoot(),
     hasVault: false,
     config,
     ...(unreachable !== null ? { unreachable } : {}),
   };
+}
+
+/**
+ * {@link resolveHookTarget} for an event that can wait: `null` only on a
+ * machine with neither a vault nor a store. Throws the reason when that
+ * cannot be told: the machine config or the store cannot be read, the vault
+ * cannot be resolved, or it is out of reach and no store stands in for it.
+ */
+export function targetOfWaitingEvent(): HookTarget | null {
+  const served = configuredHookVault();
+  if (served.failure !== undefined) throw served.failure.error;
+  const target = targetOf(served, () => inspectStore(resolveConfiguredStoreRoot().root) !== null);
+  if (target === null && served.unreachable !== null) throw served.unreachable.error;
+  return target;
 }
 
 /**

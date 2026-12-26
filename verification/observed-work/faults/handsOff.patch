@@ -1,0 +1,10 @@
+--- a/src/core/board/permissions.ts
++++ b/src/core/board/permissions.ts
+@@ -327,7 +327,6 @@
+     if (card === undefined) return OK;
+   }
+   if (card === undefined || !card.own) return NOT_PERMITTED;
+-  if (card.otherHand) return no(REFUSAL_OTHER_HAND);
+   if (creates || kind === CARD_NOTE_KIND) return OK;
+   if (from !== COLUMN_DOING && from !== COLUMN_TODO) return NOT_PERMITTED;
+   if (kind === CARD_MOVE_KIND) {

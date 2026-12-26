@@ -63,7 +63,9 @@ open-second-brain`.
   `hooks/post-write-reminder.ts` appends the logging nudge.
 - **Session capture and the stop-log guardrail** - the `Stop` / `SessionEnd`
   hooks capture the session and check that an artifact turn logged a Brain
-  event, mirroring the Claude Code behavior.
+  event, mirroring the Claude Code behavior. The capture hook writes the event
+  down and returns; a background worker captures it, and after a session's end
+  ends its lines on the pulse board and promotes recurring gaps when that is on.
 
 Every hook is fail-soft: a missing vault or runtime error never breaks the grok
 session.

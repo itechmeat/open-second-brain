@@ -206,6 +206,11 @@ export function quoteWordCount(quote: string): number {
   return words;
 }
 
+/** `text` as the quote match reads it: without the marks of lists, quoted lines and emphasis. */
+export function quoteForm(text: string): string {
+  return normalizeForQuoteComparison(text);
+}
+
 /**
  * Where `quote` stands in `text`, both compared in the normalised form of
  * the pledge intake: one contiguous span of the normalised text whose two

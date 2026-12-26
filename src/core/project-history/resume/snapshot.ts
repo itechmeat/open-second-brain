@@ -31,7 +31,7 @@ export interface SessionSnapshot {
 export function sessionSnapshot(
   facts: Pick<
     ResumeFacts,
-    "project" | "self" | "now" | "records" | "recordsSince" | "events" | "tells"
+    "project" | "self" | "now" | "records" | "recordsSince" | "events" | "waitingEnds" | "tells"
   >,
   newestRecordAt: string | null,
 ): SessionSnapshot | null {
@@ -57,24 +57,35 @@ export function sessionSnapshot(
   const own = events.filter((event) => event.sessions.some((stamp) => names.has(stamp)));
   const first = own[0]!;
   const last = own.at(-1)!;
+  // An end that was taken and not yet written down is an end all the same,
+  // unless the log holds something later: the session was resumed.
+  const waiting = last.ends
+    ? undefined
+    : facts.waitingEnds.findLast(
+        (end) =>
+          Date.parse(end.at) >= Date.parse(last.at) &&
+          [...names].some((stamp) => stamp.startsWith(end.session)),
+      );
+  const ended = last.ends || waiting !== undefined;
+  const lastAt = waiting?.at ?? last.at;
 
-  if (newestRecordAt !== null && Date.parse(newestRecordAt) > Date.parse(last.at)) return null;
+  if (newestRecordAt !== null && Date.parse(newestRecordAt) > Date.parse(lastAt)) return null;
   if (facts.records.some((record) => record.session !== null && names.has(record.session))) {
     return null;
   }
   if (facts.recordsSince === null || Date.parse(facts.recordsSince) > Date.parse(first.at)) {
     return null;
   }
-  if (!last.ends && now.getTime() - Date.parse(last.at) < RESUME_SILENCE_MS) return null;
+  if (!ended && now.getTime() - Date.parse(lastAt) < RESUME_SILENCE_MS) return null;
 
   const told: ResumeEvent[] = [];
   for (const event of own.toReversed()) {
     if (told.length < EVENTS_SHOWN && says(event)) told.unshift(event);
   }
   const agent = newest.agent === null ? "" : `${clip(newest.agent, AGENT_MAX_CHARS)}, `;
-  const at = `${minuteOf(last.at)} UTC`;
+  const at = `${minuteOf(lastAt)} UTC`;
   return {
-    head: last.ends
+    head: ended
       ? `Last session: ${agent}ended ${at}.`
       : `Last session: ${agent}last seen ${at}, no end recorded; it may still be running.`,
     lines: told.map((event) => {

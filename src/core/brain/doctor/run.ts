@@ -1345,6 +1345,7 @@ const DOCTOR_HOST_MEMBERS = Object.freeze([
   "readRulesBlock",
   "RulesBlockError",
   "selfHealUpgradeLockAdvice",
+  "captureOutbox",
 ] as const satisfies ReadonlyArray<keyof DoctorHost>);
 
 /** Refuse by name, before any read or write, a host record that lacks a member. */

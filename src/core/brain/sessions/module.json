@@ -9,7 +9,8 @@
     "core/fs",
     "core/paths",
     "core/rules",
-    "core/runtime"
+    "core/runtime",
+    "core/text"
   ],
   "exceptions": [
     {
@@ -42,7 +43,7 @@
     },
     {
       "imports": "core/brain/dedup-hash.ts",
-      "until": "core/paths claims this file and the import uses its door"
+      "until": "core/egress claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/import-census.ts",

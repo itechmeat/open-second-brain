@@ -327,6 +327,11 @@ describe("leaving a partition, the core", () => {
       "board.clearQuietNoticeDay",
     ],
     [
+      "the removal of the board's records of observed work",
+      { board: { ...PARTITION_DEPARTURE.board, clearObservedWork: undefined } },
+      "board.clearObservedWork",
+    ],
+    [
       "the board's view target resolution",
       { board: { ...PARTITION_DEPARTURE.board, viewTargets: undefined } },
       "board.viewTargets",

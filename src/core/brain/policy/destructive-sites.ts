@@ -364,17 +364,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
 
     "src/core/delivery/anticipatory-queue.ts": {
       calls: ["renameSync", "unlinkSync"],
-      recovery: UNARCHIVED_BRAIN,
+      recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "the anticipatory refresh queue under the device-local store state, never in the " +
-        "vault: a request file is renamed from its `.tmp` into place (the rename publishes " +
-        "it; nothing is displaced), renamed again to its attempt name while the worker " +
-        "refreshes, and unlinked only after that refresh (processed at once; a lost " +
-        "request costs one cache refresh on the next read, the cache is a derived pack), " +
-        "a file that is not a request or that killed a worker on every attempt is " +
-        "unlinked unread, a `.tmp` a killed hook never renamed is swept after ten minutes. " +
-        "Its worker lock is the store's process lock (`process-lock.ts`), released there " +
-        "only while the holder record still carries its own token.",
+        "the capture outbox, device-local state and never in the vault: one file per event of " +
+        "a session, renamed from its `.tmp` into place (nothing is displaced), renamed to its " +
+        "attempt name while it is captured and back when the store refuses it, and unlinked " +
+        "only after its capture. An event that fails three times is renamed into `parked/` " +
+        "beside a note and not lost; what waited or lay there for 14 days, and the oldest of " +
+        "more than 256 parked ones, is unlinked and counted as a skipped write. A `.tmp` a " +
+        "killed hook never renamed is swept after ten minutes. Its locks are the store's " +
+        "process lock (`process-lock.ts`), released there only while the holder record still " +
+        "carries its own token.",
     },
 
     // --- Rewrites through a temp file ------------------------------------
@@ -556,6 +556,25 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "publishes the board HTML page and its stamp in the store's device state by staged file and rename, and removes only its staging folder, its temp file and its own lock mark; nothing under Brain is touched.",
     },
+    "src/core/board/departure.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the records of observed work in the store's device state when this machine leaves " +
+        "the private partition; the cards they followed went with the partition, and no vault " +
+        "or store record is touched.",
+    },
+    "src/core/board/observed-record.ts": {
+      calls: ["rmSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the record of one session's observed work, in the store's device state and never in a " +
+        "vault: removed after its last look, seven days after its last change (seven more when " +
+        "that look fails), when the transcript it was read from is gone or was rewritten, and " +
+        "when `board.capture` is off. The card on the board stays; a session that works on is " +
+        "seen anew.",
+    },
+
     "src/core/board/quiet-notice-day.ts": {
       calls: ["unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
@@ -884,7 +903,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "removes the board page and stamp, digest cache, session paths index and stale board lock mark in store device state when a private partition leaves; no Brain page or store record is touched.",
+        "removes the board page and stamp, digest cache, session paths index, records of observed work and stale board lock mark in store device state when a private partition leaves or is lost; no Brain page or store record is touched.",
     },
     "src/core/store/process-lock.ts": {
       calls: ["unlinkSync"],

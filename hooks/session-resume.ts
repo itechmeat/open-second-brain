@@ -14,6 +14,11 @@
  * `core/project-history`; this file reads: git first, then the newest part
  * of the log, the handoffs and the digests (`lib/resume-reads.ts`).
  *
+ * A session that ended a moment ago may not be captured yet. Its end is then
+ * taken from the queue of the session capture hook, and only where handoff
+ * notes are on (`session_handoff`) does the start wait for the note, half a
+ * second at most (`lib/waiting-ends.ts`).
+ *
  * With `write_approval.report_settled` on, every start but one after a
  * compaction also says, before the block, what became of the writes this
  * agent staged for review (design D7, `lib/settled-writes.ts`). Taking such a
@@ -31,6 +36,7 @@ import {
   promptMemoryDeferred,
   readDeviceId,
   resolveProjectResumeEnabled,
+  resolveSessionHandoff,
   resolveWriteApprovalReportSettled,
 } from "../src/core/config.ts";
 import { automatedRun } from "./lib/automated-run.ts";
@@ -98,6 +104,23 @@ function written(output: string): Promise<boolean> {
   });
 }
 
+/**
+ * The session ends that wait in the capture outbox `dir`, after the wait for
+ * a handoff note where such notes are on. The usual start lists one folder
+ * and loads nothing for it. An outbox that cannot be read holds none here.
+ */
+async function waitingEndsIn(dir: string, list: (path: string) => string[]) {
+  const began = Date.now();
+  try {
+    if (!list(dir).some((name) => name.includes("-end-"))) return { found: [], waitedMs: 0 };
+    const { handoffWritten, waitingEnds } = await import("./lib/waiting-ends.ts");
+    if (resolveSessionHandoff()) await handoffWritten(dir);
+    return { found: waitingEnds(dir), waitedMs: Date.now() - began };
+  } catch {
+    return { found: [], waitedMs: Date.now() - began };
+  }
+}
+
 /** The block for a session of id `hostSessionId` that starts in `cwd`. */
 async function projectBlock(
   cwd: string,
@@ -120,8 +143,10 @@ async function projectBlock(
     { isStoreOnly },
     { isInVault, readResumeFacts },
     { sessionKey, sessionStamp },
-    { existsSync, realpathSync },
-    { relative, sep },
+    { existsSync, readdirSync, realpathSync },
+    { join, relative, sep },
+    { storesStateDir },
+    { CAPTURE_OUTBOX_DIR },
   ] = await Promise.all([
     import("../src/core/project-history/index.ts"),
     import("../src/core/store/store-only.ts"),
@@ -129,6 +154,8 @@ async function projectBlock(
     import("../src/core/text/index.ts"),
     import("node:fs"),
     import("node:path"),
+    import("../src/core/store/store-paths.ts"),
+    import("../src/core/store/constants.ts"),
   ]);
   const history = await openProjectHistory().groups("repository", "resume");
   const project = place.identity;
@@ -145,7 +172,7 @@ async function projectBlock(
   const left = () => until(gitUntil);
   // What a record is compared with is asked once the reads are done, out of
   // what they left of the budget.
-  const late = () => until(Math.min(deadline, Date.now() + GIT_BUDGET_MS));
+  const late = () => until(Math.min(deadline + ends.waitedMs, Date.now() + GIT_BUDGET_MS));
   const identity = inRepository ? history.readGitWorkspaceIdentity(cwd, left()) : null;
   // A project linked below the top of the checkout may have neighbours in it:
   // only commits that touch its own folder are its own.
@@ -162,6 +189,8 @@ async function projectBlock(
       })
     : [];
 
+  const outbox = join(storesStateDir(), CAPTURE_OUTBOX_DIR);
+  const ends = await waitingEndsIn(outbox, readdirSync);
   const now = new Date();
   const reads = readResumeFacts({
     from: isStoreOnly({ vault })
@@ -170,7 +199,8 @@ async function projectBlock(
     device: device ?? "",
     project: project.key,
     now,
-    deadline,
+    // The wait for a handoff note takes nothing from the reads.
+    deadline: deadline + ends.waitedMs,
     parse: history,
   });
   const self =
@@ -181,6 +211,7 @@ async function projectBlock(
     project: { key: project.key, name: project.name },
     self: self.filter((stamp) => stamp !== null),
     now,
+    waitingEnds: ends.found,
     checkout: {
       state: history.checkoutStateOf(identity, { project: project.key, device }),
       branch: identity?.branch ?? null,

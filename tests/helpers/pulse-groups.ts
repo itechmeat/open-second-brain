@@ -17,6 +17,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
     "./identity.ts": [
       "pulseEarlierProjectOf",
       "pulseFolderKeyOf",
+      "pulseGoneProjectOf",
       "pulseGroupOf",
       "pulseKnownIn",
       "pulseProjectOf",

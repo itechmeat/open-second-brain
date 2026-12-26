@@ -28,7 +28,7 @@ import { dirname, join } from "node:path";
 
 import type { DreamWorkItem } from "../dream/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { deviceStateDirFor } from "../store/store-paths.ts";
+import { BOARD_OBSERVED_WORK_REL, deviceStateDirFor } from "../store/store-paths.ts";
 import type { SourceTurn } from "./provenance.ts";
 
 /** The one open offer of a log (D8.1). */
@@ -137,6 +137,15 @@ export function narrowToOwner(dir: string): void {
 /** `<device state>/board/scanned.json` of the store `storeId`. */
 export function scanLedgerPath(storeId: string): string {
   return join(deviceStateDirFor(storeId), "board", "scanned.json");
+}
+
+/**
+ * `<device state>/board/observed-work` of the store `storeId`: the records of
+ * `observed-record.ts`. It stands here, where the leave of a partition loads
+ * the board's device files, so that the leave loads no file more to remove it.
+ */
+export function workRecordsDir(storeId: string): string {
+  return join(deviceStateDirFor(storeId), BOARD_OBSERVED_WORK_REL);
 }
 
 const turn = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;

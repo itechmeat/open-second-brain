@@ -9,6 +9,8 @@ import { openProjectHistory, type ResumeFacts } from "../../../src/core/project-
 import { before, ended, note, resumeFacts, resumeRecord } from "../../helpers/resume-facts.ts";
 
 const { resumeBlock } = await openProjectHistory().resume();
+/** A stamp of the length the log holds. */
+const STAMP = "0123456789abcdef".repeat(2);
 const TEN = Array.from({ length: 10 }, (_, i) => note(70 - i, `step ${i}`));
 
 const blockOf = (over: Partial<ResumeFacts>): string => resumeBlock(resumeFacts(over)) ?? "";
@@ -96,6 +98,24 @@ describe("a snapshot claims no more than is known", () => {
     const over = blockOf({ events: [...LATE, ended(4, "session-a")] });
     expect(over).toContain("Last session: agent-a, ended 2026-06-10 11:56 UTC.");
     expect(over).toContain("just now");
+  });
+
+  test("an end that still waits to be written down counts as the end", () => {
+    const events = [note(35, "early", STAMP), note(5, "just now", STAMP)];
+    const waitingEnds = [{ session: STAMP.slice(0, 16), at: before(4) }];
+    const block = blockOf({ events, waitingEnds });
+    expect(block).toContain("Last session: agent-a, ended 2026-06-10 11:56 UTC.");
+    expect(block).toContain("just now");
+    // As with an end in the log, a record from before it is older work.
+    const older = resumeRecord({ session: "session-b", at: before(4.5), request: "Old work" });
+    expect(blockOf({ events, waitingEnds, records: [older] })).not.toContain("Old work");
+  });
+
+  test("a waiting end of another session, or from before the last event, ends nothing", () => {
+    const events = [note(35, "early", STAMP), note(5, "just now", STAMP)];
+    const other = { session: "f".repeat(16), at: before(4) };
+    const earlier = { session: STAMP.slice(0, 16), at: before(6) };
+    expect(blockOf({ events, waitingEnds: [earlier, other] })).toBe("");
   });
 
   test("a session that went on after an end is not over", () => {

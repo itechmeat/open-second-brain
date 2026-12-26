@@ -13,8 +13,8 @@
  *     capture-classified, and at least one missing item is still not on
  *     disk: re-run the recorded payload.
  *   - {@link DEAD_LETTER_RECOVERY_CATEGORY.pending} - the session's
- *     landed items sit staged in the write-approval queue: the exit is
- *     the queue, not a re-run.
+ *     landed items, or all its missing ones, sit staged in the
+ *     write-approval queue: the exit is the queue, not a re-run.
  *   - {@link DEAD_LETTER_RECOVERY_CATEGORY.reExtract} - nothing to
  *     re-run (a payload-less v1 letter, a payload that no longer passes
  *     the lane's own validation): mine the session again.
@@ -273,12 +273,11 @@ function resolveMissingItems(
  * cannot disagree.
  *
  * A schema-2 item frozen by the extractor carries `dedup_hash`: the hash
- * of the RAW text, stored at freeze time beside the REDACTED fields (the
- * letter is redacted at rest, so recomputing over its fields would hash
- * the placeholder text and never match what the original delivery wrote
- * into the dedup index). The stored hash IS the original delivery
- * identity; the recomputation is the fallback for letters frozen by an
- * older build, whose fields are the raw ones.
+ * the original delivery had, stored at freeze time beside the REDACTED
+ * fields. A version whose hash did not hide credentials itself wrote one
+ * that no recomputation over these fields gives. The stored hash IS the
+ * original delivery identity; the recomputation is the fallback for
+ * letters frozen by an older build, whose fields are the raw ones.
  */
 const FROZEN_DEDUP_HASH_KEY = "dedup_hash";
 
@@ -294,6 +293,12 @@ function itemDedupHash(item: ExtractedSignalItem): string {
     ...(scope ? { scope } : {}),
   });
 }
+
+/**
+ * Delivered means approved: a staged signal is told by the category
+ * `pending`, which names the queue to review.
+ */
+const ON_DISK = Object.freeze({ staged: false });
 
 /**
  * The inbox topics a payload-less (schema-1) letter can be re-measured
@@ -492,7 +497,7 @@ export function classifyDeadLetter(
   // the letter's subject - its missing items - exists on disk, which is
   // true even if the session has since been ignored or forgotten.
   const payload = recoverablePayload(record);
-  const dedup = buildDedupIndex(vault);
+  const dedup = buildDedupIndex(vault, ON_DISK);
   const resolvedMissing =
     payload !== null ? resolveMissingItems(record.missing, payload.items) : null;
   if (payload !== null && resolvedMissing !== null && resolvedMissing.unresolved !== null) {
@@ -571,11 +576,27 @@ export function classifyDeadLetter(
     // the module refuses. The same gate, over the same items, is run here
     // so the state is named before a command promises a re-run.
     if (undelivered.length > 0) {
+      // The commit writes no signal that is staged already, whichever
+      // session staged it: with nothing else to write the queue is the exit.
+      const known = buildDedupIndex(vault);
+      const waiting = undelivered.flatMap((item) => known.get(itemDedupHash(item)) ?? []);
       const denylist = opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
       const refusals = undelivered
+        .filter((item) => !known.has(itemDedupHash(item)))
         .map((item) => opts.policy.classifyDurability(item.principle, { denylist }))
         .filter((verdict) => !verdict.durable);
-      if (refusals.length === undelivered.length) {
+      const writesNothing = waiting.length + refusals.length === undelivered.length;
+      if (writesNothing && waiting[0] !== undefined) {
+        const rest = refusals.length === 0 ? "" : `, and the durability gate refuses the rest`;
+        return Object.freeze({
+          category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
+          reason:
+            `${waiting.length} of ${undelivered.length} undelivered missing item(s) sit in the ` +
+            `write-approval queue${rest}; review the queue instead of re-running the payload`,
+          command: `${PENDING_APPLY_COMMAND} ${waiting[0].id}`,
+        });
+      }
+      if (writesNothing) {
         const reasons = [
           ...new Set(
             refusals.flatMap((verdict) => (verdict.reason !== null ? [verdict.reason] : [])),
@@ -703,7 +724,7 @@ export function planRecovery(
       DEAD_LETTER_RECOVERY_CATEGORY.recover,
     );
   }
-  const dedup = buildDedupIndex(vault);
+  const dedup = buildDedupIndex(vault, ON_DISK);
   const denylist =
     opts.durabilityDenylist ?? opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
   const staged =
@@ -720,11 +741,13 @@ export function planRecovery(
   // cannot recover faithfully, and the classifier has already refused it
   // above.
   const replay = replayItems(dedup, record, resolvedMissingItemsOrThrow(record, payload.items));
+  // What the commit dedups against: the signals that wait for approval too.
+  const known = buildDedupIndex(vault);
   return Object.freeze({
     classification,
     items: Object.freeze(
       replay.map((item) => {
-        if (dedup.has(itemDedupHash(item))) {
+        if (known.has(itemDedupHash(item))) {
           return Object.freeze({ topic: item.topic, verdict: DEAD_LETTER_ITEM_VERDICT.dedup });
         }
         const verdict = opts.policy.classifyDurability(item.principle, { denylist });
@@ -818,7 +841,7 @@ export function applyRecovery(
   // nothing: the classifier has already refused any letter whose missing
   // keys do not resolve, and the shared refusal keeps that true on this
   // path too.
-  const dedup = buildDedupIndex(vault);
+  const dedup = buildDedupIndex(vault, ON_DISK);
   const replay = replayItems(dedup, record, resolvedMissingItemsOrThrow(record, payload.items));
   return opts.policy.commitExtractedSignals(
     vault,

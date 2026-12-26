@@ -22,6 +22,7 @@
  */
 
 import { readRegularText } from "../../src/core/fs/index.ts";
+import { personWords } from "../../src/core/text/index.ts";
 
 /** What a tool call returned, as the transcript holds it. */
 export interface ToolResult {
@@ -172,6 +173,8 @@ interface ClaudeRecord {
   readonly isMeta?: boolean;
   /** The summary a compaction left in place of the earlier turns. */
   readonly isCompactSummary?: boolean;
+  /** Who wrote the record, where the host says so: `human` for the person. */
+  readonly origin?: { readonly kind?: unknown } | null;
   readonly message?: {
     readonly role?: string;
     readonly content?: ClaudeContentBlock[] | string;
@@ -236,26 +239,24 @@ function parseClaude(lines: readonly string[]): TurnSignal {
 }
 
 /**
- * The person's words of a user record: its string content or its text
- * blocks, with any `<system-reminder>` span removed. Null for a record the
- * person did not write (a host's meta record, a compaction summary, a
- * background task's notification): a turn it started has no owner message.
+ * The person's words of a user record: its string content or its text blocks
+ * without what a host wrote into them. Null for a record the person did not
+ * write (a host's meta record, a compaction summary, a background task's
+ * notification): a turn it started has no owner message.
  */
 function claudeUserPrompt(record: ClaudeRecord): string | null {
   if (record.isMeta === true || record.isCompactSummary === true) return null;
+  const kind = record.origin?.kind;
+  if (kind !== undefined && kind !== null && kind !== "human") return null;
   const content = record.message?.content;
-  const raw =
-    typeof content === "string"
-      ? content
-      : Array.isArray(content)
-        ? content
-            .filter((block) => block?.type === "text" && typeof block.text === "string")
-            .map((block) => block.text)
-            .join("\n")
-        : "";
-  if (raw.trimStart().startsWith("<task-notification>")) return null;
-  const text = raw.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/gu, " ");
-  return text.trim() === "" ? null : text;
+  if (typeof content === "string") return personWords(content);
+  if (!Array.isArray(content)) return null;
+  return personWords(
+    content
+      .filter((block) => block?.type === "text" && typeof block.text === "string")
+      .map((block) => block.text)
+      .join("\n"),
+  );
 }
 
 // Claude marks tool-results as `type: "user"` records that carry a

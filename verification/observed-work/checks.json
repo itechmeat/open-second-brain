@@ -1,0 +1,91 @@
+{
+  "checks": [
+    {
+      "id": "oneOpenCard",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "oneOpenCard",
+      "maxSteps": 8
+    },
+    {
+      "id": "oneOpenCard-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "noIdentityControl",
+      "name": "oneOpenCard",
+      "maxSteps": 8,
+      "guards": "oneOpenCard"
+    },
+    {
+      "id": "oneOpenCard-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverJoined",
+      "maxSteps": 8,
+      "guards": "oneOpenCard"
+    },
+    {
+      "id": "doneIsCommitted",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "doneIsCommitted",
+      "maxSteps": 8
+    },
+    {
+      "id": "doneIsCommitted-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "firstCommitControl",
+      "name": "doneIsCommitted",
+      "maxSteps": 8,
+      "guards": "doneIsCommitted"
+    },
+    {
+      "id": "doneIsCommitted-unread-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "judgeUnreadControl",
+      "name": "doneIsCommitted",
+      "maxSteps": 8,
+      "guards": "doneIsCommitted"
+    },
+    {
+      "id": "doneIsCommitted-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverClosed",
+      "maxSteps": 8,
+      "guards": "doneIsCommitted"
+    },
+    {
+      "id": "handsOff",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "handsOff",
+      "maxSteps": 8
+    },
+    {
+      "id": "handsOff-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "anyHandControl",
+      "name": "handsOff",
+      "maxSteps": 8,
+      "guards": "handsOff"
+    },
+    {
+      "id": "handsOff-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverHeldBack",
+      "maxSteps": 8,
+      "guards": "handsOff"
+    }
+  ]
+}
