@@ -1,6 +1,6 @@
 --- a/src/core/delivery/anticipatory-queue.ts
 +++ b/src/core/delivery/anticipatory-queue.ts
-@@ -668,7 +668,7 @@
+@@ -672,7 +672,7 @@
  function claimEntry(run: Run, listed: Slot): Claim | null {
    const release = run.busySessions.has(listed.session)
      ? null

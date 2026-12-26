@@ -6,11 +6,12 @@
  * hooks file that still names three commands.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
 import { brainGapTasksDir } from "../../src/core/brain/paths.ts";
+import { CAPTURE_OUTBOX_MAX_ENTRIES } from "../../src/core/delivery/anticipatory-queue.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
@@ -20,8 +21,9 @@ import { listLaneFiles, readLaneText } from "../../src/core/store/lane-pages.ts"
 import { openStore } from "../../src/core/store/store-open.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
 import { sessionKey } from "../../src/core/text/index.ts";
+import { bindVaultToStore } from "../../src/core/vault-adapter/vault-binding.ts";
 import { logLines } from "../core/brain/fixtures/event-capture.ts";
-import { parkedIn, waitingIn } from "../core/delivery/fixtures/outbox.ts";
+import { parkedIn, put, waitingIn } from "../core/delivery/fixtures/outbox.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import {
@@ -356,6 +358,30 @@ describe("a part the store refuses", () => {
     expect(await runHook(at, end(at), { hook: PULSE_END })).toMatchObject({ exit: 0 });
     release();
     expect(await runHook(at, end(at), part)).toMatchObject({ stdout: "", exit: 0 });
+  });
+
+  test("for a vault that is not the bound one, only while half of the outbox is free", async () => {
+    const at = machine();
+    // Of an ignored session nothing is written, so its end passes and the gaps are refused.
+    appendFileSync(at.configPath, 'sessions_ignore_patterns: "ending"\n');
+    const bound = join(at.parent, "bound");
+    mkdirSync(bound);
+    bindVaultToStore(bound, { configPath: at.configPath });
+    const release = holdWorkerLock(at);
+    await runHook(at, end(at));
+    release();
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([expect.not.stringMatching(/-a\d\.json$/)]);
+    expect(events(at)).toEqual([]);
+    // Entries of a later version take room, and no worker of this one tries them.
+    for (let i = 1; i < CAPTURE_OUTBOX_MAX_ENTRIES / 2; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- the entries keep their order
+      const { name, entry } = await put(at.outbox, { at: Date.now() + i, session: "other" });
+      writeFileSync(join(at.outbox, name), JSON.stringify({ ...entry, version: 99 }));
+    }
+    await runHook(at, null, WORKER);
+    const ends = waitingIn(at.outbox).filter((name) => name.includes("-end-"));
+    expect(ends).toEqual([expect.stringMatching(/-a1\.json$/)]);
   });
 
   test("a part that fails for good spends the attempts of its end, and the end is set aside", async () => {

@@ -1,6 +1,6 @@
 --- a/src/core/delivery/anticipatory-queue.ts
 +++ b/src/core/delivery/anticipatory-queue.ts
-@@ -748,7 +748,7 @@
+@@ -752,7 +752,7 @@
    try {
      const result = await steps.capture(entry, context);
      if (result.refused) return "refused";

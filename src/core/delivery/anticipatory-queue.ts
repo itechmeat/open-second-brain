@@ -434,7 +434,11 @@ export interface CaptureSteps {
    * The two other parts of a session end, also of a second firing and of
    * one whose line stands. `resumed` is asked again right before them.
    */
-  readonly endParts: (entry: CapturableEntry, result: CaptureResult) => Promise<"done" | "refused">;
+  readonly endParts: (
+    entry: CapturableEntry,
+    result: CaptureResult,
+    context: CaptureContext,
+  ) => Promise<"done" | "refused">;
   /**
    * What an attempt left to do that no entry waits for: called once the
    * attempt is settled and the lock of its session free, whatever came of it.
@@ -753,7 +757,7 @@ async function captureEntry(
     // Asked again: the session may have been resumed since the capture looked.
     const resumed = result.resumed || context.resumed();
     const parts = { ...result, resumed: resumed || context.relaunched() };
-    return (await steps.endParts(entry, parts)) === "done" ? "done" : refusal;
+    return (await steps.endParts(entry, parts, context)) === "done" ? "done" : refusal;
   } catch (error) {
     if (await waitsForItsPlace(error, context.crowded)) return refusal;
     throw error;
@@ -764,14 +768,10 @@ async function captureEntry(
  * Whether `error` says that the place of an event refuses it for a cause
  * that passes: the event waits then, and no attempt is spent. Asked for
  * what a step throws, such as settings that cannot be read, and by the
- * parts of a session end that run as processes of their own. Those have no
- * `crowded` ({@link CaptureContext}): the end itself was captured, so its
- * vault was the bound one.
+ * parts of a session end that run as processes of their own. `crowded` is
+ * that of {@link CaptureContext}, which such a part is told by its worker.
  */
-export async function waitsForItsPlace(
-  error: unknown,
-  crowded: () => boolean = () => false,
-): Promise<boolean> {
+export async function waitsForItsPlace(error: unknown, crowded: () => boolean): Promise<boolean> {
   const { isTemporaryRefusal, isUnboundVaultRefusal } = await import("../store/write-refusal.ts");
   return isTemporaryRefusal(error) && !(isUnboundVaultRefusal(error) && crowded());
 }

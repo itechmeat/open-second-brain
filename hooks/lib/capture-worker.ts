@@ -57,6 +57,7 @@ import {
 } from "./hook-vault.ts";
 import { armProcessCeiling, ceilingSafeguard } from "./process-ceiling.ts";
 import {
+  CROWDED_FLAG,
   END_PART_CEILING_MS,
   END_PART_EXIT,
   END_PART_FLAG,
@@ -261,12 +262,12 @@ function stepsUntil(
       }
       return { refused, resumed: result.resumed === true };
     },
-    endParts: (entry, { resumed }) => {
+    endParts: (entry, { resumed }, { crowded }) => {
       leaveGoneFolder(entry.cwd);
       const gone = goneProjectOf(entry);
       const payload =
         gone === undefined ? entry.payload : { ...entry.payload, [GONE_PROJECT_FIELD]: gone };
-      return runEndParts(payload, resumed, ceilingAt);
+      return runEndParts(payload, { resumed, crowded: crowded() }, ceilingAt);
     },
     afterwards: async () => {
       const next = look;
@@ -311,16 +312,17 @@ async function programs(): Promise<MaintenanceProgramsGroup> {
  */
 async function runEndParts(
   payload: unknown,
-  resumed: boolean,
+  { resumed, crowded }: { readonly resumed: boolean; readonly crowded: boolean },
   ceilingAt: number,
 ): Promise<"done" | "refused"> {
   const { runSelf, selfCommand } = await programs();
+  const flags = crowded ? [END_PART_FLAG, CROWDED_FLAG] : [END_PART_FLAG];
   const failures: unknown[] = [];
   let refused = false;
   for (const part of resumed ? [GAP_PROMOTE] : [PULSE_END, GAP_PROMOTE]) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- both write to one store, one at a time
-      const { exitCode } = await runSelf([...selfCommand(part), END_PART_FLAG], {
+      const { exitCode } = await runSelf([...selfCommand(part), ...flags], {
         env: process.env,
         cwd: process.cwd(),
         input: JSON.stringify(payload),
@@ -509,7 +511,7 @@ export async function captureNow(payload: unknown, ceilingAt: number): Promise<v
 /** The parts of an end that is in no outbox; a failure of theirs hides none of the capture. */
 async function runEndPartsOnce(payload: unknown, ceilingAt: number): Promise<void> {
   try {
-    await runEndParts(payload, false, ceilingAt);
+    await runEndParts(payload, { resumed: false, crowded: false }, ceilingAt);
   } catch (error) {
     auditCapture("session_end_part_failed", { error: errorName(error) });
   }
