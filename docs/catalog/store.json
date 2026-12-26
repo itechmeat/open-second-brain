@@ -367,7 +367,7 @@
       ],
       "limits": [
         "Scans are read-only, but `brain refresh --stale` and `brain tiers accept` write with no `--apply` flag",
-        "Contested slots resolve by themselves only through an operator-set `hygiene.resolver_cmd`; else they wait",
+        "Contested slots resolve by themselves only through a `hygiene.resolver_cmd` of this machine; else they wait",
         "The digest line reaches only hosts with a non-blocking Stop channel (Claude Code)",
         "Below local reach an action or refreshed page with a private member, or over a partial read, fails in `errors`"
       ],

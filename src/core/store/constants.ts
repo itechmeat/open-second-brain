@@ -303,6 +303,22 @@ export function isOperatorOnlySetting(word: string): boolean {
   return OPERATOR_ONLY_SETTINGS.has(name) || OPERATOR_ONLY_BLOCKS.has(name.split(".", 1)[0]!);
 }
 
+/**
+ * The settings that name a command this machine runs. The settings command
+ * writes them to the machine's own configuration and never to the brain
+ * (`brain/policy/settings-keys.ts`, home `command`), and only for the owner:
+ * whoever sets one decides what runs here. They stand apart from
+ * {@link OPERATOR_ONLY_SETTINGS}, which judges records of the store.
+ */
+export const MACHINE_COMMAND_SETTINGS: ReadonlySet<string> = Object.freeze(
+  new Set(["hygiene.resolver_cmd"]),
+);
+
+/** Whether a word of the settings command names a setting the owner alone sets, of the brain or of this machine. */
+function isOwnersSetting(word: string): boolean {
+  return isOperatorOnlySetting(word) || MACHINE_COMMAND_SETTINGS.has(settingName(word.trim()));
+}
+
 /** A setting's name without the prefix; a setting of the brain configuration is stored with it. */
 function settingName(given: string): string {
   return given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
@@ -387,7 +403,7 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
   },
   {
     words: [["brain"], ["settings"], ["set", "unset"]],
-    operand: isOperatorOnlySetting,
+    operand: isOwnersSetting,
   },
   { words: [["view"], ["accept"]], writesWith: "--apply" },
   {

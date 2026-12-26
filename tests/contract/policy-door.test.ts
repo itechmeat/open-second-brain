@@ -166,12 +166,15 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "writeBindingAdmits",
   ],
   settingReads: [
+    "commandFindings",
+    "commandsOfMachine",
     "loadBrainConfig",
     "loadFeedbackDefaultScopeSafe",
     "loadGuardrailsConfigSafe",
     "loadInstallBlockSafe",
     "loadIntegrityConfigSafe",
     "loadTemporalConfigSafe",
+    "readBrainCommand",
     "readBrainSettingsFromStore",
     "readSettingsInStore",
   ],
@@ -219,6 +222,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "PermissionsDocumentError",
     "STORE_SETTINGS_SOURCE",
     "brainConfigExists",
+    "commandFindings",
     "denyRulesOutside",
     "loadBrainConfig",
     "loadBrainConfigDetailedAt",
@@ -395,7 +399,8 @@ describe("the door of core/brain/policy", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(configPath, `vault: ${JSON.stringify(vault)}\n`);
     const settings =
-      'schema_version: 1\nstorage:\n  warn_percent: 61\nmaintenance:\n  window: "1-5"\n';
+      'schema_version: 1\nstorage:\n  warn_percent: 61\nmaintenance:\n  window: "1-5"\n' +
+      "hygiene:\n  resolver_cmd: ./resolve.sh\n";
     writeFileSync(join(vault, "Brain", "_brain.yaml"), settings);
     const root = join(REPO, "src", "core", "brain", "policy");
     const [load, source, keys, storage, health, safeguard, active, sessions, embeddings] =
@@ -450,6 +455,8 @@ describe("the door of core/brain/policy", () => {
     const calls: Readonly<Record<string, ReadonlyArray<unknown>>> = {
       brainConfigExists: [vault, configPath],
       capOutput: ["abcdef", 3],
+      commandFindings: [vault, configPath],
+      commandsOfMachine: [configPath],
       denyRulesOutside: [null, null, () => {}],
       loadBrainConfig: [vault, configPath],
       loadBrainConfigDetailedAt: [vault, configPath],
@@ -470,6 +477,7 @@ describe("the door of core/brain/policy", () => {
           keys: new keys.KeyIndexCollector(),
         },
       ],
+      readBrainCommand: ["hygiene.resolver_cmd", vault, configPath],
       readBrainSettingsFromStore: [{ configPath }],
       readRawBrainSettingsFromStore: [{ configPath }],
       readSettingsInStore: [vault, configPath],

@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import { benchSuite } from "../../../src/cli/brain/verbs/bench.ts";
 import { listMetrics } from "../../../src/core/audit/metrics.ts";
+import { machineCommand } from "../../../src/core/paths/index.ts";
 import { embedBenchVaultIndex } from "../../../src/core/search/bench/embedding-cache.ts";
 import {
   parseBenchFixture,
@@ -811,7 +812,9 @@ describe("the longmemeval suite", () => {
     const stdinCapture = join(runsDir, "judge-stdin.json");
     // The external judge stays a dumb command: capture the payload, then
     // echo a true verdict for every question id it received.
-    const judgeCmd = `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`;
+    const judgeCmd = machineCommand(
+      `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`,
+    );
     const report = await runMemoryBench({
       searchOperations,
       host: await benchHost(),
@@ -863,7 +866,9 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const stdinCapture = join(runsDir, "judge-stdin.json");
-    const judgeCmd = `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`;
+    const judgeCmd = machineCommand(
+      `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`,
+    );
     const report = await runMemoryBench({
       searchOperations,
       host: await benchHost(),

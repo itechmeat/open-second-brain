@@ -69,6 +69,32 @@ package. The system does not let a running program be replaced, so the package
 manager may stop at `o2b-forward.exe` or leave the old one, and an update
 beneath an open session has not been tried there.
 
+## Upgrading from 2.7.0
+
+### A command that decides contested facts
+
+The command that decides contested facts, `hygiene.resolver_cmd`, counts from
+the configuration of this machine alone. A line in the settings of a brain no
+longer does. Nothing moves it for you.
+
+You have something to do only when you set this command on purpose, or when
+`o2b brain doctor` names one:
+
+1. Run `o2b brain doctor`. It names a line of the brain that sets
+   `hygiene.resolver_cmd`, and the line `brain_hygiene_resolver_cmd` of this
+   machine's configuration, with the file and the line number.
+2. If you want the command to run, look at what it names, then type it once on
+   each machine that should run it:
+   `o2b brain settings set hygiene.resolver_cmd <command>`. A machine whose
+   configuration has the line already needs nothing.
+3. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
+   The move of a machine to the brain store could write one in an earlier
+   version, and it looks like a line written by hand.
+4. When every machine is done, the line in `Brain/_brain.yaml` can go.
+
+Until then contested facts wait for review, and `o2b brain hygiene` says so.
+Details: [Commands a setting names](cli-reference.md#commands-a-setting-names).
+
 ## Upgrading to 2.7.0
 
 Do the steps under "After the update" in the entry of this release in

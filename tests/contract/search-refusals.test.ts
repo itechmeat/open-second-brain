@@ -718,7 +718,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/cli/brain/verbs/init.ts": 1,
   "src/cli/brain/verbs/repair.ts": 1,
   "src/cli/brain/verbs/summary.ts": 1,
-  "src/cli/dispatch.ts": 3,
+  "src/cli/dispatch.ts": 4,
   "src/cli/install/install.ts": 1,
   "src/cli/search/helpers.ts": 1,
   "src/cli/search/verbs/query.ts": 1,

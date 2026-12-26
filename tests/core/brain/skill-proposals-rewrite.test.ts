@@ -32,7 +32,11 @@ import {
 } from "../../../src/core/audit/continuity/types.ts";
 import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import { parseSkillBenchmarkTasks } from "../../../src/core/surface/skill-rewrite-tasks.ts";
-import { skillBenchmarkRelPath, SKILL_BENCHMARK_SPEC_FILE } from "../../../src/core/paths/index.ts";
+import {
+  machineCommand,
+  skillBenchmarkRelPath,
+  SKILL_BENCHMARK_SPEC_FILE,
+} from "../../../src/core/paths/index.ts";
 import {
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
@@ -1082,11 +1086,11 @@ describe("the config keys", () => {
   test("skill_rewrite_judge_cmd resolves from the env twin and the config file", () => {
     expect(resolveSkillRewriteJudgeCmd()).toBeUndefined();
     process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY] = "jq .verdicts";
-    expect(resolveSkillRewriteJudgeCmd()).toBe("jq .verdicts");
+    expect(resolveSkillRewriteJudgeCmd()).toBe(machineCommand("jq .verdicts"));
     delete process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY];
     const configPath = join(vault, "brain-config.yaml");
     writeFileSync(configPath, `${SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY}: jq .verdicts\n`, "utf8");
-    expect(resolveSkillRewriteJudgeCmd(configPath)).toBe("jq .verdicts");
+    expect(resolveSkillRewriteJudgeCmd(configPath)).toBe(machineCommand("jq .verdicts"));
   });
 });
 

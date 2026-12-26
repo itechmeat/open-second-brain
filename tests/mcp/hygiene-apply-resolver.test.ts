@@ -5,12 +5,13 @@
  * same process change the pages between the scan and the first action.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openClaims } from "../../src/core/claims/index.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
 import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";
+import { resolverLine } from "../helpers/resolver-command.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const { appendClaimEvent } = await openClaims().ledger();
@@ -45,10 +46,8 @@ const verdict = { action: "supersede", winner_value: "Lisbon" };
 console.log(JSON.stringify({ verdicts: Object.fromEntries(conflicts.map((c) => [c.id, verdict])) }));
 `,
   );
-  writeFileSync(
-    join(vault, "Brain", "_brain.yaml"),
-    `schema_version: 1\nhygiene:\n  resolver_cmd: '"${process.execPath}" "${script}"'\n`,
-  );
+  writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
+  appendFileSync(configPath, resolverLine(`"${process.execPath}" "${script}"`));
   claim("01", "Berlin");
   claim("05", "Lisbon");
 });

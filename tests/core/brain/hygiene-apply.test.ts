@@ -1,3 +1,4 @@
+import { machineCommand } from "../../../src/core/paths/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Hygiene apply: explicit plan execution with audit
@@ -221,7 +222,7 @@ describe("applyHygienePlan", () => {
     try {
       withVerdicts = resolveConflictFindings(vault, report.findings, {
         resolveConflict,
-        resolverCmd: `"${process.execPath}" "${resolverScript}"`,
+        resolverCmd: machineCommand(`"${process.execPath}" "${resolverScript}"`),
       });
     } finally {
       rmSync(resolverDir, { recursive: true, force: true });

@@ -19,6 +19,9 @@
  *    migration prints for the user to add. A shared record for a device
  *    field, and a config line for a shared one, are ignored: neither may
  *    force one machine's value onto the others or the reverse.
+ *  - A field that names a **command** is no part of the answer, whoever set
+ *    it. {@link commandsOfMachine} reads the lines of this machine, the ones
+ *    that count.
  *
  * Keys the table does not classify (a newer release's key) are skipped.
  * The result goes through the same validator `_brain.yaml` goes through,
@@ -34,8 +37,10 @@ import { readFileSync, statSync } from "node:fs";
 
 import {
   discoverConfigAt,
+  machineCommand,
   BrainConfigError,
   BrainSettingsUnreadableError,
+  type MachineCommand,
 } from "../../paths/index.ts";
 import { stampKey } from "../../fs/index.ts";
 import { foldSettings } from "../../store/fold-settings.ts";
@@ -47,7 +52,13 @@ import { listShards } from "../../store/shard-list.ts";
 import { partitionDir, type StoreInspection } from "../../store-engine/index.ts";
 import type { BrainConfig } from "../types.ts";
 import type { BrainConfigLoadWarning } from "../../paths/index.ts";
-import { BRAIN_YAML_KEYS, brainConfigKey, brainKeyHome } from "./settings-keys.ts";
+import {
+  BRAIN_COMMAND_SETTINGS,
+  BRAIN_YAML_KEYS,
+  brainConfigKey,
+  brainKeyHome,
+  type BrainCommandSetting,
+} from "./settings-keys.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
 import type { PolicyReadMemo } from "./read-memo.ts";
 
@@ -123,9 +134,9 @@ export class MachineConfigUnreadableError extends BrainConfigError {
   }
 }
 
-/** The folded shared `brain.*` settings, as `_brain.yaml` keys. */
-function sharedBrainSettings(store: StoreInspection | null): Record<string, unknown> {
-  if (store === null || !store.partitions.has("shared")) return {};
+/** The folded shared `brain.*` settings that are set: the name without the prefix, and the value. */
+function sharedValues(store: StoreInspection | null): Array<[string, unknown]> {
+  if (store === null || !store.partitions.has("shared")) return [];
   const { records, unreadable } = readStreamRecords(store.root, "shared", SETTINGS);
   if (unreadable.length > 0) {
     throw new BrainSettingsUnreadableError(
@@ -134,19 +145,23 @@ function sharedBrainSettings(store: StoreInspection | null): Record<string, unkn
       STORE_SETTINGS_SOURCE,
     );
   }
-  const fold = foldSettings(records);
+  return [...foldSettings(records).settings]
+    .filter(([key, state]) => key.startsWith(SETTING_PREFIX) && !state.removed)
+    .map(([key, state]) => [key.slice(SETTING_PREFIX.length), state.value]);
+}
+
+/** The folded shared `brain.*` settings, as `_brain.yaml` keys. */
+function sharedBrainSettings(store: StoreInspection | null): Record<string, unknown> {
   const fields: Array<[string, string, unknown]> = [];
   const scalars: Array<[string, unknown]> = [];
-  for (const [key, state] of fold.settings) {
-    if (!key.startsWith(SETTING_PREFIX) || state.removed) continue;
-    const rest = key.slice(SETTING_PREFIX.length);
+  for (const [rest, value] of sharedValues(store)) {
     const dot = rest.indexOf(".");
     const block = dot === -1 ? rest : rest.slice(0, dot);
     const field = dot === -1 ? undefined : rest.slice(dot + 1);
     if (field !== undefined && field.includes(".")) continue;
     if (brainKeyHome(block, field) !== "shared") continue;
-    if (field === undefined) scalars.push([block, state.value]);
-    else fields.push([block, field, state.value]);
+    if (field === undefined) scalars.push([block, value]);
+    else fields.push([block, field, value]);
   }
   const out: Record<string, unknown> = {};
   for (const [block, field, value] of fields) place(out, block, field, value);
@@ -219,19 +234,67 @@ function deviceValue(raw: string): unknown {
  * number 5.
  */
 function deviceBrainSettings(configPath: string): Record<string, unknown> {
-  const found = discoverConfigAt(configPath);
-  if (!found.exists) return {};
   const out: Record<string, unknown> = {};
-  for (const rawLine of readFileSync(found.path, "utf8").split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line.startsWith("brain_")) continue;
-    const idx = line.indexOf(":");
-    if (idx === -1) continue;
-    const target = deviceKeyOf(line.slice(0, idx).trim());
-    if (target === undefined) continue;
-    place(out, target.block, target.field, deviceValue(line.slice(idx + 1).trim()));
+  for (const { key, raw } of brainConfigLines(configPath)) {
+    const target = deviceKeyOf(key);
+    if (target !== undefined) place(out, target.block, target.field, deviceValue(raw));
   }
   return out;
+}
+
+/** Each `brain_*` line of the machine config; throws {@link MachineConfigUnreadableError}. */
+function brainConfigLines(
+  configPath: string,
+): Array<{ readonly key: string; readonly raw: string; readonly line: number }> {
+  let text: string;
+  try {
+    const found = discoverConfigAt(configPath);
+    if (!found.exists) return [];
+    text = readFileSync(found.path, "utf8");
+  } catch (err) {
+    throw new MachineConfigUnreadableError(err);
+  }
+  return text.split(/\r?\n/).flatMap((rawLine, at) => {
+    const line = rawLine.trim();
+    const idx = line.indexOf(":");
+    if (!line.startsWith("brain_") || idx === -1) return [];
+    return [{ key: line.slice(0, idx).trim(), raw: line.slice(idx + 1).trim(), line: at + 1 }];
+  });
+}
+
+/** A line of the machine config that names a command. */
+export interface MachineCommandLine {
+  readonly setting: BrainCommandSetting;
+  readonly line: number;
+  /** `undefined` when the line holds no command: a number, a list, a blank text. */
+  readonly command: MachineCommand | undefined;
+}
+
+/** Every line of the machine config for a setting that names a command, in file order. */
+export function commandsOfMachine(configPath: string): MachineCommandLine[] {
+  return brainConfigLines(configPath).flatMap(({ key, raw, line }) => {
+    const setting = BRAIN_COMMAND_SETTINGS.find(({ configKey }) => configKey === key);
+    if (setting === undefined) return [];
+    const value = deviceValue(raw);
+    return [
+      { setting, line, command: machineCommand(typeof value === "string" ? value : undefined) },
+    ];
+  });
+}
+
+/**
+ * The settings that name a command in the shared records, as a record of the
+ * field or inside one of its whole block.
+ */
+export function commandSettingsInStore(configPath: string): BrainCommandSetting[] {
+  const values = new Map(sharedValues(settingsStore(configPath)));
+  return BRAIN_COMMAND_SETTINGS.filter(({ block, field, name }) => {
+    const whole = values.get(block);
+    return (
+      values.has(name) ||
+      (typeof whole === "object" && whole !== null && Object.hasOwn(whole, field))
+    );
+  });
 }
 
 const SETTINGS = { stream: "settings" } as const;
@@ -352,12 +415,7 @@ function mergedRawSettings(
   store: StoreInspection | null,
   configPath: string,
 ): Record<string, unknown> {
-  let device: Record<string, unknown>;
-  try {
-    device = deviceBrainSettings(configPath);
-  } catch (err) {
-    throw new MachineConfigUnreadableError(err);
-  }
+  const device = deviceBrainSettings(configPath);
   const merged: Record<string, unknown> = { schema_version: 1 };
   for (const source of [sharedBrainSettings(store), device]) {
     for (const [block, value] of Object.entries(source)) {

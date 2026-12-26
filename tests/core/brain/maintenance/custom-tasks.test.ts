@@ -21,7 +21,12 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CUSTOM_TASK_MAX, MissingOperationError } from "../../../../src/core/paths/index.ts";
+import {
+  CUSTOM_TASK_MAX,
+  machineCommand,
+  MissingOperationError,
+  type MachineCommand,
+} from "../../../../src/core/paths/index.ts";
 import {
   createCustomLaneTask,
   CUSTOM_TASK_TOTAL_TIMEOUT_BUDGET_SECONDS,
@@ -128,13 +133,13 @@ describe("resolveCustomTasks", () => {
       {
         name: "archive",
         id: "custom:archive",
-        command: "archive --all",
+        command: machineCommand("archive --all")!,
         timeoutSeconds: CUSTOM_TASK_TIMEOUT_DEFAULT_SECONDS,
       },
       {
         name: "tidy",
         id: "custom:tidy",
-        command: "./tidy.sh",
+        command: machineCommand("./tidy.sh")!,
         cwd: "/srv/x",
         timeoutSeconds: 120,
       },
@@ -386,8 +391,8 @@ describe("createCustomLaneTask", () => {
     seenPath = join(dir, "seen.json");
   });
 
-  function command(mode: string, out: string = seenPath): string {
-    return `"${process.execPath}" "${script}" ${mode} "${out}"`;
+  function command(mode: string, out: string = seenPath): MachineCommand {
+    return machineCommand(`"${process.execPath}" "${script}" ${mode} "${out}"`)!;
   }
 
   function spec(mode: string, extra: Partial<CustomTaskSpec> = {}): CustomTaskSpec {
@@ -565,7 +570,10 @@ describe("createCustomLaneTask", () => {
       const pidPath = join(dir, "linger.pid");
       const started = Date.now();
       await laneTask(
-        spec("linger", { command: `${command("linger", pidPath)} & exit 0`, timeoutSeconds: 2 }),
+        spec("linger", {
+          command: machineCommand(`${command("linger", pidPath)} & exit 0`)!,
+          timeoutSeconds: 2,
+        }),
         { vault },
       ).run();
       expect(Date.now() - started).toBeLessThan(1500);
@@ -585,7 +593,7 @@ describe("createCustomLaneTask", () => {
       const err = await rejection(
         laneTask(
           spec("linger", {
-            command: `${command("linger", pidPath)} & sleep 0.85; exit 0`,
+            command: machineCommand(`${command("linger", pidPath)} & sleep 0.85; exit 0`)!,
             timeoutSeconds: 1,
           }),
           { vault },

@@ -372,6 +372,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isoDateAt",
       "isoSecondAt",
       "judgedFrontmatter",
+      "machineCommand",
       "DECLARED_PATTERNS_SETTING",
       "relativeAgeAt",
       "compactRunStamp",
@@ -835,6 +836,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "tieredFieldsForKind",
     ],
     types: [
+      "MachineCommand",
       "MisspelledVisibilityKey",
       "DreamGateName",
       "DreamStep",

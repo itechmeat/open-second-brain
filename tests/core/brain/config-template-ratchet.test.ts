@@ -203,7 +203,6 @@ function resolvedView(cfg: BrainConfig): Record<string, unknown> {
     cross_topic_min_topics: cfg.cross_topic?.min_topics,
     cross_topic_jaccard: cfg.cross_topic?.jaccard,
     recall_degradation: cfg.recall?.degradation ?? "hard-cut",
-    hygiene_resolver_cmd: cfg.hygiene?.resolver_cmd,
     feedback_default_scope: cfg.feedback?.default_scope,
     discipline_report: cfg.discipline_report,
   };

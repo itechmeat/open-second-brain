@@ -60,6 +60,8 @@ export {
   loadSnapshotRetentionSafe,
   loadStorageConfigSafe,
   loadTemporalConfigSafe,
+  readBrainCommand,
+  type BrainCommandRead,
   type BrainDerivedStorePolicy,
   type LoadBrainConfigResult,
 } from "./load.ts";

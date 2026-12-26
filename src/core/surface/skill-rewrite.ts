@@ -43,7 +43,7 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
-import { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
+import { SKILL_REWRITE_ROUNDS_DIR, type MachineCommand } from "../paths/index.ts";
 import { runJsonCommandBridge } from "../reliability/command-bridge.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import {
@@ -550,7 +550,7 @@ export interface RewriteJudgeOutcome {
  * a spec only. A failing command is an error status, never a throw.
  */
 export function runRewriteJudge(
-  cmd: string | undefined,
+  cmd: MachineCommand | undefined,
   summary: Record<string, unknown>,
 ): RewriteJudgeOutcome {
   const result = runJsonCommandBridge(cmd, summary, { label: "skill rewrite judge command" });

@@ -218,6 +218,12 @@ export interface PolicySettingReadsGroup {
   readBrainSettingsFromStore: typeof import("./settings-source.ts").readBrainSettingsFromStore;
   /** Whether the settings of an explicit vault are read from its store. */
   readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
+  /** The command a setting names on this machine, and why one the brain names was not taken. */
+  readBrainCommand: typeof import("./load.ts").readBrainCommand;
+  /** The lines and records that name a command, in the brain and on this machine. */
+  commandFindings: typeof import("./load.ts").commandFindings;
+  /** The lines of the machine config that name a command, with the command. */
+  commandsOfMachine: typeof import("./settings-source.ts").commandsOfMachine;
 }
 
 /**
@@ -281,6 +287,8 @@ export interface PolicyDiagnosticSettingsGroup {
   loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
   loadBrainConfigDetailedAt: typeof import("./load.ts").loadBrainConfigDetailed;
   readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
+  /** The lines and records that name a command, in the brain and on this machine. */
+  commandFindings: typeof import("./load.ts").commandFindings;
   STORE_SETTINGS_SOURCE: typeof import("./settings-source.ts").STORE_SETTINGS_SOURCE;
   resolveHealth: typeof import("./blocks/health.ts").resolveHealth;
   resolveStorage: typeof import("./blocks/storage.ts").resolveStorage;
@@ -752,6 +760,9 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           ),
           readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
           readSettingsInStore: guard(loadOps.brainSettingsFromStore),
+          readBrainCommand: guard(loadOps.readBrainCommand),
+          commandFindings: guard(loadOps.commandFindings),
+          commandsOfMachine: guard(source.commandsOfMachine),
         };
       });
     },
@@ -884,6 +895,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
               load.loadBrainConfigDetailed(vault, configPath, own),
             ),
             readSettingsInStore: guard(load.brainSettingsFromStore),
+            commandFindings: guard(load.commandFindings),
             STORE_SETTINGS_SOURCE: settingsSource.STORE_SETTINGS_SOURCE,
             resolveHealth: guard(blocksHealth.resolveHealth),
             resolveStorage: guard(blocksStorage.resolveStorage),

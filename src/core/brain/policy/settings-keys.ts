@@ -11,6 +11,10 @@
  *  - `device`: it is about one machine (its install, its host, its
  *    caches, snapshots and index). It lives in the machine config as
  *    `brain_<block>_<field>: <JSON value>`.
+ *  - `command`: it names a command Open Second Brain runs, and a machine runs
+ *    only what is named on it. The machine config line `brain_<block>_<field>`
+ *    counts, on every machine; in the settings of a brain the key is known
+ *    and has no effect, and nothing copies it from there to the config.
  *  - `drop`: not a setting (the file's own schema version).
  *
  * The classification is by block, with per-field overrides; the census
@@ -19,7 +23,7 @@
  * names a key the validator does not read.
  */
 
-export type BrainKeyHome = "shared" | "device" | "drop";
+export type BrainKeyHome = "shared" | "device" | "command" | "drop";
 
 export interface BrainKeyRule {
   readonly home: BrainKeyHome;
@@ -72,7 +76,7 @@ export const BRAIN_YAML_KEYS: Readonly<Record<string, BrainKeyRule>> = Object.fr
   discipline_report: SHARED("the discipline report reads the shared timeline", {
     timezone: "device",
   }),
-  hygiene: SHARED("deduplication thresholds decide shared records", { resolver_cmd: "device" }),
+  hygiene: SHARED("deduplication thresholds decide shared records", { resolver_cmd: "command" }),
   install: DEVICE("hook timeouts and the tool profile belong to one machine's install"),
   maintenance: DEVICE("the host-pressure gate measures one machine"),
   snapshots: DEVICE("snapshots are device-local after the migration (design D14 item 9)"),
@@ -98,4 +102,32 @@ export function brainKeyHome(block: string, field?: string): BrainKeyHome | unde
   if (!Object.hasOwn(BRAIN_YAML_KEYS, block)) return undefined;
   const rule = BRAIN_YAML_KEYS[block]!;
   return field !== undefined ? (rule.fields?.[field] ?? rule.home) : rule.home;
+}
+
+/** A setting that names a command, and the machine-config key that counts. */
+export interface BrainCommandSetting {
+  readonly block: string;
+  readonly field: string;
+  /** `<block>.<field>`, the name the settings command takes. */
+  readonly name: string;
+  readonly configKey: string;
+}
+
+/** Every setting of the table that names a command. */
+export const BRAIN_COMMAND_SETTINGS: ReadonlyArray<BrainCommandSetting> = Object.freeze(
+  Object.entries(BRAIN_YAML_KEYS).flatMap(([block, rule]) =>
+    Object.entries(rule.fields ?? {})
+      .filter(([, home]) => home === "command")
+      .map(([field]) => ({
+        block,
+        field,
+        name: `${block}.${field}`,
+        configKey: brainConfigKey(block, field),
+      })),
+  ),
+);
+
+/** The call with which the owner names the command of `setting` on this machine. */
+export function setCommandCall(setting: Pick<BrainCommandSetting, "name">): string {
+  return `o2b brain settings set ${setting.name} <command>`;
 }

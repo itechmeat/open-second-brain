@@ -1803,8 +1803,6 @@ export interface BrainConfig {
 
 /** Optional `hygiene:` block (continuity-hygiene-freshness suite). */
 export interface BrainHygieneConfig {
-  /** External conflict-resolver command (JSON stdin/stdout, fail-open). */
-  readonly resolver_cmd?: string;
   /** Cosine threshold for semantic dedup, in (0, 1]. Default 0.97. */
   readonly dedup_threshold?: number;
 }

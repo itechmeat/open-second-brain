@@ -26,25 +26,15 @@ const RECALL_KEYS = ["degradation"] as const;
 const RECALL_DEGRADATION_MODES = ["hard-cut", "staged"] as const;
 
 /**
- * `resolver_cmd` is operator-configured only - it is never accepted from
- * a tool argument, so this is the single place it can enter the process.
+ * `resolver_cmd` is a key of this block and no part of its value: a machine
+ * runs only a command it names itself (`readBrainCommand` in `../load.ts`),
+ * so whatever stands here is neither judged nor handed on.
  */
 export function parseHygieneBlock(ctx: BlockParseContext): BrainHygieneConfig | undefined {
   const rawMap = openBlock(ctx, "hygiene");
   if (rawMap === undefined) return undefined;
 
-  const partial: { resolver_cmd?: string; dedup_threshold?: number } = {};
-  if ("resolver_cmd" in rawMap) {
-    const cmd = rawMap["resolver_cmd"];
-    if (typeof cmd !== "string" || cmd.trim() === "") {
-      throw new BrainConfigError(
-        `must be a non-empty string; got ${describe(cmd)}`,
-        "hygiene.resolver_cmd",
-        ctx.source,
-      );
-    }
-    partial.resolver_cmd = cmd;
-  }
+  const partial: { dedup_threshold?: number } = {};
   if ("dedup_threshold" in rawMap) {
     const threshold = rawMap["dedup_threshold"];
     if (typeof threshold !== "number" || !(threshold > 0) || threshold > 1) {

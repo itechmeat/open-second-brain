@@ -16,6 +16,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 
+import type { MachineCommand } from "../paths/index.ts";
 import { shellArgv } from "../reliability/command-bridge.ts";
 import { waitingForCommand } from "./connection-context.ts";
 
@@ -29,7 +30,7 @@ import { waitingForCommand } from "./connection-context.ts";
 export interface CustomCommand {
   readonly name: string;
   readonly id: string;
-  readonly command: string;
+  readonly command: MachineCommand;
   /** Absent = the running user's home directory. */
   readonly cwd?: string;
   readonly timeoutSeconds: number;

@@ -39,6 +39,27 @@ export function agentNameFrom(
   return UNCONFIGURED_AGENT_NAME;
 }
 
+/** The mark of {@link MachineCommand}; it has no value and no exported name. */
+declare const namedByThisMachine: unique symbol;
+
+/**
+ * A command line this machine names: read from its own configuration file or
+ * its environment. What starts a shell for a configured command takes this
+ * type, so a text from anywhere else (the settings of a brain, a record, an
+ * argument of a tool) does not type-check there.
+ */
+export type MachineCommand = string & { readonly [namedByThisMachine]: true };
+
+/**
+ * `text` as a command of this machine, `undefined` when it is blank. Only a
+ * reader of the machine's configuration or environment calls this;
+ * `tests/contract/commands-of-this-machine.test.ts` lists them.
+ */
+export function machineCommand(text: string | undefined): MachineCommand | undefined {
+  const line = text?.trim();
+  return line ? (line as MachineCommand) : undefined;
+}
+
 /** Device-config key naming the shared vault that remember-writes mirror into. */
 export const SHARED_NAMESPACE_KEY = "shared_namespace";
 

@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { machineCommand } from "../../../../src/core/paths/index.ts";
 import { PULSE_HOST_FACTS } from "../../../../src/core/maintenance/pulse-operations.ts";
 import type { PulseHostFacts } from "../../../../src/core/pulse/host-facts.ts";
 import type { PulseViewOperations } from "../../../../src/core/pulse/view-operations.ts";
@@ -24,7 +25,7 @@ export function viewWith(values: Partial<PulseHostFacts> = {}): PulseViewOperati
     launch: { o2bCommand: () => ["o2b"], spawnSelfDetached: () => ({ pid: NO_PROCESS }) },
     host: {
       ...PULSE_HOST_FACTS,
-      pulseCommand: () => "a-command",
+      pulseCommand: () => machineCommand("a-command"),
       pulseCommandTimeoutMs: () => 1_000,
       pulseCommandWindowMs: () => 0,
       ...values,

@@ -3,6 +3,8 @@
  * types alone. The command line fills them (`o2b brain pulse trigger`).
  */
 
+import type { MachineCommand } from "../paths/index.ts";
+
 /** One run of the command. */
 export interface PulseCommandRun {
   /** The exit status, `null` when it was stopped or did not start. */
@@ -23,7 +25,7 @@ export interface PulseCommandRun {
 
 /** What one run of the command is asked for. */
 export interface PulseCommandRequest {
-  readonly command: string;
+  readonly command: MachineCommand;
   /** The document handed over on standard input. */
   readonly input: string;
   readonly timeoutMs: number;

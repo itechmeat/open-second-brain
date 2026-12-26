@@ -8,6 +8,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { machineCommand } from "../../src/core/paths/index.ts";
 import { createCustomTaskRunner } from "../../src/core/runtime/custom-task-host.ts";
 
 const [script, folder] = process.argv.slice(2) as [string, string];
@@ -19,7 +20,7 @@ for (const file of files) {
       {
         name: "wait",
         id: "custom:wait",
-        command: `"${process.execPath}" "${script}" wait "${file}"`,
+        command: machineCommand(`"${process.execPath}" "${script}" wait "${file}"`)!,
         timeoutSeconds: 60,
       },
     ],

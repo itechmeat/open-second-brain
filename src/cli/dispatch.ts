@@ -778,6 +778,29 @@ async function absentPrograms(
   return absent;
 }
 
+/**
+ * The lines that name a command Open Second Brain runs: in the settings of
+ * the brain, where they have no effect, and in this machine's configuration.
+ * It never fails: neither is a fault of the installation.
+ */
+async function checkMachineCommands(vault: string, config: string) {
+  const name = "machine_commands";
+  const { openPolicy } = await import("../core/brain/policy/index.ts");
+  const { commandFindings } = await openPolicy({ vault, configPath: config }).settingReads();
+  try {
+    const found = commandFindings(vault, config);
+    const message =
+      found.length === 0
+        ? "no setting names a command for contested facts"
+        : found.map((line) => `${line.path}: ${line.message}`).join("; ");
+    return { name, ok: true, message };
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+    const why = (exc as Error).message.replace(/\s+/g, " ");
+    return { name, ok: true, message: `could not look for commands in the settings: ${why}` };
+  }
+}
+
 async function cmdDoctor(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
@@ -824,6 +847,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     if (drifted) results.push(drifted);
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
+    results.push(await checkMachineCommands(vault, config));
     // The shared MCP process: the mode a session takes, the process, the
     // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
     const { checkSharedMcp, networkMcpResults } = await import("./shared-doctor.ts");

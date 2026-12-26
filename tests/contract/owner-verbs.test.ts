@@ -25,6 +25,7 @@ import { join, parse } from "node:path";
 
 import { VERB_HELP } from "../../src/cli/brain/help-text.ts";
 import {
+  MACHINE_COMMAND_SETTINGS,
   OPERATOR_ONLY_SETTINGS,
   OWNER_STATEMENT_FLAG,
   OWNER_VERB_SWITCHES,
@@ -47,7 +48,7 @@ const ROOT = join(import.meta.dir, "..", "..");
 const FAR_VAULT = join(parse(ROOT).root, "no-such-open-second-brain-vault");
 
 /** The words an operand test of the table may ask for; a new one is added here. */
-const OPERANDS: ReadonlyArray<string> = [...OPERATOR_ONLY_SETTINGS];
+const OPERANDS: ReadonlyArray<string> = [...OPERATOR_ONLY_SETTINGS, ...MACHINE_COMMAND_SETTINGS];
 
 /** Every command of the table as its words, with an operand where one decides. */
 const COMMANDS: ReadonlyArray<ReadonlyArray<string>> = OWNER_VERBS.flatMap((verb) => {

@@ -35,6 +35,7 @@ import {
   requireOperationFacts,
   requirePolicyOperations,
 } from "../../paths/index.ts";
+import { machineCommand, type MachineCommand } from "../../paths/index.ts";
 import { isSecretKeyName, redactRawOutput } from "../../redactor.ts";
 import type { CustomTaskOutcome, CustomTaskRunner, CustomTaskSettingsPort } from "../ports.ts";
 import { SafeguardAbortError, SafeguardTimeoutError } from "../../brain/policy/index.ts";
@@ -75,7 +76,7 @@ export const CUSTOM_TASK_TIMEOUT_DEFAULT_SECONDS = 120;
 export interface CustomTaskSpec {
   readonly name: string;
   readonly id: CustomLaneTask;
-  readonly command: string;
+  readonly command: MachineCommand;
   /** Absent = the running user's home directory. */
   readonly cwd?: string;
   readonly timeoutSeconds: number;
@@ -191,7 +192,8 @@ export function resolveCustomTasks(
       );
       continue;
     }
-    if (decl.command === "") {
+    const command = machineCommand(decl.command);
+    if (command === undefined) {
       errors.push(`${key}: the command is empty`);
       continue;
     }
@@ -230,7 +232,7 @@ export function resolveCustomTasks(
     specs.push({
       name,
       id: `${CUSTOM_TASK_PREFIX}${name}`,
-      command: decl.command,
+      command,
       ...(decl.cwd !== undefined ? { cwd: decl.cwd } : {}),
       timeoutSeconds,
     });

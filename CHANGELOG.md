@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+A command that a setting names now counts from the configuration of the machine that runs it.
+
+### After the update
+
+1. **Set the command that decides contested facts on this machine.** Only when you use one: `hygiene.resolver_cmd` in the settings of a brain no longer counts. Run `o2b brain doctor`; it names the line. Look at the command, then run `o2b brain settings set hygiene.resolver_cmd <command>` on each machine that should run it. Delete a line `brain_hygiene_resolver_cmd` in a machine's configuration that you did not set. See [the upgrade steps](docs/updating.md#a-command-that-decides-contested-facts).
+
+### Security
+
+- **A command that runs is named by this machine alone.** `hygiene.resolver_cmd`, the command that decides contested facts, counts from the configuration of the machine and no longer from the settings of a brain. Where a brain names one and the machine does not, nothing runs, contested facts stay for review, and `o2b brain hygiene` and `brain_hygiene` say so once with the call that sets it. No migration, installation or update copies it, `o2b brain settings set hygiene.resolver_cmd` writes what you type into the configuration of this machine, and `o2b brain doctor` and `o2b doctor` name a line left in the brain or on the machine.
+
 ## [2.7.0] - 2026-12-26
 
 This release repairs many ways in which an edit, a file or a setting could be lost, sent to the wrong brain or shown to a reader who may not see it. The task board fills itself from the work it sees, an agent can read and change a part of a note, and a host can be set up to read only. Several Hermes profiles can share one brain over the network, a session start says where the project stands, and a search hit says which section it stands in and when it is from. Some of the repairs change what a command answers, so read the steps below before you update a machine that runs scripts of yours.

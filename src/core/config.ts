@@ -32,6 +32,7 @@ import {
   resolveActiveProfileVault,
   resolveDefaultConfigPath,
   linkConfigPaths,
+  machineCommand,
   resolvePointerVault,
   resolveSkillRewriteMode,
   resolveViewTargetFrom,
@@ -44,6 +45,7 @@ import {
 } from "./paths/index.ts";
 import type {
   ConfigPathEnv,
+  MachineCommand,
   PlatformDirsEnv,
   PointerResolution,
   SkillRewriteMode,
@@ -2433,10 +2435,11 @@ export function resolveGapLoopThreshold(configPath?: string): number | undefined
  * Observability Suite, t_882c396a). Unset (the default) means the
  * judge phase is skipped - the harness itself never calls an LLM.
  */
-export function resolveBenchJudgeCmd(configPath?: string): string | undefined {
-  const env = process.env["OPEN_SECOND_BRAIN_BENCH_JUDGE_CMD"]?.trim();
-  const raw = env || discoverConfig(configPath).data["bench_judge_cmd"]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
+export function resolveBenchJudgeCmd(configPath?: string): MachineCommand | undefined {
+  return (
+    machineCommand(process.env["OPEN_SECOND_BRAIN_BENCH_JUDGE_CMD"]) ??
+    machineCommand(discoverConfig(configPath).data["bench_judge_cmd"])
+  );
 }
 
 /** The change command's time limit: default, least and greatest, in milliseconds. */
@@ -2455,9 +2458,8 @@ export const PULSE_COMMAND_WINDOW_MS = Object.freeze({ fallback: 2000, min: 0, m
  * machine config only: no environment twin, no shared setting, no MCP
  * argument. Unset or blank means no command.
  */
-export function resolvePulseCommand(configPath?: string): string | undefined {
-  const raw = discoverConfig(configPath).data["pulse_command"]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
+export function resolvePulseCommand(configPath?: string): MachineCommand | undefined {
+  return machineCommand(discoverConfig(configPath).data["pulse_command"]);
 }
 
 /**
@@ -2781,10 +2783,11 @@ export const SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd";
 export const SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
 
 /** Resolve the advisory rewrite judge: env twin first, then the config file. */
-export function resolveSkillRewriteJudgeCmd(configPath?: string): string | undefined {
-  const env = process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]?.trim();
-  const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
+export function resolveSkillRewriteJudgeCmd(configPath?: string): MachineCommand | undefined {
+  return (
+    machineCommand(process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]) ??
+    machineCommand(discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY])
+  );
 }
 
 /**

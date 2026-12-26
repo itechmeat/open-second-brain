@@ -13,6 +13,7 @@
  * broken bridge can never take down the deterministic path around it.
  */
 
+import type { MachineCommand } from "../paths/index.ts";
 import { callerSpawnCwd } from "../runtime/connection-context.ts";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { win32 } from "node:path";
@@ -37,9 +38,11 @@ const DEFAULT_TIMEOUT_MS = 60_000;
  * uses for `shell: true`; `/d` skips AutoRun, whose output would corrupt
  * the JSON on stdout). Exported because the maintenance lane's custom
  * tasks run an operator-configured command line too, and one invocation
- * form for both keeps the Windows quoting in one place.
+ * form for both keeps the Windows quoting in one place. It takes a command
+ * this machine names (`MachineCommand`) and no other text, and so does all
+ * that ends here.
  */
-export function shellArgv(cmd: string): [string, string[]] {
+export function shellArgv(cmd: MachineCommand): [string, string[]] {
   if (process.platform === "win32") {
     return [windowsVariable("ComSpec", "cmd.exe"), ["/d", "/s", "/c", `"${cmd}"`]];
   }
@@ -87,7 +90,7 @@ function bridgeFailure(error: unknown, label: string): JsonCommandBridgeResult {
  * meanwhile takes {@link runJsonCommandBridgeAwaited}.
  */
 export function runJsonCommandBridge(
-  cmd: string | undefined,
+  cmd: MachineCommand | undefined,
   input: unknown,
   opts: JsonCommandBridgeOptions = {},
 ): JsonCommandBridgeResult {
@@ -114,7 +117,7 @@ export function runJsonCommandBridge(
  * command, limits and results, awaited.
  */
 export async function runJsonCommandBridgeAwaited(
-  cmd: string | undefined,
+  cmd: MachineCommand | undefined,
   input: unknown,
   opts: JsonCommandBridgeOptions = {},
 ): Promise<JsonCommandBridgeResult> {

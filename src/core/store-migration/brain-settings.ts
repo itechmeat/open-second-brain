@@ -9,6 +9,8 @@
  *    scalar).
  *  - `device` keys are reported: the migration never writes the user's
  *    config file, it prints the config key and value to add.
+ *  - `command` keys name a command to run, which is for the person at each
+ *    machine to say: they are reported by name and go nowhere.
  *  - `drop` keys are skipped.
  *
  * Only values the user changed from the shipped default are carried over:
@@ -96,6 +98,8 @@ export interface BrainSettingsImport {
   readonly defaults: ReadonlyArray<string>;
   /** Device keys, as `<config key>: <JSON value>` lines to add to the machine config. */
   readonly device: ReadonlyArray<{ readonly yaml: string; readonly line: string }>;
+  /** Keys that name a command: not imported, and never written to the machine config. */
+  readonly commands: ReadonlyArray<string>;
   /** Keys the table does not classify (a newer release's key, or a typo). */
   readonly unknown: ReadonlyArray<string>;
 }
@@ -148,6 +152,7 @@ export function importBrainSettings(
     unchanged: [] as string[],
     defaults: [] as string[],
     device: [] as Array<{ yaml: string; line: string }>,
+    commands: [] as string[],
     unknown: [] as string[],
   };
   // The settings stream alone, read right here: a setting another machine
@@ -237,6 +242,10 @@ export function importBrainSettings(
       continue;
     }
     if (home === "drop" || value === null || value === undefined) continue;
+    if (home === "command") {
+      result.commands.push(yamlKey);
+      continue;
+    }
     if (isDefault(DEFAULT_BRAIN_CONFIG, block, field, value)) {
       result.defaults.push(yamlKey);
       continue;

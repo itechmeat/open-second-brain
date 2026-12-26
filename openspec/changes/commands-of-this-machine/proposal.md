@@ -1,0 +1,34 @@
+# Proposal
+
+## Why
+
+Open Second Brain runs a few programs its user names in a setting: a judge of the benchmark, the change command of the pulse board, the resolver of contested facts. All but one are read from this machine's own configuration or its environment. The resolver, `hygiene.resolver_cmd`, has its place in the settings of the brain. It gets the same place as the others.
+
+What a machine runs is for the person at that machine to say.
+
+## What Changes
+
+1. A setting that names a program or a command line counts only from this machine's own configuration file or its environment. In the settings of a brain it has no effect.
+2. Where the command would have run, one sentence says that it did not, by the name of the setting, with the way to set it on this machine.
+3. Nothing copies such a line into the machine's configuration: not the start of a session, the migration, an install, an update or a settings tool.
+4. `o2b brain settings set hygiene.resolver_cmd '<command>'` writes the command the owner types into the configuration of this machine. It is the owner's call, and it never reads the command from the brain.
+5. `o2b brain doctor` and `o2b doctor` name a line left in the settings of a brain, and a line in this machine's configuration that an earlier version may have copied.
+6. The rule is one type in one place. A command line reaches a shell only as a value that the readers of the machine's configuration make, so a setting that goes around the rule does not compile.
+
+A machine that is not switched to the brain store now reads `brain_hygiene_resolver_cmd` from its configuration, as a switched one did before.
+
+## Capabilities
+
+### New Capabilities
+
+- `machine-commands`: a command that Open Second Brain runs because a setting names it is named by this machine alone.
+
+### Modified Capabilities
+
+None.
+
+## Impact
+
+- A user who set `hygiene.resolver_cmd` in a brain on purpose sets it once on each machine that should run it. Until then contested facts wait for review, as they do without a resolver.
+- The policy settings, the import of the migration, the hygiene command and tool, two doctors, the settings command, the template of `_brain.yaml`.
+- No load point gains a file. No stored record changes its form.

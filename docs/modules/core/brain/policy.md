@@ -8,6 +8,8 @@ The handle also carries the members `core/rules` takes from its callers, stated 
 
 The commands and tools read the settings of their own call through two of these groups. `settingReads` also carries `loadGuardrailsConfigSafe`, `loadTemporalConfigSafe` and `loadFeedbackDefaultScopeSafe`, each with the vault and configuration path as arguments, `upkeepSettings` serves the age ceiling of the cluster notes and `diagnosticSettings` the scope of the status tool.
 
+A setting that names a command to run counts from the configuration of this machine alone. `BRAIN_COMMAND_SETTINGS` lists those that had a place in the settings of a brain. `settingReads` carries `readBrainCommand`, which answers the command of this machine and, where only the brain names one, one sentence that says so; `commandsOfMachine`, the lines of this machine; and `commandFindings`, which both doctors report and `diagnosticSettings` carries too. The command is a `MachineCommand` of `core/paths`, the only text a shell is started with.
+
 The vault scope has a fixed core no setting opens: the folder of the brain store, those of version control and those that keep keys (`VAULT_CORE_IGNORE`). The scope adds the names a list of the user lacks, and the admission to the index refuses them by itself, in any case of their letters and with dots or spaces at the end, for a path as it is spelled and for the place its links lead to.
 
 The group `attestationSignals` holds the two codes of the attestation findings, `ATTESTATIONS_ABSENT_CODE` and `ATTESTATION_STORE_DAMAGED_CODE`, for the command that names the next step of each. The group `catchupLimits` holds the two limits of the block that tells an agent what the others logged, for the hook that writes it.
