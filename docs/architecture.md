@@ -366,6 +366,9 @@ being redacted, because redacting an identifier does not hide it, it
 renames it: two notes whose names both redact to the same placeholder
 collapse onto one path and one of the bodies is lost. A placeholder in a
 payload is a redaction; a placeholder in an identifier is a lost identity.
+A word the owner declared is no such case: each spelling gets a number of its
+own for the whole export, so two names stay two and a link meets its page, and
+no export is refused for one.
 
 ```text
 Brain/
@@ -466,6 +469,18 @@ map of cookie names to values, the lines of a cookie file and a token without a
 known shape can pass, and so can a cookie in XML, in url-encoded text or in the
 printed form of a program's object.
 
+The owner can add words of their own, such as a client's name, with
+`o2b brain redaction add`. The list is the key `secret_patterns` of the machine
+configuration. It is applied after the built-in rules, to their result, so it
+can hide more and never less. Exports and calls of a decision model hide such a
+word with a number for each spelling; continuity rows, the details of audit
+rows, parked tool results and stored payloads hide it as `(redacted)`. Fields
+that hold an id, a path or a name stay, and in a running text the targets of
+links and the paths of notes do. Notes, rules, signals and sources are not changed, and
+the network paths below that are not scanned do not use the list. A damaged
+entry is skipped and stops no write and no export. What it covers in full:
+[words you declare to be hidden](cli-reference.md#words-you-declare-to-be-hidden).
+
 Three more readings hold for all text the redactor sees:
 
 1. A terminal colour code in front of a credential changes nothing.
@@ -481,6 +496,17 @@ ends in `key`, a long value with letters and digits is replaced, and an id stays
 A stored activity row has the whole value of a field named as a credential
 replaced, whatever its type; under a flag such as `has_password` only a text is
 replaced, and a number, a switch or a list stays.
+
+A cookie or a login value that begins like a hexadecimal number (`0x`) is
+hidden like any other random value; in a link a whole hexadecimal number
+stays.
+
+A tool server can be started to read only (`o2b mcp --read-only`, or the
+variable `OPEN_SECOND_BRAIN_MCP_READ_ONLY`). Every call then passes the check
+of a token that may only read, whoever makes it and over whichever transport.
+The commands of the owner, among them the one that gives a host its writer
+back, are refused to an agent's shell. Both keep a well-meant agent from
+writing; neither holds a hostile process of the same user that has a shell.
 
 Text that comes from outside also loses its one-time codes and login links
 before it is stored: a captured message, a session transcript with the notes,

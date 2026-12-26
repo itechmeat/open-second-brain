@@ -124,6 +124,7 @@ function evalConfig(
     keyPresent: true,
     allowInsecureHttp: false,
     timeoutMs: 3000,
+    declaredList: undefined,
     hookBudgetMs: 700,
     maxStateTokens: 32_000,
     uses,

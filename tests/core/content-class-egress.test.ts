@@ -536,7 +536,7 @@ async function collect(
   const outcome = await spoolTranscriptCorpus(
     corpus(values) as unknown as Parameters<typeof spoolTranscriptCorpus>[0],
     (line: string) => lines.push(line),
-    opts,
+    { declared: "not-applied", ...opts },
   );
   return { outcome, lines };
 }

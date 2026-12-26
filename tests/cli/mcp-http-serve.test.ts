@@ -28,6 +28,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { CONNECTION_CHECK_ENV, CONNECTION_CHECK_ON } from "../../src/core/runtime/index.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -161,6 +162,17 @@ function serveByHand(
   return child;
 }
 
+/** A token that may write, planted in the token store a server in `env` reads. */
+function plantedFor(env: Readonly<Record<string, string | undefined>>, vault: string): string {
+  const own = process.env;
+  process.env = { ...own, ...env };
+  try {
+    return plantAgentToken(vault, "mcp_token_writer", "ada");
+  } finally {
+    process.env = own;
+  }
+}
+
 const health = async (url: string): Promise<{ status: string; in_flight: number }> =>
   (await (await fetch(`${url}health`)).json()) as { status: string; in_flight: number };
 
@@ -215,6 +227,57 @@ describe.skipIf(IS_WINDOWS)("a real background server", () => {
     expect(child().exitCode).toBe(143);
     expect(existsSync(machine.state)).toBe(false);
     expect(await bind(port)).not.toBeNull();
+  });
+
+  test("a server started to read only refuses a token that may write, after a restart too", async () => {
+    const VARIABLE = "OPEN_SECOND_BRAIN_MCP_READ_ONLY";
+    for (const [flag, value] of [
+      [[], "0"],
+      [["--read-only"], "0"],
+      [[], "1"],
+    ] as const) {
+      const { machine, host } = realMachine();
+      const env = { ...host.dirs.env, [VARIABLE]: value };
+      const there = { ...host, dirs: { ...host.dirs, env } };
+      const vault = host.dirs.env["VAULT_DIR"]!;
+      const material = plantedFor(host.dirs.env, vault);
+      const note = join(vault, "notes", "new.md");
+      const verdict = async (): Promise<unknown> => {
+        const answer = await fetch(`${recordOf(machine).url}mcp`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json",
+            authorization: `Bearer ${material}`,
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: {
+              name: "brain_create_note",
+              arguments: { path: "notes/new.md", frontmatter: { title: "New" }, content: "text" },
+            },
+          }),
+        });
+        const { error } = (await answer.json()) as { error?: { data: { code: string } } };
+        return [answer.status, error?.data.code ?? "answered", existsSync(note)];
+      };
+      const writes = flag.length === 0 && value === "0";
+      // oxlint-disable-next-line no-await-in-loop -- one server after the other
+      expect(await cmdMcpHttp(["start", "--port", "0", ...flag], ops, there)).toBe(0);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      expect(await verdict()).toEqual([200, writes ? "answered" : "server_read_only", writes]);
+      if (!writes) {
+        // The restart is asked for from a shell without the variable.
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        expect(await cmdMcpHttp(["restart"], ops, host)).toBe(0);
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        expect(await verdict()).toEqual([200, "server_read_only", false]);
+      }
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      expect(await cmdMcpHttp(["stop"], ops, host)).toBe(0);
+    }
   });
 
   test("a taken port fails the start with the address of the port", async () => {

@@ -90,6 +90,8 @@ import {
 } from "./brain/path-constants.ts";
 import {
   judgedFrontmatter,
+  misspelledVisibilityKey,
+  type MisspelledVisibilityKey,
   pageVisibility,
   remoteDenyVisibilityTokens,
   visibilityIsUnclear,
@@ -236,6 +238,17 @@ export function parseFrontmatter(path: string): readonly [FrontmatterMap, string
 export function parseFrontmatterText(text: string): readonly [FrontmatterMap, string] {
   const [metadata, body] = parseFrontmatterTextWithNotices(text);
   return [metadata, body];
+}
+
+/**
+ * The misspelled key of a page head at the beginning of `body`
+ * ({@link misspelledVisibilityKey}): such a head closes a page as the first
+ * one does, so a slip in it leaves the page open the same way.
+ */
+export function misspelledKeyOfBody(body: string): MisspelledVisibilityKey | null {
+  const found = misspelledVisibilityKey(parseFrontmatterText(body.trimStart())[0], body);
+  if (found === null) return null;
+  return { ...found, message: `in the page head at the beginning of the body, ${found.message}` };
 }
 
 /** Site recorded on a notice when the caller names none. */

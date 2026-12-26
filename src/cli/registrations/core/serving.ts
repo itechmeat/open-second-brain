@@ -12,6 +12,7 @@ const HTTP_SERVER_FLAGS = [
   flag("repo", "string"),
   flag("scope", "string"),
   flag("writer-only", "boolean"),
+  flag("read-only", "boolean"),
   flag("tool-profile", "string"),
   flag("allow-tool", "string-array"),
   flag("disable-tool", "string-array"),

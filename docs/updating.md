@@ -7,7 +7,7 @@ the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
 Some commands named here are the owner's alone, `o2b brain repair undo` and
-`withdraw`, `o2b brain rules classify` and `o2b brain settings set` of
+`withdraw`, `o2b brain rules classify`, `o2b install --allow-writes --apply` and `o2b brain settings set` of
 `repairs.off` or `migration.silent_device_days` among them. They run at your terminal as they stand. In a
 script, or behind the shell prefix of an agent's session, add `--as-owner`
 ([the owner's commands](cli-reference.md#the-owners-commands)).
@@ -330,6 +330,26 @@ of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 5. Add `--as-owner` to your own scripts and timers that run one of
    [the owner's commands](cli-reference.md#the-owners-commands). Without a
    terminal such a command now exits 1 with `owner-only`.
+
+**A misspelled `visibility` key.** A page with `visiblity: private` in its head
+was open to every reader and still is: a key that is spelled wrongly closes
+nothing. New notes with such a key are refused from now on. Pages that exist stay as they
+are, and the page lint reports them as `misspelled-visibility-key`. To look at
+pages by name, run `o2b brain validate --paths <path>`, and correct the key in
+the note.
+
+**A host that may only read.** `o2b install --target <host> --read-only
+--apply` gives a host one server that refuses every call that writes, and
+`o2b update` keeps that choice. A version from before the flag does not: when
+an older `o2b` on the same machine runs its own update or install, it writes
+both entries again, and its server refuses to start on the new entry. Update
+every copy of `o2b` first
+([what it does and does not do](cli-reference.md#a-host-that-may-only-read)).
+
+**Words you declare.** With `o2b brain redaction add` you name words that
+exports and stored activity rows hide. Rows and results that were stored
+before you added a word keep it
+([which places](cli-reference.md#words-you-declare-to-be-hidden)).
 
 ## Upgrading to 2.6.4
 

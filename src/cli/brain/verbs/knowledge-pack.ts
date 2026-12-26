@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { declaredListSource, defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain knowledge-pack <export|preview|install|uninstall|list>` -
  * portable, privacy-scanned subsets of Brain knowledge (upstream task
@@ -22,7 +22,7 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import type { KnowledgePackPreview } from "../../../core/brain/portability/index.ts";
 import { BlankValueError } from "../../argparse.ts";
-import { assertDestinationOutsideView } from "../../helpers.ts";
+import { assertDestinationOutsideView, leftFromEarlierExportNotice } from "../../helpers.ts";
 import {
   brainVerbContext,
   parse,
@@ -72,6 +72,9 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
   }
 }
 
+/** So many problems of a pack are named after an export. */
+const SHOWN_PROBLEMS = 10;
+
 async function exportPack(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
@@ -93,10 +96,16 @@ async function exportPack(argv: string[]): Promise<number> {
     import("../../../core/migration-gate.ts"),
     import("../../../core/egress/guard.ts"),
   ]);
-  const { EGRESS_OUTCOME, EGRESS_REDACTION_NOTICE, redactForEgress } = egress;
+  const { declaredForExport, EGRESS_OUTCOME, EGRESS_REDACTION_NOTICE, redactForEgress } = egress;
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
-  const { OKF_PAGE_DIRS, sealKnowledgePack, selectKnowledgePack, writeOkfBundle } = await (
+  const {
+    OKF_PAGE_DIRS,
+    readKnowledgePack,
+    sealKnowledgePack,
+    selectKnowledgePack,
+    writeOkfBundle,
+  } = await (
     await import("../../../core/brain/portability/index.ts")
   )
     .openPortability()
@@ -105,22 +114,28 @@ async function exportPack(argv: string[]): Promise<number> {
   const select = (flags["select"] as string[] | undefined) ?? [];
 
   const selected = selectKnowledgePack(vault, select, { policy: await packReadOperations() });
-  const verdict = redactForEgress("brain-knowledge-pack-export", {
-    okfManifest: selected.okfManifest,
-    pageFiles: selected.pageFiles,
-    preferences: selected.preferences,
-  });
+  const declared = declaredForExport(declaredListSource());
+  const verdict = redactForEgress(
+    "brain-knowledge-pack-export",
+    {
+      selection: selected.selection,
+      okfManifest: selected.okfManifest,
+      pageFiles: selected.pageFiles,
+      preferences: selected.preferences,
+    },
+    { declared: declared.hide },
+  );
   if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
 
   const sealed = sealKnowledgePack({
     name,
     version: (flags["version"] as string | undefined) ?? "1",
-    selection: selected.selection,
+    selection: verdict.payload.selection,
     okfManifest: verdict.payload.okfManifest,
     pageFiles: verdict.payload.pageFiles,
     preferences: verdict.payload.preferences,
   });
-  writeOkfBundle(
+  const left = writeOkfBundle(
     out,
     { manifest: verdict.payload.okfManifest, files: sealed.files },
     { force: flags["force"] === true },
@@ -147,7 +162,21 @@ async function exportPack(argv: string[]): Promise<number> {
     for (const b of selected.blocked) info(`  blocked ${b.kind} ${b.id}: ${b.reason}`);
     for (const w of selected.warnings) info(`  warning ${w.kind} ${w.id}: ${w.reasons.join(", ")}`);
   }
+  process.stderr.write(leftFromEarlierExportNotice(left));
+  // A folder that was not empty may hold more than an export writes.
+  const { verified, problems } = readKnowledgePack(out).integrity;
+  if (!verified) {
+    const shown = problems.slice(0, SHOWN_PROBLEMS).join("; ");
+    const more = problems.length - SHOWN_PROBLEMS;
+    process.stderr.write(
+      `note: the pack fails its integrity check, so it cannot be installed: ${shown}` +
+        `${more > 0 ? `; and ${more} more, see \`o2b brain knowledge-pack preview\`` : ""}\n`,
+    );
+  } else if (left.length > 0) {
+    process.stderr.write("note: the pack could not be checked in full because of what stays\n");
+  }
   if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  process.stderr.write(declared.notice());
   return 0;
 }
 

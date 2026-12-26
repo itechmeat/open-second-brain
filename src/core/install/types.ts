@@ -55,8 +55,17 @@ export interface McpServerEntry {
 
 export interface McpPayload {
   readonly full: McpServerEntry;
+  /** Null where the program only reads: one entry is registered then. */
+  readonly writer: McpServerEntry | null;
+}
+
+/** The two entries of a program that reads and writes, before anything of the program is known. */
+export interface WritingPayload extends McpPayload {
   readonly writer: McpServerEntry;
 }
+
+/** What a program is registered to do: only read, or write as well. */
+export type Seat = "read-only" | "writing";
 
 // ---------- Adapter call surface ----------
 
@@ -80,6 +89,8 @@ export interface InstallEnv {
    * file anew.
    */
   readonly recordedFiles?: boolean;
+  /** The seat this run chooses. A run that names none keeps the choice of before. */
+  readonly seat?: Seat;
 }
 
 /** Where the files of the hosts are: the home folder, and the variables that move them. */
@@ -150,6 +161,8 @@ export interface ManifestEntry {
   readonly payload_hash?: string;
   /** SHA-256 of each text the adapter wrote, by its name there (`editedByHand` in `manifest.ts`). */
   readonly written?: Readonly<Record<string, string>>;
+  /** Set when the program was registered to read only; every later run keeps to it. */
+  readonly read_only?: true;
   readonly origin?: InstallOrigin;
 }
 
@@ -233,6 +246,11 @@ export interface InstallAdapter {
    */
   otherBrain?(env: InstallEnv): OtherBrain | undefined;
   /**
+   * Whether an install or an update of this run registers the host to read
+   * only. A host without this member has no server entry a seat could be of.
+   */
+  readsOnly?(env: InstallEnv): boolean;
+  /**
    * The programs our entries in the file of the host start, as they stand
    * there now. A host without this member starts none from a file.
    */
@@ -263,6 +281,9 @@ export interface InstallAdapter {
 }
 
 // ---------- Errors ----------
+
+/** The install record is damaged or of an unknown version: whoever reads it says so and does nothing. */
+export class InstallRecordError extends Error {}
 
 export class InstallError extends Error {
   constructor(

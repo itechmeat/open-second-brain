@@ -24,8 +24,11 @@
 import { join } from "node:path";
 
 import { bunStartFlags, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../paths/index.ts";
-import { payloadWithRuntimeIdentity, runtimeAgentNameFromPayload } from "./payload-host.ts";
-import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
+import {
+  payloadWithRuntimeIdentity,
+  runtimeAgentNameFromPayload,
+  serversOf,
+} from "./payload-host.ts";
 import type { GrokMcpEntry } from "./grok-config.ts";
 import { cliArgs } from "./payload.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
@@ -49,7 +52,7 @@ export const GROK_HOOKS_FILENAME = "open-second-brain.json";
 export const GROK_RUNTIME_ID = "grok";
 
 /**
- * The two MCP server tables to write into `config.toml`, derived from the
+ * The MCP server tables to write into `config.toml`, derived from the
  * canonical payload: same `args`, but the command becomes
  * `bun run <repo>/src/cli/deps-bootstrap.ts` (absolute) instead of the PATH-resolved
  * `o2b` (so grok can spawn it in a session), and `VAULT_AGENT_NAME` is set to
@@ -63,10 +66,7 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
     args: ["run", ...bunStartFlags(REPO_ROOT, process.platform), CLI_TS, ...cliArgs(entry)],
     env: { ...entry.env },
   });
-  return {
-    [O2B_KEY_FULL]: toEntry(identified.full),
-    [O2B_KEY_WRITER]: toEntry(identified.writer),
-  };
+  return Object.fromEntries(serversOf(identified).map(([name, entry]) => [name, toEntry(entry)]));
 }
 
 /** Build the absolute hook command for a hooks/<name>.ts entry point. */

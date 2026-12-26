@@ -337,10 +337,10 @@
       "status": "stable",
       "capabilities": [
         "Masks values of secret-named keys (api_key, token, password, private_key, ...) as `***REDACTED***`",
-        "Hides values in settings tables, share-link keys and login cookies, also after terminal colour codes",
         "Takes one-time codes and login links out of captures, transcripts and ingested sources before storing",
-        "Finds them in env assignments, YAML and log lines, JSON entries and `Authorization: Bearer` headers",
+        "Finds them in env assignments, YAML, JSON, logs, settings tables, headers, share links and login cookies",
         "Strips `<private>...</private>` regions from signal fields first; an unclosed tag strips to the field's end",
+        "Hides the words the owner declares in exports, stored rows and model calls; a damaged entry stops nothing",
         "Marks text past its 1 MiB scan window as only partly scanned instead of passing the tail as clean",
         "Passes every export verb through one egress guard: it redacts each string, refuses one it cannot scan whole",
         "Declares every path sending vault bytes out in one registry; a census test fails on an undeclared one",
@@ -353,7 +353,14 @@
         "Redaction is pattern-based and narrow; output meant for other people still needs a look first",
         "One-time codes are recognised in English sentences and in lines that bind a code to a site"
       ],
-      "surfaces": {},
+      "surfaces": {
+        "cli": [
+          "brain redaction add",
+          "brain redaction check",
+          "brain redaction list",
+          "brain redaction remove"
+        ]
+      },
       "docs": [
         "docs/architecture.md#security-rules",
         "docs/cli-reference.md#what-leaves-the-machine-unscanned-network-egress",

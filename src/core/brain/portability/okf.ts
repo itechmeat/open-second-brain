@@ -50,7 +50,7 @@
  * are writable - keys on the operator's explicit `--trusted` instead.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 
 import {
@@ -1137,17 +1137,69 @@ function assembleOkfBundle(
   return { manifest, files };
 }
 
+/** The manifest of a pack at the root of its bundle. Not itself hashed: it holds the hashes. */
+export const KNOWLEDGE_PACK_MANIFEST_FILENAME = "knowledge-pack.json";
+/** The preferences of a pack, one JSON array beside its manifest. */
+export const KNOWLEDGE_PACK_PREFERENCES_FILENAME = "preferences.json";
+
+/** The files a bundle or a knowledge pack has at its root. */
+const ROOT_FILES: ReadonlyArray<string> = Object.freeze([
+  OKF_MANIFEST_FILENAME,
+  OKF_INDEX_FILENAME,
+  "log.md",
+  KNOWLEDGE_PACK_MANIFEST_FILENAME,
+  KNOWLEDGE_PACK_PREFERENCES_FILENAME,
+]);
+
+/** What a file system knows a file by, however its name is written; null when it cannot say. */
+function fileIdentity(path: string): string | null {
+  try {
+    const stats = statSync(path, { bigint: true });
+    return `${stats.dev}:${stats.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The files in `dir` that stand where a bundle has its own and are none of
+ * `written`, as an earlier export leaves them. Links in it are not followed,
+ * and a folder that cannot be read is named itself: the export is complete.
+ */
+function leftInBundleFolder(dir: string, written: ReadonlyArray<string>): string[] {
+  const own = new Set(written.map((path) => fileIdentity(join(dir, path))));
+  const filesBelow = (folder: string): string[] => {
+    try {
+      return readdirSync(join(dir, folder), { withFileTypes: true }).flatMap((entry) => {
+        const path = posix.join(folder, entry.name);
+        if (entry.isDirectory()) return filesBelow(path);
+        return entry.isFile() ? [path] : [];
+      });
+    } catch {
+      return [folder];
+    }
+  };
+  const found = (path: string) => lstatSync(join(dir, path), { throwIfNoEntry: false });
+  const candidates = [
+    ...ROOT_FILES.filter((path) => found(path)?.isFile() === true),
+    ...OKF_PAGE_DIRS.filter((path) => found(path)?.isDirectory() === true).flatMap(filesBelow),
+  ];
+  return candidates.filter((path) => !own.has(fileIdentity(join(dir, path)))).toSorted();
+}
+
 /**
  * Write a bundle to `dir`. Refuses to clobber a non-empty existing
  * directory unless `force` is set. Creates parent subdirectories as
  * needed; each file is written atomically. A page of the bundle that is
- * locked refuses the export before anything is written.
+ * locked refuses the export before anything is written. Answers the files that
+ * stay in `dir` where a bundle has its own, as an earlier export left them:
+ * nothing is deleted, and a caller can say what is still there.
  */
 export function writeOkfBundle(
   dir: string,
   bundle: OkfBundle,
   opts: { force?: boolean } = {},
-): void {
+): ReadonlyArray<string> {
   if (existsSync(dir)) {
     let existing: string[] = [];
     try {
@@ -1169,6 +1221,10 @@ export function writeOkfBundle(
     mkdirSync(dirname(abs), { recursive: true });
     atomicWriteFileSync(abs, contents);
   }
+  return leftInBundleFolder(
+    dir,
+    bundle.files.map((file) => file.path),
+  );
 }
 
 // ----- Import ---------------------------------------------------------------

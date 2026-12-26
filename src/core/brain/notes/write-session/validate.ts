@@ -23,7 +23,7 @@ import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, posix, sep } from "node:path";
 
 import { ORIGIN_CHANNEL_FIELD } from "../../../origin-channel.ts";
-import { parseFrontmatterText } from "../../../vault.ts";
+import { misspelledKeyOfBody, parseFrontmatterText } from "../../../vault.ts";
 import {
   BRAIN_DECISIONS_REL,
   BRAIN_PAGE_LANES_REL,
@@ -35,7 +35,10 @@ import {
   isKnownSchemaToken,
   type BrainSchemaVocabulary,
   ARTIFACT_MAX_BYTES,
+  MISSPELLED_VISIBILITY_KEY_CODE,
+  misspelledVisibilityKey,
 } from "../../../paths/index.ts";
+import type { FrontmatterMap } from "../../../text/index.ts";
 import {
   brainRelOf,
   heldInStore,
@@ -178,9 +181,10 @@ export function validateArtifact(
     errors.push(err("frontmatter-missing", "frontmatter", "artifact has no frontmatter block"));
     return Object.freeze(errors);
   }
-  let meta: Readonly<Record<string, unknown>>;
+  let meta: FrontmatterMap;
+  let body: string;
   try {
-    [meta] = parseFrontmatterText(artifact);
+    [meta, body] = parseFrontmatterText(artifact);
   } catch (exc) {
     errors.push(err("frontmatter-malformed", "frontmatter", (exc as Error).message));
     return Object.freeze(errors);
@@ -220,6 +224,10 @@ export function validateArtifact(
     (!Array.isArray(meta["tags"]) || !meta["tags"].every((t) => typeof t === "string"))
   ) {
     errors.push(err("tags-malformed", "tags", "tags must be an array of strings"));
+  }
+  const misspelled = misspelledVisibilityKey(meta) ?? misspelledKeyOfBody(body);
+  if (misspelled !== null) {
+    errors.push(err(MISSPELLED_VISIBILITY_KEY_CODE, misspelled.key, misspelled.message));
   }
   return Object.freeze(errors);
 }

@@ -293,6 +293,7 @@ describe("shared-process context census", () => {
       "OPEN_SECOND_BRAIN_SESSION_ROLE",
       "VAULT_AGENT_NAME",
       "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE",
+      "OPEN_SECOND_BRAIN_MCP_READ_ONLY",
       "OPEN_SECOND_BRAIN_LANE_ID",
       "OPEN_SECOND_BRAIN_WORK_ID",
       "PATH",

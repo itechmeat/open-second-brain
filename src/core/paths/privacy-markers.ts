@@ -20,7 +20,9 @@
  *   - {@link declaresVisibilityUnclearly} - does the head of a page declare a
  *     visibility the parser cannot read. The parser keeps the answer with the
  *     fields ({@link judgedFrontmatter}), and the token list folds it in, so a
- *     page whose claim is not understood is closed to a remote reader.
+ *     page whose claim is not understood is closed to a remote reader;
+ *   - {@link misspelledVisibilityKey} - does the frontmatter carry a key that
+ *     nearly names one of these keys, so that a write can refuse it by name.
  *
  * ## Scope of the rule, stated rather than implied
  *
@@ -42,6 +44,7 @@
  */
 
 import type { FrontmatterMap } from "../text/index.ts";
+import { editDistance } from "../text/index.ts";
 import { matchFrontmatterBlock } from "./frontmatter-block.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken, pageVisibility } from "./visibility.ts";
 
@@ -109,12 +112,79 @@ export function hasPrivacyMarkerKey(meta: FrontmatterMap): boolean {
  */
 export function hasPrivacyDenyMarker(meta: FrontmatterMap): boolean {
   for (const key of Object.keys(meta)) {
-    if (!PRIVACY_MARKER_KEY_TOKENS.has(normToken(key))) continue;
-    for (const value of declaredValues(meta[key])) {
-      if (PRIVACY_DENY_MARKER_VALUES.includes(normToken(value))) return true;
-    }
+    if (PRIVACY_MARKER_KEY_TOKENS.has(normToken(key)) && deniesByValue(meta[key])) return true;
   }
   return false;
+}
+
+/** Whether a declared value, or one of a list, is one of {@link PRIVACY_DENY_MARKER_VALUES}. */
+function deniesByValue(raw: unknown): boolean {
+  return declaredValues(raw).some((value) => PRIVACY_DENY_MARKER_VALUES.includes(normToken(value)));
+}
+
+/** The formal key, which {@link pageVisibility} reads. */
+const VISIBILITY_KEY = "visibility";
+/** A key two edits away is a word of its own unless it begins like this. */
+const VISIBILITY_SLIP_RE = /^(?:vis|viz|vsi)/;
+/** The most edits a misspelled key is away; more are not measured. */
+const MISSPELLED_KEY_MAX_EDITS = 2;
+/** A letter with the marks that belong to it. */
+const LETTER_RE = /\P{M}\p{M}*/gu;
+/** Stands for a letter of several UTF-16 units, so that it counts as one; no known key holds such a letter. */
+const ONE_UNIT_LETTER = "\uFFFD";
+
+/** What a validator and the page lint call a {@link misspelledVisibilityKey}. */
+export const MISSPELLED_VISIBILITY_KEY_CODE = "misspelled-visibility-key";
+
+/** A frontmatter key that nearly names a key by which a page is closed. */
+export interface MisspelledVisibilityKey {
+  /** The key as it is written. */
+  readonly key: string;
+  /** The key it misses. */
+  readonly meant: string;
+  /** Both in one sentence, for a refusal or a finding. */
+  readonly message: string;
+}
+
+/**
+ * The first key of `meta` that misses `visibility` or, with a value that
+ * denies, one of {@link PRIVACY_MARKER_KEYS}; `null` when none does. Such a
+ * page is open to every reader while its author believes it closed. With
+ * `body`, the text `meta` was read from, the fields of its head that the reader
+ * drops are asked as well ({@link fieldsOfBodyHead}).
+ */
+export function misspelledVisibilityKey(
+  meta: FrontmatterMap,
+  body?: string,
+): MisspelledVisibilityKey | null {
+  for (const key of Object.keys(meta)) {
+    const meant = missedKey(normToken(key), meta[key]);
+    if (meant === null) continue;
+    return Object.freeze({
+      key,
+      meant,
+      message:
+        `frontmatter key ${JSON.stringify(key)} restricts no reader: ` +
+        `did you mean ${JSON.stringify(meant)}?`,
+    });
+  }
+  return body === undefined ? null : misspelledVisibilityKey(fieldsOfBodyHead(body));
+}
+
+/** The known key that `key`, in its normal form, misses. */
+function missedKey(key: string, value: unknown): string | null {
+  const word = key.replace(LETTER_RE, (letter) => (letter.length > 1 ? ONE_UNIT_LETTER : letter));
+  const away = keyDistance(word, VISIBILITY_KEY);
+  if (away === 1) return VISIBILITY_KEY;
+  if (away === MISSPELLED_KEY_MAX_EDITS && VISIBILITY_SLIP_RE.test(word)) return VISIBILITY_KEY;
+  if (!deniesByValue(value)) return null;
+  return PRIVACY_MARKER_KEYS.find((known) => keyDistance(word, known) === 1) ?? null;
+}
+
+/** The edits between two keys; a difference in length is a bound no measure is needed for. */
+function keyDistance(word: string, known: string): number {
+  const longer = Math.abs(word.length - known.length);
+  return longer > MISSPELLED_KEY_MAX_EDITS ? longer : editDistance(word, known);
 }
 
 /**
@@ -194,7 +264,10 @@ export function visibilityIsUnclear(meta: FrontmatterMap): boolean {
 }
 
 /** The keys under which a page can reserve itself. */
-const RESERVING_KEYS: ReadonlyArray<string> = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
+const RESERVING_KEYS: ReadonlyArray<string> = Object.freeze([
+  VISIBILITY_KEY,
+  ...PRIVACY_MARKER_KEYS,
+]);
 const RESERVING_WORDS = RESERVING_KEYS.join("|");
 /**
  * A line that declares one of {@link RESERVING_KEYS}, in the spellings a
@@ -313,6 +386,74 @@ function secondHead(raw: string, from: number): string[] {
   return closedHead(raw.slice(from).trimStart().split(LINE_END_RE).slice(1));
 }
 
+/** A line of a head that gives a key a value, in the spellings {@link DECLARED_KEY_RE} takes. */
+const KEY_LINE_RE = /^(?:[-?]\s+)?(["']?)([^\s"':=]+)\1\s*[:=]\s*([^]*)$/;
+
+/** An item of a list below its key. */
+const LIST_ITEM_RE = /^\s*-\s+([^]*)$/;
+
+/** An item that gives a key a value of its own: `- a: b`, and not `- a:b` or an address. */
+const MAPPED_ITEM_RE = /^-\s+(?:"[^"]*"|'[^']*'|[^\s"':=]+)\s*[:=](?:\s|$)/;
+
+/** A tag or an anchor ahead of a value. */
+const NODE_PROPERTIES_RE = /^(?:[!&][^\s[\]{},]*(?:\s+|$))+/;
+/** A quote opens a string only where a value or an item begins. */
+const QUOTED_OR_COMMENT_RE = /(?<=^|[[,]|\s)("[^"]*"|'[^']*')|(?:^|\s)#.*$/g;
+const LISTED_RE = /\s*("[^"]*"|'[^']*'|[^,]+)/g;
+
+/** The words of a value as a head writes it: one or a list in brackets, without quotes and a comment behind it. */
+function wordsOf(written: string): string[] {
+  const value = written
+    .replace(NODE_PROPERTIES_RE, "")
+    .replace(QUOTED_OR_COMMENT_RE, (_all, quoted?: string) => quoted ?? "");
+  const listed = /^\[(.*)\]$/.exec(value.trim());
+  const words = listed === null ? [value] : (listed[1]!.match(LISTED_RE) ?? []);
+  return words.map((word) => word.trim().replace(/^(["'])(.*)\1$/, "$2")).filter(Boolean);
+}
+
+/**
+ * The keys and values of a head at the beginning of the body of a page, as
+ * far as {@link secondHead} recognises one: of YAML or TOML, plain or quoted.
+ */
+function fieldsOfBodyHead(body: string): FrontmatterMap {
+  const text = body.replace(LEADING_UNSEEN_RE, "");
+  if (!HEAD_OPENS_RE.test(text)) return {};
+  const fields = new Map<string, string[]>();
+  // A key may stand in several items, and each of its values counts.
+  const add = (key: string, words: string[]): string[] => {
+    const held = fields.get(key);
+    if (held === undefined) fields.set(key, words);
+    else for (const word of words) held.push(word);
+    return held ?? words;
+  };
+  // The lists that items below belong to: of the last key without a value of
+  // its own, and of the last item that is such a key.
+  let list: string[] | null = null;
+  let inner: string[] | null = null;
+  for (const written of linesOfHead(text.split(LINE_END_RE), 1)) {
+    const line = written.replace(UNSEEN_RE, "").trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const item = LIST_ITEM_RE.exec(line);
+    if (item !== null && !MAPPED_ITEM_RE.test(line)) {
+      const words = wordsOf(item[1]!);
+      list?.push(...words);
+      if (inner !== list) inner?.push(...words);
+      // `- a:b` is a word of a list, and may be meant as a key all the same.
+      const meant = KEY_LINE_RE.exec(line);
+      if (meant !== null) add(meant[2]!, wordsOf(meant[3]!));
+      continue;
+    }
+    const field = KEY_LINE_RE.exec(line);
+    const words = wordsOf(field?.[3] ?? "");
+    const empty = words.length === 0;
+    const held = field === null ? null : add(field[2]!, words);
+    const open = empty ? held : null;
+    if (item === null) [list, inner] = [open, null];
+    else inner = open;
+  }
+  return Object.fromEntries(fields);
+}
+
 /**
  * The reserving lines of the heads in a file whose markers of a merge conflict
  * stand around all of it: each side opens with a head of its own.
@@ -326,16 +467,17 @@ function conflictHeads(text: string): string[] {
   });
 }
 
-/**
- * The reserving lines of the head whose first line is at `from`, when a fence
- * ends it and each line could stand in one.
- */
-function closedHead(lines: ReadonlyArray<string>, from = 0): string[] {
+/** The lines of the head whose first is at `from`, when a fence ends it and each could stand in one. */
+function linesOfHead(lines: ReadonlyArray<string>, from: number): string[] {
   let end = from;
   while (end < lines.length && !HEAD_ENDS_RE.test(lines[end]!)) end++;
-  if (end >= lines.length) return [];
-  const head = lines.slice(from, end);
-  if (!head.every((line) => HEAD_LINE_RE.test(line))) return [];
+  const head = end < lines.length ? lines.slice(from, end) : [];
+  return head.every((line) => HEAD_LINE_RE.test(line)) ? head : [];
+}
+
+/** The reserving lines of the head whose first line is at `from`. */
+function closedHead(lines: ReadonlyArray<string>, from = 0): string[] {
+  const head = linesOfHead(lines, from);
   const listsPlainValues = plainListsOf(head);
   return head.filter((line, at) => {
     const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());

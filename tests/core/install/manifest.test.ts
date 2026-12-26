@@ -121,6 +121,24 @@ describe("install manifest sidecar", () => {
     expect(m.installs.cursor!.config_path).toBe("/b");
   });
 
+  test("the choice of a seat that only reads is kept as it is written, and goes with a record without it", () => {
+    const entry: ManifestEntry = {
+      target: "cursor",
+      applied_at: "2026-05-20T12:00:00.000Z",
+      operation: "json-merge",
+      config_path: "/a",
+    };
+    const file = () => JSON.parse(readFileSync(manifestPath(vault), "utf8")).installs.cursor;
+    recordEntry(installEnv(), entry);
+    expect("read_only" in file()).toBe(false);
+    // Nothing but the choice differs, and the record is written for it.
+    recordEntry(installEnv(), { ...entry, read_only: true });
+    expect(file().read_only).toBe(true);
+    expect(readManifest(vault).installs.cursor!.read_only).toBe(true);
+    recordEntry(installEnv(), entry);
+    expect("read_only" in file()).toBe(false);
+  });
+
   test("removeEntry deletes the named target only", () => {
     recordEntry(installEnv(), {
       target: "cursor",

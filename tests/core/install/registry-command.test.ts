@@ -111,8 +111,8 @@ describe("registry command payload", () => {
       const written = payloadForHost(target, payload, env);
       expect(written.full.command).toBe(process.execPath);
       expect(written.full.args.slice(0, 6)).toEqual(registryHead("linux"));
-      expect(written.writer.command).toBe(process.execPath);
-      expect(written.writer.args.slice(0, 6)).toEqual(registryHead("linux"));
+      expect(written.writer!.command).toBe(process.execPath);
+      expect(written.writer!.args.slice(0, 6)).toEqual(registryHead("linux"));
     }
   });
 
@@ -136,7 +136,7 @@ describe("registry command payload", () => {
     for (const target of HOST_PAYLOAD_TARGETS) {
       const written = payloadForHost(target, payload, env);
       expect(written.full.args).not.toContain("--vault");
-      expect(written.writer.args).not.toContain("--vault");
+      expect(written.writer!.args).not.toContain("--vault");
     }
     const grok = grokMcpServers(payload);
     expect(grok["open-second-brain"]!.args).toContain("mcp");

@@ -276,6 +276,18 @@ A process that must get no memory text in its prompts is started with
 `env_vars` list: without it the hooks are silent and the instructions of
 the servers still arrive.
 
+## A host that may only read
+
+```bash
+o2b install --target codex --read-only --apply --yes
+```
+
+This registers `open-second-brain` alone, started with `--read-only`, and takes
+the writer entry away: searches and reads are answered, a call that writes is
+refused. Later installs and updates keep the choice, and `--allow-writes
+--apply`, at your own terminal, takes it back. What it does not stop:
+[CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
+
 ## Machine-enforce write protection (optional)
 
 ```bash

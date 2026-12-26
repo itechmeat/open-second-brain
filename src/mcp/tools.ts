@@ -67,6 +67,7 @@ import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS, METHOD_NOT_FOUND } from "../core/serving/index.ts";
 import { AGENT_SCOPE_SCHEMA, coerceAgentScope, coerceStr, coerceInt } from "./coerce.ts";
 import type { OutputSchema } from "./output-contract.ts";
+import type { ServedSurface } from "./token-access.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import {
   CAPABILITY_DIAGNOSTIC_TOOL,
@@ -727,6 +728,19 @@ export function evaluateToolSurface(context: RuntimeCapabilityContext): ToolCapa
     ...context,
     window: expandToolWindow(context.window),
   });
+}
+
+/**
+ * {@link evaluateToolSurface} as a server started this way shows it: one
+ * that only reads lists the tools with a reading form. The table of reading
+ * calls loads for such a server alone.
+ */
+export async function shownToolSurface(
+  context: RuntimeCapabilityContext,
+  readOnly: boolean,
+): Promise<ServedSurface> {
+  const surface = evaluateToolSurface(context);
+  return readOnly ? (await import("./token-access.ts")).readingSurface(surface) : surface;
 }
 
 export function findTool(tools: ReadonlyArray<ToolDefinition>, name: string): ToolDefinition {

@@ -210,8 +210,8 @@ describe("a token that may only read", () => {
     const instructions = (text: string): string =>
       (JSON.parse(text) as { result: { instructions: string } }).result.instructions;
     const told = instructions(await greet(reader));
-    expect(told.endsWith(READ_NOTE)).toBe(true);
-    const untold = told.slice(0, -READ_NOTE.length).trimEnd();
+    expect(told.startsWith(`${READ_NOTE}\n\n`)).toBe(true);
+    const untold = told.slice(READ_NOTE.length).trimStart();
     expect(untold.replaceAll("@reader", "@writer")).toBe(instructions(plain));
     expect((await greet(ending)).replaceAll("@ending", "@writer")).toBe(plain);
   });

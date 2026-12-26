@@ -22,8 +22,10 @@ import * as show from "../../src/core/board/show.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";
 import { addObligation } from "../../src/core/commitments/obligations.ts";
 import { linkProject } from "../helpers/link-project.ts";
+import { setConfigJsonValue } from "../../src/core/config.ts";
 import { EGRESS_REDACTION_NOTICE } from "../../src/core/egress/guard.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
+import { DECLARED_PATTERNS_SETTING } from "../../src/core/paths/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -65,7 +67,7 @@ async function json(e: StoreEnv, args: string[], cwd?: string): Promise<Record<s
   return JSON.parse(res.stdout) as Record<string, unknown>;
 }
 
-type Item = { identity: string; column: string };
+type Item = { identity: string; column: string; kind: string };
 const itemsOf = (answer: Record<string, unknown>): Item[] => answer["items"] as Item[];
 
 /** The identities a text board lists under each column heading. */
@@ -460,6 +462,48 @@ describe("a flag the subcommand does not read is a usage error (review of WP6 an
       });
     }
   });
+});
+
+test("an export hides a declared word in a card and keeps the columns", async () => {
+  const e = setup("o2b-cli-board-declared-");
+  card(e.vault, "Pay the todo bill");
+  card(e.vault, "Pack the books", { column: "inbox", origin: "candidate" });
+  setConfigJsonValue(
+    DECLARED_PATTERNS_SETTING,
+    ["todo", "inbox", "card", "board", `${new Date().getUTCFullYear()}*`].map((pattern) => ({
+      pattern,
+    })),
+    e.configPath,
+  );
+  const plain = await json(e, []);
+  for (const format of ["csv", "json", "text"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one format after the other
+    const done = await board(e, ["export", "--format", format, "--json"]);
+    expect({ format, code: done.returncode }).toEqual({ format, code: 0 });
+    const { content } = JSON.parse(done.stdout) as { content: string };
+    expect(content).toMatch(/Pay the \(redacted-\d+\) bill/);
+    if (format === "json") {
+      const shown = JSON.parse(content) as Record<string, unknown>;
+      const places = (answer: Record<string, unknown>) =>
+        itemsOf(answer).map(({ column, kind }) => ({ column, kind }));
+      expect(places(shown)).toEqual(places(plain));
+      expect(shown["computedAt"]).toMatch(/^20\d\d-/);
+    }
+    if (format === "csv") {
+      expect(content).toContain('"card","todo"');
+      expect(content).toContain('"card","inbox"');
+    }
+    if (format === "text") expect(Object.values(textColumns(content)).flat()).toHaveLength(2);
+  }
+});
+
+test("an export in which a declared word is only the board's own says nothing of hiding", async () => {
+  const e = setup("o2b-cli-board-own-words-");
+  card(e.vault, "Pay the bill");
+  setConfigJsonValue(DECLARED_PATTERNS_SETTING, [{ pattern: "todo" }], e.configPath);
+  const done = await board(e, ["export", "--format", "json"]);
+  expect(done).toMatchObject({ returncode: 0, stderr: "" });
+  expect(done.stdout).toContain('"todo"');
 });
 
 describe("export --out (design D9.7: the destination rules of o2b brain export --out)", () => {

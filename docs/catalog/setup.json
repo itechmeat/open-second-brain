@@ -49,14 +49,15 @@
         "`uninstall --target` removes only what install locks record; with no record it needs `--force-from-snippet`",
         "`o2b update` repairs stale entries, keeps edited ones and a copy of each file, and migrates the store",
         "`aider wrap` passes a live context sidecar via `--read`, then saves the new chat-history tail as a capture",
-        "`brain mcp-landscape` lists MCP servers declared in vault config files: packages and env names, never values",
-        "Reports linked projects or each host's verify state (`second_brain_wiring`)",
+        "`--read-only` registers one server that refuses writes, and updates keep it; `--allow-writes` undoes it",
+        "`second_brain_wiring` reports linked projects or host verify state; `mcp-landscape` the vault's MCP servers",
         "`install-cli` links the CLI, hook and MCP launchers and `vault-log` into `~/.local/bin`",
         "`completions <shell>` prints a completion script for bash, zsh, fish, elvish, nushell or powershell"
       ],
       "limits": [
         "Claude Code, Hermes, OpenClaw and ZCode install through their own plugin systems, not `o2b install`",
         "`mcp-landscape` reads only `.mcp.json`, `mcp.json`, `mcp_servers.json`, `claude_desktop_config.json` there",
+        "`mcp-landscape` lists the packages and names of variables, never values",
         "`aider wrap` requires a configured vault"
       ],
       "surfaces": {
@@ -166,7 +167,7 @@
       "status": "stable",
       "capabilities": [
         "Serves MCP over stdio by default or Streamable HTTP on 127.0.0.1 with a Host/Origin DNS-rebinding guard",
-        "Refuses to serve HTTP beyond loopback without `--api-key` or a minted token",
+        "`--read-only` or its variable refuses every writing call and lists only the tools that can read",
         "Tool profiles full, writer (5 always-loaded tools), catalog, recall, minimal; an unknown profile exits 2",
         "Returns the compact tool catalog or the full schemas of named tools (`tool_hydrate`)",
         "Narrows the served tools with `--allow-tool`, `--disable-tool` and `--max-tools`",
@@ -179,7 +180,8 @@
       "limits": [
         "HTTP answers each request with one JSON or single-event SSE response; progress tokens are refused there",
         "A server with no vault starts, but tools that need vault files refuse with `vault_required`",
-        "Route metrics store tool, scope, status, duration and argument names, never argument values"
+        "Route metrics store tool, scope, status, duration and argument names, never argument values",
+        "HTTP beyond loopback is refused without `--api-key` or a minted token"
       ],
       "surfaces": {
         "cli": ["mcp", "tool-call"],

@@ -35,6 +35,11 @@ The block is fenced by
 `# <<< open-second-brain managed <<<`. Anything outside those
 markers is preserved byte-for-byte.
 
+When a link leads the context file into a version control or key folder of the
+vault, such as `.git`, the command writes nothing there and says so;
+`o2b aider wrap` does the same, and `o2b uninstall` leaves such a file.
+`--read-only` does not apply to Aider, which has no server entry, and exits `2`.
+
 ## Verify
 
 ```bash

@@ -450,6 +450,13 @@ through unchanged:
 - the refusal of a writing call of a token that may only read,
   `token_read_only`, with the `tool` and, where the call names one, the
   `operation` in `data` (see [Limited tokens](#limited-tokens));
+- the same refusal of a server that was started to read only,
+  `server_read_only`, with the same data (see [A server that only
+  reads](#a-server-that-only-reads));
+- the refusal of a note whose head holds a misspelled `visibility` key,
+  `misspelled_visibility_key`; the message names the key and the word that was
+  meant (see "A misspelled `visibility` key" in
+  [`cli-reference.md`](cli-reference.md));
 - the vault adapter's refusals: `vault_required` (a note feature called
   on a machine with no vault) and `vault_binding_mismatch` (a note write
   to a vault that is not the one bound to this machine's brain store; the
@@ -1154,6 +1161,7 @@ Optional flags:
 - `--repo PATH` — repository root used for plugin manifest checks.
 - `--scope full|writer` — choose the full server or the always-loaded writer subset.
 - `--writer-only` — alias for `--scope writer`.
+- `--read-only` - refuse every call that writes, whoever makes it (see [A server that only reads](#a-server-that-only-reads)).
 - `--tool-profile full|writer|catalog|recall|minimal` — a named scope-plus-window bundle (see "Tool-surface profiles" below).
 - `--host-target <runtime>` — name the runtime that launched this server, so the capability report can cite that host's published tool ceiling. Install adapters write it into the registration they generate; an unrecognised value exits `2` naming the known ids. It also stands in for `--harness` when that option is absent, and changes nothing else.
 - `--harness <id>` — name the harness this server runs under (since v1.70.0), from the closed list under "Tool ceilings, `--host-target`, and the tool-profile ladder" in [`cli-reference.md`](cli-reference.md). It selects which `Brain/standing-rules/harness/<id>.md` file `brain_context` renders (see "Scoped operator rules" in [`how-it-works.md`](how-it-works.md)); the Claude Code plugin passes `--harness claude-code` and the Hermes plugin `--harness hermes`. An unrecognised value exits `2` naming the accepted ids. No tool argument names the harness.
@@ -1321,6 +1329,48 @@ full one. An older release can still widen access in these cases:
   over the current one.
 - The limit was written by hand into a file of the old version.
 
+### A server that only reads
+
+```bash
+o2b mcp --read-only
+OPEN_SECOND_BRAIN_MCP_READ_ONLY=1 o2b mcp
+```
+
+Either one is enough, and neither undoes the other. Any value of the variable
+but an empty one, `0` and `false` counts as yes. To set a host up this way use
+`o2b install --target <host> --read-only` (see "A host that may only read" in
+[`cli-reference.md`](cli-reference.md)).
+
+- **What it answers.** Searches and reads, under the same rule as a token with
+  [read access](#limited-tokens). `tools/list` holds the tools that have at
+  least one form that reads; `second_brain_capabilities` names the others as
+  withheld, with the reason. The rule for one call is the same as there, so a
+  listed tool may still refuse an operation or an argument that writes.
+- **What it refuses.** Every other call, a call of a tool it does not list
+  included, with the code `server_read_only`, the tool and, where the call
+  names one, the operation. The answer to `initialize` says that the server
+  only reads and that a retry gets the same refusal. That sentence stands first,
+  because some hosts cut the instructions at their end: before the identity
+  line, the purpose of the vault and the rules of the pulse board, whose places
+  in the text move by its length. So it is for a token that may only read, and
+  every other caller gets the instructions without it.
+- **What it does not start.** No refresh of the vault, no upgrade and no
+  nightly pass, and it records no use of a search result. It still parks an
+  answer that is over the budget, and fills the caches a read fills, such as
+  the search index, and adds to the count of paid calls to a decision model.
+- **Every way in.** It holds over stdio, over HTTP, where a token that may
+  write writes nothing either, for one connection of the shared process, and
+  for `o2b tool-call` when the variable is set.
+- **With the writer server.** `--read-only` with `--writer-only` or `--scope
+  writer` exits 2. Under the variable a writer server starts, lists the tools
+  that have a form that reads (`brain_context`,
+  `brain_pinned_context` and `brain_pulse`) and refuses the rest. `--tool-profile
+  dream-executor` refuses the flag and the variable with exit 2.
+
+This keeps a well-meant agent from writing. It does not hold a hostile one that
+has a shell: such an agent can start another server, run `o2b` or edit files.
+What the hooks of a host record of a session is separate and goes on.
+
 ### The HTTP server in the background
 
 `o2b mcp http` runs the HTTP server as a service of your own user, detached
@@ -1339,8 +1389,8 @@ Elsewhere, on Windows among them, every verb exits 2 and names the
 foreground command, `o2b mcp --transport http --port <port>`.
 
 - **`start`** takes `--host`, `--port` (default 7858), `--vault`,
-  `--config`, `--repo`, `--scope`, `--writer-only`, `--tool-profile`,
-  `--allow-tool`, `--disable-tool` and `--max-tools`. It waits until the
+  `--config`, `--repo`, `--scope`, `--writer-only`, `--read-only`,
+  `--tool-profile`, `--allow-tool`, `--disable-tool` and `--max-tools`. It waits until the
   server listens and prints its process id and address. When the server ends
   before that, `start` prints the last line it wrote and exits 1. A server
   that neither listens nor can be stopped is named with its process id, and
@@ -1379,8 +1429,8 @@ ends with your last login session unless lingering is on
 refused, because the key would lie in the definition of the service. Clients
 use tokens (`o2b mcp token mint`). The environment of your shell is not
 handed on, apart from the variables that say where things lie, `PATH`,
-`O2B_MCP_DRAIN_MS`, `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED` and
-`OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE`. `start` refuses one of them that holds a
+`O2B_MCP_DRAIN_MS`, `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED`,
+`OPEN_SECOND_BRAIN_MCP_READ_ONLY` and `OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE`. `start` refuses one of them that holds a
 control character. Of `PATH` the absolute folders are used, after the folder
 of the runtime and before the system's, so the server finds the programs your
 shell finds. Put every other setting into the configuration file. The environment of the service manager itself still

@@ -100,7 +100,7 @@ function refsIn(text: string): string[] {
 
 /** Read a payload back page by page and join the pages. */
 function readAll(ref: string, pageChars: number): string {
-  const registry = new PayloadRegistry({ vault, maxInlineChars: 1 });
+  const registry = new PayloadRegistry({ vault, maxInlineChars: 1, declared: undefined });
   let out = "";
   let offset: number | null = 0;
   while (offset !== null) {
@@ -227,7 +227,7 @@ describe("session import externalizes before the row is written", () => {
 
 describe("refs are validated before any path is built", () => {
   test("traversal and malformed refs are refused", () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 1 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 1, declared: undefined });
     for (const ref of [
       "osb-payload://../../etc/passwd",
       `osb-payload://${"A".repeat(64)}`,
@@ -263,9 +263,11 @@ describe("inventory, gc and doctor", () => {
     });
     const live = refsIn(continuityText())[0]!;
     // Externalized but never written anywhere: nothing references it.
-    const orphan = new PayloadRegistry({ vault, maxInlineChars: 10 }).externalizeOversized(
-      `b ${"QkNE".repeat(300)}`,
-    ).payloads[0]!.ref;
+    const orphan = new PayloadRegistry({
+      vault,
+      maxInlineChars: 10,
+      declared: undefined,
+    }).externalizeOversized(`b ${"QkNE".repeat(300)}`).payloads[0]!.ref;
     const missing = `osb-payload://${"c".repeat(64)}`;
     writeFileSync(join(vault, "note.md"), `# Note\n\nSee [payload: ${missing} chars=5]\n`);
     return { live, orphan, missing };
@@ -348,6 +350,7 @@ describe("inventory, gc and doctor", () => {
       vault,
       maxInlineChars: 10_000,
       maxTextChars: 10,
+      declared: undefined,
     }).externalizeOversized(`A long turn that quotes [payload: ${orphan} chars=5].`).payloads[0]!
       .ref;
     const page = join(vault, "holder.md");
@@ -414,7 +417,7 @@ describe("inventory, gc and doctor", () => {
   });
 
   test("a put that finds the payload already stored makes it young again", () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 10 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 10, declared: undefined });
     const blob = `b ${"QkNE".repeat(300)}`;
     const ref = registry.externalizeOversized(blob).payloads[0]!.ref;
     const file = payloadPath(vault, ref.slice("osb-payload://".length));
@@ -523,7 +526,7 @@ describe("inventory, gc and doctor", () => {
 
 describe("export policy", () => {
   test("bank and OKF exports carry the placeholder, never the payload bytes", () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 10 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 10, declared: undefined });
     const { text } = registry.externalizeOversized(`attachment ${BLOB}`);
     mkdirSync(join(vault, "Brain", "reports"), { recursive: true });
     writeFileSync(

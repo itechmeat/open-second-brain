@@ -14,6 +14,8 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "brain", "repair", "withdraw"],
   ["o2b", "brain", "standing-rules", "set"],
   ["o2b", "brain", "standing-rules", "clear"],
+  ["o2b", "brain", "redaction", "add", "acme"],
+  ["o2b", "brain", "redaction", "remove", "1"],
   ["o2b", "dream", "queue", "approve"],
   ["o2b", "dream", "queue", "reject"],
   ["o2b", "brain", "schema", "apply", "--adopt-unattested"],
@@ -23,6 +25,8 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "mcp", "token", "rotate"],
   ["o2b", "bootstrap", "--token"],
   ["o2b", "bootstrap", "--rotate"],
+  ["o2b", "install", "--allow-writes", "--apply"],
+  ["o2b", "setup", "--allow-writes", "--apply"],
   ["o2b", "brain", "pulse", "answer"],
   ["o2b", "brain", "pulse", "done"],
   ["o2b", "brain", "pulse", "withdraw"],
@@ -40,6 +44,9 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "brain", "settings", "set", "notes.read_paths"],
   ["o2b", "brain", "settings", "unset", "integrity.owner_scope_writes"],
 ];
+
+/** Words of {@link OWNER_COMMANDS} that are the owner's value and no word of a verb. */
+export const OWNER_VALUES: ReadonlySet<string> = new Set(["acme", "1"]);
 
 /** One word written another way: what stands before the command, and the word. */
 interface Spelling {

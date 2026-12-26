@@ -17,13 +17,14 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
 import { SEARCH_CHECK_EXIT } from "../../src/cli/search/verbs/check.ts";
 import { READINESS_STATUS, type ReadinessReport } from "../../src/core/install/doctor-readiness.ts";
 import { manifestPath } from "../../src/core/install/manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
@@ -116,6 +117,31 @@ describe("o2b doctor --readiness end to end", () => {
     expect(r.returncode).toBe(DOCTOR_EXIT.probeIncomplete);
     expect(r.returncode).not.toBe(DOCTOR_EXIT.ok);
     expect(r.returncode).not.toBe(DOCTOR_EXIT.failed);
+  });
+
+  test("a record that cannot be read is no fault of the wiring, also with a host that plans by it", async () => {
+    mkdirSync(join(tmp, ".open-second-brain"), { recursive: true });
+    writeFileSync(manifestPath(tmp), "{ this is not json", "utf8");
+    // The plan of this host asks the record once its own command line is there.
+    const bin = join(tmp, "bin");
+    mkdirSync(bin);
+    if (!IS_WINDOWS) writeFileSync(join(bin, "copilot"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const PATH = `${bin}${delimiter}${env().PATH}`;
+
+    const r = await runCli(["doctor", "--vault", tmp, "--readiness", "--json"], {
+      env: { ...env(), PATH },
+      subprocess: true,
+    });
+    expect(r.returncode).toBe(DOCTOR_EXIT.probeIncomplete);
+    const { readiness, readiness_summary } = JSON.parse(r.stdout);
+    const probe = (name: string) =>
+      readiness.find((one: { name: string }) => one.name === name) as Record<string, string>;
+    if (!IS_WINDOWS) {
+      expect(probe("runtime_adapter_wiring")["status"]).toBe(READINESS_STATUS.unknown);
+      expect(probe("runtime_adapter_wiring")["detail"]).toEndWith("made for: copilot-cli");
+    }
+    expect(probe("installed_runtimes")["status"]).toBe(READINESS_STATUS.unknown);
+    expect(readiness_summary.failed).toBe(0);
   });
 
   test("the same vault with a readable manifest exits 0, so 6 is earned and not ambient", async () => {

@@ -36,7 +36,13 @@ import {
 } from "../core/state/machine-state-paths.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
 import { assertNoMigrationInProgress, migrationGateRefuses } from "../core/migration-gate.ts";
-import { redactRawOutput } from "../core/redactor.ts";
+import { declaredListSource } from "../core/config.ts";
+import {
+  hideDeclaredInRow,
+  hideDeclaredInText,
+  readDeclaredList,
+  redactRawOutput,
+} from "../core/redactor.ts";
 
 /** Length of the hex artifact id derived from the SHA-256 digest. */
 const ARTIFACT_ID_HEX_LEN = 16;
@@ -59,6 +65,33 @@ export interface ArtifactStoreOptions {
   readonly runId: string;
 }
 
+/**
+ * A serialized tool result as it may be stored. Secrets are scrubbed but
+ * nothing is truncated: the artifact IS the recoverable full payload, so the
+ * receipt-oriented scan-window cap must not apply, or large results would be
+ * silently clipped on disk. The whole payload is scanned, so the
+ * infra-topology pass runs too: a bare public IP or internal hostname in a
+ * stored tool result is the likeliest topology leak and carries no key=value
+ * shape to catch it. The owner's declared words are hidden in the tree the
+ * text holds, where the ids and paths a later call needs can be told apart.
+ */
+export function storedResultText(fullText: string): string {
+  const scanned = redactRawOutput(fullText, {
+    maxInput: Number.POSITIVE_INFINITY,
+    redactInfra: true,
+  });
+  const list = readDeclaredList(declaredListSource().text);
+  if (list.rules.length === 0) return scanned;
+  let tree: unknown;
+  try {
+    tree = JSON.parse(scanned);
+  } catch {
+    return hideDeclaredInText(scanned, list);
+  }
+  const hidden = hideDeclaredInRow(tree, list);
+  return hidden === tree ? scanned : JSON.stringify(hidden, null, scanned.includes("\n") ? 2 : 0);
+}
+
 export class ArtifactStore {
   private readonly vault: string;
   readonly runId: string;
@@ -74,16 +107,7 @@ export class ArtifactStore {
    * and the atomic write simply re-lands identical bytes.
    */
   put(fullText: string): StoredArtifact {
-    // Scrub secrets but never truncate: the artifact IS the recoverable
-    // full payload, so the receipt-oriented scan-window cap must not apply
-    // here, or large results would be silently clipped on disk. The whole
-    // payload is scanned, so also run the infra-topology pass — a bare
-    // public IP or internal hostname in a stored tool result is the
-    // likeliest topology leak and carries no key=value shape to catch it.
-    const text = redactRawOutput(fullText, {
-      maxInput: Number.POSITIVE_INFINITY,
-      redactInfra: true,
-    });
+    const text = storedResultText(fullText);
     const artifactId = createHash("sha256")
       .update(text, "utf8")
       .digest("hex")

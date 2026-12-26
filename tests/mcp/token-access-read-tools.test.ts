@@ -21,8 +21,6 @@ import { toolOutcome, type McpHarness } from "../helpers/in-process-mcp.ts";
 import {
   READER,
   RULE,
-  SESSION,
-  SKILL,
   WRITER,
   changed,
   seededBrains,
@@ -30,136 +28,17 @@ import {
   serverOf,
   withUntouchedConfig,
   type Args,
-  type Seeded,
 } from "../helpers/token-access-brain.ts";
+import {
+  REGISTERED_ABSENT as NOTHING_SEEDED,
+  REGISTERED_CALLS as CALLS,
+} from "../helpers/token-access-calls.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // A brain is built on disk for each test, which a loaded machine makes slow.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const seededBrain = seededBrains();
-
-const DATASET = {
-  queries: [{ id: "q-1", query: "lattice widgets", expected: ["notes/lattice.md"] }],
-};
-
-/** Answers that name what the seed does not hold; the handler read for it all the same. */
-const NOTHING_SEEDED = new Map<string, string>([
-  ["brain_artifact_get", "unknown or expired artifact_id"],
-  ["brain_moc_audit", "not a MOC"],
-]);
-
-/** One call and more of every tool registered as reading, by `<tool> <what is asked>`. */
-const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
-  brain_agenda: () => ({
-    events: [
-      { id: "e-1", title: "count", start: "2026-12-20T09:00:00Z", end: "2026-12-20T10:00:00Z" },
-    ],
-  }),
-  "brain_agent_diff browse": () => ({ mode: "browse" }),
-  "brain_agent_diff search": () => ({ mode: "search", query: "lattice" }),
-  "brain_agent_diff diff": () => ({ mode: "diff" }),
-  "brain_agent_diff map": () => ({ mode: "map" }),
-  brain_agent_query: () => ({ query: "lattice" }),
-  brain_artifact_get: () => ({ artifact_id: "a".repeat(16) }),
-  "brain_attestations list": () => ({ operation: "list" }),
-  "brain_attestations verify": () => ({ operation: "verify" }),
-  brain_audit: () => ({ pref_id: `pref-${RULE}` }),
-  brain_backlinks: () => ({ id: `pref-${RULE}` }),
-  brain_benchmark: () => ({ operation: "run", dataset: DATASET }),
-  brain_changes: () => ({}),
-  brain_codegraph_report: () => ({}),
-  brain_context_pack: () => ({ max_tokens: 500 }),
-  "brain_context_pack attention": () => ({
-    max_tokens: 500,
-    attention_flow_ids: ["open-loops"],
-  }),
-  "brain_context_pack judged": () => ({
-    max_tokens: 500,
-    query: "missing widgets",
-    recall_scores: [],
-    match_quality: 0,
-  }),
-  "brain_context_presets show": () => ({ operation: "show" }),
-  "brain_context_presets suggest": () => ({ operation: "suggest", context_window_tokens: 200_000 }),
-  "brain_context_receipts list": () => ({ operation: "list" }),
-  "brain_context_receipts show": ({ receipt }) => ({ operation: "show", id: receipt }),
-  "brain_context_receipts summary": () => ({ operation: "summary" }),
-  "brain_context_receipts verify": ({ receipt }) => ({ operation: "verify", id: receipt }),
-  brain_diarize: () => ({ entity: "widget" }),
-  "brain_entity list": () => ({ view: "list" }),
-  "brain_entity get": () => ({ view: "get", query: "widget" }),
-  brain_eval: () => ({ dataset: DATASET }),
-  brain_event_trace: () => ({ date: new Date().toISOString().slice(0, 10) }),
-  brain_file_context: () => ({ file_path: "lattice.md", min_bytes: 0 }),
-  brain_foresight: () => ({}),
-  brain_health: () => ({}),
-  brain_idea_lineage: ({ recalled }) => ({ id: recalled }),
-  brain_intent_review: () => ({}),
-  brain_knowledge_gaps: () => ({}),
-  brain_mcp_landscape: () => ({}),
-  brain_moc_audit: () => ({ id: `pref-${RULE}` }),
-  brain_note_history: () => ({ path: "notes/lattice.md" }),
-  brain_note_links: () => ({ path: "notes/lattice.md" }),
-  brain_pre_compress_pack: () => ({ top_k: 5 }),
-  "brain_query preference": () => ({ preference: `pref-${RULE}` }),
-  "brain_query ids": () => ({ ids: [`pref-${RULE}`, "sig-2026-12-01-absent"] }),
-  brain_read_note: () => ({ path: "notes/lattice.md" }),
-  "brain_query topic": () => ({ topic: RULE }),
-  "brain_query since": () => ({ since: "2026-12-01T00:00:00Z" }),
-  brain_recall_gate: () => ({ prompt: "Which lattice widgets are left?" }),
-  "brain_recall_gate judged": () => ({
-    prompt: "Which lattice widgets are left?",
-    scores: [],
-    match_quality: 0,
-  }),
-  "brain_recall_telemetry list": () => ({ operation: "list" }),
-  "brain_recall_telemetry summary": () => ({ operation: "summary" }),
-  "brain_recall_telemetry gate_list": () => ({ operation: "gate_list" }),
-  "brain_recall_telemetry gate_summary": () => ({ operation: "gate_summary" }),
-  "brain_recall_telemetry observed_reuse": () => ({ operation: "observed_reuse" }),
-  "brain_recall_telemetry cost": () => ({ operation: "cost" }),
-  "brain_recall_telemetry dead_weight": () => ({ operation: "dead_weight" }),
-  brain_retention: () => ({}),
-  brain_retrieval_plan: () => ({ question: "Which lattice widgets are left?" }),
-  brain_review_candidates: () => ({}),
-  "brain_route_metrics list": () => ({ operation: "list" }),
-  "brain_route_metrics summary": () => ({ operation: "summary" }),
-  brain_search_by_source: () => ({ source_file: "notes/lattice.md" }),
-  brain_search_expand: ({ chunk }) => ({ chunk_id: chunk }),
-  "brain_search_fields properties": () => ({ list: "properties" }),
-  "brain_search_fields comments": () => ({ list: "comments" }),
-  brain_session_describe: () => ({ session_id: SESSION, topics: true }),
-  brain_session_expand: ({ recalled }) => ({ id: recalled }),
-  "brain_session_grep match": () => ({ query: "lattice" }),
-  "brain_session_grep coverage": () => ({ operation: "coverage", char_budget: 100_000 }),
-  brain_skill_rewrite_status: () => ({ skill_name: SKILL }),
-  brain_sources: () => ({}),
-  brain_stale_scan: () => ({}),
-  brain_status: () => ({}),
-  brain_storage: () => ({}),
-  brain_unlinked_mentions: () => ({ id: `pref-${RULE}` }),
-  brain_write_destinations: () => ({}),
-  "brain_writes list": () => ({ action: "list" }),
-  "brain_writes plan_revert": () => ({ action: "plan_revert", path: "notes/lattice.md" }),
-  get_skill: () => ({ name: SKILL }),
-  list_skills: () => ({}),
-  "schema_inspect graph": () => ({ view: "graph" }),
-  "schema_inspect lint": () => ({ view: "lint" }),
-  "schema_inspect stats": () => ({ view: "stats" }),
-  "schema_inspect orphans": () => ({ view: "orphans" }),
-  "schema_inspect explain_type": () => ({ view: "explain_type", token: "note" }),
-  "schema_inspect active_pack": () => ({ view: "active_pack" }),
-  "schema_inspect packs": () => ({ view: "packs" }),
-  second_brain_capabilities: () => ({}),
-  second_brain_query: () => ({ pattern: "lattice" }),
-  second_brain_status: () => ({}),
-  "second_brain_wiring projects": () => ({ view: "projects" }),
-  "second_brain_wiring hosts": () => ({ view: "hosts" }),
-  skills_attach: () => ({ query: "repair the lattice widgets" }),
-  tool_hydrate: () => ({ names: ["brain_search"] }),
-  vault_health: () => ({}),
-};
 
 const toolOf = (name: string): string => name.split(" ")[0]!;
 

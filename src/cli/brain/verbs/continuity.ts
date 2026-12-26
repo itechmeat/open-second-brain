@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { declaredListSource, defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain continuity export` (Memory Observability Suite,
  * t_51959aeb): read-only trajectory export of the continuity store as
@@ -30,7 +30,10 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { join, resolve } from "node:path";
 
 import type { PlannedFile } from "../../../core/paths/index.ts";
-import { loadNormalizedContinuityRecords } from "../../../core/audit/continuity/read-model.ts";
+import {
+  loadNormalizedContinuityRecords,
+  type NormalizedContinuityRecord,
+} from "../../../core/audit/continuity/read-model.ts";
 import { promoteHostMemory } from "../../../core/audit/continuity/promote-host-memory.ts";
 import {
   PromoteConflictsError,
@@ -42,11 +45,13 @@ import {
   deriveUsageSignals,
   rankByUsageDecay,
 } from "../../../core/audit/continuity/usage-signal.ts";
+import { isRecallTelemetryMode } from "../../../core/audit/continuity/telemetry-facts.ts";
 import { renderAtofEvents } from "../../../core/audit/continuity/export-atof.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import {
   countSessionlessRecords,
@@ -84,6 +89,34 @@ export async function cmdBrainContinuity(argv: string[]): Promise<number> {
   return fail(USAGE);
 }
 
+/**
+ * `shown` with what the program wrote into each record of `scanned` and the
+ * two formats are built from: its kind, time and id, who spoke, how a search
+ * was made, how long it took.
+ */
+function withRecordWords(
+  scanned: ReadonlyArray<NormalizedContinuityRecord>,
+  shown: ReadonlyArray<NormalizedContinuityRecord>,
+): ReadonlyArray<NormalizedContinuityRecord> {
+  return shown.map((record, k) => {
+    const { schema, id, kind, createdAt, payload } = scanned[k]!;
+    const { role, mode, duration_ms } = payload;
+    return {
+      ...record,
+      schema,
+      id,
+      kind,
+      createdAt,
+      payload: {
+        ...record.payload,
+        ...(role === "user" || role === "assistant" ? { role } : {}),
+        ...(kind === "recall_telemetry" && isRecallTelemetryMode(mode) ? { mode } : {}),
+        ...(typeof duration_ms === "number" ? { duration_ms } : {}),
+      },
+    };
+  });
+}
+
 function exportContinuity(argv: string[]): number {
   const { flags } = parse(argv, {
     vault: { type: "string" },
@@ -111,7 +144,11 @@ function exportContinuity(argv: string[]): number {
   });
   // Before the directory is created: a refusal leaves no trace of a write
   // that did not happen.
-  const verdict = redactForEgress("brain-continuity-export", loaded);
+  const declared = declaredForExport(declaredListSource());
+  const verdict = redactForEgress("brain-continuity-export", loaded, {
+    declared: declared.hide,
+    programWords: withRecordWords,
+  });
   if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
   const records = verdict.payload;
 
@@ -134,6 +171,7 @@ function exportContinuity(argv: string[]): number {
 
   // stderr, so stdout stays byte-identical and parseable.
   if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  process.stderr.write(declared.notice());
 
   if (flags["json"] === true) {
     process.stdout.write(

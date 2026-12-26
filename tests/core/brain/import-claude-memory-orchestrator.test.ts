@@ -115,15 +115,20 @@ describe("importClaudeMemory", () => {
         join(vault, ".ssh", "new.md"),
         join(vault, "Brain", "preferences", "pref-rule-a.md"),
       );
-      const res = importClaudeMemory({
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        vault,
-        memoryDir: mem,
-        mode: "apply",
-        allowArbitraryMemoryPath: true,
-        configPath: defaultConfigPath(),
-      });
+      const run = (mode: "dry-run" | "apply") =>
+        importClaudeMemory({
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          memoryDir: mem,
+          mode,
+          allowArbitraryMemoryPath: true,
+          configPath: defaultConfigPath(),
+        });
+      const planned = run("dry-run");
+      expect(planned.plans.map((plan) => plan.basename)).toEqual(["feedback_b.md"]);
+      const res = run("apply");
+      expect(planned.skipped).toEqual(res.skipped);
       expect(res.applied.map((plan) => plan.basename)).toEqual(["feedback_b.md"]);
       const named = res.skipped.find((entry) => entry.basename === "feedback_a.md");
       expect(named?.reason).toContain("lies in a version control or key folder");

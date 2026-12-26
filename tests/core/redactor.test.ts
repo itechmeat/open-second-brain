@@ -279,7 +279,11 @@ describe("URL credentials whose password carries a slash", () => {
   const SLASH_PASSWORD_URL = "postgres://admin:s3cr3t/Tr4p@db.internal:5432/prod";
 
   test("the export-boundary default options redact user and password, keeping scheme and host", () => {
-    const verdict = redactForEgress("brain-bank-export", { dsn: SLASH_PASSWORD_URL });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { dsn: SLASH_PASSWORD_URL },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.dsn).toBe("postgres://***REDACTED***@db.internal:5432/prod");
@@ -312,7 +316,11 @@ describe("URL credentials with an empty username", () => {
   const EMPTY_USER_SLASH_PASSWORD_URL = "redis://:s3cr3t/Tr4p@cache.internal:6379/0";
 
   test("the export-boundary default options redact a password-only userinfo section", () => {
-    const verdict = redactForEgress("brain-bank-export", { dsn: EMPTY_USER_URL });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { dsn: EMPTY_USER_URL },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.dsn).toBe("postgres://***REDACTED***@db.internal:5432/prod");
@@ -406,7 +414,11 @@ describe("bare JWT (three base64url segments)", () => {
   });
 
   test("a JWT leaf is redacted at the export boundary by default", () => {
-    const verdict = redactForEgress("brain-bank-export", { pasted: JWT });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { pasted: JWT },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.pasted).toBe(REDACTION_PLACEHOLDER);

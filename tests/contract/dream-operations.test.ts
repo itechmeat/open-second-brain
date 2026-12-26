@@ -15,6 +15,7 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,7 +39,7 @@ import {
   type DreamOperations,
 } from "../../src/core/dream/dream-types.ts";
 import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
-import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
+import { applyDreamPlan, closedRules } from "../../src/core/dream/dream-apply.ts";
 import {
   loadDreamOperations,
   loadDreamScanOperations,
@@ -404,33 +405,35 @@ describe("a rule whose page leads into a key folder", () => {
     symlinkSync(join(vault, ".ssh", to), pages(`preferences/pref-${slug}.md`));
   };
 
-  /** One pass, with the lines it reported. */
-  function pass(now: Date): { run: ReturnType<typeof dream>; lines: string[] } {
-    const lines: string[] = [];
-    const host = testDreamHost({ writeWarning: (line) => void lines.push(line) });
-    return { run: dream(vault, options(testDreamOperations, now), host), lines };
-  }
+  const named = (run: ReturnType<typeof dream>): string[] =>
+    run.warnings.filter((w) => w.code === "closed-rule-page").map((w) => w.message);
+  const CLOSED = "pref-long-walks.md lies in a version control or key folder";
+  const snapshots = (): string[] =>
+    existsSync(pages(".snapshots")) ? readdirSync(pages(".snapshots")) : [];
 
   test("is left out of a pass by name, with its signals, and the other rules are written", () => {
     seedSignals();
     seedSignals("long-walks");
     mkdirSync(join(vault, ".ssh"));
     lead("new.md", "long-walks");
-    const { run, lines } = pass(NOW);
+    const preview = dream(vault, { ...options(testDreamOperations), dryRun: true });
+    const run = dream(vault, options(testDreamOperations));
     expect(run.new_unconfirmed).toEqual(["pref-short-answers"]);
     expect(run.moved_to_processed.toSorted()).toEqual(
       [1, 2, 3].map((n) => `sig-2026-05-14-short-answers-${n}`),
     );
     expect(readdirSync(pages("inbox")).filter((n) => n.includes("long-walks"))).toHaveLength(3);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("pref-long-walks.md lies in a version control or key folder");
+    expect(named(run)).toEqual([expect.stringContaining(CLOSED)]);
+    expect(preview.new_unconfirmed).toEqual(run.new_unconfirmed);
+    expect(preview.moved_to_processed).toEqual(run.moved_to_processed);
+    expect(named(preview)).toEqual(named(run));
     expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
   });
 
   test("is not refreshed, and the other rules are", () => {
     seedSignals();
     seedSignals("long-walks");
-    pass(NOW);
+    dream(vault, options(testDreamOperations));
     const page = pages("preferences/pref-long-walks.md");
     mkdirSync(join(vault, ".ssh"));
     renameSync(page, join(vault, ".ssh", "walks.md"));
@@ -445,29 +448,170 @@ describe("a rule whose page leads into a key folder", () => {
         });
       }
     }
-    const { run, lines } = pass(new Date("2026-05-15T20:00:00Z"));
+    const run = dream(vault, options(testDreamOperations, new Date("2026-05-15T20:00:00Z")));
     expect(run.confirmed).toEqual(["pref-short-answers"]);
     expect(readFileSync(pages("preferences/pref-short-answers.md"), "utf8")).toContain(
       "_applied_count: 3",
     );
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("pref-long-walks.md lies in a version control or key folder");
+    expect(named(run)).toEqual([expect.stringContaining(CLOSED)]);
     expect(readFileSync(join(vault, ".ssh", "walks.md"), "utf8")).toBe(before);
+
+    // The page stays closed: nothing to do, and no recovery point is spent.
+    const taken = snapshots();
+    const next = dream(vault, options(testDreamOperations, new Date("2026-05-15T20:00:00Z")));
+    expect(next.changed).toBe(false);
+    expect(named(next)).toEqual([expect.stringContaining(CLOSED)]);
+    expect(snapshots()).toEqual(taken);
+  });
+
+  test("stays when its time is over, and the preview says so", () => {
+    seedSignals();
+    seedSignals("long-walks");
+    dream(vault, options(testDreamOperations));
+    mkdirSync(join(vault, ".ssh"));
+    renameSync(pages("preferences/pref-long-walks.md"), join(vault, ".ssh", "walks.md"));
+    lead("walks.md", "long-walks");
+    const preview = dream(vault, { ...options(testDreamOperations, LATER), dryRun: true });
+    const run = dream(vault, options(testDreamOperations, LATER));
+    expect(run.retired.map(({ id }) => id)).toEqual(["ret-short-answers"]);
+    expect(preview.retired.map(({ id }) => id)).toEqual(["ret-short-answers"]);
+    for (const pass of [preview, run]) {
+      expect(pass.warnings.map((w) => w.code)).not.toContain("retire-failed");
+      expect(named(pass)).toEqual([expect.stringContaining(CLOSED)]);
+    }
+    const taken = snapshots();
+    expect(dream(vault, options(testDreamOperations, LATER)).changed).toBe(false);
+    expect(snapshots()).toEqual(taken);
+  });
+
+  test("a pinned one whose time is over costs no pass of its own", () => {
+    seedSignals();
+    dream(vault, options(testDreamOperations));
+    const page = pages("preferences/pref-short-answers.md");
+    writeFileSync(
+      page,
+      readFileSync(page, "utf8").replace("\npinned: false\n", "\npinned: true\n"),
+    );
+    mkdirSync(join(vault, ".ssh"));
+    renameSync(page, join(vault, ".ssh", "answers.md"));
+    expect(readFileSync(join(vault, ".ssh", "answers.md"), "utf8")).toContain("\npinned: true\n");
+    lead("answers.md", "short-answers");
+    for (let k = 0; k < 2; k += 1) {
+      const run = dream(vault, options(testDreamOperations, LATER));
+      expect(run.changed).toBe(false);
+      expect(named(run)).toHaveLength(1);
+    }
+    expect(readFileSync(join(vault, ".ssh", "answers.md"), "utf8")).toContain("unconfirmed");
+  });
+
+  test("is not replaced: two rules that contradict each other are never both active", () => {
+    seedSignals();
+    dream(vault, options(testDreamOperations));
+    seedSignals("short-answers", "negative", "2026-05-15");
+    mkdirSync(join(vault, ".ssh"));
+    renameSync(pages("preferences/pref-short-answers.md"), join(vault, ".ssh", "answers.md"));
+    lead("answers.md", "short-answers");
+    const at = new Date("2026-05-15T20:00:00Z");
+    const preview = dream(vault, { ...options(testDreamOperations, at), dryRun: true });
+    const run = dream(vault, options(testDreamOperations, at));
+    for (const pass of [preview, run]) {
+      expect(pass.new_unconfirmed).toEqual([]);
+      expect(pass.retired).toEqual([]);
+      expect(pass.warnings.map((w) => w.code)).not.toContain("retire-failed");
+      expect(named(pass)).toHaveLength(1);
+    }
+    expect(readdirSync(pages("preferences")).filter((n) => n.endsWith(".md"))).toEqual([
+      "pref-short-answers.md",
+    ]);
+    expect(readdirSync(pages("inbox")).filter((n) => n.startsWith("sig-2026-05-15"))).toHaveLength(
+      3,
+    );
   });
 
   test("does not retire the rule it was to replace", () => {
     seedSignals();
-    pass(NOW);
+    dream(vault, options(testDreamOperations));
     seedSignals("short-answers", "negative", "2026-05-15");
     mkdirSync(join(vault, ".ssh"));
     lead("new.md", "short-answers-rebut");
-    const { run, lines } = pass(new Date("2026-05-15T20:00:00Z"));
-    expect(lines).toHaveLength(1);
+    const run = dream(vault, options(testDreamOperations, new Date("2026-05-15T20:00:00Z")));
+    expect(named(run)).toHaveLength(1);
     expect(run.new_unconfirmed).toEqual([]);
     expect(run.retired).toEqual([]);
     expect(existsSync(pages("preferences/pref-short-answers.md"))).toBe(true);
     expect(readdirSync(pages("inbox")).filter((n) => n.startsWith("sig-2026-05-15"))).toHaveLength(
       3,
     );
+  });
+
+  test("a closed rule that was answered is named, so that it is no source of a new one", () => {
+    mkdirSync(join(vault, ".ssh"));
+    lead("beta.md", "beta");
+    const closed = closedRules(testDreamOperations, vault, configPath, () => {});
+    const state = emptyPlan();
+    const reason = "rebutted";
+    state.retires.push({ slug: "beta", principle: "Take long walks", reason });
+    const supersedes = "[[pref-beta|Take long walks]]";
+    state.newUnconfirmed.push({
+      slug: "beta-2",
+      topic: "Beta",
+      principle: "Take short walks",
+      scope: undefined,
+      sign: "negative",
+      evidencedBy: [],
+      visibility: [],
+      supersedes,
+    });
+    expect([...closed.leaveNew(state)]).toEqual(["beta"]);
+    expect(state).toEqual(emptyPlan());
+  });
+
+  test("closed since the plan was made, it leaves neither a receipt nor a confirmation", () => {
+    mkdirSync(join(vault, ".ssh"));
+    lead("beta.md", "beta");
+    const plan = emptyPlan();
+    plan.retires.push({ slug: "beta", principle: "Walk", reason: "stale-no-evidence" });
+    const refresh = {
+      confirmed: new Set(["beta"]),
+      updated: new Map(),
+      bandDrops: [
+        {
+          id: "pref-beta",
+          principle: "Walk",
+          previous: "high" as const,
+          next: "low" as const,
+          applied: 1,
+          violated: 3,
+          previous_value: 0.9,
+          next_value: 0.2,
+        },
+      ],
+      outcomeRegressions: [],
+    };
+    applyDreamPlan({
+      configPath,
+      ...options(testDreamOperations),
+      vault,
+      host: testDreamHost(),
+      cfg: testDreamOperations.loadBrainConfig(vault, configPath),
+      plan,
+      refresh,
+      window: makeTestDreamWindow(vault, NOW),
+      agentName: "agent-1",
+      wikilinkToRun: "[[Brain/log/2026-05-14]]",
+      healEnrichEnabled: false,
+      workrun: null,
+    });
+    expect({ ...refresh, retires: plan.retires }).toMatchObject({ bandDrops: [], retires: [] });
+    expect([...refresh.confirmed]).toEqual([]);
+  });
+
+  test("a plan frozen by an earlier release names no slug of a pinned rule, and still resumes", () => {
+    const closed = closedRules(testDreamOperations, vault, configPath, () => {});
+    const state = emptyPlan();
+    const pinned = { preference: "[[pref-a]]", reason: "stale-no-evidence" } as const;
+    state.retainPinned.push(pinned);
+    expect([...closed.leaveExpired(state)]).toEqual([]);
+    expect(state.retainPinned).toEqual([pinned]);
   });
 });

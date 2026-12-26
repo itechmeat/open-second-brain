@@ -42,6 +42,13 @@ import {
   expectedPayloadFromEnv,
   payloadForHost,
   payloadWithRuntimeIdentity,
+  matchNote,
+  previewOf,
+  recordedSeat,
+  readsOnly,
+  seatNames,
+  seatNote,
+  serversOf,
   startedCommands,
   vaultNamedBy,
 } from "../payload-host.ts";
@@ -68,6 +75,7 @@ import {
   type ManifestEntry,
   type McpPayload,
   type OtherBrain,
+  type RegisteredCommand,
   type SessionPathsResult,
   type UninstallResult,
   type VerifyResult,
@@ -101,6 +109,15 @@ function identifyPayload(spec: JsonMcpAdapterSpec, payload: McpPayload): McpPayl
   return spec.runtimeIdentity ? payloadWithRuntimeIdentity(payload, spec.target) : payload;
 }
 
+/** The programs our entries in the file of the host start; none when it cannot be read. */
+function commandsInFile(
+  spec: JsonMcpAdapterSpec,
+  env: InstallEnv,
+): ReadonlyArray<RegisteredCommand> {
+  const found = serversOnDisk(spec, spec.resolveConfigPath(env));
+  return "problem" in found ? [] : startedCommands(plainEntries(found.servers, spec));
+}
+
 /**
  * The payload as this target's config file must hold it: the host's own
  * dimensions (tool profile, host id) then the runtime-identity rule.
@@ -116,7 +133,10 @@ function payloadForSpec(
   payload: McpPayload,
   env: InstallEnv,
 ): McpPayload {
-  return identifyPayload(spec, payloadForHost(spec.target, payload, env));
+  return identifyPayload(
+    spec,
+    payloadForHost(spec.target, payload, env, () => commandsInFile(spec, env)),
+  );
 }
 
 /**
@@ -128,7 +148,10 @@ function payloadForSpec(
  * had just written.
  */
 function expectedPayloadForSpec(spec: JsonMcpAdapterSpec, env: InstallEnv): McpPayload {
-  return identifyPayload(spec, expectedPayloadFromEnv(env, spec.target));
+  return identifyPayload(
+    spec,
+    expectedPayloadFromEnv(env, spec.target, () => commandsInFile(spec, env)),
+  );
 }
 
 /**
@@ -176,12 +199,15 @@ function planDiff(
 
 export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
   const topKey = spec.topLevelKey ?? "mcpServers";
+  const readingSeat = (env: InstallEnv): boolean =>
+    readsOnly(spec.target, env, () => commandsInFile(spec, env));
 
   return {
     target: spec.target,
     label: spec.label,
     ...(spec.hostKeys && { hostKeys: spec.hostKeys }),
     entriesFile: (place: HostPlace) => spec.resolveConfigPath(place),
+    readsOnly: readingSeat,
 
     detect(env: InstallEnv): DetectResult {
       const path = spec.resolveConfigPath(env);
@@ -213,22 +239,12 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           notes: baseNotes,
         };
       }
-      if (hasFull && hasWriter) {
-        return {
-          target: spec.target,
-          status: "installed",
-          configPath: path,
-          notes: [...baseNotes, `both O2B keys present under ${topKey}`],
-        };
-      }
+      const { whole, note } = seatNote(readingSeat(env), hasFull, hasWriter, topKey);
       return {
         target: spec.target,
-        status: "drift",
+        status: whole ? "installed" : "drift",
         configPath: path,
-        notes: [
-          ...baseNotes,
-          `partial O2B install: ${hasFull ? "writer key missing" : "full-server key missing"}`,
-        ],
+        notes: [...baseNotes, note],
       };
     },
 
@@ -239,10 +255,8 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       // differs from the applied one is a plan the operator cannot use
       // to review the change.
       const payload = payloadForSpec(spec, rawPayload, env);
-      const preview =
-        `json-merge two keys into ${topKey} at ${path}: ` +
-        `${O2B_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
-        `${O2B_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`;
+      const keys = payload.writer === null ? "one key" : "two keys";
+      const preview = `json-merge ${keys} into ${topKey} at ${path}: ${previewOf(payload)}`;
       const diff = planDiff(spec, payload, path);
       return {
         target: spec.target,
@@ -282,8 +296,9 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         applied_at: !contentChanged && existing ? existing.applied_at : env.now.toISOString(),
         operation: "json-merge",
         config_path: path,
-        owned_keys: [`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`],
+        owned_keys: serversOf(payload).map(([name]) => `${topKey}.${name}`),
         written: { [ENTRIES]: writtenHash(part.next) },
+        ...recordedSeat(payload),
       };
       if (!opts.dryRun) namingCopies(spec.target, copies, () => recordEntry(env, manifest));
 
@@ -349,8 +364,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
     },
 
     registeredCommands(env: InstallEnv) {
-      const found = serversOnDisk(spec, spec.resolveConfigPath(env));
-      return "problem" in found ? [] : startedCommands(plainEntries(found.servers, spec));
+      return commandsInFile(spec, env);
     },
 
     /**
@@ -384,10 +398,10 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       if (!isThere(path)) return drift(`config file missing: ${path}`);
       const found = serversOnDisk(spec, path);
       if ("problem" in found) return drift(found.problem);
-      const missing = [O2B_KEY_FULL, O2B_KEY_WRITER].filter(
-        (key) => !Object.hasOwn(found.servers, key),
-      );
-      const part = entriesPart(ENTRIES, found.servers, expectedPayloadForSpec(spec, env), spec);
+      const expected = expectedPayloadForSpec(spec, env);
+      const names = seatNames(expected.writer === null);
+      const missing = names.filter((key) => !Object.hasOwn(found.servers, key));
+      const part = entriesPart(ENTRIES, found.servers, expected, spec);
       const named = vaultNamedBy(Object.values(plainEntries(found.servers, spec)));
       // What an install without --force refuses.
       const edited = partEdited(env.vault, spec.target, named, part);
@@ -407,7 +421,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       // registered, which is the only question a host can answer about
       // itself, and no row in this body's population declares one today -
       // so they keep the blanket note, and keep it honestly.
-      const probe = probeHost(spec.target, env);
+      const probe = probeHost(spec.target, env, names);
       if (probeRefutes(probe)) {
         // The file was just compared and matches, so the shared rule reads
         // this as a host that has not reloaded it - never as a lost
@@ -427,7 +441,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       return {
         target: spec.target,
         status: "ok",
-        details: [`${path}: both O2B keys match the canonical payload (${handshakeNote(probe)})`],
+        details: [`${path}: ${matchNote(expected, "key")} (${handshakeNote(probe)})`],
         fix_hint: null,
       };
     },

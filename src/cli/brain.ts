@@ -150,6 +150,8 @@ export async function handleBrainSubcommand(
         return await (await import("./brain/verbs/lessons.ts")).cmdBrainLessons(rest);
       case "state":
         return await (await import("./brain/verbs/state.ts")).cmdBrainState(rest);
+      case "redaction":
+        return await (await import("./brain/verbs/redaction.ts")).cmdBrainRedaction(rest);
       case "standing-rules":
         return await (await import("./brain/verbs/standing-rules.ts")).cmdBrainStandingRules(rest);
       case "set-primary":

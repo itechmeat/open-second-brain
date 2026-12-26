@@ -164,6 +164,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "nonProseSpans",
       "endsInsideOpenFence",
       "closedFencedSpans",
+      "editDistance",
       "HEADING_LINE_RE",
       "headingBreadcrumb",
       "headingMark",
@@ -351,6 +352,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isoDateAt",
       "isoSecondAt",
       "judgedFrontmatter",
+      "DECLARED_PATTERNS_SETTING",
       "relativeAgeAt",
       "compactRunStamp",
       "isoDate",
@@ -381,6 +383,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isLoopbackAddress",
       "hasPrivacyMarkerKey",
       "markerDenyTokens",
+      "MISSPELLED_VISIBILITY_KEY_CODE",
+      "misspelledVisibilityKey",
       "plainVisibilityTokens",
       "PRIVACY_DENY_MARKER_VALUES",
       "PRIVACY_MARKER_KEYS",
@@ -811,6 +815,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "tieredFieldsForKind",
     ],
     types: [
+      "MisspelledVisibilityKey",
       "DreamGateName",
       "DreamStep",
       "NoteContext",
@@ -1012,8 +1017,8 @@ export const read = (note: NoteContext, time: TimeContext) => [note.vaultRoot, t
     codes: [],
   },
   {
-    name: "private-edit-distance",
-    source: `import { editDistance } from ${textDoor};\nexport { editDistance };`,
+    name: "private-name-length",
+    source: `import { NEAREST_NAME_MAX_TARGET_LENGTH } from ${textDoor};\nexport { NEAREST_NAME_MAX_TARGET_LENGTH };`,
     codes: MISSING_EXPORT,
   },
   {
@@ -1092,9 +1097,15 @@ describe("named kernel doors", () => {
       return path;
     };
     const extra = doorStatements(
-      door("extra", 'export { nearestName, editDistance } from "./nearest-name.ts";\n'),
+      door(
+        "extra",
+        'export { nearestName, NEAREST_NAME_MAX_TARGET_LENGTH } from "./nearest-name.ts";\n',
+      ),
     );
-    expect(sorted(extra.values)).not.toEqual(sorted(INVENTORY["core/text"]!.values));
+    const { values } = INVENTORY["core/text"]!;
+    expect(extra.values.filter((name) => !values.includes(name))).toEqual([
+      "NEAREST_NAME_MAX_TARGET_LENGTH",
+    ]);
     expect(() =>
       doorStatements(door("inline", 'export { type FileStamp } from "./fs-stamp.ts";\n')),
     ).toThrow(/inline type modifier/);

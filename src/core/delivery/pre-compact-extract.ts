@@ -34,11 +34,12 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { stripSignInSecrets } from "../redactor.ts";
+import { declaredListSource } from "../config.ts";
+import { hideDeclaredInText, readDeclaredList, stripSignInSecrets } from "../redactor.ts";
 
 import {
   appendContinuityRecordsApart,
-  buildContinuityRecord,
+  continuityRecordBuilder,
   listContinuityRecords,
 } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
@@ -65,7 +66,7 @@ export interface PreCompactExtractInput {
    * Preview mode (C2 / t_2c6cf3e2). When true, return the candidate
    * records extraction WOULD append WITHOUT touching the vault — no
    * append, no log event, no dream/retire trigger. Each
-   * returned record is built through the SAME `buildContinuityRecord`
+   * returned record is built through the SAME `continuityRecordBuilder`
    * path the real write uses, so the preview predicts the real extraction
    * byte-for-byte. Absent/false → existing write-committing behavior,
    * byte-identical. Mirrors the `opts.dryRun` idiom in session `import.ts`.
@@ -195,24 +196,25 @@ function captureLines(
     );
   }
   const added: ContinuityRecord[] = [];
+  const build = continuityRecordBuilder(vault);
+  // The label is a word of the session and stands in two fields a row keeps.
+  const declared = readDeclaredList(declaredListSource().text);
   const results = extracted.map((item): LineResult => {
     const contentHash = hash(`${item.type}\n${item.text}`);
-    const dedupeKey = [
-      input.sessionId,
-      input.turnStart,
-      input.turnEnd,
-      item.type,
-      contentHash,
-    ].join(":");
-    const existing = known.get(dedupeKey);
+    const keyOf = (type: string): string =>
+      [input.sessionId, input.turnStart, input.turnEnd, type, contentHash].join(":");
+    const label = hideDeclaredInText(item.type, declared);
+    const dedupeKey = keyOf(label);
+    // A line that was stored before its label was declared is known by the label.
+    const existing = known.get(dedupeKey) ?? known.get(keyOf(item.type));
     if (existing !== undefined) return { record: existing };
     try {
-      const record = buildContinuityRecord({
+      const record = build({
         kind: "pre_compact_extract",
         createdAt,
         sourceRefs,
         payload: {
-          extract_type: item.type,
+          extract_type: label,
           text: item.text,
           line: item.line,
           session_id: input.sessionId,

@@ -55,6 +55,8 @@ import { buildPayload, launcherCommand } from "../../../../src/core/install/payl
 import type { InstallEnv, McpPayload } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 import * as hosts from "../fixtures/host-files.ts";
+import { describeSeat } from "../fixtures/seat-law.ts";
+import { codexCommandLine } from "../fixtures/seat-programs.ts";
 
 let vault: string;
 let home: string;
@@ -577,6 +579,17 @@ describe("codex adapter — detect and plan", () => {
     expect(codexAdapter.detect(env()).status).toBe("drift");
   });
 
+  test("detect reports drift when the server of a read-only seat may write", () => {
+    const reading: InstallEnv = { ...env(), seat: "read-only" };
+    codexAdapter.apply(codexAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    expect(codexAdapter.detect(env()).status).toBe("installed");
+    const file = join(home, ".codex", "config.toml");
+    writeFileSync(file, readFileSync(file, "utf8").replace('"--read-only", ', ""));
+    const { status, notes } = codexAdapter.detect(env());
+    expect(status).toBe("drift");
+    expect(notes?.join()).toContain("--read-only");
+  });
+
   test("detect reports installed once both tables are declared", () => {
     setCodexRunner(absentCodex());
     install();
@@ -841,6 +854,49 @@ describe("uninstall does not forget an install it failed to remove", () => {
     expect(readManifest(vault).installs["codex"]).toBeUndefined();
   });
 
+  test("a writer the command fails to remove goes from the file of a read-only seat", () => {
+    const host = fakeCodex();
+    setCodexRunner(host.runner);
+    install();
+    setCodexRunner({
+      ...host.runner,
+      run: (path, args) =>
+        args[1] === "remove"
+          ? { exitCode: 3, stdout: "", stderr: "codex refused the remove" }
+          : host.runner.run(path, args),
+    });
+    const reading: InstallEnv = { ...env(), seat: "read-only" };
+    codexAdapter.apply(codexAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    const text = readFileSync(join(home, ".codex", "config.toml"), "utf8");
+    expect(text).toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
+    expect(text).not.toContain(O2B_KEY_WRITER);
+  });
+
+  test("names what the file has, whatever the record says and the command answers", () => {
+    const host = fakeCodex();
+    setCodexRunner(host.runner);
+    const reading: InstallEnv = { ...env(), seat: "read-only" };
+    codexAdapter.apply(codexAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    const uninstall = (dryRun: boolean) =>
+      codexAdapter.uninstall(env(), { ...applyOpts(), dryRun, fromSnippet: false }).removed_keys;
+    expect(uninstall(true)).toEqual([O2B_KEY_FULL]);
+    host.runner.run(join(home, ".codex"), ["mcp", "add", O2B_KEY_WRITER, "--", "o2b", "mcp"]);
+    expect(uninstall(true).toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
+    host.runner.run(join(home, ".codex"), ["mcp", "remove", O2B_KEY_WRITER]);
+    expect(uninstall(false)).toEqual([O2B_KEY_FULL]);
+  });
+
+  test("a removal that says it is done and is not leaves the entry", () => {
+    const host = fakeCodex();
+    setCodexRunner(host.runner);
+    install();
+    setCodexRunner({ ...host.runner, run: () => ({ exitCode: 0, stdout: "", stderr: "" }) });
+    const result = codexAdapter.uninstall(env(), { ...applyOpts(), fromSnippet: false });
+    expect(result.removed_keys).toEqual([]);
+    expect(result.skipped).toHaveLength(2);
+    expect(readManifest(vault).installs["codex"]).toBeDefined();
+  });
+
   test("a clean removal still drops the entry", () => {
     const host = fakeCodex();
     setCodexRunner(host.runner);
@@ -1004,3 +1060,5 @@ describe("a registration its command line writes again", () => {
     expect(failed.copies!.map(hosts.read)).toEqual([before]);
   });
 });
+
+describeSeat(codexCommandLine(setCodexRunner, setHostProbeRunner));

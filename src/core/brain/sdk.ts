@@ -121,7 +121,7 @@ export interface BrainSdk {
 
   // Open Knowledge Format bundle export/import (Unit C).
   buildOkfBundle(): OkfBundle;
-  writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): void;
+  writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): ReadonlyArray<string>;
   readOkfBundle(dir: string): ParsedOkfBundle;
   importOkf(
     bundle: ParsedOkfBundle,

@@ -302,6 +302,7 @@ const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "receipt-content-drift",
   "receipt-ledger-growth",
   "recovery-point-stale",
+  "redaction-pattern-unusable",
   "rerank-endpoint-unconfigured",
   "rerank-model-sunset-announced",
   "schema-version-unknown",

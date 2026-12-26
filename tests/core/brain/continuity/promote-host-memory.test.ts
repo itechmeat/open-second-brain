@@ -177,10 +177,12 @@ describe("promoteHostMemory", () => {
     const open = writeHostMemory("User prefers short answers");
     mkdirSync(join(vault, ".ssh"));
     symlinkSync(join(vault, ".ssh", "new.md"), preferencePath(vault, hostRef(closed.id)));
-    const res = promoteHostMemory(
-      { ...promotionDeps(), vault, mode: "apply", now: NOW },
-      defaultConfigPath(),
-    );
+    const run = (mode: "dry-run" | "apply") =>
+      promoteHostMemory({ ...promotionDeps(), vault, mode, now: NOW }, defaultConfigPath());
+    const planned = run("dry-run");
+    expect(planned.plans.map((plan) => plan.basename)).toEqual([open.id]);
+    const res = run("apply");
+    expect(planned.skipped).toEqual(res.skipped);
     expect(res.applied.map((plan) => plan.basename)).toEqual([open.id]);
     expect(res.skipped.map((entry) => entry.id)).toEqual([closed.id]);
     expect(res.skipped[0]!.reason).toContain("lies in a version control or key folder");
@@ -675,6 +677,19 @@ describe("promoteHostMemory", () => {
       name.startsWith("pref-hostmem-"),
     );
     expect(pages).toHaveLength(1);
+  });
+
+  test("a record whose page is refused does not stand in the way of its twin", () => {
+    const closed = writeHostMemory("User prefers dark mode", "2026-06-20T10:00:00Z");
+    const twin = writeHostMemory("User prefers dark mode", "2026-06-21T10:00:00Z");
+    mkdirSync(join(vault, ".ssh"));
+    symlinkSync(join(vault, ".ssh", "new.md"), preferencePath(vault, hostRef(closed.id)));
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
+    expect(res.applied.map((plan) => plan.basename)).toEqual([twin.id]);
+    expect(res.skipped.map((entry) => entry.id)).toEqual([closed.id]);
   });
 
   test("the same content seals identically across runs - the approval binds the plan", () => {

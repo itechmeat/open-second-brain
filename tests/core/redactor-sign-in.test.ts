@@ -125,6 +125,7 @@ test("a login link is found in every spelling of its action, also with a value o
     "https://x.example/verify?code=XKWPQRTZ",
     `https://x.example/magic-link#${value}:${value}=`,
     `https://x.example/verify/a1-B2c_D3-e4F.g5H6i7`,
+    "https://x.example/verify/0xKq7Zp2Rt9Lm4Wv8Yb3",
   ]) {
     expect(stripSignInSecrets(link)).toMatch(/^https:\/\/x\.example\/\*+REDACTED\*+$/);
   }

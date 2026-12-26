@@ -9,7 +9,7 @@ Commands:
   init            Initialize a vault profile
       flags: --vault --name --agent-name --timezone --force --interactive
   setup           Configure the brain, connect an agent host, and verify the connection
-      flags: --target --vault --no-vault --agent-name --timezone --config --apply --yes --json
+      flags: --target --vault --no-vault --agent-name --timezone --config --apply --yes --read-only --allow-writes --json
   doctor          Run health checks on vault, config, and plugins
       flags: --vault --config --repo --readiness --json
   onboarding      Show the guided first-run setup checklist
@@ -19,14 +19,14 @@ Commands:
   index           Regenerate the vault index from discovered pages
       flags: --vault
   mcp             Run the optional MCP tool server
-      flags: --vault --config --repo --scope --writer-only --tool-profile --host-target --harness --probe --allow-tool --disable-tool --max-tools
+      flags: --vault --config --repo --scope --writer-only --read-only --tool-profile --host-target --harness --probe --allow-tool --disable-tool --max-tools
   version         Print the installed Open Second Brain version
   help            Print command help or the command manifest
   completions     Print shell completion script for o2b
       flags: --shell
   install-cli     Create symlinks for o2b and vault-log
   install         Multi-runtime install orchestrator
-      flags: --target --apply --check --yes --json --friction --base --compare --dry-run --force --out --format --vault --config
+      flags: --target --apply --check --yes --read-only --allow-writes --json --friction --base --compare --dry-run --force --out --format --vault --config
   update          Update Open Second Brain across detected runtimes
       flags: --target --dry-run --force
   bootstrap       One-command harness provisioning: idempotent MCP registration, a named per-agent MCP token shown exactly once, and a bootstrap receipt; --rotate re-mints
@@ -81,7 +81,7 @@ o2b mcp shared - Run, inspect, drain or hand over the shared MCP process of this
 
 o2b mcp http - Run the network server in the background: start, stop, restart, status, logs:
   mcp http start    Start the HTTP server detached from this terminal
-      flags: --host --port --vault --config --repo --scope --writer-only --tool-profile --allow-tool --disable-tool --max-tools
+      flags: --host --port --vault --config --repo --scope --writer-only --read-only --tool-profile --allow-tool --disable-tool --max-tools
   mcp http stop     Let the background server finish its requests and end
   mcp http restart  Stop it and start the installed version with the same arguments
   mcp http status   Show the background server: pid, address, versions
@@ -89,7 +89,7 @@ o2b mcp http - Run the network server in the background: start, stop, restart, s
   mcp http logs     Print the background server's log
       flags: --lines --follow
   mcp http serve    The server itself (run by the service manager)
-      flags: --host --port --vault --config --repo --scope --writer-only --tool-profile --allow-tool --disable-tool --max-tools
+      flags: --host --port --vault --config --repo --scope --writer-only --read-only --tool-profile --allow-tool --disable-tool --max-tools
 
 o2b secrets - Inspect $secret:NAME references without printing values:
   secrets list    List $secret:NAME references found in the config
@@ -315,6 +315,7 @@ o2b brain - Brain memory verbs:
   brain weekly                  Seven-day synthesis: transitions, retired, contradictions, vault delta
   brain lessons                 Operator-approved lesson promotion: candidates | approve <pref-id> | deny <pref-id> | refresh-blocks
       flags: --vault --target
+  brain redaction               Words the owner declares to be hidden in exports and stored rows
 
 o2b brain writes - Recorded note writes: list (default), destinations, revert, prune-images:
   brain writes list          Recorded note writes, newest first
@@ -505,6 +506,16 @@ o2b brain lessons - Operator-approved lesson promotion: candidates | approve <pr
       flags: --apply --yes --vault
   brain lessons refresh-blocks  Re-render managed lessons blocks (dry run by default; never creates a block)
       flags: --apply --yes --force --vault
+
+o2b brain redaction - Words the owner declares to be hidden in exports and stored rows:
+  brain redaction list    Show the declared patterns and which cannot be used
+      flags: --config --json
+  brain redaction add     Declare one pattern, with its exceptions
+      flags: --except --config --json
+  brain redaction remove  Remove one pattern by its number
+      flags: --config --json
+  brain redaction check   Show what the list hides in a text
+      flags: --config --json
 
 o2b decision-model - Inspect the optional decision-model feature (off unless enabled with a key):
   decision-model check       Show the decision-model config, the key variable's name and whether it is set; --ping sends one synthetic request

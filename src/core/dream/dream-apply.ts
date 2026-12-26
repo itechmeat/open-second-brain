@@ -201,7 +201,12 @@ function applyUnderConfig(input: DreamApplyInput, operations: DreamOperations): 
   // With no vault the store writes check the store identity (D14 item 13).
   if (vault !== null) assertVaultIdentityForWrite(vault);
 
-  leaveClosedRules(input);
+  const closed = closedRules(operations, vault, input.configPath, (message) =>
+    input.host.writeWarning(`warning: ${message}\n`),
+  );
+  closed.leaveNew(plan);
+  takeOut(plan.crossTopicRules, (rule) => closed.isClosed(rule.slug));
+  closed.leaveRefreshed(refresh, closed.leaveExpired(plan));
   settleSignalNames(input);
 
   // Each rewrite's confidence receipt is written right after it, so a pass
@@ -239,42 +244,100 @@ function applyUnderConfig(input: DreamApplyInput, operations: DreamOperations): 
   return { moved, archived, ...retires, healEnriched };
 }
 
+/** By slug, the rules that would leave with this pass and stay because their page is closed. */
+type LeftRules = ReadonlySet<string>;
+
+/** What a pass leaves out because the page of a rule is closed to writers. */
+export interface ClosedRules {
+  /** Whether the page of `pref-<slug>` is closed; a closed one is named once. */
+  readonly isClosed: (slug: string) => boolean;
+  /** New rules out of the plan; their signals and the rules they replace stay, and those it answers. */
+  readonly leaveNew: (plan: PlanState) => LeftRules;
+  /**
+   * Rewritten rules out of the plan, with their confirmations, and those of
+   * the rules in `expired`, whose rewriting the plan of retires took out.
+   */
+  readonly leaveRefreshed: (refresh: RefreshResult, expired: LeftRules) => void;
+  /** Rules whose time is over out of the plan, by slug: a page that is closed cannot be moved either. */
+  readonly leaveExpired: (plan: PlanState) => LeftRules;
+}
+
+/** Warning code of a rule a pass left out because its page is closed. */
+export const CLOSED_RULE_CODE = "closed-rule-page";
+
 /**
- * Take the rules whose page is closed to writers out of the plan, each named
- * in a warning line, so that the others are written and the pass reports what
- * it did. The signals of a new one stay in the inbox, and the rule it was to
- * replace stays active. Pages on disk only: a preference the store holds has
- * no place there.
+ * Take the rules whose page is closed to writers out of a pass, each named
+ * to `warn`, so that the others are written. The plan asks before the
+ * `changed` gate, so a page that stays closed costs no snapshot and no log
+ * entry, and a dry run shows what the pass does; the apply asks again for a
+ * page closed since a frozen plan. Pages on disk only: a preference the
+ * store holds has no place there.
  */
-function leaveClosedRules(input: DreamApplyInput): void {
-  const { operations, vault, plan, refresh, host } = input;
-  if (vault === null || operations.preferencesStoreOnly(vault, input.configPath)) return;
+export function closedRules(
+  operations: DreamOperations,
+  vault: string | null,
+  configPath: string,
+  warn: (message: string) => void,
+): ClosedRules {
+  const named = new Map<string, boolean>();
+  const pages = vault !== null && !operations.preferencesStoreOnly(vault, configPath);
   const isClosed = (slug: string): boolean => {
+    if (vault === null || !pages) return false;
+    const known = named.get(slug);
+    if (known !== undefined) return known;
     const refusal = refusalOfWriters(vault, preferencePathOf(vault, slug));
-    if (refusal !== null) host.writeWarning(`warning: pref-${slug} was not written: ${refusal}\n`);
+    if (refusal !== null) warn(`pref-${slug} was not written: ${refusal}`);
+    named.set(slug, refusal !== null);
     return refusal !== null;
   };
-  const leaveOut = <T extends { readonly slug: string }>(rules: T[]): T[] => {
-    const left = rules.filter((rule) => isClosed(rule.slug));
-    rules.splice(0, rules.length, ...rules.filter((rule) => !left.includes(rule)));
-    return left;
+  return {
+    isClosed,
+    leaveNew(plan) {
+      // Where the page of the replaced rule is closed both would be active.
+      const stays = new Set(
+        plan.retires
+          .filter(({ slug, reason }) => reason === BRAIN_RETIRED_REASON.rebutted && isClosed(slug))
+          .map(({ slug, principle }) => renderPrefLink({ id: `pref-${slug}`, principle })),
+      );
+      const left = takeOut(
+        plan.newUnconfirmed,
+        ({ slug, supersedes }) =>
+          isClosed(slug) || (supersedes !== undefined && stays.has(supersedes)),
+      );
+      const kept = left.flatMap(({ evidencedBy, supersedes }) => {
+        for (const link of evidencedBy) plan.signalsToMove.delete(link.slice(2, -2));
+        return takeOut(
+          plan.retires,
+          ({ slug, principle, reason }) =>
+            reason === BRAIN_RETIRED_REASON.rebutted &&
+            supersedes === renderPrefLink({ id: `pref-${slug}`, principle }),
+        );
+      });
+      return new Set(kept.map(({ slug }) => slug));
+    },
+    leaveRefreshed(refresh, expired) {
+      const closed = [...refresh.updated.keys()].filter(isClosed);
+      for (const slug of [...closed, ...expired]) {
+        refresh.updated.delete(slug);
+        refresh.confirmed.delete(slug);
+        takeOut(refresh.bandDrops, (drop) => drop.id === `pref-${slug}`);
+      }
+    },
+    leaveExpired(plan) {
+      const expired = ({ slug, reason }: { slug?: string; reason: BrainRetiredReason }): boolean =>
+        reason !== BRAIN_RETIRED_REASON.rebutted && slug !== undefined && isClosed(slug);
+      takeOut(plan.retainPinned, expired);
+      return new Set(takeOut(plan.retires, expired).map(({ slug }) => slug));
+    },
   };
-  for (const { evidencedBy, supersedes } of leaveOut(plan.newUnconfirmed)) {
-    for (const link of evidencedBy) plan.signalsToMove.delete(link.slice(2, -2));
-    const kept = plan.retires.filter(
-      ({ slug, principle, reason }) =>
-        reason !== BRAIN_RETIRED_REASON.rebutted ||
-        supersedes !== renderPrefLink({ id: `pref-${slug}`, principle }),
-    );
-    plan.retires.splice(0, plan.retires.length, ...kept);
-  }
-  leaveOut(plan.crossTopicRules);
-  for (const { slug } of leaveOut([...refresh.updated.values()])) {
-    refresh.updated.delete(slug);
-    refresh.confirmed.delete(slug);
-    const kept = refresh.bandDrops.filter((drop) => drop.id !== `pref-${slug}`);
-    refresh.bandDrops.splice(0, refresh.bandDrops.length, ...kept);
-  }
+}
+
+/** Remove the entries of `list` that `leaves` picks, and return them. */
+function takeOut<T>(list: T[], leaves: (entry: T) => boolean): T[] {
+  const left = list.filter(leaves);
+  if (left.length > 0)
+    list.splice(0, list.length, ...list.filter((entry) => !left.includes(entry)));
+  return left;
 }
 
 /**

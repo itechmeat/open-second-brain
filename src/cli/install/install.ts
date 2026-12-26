@@ -7,6 +7,8 @@
  *   o2b install --target X --apply       # execute the plan
  *   o2b install --target X --check       # verify
  *   o2b install --check                  # verify every known target
+ *   o2b install --target X --read-only           # register the one server that only reads
+ *   o2b install --target X --allow-writes        # give the writer back
  *   o2b install --target generic --out <p|->     # generic adapter only
  *   o2b install --target generic --format json|yaml
  *   o2b install --friction                       # capability matrix, every runtime
@@ -36,7 +38,7 @@
  * The two are not the same answer and no longer share a code.
  */
 
-import { parseFlags } from "../argparse.ts";
+import { parseFlags, type ParsedArgs } from "../argparse.ts";
 import {
   assertDestinationOutsideView,
   refuseBroadVault,
@@ -74,9 +76,14 @@ import {
 import { renderDataOwnership } from "../../core/install/ownership.ts";
 import type { DataOwnership } from "../../core/install/index.ts";
 import { measureDataOwnership } from "../../core/install/ownership-measure.ts";
-import { InstallError } from "../../core/install/types.ts";
+import { InstallError, InstallRecordError } from "../../core/install/types.ts";
 import type { InstallPlan, InstallStep } from "../../core/install/index.ts";
-import type { ApplyOpts, InstallEnv, VerifyResult } from "../../core/install/index.ts";
+import type {
+  ApplyOpts,
+  InstallAdapter,
+  InstallEnv,
+  VerifyResult,
+} from "../../core/install/index.ts";
 import {
   applyInstructionBlock,
   instructionBlockTargetFor,
@@ -101,6 +108,9 @@ import {
   renderPlanJson,
   renderVerifyJson,
   renderVerifyTable,
+  seatField,
+  type SeatedPlan,
+  type SeatedVerify,
 } from "./render.ts";
 import { assertDestinationOutsideGatedVault } from "../../core/migration-gate.ts";
 import {
@@ -133,6 +143,7 @@ interface ParsedInstallArgs {
   readonly yes: boolean;
   readonly check: boolean;
   readonly friction: boolean;
+  readonly seat: SeatChoice | null;
   readonly base: string | null;
   readonly compare: string | null;
   readonly dryRun: boolean;
@@ -146,6 +157,39 @@ interface ParsedInstallArgs {
   readonly configExplicit: boolean;
 }
 
+/** The seat a run chooses for its program, with the flag that says so. */
+export interface SeatChoice {
+  readonly flag: string;
+  readonly seat: NonNullable<InstallEnv["seat"]>;
+}
+
+const SEAT_CHOICES: Readonly<Record<string, SeatChoice>> = Object.freeze({
+  "read-only": { flag: "--read-only", seat: "read-only" },
+  "allow-writes": { flag: "--allow-writes", seat: "writing" },
+});
+
+/** The seat `flags` of this verb or of `o2b setup` choose, or null. */
+export function seatChoice(flags: ParsedArgs["flags"]): SeatChoice | null {
+  const [choice = null, other] = Object.entries(SEAT_CHOICES).flatMap(([name, given]) =>
+    flags[name] === true ? [given] : [],
+  );
+  if (other !== undefined) {
+    throw new UsageError(`${choice!.flag} and ${other.flag} cannot be used together`);
+  }
+  return choice;
+}
+
+/** Why no seat can be chosen for `target`, which `adapter` serves, or null. */
+export function seatRefusal(
+  { flag }: SeatChoice,
+  target: string | null | undefined,
+  adapter: InstallAdapter | undefined,
+): string | null {
+  if (!target) return `${flag} needs --target <program>`;
+  if (adapter?.readsOnly !== undefined) return null;
+  return `${flag} cannot be used with --target ${target}: there is no server entry of ${target} it could change`;
+}
+
 function parseInstallArgs(argv: string[]): ParsedInstallArgs {
   const { flags } = parseFlags(argv, {
     target: { type: "string" },
@@ -153,6 +197,8 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
     yes: { type: "boolean" },
     check: { type: "boolean" },
     friction: { type: "boolean" },
+    "read-only": { type: "boolean" },
+    "allow-writes": { type: "boolean" },
     base: { type: "string" },
     compare: { type: "string" },
     "dry-run": { type: "boolean" },
@@ -177,6 +223,7 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
     yes: Boolean(flags["yes"]),
     check: Boolean(flags["check"]),
     friction: Boolean(flags["friction"]),
+    seat: seatChoice(flags),
     base: (flags["base"] as string | undefined) ?? null,
     compare: (flags["compare"] as string | undefined) ?? null,
     dryRun: Boolean(flags["dry-run"]),
@@ -190,7 +237,7 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
   };
 }
 
-class UsageError extends Error {}
+export class UsageError extends Error {}
 
 /**
  * The vault this verb installs FOR, resolved through the one chain the
@@ -226,11 +273,12 @@ export function resolveInstallVault(explicitVault: string | null, configPath: st
  * the whole run is parameterised by.
  */
 async function installEnvForArgs(args: ParsedInstallArgs): Promise<InstallEnv> {
-  return buildInstallEnv({
+  const env = buildInstallEnv({
     vault: resolveInstallVault(args.vault, args.config),
     configPath: args.config,
     loadInstallBlockSafe: await openInstallBlockReader(),
   });
+  return args.seat === null ? env : { ...env, seat: args.seat.seat };
 }
 
 async function buildApplyOpts(
@@ -336,20 +384,48 @@ export async function cmdInstall(
     throw e;
   }
 
+  // A seat is chosen where a program is installed, and nowhere else.
+  const elsewhere = args.friction ? "--friction" : args.check ? "--check" : null;
+  if (args.seat !== null && elsewhere !== null) {
+    process.stderr.write(`error: ${args.seat.flag} cannot be used with ${elsewhere}\n`);
+    return INSTALL_EXIT.usage;
+  }
+
   // `--friction` is a report over the registry rather than an operation
   // on one target, so it is settled before `--target` is read as "act on
   // this runtime".
-  if (args.friction) return runFriction(args);
+  if (args.friction) return await namingDamagedRecord(() => runFriction(args));
 
   // `--check` is its own mode — runs verify per target.
-  if (args.check) return runCheck(args, operations);
+  if (args.check) return await namingDamagedRecord(() => runCheck(args, operations));
+
+  const adapter = args.target === null ? undefined : defaultRegistry.get(args.target);
+  // A name nobody registered is refused as such, in `runTarget`.
+  if (args.seat !== null && (args.target === null || adapter !== undefined)) {
+    const refusal = seatRefusal(args.seat, args.target, adapter);
+    if (refusal !== null) {
+      process.stderr.write(`error: ${refusal}\n`);
+      return INSTALL_EXIT.usage;
+    }
+  }
 
   // No --target → detect-only mode.
-  if (!args.target) return runDetect(args);
+  if (!args.target) return namingDamagedRecord(() => runDetect(args));
 
   // --target X with or without --apply: the entry keeps the vault it names.
   refuseBroadVault(args.vault, args.config);
-  return await runTarget(args);
+  return await namingDamagedRecord(() => runTarget(args));
+}
+
+/** What `run` returns; an install record it cannot read is one line and no other seat. */
+async function namingDamagedRecord(run: () => Promise<number>): Promise<number> {
+  try {
+    return await run();
+  } catch (e) {
+    if (!(e instanceof InstallRecordError)) throw e;
+    process.stderr.write(`error: ${e.message}\n`);
+    return INSTALL_EXIT.runtimeError;
+  }
 }
 
 async function runDetect(args: ParsedInstallArgs): Promise<number> {
@@ -570,8 +646,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   const unitPlan = args.configExplicit
     ? { step: null, note: `pulse watch service: ${PULSE_WATCH_UNIT_LEFT_FOR_CONFIG}` }
     : await planPulseWatchUnit(args.config);
-  const renderedPlan: InstallPlan = {
+  const renderedPlan: SeatedPlan = {
     ...withInstruction,
+    ...seatField(adapter, env),
     steps: [...withInstruction.steps, ...(unitPlan.step === null ? [] : [unitPlan.step])],
     postNotes: [...withInstruction.postNotes, ...(unitPlan.note === null ? [] : [unitPlan.note])],
   };
@@ -691,10 +768,16 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               skipped_reason: null,
             };
       process.stdout.write(
-        renderApplyJson(result, ownership, consent, instructionBlock, watchUnit),
+        renderApplyJson(
+          { ...result, ...seatField(adapter, env) },
+          ownership,
+          consent,
+          instructionBlock,
+          watchUnit,
+        ),
       );
     } else {
-      process.stdout.write(renderApplyResult(result, consent));
+      process.stdout.write(renderApplyResult({ ...result, ...seatField(adapter, env) }, consent));
       // The instruction write is invisible in the adapter's own summary
       // (its step count is the adapter's), so one line says what this
       // lane did with the operator's consent. The line is derived from
@@ -771,8 +854,10 @@ async function runCheck(
     );
     return INSTALL_EXIT.usage;
   }
-  const results: VerifyResult[] = [];
-  for (const a of targets) results.push(a.verify(env));
+  const results: SeatedVerify[] = targets.map((a) => ({
+    ...a.verify(env),
+    ...seatField(a, env),
+  }));
   const installed = results.filter((r) => r.status !== "not-installed").map((r) => r.target);
   const connections = installed.length === 0 ? [] : await triedNow(env, installed, expectedTools);
   // Exit 0 is NOT the trigger. `not-installed` is also 0, deliberately -

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 10067611 bytes
-# Maximum unpacked size: 34761393 bytes
+# Maximum packed size: 10126146 bytes
+# Maximum unpacked size: 34963447 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -267,6 +267,7 @@ src/cli/brain/verbs/query.ts
 src/cli/brain/verbs/recall-telemetry.ts
 src/cli/brain/verbs/receipts.ts
 src/cli/brain/verbs/recurrence.ts
+src/cli/brain/verbs/redaction.ts
 src/cli/brain/verbs/refresh.ts
 src/cli/brain/verbs/reject.ts
 src/cli/brain/verbs/repair-lane.ts

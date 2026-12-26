@@ -21,6 +21,7 @@ import {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
   configuredViewTarget,
+  DECLARED_PATTERNS_SETTING,
   DEVICE_ID_ENV,
   deviceIdFrom,
   discoverConfigAt,
@@ -282,6 +283,42 @@ export function deviceConfigSecretData(): Readonly<Record<string, unknown>> {
   } catch {
     return {};
   }
+}
+
+/** The owner's list as it stands in the machine config. */
+export interface DeclaredListSource {
+  readonly text: string | undefined;
+  /** The config exists and cannot be read: whether there is a list is unknown. */
+  readonly unreadable: boolean;
+}
+
+/**
+ * The text of the owner's list. It never throws: what cannot be read is said
+ * in the answer, since a damaged config must stop no write and no export.
+ */
+export function declaredListSource(path?: string): DeclaredListSource {
+  try {
+    return { text: discoverConfig(path).data[DECLARED_PATTERNS_SETTING], unreadable: false };
+  } catch {
+    return { text: undefined, unreadable: true };
+  }
+}
+
+/**
+ * Put `entries` in the place of the owner's list, unless it is no longer the
+ * list `before` that they were made from: two commands at the same time never
+ * drop each other's pattern without a word. The caller holds the lock of the
+ * configuration (`withNoteLock`), because the file is read again to be written.
+ */
+export function replaceDeclaredList(
+  before: string | undefined,
+  entries: ReadonlyArray<unknown>,
+  path?: string,
+): void {
+  if (discoverConfig(path).data[DECLARED_PATTERNS_SETTING] !== before) {
+    throw new Error("the list was changed by another process meanwhile; nothing was written");
+  }
+  setConfigJsonValue(DECLARED_PATTERNS_SETTING, entries, path);
 }
 
 /**

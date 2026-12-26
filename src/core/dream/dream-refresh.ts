@@ -307,6 +307,7 @@ export function planRefresh(
       if (newViolated) {
         if (isPinned(rec.pref)) {
           plan.retainPinned.push({
+            slug,
             preference: renderPrefLink({
               id: rec.pref.id,
               principle: rec.pref.principle,

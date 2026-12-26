@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { declaredListSource, defaultConfigPath } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { existsSync } from "node:fs";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
@@ -16,6 +16,7 @@ import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
 import {
@@ -108,14 +109,17 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     // Registry entry `brain-explorer-export`. The scan runs over the graph
     // TREE and the template substitution happens afterwards, so redaction
     // can never disturb the document's own quoting.
-    const verdict = redactForEgress("brain-explorer-export", shared);
+    const declared = declaredForExport(declaredListSource());
+    const verdict = redactForEgress("brain-explorer-export", shared, { declared: declared.hide });
     if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
     // The denial names ride the same guard as the llms-txt lane's
     // omission list: the notice names each denied id in the scrubbed form
     // the boundary released, never a raw hand-edited frontmatter value.
     let noticeDenials: ReadonlyArray<PreferenceDenial> = denials;
     if (denials.length > 0) {
-      const denialVerdict = redactForEgress("brain-explorer-export", denials);
+      const denialVerdict = redactForEgress("brain-explorer-export", denials, {
+        declared: declared.hide,
+      });
       if (denialVerdict.outcome !== EGRESS_OUTCOME.released) return fail(denialVerdict.detail);
       noticeDenials = denialVerdict.payload;
     }
@@ -138,6 +142,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
       process.stderr.write(preferenceDenialNotice(noticeDenials));
     }
     if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+    process.stderr.write(declared.notice());
     return 0;
   }
 
