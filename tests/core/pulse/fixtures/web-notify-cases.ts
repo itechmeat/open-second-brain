@@ -584,6 +584,26 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
     bodies: ["Merged: the import fix"],
   },
   {
+    name: "an ask and a notice raised and moved since the page last looked",
+    previous: webBoard([targetGroup([])]),
+    next: webBoard([
+      targetGroup([
+        {
+          ...first,
+          token: "fx48",
+          last_change: change("rec-move-4", "moved", "Moved to another project by the owner."),
+        },
+        notice({
+          token: "fx49",
+          last_change: change("rec-move-5", "moved", "Moved to another project by the owner."),
+        }),
+      ]),
+    ]),
+    expected: ["rec-move-4", "rec-move-5"],
+    titles: ["Pulse: fx-app: moved", "Pulse: fx-app: moved"],
+    bodies: [first.summary, "Merged: the import fix"],
+  },
+  {
     name: "an item moved into Outside projects",
     previous: webBoard([
       webGroup({ id: "p-o2b", name: "open-second-brain", items: [first] }),

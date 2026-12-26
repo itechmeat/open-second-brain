@@ -2551,7 +2551,6 @@ function within(target, node) {
   return false;
 }
 
-/* Run `change`, which moves or rebuilds controls, and give the focus back to the control of the same thing while it is on the page. */
 /* The node that takes the focus of `key`: its own, or the last link left to the same address. */
 function focusTargetOf(key) {
   const link = /^(link:.*:)(\d+)$/u.exec(key);
@@ -2562,6 +2561,7 @@ function focusTargetOf(key) {
   return null;
 }
 
+/* Run `change`, which moves or rebuilds controls, and give the focus back to the control of the same thing while it is on the page. */
 function keepingFocus(change) {
   const key = focusedKey();
   state.rebuilding += 1;
@@ -5214,6 +5214,11 @@ function notificationsFor(previous, next) {
     const change = item.last_change;
     if (!change || typeof change.id !== "string") return;
     const id = change.id;
+    // A moved item is always notified under its new project with "moved", as the module's rule reads.
+    if (change.op === "moved") {
+      if (id !== last.get(item.id) && !raised.has(id)) raised.set(id, entry);
+      return;
+    }
     const comesToNeed = item.needs_owner === true && !needsOwner.has(item.id);
     const startsBlocking = item.blocked === true && !blocked.has(item.id);
     if (comesToNeed || startsBlocking) {
