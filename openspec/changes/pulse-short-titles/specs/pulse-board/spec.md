@@ -4,7 +4,7 @@
 
 ### Requirement: An item has a closed kind and bounded text
 
-An item SHALL have one kind of `question`, `approval`, `action` or `notice`, a summary and optional details within the limits of the next requirement. The summary SHALL hold the essence alone; everything else SHALL go to the details, which MAY hold paragraphs, lists, tables, links, bold, italic, code, quotes and small headings. No details SHALL be refused for their markup: what the pages do not format is shown as written.
+An item SHALL have one kind of `question`, `approval`, `action` or `notice`, a summary and optional details within the limits of the next requirement. The summary SHALL hold the essence alone; everything else SHALL go to the details, which MAY hold paragraphs, lists, tables, links, bold, italic, code, quotes and small headings. Apart from the rule on private regions, no details SHALL be refused for their markup: what the pages do not format is shown as written.
 
 #### Scenario: Summary at the limit
 - **WHEN** an agent raises an item whose summary has 120 characters
@@ -52,6 +52,22 @@ Characters SHALL be counted as Unicode code points, and a line break is any char
 
 ## ADDED Requirements
 
+### Requirement: A change text and the tag of the owner's language are bounded
+
+An item text outside its limit SHALL be refused with reason `invalid` naming the field for these two as well: `change_text` 1 to 140 code points, no line break; `owner_language` a language tag.
+
+#### Scenario: A change text over its limit
+- **WHEN** an agent raises an item whose `change_text` has 141 code points
+- **THEN** the call is refused with reason `invalid` naming `change_text`, and nothing is written
+
+### Requirement: One rule says what a line break is
+
+A line break SHALL be `\n`, `\r`, U+2028, U+2029, U+0085, a vertical tab or a form feed, for every one-line field: such a field SHALL be refused when it holds one at a write, and a record that holds one SHALL be shown with the break collapsed.
+
+#### Scenario: A line break of the board's rule
+- **WHEN** an agent raises an item whose summary, meanwhile text or work line holds U+2028, U+2029, U+0085, a vertical tab or a form feed
+- **THEN** the call is refused with reason `invalid` naming the field; a record from another machine that holds one in such a field is shown with the break collapsed on every surface
+
 ### Requirement: The limit of a summary binds new writes only
 
 A record that holds a summary longer than the limit SHALL fold, be shown, be answered, closed, withdrawn, reopened and moved, and be edited in its other fields, whether this release or an earlier one wrote it on this machine or on another.
@@ -66,7 +82,7 @@ A record that holds a summary longer than the limit SHALL fold, be shown, be ans
 
 ### Requirement: Agents are told how to write an item
 
-The description of `summary` in the schema of `brain_pulse` SHALL say that it is one line of at most 120, holds the essence alone with the result first, and takes no quotation, address or list of names, which go to `details`. The description of `details` SHALL name what is formatted. The server instructions, the skill text and the documents SHALL say the same. Each description SHALL stay within the cap of a property description.
+The description of `summary` in the schema of `brain_pulse` SHALL say that it is one line of at most 120, holds the essence alone with the result first, and takes no quotation, address or list of names, which go to `details`. The description of `details` SHALL name what is formatted. The skill text and the documents SHALL say the same, the server instructions in short: one short line, the rest in details. Each description SHALL stay within the cap of a property description.
 
 #### Scenario: The schema
 - **WHEN** the schema of `brain_pulse` is read

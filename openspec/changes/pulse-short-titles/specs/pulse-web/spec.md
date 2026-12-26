@@ -4,7 +4,7 @@
 
 ### Requirement: The details of an item are read as blocks
 
-One pure function SHALL read a details text as blocks: paragraphs, ordered and unordered lists, lists and code blocks inside an item, tables, code blocks, quotes and headings. A blank line SHALL end a block. Consecutive lines that start with one to three digits, `.` or `)` and white space SHALL form an ordered list whose items keep their author's numbers; consecutive lines that start with `-`, `*` or `•` and white space an unordered list. A line under an item SHALL continue that item as the scenarios name. Any other line SHALL belong to a paragraph. No text SHALL be lost, and what forms no block SHALL stand in a paragraph as written. The time to read SHALL grow with the length of the text and no faster.
+One pure function SHALL read a details text as blocks: paragraphs, ordered and unordered lists, lists and code blocks inside an item, tables, code blocks, quotes and headings. A blank line SHALL end a block, except between the two fences of a code block, where it is a line of the code. Consecutive lines that start with one to three digits, `.` or `)` and white space SHALL form an ordered list whose items keep their author's numbers; consecutive lines that start with `-`, `*` or `•` and white space an unordered list. A line under an item SHALL continue that item as the scenarios name. Any other line SHALL belong to a paragraph. No text SHALL be lost, and what forms no block SHALL stand in a paragraph as written. The time to read SHALL grow with the length of the text and no faster.
 
 #### Scenario: Lists written in lines
 - **WHEN** the details hold the lines "3. third", "7. seventh" and "120. the last", a blank line, and the lines "- a dash" and "* a star"
@@ -24,7 +24,7 @@ One pure function SHALL read a details text as blocks: paragraphs, ordered and u
 
 #### Scenario: A list inside an item
 - **WHEN** a line that starts with a list marker stands two columns or more deeper than the item above it
-- **THEN** it opens a list inside that item, and a line at the outer indent goes on with the outer list
+- **THEN** it opens a list inside that item, and a line at the outer indent goes on with the outer list, while a marker one column deeper than the item above it goes on with that item's list
 
 #### Scenario: Steps parted by a code block
 - **WHEN** the details hold the lines "1. first" and "2. second", a code block, and the line "3. third"
@@ -32,7 +32,7 @@ One pure function SHALL read a details text as blocks: paragraphs, ordered and u
 
 #### Scenario: A table
 - **WHEN** the details hold a row with vertical lines, a line of dashes of as many cells, and rows
-- **THEN** the block is a table with a header, an alignment per column and the rows, a missing cell is empty, and the text of a cell too many stands in the last cell
+- **THEN** the block is a table with a header, an alignment per column and the rows, a missing cell is empty, and the text of a cell too many stands in the last cell; the table ends at a line without a vertical line and, when its header starts with one, at a line that does not
 
 #### Scenario: A table of too many cells
 - **WHEN** the tables of a text that arrived by sync would hold more than 1000 cells together, empty ones included
@@ -90,11 +90,23 @@ The description of `details` in the schema of `brain_pulse` SHALL say how many c
 - **WHEN** the schema of `brain_pulse` is read
 - **THEN** the description of `details` holds these rules, at most 168 characters long, and `auditToolDescriptions` reports nothing for the pulse tools
 
+### Requirement: A moved item notifies its target project alone
+
+When an item is moved to another project with `o2b brain pulse move`, the board document SHALL list it under its target project with `last_change.op` set to `moved`, and the browser notification rule SHALL raise one notification titled `Pulse: <target project>: moved` with the item's summary as body, cut to 120 characters at the end of a word with an ellipsis when it is longer, while the former project loses the row with no notification. The page SHALL show the whole summary. The page SHALL offer no control for moving an item.
+
+#### Scenario: Item moved between projects
+- **WHEN** item `al1` of project `alpha` is moved to project `beta`
+- **THEN** the board document moves it under `beta` with `last_change.op` equal to `moved`, the notification rule emits title `Pulse: beta: moved` and body equal to the item's summary, and `alpha` raises no notification
+
+#### Scenario: A long summary an earlier release stored
+- **WHEN** an item whose summary has 400 characters is moved to another project while the page is open
+- **THEN** the notification's body holds at most 120 characters and ends with an ellipsis behind a whole word, and the item's row shows the whole summary
+
 ## ADDED Requirements
 
 ### Requirement: Marks inside a line are read at the edges of words
 
-One pure function SHALL read a line of the details into text, code between backticks, bold between two asterisks, italic between single asterisks or underscores, and links. A mark SHALL open and close at the edge of a word only and SHALL NOT reach over a line break. A mark with no partner SHALL stay text.
+One pure function SHALL read a line of the details into text, code between backticks, bold between two asterisks, italic between single asterisks or underscores, and links. A mark SHALL open and close at the edge of a word only, except that bold MAY open and close beside a letter without upper and lower case, whose words may stand without spaces. A mark SHALL NOT reach over a line break. A mark with no partner SHALL stay text.
 
 #### Scenario: Names and formulas
 - **WHEN** the details hold `snake_case_name`, `__init__.py`, `*.ts and *.js`, `src/**/*.ts`, `2*3*4` or `a * b * c`
@@ -121,29 +133,25 @@ One pure function SHALL read a line of the details into text, code between backt
 - **THEN** it is text as written
 
 #### Scenario: A text that names another host
-- **WHEN** what is seen of a link's text holds anything that reads as a host and is not the one its address opens, whatever marks, invisible characters, other full stops or letters of another width stand in it, a number of four parts and `localhost` included, or the address has letters outside ASCII in its host
+- **WHEN** what is seen of a link's text holds anything that reads as a host and is not the one its address opens, whatever marks, invisible characters, other full stops or letters of another width stand in it, a number of four parts and `localhost` included, or names another port of it, or the address has letters outside ASCII in its host
 - **THEN** the host the browser goes to stands in brackets behind the link, on both pages
 
 #### Scenario: A text that names no other host
-- **WHEN** a link's text is "open the reply", or the host its address opens
+- **WHEN** a link's text is "open the reply", or the host its address opens, with its port or without one
 - **THEN** nothing stands behind the link
 
 ### Requirement: A link is pressed without leaving the item
 
-A link SHALL open in a new tab with `rel="noopener noreferrer"`, SHALL say so to a screen reader, SHALL be reached by the keyboard and SHALL keep the focus across a live update. A click on it SHALL NOT open or close the item. A bare address of more than 60 characters SHALL be shortened on the page, never in the target and never inside its host.
+A link SHALL open in a new tab with `rel="noopener noreferrer"`, SHALL say so to a screen reader, SHALL be reached by the keyboard and SHALL keep the focus across a live update, which SHALL NOT give it to a link with another address. A click on it SHALL NOT open or close the item. A bare address of more than 60 characters SHALL be shortened on the page, never in the target and never inside its host.
 
 #### Scenario: A press on a link
 - **WHEN** the owner presses a link in the details of an opened item
 - **THEN** the address opens in a new tab and the item stays open
 
+#### Scenario: An edit while a link has the focus
+- **WHEN** a link in an open or a closed item has the keyboard focus, and an edit puts another link before it, or takes it out
+- **THEN** the item stays open, and the focus stays on the link with the same address, or on no link when there is none
+
 #### Scenario: A long address
 - **WHEN** the details hold an address of 200 characters whose host has 80
 - **THEN** the page shows the scheme, the whole host and an ellipsis, and the target and the tooltip hold all 200 characters
-
-### Requirement: The notification of a moved item holds a short summary
-
-The body of the notification of a moved item SHALL be the item's summary, cut to 120 characters at the end of a word with an ellipsis when it is longer. The page SHALL show the whole summary.
-
-#### Scenario: A long summary an earlier release stored
-- **WHEN** an item whose summary has 400 characters is moved to another project while the page is open
-- **THEN** the notification's body holds at most 120 characters and ends with an ellipsis behind a whole word, and the item's row shows the whole summary

@@ -20,7 +20,7 @@ Every text an agent wrote (a summary, a work line, a meanwhile text, an answer) 
 
 #### Scenario: An address the editor could read marks in
 - **WHEN** the details hold a link or a bare address with `[[`, `==` or a dollar sign in its path or query
-- **THEN** the page holds these signs percent-encoded in the address, and the link opens the same page
+- **THEN** the page holds these signs percent-encoded in the address, and decoded it is the address as written
 
 ### Requirement: The details of an item are drawn as blocks inside their quote
 
@@ -46,6 +46,28 @@ The page SHALL draw the details of an item as the blocks and marks the web page 
 - **WHEN** details of random Markdown characters are written on the page and read by a CommonMark parser
 - **THEN** the parser finds the blocks and marks the function read, and no other
 
+#### Scenario: A character beside a mark
+- **WHEN** an emoji stands right behind an italic text, or a letter without upper and lower case right behind a bold text that ends in a tag
+- **THEN** the page holds that character as a character reference, and the parser finds the mark
+
 #### Scenario: A rebuild with no visible change
 - **WHEN** another device's shard that changes nothing on the board arrives, the snapshot is rebuilt, and the next render pass runs
 - **THEN** the page keeps its bytes
+
+## ADDED Requirements
+
+### Requirement: What could form markup is written as code
+
+By the page's literal rule ordinary punctuation SHALL be written as written, with no backslash before it, and a fragment that could form a heading, list, link, image, embed, HTML tag, comment, emphasis or code in Obsidian or CommonMark SHALL be written as one code span. The page's own fixed words SHALL never pass through the rule.
+
+#### Scenario: Ordinary punctuation
+- **WHEN** a record holds the summary `Fix: the page (v2.2.1). See docs, please.`
+- **THEN** the page shows exactly that text, with no backslash
+
+#### Scenario: Constructs that would form markup (A8)
+- **WHEN** a record that arrived by sync holds a summary with `[x](http://e)`, `<b>`, `# h`, `- i`, `![[n]]`, `%%c%%`, `<!--c-->` and a run of backticks
+- **THEN** each is on the page inside one code span and visible as text, and a CommonMark render of the page holds no link, heading, list item, tag or comment from it
+
+#### Scenario: A backtick run
+- **WHEN** a summary holds two backticks around a word
+- **THEN** the run is written inside a code span fenced with three backticks, and the page shows both backticks

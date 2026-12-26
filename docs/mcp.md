@@ -3065,8 +3065,9 @@ the browser, in the session block and in the prompt hook's lines.
    answered, closed and edited in its other fields as before, and cut at
    the end of a word where one line has less room.
 3. `details`, a close's `answer` and an `answer`'s `text`: 1 to 1500
-   characters, several lines allowed. The pages show an answer as
-   written and `details` as a small part of Markdown
+   characters, several lines allowed. The pages show an answer as plain
+   text (the web page with its line breaks, the Markdown page on one
+   line) and `details` as a small part of Markdown
    (["The details of an item"](#the-details-of-an-item) below). Write them
    in short lines: one option or step per line, numbered ("1." or "1)")
    when the owner picks among them.
@@ -3096,9 +3097,10 @@ the browser, in the session block and in the prompt hook's lines.
 
 ##### The details of an item
 
-The web page and the Markdown page draw the same parts of a details text,
-of an open, an answered, a closed and a replaced item alike. What is none
-of them is shown as written, never dropped.
+The web page and the Markdown page draw the same parts of a details text.
+The web page shows the details of an open, an answered, a closed and a
+replaced item, the Markdown page those of an open and an answered one.
+What is none of these parts is shown as written, never dropped.
 
 1. A run of lines is a paragraph with its line breaks; a blank line ends a
    block.
@@ -3106,19 +3108,23 @@ of them is shown as written, never dropped.
    those numbers, lines that start with `-`, `*` or `•` a bulleted one. A
    list line two columns or more deeper than the item above it opens a
    list inside that item, to four levels. A numbered list needs two items,
-   so "1. 5 May 2026" stays as written; a single item after a code block or
-   a text belongs to the list whose numbers it goes on with. One line that counts its options
+   so "1. 5 May 2026" stays as written; a single item that a code block or
+   a text parts from a list of two or more belongs to that list when its
+   number goes on from it, or into it. One line that counts its options
    inline with at least three markers of one spelling ("... 1) first 2)
    second 3) third") is a numbered list too.
 3. A row with vertical lines, a line of dashes with as many cells
    (`:---`, `:---:` and `---:` align a column) and further rows are a
-   table; `\|` is a vertical line inside a cell. A line with a vertical
-   line and no line of dashes under it is text. A table has at most 30
+   table; when the first row starts with a vertical line, every row does.
+   `\|` is a vertical line inside a cell. A line with a vertical line and
+   no line of dashes under it is text. A table has at most 30
    columns, and the tables of one text have at most 1000 cells together;
    one that goes over either is text.
 4. Lines between two lines of three backticks are a code block, lines that
-   start with `> ` a quote, and `#` to `######` before a text a small
-   heading.
+   start with `> ` a quote (one whose text starts with a digit, such as
+   "> 5 MB", is text), and `#` to `######` before a text a small heading.
+   A table, a quote or a heading indented under a list item is text of
+   that item: start it at the edge of the line.
 5. Inside a line: `**bold**`, `*italic*` or `_italic_`, code between
    backticks, `[text](address)`, and an address on its own. A mark counts
    at the edge of a word only, so `snake_case` and `*.ts` stay as written;
@@ -3132,8 +3138,8 @@ of them is shown as written, never dropped.
    character, a direction mark, a backslash, a user name before `@`, an
    encoded line break) stays text, and where the words of a link hold
    anything that reads as another host than the one it opens ("example.org",
-   "report.pdf", `localhost`, a number of four parts), the host it opens
-   stands behind it in brackets.
+   "report.pdf", `localhost`, a number of four parts), or as another port
+   of it, the host it opens stands behind it in brackets.
    On the Markdown page `$`, `==` and square brackets inside an address
    are percent-encoded.
 7. HTML, images and other schemes stay text and load nothing. Code that
