@@ -55,13 +55,13 @@ describe("the running processes a test started", () => {
     expect(look(new Map([[10, 1n]]), rows)).toEqual([30]);
   });
 
-  test("are found below one that ended after the table was read", () => {
+  test("are found through starts that were read alone, so nothing foreign is held", () => {
     const rows: Row[] = [
-      [30, 20, 3n],
+      [10, 7, 5n],
       [20, 10, null],
-      [10, 5, 1n],
+      [30, 20, 7n],
     ];
-    expect(look(new Map([[10, 1n]]), rows)).toEqual([30, 10]);
+    expect(look(new Map([[10, 1n]]), rows)).toEqual([]);
   });
 });
 

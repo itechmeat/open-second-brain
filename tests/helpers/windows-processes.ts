@@ -76,8 +76,9 @@ export const windowsStartOf: StartOf = (pid) => {
  * of those the ended one started: a process older than its parent was not
  * started by it, and a known number with another start is another process.
  * Each one found is added to `known`, so a later look still finds what it
- * started after it has ended itself. One that starts another and ends
- * between two looks is not seen, and neither is what it started.
+ * started after it has ended itself. Only a start that was read counts, so
+ * one that starts another and ends before a look has read its start is not
+ * seen, and neither is what it started.
  */
 export function runningDescendants(
   known: Map<number, bigint>,
@@ -90,17 +91,11 @@ export function runningDescendants(
       const parentStart = known.get(parent);
       if (parentStart === undefined) continue;
       const start = startOf(pid);
-      if (start === null) {
-        // Ended since the table was read: what it started is still followed.
-        if (known.has(pid)) continue;
-        known.set(pid, parentStart);
-      } else {
-        if (start < parentStart || start === known.get(pid)) continue;
-        // Another process has the parent's number now: what started after it is its own.
-        const holder = startOf(parent);
-        if (holder !== null && holder !== parentStart && start >= holder) continue;
-        known.set(pid, start);
-      }
+      if (start === null || start < parentStart || start === known.get(pid)) continue;
+      // Another process has the parent's number now: what started after it is its own.
+      const holder = startOf(parent);
+      if (holder !== null && holder !== parentStart && start >= holder) continue;
+      known.set(pid, start);
       grown = true;
     }
   }
