@@ -29,9 +29,11 @@ import { socketOf, statusOf } from "./fixtures/forwarder-sessions.ts";
 import {
   alive,
   call,
+  canBuild,
   canRun,
   type Frame,
   initialize,
+  job,
   lose,
   onePlacePipe,
   pipeName,
@@ -44,6 +46,7 @@ import {
   whyNot,
   windowsForwarder,
 } from "./fixtures/forwarder-windows.ts";
+import { isOutside, testOutside } from "./fixtures/forwarder-windows-outside.ts";
 
 const { ASK_BYTE, inheritedFacts, SHARED_PROTOCOL, THERE_LINE } = await loadSharedProtocol();
 const { mkTemp, place, printed, start, built } = windowsForwarder();
@@ -72,10 +75,32 @@ const AWKWARD_WORDS = [
 ];
 
 test.skipIf(process.platform !== "win32" || process.env["CI"] !== "true")(
-  "the Windows build machine has a compiler for the forwarder, so nothing below is skipped there",
+  "the Windows build machine has a compiler for the forwarder, so the program is run there",
   () => {
-    expect(canRun).toBe(true);
+    expect(canBuild).toBe(true);
   },
+);
+
+const WHOLE_FILE_MS = 5 * 60_000;
+
+test.skipIf(!canBuild)(
+  "where the machine keeps its programs in a job, all of this file runs outside of it",
+  async () => {
+    if (isOutside()) expect(job).toEqual({ inside: false, limits: 0 });
+    console.log(`the job of this machine: ${JSON.stringify(job)}`);
+    if (!job.inside) return;
+    const { code, output } = await testOutside(
+      import.meta.path,
+      mkTemp("o2b-fw-out-"),
+      WHOLE_FILE_MS,
+    );
+    console.log(output);
+    expect(code).toBe("0");
+    expect(output).toMatch(/^\s*[1-9]\d* pass$/m);
+    // The case before this file's groups is the one that needs the job.
+    expect(output).toMatch(/^\s*1 skip$/m);
+  },
+  { timeout: WHOLE_FILE_MS + 60_000 },
 );
 
 test("both forwarders are built on the one header that holds the limits, codes and texts", () => {
@@ -87,6 +112,19 @@ test("both forwarders are built on the one header that holds the limits, codes a
     );
   }
 });
+
+test.skipIf(!job.inside)(
+  "a session in the job of this machine gets a server of its own, and nothing is started that would end with it",
+  async () => {
+    const at = place();
+    const session = start(at);
+    expect((await served(session, 1)).serves).toBe(false);
+    expect(at.starts()).toEqual([]);
+    expect(await session.end()).toBe(0);
+    expect(await session.stderr()).toContain(`would end with this host; ${FROM_THE_START}`);
+  },
+  TIMEOUT,
+);
 
 describe.skipIf(!canRun)(`the address on Windows${whyNot}`, () => {
   test("lies in the run folder of the user, under the key of root, version, config and home", () => {

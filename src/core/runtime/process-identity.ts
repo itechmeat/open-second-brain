@@ -8,7 +8,11 @@
  *
  *  - Linux: the boot id and the start time in clock ticks since boot from
  *    `/proc/<pid>/stat`, exact and independent of the wall clock.
- *  - Windows: the process creation time from PowerShell, as a file time.
+ *  - Windows: the process creation time as a file time, asked of the system
+ *    library ({@link windowsLook}), and of PowerShell in a runtime that
+ *    cannot reach the library. Both give the same number: the file time the
+ *    system keeps, in steps of 100 ns since 1601 in UTC, without rounding,
+ *    so an identity recorded by one is compared with one read by the other.
  *  - Other systems (macOS, the BSDs): the start time `ps` prints, with a
  *    fixed locale and time zone so the text never varies.
  *
@@ -35,7 +39,7 @@ import { basename } from "node:path";
 import { commandWaitCut, waitingForCommand } from "./connection-context.ts";
 import { processAlive } from "./process-alive.ts";
 
-/** How long one external query (PowerShell, ps) may take. */
+/** How long one external query (`ps`, PowerShell where Windows cannot be asked directly) may take. */
 const QUERY_TIMEOUT_MS = 15_000;
 
 /** Index of `starttime` (field 22) among the fields after the command name. */
@@ -73,7 +77,95 @@ function query(
   return out.status === 0 && typeof out.stdout === "string" ? out.stdout.trim() : "";
 }
 
+/** The calls of the Windows system library that read a process's times. */
+interface ProcessTimes {
+  /** The creation time of process `pid`; `null` when it has ended or this user may not look. */
+  readonly startOf: (pid: number) => bigint | null;
+}
+
+/** Of a handle: read the times and the exit code, and nothing else of the process. */
+const QUERY_LIMITED_INFORMATION = 0x1000;
+/** The exit code of a process that has none yet. */
+const STILL_ACTIVE = 259;
+
+let processTimes: ProcessTimes | null | undefined;
+
+/**
+ * The system library of Windows, loaded once; `null` where it cannot be
+ * reached. The interface to it is taken from the runtime by name and not
+ * imported: Node, which runs the OpenClaw bundle, has none and answers
+ * with nothing, as a Bun without `process.getBuiltinModule` does.
+ */
+function openProcessTimes(): ProcessTimes | null {
+  const { getBuiltinModule } = process as {
+    readonly getBuiltinModule?: (name: string) => unknown;
+  };
+  const ffi = getBuiltinModule?.("bun:ffi") as typeof import("bun:ffi") | undefined;
+  if (ffi === undefined) return null;
+  const { ptr: pointer, u32, i32, i64_fast: handle } = ffi.FFIType;
+  const kernel = ffi.dlopen("kernel32.dll", {
+    OpenProcess: { args: [u32, i32, u32], returns: handle },
+    GetExitCodeProcess: { args: [handle, pointer], returns: i32 },
+    GetProcessTimes: { args: [handle, pointer, pointer, pointer, pointer], returns: i32 },
+    CloseHandle: { args: [handle], returns: i32 },
+  }).symbols;
+  return {
+    startOf: (pid) => {
+      const opened = kernel.OpenProcess(QUERY_LIMITED_INFORMATION, 0, pid);
+      if (Number(opened) === 0) return null;
+      try {
+        const exitCode = new Uint32Array(1);
+        // Creation, exit, time in the kernel and in the program: only the first is used.
+        const times = new BigUint64Array(4);
+        const running =
+          kernel.GetExitCodeProcess(opened, ffi.ptr(exitCode)) !== 0 &&
+          exitCode[0] === STILL_ACTIVE;
+        if (!running) return null;
+        const read = kernel.GetProcessTimes(
+          opened,
+          ffi.ptr(times, 0),
+          ffi.ptr(times, 8),
+          ffi.ptr(times, 16),
+          ffi.ptr(times, 24),
+        );
+        return read === 0 ? null : times[0]!;
+      } finally {
+        kernel.CloseHandle(opened);
+      }
+    },
+  };
+}
+
+/**
+ * What the system library says of process `pid`; `undefined` where it
+ * cannot be asked. It answers in microseconds, where a PowerShell takes half
+ * a second and, in an environment without the variables it expects, as long
+ * as it is let.
+ *
+ *  - A process that has ended while another one still holds a handle to it
+ *    has no identity, as it is not alive to the signal probe either.
+ *  - A reused pid has the creation time of the process that has it now.
+ *  - A process this user may not open has none: its holder is unknown, and
+ *    PowerShell, which opens it the same way, is not asked.
+ *  - A Bun built for another processor and run under emulation reads the
+ *    same times. Where its runtime has no such interface, PowerShell answers.
+ */
+function windowsLook(pid: number): string | null | undefined {
+  if (processTimes === undefined) {
+    try {
+      processTimes = openProcessTimes();
+    } catch {
+      processTimes = null;
+    }
+  }
+  if (processTimes === null) return undefined;
+  const created = processTimes.startOf(pid);
+  return created === null ? null : `win32:${created}`;
+}
+
 function windowsIdentity(pid: number, timeoutMs: number): string | null {
+  const seen = windowsLook(pid);
+  if (seen !== undefined) return seen;
   const out = query(
     "powershell.exe",
     [

@@ -20,7 +20,7 @@ const IDENTITY = ["-c", "user.name=A", "-c", "user.email=a@example.org"];
  * An empty settings file, in the one spelling git knows on every platform: git for Windows takes
  * `/dev/null`, and refuses the device path `os.devNull` gives there.
  */
-const NO_SETTINGS = "/dev/null";
+export const NO_SETTINGS = "/dev/null";
 
 /** Neither the settings of the person who runs the tests nor a repository a git hook names. */
 function fixtureEnv(): NodeJS.ProcessEnv {

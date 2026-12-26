@@ -260,7 +260,8 @@ describe("generic adapter", () => {
       for (const seat of [undefined, "read-only", undefined] as const) {
         run(seat);
         expect(Object.keys(servers())).toEqual(["team", FULL]);
-        expect(servers()[FULL].args.slice(0, 2)).toEqual(["mcp", "--read-only"]);
+        // Windows starts the server through cmd, so its words stand ahead of ours.
+        expect(servers()[FULL].args.join(" ")).toContain("mcp --read-only");
       }
       expect(recorded().read_only).toBe(true);
       run("writing");

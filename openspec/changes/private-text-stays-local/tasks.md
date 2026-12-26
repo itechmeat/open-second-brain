@@ -49,3 +49,8 @@
 - [x] 47. A file that is no text, in the tag reports of `brain_hygiene` for a remote reader.
 - [x] 48. The names of cookies that can be read come before private names, so that a private name takes no cookie from them.
 - [x] 49. A token that may only read, asked over the same tools and resources as any other remote reader.
+- [x] 50. Claims, log rows and recall records that cite a private note, in generated spellings: the name alone, with `.md`, a heading, a block or an alias, in another letter case, with all or a part of its folders, and as a Markdown link. A name several notes have, a link that names no note, a local reader, and one request over the network.
+- [x] 51. The refusal to retire a copy, over private pages that link to it and are locked or cannot be written.
+- [x] 52. An address after `Bearer`, with a user, a password or a token in it, and the time over long texts.
+- [x] 53. The figures of recall and the unused rules of a hygiene scan, with a recall record that cites a private note beside an open one.
+- [x] 54. A design note and a trigger scan for a remote caller of a server with no vault.

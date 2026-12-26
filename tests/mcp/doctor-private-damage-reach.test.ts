@@ -5,7 +5,7 @@
  * the shard belongs to. At local reach the damage is named.
  */
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -29,6 +29,10 @@ import {
   makeDreamReplayFixture,
 } from "../helpers/dream-replay-fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// Each case runs the doctor several times; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let fx: DreamReplayFixture | null = null;
 afterEach(() => {

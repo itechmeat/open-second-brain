@@ -19,11 +19,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve, win32 } from "node:path";
 
 import { vaultFolder } from "../../src/cli/argparse.ts";
 import { expandTilde } from "../../src/core/paths/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -250,10 +251,11 @@ describe("a folder that is no vault", () => {
   });
 
   test("the parser reads a tilde as the core does", () => {
-    for (const given of ["~", "~/a b", "~/", "~a", "a/~", "./~", "~\\a", "/x"]) {
+    for (const given of ["~", "~/a b", "~/", "~a", "a/~", "./~", "~\\a", "/x", "C:\\x"]) {
+      const folder = expandTilde(given, process.platform, homedir());
       expect([given, vaultFolder(given)]).toEqual([
         given,
-        expandTilde(given, process.platform, homedir()),
+        win32.isAbsolute(folder) ? folder : resolve(folder),
       ]);
     }
   });
@@ -321,7 +323,9 @@ describe("a brain that stands in such a folder", () => {
    */
   test("a store elsewhere: the server and a note go on, with one line of warning", async () => {
     expect((await runAtHome(["init", "--agent-name", "tester"])).returncode).toBe(0);
-    expect(readdirSync(home)).toEqual([]);
+    // Windows itself makes AppData in the home folder of a program it starts.
+    const made = readdirSync(home).filter((name) => !(IS_WINDOWS && name === "AppData"));
+    expect(made).toEqual([]);
     const oneWarning = (result: RunResult): void => {
       expect(result.stderr.match(WARNING)).toHaveLength(1);
       expect(result.stderr).toContain(`warning: ${home} is your home folder`);

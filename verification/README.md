@@ -27,7 +27,10 @@ rule 12 of the rules page lists. The runner reads `checks.json`:
 2. A control or a witness names the invariant it belongs to in `guards`
    and has the same `maxSteps`; an invariant has no `guards` and needs at
    least one control and one witness.
-3. An invariant is expected to `PASS`; a control and a witness are
+3. `part` is optional and divides a long list: a positive number on every
+   check, counted from 1, the same for a control or a witness and its
+   invariant. CI checks each part in a leg of its own.
+4. An invariant is expected to `PASS`; a control and a witness are
    expected to `FAIL` with a counterexample.
 
 `sample/` is the proof of the toolchain: a claim that at most one of two
@@ -39,6 +42,7 @@ a witness that a worker can take it.
 ```sh
 bun run verify:models                 # every protocol
 bun run verify:models --only sample   # one protocol
+bun run verify:models --only capture-outbox.1   # one part of a divided list
 bun run verify:models --json          # one JSON object on standard output
 bun run verify:models --self-test     # proves that a bad model fails
 ```

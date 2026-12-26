@@ -35,7 +35,7 @@
  * stay untouched.
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,6 +49,10 @@ import { runRerankEvalGate } from "../../../src/core/search/rerank-eval-gate.ts"
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+
+// Some cases run the whole benchmark twice; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const FIXTURE = join(import.meta.dir, "..", "..", "fixtures", "recall-benchmark-zh");
 

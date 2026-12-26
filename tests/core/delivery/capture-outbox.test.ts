@@ -18,6 +18,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -165,8 +166,9 @@ describe("writing an entry", () => {
   });
 
   test("the folder lies beside the stores of this device", () => {
-    const dirs = { platform: "linux", home: "/home/x", env: { XDG_STATE_HOME: "/state" } };
-    expect(captureOutboxDir(dirs)).toBe(`${storesStateDir(dirs)}/capture-outbox`);
+    // Of this system: the path of another one is spelled with this one's separator in part.
+    const dirs = { platform: process.platform, home: join(tmpdir(), "x"), env: {} };
+    expect(captureOutboxDir(dirs)).toBe(join(storesStateDir(dirs), "capture-outbox"));
   });
 });
 

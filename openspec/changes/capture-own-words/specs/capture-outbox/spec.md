@@ -112,6 +112,12 @@ The outbox SHALL lie in the state folder of this device, readable only by its ow
 - **WHEN** the start of the worker fails
 - **THEN** the hook captures the event itself
 
+#### Scenario: A worker on Windows names itself
+
+- **WHEN** a worker on Windows takes the lock of the outbox
+- **THEN** it learns the start time of its own process before it holds the mutex of the lock, from the system library and without another program, or from PowerShell where its runtime cannot reach the library
+- **AND** the time equals the one an earlier release recorded for the same process
+
 #### Scenario: A credential in a prompt
 
 - **WHEN** the person sends a prompt that holds an access key and a one-time code

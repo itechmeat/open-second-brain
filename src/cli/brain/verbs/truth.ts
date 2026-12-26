@@ -1,5 +1,3 @@
-import { join, relative } from "node:path";
-
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain truth <op>` (Entity Truth & Self-Improving Dream Suite):
@@ -135,8 +133,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // the store refuses an unparseable or inverted window by name,
         // mapped to the usage failure class - a mistyped window is the
         // same kind of mistake as --since garbage or --limit 0.
-        // The claims door takes an absolute vault root; the path is shown
-        // in the form the caller gave the vault.
+        // The claims door takes an absolute vault root.
         const noteRoot = absoluteVaultRoot(vault);
         let result;
         try {
@@ -165,7 +162,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
           entity: result.event.entity,
           aspect: result.event.aspect,
           value: result.event.value,
-          path: noteRoot === vault ? result.path : join(vault, relative(noteRoot, result.path)),
+          path: result.path,
           ...(result.event.validFrom !== undefined ? { valid_from: result.event.validFrom } : {}),
           ...(result.event.validUntil !== undefined
             ? { valid_until: result.event.validUntil }

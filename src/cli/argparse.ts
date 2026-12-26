@@ -16,7 +16,7 @@
  */
 
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve, win32 } from "node:path";
 
 export class CliError extends Error {}
 
@@ -43,11 +43,18 @@ export function refuseBlankValue(flag: string, value: string): void {
  * the configuration; read as a name it would be a folder `~` of whatever
  * directory the command runs in. The rule is the one of `expandTilde` in
  * `core/paths`, which the parser does not load.
+ *
+ * A relative one is made a full path, as the core does it for a vault of
+ * the configuration (`fullVaultRoot` in `core/config.ts` has the reason). A
+ * blank one stays blank for the command to refuse: it is no folder, and
+ * least of all the one the command runs in.
  */
 export function vaultFolder(given: string): string {
   if (given === "~") return homedir();
   const below = given.startsWith("~/") || (process.platform === "win32" && given.startsWith("~\\"));
-  return below ? join(homedir(), given.slice(2)) : given;
+  if (below) return join(homedir(), given.slice(2));
+  const named = given.trim();
+  return named === "" || win32.isAbsolute(given) ? given : resolve(named);
 }
 
 export interface FlagSpec {

@@ -1872,7 +1872,9 @@ different:
   with the forwarder.
 - The shared process starts outside the job of the host. Where the host's job
   lets no process out, a shared process would end with the first host, so the
-  session runs a process of its own.
+  session runs a process of its own and says so on its error output: "a shared
+  server would end with this host". Which agent programs do that has not been
+  tried; `o2b mcp shared status` shows whether your sessions share.
 
 ### What a connection gets
 

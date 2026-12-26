@@ -99,8 +99,13 @@ export interface ProcessLockOptions {
   readonly unknownHolderIsLive?: true;
 }
 
-/** This process's start identity, which its reader keeps once it was read. */
-const selfIdentity = (): string | null => processStartIdentity(process.pid);
+let ownStartIdentity: string | null = null;
+
+/**
+ * This process's start identity, read once. A look that was cut short leaves
+ * none, so the next lock asks again; what cannot be read at all its reader keeps.
+ */
+const selfIdentity = (): string | null => (ownStartIdentity ??= processStartIdentity(process.pid));
 
 function readHolder(path: string): HolderSeen {
   let text: string;
@@ -156,12 +161,13 @@ export function acquireProcessLock(
   const budgetMs = options.budgetMs ?? resolveLockWaitBudgetMs();
   const unknownHolderIsLive = options.unknownHolderIsLive === true;
   const holderPath = `${lockTarget}${HOLDER_SUFFIX}`;
-  // Read once: where it cannot be read, each try would ask another program.
-  let own: string | null | undefined;
-  const identity = (): string | null => (own === undefined ? (own = selfIdentity()) : own);
+  // Read once, and before the mutex: it can cost an external query, which each
+  // try would ask again where it has no answer, and a process that holds the
+  // mutex meanwhile without a record looks like none to the others.
+  const identity = selfIdentity();
   const record = (): ProcessLockHolder => ({
     pid: process.pid,
-    started: identity(),
+    started: identity,
     at: now(),
     token: randomBytes(16).toString("hex"),
   });

@@ -9,6 +9,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript-api";
 
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
 const REPO = resolve(import.meta.dir, "..", "..");
 const ENTRY = "src/openclaw/index.ts";
 
@@ -109,6 +111,24 @@ describe("what the OpenClaw entry reaches", () => {
     expect(loading((specifier) => STARTER.test(specifier)).toSorted()).toEqual(STARTERS);
     expect(loading((specifier) => specifier === "bun:ffi")).toEqual([]);
   });
+
+  test("one file asks the runtime for that interface by name", () => {
+    const asking = [...reached.keys()].filter((file) =>
+      readFileSync(join(REPO, file), "utf8").includes("getBuiltinModule"),
+    );
+    expect(asking).toEqual(["src/core/runtime/process-identity.ts"]);
+  });
+
+  // CI has Node; a machine with Bun alone has nothing to ask.
+  test.skipIf(process.env["CI"] === undefined && Bun.which("node") === null)(
+    "Node has no such interface to give",
+    () => {
+      const code = 'console.log(String(process.getBuiltinModule?.("bun:ffi")))';
+      const node = Bun.spawnSync(["node", "-e", code]);
+      expect([node.exitCode, node.stdout.toString().trim()]).toEqual([0, "undefined"]);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
 
   test("of the host units it reaches exactly the listed files, no door and no serving file", () => {
     const host = [...reached.keys()].filter((file) => HOST_UNITS.test(file)).toSorted();

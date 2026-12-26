@@ -282,6 +282,9 @@ describe.skipIf(!IS_WINDOWS)("the switch of the shared process in the .cmd launc
     expect([plain.ran, twin.ran]).toEqual(["command line", "command line"]);
   });
 
+  /** How long one start with a damaged forwarder may take. */
+  const DAMAGED_START_MS = 12_000;
+
   test("a forwarder that does not start leaves the session a server of its own, with all of its input", async () => {
     const { PATH: _path, Path: _windowsPath, ...env } = switchEnv("on");
     const whole = readFileSync(process.execPath).subarray(0, 65_536);
@@ -310,8 +313,16 @@ describe.skipIf(!IS_WINDOWS)("the switch of the shared process in the .cmd launc
             stderr: "ignore", // the system says why it could not
           },
         );
+        // A window of the system would wait for ever; the output then stays open below cmd.exe.
+        const waited = Bun.sleep(DAMAGED_START_MS).then(() => "no answer" as const);
+        const answer = Promise.all([new Response(child.stdout).text(), child.exited]);
         // oxlint-disable-next-line no-await-in-loop -- one start after the other
-        const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+        const ended = await Promise.race([answer, waited]);
+        if (ended === "no answer") {
+          Bun.spawnSync(["taskkill.exe", "/pid", String(child.pid), "/t", "/f"]);
+          throw new Error(`${program}, ${what}: no answer within ${DAMAGED_START_MS} ms`);
+        }
+        const [out, code] = ended;
         expect([what, program, code]).toEqual([what, program, STAND_IN_EXIT]);
         const said = JSON.parse(out) as Launched;
         expect([said.ran, said.stdin.trim()]).toEqual(["command line", "a line of the host"]);

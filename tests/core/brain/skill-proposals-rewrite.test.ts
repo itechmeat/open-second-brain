@@ -621,7 +621,7 @@ describe("the journal captures prior content", () => {
       );
       return;
     }
-    const hidden = skillProposalPendingPath(vault, "other");
+    const hidden = skillProposalPendingPath(vault, "other").replaceAll("\\", "/");
     const { status, keptCopies } = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, {
       skillsRoot,
       ...(how === "hidden" ? { readable: (path: string) => !hidden.endsWith(path) } : {}),

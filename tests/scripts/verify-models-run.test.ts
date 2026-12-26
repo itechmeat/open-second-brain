@@ -110,6 +110,7 @@ interface Entry {
   name: string;
   maxSteps: number;
   guards?: string;
+  part?: number;
 }
 
 const SAMPLE: Entry[] = [
@@ -212,6 +213,18 @@ describe("lists and selections refused before any check", () => {
     [
       "a guard that names no invariant",
       { a: { checks: [SAMPLE[0], { ...SAMPLE[1], guards: "wit" }, SAMPLE[2]] } },
+    ],
+    [
+      "a part on some checks only",
+      { a: { checks: [{ ...SAMPLE[0], part: 1 }, ...SAMPLE.slice(1)] } },
+    ],
+    ["a part that is no number", { a: { checks: SAMPLE.map((e) => ({ ...e, part: "1" })) } }],
+    ["a part of null", { a: { checks: SAMPLE.map((e) => ({ ...e, part: null })) } }],
+    ["a part of zero", { a: { checks: SAMPLE.map((e) => ({ ...e, part: 0 })) } }],
+    ["parts that do not begin at 1", { a: { checks: SAMPLE.map((e) => ({ ...e, part: 2 })) } }],
+    [
+      "a control in another part than its invariant",
+      { a: { checks: SAMPLE.map((e, index) => ({ ...e, part: index === 1 ? 2 : 1 })) } },
     ],
     ["an invalid later list", { a: { checks: SAMPLE }, b: { checks: [SAMPLE[0]] } }],
     ["a control alone with a null guard", { a: { checks: [{ ...SAMPLE[1], guards: null }] } }],
@@ -316,6 +329,26 @@ describe("runs with a stand-in checker", () => {
       "controls.qnt",
       "model.qnt",
     ]);
+  });
+
+  test("a list in parts: each part alone, all of them without a part, and no part that is not there", async () => {
+    const second = SAMPLE.map((entry) => ({
+      ...entry,
+      id: `${entry.id}-2`,
+      ...(entry.guards === undefined ? {} : { guards: `${entry.guards}-2` }),
+      part: 2,
+    }));
+    const first = SAMPLE.map((entry) => ({ ...entry, part: 1 }));
+    const root = rootWith({ a: { checks: [...first, ...second] }, b: { checks: SAMPLE } });
+    const ids = async (only: string) => {
+      const result = await run(["--only", only], root);
+      return [result.exitCode, result.json.checks.map((check) => check.id)];
+    };
+    expect(await ids("a.1")).toEqual([0, ["inv", "ctl", "wit"]]);
+    expect(await ids("a.2")).toEqual([0, ["inv-2", "ctl-2", "wit-2"]]);
+    expect(await ids("a")).toEqual([0, ["inv", "ctl", "wit", "inv-2", "ctl-2", "wit-2"]]);
+    for (const only of ["a.3", "a.0", "b.1", "c.1", "../a.1", `${"a".repeat(5000)}.1`])
+      expect(await ids(only)).toEqual([2, []]);
   });
 
   test("every check runs under the one declared limit of six minutes", async () => {
@@ -747,10 +780,20 @@ const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
 /** The protocol of the capture outbox model. */
 const CAPTURE_OUTBOX_PROTOCOL = "capture-outbox";
 
-/** The 25 capture outbox checks (`verification/capture-outbox/checks.json`) as the runner reports them. */
+/** The 31 capture outbox checks (`verification/capture-outbox/checks.json`) as the runner reports them. */
 const CAPTURE_OUTBOX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
-  ["capture-outbox", "noEventLost", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  ["capture-outbox", "noEventLost-first-end", "invariant", "noEventLost", 8, "PASS", "PASS"],
   ["capture-outbox", "noEventLost-control-removal", "control", "noEventLost", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "noEventLost-first-end-witness",
+    "witness",
+    "neverLeftAfterRefusal",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-interrupted", "invariant", "noEventLost", 8, "PASS", "PASS"],
   [
     "capture-outbox",
     "noEventLost-control-refused-fact",
@@ -762,6 +805,16 @@ const CAPTURE_OUTBOX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ],
   [
     "capture-outbox",
+    "noEventLost-interrupted-witness",
+    "witness",
+    "neverLeftAfterRefusal",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-parked-start", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
     "noEventLost-control-parked-start",
     "control",
     "noEventLost",
@@ -769,8 +822,26 @@ const CAPTURE_OUTBOX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
     "FAIL",
     "FAIL",
   ],
+  [
+    "capture-outbox",
+    "noEventLost-parked-start-witness",
+    "witness",
+    "neverLaterEndLeft",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-two-ends", "invariant", "noEventLost", 8, "PASS", "PASS"],
   ["capture-outbox", "noEventLost-control-lost-start", "control", "noEventLost", 8, "FAIL", "FAIL"],
-  ["capture-outbox", "noEventLost-witness", "witness", "neverLeftAfterRefusal", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "noEventLost-two-ends-witness",
+    "witness",
+    "neverLaterEndLeft",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
   ["capture-outbox", "oneLinePerEvent", "invariant", "oneLinePerEvent", 8, "PASS", "PASS"],
   [
     "capture-outbox",

@@ -16,7 +16,10 @@ import { MissingOperationError } from "../../../paths/index.ts";
 import { vaultRelative } from "../../../path-safety.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import type { BrainPreference } from "../../../brain/types.ts";
-import { listRecallTelemetry } from "../../../audit/continuity/telemetry-facts.ts";
+import {
+  listRecallTelemetry,
+  recordArtifactRefs,
+} from "../../../audit/continuity/telemetry-facts.ts";
 import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
@@ -25,9 +28,19 @@ export const USEFULNESS_MIN_AGE_DAYS = 45;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function recalledArtifactIds(vault: string): Set<string> {
+/** The ids recall surfaced, by the records a caller below local reach may see. */
+function recalledArtifactIds(
+  vault: string,
+  sourceVisible: HygieneDetectorContext["sourceVisible"],
+): Set<string> {
   const ids = new Set<string>();
   for (const record of listRecallTelemetry(vault)) {
+    if (
+      sourceVisible !== undefined &&
+      (record.private || !recordArtifactRefs(record).every(sourceVisible))
+    ) {
+      continue;
+    }
     const top = record.payload["top_artifacts"];
     if (!Array.isArray(top)) continue;
     for (const artifact of top) {
@@ -60,7 +73,7 @@ export function detectUsefulness(
         .toSorted()
         .filter((name) => name.endsWith(".md") && shown(join(dir, name)))
         .map((name) => () => parsePreference(join(dir, name)));
-  const recalled = recalledArtifactIds(vault);
+  const recalled = recalledArtifactIds(vault, ctx.sourceVisible);
   const cutoffMs = ctx.now.getTime() - USEFULNESS_MIN_AGE_DAYS * DAY_MS;
   const findings: HygieneFinding[] = [];
   for (const read of reads) {

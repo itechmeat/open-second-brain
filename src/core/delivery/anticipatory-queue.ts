@@ -321,8 +321,8 @@ export async function environmentOf(
  * {@link CAPTURE_WORKER_STALE_MS}. True on any error: a worker too many
  * leaves at once, and an event must not wait on a lock nobody can read.
  *
- * On Windows the start identity is a PowerShell query, too slow for a hook,
- * so the pid alone decides there.
+ * On Windows the start identity costs the hook the system library, or a
+ * PowerShell where that cannot be loaded, so the pid alone decides there.
  */
 export function captureWorkerWanted(dir: string): boolean {
   try {

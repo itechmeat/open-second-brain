@@ -958,10 +958,17 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
       initStore({ root: join(work, "relative-store"), partitions: ["shared", "private"] });
       const vaultStore = vaultStoreRoot(join(work, "relative-vault"), platform);
       initStore({ root: vaultStore, partitions: ["shared", "private"] });
+      // A folder name of blanks is a name to the readers of the base folders.
+      const blankData = join(work, "   ", "open-second-brain", "store");
+      initStore({ root: blankData, partitions: ["shared", "private"] });
       writeFileSync(join(work, "config.yaml"), "store_root: relative-store\n");
       const cases: ReadonlyArray<{
         readonly env: Record<string, string>;
         readonly config: "absolute" | "relative";
+        /** What the machine config the unit names says. */
+        readonly says?: string;
+        /** The vault of the profile that is active beside that config. */
+        readonly profileVault?: string;
         readonly root: string;
         readonly action: PulseWatchUnitAction;
       }> = [
@@ -974,6 +981,26 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
         {
           env: { VAULT_DIR: "relative-vault" },
           config: "absolute",
+          root: vaultStore,
+          action: "other-store",
+        },
+        {
+          env: { XDG_DATA_HOME: "   " },
+          config: "absolute",
+          root: blankData,
+          action: "other-store",
+        },
+        {
+          env: {},
+          config: "absolute",
+          says: "vault: relative-vault\n",
+          root: vaultStore,
+          action: "other-store",
+        },
+        {
+          env: {},
+          config: "absolute",
+          profileVault: "relative-vault",
           root: vaultStore,
           action: "other-store",
         },
@@ -991,7 +1018,13 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
           delete process.env[STORE_ROOT_ENV];
           const dirs: PlatformDirsEnv = { ...base, env: { ...base.env, ...one.env } };
           const absolute = join(base.home, "machine-config.yaml");
-          writeFileSync(absolute, "# no store named here\n");
+          writeFileSync(absolute, one.says ?? "# no store named here\n");
+          if (one.profileVault !== undefined) {
+            writeFileSync(
+              join(base.home, "profiles.json"),
+              JSON.stringify({ active: "p", profiles: { p: { vault: one.profileVault } } }),
+            );
+          }
           const place = installUnitOf(dirs, one.config === "absolute" ? absolute : "config.yaml");
           const unitText = readFileSync(place.path, "utf8");
           const runner = scriptedManager({ active: false, pid: null });
@@ -1012,6 +1045,38 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
         }
       } finally {
         process.chdir(saved);
+      }
+    });
+
+    test(`${platform}: a blank vault or store root names none, so a unit of this store is still known as its own`, () => {
+      const blank = "   ";
+      for (const named of ["VAULT_DIR", STORE_ROOT_ENV, "config", "profile"]) {
+        const base = machineOf(platform);
+        delete process.env[STORE_ROOT_ENV];
+        // The store lies below the start folder, where a store may not lie in a vault.
+        const root = join(base.home, "data");
+        initStore({ root, partitions: ["shared", "private"] });
+        const variable = named === "VAULT_DIR" || named === STORE_ROOT_ENV;
+        const dirs = variable ? { ...base, env: { ...base.env, [named]: blank } } : base;
+        const config = join(base.home, "config.yaml");
+        const vault = named === "config" ? `vault: "${blank}"\n` : "";
+        writeFileSync(config, `store_root: ${root}\n${vault}`);
+        if (named === "profile") {
+          writeFileSync(
+            join(base.home, "profiles.json"),
+            JSON.stringify({ active: "p", profiles: { p: { vault: blank } } }),
+          );
+        }
+        installUnitOf(dirs, config);
+        const result = pulseWatchUpkeep({
+          store: openStore({ root, device: process.env["O2B_DEVICE_ID"]! }),
+          configPath: config,
+          dirs,
+          runner: scriptedManager({ active: false, pid: null }),
+          dryRun: true,
+          ...FACTS(platform),
+        });
+        expect([named, result.unit.action]).toEqual([named, "kept"]);
       }
     });
 

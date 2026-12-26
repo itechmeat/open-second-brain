@@ -184,6 +184,8 @@ module machine {
   val neverLeftAfterRefusal =
     EVENTS.forall(e => not(place.get(e) == "left" and refusals.get(e) > 0))
 
+  val neverLaterEndLeft = place.get("end2") != "left"
+
   val neverFoundLine = not(found)
 
   val neverSecondFiring = not(seconds)
@@ -547,6 +549,30 @@ module machine {
     write, lose, turnStore, claim, delegate, childTakes, fact, line, pulse, gaps,
     childEnds, settle, crash, park,
   }
+}
+
+// The four modules below begin in a part of the nine initial states each and in all
+// of them together. `noEventLost` is checked in them, since one check of all nine
+// takes too long.
+
+module modelFirstEnd {
+  import outbox.* from "./model"
+  import machine(rule = NO_RULE, STARTS = Set("fresh", "refused", "ended"), guided = false, INITIAL = "", SCHEDULE = []).*
+}
+
+module modelInterrupted {
+  import outbox.* from "./model"
+  import machine(rule = NO_RULE, STARTS = Set("orphaned", "worn"), guided = false, INITIAL = "", SCHEDULE = []).*
+}
+
+module modelParkedStart {
+  import outbox.* from "./model"
+  import machine(rule = NO_RULE, STARTS = Set("aside", "behindParked"), guided = false, INITIAL = "", SCHEDULE = []).*
+}
+
+module modelTwoEnds {
+  import outbox.* from "./model"
+  import machine(rule = NO_RULE, STARTS = Set("echoed", "behindLost"), guided = false, INITIAL = "", SCHEDULE = []).*
 }
 
 module model {

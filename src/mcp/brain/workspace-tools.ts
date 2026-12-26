@@ -53,7 +53,7 @@ import {
   type ToolDefinition,
 } from "../tool-contract.ts";
 import { sourceRefShown } from "./reach-events.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined, sourceRefView } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
@@ -294,7 +294,7 @@ async function toolBrainTrigger(
           defaultConfigPath(),
         ),
       ...(readable !== undefined ? { readable } : {}),
-      ...(view.filtersNothing ? {} : { claimVisible: view.visible }),
+      ...(view.filtersNothing ? {} : { claimVisible: sourceRefView(ctx, view).visible }),
     });
     return {
       operation,

@@ -38,7 +38,8 @@ function alive(pid: number): boolean {
   if (process.platform !== "linux") return true;
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    return !stat.slice(stat.lastIndexOf(")") + 2).startsWith("Z");
+    // Ended: a zombie (Z), and the moment in which it is being taken away (X).
+    return !/^[ZX]/i.test(stat.slice(stat.lastIndexOf(")") + 2));
   } catch {
     return false;
   }
@@ -82,7 +83,8 @@ describe("runProgram", () => {
       {
         program: batch,
         args: ["two words"],
-        env: { ...childEnv(dir), COMSPEC: "cmd.exe" },
+        // Nothing of this process: on Windows it has a `ComSpec` of its own.
+        env: { COMSPEC: "cmd.exe" },
         deadline: Date.now() + 20_000,
         platform: "win32",
       },

@@ -418,7 +418,7 @@ in the vault and never synced, and in the same place before and after the
 switch. The lock is held for as long as its worker runs, however long the
 migration takes, and is taken over as soon as that process is gone. A
 start judges a running worker or migration by its process id and age
-only, never by running PowerShell or `ps`; the worker and the manual verb
+only, never by running another program such as `ps`; the worker and the manual verb
 check the process exactly. Each
 attempt records itself before it starts, with the cooldown a failure would
 start (one hour, doubling to a day), and replaces that record with its

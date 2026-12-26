@@ -145,8 +145,9 @@ const FUTURE_MTIME_TOLERANCE_MS = 60_000;
  *
  *  - `exact`: the pid and, when one was recorded, its start identity
  *    (`holderLiveness`). Reading an identity can cost an external query
- *    (PowerShell on Windows, `ps` on macOS), up to a second or more: for
- *    the worker, the manual verb and the doctor, which can afford it.
+ *    (`ps` on macOS, PowerShell where Windows cannot be asked directly),
+ *    up to a second or more: for the worker, the manual verb and the
+ *    doctor, which can afford it.
  *  - `cheap`: the pid alone (one signal probe) and the claim's age, never
  *    an identity query, not even of this process: for a session start and
  *    the runtime notices, which must never wait on a subprocess. A live
