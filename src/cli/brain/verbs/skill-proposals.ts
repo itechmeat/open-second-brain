@@ -17,6 +17,7 @@ import {
   acceptSkillProposal,
   discardUnreadableSkillAcceptJournals,
   learnSkillProposals,
+  listKeptSkillAcceptPriors,
   listPendingSkillProposals,
   pendingSkillProposalPatternKind,
   recoverSkillProposalAccepts,
@@ -259,18 +260,27 @@ function recover(argv: string[]): number {
   });
   const vault = brainVerbContext(flags).vault;
 
+  const nameKept = (paths: ReadonlyArray<string>, out: NodeJS.WriteStream): void => {
+    for (const path of paths) {
+      out.write(`  a locked skill stays, the text it had before is kept in ${path}\n`);
+    }
+  };
+
   let discarded: ReadonlyArray<string>;
   let recovered: ReturnType<typeof recoverSkillProposalAccepts>;
   try {
     discarded = flags["discard-unreadable"] ? discardUnreadableSkillAcceptJournals(vault) : [];
     recovered = recoverSkillProposalAccepts(vault, defaultConfigSnapshotGate());
   } catch (exc) {
+    // What was resolved before the refusal is not told again.
+    nameKept(listKeptSkillAcceptPriors(vault), process.stderr);
     return failWith("recover skill-proposal accepts", exc);
   }
 
+  const kept = listKeptSkillAcceptPriors(vault);
   if (flags["json"]) {
     process.stdout.write(
-      JSON.stringify({ discarded, recovered, total: recovered.length }, null, 2) + "\n",
+      JSON.stringify({ discarded, recovered, total: recovered.length, kept }, null, 2) + "\n",
     );
     return 0;
   }
@@ -280,13 +290,8 @@ function recover(argv: string[]): number {
       `${discarded.length} unreadable marker(s) discarded\n`,
   );
   for (const path of discarded) process.stdout.write(`  discarded ${path}\n`);
-  for (const { action, slug, keptCopy } of recovered) {
-    const kept =
-      keptCopy === undefined
-        ? ""
-        : `: the skill is locked and stays, the text it had before is kept in ${keptCopy}`;
-    process.stdout.write(`  ${action} ${slug}${kept}\n`);
-  }
+  for (const { action, slug } of recovered) process.stdout.write(`  ${action} ${slug}\n`);
+  nameKept(kept, process.stdout);
   return 0;
 }
 

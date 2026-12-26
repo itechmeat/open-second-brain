@@ -1989,9 +1989,16 @@ export function hiddenPartsMasked(text: string): string {
   const shown = credentialsMaskedByLine(masked);
   if (masked === text) return shown.join("\n");
   // A region or a key that takes in the end of a value around it leaves that
-  // value without one: a line is shown only where the whole text, read without
-  // the tags of its regions, shows it too.
-  const bare = text.replace(ANY_TAG_RE, (tag) => tag.replace(/[^\n]+/g, ""));
+  // value without one: a line is shown only where the whole text shows it too.
+  // Of a region that text has the shape: no tags, and no words of its own.
+  let bare = "";
+  let cursor = 0;
+  for (const { start, end } of privateRegionSpans(text)) {
+    const region = text.slice(start, end).replace(ANY_TAG_RE, (tag) => tag.replace(/[^\n]+/g, ""));
+    bare += text.slice(cursor, start) + region.replace(/[A-Za-z0-9@]/g, "x");
+    cursor = end;
+  }
+  bare += text.slice(cursor);
   const lines = bare.split("\n");
   const whole = credentialsMaskedByLine(bare);
   return shown

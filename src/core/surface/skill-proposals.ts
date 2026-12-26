@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, rmdirSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+} from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { assertPageNotLocked, atomicWriteFileSync, isLockedPageFile } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
@@ -40,6 +47,7 @@ import { requireNextStep } from "../answers/next-step.ts";
 import {
   clearSkillAcceptJournal,
   keepSkillAcceptPrior,
+  KEPT_SUFFIX,
   judgeSkillAcceptRollback,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
@@ -48,7 +56,11 @@ import {
   type SkillAcceptJournalEntry,
 } from "./skill-accept-journal.ts";
 import { acquireLockSync, type LockHandle } from "../brain/sync-lockfile.ts";
-import { BRAIN_SKILL_PROPOSALS_REL, SKILL_FILE_NAME } from "../brain/path-constants.ts";
+import {
+  BRAIN_SKILL_ACCEPT_JOURNAL_REL,
+  BRAIN_SKILL_PROPOSALS_REL,
+  SKILL_FILE_NAME,
+} from "../brain/path-constants.ts";
 import {
   procedurePath,
   SHA256_HEX_RE,
@@ -1468,7 +1480,7 @@ export function acceptSkillProposal(
       ...(keptCopies.length > 0 ? { keptCopies } : {}),
     };
   } catch (error) {
-    // With their journal gone, nothing else names them.
+    // Their journal is gone: after this only a recovery on this machine lists them.
     if (keptCopies.length > 0 && error instanceof Error) {
       error.message +=
         `; an earlier accept was taken back first, and the text its locked skill ` +
@@ -1504,6 +1516,18 @@ export function recoverSkillProposalAccepts(
   } finally {
     lock.release();
   }
+}
+
+/**
+ * Every text kept of a locked skill that nobody took away. The accept that
+ * kept it may have had nobody to tell: it failed, or its caller may not read
+ * the proposal.
+ */
+export function listKeptSkillAcceptPriors(vault: string): ReadonlyArray<string> {
+  const dir = machineStatePath(vault, BRAIN_SKILL_ACCEPT_JOURNAL_REL);
+  if (!existsSync(dir)) return [];
+  const kept = readdirSync(dir).filter((name) => name.endsWith(KEPT_SUFFIX));
+  return kept.toSorted().map((name) => join(dir, name));
 }
 
 /**

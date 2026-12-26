@@ -164,6 +164,8 @@ export interface SkillAcceptJournalEntry {
 
 const JOURNAL_SCHEMA_VERSION = 1;
 const JOURNAL_SUFFIX = ".json";
+/** Of {@link keepSkillAcceptPrior}: a file beside the journals that is no page. */
+export const KEPT_SUFFIX = ".bak";
 /** Folder of the device state holding this machine's own record of its accepts, per vault. */
 const LOCAL_RECORD_DIR = "skill-accept";
 const PHASES: ReadonlySet<string> = new Set<SkillAcceptPhase>(["archive", "materialize", "commit"]);
@@ -430,7 +432,7 @@ export function keepSkillAcceptPrior(vault: string, entry: SkillAcceptJournalEnt
   assertLaneWrite(vault);
   const copy = skillAcceptPriorContentPath(vault, entry.slug);
   const started = entry.startedAt.replace(/\D/g, "").slice(0, 20);
-  const kept = join(dirname(copy), `${entry.slug}.kept-${started}.bak`);
+  const kept = join(dirname(copy), `${entry.slug}.kept-${started}${KEPT_SUFFIX}`);
   atomicCopyFileSync(copy, kept, { mode: 0o600, exactMode: true });
   return kept;
 }

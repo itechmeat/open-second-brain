@@ -103,6 +103,18 @@ describe("o2b brain skill-proposals recover", () => {
     expect(existsSync(journal)).toBe(true);
   });
 
+  test("the text kept of a locked skill is named, beside a refusal too", async () => {
+    const recover = ["brain", "skill-proposals", "recover", "--vault", vault];
+    const kept = join(dirname(corruptJournal("ghost")), "example.kept-20260601090000000.bak");
+    writeFileSync(kept, "before");
+    const refused = await runCli(recover);
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain(kept);
+    const answered = await runCli([...recover, "--discard-unreadable", "--json"]);
+    expect(JSON.parse(answered.stdout)).toMatchObject({ total: 0, kept: [kept] });
+    expect((await runCli(recover)).stdout).toContain(kept);
+  });
+
   test("--discard-unreadable clears it and names what it removed", async () => {
     const journal = corruptJournal("ghost");
     const r = await runCli([

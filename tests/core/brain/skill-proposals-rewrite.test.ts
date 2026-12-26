@@ -56,6 +56,7 @@ import {
   discardUnreadableSkillAcceptJournals,
   listPendingSkillProposals,
   readRewriteIncumbent,
+  listKeptSkillAcceptPriors,
   recoverSkillProposalAccepts,
   SCORED_REWRITE_PATTERN_KIND,
   stageScoredRewriteProposal,
@@ -583,6 +584,7 @@ describe("the journal captures prior content", () => {
       expect(readFileSync(recovered!.keptCopy!, "utf8")).toBe(INCUMBENT_BODY);
       // No page, so neither the search nor a note tool shows a text the skill kept private.
       expect(recovered!.keptCopy!).toEndWith(".bak");
+      expect(listKeptSkillAcceptPriors(vault)).toEqual([recovered!.keptCopy!]);
       if (process.platform !== "win32") {
         expect(statSync(recovered!.keptCopy!).mode & 0o777).toBe(0o600);
       }

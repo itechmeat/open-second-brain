@@ -247,6 +247,13 @@ describe("a caller on another machine", () => {
     expect(content).not.toContain("bm90");
   });
 
+  test("sees the words beside a region that holds a credential", async () => {
+    const region = `<private>${["pass", "word: "].join("")}hunter2hunter2</private>`;
+    const { afar } = fixture({ "Notes/a.md": `# A\nCall Ann ${region} at noon\nend\n` });
+    const { content } = await read(afar, { path: "Notes/a.md" });
+    expect(content).toContain("[2] Call Ann ***PRIVATE*** at noon\n[3] end");
+  });
+
   test("sees no line of such a value where the same line stands in the open below", async () => {
     const { afar } = fixture({
       "Notes/a.md": "# A\npassword: |\n  first\n  second\n# End\n  first\n",
