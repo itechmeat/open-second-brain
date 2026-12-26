@@ -81,6 +81,11 @@ const CALLS: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ["brain_append_note", { path: PRIVATE_PATH, content: "appended" }],
   ["brain_update_note", { path: PRIVATE_PATH, frontmatter: { visibility: "public" } }],
   ["brain_update_note", { path: PRIVATE_PATH, content: "replaced" }],
+  ["brain_update_note", { path: PRIVATE_PATH, edit: { mode: "prepend", text: "x" } }],
+  [
+    "brain_update_note",
+    { path: PRIVATE_PATH, edit: { mode: "insert_after", section: "Secret plan", text: "x" } },
+  ],
   ["brain_write_batch", { operations: [{ op: "append_note", path: PRIVATE_PATH, content: "x" }] }],
   [
     "brain_write_batch",

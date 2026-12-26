@@ -96,7 +96,7 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { atomicCopyFileSync, atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { deviceStateDir, vaultKey } from "../state/layout.ts";
 import { machineStatePath, machineStateRoot } from "../state/machine-state.ts";
@@ -164,6 +164,8 @@ export interface SkillAcceptJournalEntry {
 
 const JOURNAL_SCHEMA_VERSION = 1;
 const JOURNAL_SUFFIX = ".json";
+/** The end of the name {@link keepSkillAcceptPrior} gives: a file beside the journals that is no page. */
+export const KEPT_NAME_RE = /\.kept-\d+\.bak$/;
 /** Folder of the device state holding this machine's own record of its accepts, per vault. */
 const LOCAL_RECORD_DIR = "skill-accept";
 const PHASES: ReadonlySet<string> = new Set<SkillAcceptPhase>(["archive", "materialize", "commit"]);
@@ -417,6 +419,22 @@ export function clearSkillAcceptJournal(vault: string, slug: string): void {
   rmSync(skillAcceptJournalPath(vault, slug), { force: true });
   rmSync(skillAcceptPriorContentPath(vault, slug), { force: true });
   rmSync(localRecordPath(vault, `${slug}${JOURNAL_SUFFIX}`), { force: true });
+}
+
+/**
+ * Copy the prior content of `entry` to a name no accept writes or clears,
+ * and return its path: a rollback that may not put the text back leaves the
+ * only copy of it to the owner, as a file no page tool or search reads and only
+ * this account opens, whatever the skill allowed. The first copy stays until the journal is
+ * cleared, so a rollback that stops in between can run again.
+ */
+export function keepSkillAcceptPrior(vault: string, entry: SkillAcceptJournalEntry): string {
+  assertLaneWrite(vault);
+  const copy = skillAcceptPriorContentPath(vault, entry.slug);
+  const started = entry.startedAt.replace(/\D/g, "").slice(0, 20);
+  const kept = join(dirname(copy), `${entry.slug}.kept-${started}.bak`);
+  atomicCopyFileSync(copy, kept, { mode: 0o600, exactMode: true });
+  return kept;
 }
 
 /** Registry code for a marker file this module cannot parse. */

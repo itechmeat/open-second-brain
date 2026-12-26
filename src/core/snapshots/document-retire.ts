@@ -59,6 +59,7 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { join } from "node:path";
 
 import { parseFrontmatter } from "../vault.ts";
+import { assertPageNotLocked } from "../fs-atomic.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { isPrivatePageFile } from "../store/private-page.ts";
 import { isoSecond } from "../paths/index.ts";
@@ -379,6 +380,7 @@ function retireOneCopy(
   if (!existsSync(abs)) {
     throw new Error(`retired copy not found on disk: ${copy.path}`);
   }
+  assertPageNotLocked(abs);
   // Measured before anything acts: the freed half of the run's disk
   // accounting (review M6).
   const pageBytes = statSync(abs).size;
@@ -422,15 +424,25 @@ function retireOneCopy(
       `retirement refused, the copy stays in place: ${RETIRE_BASENAME_COLLISION_REFUSAL}: ${copy.path}`,
     );
   }
+  const retargets = [{ from: linkTarget(copy.path), to: linkTarget(copy.canonical) }];
+  // A page its owner locked keeps its link, so the copy it names has to stay.
+  // Asked of the counting pass, before the first link is rewritten.
+  const { lockedPages } = opts.policy.retargetWikilinks(vault, opts.configPath, retargets, {
+    policy: opts.policy,
+    apply: false,
+  });
+  if (lockedPages.length > 0) {
+    throw new Error(
+      `retirement refused, the copy stays in place, because its owner locked (PAGE_LOCKED) ` +
+        `what links to it: ${lockedPages.join(", ")}`,
+    );
+  }
   // Failure to write a file is collected in the report, not thrown - the
   // pass has already rewritten the files before it (the retargetWikilinks
   // argument, verbatim).
-  const wikilinks = opts.policy.retargetWikilinks(
-    vault,
-    opts.configPath,
-    [{ from: linkTarget(copy.path), to: linkTarget(copy.canonical) }],
-    { policy: opts.policy },
-  );
+  const wikilinks = opts.policy.retargetWikilinks(vault, opts.configPath, retargets, {
+    policy: opts.policy,
+  });
   // A retarget write that failed refuses the copy (review M7): retiring
   // the page over an unreplicable link would strand exactly the inbound
   // reference the pass could not repoint - the design's "a copy whose

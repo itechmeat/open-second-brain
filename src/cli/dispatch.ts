@@ -117,7 +117,12 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
-import { ViewPageWriteError } from "../core/fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  LockedPageError,
+  UnreadablePageError,
+  ViewPageWriteError,
+} from "../core/fs-atomic.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import { StoreClockDamagedError } from "../core/store-engine/index.ts";
 
@@ -1300,6 +1305,7 @@ async function cmdIndex(argv: string[]): Promise<number> {
     // vault, a wrong store and a vault a migration is moving.
     assertVaultIdentityForWrite(vault);
     assertOutsideCore(vault, indexPath);
+    assertPageNotLocked(indexPath);
     writeFrontmatter(indexPath, { title: "Index", type: "index" }, lines.join("\n"));
   } catch (exc) {
     process.stderr.write(`error: failed to write index: ${(exc as Error).message ?? exc}\n`);
@@ -2466,9 +2472,14 @@ async function routeCommand(command: string, given: string[]): Promise<number> {
     }
     if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
     if (exc instanceof StoreClockDamagedError) return reportDamagedClock(exc, rest);
-    if (exc instanceof ViewPageWriteError) {
-      // A write whose target turned out to be a page of the human view: the
-      // page stands as it was, and the message names it.
+    if (
+      exc instanceof ViewPageWriteError ||
+      exc instanceof LockedPageError ||
+      exc instanceof UnreadablePageError
+    ) {
+      // A write whose target turned out to be a page of the human view, one
+      // its owner locked or one that cannot be read: the page stands as it
+      // was, and the message names it and says what to do.
       process.stderr.write(`error: ${exc.message}\n`);
       return 1;
     }

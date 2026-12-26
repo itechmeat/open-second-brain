@@ -51,7 +51,15 @@
  *       index holds stored embeddings a rebuild would drop, and rebuilds
  *       it otherwise (`self-heal.ts`, `entity-refresh.ts`).
  */
-import { chunkTokenStarts, countChunkTokens } from "../text/index.ts";
+import {
+  chunkTokenStarts,
+  countChunkTokens,
+  HEADING_LINE_RE,
+  headingBreadcrumb,
+  headingMark,
+  headingsAt,
+  type HeadingMark,
+} from "../text/index.ts";
 
 export { countChunkTokens };
 
@@ -169,7 +177,6 @@ function isBlank(s: string): boolean {
 }
 
 const FENCE_RE = /^(?:```|~~~)/;
-const HEADING_RE = /^#{1,6}\s/;
 const LIST_ITEM_RE = /^\s*(?:[-*+]\s|\d+\.\s)/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 
@@ -238,7 +245,7 @@ function readList(lines: ReadonlyArray<Line>, start: number): { end: number } {
   while (i < lines.length) {
     const t = lines[i]!.text;
     if (isBlank(t)) return { end: i - 1 };
-    if (HEADING_RE.test(t)) return { end: i - 1 };
+    if (HEADING_LINE_RE.test(t)) return { end: i - 1 };
     if (FENCE_RE.test(t)) return { end: i - 1 };
     // Continuation of list: list item or indented continuation.
     if (LIST_ITEM_RE.test(t) || /^\s{2,}/.test(t)) {
@@ -275,7 +282,7 @@ function readParagraph(lines: ReadonlyArray<Line>, start: number): { end: number
   while (i < lines.length) {
     const t = lines[i]!.text;
     if (isBlank(t)) return { end: i - 1 };
-    if (HEADING_RE.test(t)) return { end: i - 1 };
+    if (HEADING_LINE_RE.test(t)) return { end: i - 1 };
     if (FENCE_RE.test(t)) return { end: i - 1 };
     if (LIST_ITEM_RE.test(t)) return { end: i - 1 };
     if (isTableStart(lines, i)) return { end: i - 1 };
@@ -304,7 +311,7 @@ function splitIntoBlocks(lines: ReadonlyArray<Line>): { blocks: Block[]; warning
       i = end + 1;
       continue;
     }
-    if (HEADING_RE.test(text)) {
+    if (HEADING_LINE_RE.test(text)) {
       blocks.push(makeBlock("heading", [remaining[i]!]));
       i++;
       continue;
@@ -647,21 +654,6 @@ function resolveTitle(
   return null;
 }
 
-/** A heading with the place of its line: a line number of the note, or a line of a {@link DocumentReplay}. */
-export interface HeadingMark {
-  readonly line: number;
-  readonly level: number;
-  readonly text: string;
-}
-
-/** The mark of a heading line, or `null` for a heading without a text, which opens no section. */
-function headingMark(raw: string, line: number): HeadingMark | null {
-  const hashes = raw.match(/^#{1,6}/);
-  const level = hashes ? hashes[0].length : 1;
-  const text = raw.replace(/^#{1,6}\s+/, "").trim();
-  return text ? { line, level, text } : null;
-}
-
 /** Collect heading marks (line, level, text) in document order. */
 function collectHeadings(blocks: ReadonlyArray<Block>): HeadingMark[] {
   const out: HeadingMark[] = [];
@@ -671,29 +663,6 @@ function collectHeadings(blocks: ReadonlyArray<Block>): HeadingMark[] {
     if (mark !== null) out.push(mark);
   }
   return out;
-}
-
-/**
- * The headings in effect at `atLine`, outermost first: replay heading
- * marks at or before the line, maintaining a level-stack (a heading pops
- * every entry at its level or deeper).
- */
-export function headingsAt(
-  headings: ReadonlyArray<HeadingMark>,
-  atLine: number,
-): ReadonlyArray<HeadingMark> {
-  const stack: HeadingMark[] = [];
-  for (const h of headings) {
-    if (h.line > atLine) break;
-    while (stack.length > 0 && stack[stack.length - 1]!.level >= h.level) stack.pop();
-    stack.push(h);
-  }
-  return stack;
-}
-
-/** The breadcrumb of a run of headings: their texts joined " > ". */
-export function headingBreadcrumb(headings: ReadonlyArray<HeadingMark>): string {
-  return headings.map((h) => h.text).join(" > ");
 }
 
 /** One stored chunk of a document, as {@link replayChunks} reads it. */
@@ -774,7 +743,7 @@ export function replayChunks(
         if (trimmed.startsWith(fence)) fence = null;
       } else if (FENCE_RE.test(text)) {
         fence = trimmed.startsWith("```") ? "```" : "~~~";
-      } else if (HEADING_RE.test(text)) {
+      } else if (HEADING_LINE_RE.test(text)) {
         const mark = headingMark(text, at);
         if (mark !== null) headings.push(mark);
       }
@@ -828,31 +797,6 @@ export function sharedHeadings(
     shared = shared.filter((s) => s.level < h.level);
   }
   return shared;
-}
-
-/** One section of a {@link DocumentReplay}, its subsections included. */
-export interface DocumentSection {
-  /** The headings its lines stand under, outermost first; the last one opens it. */
-  readonly path: ReadonlyArray<HeadingMark>;
-  /** Its end (exclusive): the next heading of its level or above. */
-  readonly to: number;
-}
-
-/** The sections of a document, one for each heading and in their order. */
-export function documentSections(replay: DocumentReplay): ReadonlyArray<DocumentSection> {
-  const sections: { path: HeadingMark[]; to: number }[] = [];
-  let open: typeof sections = [];
-  for (const heading of replay.headings) {
-    const above = open.filter(({ path }) => path.at(-1)!.level < heading.level);
-    for (const ended of open.slice(above.length)) ended.to = heading.line;
-    const section = {
-      path: [...(above.at(-1)?.path ?? []), heading],
-      to: replay.lines.length,
-    };
-    sections.push(section);
-    open = [...above, section];
-  }
-  return sections;
 }
 
 /**

@@ -175,9 +175,11 @@ function renderReport(
   );
   for (const decision of report.decisions) {
     // A refusal may name no target (skip-no-hub): the reason carries the
-    // explanation, so refusals render it and empty targets stay silent.
+    // explanation, so refusals render it and empty targets stay silent; a
+    // locked source says how its owner allows the change.
     const targetLabel = decision.target.length > 0 ? ` -> ${decision.target}` : "";
-    const reasonLabel = isRepairRefusalAction(decision.action) ? ` (${decision.reason})` : "";
+    const said = isRepairRefusalAction(decision.action) || decision.action === "skip-page-locked";
+    const reasonLabel = said ? ` (${decision.reason})` : "";
     ok(
       `  [${decision.strength} ${decision.confidence.toFixed(2)}] ${decision.action}: ${decision.source}${targetLabel}${reasonLabel}`,
     );

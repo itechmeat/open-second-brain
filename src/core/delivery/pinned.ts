@@ -231,6 +231,7 @@ function commitPinned(
       atomicWriteFileSync(
         brainPinnedPath(legacyVaultOf(vault, "commitPinned")),
         text.length > 0 ? `${text}\n` : "",
+        { ownFile: true },
       );
     },
     store: () =>

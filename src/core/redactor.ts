@@ -1968,6 +1968,77 @@ export function stripPrivateRegions(text: string): string {
   return output + text.slice(cursor);
 }
 
+/** {@link stripPrivateRegions}, with every line break of a region kept: each line keeps its number. */
+export function maskPrivateRegions(text: string): string {
+  let output = "";
+  let cursor = 0;
+  for (const { start, end } of privateRegionSpans(text)) {
+    const breaks = text.slice(start, end).replace(/[^\n]+/g, "");
+    output += text.slice(cursor, start) + PRIVATE_REGION_PLACEHOLDER + breaks;
+    cursor = end;
+  }
+  return output + text.slice(cursor);
+}
+
+/** A private key as its file holds it; one that is cut off runs to the end of the text. */
+const PRIVATE_KEY_BLOCK_RE =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)/g;
+
+/**
+ * `text` without its private regions, private keys and credentials, line by
+ * line: a line of the answer is the line of the same number, changed where it
+ * held one. A rule that takes several lines at once would move the ones below
+ * it, so then each line that did not come through whole is hidden, and so is
+ * each line equal to one that was taken out.
+ */
+export function hiddenPartsMasked(text: string): string {
+  const masked = maskPrivateRegions(text).replace(
+    PRIVATE_KEY_BLOCK_RE,
+    (block) => PLACEHOLDER + block.replace(/[^\n]+/g, ""),
+  );
+  const shown = credentialsMaskedByLine(masked);
+  if (masked === text) return shown.join("\n");
+  // A region or a key that takes in the end of a value around it leaves that
+  // value without one: a line is shown only where the whole text shows it too.
+  // Of a region that text has the shape: no tags, and no words of its own, so
+  // the lines around it do not tell what it holds.
+  let bare = "";
+  let cursor = 0;
+  for (const { start, end } of privateRegionSpans(text)) {
+    const region = text.slice(start, end).replace(ANY_TAG_RE, (tag) => tag.replace(/[^\n]+/g, ""));
+    bare += text.slice(cursor, start) + region.replace(/[A-Za-z0-9@]/g, "x");
+    cursor = end;
+  }
+  bare += text.slice(cursor);
+  const lines = bare.split("\n");
+  const whole = credentialsMaskedByLine(bare);
+  return shown
+    .map((line, i) =>
+      whole[i] === lines[i] || line === whole[i] || BARE_MARK_LINE.has(line.trim())
+        ? line
+        : PLACEHOLDER,
+    )
+    .join("\n");
+}
+
+/** What a line holds that shows nothing of the text. */
+const BARE_MARK_LINE: ReadonlySet<string> = new Set(["", PLACEHOLDER, PRIVATE_REGION_PLACEHOLDER]);
+
+/** The lines of `text` without credentials, each in its place. */
+function credentialsMaskedByLine(text: string): string[] {
+  const redacted = redactRawOutput(text, {
+    redactVendorTokens: true,
+    redactUrlCredentials: true,
+    maxInput: Number.POSITIVE_INFINITY,
+  }).split("\n");
+  const lines = text.split("\n");
+  if (redacted.length === lines.length) return redacted;
+  const missing = new Map<string, number>();
+  for (const line of lines) missing.set(line, (missing.get(line) ?? 0) + 1);
+  for (const line of redacted) missing.set(line, (missing.get(line) ?? 0) - 1);
+  return lines.map((line) => (line.trim() === "" || missing.get(line) === 0 ? line : PLACEHOLDER));
+}
+
 /**
  * The text of every outermost `<private>` region in `text`, tags included,
  * using the same nesting rule as {@link stripPrivateRegions}. An unclosed

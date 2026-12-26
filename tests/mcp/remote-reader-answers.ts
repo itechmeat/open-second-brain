@@ -266,6 +266,14 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
       (name) => ({ preference: rule(name), ids: [`ret-${name}`], topic: name }),
     ],
   },
+  brain_read_note: {
+    pages: [
+      (name) => ({ path: note(name) }),
+      (name) => ({ path: note(name), line_start: 9000 }),
+      (name) => ({ path: note(name), section: "Absent" }),
+      (name) => ({ path: `${note(name)}:L1` }),
+    ],
+  },
   brain_recall_feedback: { never: CALLER_TEXT },
   brain_recall_gate: { never: CALLER_TEXT },
   brain_recall_telemetry: { lists: [{ operation: "list" }] },

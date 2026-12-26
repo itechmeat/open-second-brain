@@ -44,7 +44,13 @@ import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, inCoreFolder } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { isUnderBrainRoot } from "../paths.ts";
-import { atomicWriteFileSync, isFileDrift, isViewPageFile } from "../../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  isFileDrift,
+  isViewPageFile,
+  LockedPageError,
+  UnreadablePageError,
+} from "../../fs-atomic.ts";
 import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -162,7 +168,7 @@ export interface GraphImportResult {
   readonly rejected: string[];
   /** Those of `rejected` that are pages of the human view, each with why. */
   readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
-  /** Those of `rejected` whose page could not be read, changed without a loss or taken, each with why. */
+  /** Those of `rejected` whose page could not be read, changed without a loss or taken, or that its owner locked, each with why. */
   readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
@@ -276,8 +282,17 @@ function mergeIntoPage(
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next), withNoteLock);
 }
 
+/** Whether `err` refuses this one page and leaves it as it is, so the import goes on. */
+function keepsPageAsItIs(err: unknown): err is Error {
+  return (
+    err instanceof FrontmatterEditError ||
+    err instanceof LockedPageError ||
+    err instanceof UnreadablePageError
+  );
+}
+
 /** How the report names a page an edit refused. */
-function leftAsItIs(path: string, err: FrontmatterEditError): { path: string; reason: string } {
+function leftAsItIs(path: string, err: Error): { path: string; reason: string } {
   return { path, reason: `the page was left as it is: ${err.message}` };
 }
 
@@ -522,7 +537,7 @@ export function importVaultGraph(
         mergeIntoPage(path, title, incomingLinks, incomingRelations);
         result.merged.push(node.path);
       } catch (err) {
-        if (!(err instanceof FrontmatterEditError)) throw err;
+        if (!keepsPageAsItIs(err)) throw err;
         result.rejected.push(node.path);
         result.unreadablePages.push(leftAsItIs(node.path, err));
       }
@@ -538,7 +553,7 @@ export function importVaultGraph(
         overwritePage(path, stub, body);
         result.overwritten.push(node.path);
       } catch (err) {
-        if (!(err instanceof FrontmatterEditError)) throw err;
+        if (!keepsPageAsItIs(err)) throw err;
         result.rejected.push(node.path);
         result.unreadablePages.push(leftAsItIs(node.path, err));
       }

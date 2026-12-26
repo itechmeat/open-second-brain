@@ -7,15 +7,15 @@
  */
 
 import { test, expect } from "bun:test";
+import * as fc from "fast-check";
 
+import { chunkMarkdown, replayChunks, sharedHeadings } from "../../../src/core/search/chunker.ts";
 import {
-  chunkMarkdown,
-  documentSections,
   headingBreadcrumb,
+  headingSections,
   headingsAt,
-  replayChunks,
-  sharedHeadings,
-} from "../../../src/core/search/chunker.ts";
+  noteSections,
+} from "../../../src/core/text/index.ts";
 
 test("chunks carry the ancestor heading breadcrumb", () => {
   const md = [
@@ -241,7 +241,9 @@ test("the shared headings of a stretch, and the end of a section with its subsec
   expect(shared(3, 5)).toEqual(["Guide", "Setup", "Install"]);
   expect(shared(6, 9)).toEqual(["Guide"]);
   const section = (text: string) => {
-    const found = documentSections(replay).find(({ path }) => path.at(-1)!.text === text)!;
+    const found = headingSections(replay.headings, replay.lines.length).find(
+      ({ path }) => path.at(-1)!.text === text,
+    )!;
     return lines.slice(found.path.at(-1)!.line, found.to);
   };
   expect(section("Setup")).toEqual(["## Setup", "### Install", "a", "### Usage", "b"]);
@@ -249,4 +251,31 @@ test("the shared headings of a stretch, and the end of a section with its subsec
   expect(section("Limits")).toEqual(["## Limits", "c"]);
   expect(section("Guide")).toHaveLength(9);
   expect(replayChunks([])).toEqual({ lines: [], chunks: [], headings: [] });
+});
+
+const LIMITS = { maxTokens: 12, minTokens: 1, overlapTokens: 0 };
+
+test("on ordinary pages the sections are those the index gives its hits", async () => {
+  const line = fc.oneof(
+    fc
+      .tuple(fc.integer({ min: 1, max: 4 }), fc.constantFrom("A", "B", "C d", "x/y"))
+      .map(([level, name]) => `${"#".repeat(level)} ${name}`),
+    fc.constantFrom("some words", "", "- item", "```\n# in code\n```", "~~~\n## in code\n~~~"),
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.array(line, { minLength: 1, maxLength: 25 }), async (blocks) => {
+      const text = blocks.join("\n\n");
+      const sections = noteSections(text.split("\n"), 1);
+      for (const chunk of chunkMarkdown(text, null, LIMITS).chunks) {
+        const headings = sections.map((s) => s.path.at(-1)!);
+        const path = headingBreadcrumb(headingsAt(headings, chunk.endLine));
+        expect(path).toBe(chunk.headingPath);
+        const innermost = sections.findLast(
+          (s) => s.path.at(-1)!.line <= chunk.endLine && chunk.endLine < s.to,
+        );
+        expect(innermost === undefined ? "" : headingBreadcrumb(innermost.path)).toBe(path);
+      }
+    }),
+    { numRuns: 300, seed: 20261225 },
+  );
 });

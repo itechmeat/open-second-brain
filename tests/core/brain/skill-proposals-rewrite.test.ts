@@ -13,7 +13,16 @@
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -29,6 +38,7 @@ import {
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
   skillProposalAcceptedPath,
+  skillProposalPendingPath,
 } from "../../../src/core/brain/paths.ts";
 import {
   skillAcceptJournalPath,
@@ -46,6 +56,7 @@ import {
   discardUnreadableSkillAcceptJournals,
   listPendingSkillProposals,
   readRewriteIncumbent,
+  listKeptSkillAcceptPriors,
   recoverSkillProposalAccepts,
   SCORED_REWRITE_PATTERN_KIND,
   stageScoredRewriteProposal,
@@ -54,6 +65,8 @@ import {
   rejectSkillProposal,
 } from "../../../src/core/surface/skill-proposals.ts";
 import {
+  clearSkillAcceptJournal,
+  keepSkillAcceptPrior,
   readSkillAcceptJournals,
   writeSkillAcceptJournal,
 } from "../../../src/core/surface/skill-accept-journal.ts";
@@ -269,6 +282,19 @@ describe("the scored_rewrite pattern kind", () => {
     expect(existsSync(join(vault, "Brain", "skill-proposals", "accepted", `prop-${slug}.md`))).toBe(
       true,
     );
+  });
+
+  test("a skill its owner locked refuses the accept, and the proposal waits", () => {
+    const { slug, skillPath } = seedCompletedGateRound();
+    const locked = INCUMBENT_BODY.replace("version: 3", "version: 3\nlocked: true");
+    writeFileSync(skillPath, locked);
+    const accept = () => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot });
+    expect(accept).toThrow("PAGE_LOCKED");
+    expect(readFileSync(skillPath, "utf8")).toBe(locked);
+    expect(readSkillAcceptJournals(vault).entries).toEqual([]);
+    expect(listPendingSkillProposals(vault).map((proposal) => proposal.slug)).toEqual([slug]);
+    writeFileSync(skillPath, INCUMBENT_BODY);
+    expect(accept().status).toBe("accepted");
   });
 
   test("the incumbent reader takes description and triggers from the incumbent's own frontmatter", () => {
@@ -519,6 +545,90 @@ describe("the journal captures prior content", () => {
     // The repair artifacts are consumed once the sequence is resolved.
     expect(existsSync(priorPath)).toBe(false);
     expect(readSkillAcceptJournals(vault).entries).toEqual([]);
+  });
+
+  test.each([true, false])(
+    "a skill its owner locked meanwhile stays when an accept is taken back (there before: %p)",
+    (existed) => {
+      const { slug } = stagePromoted();
+      const skillPath = writeIncumbentUnderVaultSkills();
+      const locked = "---\nname: example-skill\nlocked: true\nversion: 4\n---\n\nMine now.\n";
+      writeFileSync(skillPath, locked);
+      const prior = join(vault, "Brain", "skill-proposals", "accept-journal", `${slug}.prior.md`);
+      mkdirSync(dirname(prior), { recursive: true });
+      writeFileSync(prior, INCUMBENT_BODY);
+      writeSkillAcceptJournal(vault, {
+        slug,
+        id: `prop-${slug}`,
+        phase: "materialize",
+        startedAt: "2026-06-01T09:00:00.000Z",
+        acceptedExisted: false,
+        materializedExisted: existed,
+        materializedPath: skillPath,
+        ...(existed ? { priorContentPath: prior } : {}),
+      });
+      if (existed) {
+        // A rollback that stopped before it cleared the journal runs again.
+        const [entry] = readSkillAcceptJournals(vault).entries;
+        expect(existsSync(keepSkillAcceptPrior(vault, entry!))).toBe(true);
+      }
+      const [recovered] = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
+      expect(readFileSync(skillPath, "utf8")).toBe(locked);
+      expect(readSkillAcceptJournals(vault).entries).toEqual([]);
+      // Where it replaced a skill, the copy is all that is left of that one: it
+      // is named, and stays when a later accept writes and clears its own.
+      expect(existsSync(prior)).toBe(false);
+      expect(recovered!.keptCopy !== undefined).toBe(existed);
+      if (!existed) return;
+      clearSkillAcceptJournal(vault, slug);
+      expect(readFileSync(recovered!.keptCopy!, "utf8")).toBe(INCUMBENT_BODY);
+      // No page, so neither the search nor a note tool shows a text the skill kept private.
+      expect(recovered!.keptCopy!).toEndWith(".bak");
+      expect(listKeptSkillAcceptPriors(vault)).toEqual([recovered!.keptCopy!]);
+      if (process.platform !== "win32") {
+        expect(statSync(recovered!.keptCopy!).mode & 0o777).toBe(0o600);
+      }
+    },
+  );
+
+  test.each([
+    ["names the text it kept", "accepted"],
+    ["names it to a caller that may read it only", "hidden"],
+    ["names it where it fails itself", "failed"],
+  ])("an accept that first takes back another one %s", (_, how) => {
+    const { slug } = seedCompletedGateRound();
+    const skillPath = writeIncumbentUnderVaultSkills();
+    writeFileSync(skillPath, "---\nname: example-skill\nlocked: true\n---\n\nMine now.\n");
+    const lane = join(vault, "Brain", "skill-proposals");
+    cpSync(skillProposalPendingPath(vault, slug), skillProposalPendingPath(vault, "other"));
+    const prior = join(lane, "accept-journal", "other.prior.md");
+    mkdirSync(dirname(prior), { recursive: true });
+    writeFileSync(prior, INCUMBENT_BODY);
+    writeSkillAcceptJournal(vault, {
+      slug: "other",
+      id: "prop-other",
+      phase: "materialize",
+      startedAt: "2026-06-01T09:00:00.000Z",
+      acceptedExisted: false,
+      materializedExisted: true,
+      materializedPath: skillPath,
+      priorContentPath: prior,
+    });
+    if (how === "failed") {
+      const kept = "other.kept-20260601090000000.bak";
+      expect(() => acceptSkillProposal(vault, "absent", SNAPSHOT_GATE, { skillsRoot })).toThrow(
+        kept,
+      );
+      return;
+    }
+    const hidden = skillProposalPendingPath(vault, "other");
+    const { status, keptCopies } = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, {
+      skillsRoot,
+      ...(how === "hidden" ? { readable: (path: string) => !hidden.endsWith(path) } : {}),
+    });
+    expect(status).toBe("accepted");
+    const texts = keptCopies?.map((path) => readFileSync(path, "utf8"));
+    expect(texts).toEqual(how === "hidden" ? undefined : [INCUMBENT_BODY]);
   });
 
   test("the copy is read beside the journal, whatever path the journal recorded", () => {

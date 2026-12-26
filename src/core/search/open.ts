@@ -55,7 +55,10 @@ export interface SearchPackStampGroup extends Pick<
 /** Line pointers and snippet windows. */
 export interface SearchLinesGroup
   extends
-    Pick<typeof import("./line-numbering.ts"), "charSpanToLineSpan" | "formatLinePointer">,
+    Pick<
+      typeof import("./line-numbering.ts"),
+      "charSpanToLineSpan" | "formatLinePointer" | "parseLinePointer"
+    >,
     Pick<
       typeof import("./snippet-window.ts"),
       | "ELLIPSIS"
@@ -702,6 +705,7 @@ export function openSearch(): SearchHandle {
       return {
         charSpanToLineSpan: lineNumbering.charSpanToLineSpan,
         formatLinePointer: lineNumbering.formatLinePointer,
+        parseLinePointer: lineNumbering.parseLinePointer,
         ELLIPSIS: snippetWindow.ELLIPSIS,
         HEAD_WINDOW_START: snippetWindow.HEAD_WINDOW_START,
         NO_MATCH_OFFSET: snippetWindow.NO_MATCH_OFFSET,

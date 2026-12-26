@@ -559,7 +559,7 @@ export function regenerateLessons(
     if (cached) mkdirSync(dirname(path), { recursive: true });
     // An unreadable cache is replaced, a page of the vault never (`regenerateActive`).
     const [held] = cached ? parseFrontmatter(path) : readPageToReplace(path);
-    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document));
+    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document), { ownFile: cached });
   }
   return { path, changed, counts: rendered.counts };
 }

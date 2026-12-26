@@ -166,6 +166,23 @@ describe("capturePage", () => {
 });
 
 describe("moveCompanions", () => {
+  // The pass names nothing it leaves, so the refusal PAGE_LOCKED is not in an answer here.
+  test("a file its owner locked stays, and so does a folder that holds one", () => {
+    const { from, to } = folders();
+    for (const [folder, mark] of [
+      ["held", "true"],
+      ["open", "false"],
+    ]) {
+      fs.mkdirSync(join(from, folder!, "deep"), { recursive: true });
+      writeFileSync(join(from, folder!, "deep", "a.md"), `---\nlocked: ${mark}\n---\nx\n`);
+    }
+    writeFileSync(join(from, "locked.md"), "---\nlocked: true\n---\nx\n");
+    moveCompanions(from, to, new Set());
+    expect(readdirSync(from).toSorted()).toEqual(["held", "locked.md"]);
+    expect(readdirSync(join(from, "held", "deep"))).toEqual(["a.md"]);
+    expect(readdirSync(to).toSorted()).toEqual(["notes.md", "open"]);
+  });
+
   test("a copy whose source cannot be removed is taken back: the file stays in one folder", () => {
     const { from, to } = folders();
     // Both calls fail with EPERM, as on Windows: the link, and taking the

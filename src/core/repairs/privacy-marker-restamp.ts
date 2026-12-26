@@ -60,7 +60,7 @@ import {
   writeEditedPage,
   assertEditable,
 } from "../vault.ts";
-import { isViewPageText } from "../fs-atomic.ts";
+import { isViewPageText, LockedPageError } from "../fs-atomic.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
@@ -441,7 +441,7 @@ export function planPrivacyMarkerRestamp(
         assertEditable(vault, absolute);
         writeEditedPage(absolute, raw, formatFrontmatter(next, text), withNoteLock);
       } catch (err) {
-        if (!(err instanceof FrontmatterEditError)) throw err;
+        if (!(err instanceof FrontmatterEditError || err instanceof LockedPageError)) throw err;
         skipped.push(Object.freeze({ path: candidate.path, reason: err.message }));
         continue;
       }

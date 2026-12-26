@@ -34,7 +34,7 @@ import {
   storedTextTreatment,
 } from "../../core/sources/provenance/page-origin.ts";
 import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.ts";
-import { withoutPrivateParts } from "../../core/redactor.ts";
+import { hiddenPartsMasked, withoutPrivateParts } from "../../core/redactor.ts";
 import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
 import {
   CHECKOUT_FIELDS,
@@ -145,6 +145,28 @@ export function textFromAfar(text: string, page: string): string {
     .replace(CHECKOUT_PAIR_RE, "");
 }
 
+/** A line that holds a {@link CHECKOUT_FIELDS} value, by itself. */
+const CHECKOUT_LINE_START_RE = new RegExp(`^(?:${CHECKOUT_KEYS}):`, "u");
+
+/**
+ * The whole `page` for a reader below local reach, each line in its place:
+ * what {@link textFromAfar} takes out of a slice, and credentials. Numbers,
+ * headings and checksums told to such a reader are taken from this text.
+ */
+export function pageFromAfar(page: string): string {
+  const bare = page.replace(/^\uFEFF/, "");
+  const head = bare.slice(0, matchFrontmatterBlock(bare)?.length ?? 0).split("\n").length - 1;
+  return hiddenPartsMasked(page)
+    .split("\n")
+    .map((line, i) => (i < head && CHECKOUT_LINE_START_RE.test(line) ? "" : line))
+    .join("\n");
+}
+
+/** What an operation on notes is told of the reach of `ctx`: how a page looks from there. */
+export function shownAtReach(ctx: ServerContext): { shown?: (page: string) => string } {
+  return contextReach(ctx) === TRANSPORT_REACH.local ? {} : { shown: pageFromAfar };
+}
+
 /** `text` without the end of one of the `held` fields of `page` that a window begins in. */
 function withoutCutField(text: string, held: ReadonlyArray<string>, page: string): string {
   const whole = flat(page);
@@ -197,9 +219,13 @@ export function deliveryView(
 ): {
   reach: TransportReach;
   shape(text: string, rel: string): string;
+  /** `shape` for a text that went through {@link pageFromAfar} already. */
+  frame(text: string, rel: string): string;
 } {
   const reach = contextReach(ctx);
-  if (reach === TRANSPORT_REACH.local) return { reach, shape: (text) => text };
+  if (reach === TRANSPORT_REACH.local) {
+    return { reach, shape: (text) => text, frame: (text) => text };
+  }
   const cache: FrontmatterCache = opts?.cache ?? new Map();
   // A context serving no vault (none configured, or a switched machine's
   // vault out of reach) probes with no vault: a memory page the store's
@@ -212,18 +238,20 @@ export function deliveryView(
     if (page === undefined) pages.set(rel, (page = pageTextAt(vault, rel, cache) ?? ""));
     return page;
   };
+  const frame = (text: string, rel: string): string => {
+    // The rel is a vault-relative POSIX path by contract; fold any
+    // Windows separators a caller's spelling carries so the probe
+    // names the same page on every host.
+    const origin = pageOriginForDelivery(vault, posixRel(rel), cache);
+    return shapeStoredTextForDelivery(text, {
+      treatment: storedTextTreatment(origin),
+      origin: deliveryOriginLabel(origin),
+    }).text;
+  };
   return {
     reach,
-    shape(text: string, rel: string): string {
-      // The rel is a vault-relative POSIX path by contract; fold any
-      // Windows separators a caller's spelling carries so the probe
-      // names the same page on every host.
-      const origin = pageOriginForDelivery(vault, posixRel(rel), cache);
-      return shapeStoredTextForDelivery(textFromAfar(text, pageOf(posixRel(rel))), {
-        treatment: storedTextTreatment(origin),
-        origin: deliveryOriginLabel(origin),
-      }).text;
-    },
+    shape: (text, rel) => frame(textFromAfar(text, pageOf(posixRel(rel))), rel),
+    frame,
   };
 }
 

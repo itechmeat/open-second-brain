@@ -199,7 +199,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: ["EmbeddingSpendPreview", "IndexVaultOptions"],
   },
-  "./line-numbering.ts": { values: ["charSpanToLineSpan", "formatLinePointer"], types: [] },
+  "./line-numbering.ts": {
+    values: ["charSpanToLineSpan", "formatLinePointer", "parseLinePointer"],
+    types: [],
+  },
   "./link-constraints.ts": { values: ["readBlockedRelationRows"], types: [] },
   "./link-ratchet.ts": {
     values: [
@@ -498,7 +501,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 238;
+const MEMBER_COUNT = 239;
 const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */

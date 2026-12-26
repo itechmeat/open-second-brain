@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import type {
   AppendNoteOperation,
+  NotesPartEditGroup,
   UpdateNoteOperation,
   NoteWriteAudit,
   WriteBatchOpResult,
@@ -44,12 +45,16 @@ import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, coerceStringOptional } from "../coerce.ts";
+import { shownAtReach } from "./reach-events.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import {
   ANY_TEMPLATE_VARIABLE_NAME,
   TEMPLATE_MAX_LEN,
   advisoryFields,
+  parseExpectedChecksumArg,
   parseFrontmatterArg,
+  parseFrontmatterChangesArg,
+  parseNoteEditArg,
   rpcCodeFor,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
@@ -134,6 +139,7 @@ export async function toolBrainCreateNote(
       ...(strict !== undefined ? { strict } : {}),
       ...(template !== undefined ? { template } : {}),
       ...(templateVariables !== undefined ? { templateVariables } : {}),
+      ...shownAtReach(ctx),
       // The transport-minted identity wins as the permission subject and
       // the owner gate's resolved identity (write-side-trust, Task 7): a
       // token's create answers for the token's agent.
@@ -185,7 +191,7 @@ export async function toolBrainCreateNote(
       // skip (who-wrote-what, Task A): a skip authored no bytes, so it
       // has no write to attribute and no null that could be mistaken for
       // a lost one.
-      ...(res.outcome === "created" ? auditFields(res) : {}),
+      ...(res.outcome === "created" ? { checksum: res.checksum, ...auditFields(res) } : {}),
       ...(claim !== null ? refreshClaimFields(claim) : {}),
     });
   } catch (err) {
@@ -270,13 +276,15 @@ export async function toolBrainUpdateNote(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const path = coerceStr(args, "path", true)!;
-  const frontmatter = parseFrontmatterArg(args["frontmatter"], "brain_update_note");
+  const frontmatter = parseFrontmatterChangesArg(args["frontmatter"], "brain_update_note");
   const content = updateBodyArgument(args);
   const allowEmpty = coerceBoolOptional(args, "allow_empty");
-  if (frontmatter === undefined && content === undefined) {
+  const edit = parseNoteEditArg(args["edit"], "brain_update_note");
+  const checksum = parseExpectedChecksumArg(args["expected_checksum"], "brain_update_note");
+  if (frontmatter === undefined && content === undefined && edit === undefined) {
     throw new MCPError(
       INVALID_PARAMS,
-      "brain_update_note: provide 'frontmatter', 'content', or both",
+      "brain_update_note: provide 'frontmatter', 'content' or 'edit'",
     );
   }
   const op: UpdateNoteOperation = {
@@ -284,7 +292,9 @@ export async function toolBrainUpdateNote(
     path,
     ...(frontmatter !== undefined ? { frontmatter } : {}),
     ...(content !== undefined ? { body: content } : {}),
+    ...(edit !== undefined ? { edit } : {}),
     ...(allowEmpty !== undefined ? { allowEmpty } : {}),
+    ...(checksum !== undefined ? { expectedChecksum: checksum } : {}),
   };
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   // Loaded before the write: a failed load leaves nothing written.
@@ -319,6 +329,7 @@ export async function toolBrainUpdateNote(
   return noteWriteResult(ctx, lint, result.updated ? [result.path] : [], {
     updated: result.updated,
     path: result.path,
+    checksum: result.checksum,
     ...(result.updated ? auditFields(result) : {}),
     ...pathAdvisoryFields(result),
     ...(claim !== null ? refreshClaimFields(claim) : {}),
@@ -335,7 +346,13 @@ export async function toolBrainAppendNote(
 ): Promise<Record<string, unknown>> {
   const path = coerceStr(args, "path", true)!;
   const content = coerceStr(args, "content", true)!;
-  const op: AppendNoteOperation = { kind: "append_note", path, content };
+  const checksum = parseExpectedChecksumArg(args["expected_checksum"], "brain_append_note");
+  const op: AppendNoteOperation = {
+    kind: "append_note",
+    path,
+    content,
+    ...(checksum !== undefined ? { expectedChecksum: checksum } : {}),
+  };
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   // Before the write: a group that cannot be loaded leaves nothing written.
   const lint = await loadWriteLint();
@@ -367,6 +384,7 @@ export async function toolBrainAppendNote(
   return noteWriteResult(ctx, lint, result.appended ? [result.path] : [], {
     appended: result.appended,
     path: result.path,
+    checksum: result.checksum,
     ...(result.appended ? auditFields(result) : {}),
     ...pathAdvisoryFields(result),
     ...(claim !== null ? refreshClaimFields(claim) : {}),
@@ -426,6 +444,31 @@ export type NoteOpResult = Extract<WriteBatchOpResult, { readonly path: string }
 export type SingleNoteOperation = UpdateNoteOperation | AppendNoteOperation;
 
 /**
+ * What the caller of one request may read and is shown of the notes a batch
+ * writes. A note that changed meanwhile is judged anew.
+ */
+export function callerView(ctx: ServerContext) {
+  return {
+    readable: readableAtContextReach(ctx),
+    readableNow: (rel: string): boolean => readableAtContextReach(ctx)(rel),
+    ...shownAtReach(ctx),
+  };
+}
+
+/** What makes an `edit`; loaded only for a call that holds one. */
+export async function partEditorFor(
+  operations: ReadonlyArray<object>,
+): Promise<Partial<NotesPartEditGroup>> {
+  if (!operations.some((op) => "edit" in op)) return {};
+  const { editedText } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .partEdit();
+  return { editedText };
+}
+
+/**
  * Run a single-operation write batch and unwrap its one result, mapping
  * a typed {@link WriteBatchError} to a structured INVALID_PARAMS.
  *
@@ -443,11 +486,8 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
   tool: string,
 ): Promise<Extract<NoteOpResult, { readonly kind: K }>> {
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
-  const { applyWriteBatch } = await (
-    await import("../../core/brain/notes/index.ts")
-  )
-    .openNotes()
-    .batch();
+  const notes = (await import("../../core/brain/notes/index.ts")).openNotes();
+  const { applyWriteBatch } = await notes.batch();
   let batch;
   try {
     // A target the caller may not read at its reach is refused exactly
@@ -463,7 +503,8 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
       },
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
-      readable: readableAtContextReach(ctx),
+      ...callerView(ctx),
+      ...(await partEditorFor([op])),
       configPath: ctx.configPath ?? defaultConfigPath(),
       ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
     });

@@ -46,7 +46,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
-import { lockDirSync } from "../fs-lock.ts";
+import { lockDirSync, lockDirSyncOwned } from "../fs-lock.ts";
 import { landingPath } from "../fs/index.ts";
 import {
   allowedLockWaitMs,
@@ -485,6 +485,13 @@ export interface DirLockOptions {
    * writes that killed writers left ({@link sweepAbandonedTemps}).
    */
   readonly sweepWriteTemps?: true;
+  /**
+   * The release removes the lock directory only while it is the one this
+   * take made ({@link lockDirSyncOwned}); one that another holder made
+   * after a takeover stays. Absent, the release removes the directory by
+   * its name.
+   */
+  readonly ownedRelease?: true;
 }
 
 /**
@@ -523,10 +530,14 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
-      release = lockDirSync(lockTarget, {
+      const attemptOptions = {
         stale: options.staleMs,
         ...(settle === undefined ? {} : { settle }),
-      });
+      };
+      release =
+        options.ownedRelease === true
+          ? lockDirSyncOwned(lockTarget, attemptOptions).release
+          : lockDirSync(lockTarget, attemptOptions);
     } catch (err) {
       if (!isLockContention(err)) {
         spendLockWait(now() - started);
@@ -609,9 +620,15 @@ function monotonicNow(): number {
  * Run `fn` while holding the device-local lock named by `lockTarget` (a
  * path inside the device-local state directory; the lock directory is
  * `<lockTarget>.lock`). Throws an `ELOCKED` error naming the target when
- * the lock stays held past the wait budget.
+ * the lock stays held past the wait budget. `options` says how the lock is
+ * given up ({@link DirLockOptions.ownedRelease}).
  */
-export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: number): T {
+export function withLocalLock<T>(
+  lockTarget: string,
+  fn: () => T,
+  budgetMs?: number,
+  options: Pick<DirLockOptions, "ownedRelease"> = {},
+): T {
   mkdirSync(dirname(lockTarget), { recursive: true });
   const release = acquireDirLock(lockTarget, {
     staleMs: STORE_LOCK_STALE_MS,
@@ -621,6 +638,7 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
       "retry once the other writer finishes, or allow a longer wait with " +
       "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
     sweepWriteTemps: true,
+    ...options,
   });
   let value: T;
   try {
@@ -666,7 +684,10 @@ const heldNotes = new Set<string>();
  * A lock that stays busy past the wait budget throws
  * {@link LockBusyError} and `fn` never runs, so nothing is written, and so
  * does a state folder where no lock can be made, by its own error. A lock
- * whose holder died is taken over at {@link STORE_LOCK_STALE_MS}. The
+ * whose holder died is taken over at {@link STORE_LOCK_STALE_MS}. A holder
+ * that was only stopped for that long goes on and finds its lock taken: it
+ * leaves the folder and the record of the new holder, so nobody else gets in
+ * beside that one. `fn` itself does not look at the lock again. The
  * messages can reach a caller on another machine, so they name neither the
  * holder nor the full path of the folder; `holder` and `cause` do. Hold one
  * note at a time: two writers that each wait for the note of the other
@@ -677,15 +698,20 @@ export function withNoteLock<T>(path: string, fn: () => T): T {
   if (heldNotes.has(target)) return fn();
   let ran = false;
   try {
-    return withLocalLock(target, () => {
-      ran = true;
-      heldNotes.add(target);
-      try {
-        return fn();
-      } finally {
-        heldNotes.delete(target);
-      }
-    });
+    return withLocalLock(
+      target,
+      () => {
+        ran = true;
+        heldNotes.add(target);
+        try {
+          return fn();
+        } finally {
+          heldNotes.delete(target);
+        }
+      },
+      undefined,
+      { ownedRelease: true },
+    );
   } catch (err) {
     if (ran) throw err;
     if (!(err instanceof LockBusyError)) {
