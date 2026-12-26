@@ -23,6 +23,7 @@ import {
   DETAILS_CASES,
   FULL_STOP,
   HOSTILE_ADDRESSES,
+  CONTROL_LINKS,
   LINE_CASES,
   OWNER_SHAPE,
   generatedDetails,
@@ -613,6 +614,7 @@ describe("the page's script holds the functions of details-blocks.ts", () => {
     const mirror = scriptMirror();
     for (const line of [
       ...LINE_CASES.map((c) => c.line),
+      ...CONTROL_LINKS,
       ...HOSTILE_ADDRESSES.flatMap(([, address]) => [address, `[x](${address})`]),
       ...texts.flatMap((text) => text.split("\n")),
     ]) {

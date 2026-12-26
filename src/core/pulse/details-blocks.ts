@@ -615,7 +615,7 @@ const NAMED_LINK = /\[([^[\]]+)\]\(([^\s()<>"]*(?:\([^\s()<>"]*\)[^\s()<>"]*)*)\
  * bracket. A control character is part of it, so that the whole is refused.
  */
 const BARE_ADDRESS =
-  /(?:[!#-;=?-_a-~]|(?!\s)\p{Cc}|[^\u0000-\u007f\s\p{Z}\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026])+/uy;
+  /(?:[!#$%&'()*+,\-./0-9:;=?@A-Z[\\\]^_a-z{|}~]|(?!\s)\p{Cc}|[^\u0000-\u007f\s\p{Z}\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026])+/uy;
 /** What a bare address does not end with: the marks of the sentence around it. */
 const SENTENCE_MARKS = ".,;:!?'*_~";
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -635,7 +635,8 @@ const HOST_NAME =
 const PLAIN_NAME = /^\p{L}[\p{L}\p{N}-]*$/u;
 /** A number of four parts wherever it stands among full stops. */
 const NUMBER_HOST = /(?:^|\.)(\d{1,3}(?:\.\d{1,3}){3})(?=\.|$)/gu;
-const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
+/** What a reader draws nothing for, control characters other than white space among it. */
+const UNSEEN = /(?!\s)\p{Cc}|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
 /** White space that is no plain space: thin ones beside a full stop look like none. */
 const OTHER_SPACE = /[^\P{Z} ]+/gu;
 /** What looks like a full stop between two letters, with the unusual spaces beside it: the end of a sentence, and any sign outside ASCII that ends no part of one. */

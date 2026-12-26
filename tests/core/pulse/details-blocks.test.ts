@@ -24,6 +24,7 @@ import {
   DETAILS_SPLIT,
   FULL_STOP,
   HOSTILE_ADDRESSES,
+  CONTROL_LINKS,
   LINE_CASES,
   generatedDetails,
   joinDetailsBlocks,
@@ -195,6 +196,13 @@ describe("pulseDetailsSpans", () => {
       expect(joinDetailsSpans(pulseDetailsSpans(`[x](${address})`))).toBe(`[x](${address})`);
     },
   );
+
+  test("a control character in the words of a link hides no host, and white space parts them", () => {
+    const hostOf = (text: string) => pulseDetailsSpans(text).map((s) => "host" in s && s.host);
+    for (const text of CONTROL_LINKS)
+      expect({ text, host: hostOf(text) }).toEqual({ text, host: ["d.fr"] });
+    expect(hostOf("[voir\td.fr](https://d.fr)")).toEqual([null]);
+  });
 
   test("a link text nobody sees, or with a direction mark, hides no address", () => {
     for (const text of ["\u200b", " ", "a\u202eb"]) {

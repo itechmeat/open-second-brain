@@ -197,11 +197,9 @@ function codeSpan(code: string): string {
 /** `fragment` as one code span: its fence, its padding and the fragment. */
 function fenced(fragment: string): string {
   const fence = "`".repeat(longestBacktickRun(fragment) + 1);
-  // One space on both sides is what a reader takes away.
-  const spaced = fragment.startsWith(" ") && fragment.endsWith(" ");
-  const padStart = fragment.startsWith("`") || spaced;
-  const padEnd = fragment.endsWith("`") || spaced;
-  return `${fence}${padStart ? " " : ""}${fragment}${padEnd ? " " : ""}${fence}`;
+  // A reader takes one space away on each side, and only where both sides have one.
+  const pad = /^`|`$|^ .* $/su.test(fragment) ? " " : "";
+  return fence + pad + fragment + pad + fence;
 }
 
 /** The signs that pair across the marks of a line: math, and a strike of some readers. */

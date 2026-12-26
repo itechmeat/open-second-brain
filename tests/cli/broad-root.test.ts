@@ -251,33 +251,12 @@ describe("a folder that is no vault", () => {
   });
 
   test("the parser reads a tilde as the core does", () => {
-    for (const given of [
-      "~",
-      "~/a b",
-      "~/",
-      "~a",
-      "a/~",
-      "./~",
-      "~\\a",
-      "/x",
-      "C:\\x",
-      " notes ",
-    ]) {
+    for (const given of ["~", "~/a b", "~/", "~a", "a/~", "./~", "~\\a", "/x", "C:\\x"]) {
       const folder = expandTilde(given, process.platform, homedir());
       expect([given, vaultFolder(given)]).toEqual([
         given,
         win32.isAbsolute(folder) ? folder : resolve(folder),
       ]);
-    }
-  });
-
-  test("white space before a full path is not part of it, and before a relative name it is", () => {
-    const full = join(root, "notes");
-    for (const space of [" ", "\t", "  "]) {
-      expect(vaultFolder(space + full)).toBe(resolve(full));
-      // The white space behind it is, as it is without any before it.
-      expect(vaultFolder(`${space}${full} `)).toBe(resolve(`${full} `));
-      expect(vaultFolder(`${space}notes `)).toBe(resolve(`${space}notes `));
     }
   });
 

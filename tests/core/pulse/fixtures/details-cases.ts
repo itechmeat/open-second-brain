@@ -659,6 +659,15 @@ const line = (name: string, text: string, ...spans: Inside[]): LineCase => ({
 /** The end of a sentence beyond ASCII that is no compatibility form of a full stop: a browser reads the first as one. */
 export const FULL_STOP = String.fromCodePoint(0x3002);
 
+/** Control characters that are no white space: a reader draws nothing for them. */
+const CONTROLS = "\u0000\u0007\u001b\u001f\u007f\u0080\u0085\u009f";
+
+/** Links whose words show `good.fr` around a control character; without it a part is their own host. */
+export const CONTROL_LINKS: ReadonlyArray<string> = [...CONTROLS].flatMap((sign) => [
+  `[goo${sign}d.fr](https://d.fr)`,
+  `[good${sign}.${sign}fr](https://d.fr)`,
+]);
+
 /** Texts that look like a host or an address, whatever is between their letters. */
 const LOOKALIKES: ReadonlyArray<readonly [string, string]> = [
   ...[0x3002, 0xff0e, 0xff61, 0x2024, 0xb7, 0x387, 0x2219].map(
@@ -898,6 +907,11 @@ export const LINES_MARKED: ReadonlyArray<LineCase> = [
       `[${text}](https://evil.test)`,
       link("https://evil.test", [text]),
     ),
+  ),
+  line(
+    "the host of the link behind a control character",
+    "[goo\u0007d.fr](https://d.fr)",
+    link("https://d.fr", ["goo\u0007d.fr"], "d.fr"),
   ),
   line("brackets around a link", "[[a](https://e.fr)]", "[", link("https://e.fr", ["a"]), "]"),
 ];

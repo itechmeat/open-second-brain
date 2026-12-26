@@ -197,13 +197,13 @@ describe("code spans", () => {
   });
 
   test("fragments that touch each other share one span", () => {
-    expect(renderPulseText("<b>`x`")).toBe("``<b>` ``x`` ` ``");
+    expect(renderPulseText("<b>`x`")).toBe("`` <b>` ``x`` ` ``");
     expect(renderPulseText("**a**")).toBe("`**`a`**`");
   });
 
-  test("a fragment that starts or ends with a backtick gets a space on that side", () => {
+  test("a fragment that starts or ends with a backtick gets a space on both sides", () => {
     expect(renderPulseText("`a` b")).toBe("`` ` ``a`` ` `` b");
-    expect(renderPulseText("<b>`")).toBe("``<b>` ``");
+    expect(renderPulseText("<b>`")).toBe("`` <b>` ``");
   });
 });
 
@@ -472,6 +472,25 @@ describe("details as blocks inside the quote (change pulse-notices, D6)", () => 
       if (shown.includes("&#61;")) seen += 1;
     }
     expect(seen).toBeGreaterThan(1000);
+  });
+
+  test("a code span shows the author's text and no space more", () => {
+    // Two backticks around the text and a space on each side: what a reader takes away.
+    for (const code of [
+      "`abc",
+      "abc`",
+      "`abc`",
+      "` abc",
+      "abc `",
+      " `abc",
+      "abc` ",
+      " a`b ",
+      "`",
+    ]) {
+      const html = commonMarkHtml(renderPulseText(`x \`\` ${code} \`\` y`, "details"));
+      const shown = [...html.matchAll(/<code>(.*?)<\/code>/gu)].map(([, text]) => text);
+      expect({ code, shown }).toEqual({ code, shown: [code] });
+    }
   });
 
   test("the signs of code a plugin would run stay visible, before the rest of the code", () => {
