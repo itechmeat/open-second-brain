@@ -14,11 +14,15 @@ One pull request, the secret store of a brain in a commit of its own.
 - [x] 1.7 Settings that cannot be read, a block of another form, two lines of one setting, the quotes, and the lines of the configuration another write keeps.
 - [x] 1.8 `o2b doctor` loads no more than before, and `o2b brain doctor` reads the settings file no more often.
 
-- [x] 1.9 A secret that came with a vault starts nothing by the command and by the tool, until it is confirmed; one set or imported here runs; a changed variable or list asks again and a changed value does not; a removed one is forgotten.
+- [x] 1.9 A secret that came with a vault starts nothing by the command and by the tool, until it is confirmed; one set here runs; a changed variable, list or value asks again; a removed one is forgotten.
 - [x] 1.10 An agent cannot confirm; the record lies outside the vault; a state folder inside the vault confirms nothing.
 - [x] 1.11 A store of this machine works on without a step, and each way a store can have come from a vault needs one.
 - [x] 1.12 A steering variable is refused by set, import, confirm and run.
 - [x] 1.13 `run` below local reach is refused before any secret is looked up.
+- [x] 1.14 An export and an import without the owner confirm nothing, on a machine whose store counts as its own too; the owner's import confirms and prints each entry.
+- [x] 1.15 The names of credentials pass the families; a bundle with a refused variable stores the others, names the refused one and exits 1.
+- [x] 1.16 The calls of a refusal carry the vault where it is not the configured one, at the command line and through the tool.
+- [x] 1.17 Any mark of a seeding asks; `set` says when the state folder lies in the vault.
 
 ## 2. The rule
 
@@ -32,6 +36,7 @@ One pull request, the secret store of a brain in a commit of its own.
 
 - [x] 2.8 The record of the confirmations and what the state folder can say of the origin of its files.
 - [x] 2.9 The check where a secret is used, the variables, the command, the list and the tool.
+- [x] 2.10 The value in the digest, the import by its caller, the credentials in a family, the named calls.
 
 ## 3. Texts and gates
 

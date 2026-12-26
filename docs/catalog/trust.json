@@ -199,7 +199,7 @@
         "Keeps values AES-256-GCM encrypted in a 0600 `secrets.json` beside a 0600 keyfile, in vault or device state",
         "Takes a value from stdin or `--from-env`, never from the command line",
         "Injects a secret as its env var into a command its glob allowlist matches (`secret run`), redacting output",
-        "Runs a command only where this machine set, imported or confirmed the secret (`secret confirm`)",
+        "Runs a command only where this machine set the secret or its owner confirmed it (`secret confirm`)",
         "Refuses a variable that steers a shell, a loader or a runtime, such as `PATH` or `NODE_OPTIONS`",
         "Wraps the keyfile under a scrypt passphrase on the first `unlock`; `unwrap` writes the raw key back",
         "Exports every entry as one passphrase-encrypted bundle and restores it (`secret export`, `secret import`)",

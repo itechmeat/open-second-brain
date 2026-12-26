@@ -166,6 +166,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   ["store.listSecretsHere", (v) => store.listSecretsHere(v, ABSENT)],
   ["store.confirmSecret", (v) => store.confirmSecret(v, "embed-key", CTX, ABSENT)],
   ["store.recordConfirmed", (v) => store.recordConfirmed(v, [], CTX.now, ABSENT)],
+  ["store.admitUnconfirmed", (v) => store.admitUnconfirmed(v, CTX.now, ABSENT)],
   ["store.removeSecret", (v) => store.removeSecret(v, "embed-key", CTX, ABSENT)],
   ["store.resolveSecretForExec", (v) => store.resolveSecretForExec(v, "embed-key", CTX, ABSENT)],
   ["store.resolveSecretReadOnly", (v) => store.resolveSecretReadOnly(v, "embed-key", ABSENT)],

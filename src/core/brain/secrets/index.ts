@@ -14,6 +14,8 @@ export {
   listSecretsHere,
   setSecret,
   confirmSecret,
+  confirmationBlocked,
+  confirmCall,
   SecretRefusedError,
   removeSecret,
   lockSecretKeyfile,

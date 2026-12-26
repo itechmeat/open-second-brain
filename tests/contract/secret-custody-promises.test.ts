@@ -395,10 +395,10 @@ describe("promise 4: bundles", () => {
     const result = importSecretBundle(
       target,
       bundle,
-      { passphrase: PASSPHRASE, replace: false, agent: "tester", now: LATER },
+      { passphrase: PASSPHRASE, replace: false, confirm: true, agent: "tester", now: LATER },
       restrictToOwner,
     );
-    expect(result).toEqual({ imported: ["alpha-key", "beta-key"], replaced: [] });
+    expect(result).toEqual({ imported: ["alpha-key", "beta-key"], replaced: [], refused: [] });
     const restored = listSecrets(target, restrictToOwner);
     expect(restored.map((m) => [m.name, m.env_var, m.allow])).toEqual([
       ["alpha-key", "ALPHA_KEY", ["curl *"]],
@@ -416,7 +416,7 @@ describe("promise 4: bundles", () => {
       importSecretBundle(
         target,
         b,
-        { passphrase, replace, agent: "tester", now: LATER },
+        { passphrase, replace, confirm: true, agent: "tester", now: LATER },
         restrictToOwner,
       );
     expect(() => importIt(bundle, OTHER_PASSPHRASE)).toThrow(/passphrase/);

@@ -647,11 +647,21 @@ function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
 }
 
 /**
+ * Whether something shows that the owner makes this call: their own
+ * terminal, their statement or a brain that is a scratch one. For a child
+ * session the first two never count.
+ */
+export function isOwnersCall(stated: boolean, argv: ReadonlyArray<string>): boolean {
+  if (!inChildSession(process.env) && (stated || atOwnTerminal(process.env))) return true;
+  return actsOnScratchBrain(argv);
+}
+
+/**
  * The arguments of a command line as its handler takes them, or the exit
  * code when it is an owner's verb that nothing shows to be the owner's call.
  * The owner's statement is read before a `--` only and not as the value of
- * another flag, and taken off the owner's verbs only: to any other command
- * it is an unknown flag.
+ * another flag, and taken off the owner's verbs only. Any other command gets
+ * it as it stands: `brain secret import` reads it, to the rest it is unknown.
  */
 export function ownerCall(command: string, rest: ReadonlyArray<string>): string[] | number {
   const verb = ownerVerbIn([command, ...rest]);
@@ -659,10 +669,8 @@ export function ownerCall(command: string, rest: ReadonlyArray<string>): string[
   // The command itself stands at the first place of the words it was judged by.
   const argv = rest.filter((_, at) => !verb.statedAt.includes(at + 1));
   if (!verb.writes) return argv;
+  if (isOwnersCall(argv.length < rest.length, argv)) return argv;
   const child = inChildSession(process.env);
-  const stated = argv.length < rest.length;
-  if (!child && (stated || atOwnTerminal(process.env))) return argv;
-  if (actsOnScratchBrain(argv)) return argv;
   const message = ownerOnly(verb, child);
   const reason = child ? "child-session" : "owner-only";
   // Any other command's text goes into the envelope the entry makes around it.

@@ -488,11 +488,14 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       toolPayload("Bash", { command }, { agentId: AGENT }),
       toolPayload("shell", { command: ["bash", "-lc", 'o2b $C "$0"', "--as-owner"] }),
       toolPayload("exec_command", { cmd: ["o2b", "store", "status", "--as-owner"] }),
+      // An import confirms its entries with it, though an agent may import.
+      toolPayload("Bash", { command: "o2b brain secret import b.json --as-owner" }),
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
       expect(shellDenyReason(await runHook(payload))).toBe(STATEMENT_REASON);
     }
     expectSilent(await runHook(toolPayload("Bash", { command: "grep -rn -- --as-owner docs" })));
+    expectSilent(await runHook(toolPayload("Bash", { command: "o2b brain secret import b.json" })));
     const search = ["bash", "-lc", "grep -rn -- --as-owner src/o2b"];
     expectSilent(await runHook(toolPayload("shell", { command: search })));
   });

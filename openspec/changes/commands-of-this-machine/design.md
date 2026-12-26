@@ -6,7 +6,7 @@ Every setting whose value reaches the start of a process:
 
 | Setting | Read from | Before | Now |
 | --- | --- | --- | --- |
-| `hygiene.resolver_cmd` | `_brain.yaml`; on a switched machine `brain_hygiene_resolver_cmd` of the machine configuration | Travels with the brain | Machine alone |
+| `hygiene.resolver_cmd` | `_brain.yaml`; on a switched machine `brain_hygiene_resolver_cmd` of the machine configuration | Settings of the brain | Machine alone |
 | `bench_judge_cmd`, `skill_rewrite_judge_cmd` | Machine configuration or environment | Machine alone | The same |
 | `pulse_command` | Machine configuration | Machine alone | The same |
 | `maintenance_custom_<name>` | Machine configuration | Machine alone | The same |
@@ -59,21 +59,29 @@ No environment variable is added for this setting; nobody asked for one.
 
 ## Decision 7. A secret starts a command only where this machine confirmed it
 
-A stored secret carries two things that decide what starts: the list of commands it may be handed to and the name of the variable it is handed in. Both lie beside the value in the secret store, which on a machine without the brain store is a folder of the vault. Setting a secret is a statement of the person at one machine; the entry then travels with the vault. So the two count on a machine only when they were set or confirmed there.
+A stored secret carries three things that decide what starts: the list of commands it may be handed to, the name of the variable it is handed in, and the value. All lie in the secret store. Setting a secret is a statement of the person at one machine, so the three count on a machine only when they were set or confirmed there.
 
-**What is confirmed.** One digest over the name, the variable and the list, in order. The value is not part of it: replacing a key elsewhere changes nothing about what starts here. Any other change asks again.
+**What is confirmed.** One digest over the name, the variable, the list, in order, and the value as it is stored, encrypted. The stored form changes with every write of the value, so a value written elsewhere asks once more, the same value written again included. `set` on this machine confirms by itself, and wrapping the key or stamping a use changes none of it. The price: a key that is replaced on one machine is confirmed again on each other one. It is named in the upgrade step and in the reference. Leaving the value out was the other choice. The confirmation covers the entry as a whole, so it was not taken.
 
 **Where it is kept.** One file for the machine, `confirmed-secrets.json`, in the state folder of all brain stores, beside the marker that says which machine was switched. It never lies in a vault, a store or a backup of either. An entry stands under the vault and under the folder of the secrets, by the digest of the real path, and either is enough, so the switch to the brain store asks for nothing again. A vault that is moved to another folder is confirmed again. A file that cannot be parsed confirms nothing; one of a newer format is refused by name.
 
-**Who confirms.** `set` and `import` record it, since the person at this machine typed the entry or opened the bundle with its passphrase. For everything else there is `o2b brain secret confirm <name>`, one of the owner's commands. It prints what it confirmed. There is no form for all secrets at once: the point is to look at each.
+**Who confirms.** `set` records it, since its caller holds the value. `import` records it only where the call is shown to be the owner's, by the rule of the owner's commands; a passphrase says nothing about who calls. Any other import goes on, since an agent may restore a backup, and leaves its entries unconfirmed. Either prints the name, the variable and the commands of each entry it stored. On a machine whose store counts as its own, that import first records the secrets that count so far and then sets the mark that ends the exception, so the others keep working. For everything else there is `o2b brain secret confirm <name>`, one of the owner's commands. It prints what it confirmed. There is no form for all secrets at once: the point is to look at each.
 
-**What an existing user meets.** The place says whether a store can only be this machine's own: the state lies outside the vault, the vault holds no folder of secrets, nothing in the state was copied from a vault (the seeding of a bare vault and the taking over of its secrets each leave a mark), and no migration brought it. Then its secrets work on without a step. A store in a vault cannot be told from one that arrived with it, whatever its dates say, so each secret there needs one confirmation. The refusal names the call.
+**Which vault the calls name.** A refusal names two calls for the owner to type. They carry `--vault` with the path wherever the vault is not the one the configuration of this machine names, also where a variable or the link of a project chose it, since the owner types them in another session. A tool server compares with the configuration of the account and not with a file of its own.
+
+**A state folder inside the vault.** Nothing can be confirmed there. `set` still stores the secret, since a setting may read it, and says that no command can be started with it.
+
+**What an existing user meets.** The place says whether a store can only be this machine's own: the state lies outside the vault, the vault holds no folder of secrets, nothing in the state was copied from a vault (the seeding of a bare vault and the taking over of its secrets each leave a mark), and no migration brought it. A mark of a seeding counts whatever it lists: an earlier version could take the secrets over after it, without a mark of that. Then its secrets work on without a step. A store in a vault cannot be told from one that arrived with it, whatever its dates say, so each secret there needs one confirmation. The refusal names the call.
 
 **What is not asked.** `$secret:` references in the configuration of this machine read the value alone and start nothing, so they need no confirmation.
 
 ## Decision 8. Variables that steer a program
 
-The child of a run gets a short list of variables and the secret. A secret named `PATH` or `NODE_OPTIONS` would decide what an allowed command loads, so such names are refused where a secret is set, imported, confirmed and used. The list names families by their beginning (`LD_`, `DYLD_`, `BUN_`, `PYTHON`, `GIT_`, `PERL5` and others), single names of shells, runtimes, build tools and pagers, and the endings by which programs take a command (`_ASKPASS`, `_CMD`, `_COMMAND`). It is compared without case, since a system may not tell the case apart. A list cannot be complete: a program can read a variable of its own that names a command. The confirmation shows the variable for that reason.
+The child of a run gets a short list of variables and the secret. A name such as `PATH` or `NODE_OPTIONS` belongs to a shell or a runtime and not to a secret, so it is refused where a secret is set, imported, confirmed and used. The list names families by their beginning (`LD_`, `DYLD_`, `BUN_`, `PYTHON`, `GIT_`, `PERL5` and others), single names of shells, runtimes, build tools and pagers, and the endings by which programs take a command (`_ASKPASS`, `_CMD`, `_COMMAND`). It is compared without case, since a system may not tell the case apart.
+
+A family holds names of credentials too. `NPM_CONFIG_TOKEN` is the variable `bun publish` reads, and `GIT_TOKEN` or `LD_SDK_KEY` are ordinary names of a credential. So a name that ends in `_TOKEN`, `_PASSWORD`, `_KEY` or `_SECRET` passes the families; the single names and the other endings stay refused. The endings hold the programs that show or edit a text too (`_PAGER`, `_EDITOR`, `_BROWSER`).
+
+An earlier version could store a refused name, and a bundle of it may be the only copy. An import therefore stores what it can, names each entry it did not store and exits 1; the file still holds them. A bundle that was edited or that the passphrase does not open stays refused as a whole. Every refusal of a variable outside `set` names the call that stores the secret under another one, and says that the value and the commands are given again, since the store never shows a value. The confirmation shows the variable of every other secret.
 
 ## Decision 9. No run from another machine
 

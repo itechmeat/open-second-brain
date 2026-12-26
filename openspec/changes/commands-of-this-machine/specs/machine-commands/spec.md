@@ -4,7 +4,7 @@
 
 ### Requirement: A command is named by this machine alone
 
-A setting that names a program or a command line Open Second Brain runs SHALL count only from the configuration file of this machine or from its environment. In the settings of a brain, in `_brain.yaml` or in a record of the store, a single field or a whole block, it SHALL have no effect, whoever wrote it.
+A setting that names a program or a command line Open Second Brain runs SHALL count only from the configuration file of this machine or from its environment. In the settings of a brain, in `_brain.yaml` or in a record of the store, a single field or a whole block, it SHALL have no effect.
 
 #### Scenario: A brain names a resolver
 

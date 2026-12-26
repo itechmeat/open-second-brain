@@ -21,7 +21,7 @@ import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
 import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
-import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
+import { OWNER_CALL_HELP, OWNER_STATEMENT_FLAG } from "../../core/store/constants.ts";
 import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
@@ -254,8 +254,13 @@ const SECRET_FLAG_USAGE: Record<string, string> = {
 /** Every op answers `--vault` and `--json`; the rest are per-op. */
 const SECRET_COMMON_FLAGS: ReadonlyArray<string> = ["vault", "json"];
 
-/** Whether `op` documents `flag` - the parse-time acceptance contract. */
+/**
+ * Whether `op` documents `flag` - the parse-time acceptance contract. The
+ * owner's statement is told in the help and not in the usage a mistake
+ * prints, which an agent reads too.
+ */
 export function secretOpAccepts(op: string, flag: string): boolean {
+  if (op === "import" && `--${flag}` === OWNER_STATEMENT_FLAG) return true;
   return SECRET_COMMON_FLAGS.includes(flag) || (SECRET_OP_FLAGS[op] ?? []).includes(flag);
 }
 
@@ -878,9 +883,10 @@ export const VERB_HELP: Record<string, string> = {
     "run injects it as the declared env var into a subprocess whose command\n" +
     "matches the allowlist declared at set time, and the captured output is\n" +
     "redacted before it reaches the caller. A secret runs a command only on a\n" +
-    "machine where it was set, imported or confirmed: list says which are, and\n" +
-    "confirm <name> confirms its variable and its allowlist as they stand and\n" +
-    "prints them. A variable that steers a shell, a loader or a runtime\n" +
+    "machine where it was set or confirmed: list says which are, and confirm\n" +
+    "<name> confirms its variable, its allowlist and its value as they stand\n" +
+    "and prints the first two. One changed on another machine, its value too,\n" +
+    "is confirmed again. A variable that steers a shell, a loader or a runtime\n" +
     "(PATH, LD_PRELOAD, NODE_OPTIONS) is refused. Every operation lands a\n" +
     "no-values record in Brain/log/secret-custody/. Protects against\n" +
     "context leakage and vault sync exposure - not against root.\n" +
@@ -896,11 +902,13 @@ export const VERB_HELP: Record<string, string> = {
     "authenticated against their entry metadata; names and env-var mappings\n" +
     "travel in the clear past the shared egress redactor); import restores a\n" +
     "bundle, refusing names the store already holds unless --replace is\n" +
-    "given.\n" +
+    "given. It confirms and prints what it restored where the owner makes the\n" +
+    "call, as below, and stores it unconfirmed otherwise. An entry under a\n" +
+    "refused variable is named and left in the bundle, and the call exits 1.\n" +
     "WARNING: a lost passphrase is unrecoverable - every stored value and\n" +
     "every exported bundle stays unreadable forever, and nothing recovers\n" +
     "them.\n" +
-    "Of confirm:\n" +
+    "Of confirm, and of what import confirms:\n" +
     OWNER_CALL_HELP,
   maintenance:
     MAINTENANCE_USAGE +

@@ -1,6 +1,6 @@
 /**
- * What a stored secret may start counts on a machine only where the
- * commands and the variable were set, imported or confirmed there
+ * What a stored secret may start counts on a machine only where its
+ * commands, its variable and its value were set or confirmed there
  * (change commands-of-this-machine, capability confirmed-secrets). A
  * machine here is a state folder: another one is another folder over the
  * same vault.
@@ -124,6 +124,16 @@ function edit(change: Record<string, unknown>): void {
   writeFileSync(storeFile(), JSON.stringify(file));
 }
 
+/** Store the bundle as an import does, without the owner unless `confirm` says so. */
+const importIt = (bundle: unknown, over: { confirm?: boolean; replace?: boolean } = {}) =>
+  importSecretBundle(
+    env.vault,
+    bundle,
+    { passphrase: PASSPHRASE, replace: true, ...over, ...CTX },
+    restrictToOwner,
+  );
+const exportIt = (): unknown => exportSecretBundle(env.vault, PASSPHRASE, CTX, restrictToOwner);
+
 /** Every record file of confirmations below the parent folder. */
 function records(dir = env.parent): string[] {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -172,43 +182,83 @@ describe("a secret in a vault", () => {
     expect(started).toEqual([{ argv: ["tool", "x"], name: "API" }]);
   });
 
-  test("one set or imported on this machine runs here and not on another", async () => {
+  test("one set on this machine runs here and not on another", async () => {
     set();
     expect(confirmed()).toBe(true);
     await run();
-    const bundle = exportSecretBundle(env.vault, PASSPHRASE, CTX, restrictToOwner);
     onMachine("other");
     await refusal();
-    importSecretBundle(
-      env.vault,
-      bundle,
-      { passphrase: PASSPHRASE, replace: true, ...CTX },
-      restrictToOwner,
-    );
-    await run();
-    expect(started).toHaveLength(2);
+    expect(started).toHaveLength(1);
   });
 
-  test("another variable or another list asks again, another value does not", async () => {
+  test("an export and an import confirm nothing without the owner, and all with them", async () => {
+    set();
+    onMachine("other");
+    const bundle = exportIt();
+    expect(importIt(bundle)).toMatchObject({ imported: ["api"], replaced: ["api"] });
+    expect(confirmed()).toBe(false);
+    expect((await refusal()).reason).toBe("not-confirmed");
+    expect(audit().some((row) => row.details["confirmed"] === false)).toBe(true);
+    importIt(bundle, { confirm: true });
+    expect(confirmed()).toBe(true);
+    await run();
+    // One that was confirmed does not stay so when such an import writes over it.
+    importIt(bundle);
+    await refusal();
+    expect(started).toHaveLength(1);
+  });
+
+  test("another variable, another list or another value asks again, a use does not", async () => {
     set();
     const before = JSON.parse(readFileSync(storeFile(), "utf8")).secrets.api;
+    const part = (field: string): Record<string, string> => ({
+      [field]: Buffer.from(`other ${field}`).toString("base64"),
+    });
     for (const change of [
       { env_var: "OTHER" },
       { allow: ["tool *", "other *"] },
       { allow: ["*"] },
+      part("ciphertext"),
+      part("iv"),
+      part("tag"),
     ]) {
       edit(change);
       expect(confirmed()).toBe(false);
       // oxlint-disable-next-line no-await-in-loop -- one store
       await refusal();
-      edit({ env_var: before.env_var, allow: before.allow });
+      edit(before);
       expect(confirmed()).toBe(true);
     }
-    onMachine("other");
-    set({ value: `${VALUE}-new` });
-    onMachine("state");
     await run();
-    expect(started).toHaveLength(1);
+    await run();
+    expect(started).toHaveLength(2);
+  });
+
+  test("a value set elsewhere asks once on the other machine, and here set confirms it", async () => {
+    set();
+    onMachine("other");
+    confirmSecret(env.vault, "api", CTX, restrictToOwner);
+    await run();
+    set({ value: `${VALUE}-new` });
+    await run();
+    onMachine("state");
+    expect((await refusal()).reason).toBe("not-confirmed");
+    confirmSecret(env.vault, "api", CTX, restrictToOwner);
+    await run();
+    expect(started).toHaveLength(3);
+  });
+
+  test("the calls of a refusal name the vault they are given", async () => {
+    set();
+    onMachine("other");
+    const refused = await refusal();
+    expect(refused.messageFor(" --vault /elsewhere")).toContain(
+      "`o2b brain secret list --vault /elsewhere`",
+    );
+    expect(refused.messageFor(" --vault /elsewhere")).toContain(
+      "`o2b brain secret confirm api --vault /elsewhere`",
+    );
+    expect(refused.message).toBe(refused.messageFor(""));
   });
 
   test("a secret removed here is not confirmed when it comes back", async () => {
@@ -313,6 +363,46 @@ describe("a store of this machine", () => {
     expect((await refusal()).reason).toBe("not-confirmed");
   });
 
+  test("an import without the owner is not confirmed there, and the others keep working", async () => {
+    open({ partitions: PARTITIONS, legacyTree: false });
+    set();
+    const bundle = exportIt();
+    removeSecret(env.vault, "api", CTX, restrictToOwner);
+    setSecret(
+      env.vault,
+      { name: "older", value: VALUE, allow: ["tool *"], ...CTX },
+      restrictToOwner,
+    );
+    forgetConfirmations();
+    importIt(bundle, { replace: false });
+    expect(confirmed()).toBe(false);
+    expect((await refusal()).reason).toBe("not-confirmed");
+    const here = listSecretsHere(env.vault, restrictToOwner);
+    expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([
+      ["api", false],
+      ["older", true],
+    ]);
+    confirmSecret(env.vault, "api", CTX, restrictToOwner);
+    await run();
+    expect(started).toHaveLength(1);
+  });
+
+  test("a state that was ever seeded from the vault needs the step, whatever came with it", async () => {
+    open({ partitions: PARTITIONS, legacyTree: false });
+    const bare = join(env.vault, ".open-second-brain");
+    mkdirSync(bare, { recursive: true });
+    writeFileSync(join(bare, "other.json"), "{}");
+    machineStateRoot(env.vault);
+    // An earlier version took the folder over after the seed and left no mark of it.
+    set();
+    forgetConfirmations();
+    rmSync(bare, { recursive: true, force: true });
+    expect((await refusal()).reason).toBe("not-confirmed");
+    confirmSecret(env.vault, "api", CTX, restrictToOwner);
+    await run();
+    expect(started).toHaveLength(1);
+  });
+
   test("secrets the state took over from the vault need the step, also when the vault holds none any more", async () => {
     open({ partitions: PARTITIONS });
     set();
@@ -383,6 +473,12 @@ describe("a variable that steers a program", () => {
     "PAGER",
     "OPEN_SECOND_BRAIN_CONFIG",
     "OPEN_SECOND_BRAIN_BENCH_JUDGE_CMD",
+    "GH_PAGER",
+    "SUDO_EDITOR",
+    "GH_BROWSER",
+    "TAR_OPTIONS",
+    "NPM_CONFIG_SCRIPT_SHELL",
+    "GIT_ASKPASS",
   ];
 
   test.each(STEERING)("%s is refused where a secret is set, and nothing is stored", (envVar) => {
@@ -409,27 +505,58 @@ describe("a variable that steers a program", () => {
       "PASSWORD",
       "ENVIRONMENT_KEY",
       "PATHFINDER_KEY",
+      // Of a family by their beginning, and a credential by their end.
+      "GIT_TOKEN",
+      "GIT_PASSWORD",
+      "BUN_AUTH_TOKEN",
+      "NPM_CONFIG_TOKEN",
+      "LD_SDK_KEY",
+      "XDG_CLIENT_SECRET",
     ]) {
       expect(() => set({ envVar })).not.toThrow();
     }
   });
 
-  test("a bundle with one is refused as a whole", () => {
+  /** A bundle an earlier version could export: `api` steers a program, `second` does not. */
+  function olderBundle(): unknown {
     set({ envVar: "SAFE" });
     setSecret(env.vault, { name: "second", value: VALUE, ...CTX }, restrictToOwner);
-    // An earlier version could store it, and could export it.
     edit({ env_var: "LD_PRELOAD" });
-    const bundle = exportSecretBundle(env.vault, PASSPHRASE, CTX, restrictToOwner);
+    return exportIt();
+  }
+
+  test("a bundle with one stores the others and names it with the call that stores it", () => {
+    const bundle = olderBundle();
     rmSync(storeFile());
-    expect(() =>
-      importSecretBundle(
-        env.vault,
-        bundle,
-        { passphrase: PASSPHRASE, replace: false, ...CTX },
-        restrictToOwner,
-      ),
-    ).toThrow("LD_PRELOAD");
+    const { imported, refused } = importIt(bundle, { confirm: true });
+    expect(imported).toEqual(["second"]);
+    expect(refused.map(({ secret, reason }) => [secret, reason])).toEqual([
+      ["api", "steering-variable"],
+    ]);
+    expect(refused[0]!.message).toContain("LD_PRELOAD");
+    expect(refused[0]!.message).toContain("`o2b brain secret set api --env-var <OTHER>`");
+    expect(refused[0]!.message).toContain("given again");
+    const here = listSecretsHere(env.vault, restrictToOwner);
+    expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([["second", true]]);
+    expect(resolveNamedSecret(env.vault, "$secret:SECOND", restrictToOwner)).toBe(VALUE);
+    expect(audit().at(-1)!.details).toMatchObject({ imported: ["second"], refused: ["api"] });
+  });
+
+  test("a bundle that was edited stays refused as a whole, its refused entry included", () => {
+    const bundle = olderBundle() as { entries: Record<string, { allow: string[] }> };
+    rmSync(storeFile());
+    bundle.entries["api"]!.allow = ["*"];
+    expect(() => importIt(bundle)).toThrow(/edited/);
     expect(listSecretsHere(env.vault, restrictToOwner)).toEqual([]);
+  });
+
+  test("an import leaves the stored secret of a refused entry as it is", () => {
+    const bundle = olderBundle();
+    set({ envVar: "SAFE" });
+    const before = JSON.parse(readFileSync(storeFile(), "utf8")).secrets.api;
+    importIt(bundle);
+    expect(JSON.parse(readFileSync(storeFile(), "utf8")).secrets.api).toEqual(before);
+    expect(confirmed()).toBe(true);
   });
 
   test("one stored already starts nothing, in any case, and cannot be confirmed", async () => {
@@ -440,6 +567,9 @@ describe("a variable that steers a program", () => {
       const refused = await refusal();
       expect(refused.reason).toBe("steering-variable");
       expect(refused.message).toContain(envVar);
+      expect(refused.messageFor(" --vault /elsewhere")).toContain(
+        "`o2b brain secret set api --env-var <OTHER> --vault /elsewhere`",
+      );
       expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(envVar);
       expect(confirmed()).toBe(false);
     }

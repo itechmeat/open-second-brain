@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve, win32 } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
-import { processDirsEnv } from "./runtime/platform-dirs.ts";
+import { noVaultRoot, processDirsEnv } from "./runtime/platform-dirs.ts";
 import { isSecretReferenceValue, readerRequestRuns, SecretReferenceError } from "./paths/index.ts";
 import {
   resolveAgentNameWith,
@@ -64,7 +64,7 @@ import { ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BRAIN_CONFIG_FILE } from "./brain/path-constants.ts";
-import { BRAIN_ROOT_REL } from "./fs/index.ts";
+import { BRAIN_ROOT_REL, landingPath } from "./fs/index.ts";
 import {
   isWikiLinkFormat,
   onOffWord,
@@ -622,6 +622,24 @@ export function machineConfiguredVault(
 ): string | null {
   const named = machineVaultSetting(discovery);
   return named === null ? null : vaultRootOf(named, home);
+}
+
+/**
+ * ` --vault <word>` behind a command a person is given to type, or nothing
+ * where the config at `configPath` names `vault` itself: they type it in
+ * another session, where `VAULT_DIR` or the link of a project is not what it
+ * is here. Without `configPath` the config of this account counts, whatever
+ * the running operation was given.
+ */
+export async function vaultFlagFor(
+  vault: string,
+  configPath: string = configPathFromEnv(processDirsEnv()),
+): Promise<string> {
+  if (vault === noVaultRoot()) return "";
+  const configured = machineConfiguredVault(discoverConfig(configPath));
+  if (configured !== null && landingPath(configured) === landingPath(vault)) return "";
+  const { platformWord } = await import("./shell-quote.ts");
+  return ` --vault ${platformWord(vault)}`;
 }
 
 /**

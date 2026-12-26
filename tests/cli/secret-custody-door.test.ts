@@ -435,7 +435,13 @@ describe("o2b brain secret through the command path", () => {
     );
     expect([imported.returncode, json(imported.stdout)]).toEqual([
       0,
-      { ok: true, imported: ["api-key"], replaced: [] },
+      {
+        ok: true,
+        imported: ["api-key"],
+        replaced: [],
+        confirmed: [{ name: "api-key", env_var: "CUSTODY_CANARY", allow: ["curl *"] }],
+        refused: [],
+      },
     ]);
     const list = await runCli(["brain", "secret", "list", "--vault", other, "--json"]);
     expect(

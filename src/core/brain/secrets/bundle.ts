@@ -56,10 +56,12 @@ import {
   keyPath,
   normalizeAllowPatterns,
   readStore,
+  admitUnconfirmed,
   recordConfirmed,
   SECRETS_SCHEMA_VERSION,
   type SecretAuditContext,
-  steeringVariableText,
+  steeringRefusal,
+  type SecretRefusedError,
   steersPrograms,
   withSecretsLock,
   writeStore,
@@ -320,23 +322,39 @@ export interface ImportSecretBundleInput {
   readonly passphrase: string;
   /** Overwrite entries whose names the target store already holds. */
   readonly replace: boolean;
+  /**
+   * Whether this is the owner's call, which confirms on this machine what
+   * each entry may start. Without it the entries are stored unconfirmed: a
+   * passphrase says nothing about who calls.
+   */
+  readonly confirm?: boolean;
   readonly agent: string;
   readonly now: Date;
+}
+
+/** What an import did: the names it stored, and the entries it left in the bundle. */
+export interface ImportSecretBundleResult {
+  readonly imported: string[];
+  readonly replaced: string[];
+  /** Entries under a variable that steers a program; an earlier version could store them. */
+  readonly refused: SecretRefusedError[];
 }
 
 /**
  * Import a bundle into `vault`. Every value is decrypted and every name
  * and env-var mapping validated BEFORE anything is written, so a wrong
  * passphrase or a malformed entry leaves the target store untouched.
- * Without `replace`, any colliding name refuses the whole import by
- * name; with it, exactly those entries are overwritten.
+ * An entry whose variable steers a program is left out and returned, so
+ * the others of a backup are not lost with it. Without `replace`, any
+ * colliding name refuses the whole import by name; with it, exactly
+ * those entries are overwritten.
  */
 export function importSecretBundle(
   vault: string,
   bundle: unknown,
   input: ImportSecretBundleInput,
   protectToOwner: OwnerProtection,
-): { imported: string[]; replaced: string[] } {
+): ImportSecretBundleResult {
   requireOwnerProtection(protectToOwner);
   // Guard ahead of the first byte the import writes.
   assertVaultIdentityForWrite(vault);
@@ -349,6 +367,7 @@ export function importSecretBundle(
   }
   const derived = deriveWrapKey(input.passphrase, parsed.kdf);
   const decrypted = new Map<string, { value: string; env_var: string; allow: string[] }>();
+  const refused: SecretRefusedError[] = [];
   for (const name of Object.keys(parsed.entries).toSorted()) {
     const entry = parsed.entries[name]!;
     if (!isValidSecretName(name)) {
@@ -362,12 +381,6 @@ export function importSecretBundle(
         BUNDLE_REFUSAL_CODES.entry,
         `entry "${name}" has an env-var mapping that fails the store's rule: ` +
           JSON.stringify(entry.env_var),
-      );
-    }
-    if (steersPrograms(entry.env_var)) {
-      throw new SecretBundleError(
-        BUNDLE_REFUSAL_CODES.entry,
-        `entry "${name}": ${steeringVariableText(entry.env_var)}`,
       );
     }
     // The third rule `set` enforces, applied to the imported allowlist:
@@ -405,7 +418,9 @@ export function importSecretBundle(
           "nothing was written - re-export the bundle and import the new file",
       );
     }
-    decrypted.set(name, { value, env_var: entry.env_var, allow });
+    // Only now, so that an edited bundle is refused as a whole here too.
+    if (steersPrograms(entry.env_var)) refused.push(steeringRefusal(name, entry.env_var));
+    else decrypted.set(name, { value, env_var: entry.env_var, allow });
   }
 
   const replaced = withSecretsLock(
@@ -422,29 +437,35 @@ export function importSecretBundle(
         );
       }
       const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
-      // Who opens a bundle with its passphrase on this machine confirms what it holds.
-      recordConfirmed(vault, [...decrypted], input.now, protectToOwner);
-      const secrets = { ...file.secrets };
       const overwritten: string[] = [];
-      for (const [name, entry] of decrypted) {
+      const entries = [...decrypted].map(([name, entry]) => {
         const current = file.secrets[name];
         if (current !== undefined) overwritten.push(name);
-        secrets[name] = {
+        const stored = {
           ...encryptValue(key, entry.value),
           env_var: entry.env_var,
           allow: entry.allow,
           created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
           last_used_at: current?.last_used_at ?? null,
         };
-      }
+        return [name, stored] as const;
+      });
+      if (input.confirm === true) recordConfirmed(vault, entries, input.now, protectToOwner);
+      else if (entries.length > 0) admitUnconfirmed(vault, input.now, protectToOwner);
+      const secrets = { ...file.secrets, ...Object.fromEntries(entries) };
       writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
       return overwritten;
     },
     protectToOwner,
   );
   const imported = [...decrypted.keys()].toSorted();
-  auditBundle(vault, input, "secret_bundle_imported", { imported, replaced: replaced.toSorted() });
-  return { imported, replaced: replaced.toSorted() };
+  auditBundle(vault, input, "secret_bundle_imported", {
+    imported,
+    replaced: replaced.toSorted(),
+    confirmed: input.confirm === true,
+    ...(refused.length > 0 ? { refused: refused.map(({ secret }) => secret) } : {}),
+  });
+  return { imported, replaced: replaced.toSorted(), refused };
 }
 
 // ----- Internals -------------------------------------------------------------

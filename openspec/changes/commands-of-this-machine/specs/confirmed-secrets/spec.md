@@ -4,7 +4,7 @@
 
 ### Requirement: What a secret may start is confirmed on each machine
 
-A stored secret SHALL be used to start a command only where its environment variable and its list of allowed commands, as they stand in the store, were set or confirmed on this machine. A secret that is not confirmed SHALL start nothing: the call is refused before the key is read, the refusal is recorded, and it names the call that confirms it. Listing a secret and reading its value for a setting of this machine SHALL need no confirmation.
+A stored secret SHALL start a command only where its variable, its list of allowed commands and its stored value, as they stand, were set or confirmed on this machine. Any other SHALL start nothing: the call is refused before the key is read, the refusal is recorded, and it names the calls that show and confirm the secret, with the vault where it is not the configured one. Listing a secret and reading its value for a setting of this machine SHALL need no confirmation.
 
 #### Scenario: A secret that came with a vault
 
@@ -13,7 +13,7 @@ A stored secret SHALL be used to start a command only where its environment vari
 
 #### Scenario: A secret set here
 
-- **WHEN** `o2b brain secret set` or `o2b brain secret import` stores it on this machine
+- **WHEN** `o2b brain secret set` stores it on this machine
 - **THEN** it is confirmed here and an allowed command runs
 
 #### Scenario: The entry changes elsewhere
@@ -23,8 +23,28 @@ A stored secret SHALL be used to start a command only where its environment vari
 
 #### Scenario: Only the value changes
 
-- **WHEN** the value alone is replaced on another machine
-- **THEN** the confirmation stands
+- **WHEN** the value alone is replaced on another machine and arrives with the vault
+- **THEN** the secret is not confirmed until the owner confirms it again
+
+#### Scenario: Another vault than the configured one
+
+- **WHEN** the refused call works on a vault this machine's configuration does not name, at the command line or through the tool
+- **THEN** both calls the refusal names carry `--vault` with that vault
+
+### Requirement: An import confirms only as the owner's call
+
+`o2b brain secret import` SHALL confirm what it stores only where it is shown to be the owner's call, as for `confirm`, and SHALL print the name, the variable and the allowed commands of each entry it stored. Any other import SHALL leave its entries unconfirmed, on a machine that needs no confirmation otherwise too, and say so with the call that confirms one.
+
+#### Scenario: The owner imports
+
+- **WHEN** the owner imports a bundle
+- **THEN** each entry is confirmed and printed, and its allowed commands run
+
+#### Scenario: An agent imports
+
+- **WHEN** an agent imports a bundle
+- **THEN** the entries are stored, none is confirmed and none starts a command
+- **AND** the secrets that were confirmed before and are not in the bundle stay so
 
 ### Requirement: The confirmation is the owner's and stays on this machine
 
@@ -40,6 +60,11 @@ A stored secret SHALL be used to start a command only where its environment vari
 - **WHEN** an agent runs the same call
 - **THEN** it is refused and nothing is recorded
 
+#### Scenario: The state folder lies in the vault
+
+- **WHEN** a secret is set while the state folder of this machine lies inside the vault
+- **THEN** it is stored, and the call says that no command can be started with it and what to move
+
 #### Scenario: The secret is removed
 
 - **WHEN** a confirmed secret is removed on this machine and one of the same form arrives with the vault later
@@ -47,21 +72,21 @@ A stored secret SHALL be used to start a command only where its environment vari
 
 ### Requirement: A store of this machine keeps working
 
-Secrets that only this machine can have stored SHALL count as confirmed without a step. That is so where the secrets lie in the state folder of this machine and nothing there came from a vault. Everywhere else each secret SHALL need one confirmation after the update.
+Secrets that only this machine can have stored SHALL count as confirmed without a step. That is so where the secrets lie in the state folder of this machine, nothing there came from a vault and no import was left unconfirmed there. Everywhere else each secret SHALL need one confirmation after the update.
 
 #### Scenario: A machine that began with the brain store
 
-- **WHEN** a machine whose secrets never lay in a vault is updated
+- **WHEN** a machine that began with the brain store and never took state over from a vault is updated
 - **THEN** its stored secrets start their allowed commands as before
 
 #### Scenario: Secrets in the vault
 
-- **WHEN** a machine that keeps the secrets in its vault, or copied them from one, is updated
-- **THEN** each secret needs one confirmation
+- **WHEN** a machine that keeps the secrets in its vault, or copied anything of its state from one, is updated
+- **THEN** each secret needs one confirmation, also after the vault dropped its folder
 
 ### Requirement: A secret never takes a variable that steers a program
 
-A secret SHALL NOT be stored, imported, confirmed or used under an environment variable that decides what a shell, a loader or a runtime loads or starts, whatever its case. The refusal SHALL name the variable. A secret stored under such a variable by an earlier version stays listed and can be removed, or stored again under another variable.
+A secret SHALL NOT be stored, imported, confirmed or used under an environment variable that decides what a shell, a loader or a runtime loads or starts, whatever its case. The refusal SHALL name the variable and the call that stores the secret under another one. A name that belongs to a family by its beginning alone and ends as a credential does (`_TOKEN`, `_PASSWORD`, `_KEY`, `_SECRET`) SHALL be taken. A secret an earlier version stored under such a variable stays listed and can be removed.
 
 #### Scenario: Setting one
 
@@ -70,8 +95,13 @@ A secret SHALL NOT be stored, imported, confirmed or used under an environment v
 
 #### Scenario: A bundle with one
 
-- **WHEN** a bundle holds an entry whose variable is `LD_PRELOAD`
-- **THEN** the import is refused as a whole and nothing is stored
+- **WHEN** a bundle holds an entry whose variable is `LD_PRELOAD` beside others
+- **THEN** the others are stored, the entry is named as not stored, and the call exits 1
+
+#### Scenario: A credential in a family of names
+
+- **WHEN** a secret is set with the variable `NPM_CONFIG_TOKEN`
+- **THEN** it is stored
 
 #### Scenario: One that is stored already
 

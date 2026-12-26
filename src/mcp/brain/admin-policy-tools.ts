@@ -1,6 +1,6 @@
 import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
-import { defaultConfigPath } from "../../core/config.ts";
+import { defaultConfigPath, vaultFlagFor } from "../../core/config.ts";
 import { absoluteVaultRoot } from "../../core/runtime/index.ts";
 import { callerEnv, loadSecretInvocation } from "../../core/runtime/index.ts";
 /**
@@ -398,8 +398,12 @@ export async function toolBrainSecrets(
     });
     return { exit_code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
   } catch (exc) {
-    if (exc instanceof door.SecretExecDeniedError || exc instanceof door.SecretRefusedError) {
+    if (exc instanceof door.SecretExecDeniedError) {
       throw new MCPError(INVALID_PARAMS, `brain_secrets run: ${exc.message}`);
+    }
+    if (exc instanceof door.SecretRefusedError) {
+      const message = exc.messageFor(await vaultFlagFor(ctx.vault));
+      throw new MCPError(INVALID_PARAMS, `brain_secrets run: ${message}`);
     }
     throw exc;
   }

@@ -50,7 +50,7 @@
  */
 
 import { landingPath, pathPresent } from "../fs/index.ts";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
@@ -422,8 +422,10 @@ export function machineRecordKey(path: string): string {
 /**
  * Whether the files of `<state>/.open-second-brain/<folder>` can only have
  * been written by this machine: the state lies outside the vault, the vault
- * holds no such folder, no seed of a vault brought a file of it, and no
- * migration did. Nothing is recorded: what cannot be told is `false`. The
+ * holds no such folder, no state was ever seeded from a vault, and no
+ * migration brought any. A seed counts whatever its marker lists: an earlier
+ * version could take the folder over after it, and left no mark of that.
+ * Nothing is recorded: what cannot be told is `false`. The
  * takeover of one folder is its owner's to mark. Read-only.
  */
 export function stateFolderBeganHere(vault: string, folder: string): boolean {
@@ -437,15 +439,9 @@ export function stateFolderBeganHere(vault: string, folder: string): boolean {
       const besides = namesIn(dirname(layout.root)).filter((name) => name !== MIGRATION_LOCAL_DIR);
       if (besides.length > 0) return false;
     }
-    const markers = join(layout.root, SEEDED_MARKER_DIR);
-    return namesIn(markers).every((name) => {
-      const { seeded } = JSON.parse(readFileSync(join(markers, name), "utf8")) as {
-        seeded: ReadonlyArray<string>;
-      };
-      return !seeded.some((rel) => rel.startsWith(`${folder}/`));
-    });
+    return namesIn(join(layout.root, SEEDED_MARKER_DIR)).length === 0;
   } catch {
-    // A folder or a marker that cannot be read says nothing.
+    // A folder that cannot be read says nothing.
     return false;
   }
 }

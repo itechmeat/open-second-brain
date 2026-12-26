@@ -100,10 +100,10 @@ Details: [Commands a setting names](cli-reference.md#commands-a-setting-names).
 
 ### Secrets are confirmed on each machine
 
-The commands a stored secret may be handed to, and the variable it is handed
-in, are confirmed on each machine now. You have something to do only when you
-use `o2b brain secret run` or the tool `brain_secrets` with `run`, and your
-secrets lie in the vault or came from one:
+The commands a stored secret may be handed to, the variable it is handed in and
+its stored value are confirmed on each machine now. You have something to do
+only when you use `o2b brain secret run` or the tool `brain_secrets` with `run`,
+and your secrets lie in the vault or came from one:
 
 1. Run `o2b brain secret list`. It shows each secret with its variable, its
    allowed commands and `confirmed here: yes` or `no`.
@@ -112,17 +112,35 @@ secrets lie in the vault or came from one:
    [the owner's command](cli-reference.md#the-owners-commands).
 3. Do the same on every machine that runs commands with them.
 
-What you set or import on a machine is confirmed there. A machine
-that began with the brain store and never took state over from a vault has
-nothing to do. Another variable or another list of commands asks again; a new value
-does not, and a vault that moved to another folder does. `$secret:` references
-in the configuration work as before. The record is a file of the machine,
-`confirmed-secrets.json` in the state folder, and goes with no vault, store or
-backup.
+What you set on a machine is confirmed there. What you import is confirmed when
+it is your own call, at your terminal or with `--as-owner`; an import an agent
+runs is stored and waits for your confirmation. Either prints each entry with
+its variable and its commands. A machine that began with the brain store and
+never took state over from a vault has nothing to do.
 
-A secret in a variable that steers a shell, a loader or a runtime, such as
-`PATH` or `NODE_OPTIONS`, cannot be confirmed: store it again under another
-variable. `brain_secrets` with `run` answers at local reach only.
+Whatever changes a secret elsewhere asks once more: another variable, another
+list of commands and another value. So when you replace a key on one machine,
+confirm it again on every other machine that shares the vault and runs commands
+with it. A vault that moved to another folder asks again too. `$secret:`
+references in the configuration work as before. The record is a file of the
+machine, `confirmed-secrets.json` in the state folder, and goes with no vault,
+store or backup. Where the state folder itself lies inside the vault, for
+example when your home folder is the vault, nothing can be confirmed and no
+command can be started with a secret; `o2b brain secret set` says so. Move the
+state folder out with `XDG_STATE_HOME` (`LOCALAPPDATA` on Windows).
+
+A secret in a variable that steers a shell, a loader or a runtime cannot be
+confirmed or used. These are single names such as `PATH`, `HOME`, `PAGER`,
+`NODE_OPTIONS` and `TAR_OPTIONS`; names that begin with `LD_`, `DYLD_`, `BASH_`,
+`BUN_`, `GIT_`, `NPM_CONFIG_`, `PERL5`, `PYTHON` or `XDG_`, unless they end in
+`_TOKEN`, `_PASSWORD`, `_KEY` or `_SECRET`; and names that end in `_ASKPASS`,
+`_CMD`, `_COMMAND`, `_PAGER`, `_EDITOR` or `_BROWSER`. Store it under another
+variable with `o2b brain secret set <name> --env-var <OTHER>`, and give the value
+and the allowed commands (`--allow`) again, since no command shows a stored
+value. A bundle of an earlier version that holds such a secret imports the
+others, names it and exits 1; the bundle still holds it.
+
+`brain_secrets` with `run` answers at local reach only.
 
 ## Upgrading to 2.7.0
 

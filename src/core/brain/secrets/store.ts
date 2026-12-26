@@ -12,8 +12,8 @@
  * `Brain/log/secret-custody/` so custody is auditable from inside
  * the vault.
  *
- * What a secret may start, its variable and its allowed commands, counts
- * on a machine only where it was set, imported or confirmed there: the
+ * What a secret may start, by its variable, its allowed commands and its
+ * value, counts on a machine only where it was set or confirmed there: the
  * store may travel with the vault, the confirmations never do
  * ({@link confirmSecret}).
  */
@@ -34,7 +34,7 @@ import { atomicWriteFileSync, removeTreeSync, renameWithRetry } from "../../fs-a
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
-import { isoSecondAt, requireOwnerProtection } from "../../paths/index.ts";
+import { commandForGivenConfig, isoSecondAt, requireOwnerProtection } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { decryptValue, encryptValue, type EncryptedValue } from "./value-cipher.ts";
 import { loadOrCreateKey } from "./crypto.ts";
@@ -62,8 +62,12 @@ import { sleepSync } from "../../fs-atomic.ts";
 
 export const SECRETS_SCHEMA_VERSION = 1;
 
-/** The mark of a folder of secrets that was taken over from a vault. */
-const TAKEN_OVER_MARK = "taken-over-from-a-vault";
+/**
+ * The mark of a folder of secrets that holds, or held, one this machine did
+ * not write by itself: it was taken over from a vault, or an import that
+ * nobody confirmed put entries into it.
+ */
+const NOT_ALL_OURS_MARK = "not-all-written-here";
 
 /** The record of this machine: which secrets are confirmed here, by place and name. */
 const CONFIRMED_FILE = "confirmed-secrets.json";
@@ -151,7 +155,7 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
     for (const name of names)
       copyOwnerOnly(join(legacy, name), join(staging, name), staging, protectToOwner);
     // These may have come with the vault, and stay so when its folder goes.
-    writeFileSync(join(staging, TAKEN_OVER_MARK), "", { mode: 0o600 });
+    writeFileSync(join(staging, NOT_ALL_OURS_MARK), "", { mode: 0o600 });
     try {
       renameSync(staging, dir);
     } catch (err) {
@@ -197,8 +201,9 @@ export function isValidSecretEnvVar(envVar: string): boolean {
 
 /**
  * Variables that decide what a shell, a loader, a runtime or a build tool
- * loads or starts, by their beginning, their end or their whole name. The
- * list cannot be complete, a program may read one of its own, so the
+ * loads or starts, by their beginning, their end or their whole name. A
+ * beginning takes in more than that, so the ending of a credential passes
+ * it. The list cannot be complete, a program may read one of its own, so the
  * confirmation shows the variable too.
  */
 const STEERING_PREFIXES = [
@@ -207,7 +212,8 @@ const STEERING_PREFIXES = [
   ),
   ..."NPM_CONFIG_ PERL5 PYTHON XDG_".split(" "),
 ];
-const STEERING_SUFFIXES = ["_ASKPASS", "_CMD", "_COMMAND"];
+const CREDENTIAL_SUFFIXES = ["_TOKEN", "_PASSWORD", "_KEY", "_SECRET"];
+const STEERING_SUFFIXES = "_ASKPASS _CMD _COMMAND _PAGER _EDITOR _BROWSER".split(" ");
 const STEERING_NAMES: ReadonlySet<string> = new Set([
   // Shells, and what a system looks up by itself.
   ..."PATH PATHEXT IFS CDPATH ENV SHELL SHELLOPTS BASHOPTS PS4 ZDOTDIR FPATH INPUTRC".split(" "),
@@ -229,7 +235,7 @@ const STEERING_NAMES: ReadonlySet<string> = new Set([
   ..."ERL_AFLAGS ERL_FLAGS ERL_ZFLAGS ERL_LIBS".split(" "),
   // Build tools, and tools that read a file of theirs at every start.
   ..."CC CXX CPP LD AR GCC_EXEC_PREFIX COMPILER_PATH".split(" "),
-  ..."MAKEFLAGS GNUMAKEFLAGS MFLAGS MAKEFILES GOFLAGS GOROOT".split(" "),
+  ..."MAKEFLAGS GNUMAKEFLAGS MFLAGS MAKEFILES GOFLAGS GOROOT TAR_OPTIONS".split(" "),
   ..."CARGO_HOME RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER RUSTFLAGS".split(" "),
   ..."CURL_HOME WGETRC OPEN_SECOND_BRAIN_CONFIG".split(" "),
 ]);
@@ -237,28 +243,59 @@ const STEERING_NAMES: ReadonlySet<string> = new Set([
 /** Whether a variable steers what a program loads or starts; its case does not count. */
 export function steersPrograms(envVar: string): boolean {
   const name = envVar.toUpperCase();
+  const endsIn = (suffixes: ReadonlyArray<string>): boolean =>
+    suffixes.some((suffix) => name.endsWith(suffix));
   return (
     STEERING_NAMES.has(name) ||
-    STEERING_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
-    STEERING_SUFFIXES.some((suffix) => name.endsWith(suffix))
+    endsIn(STEERING_SUFFIXES) ||
+    (!endsIn(CREDENTIAL_SUFFIXES) && STEERING_PREFIXES.some((prefix) => name.startsWith(prefix)))
   );
 }
 
-/** The sentence every refusal of such a variable ends with. */
-export const steeringVariableText = (envVar: string): string =>
+/** The sentence every refusal of such a variable begins with. */
+const steeringVariableText = (envVar: string): string =>
   `the variable ${envVar} decides what programs load or start, so no secret is handed over in it; ` +
   "store the secret under another variable";
 
-/** A stored secret that may not start a command on this machine. */
+/** A call for the owner to type, with the config this command line was given. */
+const typed = (words: string, vaultFlag: string): string =>
+  `\`${commandForGivenConfig(`o2b brain secret ${words}${vaultFlag}`)}\``;
+
+/**
+ * A stored secret that may not start a command on this machine. Its message
+ * names calls for the owner to type. They act on the configured vault, so a
+ * caller that works on another one shows {@link messageFor}.
+ */
 export class SecretRefusedError extends Error {
   constructor(
     readonly secret: string,
     readonly reason: "steering-variable" | "not-confirmed",
-    message: string,
+    private readonly text: (vaultFlag: string) => string,
   ) {
-    super(message);
+    super(text(""));
     this.name = "SecretRefusedError";
   }
+
+  /** The message with `vaultFlag`, ` --vault <word>` or nothing, behind each call. */
+  messageFor(vaultFlag: string): string {
+    return this.text(vaultFlag);
+  }
+}
+
+/** Who confirms a secret, and with which call. */
+export const confirmCall = (name: string, vaultFlag: string): string =>
+  `the owner confirms it with ${typed(`confirm ${name}`, vaultFlag)}`;
+
+/** The refusal of an entry whose variable steers a program. */
+export function steeringRefusal(name: string, envVar: string): SecretRefusedError {
+  // A store that was edited can hold any text there.
+  const shown = isValidSecretEnvVar(envVar) ? envVar : JSON.stringify(envVar);
+  return new SecretRefusedError(name, "steering-variable", (vaultFlag) => {
+    const refused = `secret ${JSON.stringify(name)}: ${steeringVariableText(shown)}`;
+    if (!isValidSecretName(name)) return refused;
+    const call = typed(`set ${name} --env-var <OTHER>`, vaultFlag);
+    return `${refused} with ${call}; its value and its allowed commands are given again`;
+  });
 }
 
 /**
@@ -336,7 +373,7 @@ export function setSecret(
   if (!ENV_VAR_RE.test(envVar)) {
     throw new Error(`secret env var must match ${ENV_VAR_RE}: ${JSON.stringify(envVar)}`);
   }
-  if (steersPrograms(envVar)) throw new Error(steeringVariableText(envVar));
+  if (steersPrograms(envVar)) throw new Error(`${steeringVariableText(envVar)} (--env-var)`);
   const allow = normalizeAllowPatterns(input.allow ?? []);
 
   const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
@@ -365,20 +402,18 @@ export function setSecret(
     () => {
       const file = readStore(vault, protectToOwner);
       const current = file.secrets[name];
+      const entry: StoredSecret = {
+        ...encryptValue(key, input.value),
+        env_var: envVar,
+        allow,
+        created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
+        last_used_at: current?.last_used_at ?? null,
+      };
       // Before the entry: a record that cannot be written leaves nothing stored.
-      recordConfirmed(vault, [[name, { env_var: envVar, allow }]], input.now, protectToOwner);
+      recordConfirmed(vault, [[name, entry]], input.now, protectToOwner);
       const updated: SecretsFile = {
         version: SECRETS_SCHEMA_VERSION,
-        secrets: {
-          ...file.secrets,
-          [name]: {
-            ...encryptValue(key, input.value),
-            env_var: envVar,
-            allow,
-            created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
-            last_used_at: current?.last_used_at ?? null,
-          },
-        },
+        secrets: { ...file.secrets, [name]: entry },
       };
       writeStore(vault, updated, protectToOwner);
       return { next: updated, existing: current };
@@ -408,17 +443,20 @@ export function listSecretsHere(
 ): SecretMetadataHere[] {
   requireOwnerProtection(protectToOwner);
   const isConfirmed = confirmationsOf(vault, protectToOwner);
-  return listSecrets(vault, protectToOwner).map((secret) => ({
-    ...secret,
-    confirmed: !steersPrograms(secret.env_var) && isConfirmed(secret.name, secret),
-  }));
+  const { secrets } = readStore(vault, protectToOwner);
+  return Object.entries(secrets)
+    .map(([name, stored]) => ({
+      ...toMetadata(name, stored),
+      confirmed: !steersPrograms(stored.env_var) && isConfirmed(name, stored),
+    }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
  * Confirm on this machine what a stored secret may start: its variable and
  * its allowed commands as they stand now, which are returned to be shown.
- * The value is no part of it. Another variable or another list, wherever it
- * was written, asks again. The owner's call; the store itself is not changed.
+ * Another variable, another list or another value that was written elsewhere
+ * asks again. The owner's call; the store itself is not changed.
  */
 export function confirmSecret(
   vault: string,
@@ -431,12 +469,13 @@ export function confirmSecret(
   const normalized = name.trim().toLowerCase();
   const stored = readStore(vault, protectToOwner).secrets[normalized];
   if (stored === undefined) throw new Error(`unknown secret "${normalized}"`);
-  if (steersPrograms(stored.env_var)) throw new Error(steeringVariableText(stored.env_var));
+  if (steersPrograms(stored.env_var)) throw steeringRefusal(normalized, stored.env_var);
   if (!isValidSecretName(normalized) || !isValidSecretEnvVar(stored.env_var)) {
     throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
   }
   normalizeAllowPatterns(stored.allow);
-  if (machineRecordPath(vault, CONFIRMED_FILE) === null) throw new Error(STATE_IN_VAULT);
+  const blocked = confirmationBlocked(vault);
+  if (blocked !== null) throw new Error(blocked);
   recordConfirmed(vault, [[normalized, stored]], ctx.now, protectToOwner);
   const { env_var, allow } = stored;
   audit(vault, ctx, "secret_confirmed", normalized, { env_var, allow });
@@ -718,8 +757,12 @@ export function custodyTargets(
 
 // ----- Confirmations of this machine -----------------------------------------
 
-/** What of an entry decides what starts here. */
-type StartsWith = Pick<StoredSecret, "env_var" | "allow">;
+/**
+ * What of an entry decides what starts here. The value belongs to it, as it
+ * is stored: a program may take what its variable holds as options or as a
+ * command, and no list names every such variable.
+ */
+type StartsWith = Pick<StoredSecret, "env_var" | "allow" | keyof EncryptedValue>;
 
 /**
  * The record: under each place the names confirmed there. A place is the
@@ -736,9 +779,14 @@ const STATE_IN_VAULT =
   "the state folder of this machine lies inside the vault, so nothing can be confirmed here; " +
   "move it out of the vault (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
 
-function digestOf(name: string, { env_var, allow }: StartsWith): string {
+/** Why nothing can be confirmed on this machine for `vault`; `null` when it can. */
+export function confirmationBlocked(vault: string): string | null {
+  return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_VAULT : null;
+}
+
+function digestOf(name: string, { env_var, allow, ciphertext, iv, tag }: StartsWith): string {
   return createHash("sha256")
-    .update(JSON.stringify([name, env_var, allow]))
+    .update(JSON.stringify([name, env_var, allow, ciphertext, iv, tag]))
     .digest("hex");
 }
 
@@ -765,6 +813,28 @@ function confirmedPlaces(vault: string, protectToOwner: OwnerProtection): string
   return [vault, secretsDir(vault, protectToOwner)].map(machineRecordKey);
 }
 
+/** Whether only this machine can have written the folder of the secrets, so it needs no record. */
+function allWrittenHere(vault: string, protectToOwner: OwnerProtection): boolean {
+  return (
+    stateFolderBeganHere(vault, "secrets") &&
+    !existsSync(join(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK))
+  );
+}
+
+/**
+ * Before entries nobody confirmed are written: where the store counts as
+ * this machine's own, record the ones that count so far, then mark it, so
+ * the new ones do not count with them. The caller holds the secrets lock.
+ */
+export function admitUnconfirmed(vault: string, now: Date, protectToOwner: OwnerProtection): void {
+  requireOwnerProtection(protectToOwner);
+  if (confirmationBlocked(vault) !== null || !allWrittenHere(vault, protectToOwner)) return;
+  const { secrets } = readStore(vault, protectToOwner);
+  recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+  const mark = join(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
+  writeFileSync(mark, "", { mode: 0o600 });
+}
+
 /** Whether an entry as it stands is confirmed on this machine, with the record read once. */
 function confirmationsOf(
   vault: string,
@@ -773,13 +843,7 @@ function confirmationsOf(
   const path = machineRecordPath(vault, CONFIRMED_FILE);
   if (path === null) return () => false;
   const places = confirmedPlaces(vault, protectToOwner);
-  // A store only this machine can have written needs no record.
-  if (
-    stateFolderBeganHere(vault, "secrets") &&
-    !existsSync(join(secretsDir(vault, protectToOwner), TAKEN_OVER_MARK))
-  ) {
-    return () => true;
-  }
+  if (allWrittenHere(vault, protectToOwner)) return () => true;
   const { places: recorded } = readConfirmed(path);
   return (name, entry) => {
     const digest = digestOf(name, entry);
@@ -797,22 +861,18 @@ function refusalHere(
   entry: StoredSecret,
   protectToOwner: OwnerProtection,
 ): SecretRefusedError | null {
-  if (steersPrograms(entry.env_var)) {
-    return new SecretRefusedError(name, "steering-variable", steeringVariableText(entry.env_var));
-  }
+  if (steersPrograms(entry.env_var)) return steeringRefusal(name, entry.env_var);
   if (confirmationsOf(vault, protectToOwner)(name, entry)) return null;
-  // The owner types the call as it stands, so only a name `set` takes goes into it.
-  const remedy = !isValidSecretName(name)
-    ? `it is ${NOT_STORED_BY_SET}`
-    : machineRecordPath(vault, CONFIRMED_FILE) === null
-      ? STATE_IN_VAULT
-      : `look at its variable and its commands with "o2b brain secret list"; the owner then runs ` +
-        `"o2b brain secret confirm ${name}"`;
-  return new SecretRefusedError(
-    name,
-    "not-confirmed",
-    `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`,
-  );
+  const blocked = confirmationBlocked(vault);
+  return new SecretRefusedError(name, "not-confirmed", (vaultFlag) => {
+    // The owner types the call as it stands, so only a name `set` takes goes into it.
+    const remedy = !isValidSecretName(name)
+      ? `it is ${NOT_STORED_BY_SET}`
+      : (blocked ??
+        `look at its variable and its commands with ${typed("list", vaultFlag)}; ` +
+          confirmCall(name, vaultFlag));
+    return `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`;
+  });
 }
 
 /** Change the record of this machine under its lock; nothing is written where nothing changes. */
@@ -838,7 +898,7 @@ function changeConfirmed(
   });
 }
 
-/** Record the entries as confirmed here: this machine set, imported or confirmed them. */
+/** Record the entries as confirmed here: set on this machine, or confirmed or imported by the owner. */
 export function recordConfirmed(
   vault: string,
   entries: ReadonlyArray<readonly [string, StartsWith]>,

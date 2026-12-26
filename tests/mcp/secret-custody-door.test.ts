@@ -16,6 +16,7 @@ import { mcpHarness, toolOutcome } from "../helpers/in-process-mcp.ts";
 import { EXPECTED_SECRET_CHILD_ENV, allowedChildEnvironmentNames } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { platformWord } from "../../src/core/shell-quote.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
@@ -203,13 +204,25 @@ describe("brain_secrets through the tool path", () => {
       expect(refused.isError).toBe(true);
       expect(refused.response.error?.code).toBe(-32602);
       expect(refused.text).toStartWith("brain_secrets run: ");
-      expect(refused.text).toContain("o2b brain secret confirm api-key");
+      // The owner types the calls in a session of their own, whose configuration names no such vault.
+      const flag = ` --vault ${platformWord(h.vault)}`;
+      expect(refused.text).toContain(`\`o2b brain secret list${flag}\``);
+      expect(refused.text).toContain(`\`o2b brain secret confirm api-key${flag}\``);
       expect(audit(h.vault).map((r) => [r.action, r.ok])).toEqual([
         ["secret_set", true],
         ["secret_exec_denied", false],
       ]);
+      const config = join(h.root, "account.yaml");
+      writeFileSync(config, `vault: ${JSON.stringify(h.vault)}\n`);
+      process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
+      const configured = await h.call("brain_secrets", {
+        operation: "run",
+        name: "api-key",
+        command: ARGV_CHILD,
+      });
+      expect(configured.text).toContain("`o2b brain secret confirm api-key`");
     } finally {
-      for (const key of ["XDG_STATE_HOME", "LOCALAPPDATA"]) {
+      for (const key of ["XDG_STATE_HOME", "LOCALAPPDATA", "OPEN_SECOND_BRAIN_CONFIG"]) {
         if (saved[key] === undefined) delete process.env[key];
         else process.env[key] = saved[key];
       }

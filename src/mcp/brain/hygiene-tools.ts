@@ -36,8 +36,7 @@ import { callerEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
  *
  * The resolver command comes exclusively from the configuration of this
  * machine - never from a tool argument and never from the settings of the
- * brain, so neither an MCP caller nor whoever shares the brain decides what
- * this server runs. One the brain names is not run, and the answer says so
+ * brain. One the brain names is not run, and the answer says so
  * as `resolver_notice`.
  */
 
