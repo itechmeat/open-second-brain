@@ -271,6 +271,14 @@ describe("a folder that is no vault", () => {
     }
   });
 
+  test("white space before a full path is not part of it, and before a relative name it is", () => {
+    const full = join(root, "notes");
+    for (const space of [" ", "\t", "  "]) {
+      expect(vaultFolder(space + full)).toBe(resolve(full));
+      expect(vaultFolder(`${space}notes `)).toBe(resolve(`${space}notes `));
+    }
+  });
+
   test("a link that fails puts the earlier one back and names its own cause", async () => {
     configure(plain);
     const project = join(root, "project");
