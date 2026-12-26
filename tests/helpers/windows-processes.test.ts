@@ -9,7 +9,7 @@ import { IS_WINDOWS } from "./platform.ts";
 import { runningDescendants, windowsProcesses, windowsStartOf } from "./windows-processes.ts";
 
 /** One running process: its number, the number of the one that started it, and its start. */
-type Row = readonly [pid: number, parent: number, start: bigint];
+type Row = readonly [pid: number, parent: number, start: bigint | null];
 
 function look(known: Map<number, bigint>, rows: ReadonlyArray<Row>): number[] {
   const starts = new Map(rows.map(([pid, , start]) => [pid, start]));
@@ -44,6 +44,24 @@ describe("the running processes a test started", () => {
     expect(look(known, [[20, 7, 9n]])).toEqual([]);
     // Unless it is one of them again.
     expect(look(known, [[20, 10, 9n]])).toEqual([20]);
+  });
+
+  test("do not hold what another process started that has the number of an ended one", () => {
+    const rows: Row[] = [
+      [10, 7, 5n],
+      [40, 10, 6n],
+      [30, 10, 3n],
+    ];
+    expect(look(new Map([[10, 1n]]), rows)).toEqual([30]);
+  });
+
+  test("are found below one that ended after the table was read", () => {
+    const rows: Row[] = [
+      [30, 20, 3n],
+      [20, 10, null],
+      [10, 5, 1n],
+    ];
+    expect(look(new Map([[10, 1n]]), rows)).toEqual([30, 10]);
   });
 });
 

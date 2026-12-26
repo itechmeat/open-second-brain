@@ -90,8 +90,17 @@ export function runningDescendants(
       const parentStart = known.get(parent);
       if (parentStart === undefined) continue;
       const start = startOf(pid);
-      if (start === null || start < parentStart || start === known.get(pid)) continue;
-      known.set(pid, start);
+      if (start === null) {
+        // Ended since the table was read: what it started is still followed.
+        if (known.has(pid)) continue;
+        known.set(pid, parentStart);
+      } else {
+        if (start < parentStart || start === known.get(pid)) continue;
+        // Another process has the parent's number now: what started after it is its own.
+        const holder = startOf(parent);
+        if (holder !== null && holder !== parentStart && start >= holder) continue;
+        known.set(pid, start);
+      }
       grown = true;
     }
   }
