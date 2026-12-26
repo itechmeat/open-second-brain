@@ -59,6 +59,7 @@ import type { ArtifactRef, ArtifactRefView } from "../../core/brain/artifact-ref
 import {
   type ArtifactRefScope,
   artifactRefScope,
+  LAST_TITLE_RE,
   laneRefMatch,
   memoryPageRel,
   resolveArtifactRef,
@@ -479,9 +480,6 @@ const BALANCED_DESTINATION_RE = /^(?:[^()]|\([^()]*\))*/u;
 
 /** The title after a Markdown destination. */
 const LINK_TITLE_RE = /\s(?:["'].*|\([^()]*\)\s*)$/su;
-
-/** The last title alone, after a name that may hold quotes too. */
-const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
 
 /** The place in a page a reference points at: `:12`, `:10-20` or `:L10-L20`. */
 const LINE_RANGE_RE = /:L?\d+(?:-L?\d+)?$/u;

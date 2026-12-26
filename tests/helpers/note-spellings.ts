@@ -53,6 +53,7 @@ export function markdownLinksTo(path: string): ReadonlyArray<string> {
       `![it](${name}.md)`,
       `[it](${name}.md:12:5)`,
       `[![it](picture.png)](${name}.md)`,
+      `[[1]](${name}.md)`,
     ]),
   ].filter((link, index, all) => all.indexOf(link) === index);
 }

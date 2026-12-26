@@ -867,6 +867,8 @@ export interface NamedPages {
   readonly notes: (name: string) => ReadonlyArray<string>;
   /** Whether a file, a memory record or a lane entry is at `path`, vault-relative or absolute. */
   readonly hasPath: (path: string) => boolean;
+  /** `path`, vault-relative or absolute, as a vault-relative one. */
+  readonly relOf: (path: string) => string;
 }
 
 /** Where the names come from: the page files, or the records of the store. */
@@ -974,8 +976,10 @@ export function namedPagesOf({
   const lives = new Map<string, ReadonlyArray<RuleLife>>();
   /** What is at each path asked for: the rows of a log repeat the texts of others. */
   const paths = new Map<string, boolean>();
+  const relOf = (path: string): string =>
+    isAbsolute(path) ? vaultRelative(path, root) : posixRel(path);
   const isThere = (path: string): boolean => {
-    const rel = isAbsolute(path) ? vaultRelative(path, root) : posixRel(path);
+    const rel = relOf(path);
     return (
       (hasNotes && isVaultFile(root, rel)) ||
       // A record keeps its name when it moves, so its folder is asked too.
@@ -1024,6 +1028,7 @@ export function namedPagesOf({
       if (held === undefined) paths.set(path, (held = isThere(path)));
       return held;
     },
+    relOf,
   });
 }
 
@@ -1032,8 +1037,6 @@ export function namedPagesOf({
  * note's name or alias may hold one.
  */
 const ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)/iu;
-/** The form of a file of a code repository, with the line in it. */
-const CODE_FILE_RE = /\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
 
 const NOTE_EXT_RE = /\.md$/iu;
 /** What is left of the `\|` before the label of a link in a table row. */
@@ -1041,7 +1044,7 @@ const ROW_BAR_RE = /\/$/u;
 
 /**
  * The name the wikilink `ref` calls a note by, without its label, heading and
- * `.md`. Empty for any other text and for a link to a code file or an address.
+ * `.md`. Empty for any other text and for a link to an address.
  */
 export function linkedNoteName(ref: string): string {
   const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
@@ -1050,7 +1053,7 @@ export function linkedNoteName(ref: string): string {
     .replaceAll("\\", "/")
     .replace(ROW_BAR_RE, "")
     .replace(NOTE_EXT_RE, "");
-  return ADDRESS_RE.test(name) || CODE_FILE_RE.test(name) ? "" : name;
+  return ADDRESS_RE.test(name) ? "" : name;
 }
 
 const LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
@@ -1065,7 +1068,7 @@ const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
  * may be a note too (`Plan.draft`), so only an address is left out unasked.
  */
 export function notesCalled(
-  pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes">,
+  pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes" | "relOf">,
   called: string,
 ): ReadonlyArray<string> {
   const whole = called.trim().replaceAll("\\", "/").replace(ROW_BAR_RE, "");
@@ -1082,24 +1085,17 @@ export function notesCalled(
     const name = path.replace(LINK_START_RE, "");
     if (name === "" || ADDRESS_RE.test(name)) return [];
     if (isBrainArtifactId(name) && pages.hasPage(name)) return [];
-    if (isAbsolute(path) && pages.hasPath(`${path}${PAGE_EXT}`)) return notesEnding(pages, path);
-    const at = name.includes("/") ? [`${name}${PAGE_EXT}`, name].find(pages.hasPath) : undefined;
-    return at === undefined ? pages.notes(name) : [at];
+    const places = [...(isAbsolute(path) ? [path] : []), ...(name.includes("/") ? [name] : [])];
+    const at = places.flatMap((place) => [`${place}${PAGE_EXT}`, place]).find(pages.hasPath);
+    return at === undefined ? pages.notes(name) : [pages.relOf(at)];
   });
-}
-
-/** The note at the absolute `path`, which has no `.md`, by its place in the vault. */
-function notesEnding(pages: Pick<NamedPages, "notes">, path: string): ReadonlyArray<string> {
-  const key = (text: string): string => text.normalize("NFC").toLowerCase();
-  const asked = `${key(path)}${PAGE_EXT}`;
-  return pages.notes(posix.basename(path)).filter((rel) => asked.endsWith(`/${key(rel)}`));
 }
 
 /** A Markdown destination up to the parenthesis that closes it, two levels of its own in pairs. */
 const DESTINATION_RE = /^(?:[^()]|\((?:[^()]|\([^()]*\))*\))*/u;
 
 /** The title alone, after a name that may hold a quote or a parenthesis too. */
-const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+export const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
 
 /** What the text after the `](` of a Markdown link may call its target. */
 export function markdownTargets(rest: string): ReadonlyArray<string> {
@@ -1120,10 +1116,10 @@ export function markdownTargets(rest: string): ReadonlyArray<string> {
 export function linkTargets(ref: string): ReadonlyArray<string> {
   const link = ref.trim().replace(/^!/u, "");
   const body = ANCHORED_WIKILINK_RE.exec(link)?.[1];
-  if (body !== undefined) return [stripWikilinkDecoration(body)];
-  if (!link.startsWith("[") || !link.endsWith(")")) return [];
-  // The label may hold an image or a link of its own.
-  return link.split("](").slice(1).flatMap(markdownTargets);
+  const target = body === undefined ? [] : [stripWikilinkDecoration(body)];
+  if (!link.startsWith("[") || !link.endsWith(")")) return target;
+  // The label may hold an image or a link of its own, or stand in brackets: `[[1]](note.md)`.
+  return [...target, ...link.split("](").slice(1).flatMap(markdownTargets)];
 }
 
 /**

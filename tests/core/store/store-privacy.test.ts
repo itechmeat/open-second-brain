@@ -197,13 +197,17 @@ describe("on a store-only machine", () => {
   });
 });
 
-test("a link in a table row names its note, the backslash before its label left out", () => {
+test("a link names its note in a table row, and by a name with a dot in it", () => {
   env = makeStoreEnv("o2b-store-privacy-");
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
-  writeFileSync(join(env.vault, "Notes", "hush.md"), "---\nvisibility: [private]\n---\n\nText.\n");
+  for (const name of ["hush.md", "hush.draft.md"]) {
+    writeFileSync(join(env.vault, "Notes", name), "---\nvisibility: [private]\n---\n\nText.\n");
+  }
   writeFileSync(join(env.vault, "Notes", "open.md"), "Text.\n");
   expect(logRefsNamePrivatePage(env.vault, ["[[hush\\|a label]]"])).toBe(true);
   expect(logRefsNamePrivatePage(env.vault, ["[[open\\|a label]]"])).toBe(false);
+  expect(logRefsNamePrivatePage(env.vault, ["[[notes/hush.draft]]"])).toBe(true);
+  expect(logRefsNamePrivatePage(env.vault, ["[[src/cli/main.ts:12]]"])).toBe(false);
 });
 
 describe("with no vault", () => {

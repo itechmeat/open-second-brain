@@ -416,6 +416,7 @@ function calledShown(refs: ArtifactRefView, target: string): boolean {
   if (refs.withholdsPrivate !== true || pages === undefined) return true;
   const isRulePage = (rel: string): boolean =>
     isRecordId(target) &&
+    rel.startsWith(BRAIN_PREFIX) &&
     pages.hasPage(rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, ""));
   return notesCalled(pages, target).every((rel) => isRulePage(rel) || refs.visible(rel));
 }

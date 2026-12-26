@@ -284,11 +284,14 @@ describe("a link that calls a note by its name", () => {
   test("is judged so by its whole path on this machine", () => {
     const view = belowLocal();
     const path = join(vault, "Notes", "deep", "Cavern");
-    for (const link of [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`]) {
+    const round = `${vault}/Notes/deep/../deep//Cavern.md`;
+    for (const link of [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`, `[it](${round})`]) {
       expect(view.visible(link), link).toBe(false);
     }
     // Another note has the name too; the path is the one of the open note alone.
     expect(view.visible(`[it](${join(vault, "Plan.md")})`)).toBe(true);
+    writeFileSync(join(vault, "Notes", "Quarry.md"), "text\n");
+    expect(view.visible(`[it](${join(vault, "Notes", "Quarry.md")})`)).toBe(true);
   });
 
   test("names nothing hidden when no note has the name, or as a word without brackets", () => {
