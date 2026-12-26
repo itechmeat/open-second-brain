@@ -341,9 +341,11 @@ const hidesMark = (outside: string, edge: Piece): boolean =>
 function refer(part: Piece[], side: "first" | "last", such: (char: string) => boolean): void {
   const at = side === "first" ? 0 : part.length - 1;
   const { text, code } = part[at]!;
+  // The one character of a text between two marks may be a reference already.
+  if (code || text === "") return;
   const char =
     side === "first" ? Array.from(text.slice(0, 2))[0]! : Array.from(text.slice(-2)).pop()!;
-  if (code || !such(char)) return;
+  if (!such(char)) return;
   const reference = own(`&#${char.codePointAt(0)};`);
   if (side === "first") part.splice(at, 1, reference, own(text.slice(char.length)));
   else part.splice(at, 1, own(text.slice(0, -char.length)), reference);

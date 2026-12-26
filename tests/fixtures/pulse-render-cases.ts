@@ -390,6 +390,7 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
     "> x&#94;[a](https://e.fr)",
   ),
   c("a caret before other text", "x^ **a** ^[b", "> x^ **a** ^`[`b"),
+  c("one sign of two units between two marks", "**a**\u{1F600}**b**", "> **a**&#128512;**b**"),
   c("a sign of two units behind italic", "_a_\u{1F600} b", "> _a_&#128512; b"),
   c("one dollar sign beside a mark", "a $5 **x** ~a", "> a $5 **x** ~a"),
   c(
