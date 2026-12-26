@@ -394,7 +394,7 @@ export function heldCommandSettings<T extends Pick<PulseCommandSettings, "pulseC
 ): T {
   return {
     ...settings,
-    pulseCommand: (configPath?: string): string | undefined => {
+    pulseCommand: (configPath?: string): ReturnType<PulseCommandSettings["pulseCommand"]> => {
       const command = settings.pulseCommand(configPath);
       const elsewhere = configuredElsewhere(held, configPath);
       if (elsewhere !== null) throw new Error(`it is another brain's: ${elsewhere}`);

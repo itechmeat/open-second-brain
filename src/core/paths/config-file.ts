@@ -229,6 +229,23 @@ export function parseSimpleYaml(text: string): Record<string, string> {
   return data;
 }
 
+/**
+ * Each `brain_*` line of a config text as it is written, by the lines and the
+ * first colon {@link parseSimpleYaml} goes by. The one reader of these lines
+ * for whoever takes a value from them and whoever writes them again, so that
+ * no character inside a value begins a line for one of the two only.
+ */
+export function brainLinesOf(
+  text: string,
+): Array<{ readonly key: string; readonly raw: string; readonly line: number }> {
+  return text.split(/\r?\n/).flatMap((rawLine, at) => {
+    const line = rawLine.trim();
+    const idx = line.indexOf(":");
+    if (!line.startsWith("brain_") || idx === -1) return [];
+    return [{ key: line.slice(0, idx).trim(), raw: line.slice(idx + 1).trim(), line: at + 1 }];
+  });
+}
+
 /** The setting that holds the owner's list of words to hide, a JSON array. */
 export const DECLARED_PATTERNS_SETTING = "secret_patterns";
 

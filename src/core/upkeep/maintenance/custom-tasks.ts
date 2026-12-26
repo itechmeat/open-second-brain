@@ -32,10 +32,11 @@ import { isAbsolute } from "node:path";
 import {
   CUSTOM_TASK_MAX,
   discoverConfigAt,
+  machineCommand,
   requireOperationFacts,
   requirePolicyOperations,
+  type MachineCommand,
 } from "../../paths/index.ts";
-import { machineCommand, type MachineCommand } from "../../paths/index.ts";
 import { isSecretKeyName, redactRawOutput } from "../../redactor.ts";
 import type { CustomTaskOutcome, CustomTaskRunner, CustomTaskSettingsPort } from "../ports.ts";
 import { SafeguardAbortError, SafeguardTimeoutError } from "../../brain/policy/index.ts";

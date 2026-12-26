@@ -27,13 +27,13 @@ import {
 } from "../../../src/core/paths/index.ts";
 import {
   brainConfigUnreadableReport,
-  commandsOfBrain,
   loadBrainConfig,
   loadBrainConfigDetailed,
   loadMaintenanceConfigSafe,
   readBrainCommand,
 } from "../../../src/core/brain/policy/load.ts";
 import {
+  commandSettingsInStore,
   readBrainSettingsFromStore,
   readRawBrainSettingsFromStore,
   STORE_SETTINGS_SOURCE,
@@ -166,7 +166,7 @@ describe("brain settings without _brain.yaml", () => {
     // The record of a removed field names nothing.
     unsetShared(env, brainSettingKey("hygiene", "resolver_cmd"));
     unsetShared(env, brainSettingKey("hygiene"));
-    expect(commandsOfBrain(null, env.configPath)).toEqual([]);
+    expect(commandSettingsInStore(env.configPath)).toEqual([]);
   });
 
   test("a config line for a shared field of a device block is ignored", () => {

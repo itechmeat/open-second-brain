@@ -74,10 +74,15 @@ test("brain_settings refuses to set or unset the command and changes nothing", a
   for (const args of [
     { action: "set", name: "hygiene.resolver_cmd", value: "./resolve.sh" },
     { action: "unset", name: "hygiene.resolver_cmd" },
+    { action: "get", name: "hygiene.resolver_cmd" },
   ]) {
-    await expect((async () => tool.handler(context(), args))()).rejects.toThrow(
-      /brain_hygiene_resolver_cmd/,
+    const refused = await (async () => tool.handler(context(), args))().then(
+      () => null,
+      (error: unknown) => error,
     );
+    expect(refused).toMatchObject({
+      data: { code: "machine_command", config_key: "brain_hygiene_resolver_cmd" },
+    });
   }
   expect(files.map((path) => readFileSync(path, "utf8"))).toEqual(before);
 });

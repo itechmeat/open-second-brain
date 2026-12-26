@@ -28,7 +28,12 @@
  */
 
 import { existsSync } from "node:fs";
-import { isRegularFile, readRegularText } from "../../fs/index.ts";
+import {
+  isRegularFile,
+  pathPresent,
+  readRegularText,
+  VaultUnexaminableError,
+} from "../../fs/index.ts";
 import type { BrainConfig, BrainInstallConfig, ResolvedBrainIntegrityConfig } from "../types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../yaml-parse.ts";
 import { brainConfigPath } from "../paths.ts";
@@ -194,10 +199,21 @@ function commandsIn({ text, parsed }: BrainYamlRead, path: string): BrainCommand
   });
 }
 
-/** The commands the settings file of `vault` names, which stays beside the store after a migration. */
+/**
+ * The commands the settings file of `vault` names, which stays beside the
+ * store after a migration. A file that cannot be looked at is unreadable, not
+ * absent.
+ */
 function commandsOfFile(vault: string | null): BrainCommandPlace[] {
-  const path = vault === null || vault.trim() === "" ? null : brainConfigPath(vault);
-  return path === null || !existsSync(path) ? [] : commandsIn(readBrainYaml(path), path);
+  if (vault === null || vault.trim() === "") return [];
+  const path = brainConfigPath(vault);
+  try {
+    if (!pathPresent(vault, path)) return [];
+  } catch (err) {
+    if (!(err instanceof VaultUnexaminableError)) throw err;
+    throw new BrainSettingsUnreadableError(`cannot be examined (${err.code})`, path);
+  }
+  return commandsIn(readBrainYaml(path), path);
 }
 
 /** The commands the shared records name, where the settings come from the store. */
@@ -207,13 +223,23 @@ function commandsOfStore(vault: string | null, configPath: string): BrainCommand
 }
 
 /**
- * Every place in the settings of a brain that names a command: its settings
- * file and the shared records. Throws {@link BrainConfigError} when they
- * cannot be read.
+ * Whether the settings of a brain name a command for `setting`: its settings
+ * file or the shared records. Each is looked at by itself, so one that cannot
+ * be read hides nothing the other names.
  */
-export function commandsOfBrain(vault: string | null, configPath: string): BrainCommandPlace[] {
-  const resolvedConfigPath = requireConfigPath(configPath, "commandsOfBrain");
-  return [...commandsOfFile(vault), ...commandsOfStore(vault, resolvedConfigPath)];
+function brainNames(
+  setting: BrainCommandSetting,
+  vault: string | null,
+  configPath: string,
+): boolean {
+  return [() => commandsOfFile(vault), () => commandsOfStore(vault, configPath)].some((read) => {
+    try {
+      return read().some((place) => place.setting === setting);
+    } catch (err) {
+      if (err instanceof BrainConfigError) return false;
+      throw err;
+    }
+  });
 }
 
 /** One line or record that names a command, or settings that cannot be read, as both doctors report it. */
@@ -335,16 +361,13 @@ export function readBrainCommand(
           "run; it takes one text in double quotes",
       );
     }
-    if (commandsOfBrain(vault, resolvedConfigPath).every((place) => place.setting !== setting)) {
-      return none(null);
-    }
+    if (!brainNames(setting, vault, resolvedConfigPath)) return none(null);
   } catch (err) {
     if (err instanceof MachineConfigUnreadableError) {
       return none(
         `${name} was not run: the configuration of this machine cannot be read (${err.code})`,
       );
     }
-    if (err instanceof BrainConfigError) return none(null);
     throw err;
   }
   return none(

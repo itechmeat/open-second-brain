@@ -188,6 +188,7 @@ export {
   discoverConfigAt,
   expandTilde,
   operationConfigPath,
+  brainLinesOf,
   parseSimpleYaml,
   resolveDefaultConfigPath,
   takesConfigFlag,

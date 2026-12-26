@@ -36,6 +36,7 @@
 import { readFileSync, statSync } from "node:fs";
 
 import {
+  brainLinesOf,
   discoverConfigAt,
   machineCommand,
   BrainConfigError,
@@ -243,9 +244,7 @@ function deviceBrainSettings(configPath: string): Record<string, unknown> {
 }
 
 /** Each `brain_*` line of the machine config; throws {@link MachineConfigUnreadableError}. */
-function brainConfigLines(
-  configPath: string,
-): Array<{ readonly key: string; readonly raw: string; readonly line: number }> {
+function brainConfigLines(configPath: string): ReturnType<typeof brainLinesOf> {
   let text: string;
   try {
     const found = discoverConfigAt(configPath);
@@ -254,12 +253,7 @@ function brainConfigLines(
   } catch (err) {
     throw new MachineConfigUnreadableError(err);
   }
-  return text.split(/\r?\n/).flatMap((rawLine, at) => {
-    const line = rawLine.trim();
-    const idx = line.indexOf(":");
-    if (!line.startsWith("brain_") || idx === -1) return [];
-    return [{ key: line.slice(0, idx).trim(), raw: line.slice(idx + 1).trim(), line: at + 1 }];
-  });
+  return brainLinesOf(text);
 }
 
 /** A line of the machine config that names a command. */

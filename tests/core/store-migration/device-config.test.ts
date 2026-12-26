@@ -95,7 +95,7 @@ describe("the migration's device config", () => {
     expect(result.device_config?.written).toEqual(["brain_snapshots_retention_count: 9"]);
     expect(result.settings?.commands).toEqual(["hygiene.resolver_cmd"]);
     expect(readFileSync(configPath, "utf8")).not.toContain("resolve");
-    const shown = renderOutcome({ mode: "migration", ...result } as never);
+    const shown = renderOutcome({ mode: "migration", ...result });
     expect(shown).toContain("o2b brain settings set hygiene.resolver_cmd");
     expect(shown).not.toContain("./resolve.sh");
   });

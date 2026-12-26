@@ -373,6 +373,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isoSecondAt",
       "judgedFrontmatter",
       "machineCommand",
+      "brainLinesOf",
       "DECLARED_PATTERNS_SETTING",
       "relativeAgeAt",
       "compactRunStamp",

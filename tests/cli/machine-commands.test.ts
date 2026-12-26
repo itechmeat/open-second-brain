@@ -14,10 +14,11 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
+import { OWNER_STATEMENT_FLAG, SETTING_SET_KIND } from "../../src/core/store/constants.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { brainTreeDigest, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -144,6 +145,17 @@ describe("a resolver the brain names", () => {
     expect(sentences(found.stderr)).toBe(0);
   });
 
+  test("settings beside the store that cannot be read hide no command the store names", async () => {
+    const e = brain("store");
+    const command = markingCommand(e.parent, "of-the-brain");
+    inStore(e, "brain.hygiene.resolver_cmd", command.line);
+    appendFileSync(brainConfigPath(e.vault), "hygiene: [\n");
+    const found = await scan();
+    expect(found.returncode).toBe(0);
+    expect(command.ran()).toBe(false);
+    expect(sentences(found.stderr)).toBe(1);
+  });
+
   test("a line of this machine that holds no text is said and nothing runs", async () => {
     const e = brain("files");
     const command = markingCommand(e.parent, "of-the-brain");
@@ -207,6 +219,21 @@ describe("the owner sets the command on this machine", () => {
     const same = await cli(["brain", "settings", "set", "hygiene.resolver_cmd", "./mine.sh"]);
     expect(same.returncode).toBe(0);
     expect(readFileSync(e.configPath, "utf8")).toBe(before);
+  });
+
+  test("a configuration that can be neither read nor written fails with one line", async () => {
+    const e = brain("files");
+    // A file stands where the folder of the configuration would be, on every system.
+    const config = join(e.parent, "blocked", "config.yaml");
+    writeFileSync(join(e.parent, "blocked"), "");
+    const set = ["brain", "settings", "set", "hygiene.resolver_cmd", "./typed.sh"];
+    // Nothing says that this is a scratch brain, so the call states the owner.
+    const refused = await runCli([...set, "--vault", e.vault, OWNER_STATEMENT_FLAG], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: config, OPEN_SECOND_BRAIN_SESSION_ROLE: "" },
+    });
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toStartWith("error: settings set failed: ");
+    expect(refused.stderr.trimEnd().split("\n")).toHaveLength(1);
   });
 
   test("a blank command is refused, and get and unset name the line of this machine", async () => {
@@ -343,6 +370,30 @@ describe("the doctors name what is left", () => {
       expect(said + full.stdout + full.stderr).not.toContain("secret.sh");
     });
   }
+
+  test("a block that is no map is settings that cannot be read, where no line names a command", async () => {
+    const e = makeStoreEnv("o2b-command-scalar-", { dualWrite: false });
+    env = e;
+    writeFileSync(brainConfigPath(e.vault), "schema_version: 1\nhygiene: 42\n");
+    const said = await plainMessage();
+    expect(said).toContain("could not be read");
+    expect(said).not.toContain(NONE);
+  });
+
+  test("a vault given on the line is judged by the store the settings are read from", async () => {
+    const e = makeStoreEnv("o2b-command-other-vault-", { legacyTree: false });
+    env = e;
+    switchDevice(e.storeRoot);
+    inStore(e, "brain.hygiene.resolver_cmd", "./brains-secret.sh");
+    const other = join(e.parent, "other");
+    mkdirSync(other);
+    const plain = await cli(["doctor", "--json", "--vault", other]);
+    const { checks } = JSON.parse(plain.stdout) as {
+      checks: Array<{ name: string; message: string }>;
+    };
+    const check = checks.find(({ name }) => name === "machine_commands")!;
+    expect(check.message).toContain("hygiene.resolver_cmd");
+  });
 
   test("a folder in the place of the settings file is settings that cannot be read", async () => {
     const e = makeStoreEnv("o2b-command-folder-", { dualWrite: false });

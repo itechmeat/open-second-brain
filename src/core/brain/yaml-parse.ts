@@ -31,7 +31,6 @@ type ParsedBlockValue =
 export type ParsedBlock = Record<string, ParsedBlockValue>;
 
 interface Line {
-  readonly raw: string;
   readonly indent: number;
   readonly content: string;
   readonly lineNumber: number;
@@ -165,7 +164,6 @@ function splitLines(text: string): Line[] {
     }
     const indent = content.length - content.trimStart().length;
     out.push({
-      raw,
       indent,
       content: content.slice(indent),
       lineNumber,

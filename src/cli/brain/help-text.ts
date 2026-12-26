@@ -20,7 +20,7 @@ import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
-import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
+import { MACHINE_COMMAND_SETTINGS, OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
 import { OWNER_CALL_HELP, OWNER_STATEMENT_FLAG } from "../../core/store/constants.ts";
 import {
   RECALL_TELEMETRY_MODES,
@@ -121,7 +121,7 @@ Brain verbs (observing memory):
   tune                Self-tuning recall: grid-evaluate, persist, inspect, reset
   attr                Typed-page attribute fields: assign, remove, show (schema-pack declared)
   tiers               Frontmatter tier guard: check identity-field drift, restore or accept
-  secret              Capability-gated secret custody: set, list, rm, run, lock, unlock, unwrap, export, import (use w/o exposure)
+  secret              Capability-gated secret custody: set, list, confirm, rm, run, lock, unlock, unwrap, export, import (use w/o exposure)
   maintenance         Quiet-window, lease-guarded lane (dream, reindex, bridges, clusters, custom tasks)
   audit               Render a preference's full mutation audit trail
   morning-brief       Session-start summary: top prefs, open questions, recent notes
@@ -1072,7 +1072,7 @@ export const VERB_HELP: Record<string, string> = {
     "switched to the brain store a change is a shared settings record with human\n" +
     "authority, which an agent cannot override; before that it edits the settings file.\n" +
     "Some settings are the owner's alone, each a safety or privacy boundary:\n" +
-    `${[...OPERATOR_ONLY_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
+    `${[...OPERATOR_ONLY_SETTINGS, ...MACHINE_COMMAND_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
     "Of set and unset of these:\n" +
     OWNER_CALL_HELP,
   "migrate-store":

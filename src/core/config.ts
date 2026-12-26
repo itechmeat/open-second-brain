@@ -60,7 +60,7 @@ export {
   resolveDefaultConfigPath,
 } from "./paths/index.ts";
 export { ConfigReadError } from "./paths/index.ts";
-import { ConfigReadError } from "./paths/index.ts";
+import { brainLinesOf, ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BRAIN_CONFIG_FILE } from "./brain/path-constants.ts";
@@ -337,9 +337,7 @@ export function replaceDeclaredList(
 function configBody(discovery: ConfigDiscovery, key: string, value: string): string {
   const written = new Map<string, string>();
   const text = discovery.exists ? readFileSync(discovery.path, "utf8") : "";
-  for (const [, name, raw] of text.matchAll(/^[^\S\r\n]*(brain_[^:\r\n]*?)[^\S\r\n]*:(.*)$/gm)) {
-    written.set(name!, raw!.trim());
-  }
+  for (const { key: name, raw } of brainLinesOf(text)) written.set(name, raw);
   written.delete(key);
   return Object.entries({ ...discovery.data, [key]: value })
     .map(([k, v]) => `${k}: ${written.get(k) ?? `"${v}"`}\n`)
@@ -629,14 +627,20 @@ export function machineConfiguredVault(
  * where the config at `configPath` names `vault` itself: they type it in
  * another session, where `VAULT_DIR` or the link of a project is not what it
  * is here. Without `configPath` the config of this account counts, whatever
- * the running operation was given.
+ * the running operation was given. Which vault an unreadable config names is
+ * unknown, so the call names this one.
  */
 export async function vaultFlagFor(
   vault: string,
   configPath: string = configPathFromEnv(processDirsEnv()),
 ): Promise<string> {
   if (vault === noVaultRoot()) return "";
-  const configured = machineConfiguredVault(discoverConfig(configPath));
+  let configured: string | null = null;
+  try {
+    configured = machineConfiguredVault(discoverConfig(configPath));
+  } catch (err) {
+    if (!(err instanceof ConfigReadError)) throw err;
+  }
   if (configured !== null && landingPath(configured) === landingPath(vault)) return "";
   const { platformWord } = await import("./shell-quote.ts");
   return ` --vault ${platformWord(vault)}`;
@@ -1863,15 +1867,21 @@ function readBrainYamlFor(path: string, field: string | null): Record<string, un
 }
 
 /**
- * Whether the settings file of `vault` may hold one of `fields`: `true` too
- * when it cannot be read. A cheap look for a caller that opens the reader of
- * the settings only where there is something to say.
+ * Whether the settings file of `vault` may hold one of the settings `names`
+ * (`<block>.<field>`): `true` too when the file, or the block of one, cannot
+ * be read. A cheap look for a caller that opens the reader of the settings
+ * only where there is something to say.
  */
-export function brainYamlMayHold(vault: string, fields: ReadonlyArray<string>): boolean {
+export function brainYamlMayHold(vault: string, names: ReadonlyArray<string>): boolean {
   try {
     const parsed = readBrainYamlFor(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE), null);
-    const text = JSON.stringify(parsed);
-    return fields.some((field) => text.includes(field));
+    return names.some((name) => {
+      const dot = name.indexOf(".");
+      const block = parsed?.[name.slice(0, dot)];
+      if (block === undefined) return false;
+      const isMap = typeof block === "object" && block !== null && !Array.isArray(block);
+      return !isMap || Object.hasOwn(block, name.slice(dot + 1));
+    });
   } catch {
     return true;
   }

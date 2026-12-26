@@ -39,6 +39,17 @@ for (const [what, write, added] of WRITERS) {
   });
 }
 
+test("a character that only looks like a line end begins no line of its own", () => {
+  const own = 'brain_hygiene_resolver_cmd: "./own.sh"';
+  for (const code of [0x2028, 0x2029, 0x0d]) {
+    const path = join(mkTemp("o2b-brain-lines-separator-"), "config.yaml");
+    const note = `brain_snapshots_note: "x${String.fromCodePoint(code)}brain_hygiene_resolver_cmd: ./other.sh #"`;
+    writeFileSync(path, `${own}\n${note}\n`);
+    setConfigValue("timezone", "UTC", path);
+    expect(readFileSync(path, "utf8")).toBe(`${own}\n${note}\ntimezone: "UTC"\n`);
+  }
+});
+
 test("of two lines of one setting the one that counts is kept", () => {
   const path = join(mkTemp("o2b-brain-lines-twice-"), "config.yaml");
   writeFileSync(path, "brain_x_y: 1\nbrain_x_y: 'a\\b'\n");

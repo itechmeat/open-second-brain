@@ -2257,6 +2257,15 @@ function parseSimpleYaml(text) {
   }
   return data;
 }
+function brainLinesOf(text) {
+  return text.split(/\r?\n/).flatMap((rawLine, at) => {
+    const line = rawLine.trim();
+    const idx = line.indexOf(":");
+    if (!line.startsWith("brain_") || idx === -1)
+      return [];
+    return [{ key: line.slice(0, idx).trim(), raw: line.slice(idx + 1).trim(), line: at + 1 }];
+  });
+}
 function bracketsOpened(line) {
   let opened = 0;
   for (const sign of line.replace(/"(?:[^"\\]|\\.?)*(?:"|$)/g, "")) {
@@ -3516,6 +3525,7 @@ var init_constants = __esm(() => {
     "--no-vault",
     "--read-only",
     "--allow-writes",
+    "--replace",
     OWNER_STATEMENT_FLAG
   ]));
   SETTING_KEYS = Object.freeze([
@@ -5585,9 +5595,8 @@ function declaredListSource(path) {
 function configBody(discovery, key, value) {
   const written = new Map;
   const text = discovery.exists ? readFileSync4(discovery.path, "utf8") : "";
-  for (const [, name, raw] of text.matchAll(/^[^\S\r\n]*(brain_[^:\r\n]*?)[^\S\r\n]*:(.*)$/gm)) {
-    written.set(name, raw.trim());
-  }
+  for (const { key: name, raw } of brainLinesOf(text))
+    written.set(name, raw);
   written.delete(key);
   return Object.entries({ ...discovery.data, [key]: value }).map(([k, v]) => `${k}: ${written.get(k) ?? `"${v}"`}
 `).join("");
@@ -14529,7 +14538,8 @@ function machineStatePathIn(root, ...segments) {
 }
 function machineRecordPath(vault, name) {
   const dir = deviceStateDir(null);
-  return pathIsInside(landingPath(dir), landingPath(vault)) ? null : join33(dir, name);
+  const travelling = [vault, resolveConfiguredStoreRoot().root].map(landingPath);
+  return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join33(dir, name);
 }
 function machineRecordKey(path) {
   const real = landingPath(path);
@@ -20482,6 +20492,7 @@ __export(exports_store, {
   resolveSecretReadOnly: () => resolveSecretReadOnly,
   secretsDir: () => secretsDir,
   setSecret: () => setSecret,
+  startableSecret: () => startableSecret,
   steeringRefusal: () => steeringRefusal,
   steersPrograms: () => steersPrograms,
   storeLockedForThisProcess: () => storeLockedForThisProcess,
@@ -20576,6 +20587,9 @@ function normalizeAllowPatterns(patterns) {
 function withSecretsLock(vault, fn, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+  return holdSecretsLock(vault, fn, protectToOwner);
+}
+function holdSecretsLock(vault, fn, protectToOwner) {
   const maxAttempts = 20;
   let release = null;
   let lastError;
@@ -20660,26 +20674,35 @@ function listSecretsHere(vault, protectToOwner) {
   const { secrets } = readStore(vault, protectToOwner);
   return Object.entries(secrets).map(([name, stored]) => ({
     ...toMetadata(name, stored),
-    confirmed: !steersPrograms(stored.env_var) && isConfirmed(name, stored)
+    confirmed: hasStoredForm(stored) && !steersPrograms(stored.env_var) && isConfirmed(name, stored)
   })).toSorted((a, b) => a.name.localeCompare(b.name));
 }
 function confirmSecret(vault, name, ctx, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const normalized = name.trim().toLowerCase();
-  const stored = readStore(vault, protectToOwner).secrets[normalized];
-  if (stored === undefined)
-    throw new Error(`unknown secret "${normalized}"`);
-  if (steersPrograms(stored.env_var))
-    throw steeringRefusal(normalized, stored.env_var);
-  if (!isValidSecretName(normalized) || !isValidSecretEnvVar(stored.env_var)) {
-    throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
-  }
-  normalizeAllowPatterns(stored.allow);
-  const blocked = confirmationBlocked(vault);
-  if (blocked !== null)
-    throw new Error(blocked);
-  recordConfirmed(vault, [[normalized, stored]], ctx.now, protectToOwner);
+  const read = () => {
+    const found = readStore(vault, protectToOwner).secrets[normalized];
+    if (found === undefined)
+      throw new Error(`unknown secret "${normalized}"`);
+    return found;
+  };
+  read();
+  const stored = holdSecretsLock(vault, () => {
+    const entry = read();
+    const steers = hasStoredForm(entry) && steersPrograms(entry.env_var);
+    if (steers)
+      throw steeringRefusal(normalized, entry.env_var);
+    if (!isValidSecretName(normalized) || !hasStoredForm(entry) || !isValidSecretEnvVar(entry.env_var)) {
+      throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
+    }
+    normalizeAllowPatterns(entry.allow);
+    const blocked = confirmationBlocked(vault);
+    if (blocked !== null)
+      throw new Error(blocked);
+    recordConfirmed(vault, [[normalized, entry]], ctx.now, protectToOwner);
+    return entry;
+  }, protectToOwner);
   const { env_var, allow } = stored;
   audit(vault, ctx, "secret_confirmed", normalized, { env_var, allow });
   return toMetadata(normalized, stored);
@@ -20703,6 +20726,14 @@ function removeSecret(vault, name, ctx, protectToOwner) {
   return removed;
 }
 function resolveSecretForExec(vault, name, ctx, protectToOwner) {
+  const { name: normalized, stored } = startableSecret(vault, name, ctx, protectToOwner);
+  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+  const value = decryptValue(key, stored);
+  touchLastUsed(vault, normalized, ctx.now, protectToOwner);
+  audit(vault, ctx, "secret_resolved_for_exec", normalized, { env_var: stored.env_var });
+  return { name: normalized, env_var: stored.env_var, allow: stored.allow, value };
+}
+function startableSecret(vault, name, ctx, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const file = readStore(vault, protectToOwner);
@@ -20717,11 +20748,7 @@ function resolveSecretForExec(vault, name, ctx, protectToOwner) {
     audit(vault, ctx, "secret_exec_denied", normalized, { command: ctx.command, reason }, false);
     throw refused;
   }
-  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
-  const value = decryptValue(key, stored);
-  touchLastUsed(vault, normalized, ctx.now, protectToOwner);
-  audit(vault, ctx, "secret_resolved_for_exec", normalized, { env_var: stored.env_var });
-  return { name: normalized, env_var: stored.env_var, allow: stored.allow, value };
+  return { name: normalized, stored };
 }
 function resolveSecretReadOnly(vault, name, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -20800,7 +20827,10 @@ function custodyTargets(vault, protectToOwner) {
   return targets;
 }
 function confirmationBlocked(vault) {
-  return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_VAULT : null;
+  return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_BRAIN : null;
+}
+function hasStoredForm({ env_var, allow }) {
+  return typeof env_var === "string" && Array.isArray(allow) && allow.every((pattern) => typeof pattern === "string");
 }
 function digestOf(name, { env_var, allow, ciphertext, iv, tag }) {
   return createHash13("sha256").update(JSON.stringify([name, env_var, allow, ciphertext, iv, tag])).digest("hex");
@@ -20831,10 +20861,10 @@ function allWrittenHere(vault, protectToOwner) {
 }
 function admitUnconfirmed(vault, now, protectToOwner) {
   requireOwnerProtection(protectToOwner);
-  if (confirmationBlocked(vault) !== null || !allWrittenHere(vault, protectToOwner))
-    return;
-  const { secrets } = readStore(vault, protectToOwner);
-  recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+  if (confirmationBlocked(vault) === null && allWrittenHere(vault, protectToOwner)) {
+    const { secrets } = readStore(vault, protectToOwner);
+    recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+  }
   const mark = join49(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
   writeFileSync8(mark, "", { mode: 384 });
 }
@@ -20855,13 +20885,14 @@ function confirmationsOf(vault, protectToOwner) {
   };
 }
 function refusalHere(vault, name, entry, protectToOwner) {
-  if (steersPrograms(entry.env_var))
+  const formed = hasStoredForm(entry);
+  if (formed && steersPrograms(entry.env_var))
     return steeringRefusal(name, entry.env_var);
-  if (confirmationsOf(vault, protectToOwner)(name, entry))
+  if (formed && confirmationsOf(vault, protectToOwner)(name, entry))
     return null;
   const blocked = confirmationBlocked(vault);
   return new SecretRefusedError(name, "not-confirmed", (vaultFlag) => {
-    const remedy = !isValidSecretName(name) ? `it is ${NOT_STORED_BY_SET}` : blocked ?? `look at its variable and its commands with ${typed("list", vaultFlag)}; ` + confirmCall(name, vaultFlag);
+    const remedy = !formed || !isValidSecretName(name) ? `it is ${NOT_STORED_BY_SET}` : blocked ?? `look at its variable and its commands with ${typed("list", vaultFlag)}; ` + confirmCall(name, vaultFlag);
     return `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`;
   });
 }
@@ -20973,7 +21004,7 @@ function audit(vault, ctx, action, name, details, ok = true) {
     details
   }, vault);
 }
-var SECRETS_SCHEMA_VERSION = 1, NOT_ALL_OURS_MARK = "not-all-written-here", CONFIRMED_FILE = "confirmed-secrets.json", CONFIRMED_SCHEMA_VERSION = 1, NAME_RE, ENV_VAR_RE, STEERING_PREFIXES, CREDENTIAL_SUFFIXES, STEERING_SUFFIXES, STEERING_NAMES, steeringVariableText = (envVar) => `the variable ${envVar} decides what programs load or start, so no secret is handed over in it; ` + "store the secret under another variable", typed = (words, vaultFlag) => `\`${commandForGivenConfig(`o2b brain secret ${words}${vaultFlag}`)}\``, SecretRefusedError, confirmCall = (name, vaultFlag) => `the owner confirms it with ${typed(`confirm ${name}`, vaultFlag)}`, NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again', STATE_IN_VAULT;
+var SECRETS_SCHEMA_VERSION = 1, NOT_ALL_OURS_MARK = "not-all-written-here", CONFIRMED_FILE = "confirmed-secrets.json", CONFIRMED_SCHEMA_VERSION = 1, NAME_RE, ENV_VAR_RE, STEERING_PREFIXES, CREDENTIAL_SUFFIXES, STEERING_SUFFIXES, STEERING_NAMES, steeringVariableText = (envVar) => `the variable ${envVar} decides what programs load or start, so no secret is handed over in it; ` + "store the secret under another variable", typed = (words, vaultFlag) => `\`${commandForGivenConfig(`o2b brain secret ${words}${vaultFlag}`)}\``, SecretRefusedError, confirmCall = (name, vaultFlag) => `the owner confirms it with ${typed(`confirm ${name}`, vaultFlag)}`, NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again', STATE_IN_BRAIN;
 var init_store = __esm(() => {
   init_fs_atomic();
   init_audit();
@@ -21035,7 +21066,7 @@ var init_store = __esm(() => {
       return this.text(vaultFlag);
     }
   };
-  STATE_IN_VAULT = "the state folder of this machine lies inside the vault, so nothing can be confirmed here; " + "move it out of the vault (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
+  STATE_IN_BRAIN = "the state folder of this machine lies inside the vault or the brain store, so nothing can be " + "confirmed here; move it out of there (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
 });
 
 // src/openclaw/index.ts

@@ -794,9 +794,10 @@ async function mayNameCommand(vault: string, config: string): Promise<boolean> {
     const { data } = discoverConfig(config);
     return (
       names.some((name) => Object.hasOwn(data, `brain_${name.replaceAll(".", "_")}`)) ||
-      brainYamlMayHold(vault, fields) ||
+      brainYamlMayHold(vault, names) ||
+      // The store the settings are read from is the configured one, whatever vault is looked at.
       (isStoreOnly({ vault, configPath: config }) &&
-        storedSettingMayHold(resolveConfiguredStoreRoot(config, vault).root, fields))
+        storedSettingMayHold(resolveConfiguredStoreRoot(config).root, fields))
     );
   } catch {
     return true;

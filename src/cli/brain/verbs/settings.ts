@@ -94,10 +94,13 @@ async function setCommandHere(
   if (command === "") return fail(`settings set failed: ${name} takes a command, not a blank text`);
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");
   const policy = openPolicy({ vault: null, configPath });
-  const { commandsOfMachine } = await policy.settingReads();
-  const there = commandsOfMachine(configPath).filter((line) => line.setting.name === name);
-  policy.close();
-  const last = there.at(-1);
+  let last: ReturnType<PolicyGroupsOf<"settingReads">["commandsOfMachine"]>[number] | undefined;
+  try {
+    const { commandsOfMachine } = await policy.settingReads();
+    last = commandsOfMachine(configPath).findLast((line) => line.setting.name === name);
+  } finally {
+    policy.close();
+  }
   if (last !== undefined && last.command !== command) {
     return fail(
       `settings set failed: line ${last.line} of this machine's configuration sets ${configKey} ` +
@@ -196,7 +199,11 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
       const { code, configKey } = err as { code?: string; configKey?: string };
       if (code === "machine_command" && sub === "set" && configKey !== undefined) {
         const name = positional[0]!.trim().replace(/^brain\./, "");
-        return setCommandHere(name, configKey, positional[1]!, context.config, json);
+        try {
+          return await setCommandHere(name, configKey, positional[1]!, context.config, json);
+        } catch (exc) {
+          return fail(`settings set failed: ${exc instanceof Error ? exc.message : String(exc)}`);
+        }
       }
       return code === "invalid_setting_value" ||
         code === "private_setting_value" ||
