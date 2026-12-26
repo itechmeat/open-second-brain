@@ -600,6 +600,7 @@ async function toolBrainHygiene(
     // threading every other destructive surface applies (write-side
     // trust, Task 7).
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
+    readable: readableAtContextReachOrUndefined(ctx),
   });
   return {
     mode,
