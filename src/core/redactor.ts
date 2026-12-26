@@ -1335,9 +1335,11 @@ const BASIC_AUTH_URL_RE =
 // The userinfo of an address whose scheme was hidden as a token
 // (`Authorization: Bearer https://user:pass@host`), which the pass above no
 // longer finds. A run stops at a quote that ends the string it stands in, and
-// at the next such address, so many of them in a row are each read once.
+// at the next such address, so many of them in a row are each read once. A
+// quote right before the colon belongs to the user name, unless a space or the
+// start of a value follows, as after a quoted key.
 const HIDDEN_SCHEME_USERINFO_RE = new RegExp(
-  `(${PLACEHOLDER_PATTERN}://)(?:(?:(?!${STRING_END})[^\\s/:@]){0,256}:(?!\\d{1,5}/)(?:(?!${STRING_END}|${PLACEHOLDER_PATTERN}://)[^\\s@]){1,4096}|` +
+  `(${PLACEHOLDER_PATTERN}://)(?:(?:(?!${STRING_END})[^\\s/:@]|["'](?=:[^\\s"'[{])){0,256}:(?!\\d{1,5}/)(?:(?!${STRING_END}|${PLACEHOLDER_PATTERN}://)[^\\s@]){1,4096}|` +
     `(?:(?!${STRING_END})[^\\s/:?#@]){1,4096})@(?:(?:(?!${STRING_END})[^\\s/?#@]){1,4096}@)*`,
   "g",
 );

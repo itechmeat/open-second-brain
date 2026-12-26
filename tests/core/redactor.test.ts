@@ -122,6 +122,7 @@ describe("redactRawOutput (cross-module backward compat)", () => {
     [`https://user:a"${secret}@host`, hidden],
     [`https://o'user:${secret}@host`, hidden],
     [`https://o'${secret}@host`, hidden],
+    [`https://o':${secret}@host`, hidden],
     [`https://user:a@b'${secret}@host`, hidden],
     [`git+ssh://user:${secret}@host`, hidden],
   ])("an address in the place of a Bearer token keeps no credential (%#)", (address, shown) => {
@@ -146,6 +147,8 @@ describe("redactRawOutput (cross-module backward compat)", () => {
       "host/a",
       "host:5173/@vite/client",
       'host:5173","mail":"a@b',
+      'host":"a@b',
+      'host":true,"mail":"a@b',
       "host/a:b@c",
     ]) {
       expect(redactRawOutput(`Authorization: Bearer https://${rest}`)).toBe(
