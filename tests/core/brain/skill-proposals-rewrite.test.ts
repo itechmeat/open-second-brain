@@ -13,7 +13,15 @@
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -29,6 +37,7 @@ import {
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
   skillProposalAcceptedPath,
+  skillProposalPendingPath,
 } from "../../../src/core/brain/paths.ts";
 import {
   skillAcceptJournalPath,
@@ -573,6 +582,30 @@ describe("the journal captures prior content", () => {
       expect(readFileSync(recovered!.keptCopy!, "utf8")).toBe(INCUMBENT_BODY);
     },
   );
+
+  test("an accept that first takes back another one names the text it kept", () => {
+    const { slug } = seedCompletedGateRound();
+    const skillPath = writeIncumbentUnderVaultSkills();
+    writeFileSync(skillPath, "---\nname: example-skill\nlocked: true\n---\n\nMine now.\n");
+    const lane = join(vault, "Brain", "skill-proposals");
+    cpSync(skillProposalPendingPath(vault, slug), skillProposalPendingPath(vault, "other"));
+    const prior = join(lane, "accept-journal", "other.prior.md");
+    mkdirSync(dirname(prior), { recursive: true });
+    writeFileSync(prior, INCUMBENT_BODY);
+    writeSkillAcceptJournal(vault, {
+      slug: "other",
+      id: "prop-other",
+      phase: "materialize",
+      startedAt: "2026-06-01T09:00:00.000Z",
+      acceptedExisted: false,
+      materializedExisted: true,
+      materializedPath: skillPath,
+      priorContentPath: prior,
+    });
+    const { status, keptCopies } = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot });
+    expect(status).toBe("accepted");
+    expect(keptCopies!.map((path) => readFileSync(path, "utf8"))).toEqual([INCUMBENT_BODY]);
+  });
 
   test("the copy is read beside the journal, whatever path the journal recorded", () => {
     const { slug } = stagePromoted();

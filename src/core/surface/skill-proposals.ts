@@ -225,6 +225,11 @@ export interface SkillProposalReviewResult {
    * without re-deriving it from the proposal's pattern kind.
    */
   readonly skillPath?: string;
+  /**
+   * Set when this accept first resolved an earlier one that had stopped, and
+   * kept the text a locked skill had before ({@link SkillAcceptRecovery.keptCopy}).
+   */
+  readonly keptCopies?: ReadonlyArray<string>;
 }
 
 /**
@@ -1229,7 +1234,11 @@ export function acceptSkillProposal(
 
   const lock = acquireAcceptLock(vault);
   try {
-    resolveOutstandingAccepts(vault, snapshotGate, recoverableAcceptJournals(vault));
+    const keptCopies = resolveOutstandingAccepts(
+      vault,
+      snapshotGate,
+      recoverableAcceptJournals(vault),
+    ).flatMap(({ keptCopy }) => keptCopy ?? []);
 
     const pendingPath = skillProposalPendingPath(vault, slug);
     if (!proposalPageShown(vault, pendingPath, opts.readable)) {
@@ -1451,6 +1460,7 @@ export function acceptSkillProposal(
       ...(skillDraft === null
         ? { procedurePath: materializedPath }
         : { skillPath: materializedPath }),
+      ...(keptCopies.length > 0 ? { keptCopies } : {}),
     };
   } finally {
     lock.release();

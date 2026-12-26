@@ -420,6 +420,12 @@ function accept(argv: string[]): number {
   }
 
   process.stdout.write(`accepted ${result.id}\n`);
+  for (const path of result.keptCopies ?? []) {
+    process.stdout.write(
+      `  an earlier accept was taken back; the skill it changed is locked and stays, ` +
+        `the text it had before is kept in ${path}\n`,
+    );
+  }
   return 0;
 }
 
