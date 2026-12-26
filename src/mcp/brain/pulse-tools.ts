@@ -477,7 +477,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               details: {
                 ...nullableString,
                 description:
-                  "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...) links, **bold**, `code`, quotes, headings. One option a line, numbered for a choice.",
+                  "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...), **bold**, `code` (names with _ or *), quotes, headings. Number options, one a line.",
               },
               waiting: {
                 type: ["string", "null"],

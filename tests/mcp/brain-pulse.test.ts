@@ -816,8 +816,8 @@ describe("no board language (change pulse-writing-language)", () => {
     // Details are written in lines (change pulse-notices, D6): one option per
     // line, numbered for a choice, and what the pages draw of them.
     expect(change["details"]!.description).toBe(
-      "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...) links, " +
-        "**bold**, `code`, quotes, headings. One option a line, numbered for a choice.",
+      "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...), " +
+        "**bold**, `code` (names with _ or *), quotes, headings. Number options, one a line.",
     );
     expect(change["details"]!.description.length).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
     // The change text (design D15), written for the ear (change pulse-spoken-text):
