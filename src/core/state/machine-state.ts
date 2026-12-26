@@ -407,17 +407,18 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
  * The file `name` in the state folder of all stores, for a record of this
  * machine about `vault` that must not travel with it; `null` where that
  * folder lies inside the vault or the configured brain store, by its real
- * path. A store that cannot be resolved is in use for nothing, as for the
- * layout of the state, so it does not stop a call that starts no command.
+ * path, or where that store cannot be resolved, since then nothing says
+ * where the folder must not lie.
  */
 export function machineRecordPath(vault: string, name: string): string | null {
   const dir = deviceStateDir(null);
-  const travelling = [landingPath(vault)];
+  let store: string;
   try {
-    travelling.push(landingPath(resolveConfiguredStoreRoot().root));
+    store = resolveConfiguredStoreRoot().root;
   } catch {
-    // Judged by the vault alone.
+    return null;
   }
+  const travelling = [vault, store].map(landingPath);
   return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join(dir, name);
 }
 

@@ -335,22 +335,33 @@ describe("a secret in a vault", () => {
     expect(lstatSync(mark).isFile()).toBe(true);
   });
 
-  test("an entry that is no object is no secret, and hides no other one", () => {
+  test("an entry that is no object hides no other one, and stays in the store", async () => {
     set();
     const stored = JSON.parse(readFileSync(storeFile(), "utf8")) as { secrets: object };
     writeFileSync(
       storeFile(),
       JSON.stringify({ ...stored, secrets: { none: null, ...stored.secrets } }),
     );
-    expect(listSecretsHere(env.vault, restrictToOwner).map(({ name }) => name)).toEqual(["api"]);
-    expect(() => confirmSecret(env.vault, "none", CTX, restrictToOwner)).toThrow(/unknown secret/);
+    const here = listSecretsHere(env.vault, restrictToOwner);
+    expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([
+      ["api", true],
+      ["none", false],
+    ]);
+    expect(() => confirmSecret(env.vault, "none", CTX, restrictToOwner)).toThrow(/not in a form/);
+    // A run stamps the use of one entry and writes the others back as they were.
+    await run();
+    const after = JSON.parse(readFileSync(storeFile(), "utf8")) as { secrets: object };
+    expect(after.secrets).toHaveProperty("none", null);
   });
 
-  test("a store that cannot be resolved stops no list and no confirmed secret", () => {
+  test("where the store cannot be resolved secrets are listed, and none starts a command", async () => {
     set();
+    expect(confirmed()).toBe(true);
     process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(env.vault, "notes");
     expect(() => resolveConfiguredStoreRoot()).toThrow();
-    expect(confirmed()).toBe(true);
+    expect(confirmed()).toBe(false);
+    expect((await refusal()).message).toContain("cannot be found");
+    expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/cannot be found/);
   });
 
   test("a confirmation waits for a writer of the secrets, and records what stands then", () => {
@@ -442,6 +453,27 @@ describe("a store of this machine", () => {
 
     // A folder of secrets in the vault: whose they are can no longer be told.
     mkdirSync(join(env.vault, ".open-second-brain", "secrets"), { recursive: true });
+    expect((await refusal()).reason).toBe("not-confirmed");
+  });
+
+  test("secrets of a copy from the vault that broke off are not of this machine", async () => {
+    open({ partitions: PARTITIONS, legacyTree: false });
+    set();
+    const inVault = join(env.vault, ".open-second-brain");
+    const own = dirname(custodyDir());
+    cpSync(custodyDir(), join(inVault, "secrets"), { recursive: true });
+    mkdirSync(join(inVault, "zz"));
+    writeFileSync(join(inVault, "zz", "last"), "");
+    // On the next machine a file stands where the last folder would go.
+    onMachine("next");
+    const there = join(env.parent, "next", relative(join(env.parent, "state"), own));
+    mkdirSync(there, { recursive: true });
+    writeFileSync(join(there, "zz"), "");
+    expect(confirmed()).toBe(false);
+    expect(existsSync(join(there, "secrets", "secrets.json"))).toBe(true);
+    rmSync(inVault, { recursive: true });
+    forgetMachineStateCache();
+    expect(confirmed()).toBe(false);
     expect((await refusal()).reason).toBe("not-confirmed");
   });
 

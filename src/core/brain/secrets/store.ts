@@ -815,8 +815,9 @@ interface ConfirmedFile {
 
 const NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again';
 const STATE_IN_BRAIN =
-  "the state folder of this machine lies inside the vault or the brain store, so nothing can be " +
-  "confirmed here; move it out of there (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
+  "the state folder of this machine lies inside the vault or the brain store, or the brain store " +
+  "cannot be found, so nothing can be confirmed here; move the folder out of there " +
+  "(XDG_STATE_HOME, or LOCALAPPDATA on Windows), or repair the configuration of the store";
 
 /** Why nothing can be confirmed on this machine for `vault`; `null` when it can. */
 export function confirmationBlocked(vault: string): string | null {
@@ -824,11 +825,11 @@ export function confirmationBlocked(vault: string): string | null {
 }
 
 /** Whether an entry has the form `set` stores; a store that was edited elsewhere can hold any. */
-function hasStoredForm({ env_var, allow }: StartsWith): boolean {
+function hasStoredForm(entry: StartsWith | null): boolean {
   return (
-    typeof env_var === "string" &&
-    Array.isArray(allow) &&
-    allow.every((pattern) => typeof pattern === "string")
+    typeof entry?.env_var === "string" &&
+    Array.isArray(entry.allow) &&
+    entry.allow.every((pattern) => typeof pattern === "string")
   );
 }
 
@@ -981,7 +982,9 @@ function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProte
 
 // ----- Internals -------------------------------------------------------------
 
-function toMetadata(name: string, stored: StoredSecret): SecretMetadata {
+function toMetadata(name: string, entry: StoredSecret | null): SecretMetadata {
+  // A store that was edited elsewhere can hold no object there; it is listed, not hidden.
+  const stored = (entry ?? {}) as StoredSecret;
   return {
     name,
     env_var: stored.env_var,
@@ -1023,11 +1026,10 @@ export function readStore(vault: string, protectToOwner: OwnerProtection): Secre
   if (secrets === null || typeof secrets !== "object" || Array.isArray(secrets)) {
     throw new Error(`secrets store is corrupt: ${path}`);
   }
-  // What is no object holds no secret, and must not hide the others.
-  const entries = Object.entries(secrets as Record<string, StoredSecret | null>).filter(
-    (entry): entry is [string, StoredSecret] => typeof entry[1] === "object" && entry[1] !== null,
-  );
-  return { version: SECRETS_SCHEMA_VERSION, secrets: Object.fromEntries(entries) };
+  return {
+    version: SECRETS_SCHEMA_VERSION,
+    secrets: { ...(secrets as Record<string, StoredSecret>) },
+  };
 }
 
 export function writeStore(

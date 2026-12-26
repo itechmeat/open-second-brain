@@ -90,19 +90,20 @@ const shown = (text: string): string =>
     (character) => `\\u{${character.codePointAt(0)!.toString(16)}}`,
   );
 
-const allowText = (allow: ReadonlyArray<string>): string =>
-  // A store that was edited elsewhere can hold any value there, and none.
-  !Array.isArray(allow)
-    ? `(no list) ${shown(String(allow))}`
-    : allow.length === 0
-      ? "(exec denied)"
-      : shown(allow.join(", "));
+/** A stored value as text. A store that was edited elsewhere can hold any value, and none. */
+const storedText = (value: unknown): string =>
+  shown(typeof value === "string" ? value : `(no text) ${JSON.stringify(value)}`);
+
+const allowText = (allow: ReadonlyArray<string>): string => {
+  if (!Array.isArray(allow)) return storedText(allow);
+  return allow.length === 0 ? "(exec denied)" : allow.map(storedText).join(", ");
+};
 
 /** What a stored secret may start, in one line. */
 const startsText = (
   secret: Pick<ReturnType<CustodyDoor["listSecretsHere"]>[number], "name" | "env_var" | "allow">,
 ): string =>
-  `${shown(secret.name)}  env: ${shown(String(secret.env_var))}  allow: ${allowText(secret.allow)}`;
+  `${shown(secret.name)}  env: ${storedText(secret.env_var)}  allow: ${allowText(secret.allow)}`;
 
 /** The declared egress site of the bundle export (src/core/egress/registry.ts). */
 const BUNDLE_EGRESS_SITE = "brain-secret-bundle-export" as const;

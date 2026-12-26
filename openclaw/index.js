@@ -14366,16 +14366,19 @@ function adoptFolder(from, to) {
 function seedFolderOnce(from, to, marker) {
   if (existsSync7(marker) || !existsSync7(from))
     return;
+  const begun = `${marker}.begun`;
   try {
+    mkdirSync8(dirname21(marker), { recursive: true });
+    writeFileSync3(begun, "");
     const seeded = [];
     for (const file of filesBelow(from)) {
       const rel = relative10(from, file);
       if (copyNoClobber(file, join32(to, rel)))
         seeded.push(rel.split(sep8).join("/"));
     }
-    mkdirSync8(dirname21(marker), { recursive: true });
     writeFileSync3(marker, `${JSON.stringify({ from, seeded }, null, 2)}
 `);
+    tryUnlink(begun);
   } catch {}
 }
 var ADOPT_CONFLICTS_DIR = "adopt-conflicts", TEMP_INFIX = ".adopt-", TEMP_NAME_RE, COPY_CHUNK_BYTES2;
@@ -14538,10 +14541,13 @@ function machineStatePathIn(root, ...segments) {
 }
 function machineRecordPath(vault, name) {
   const dir = deviceStateDir(null);
-  const travelling = [landingPath(vault)];
+  let store;
   try {
-    travelling.push(landingPath(resolveConfiguredStoreRoot().root));
-  } catch {}
+    store = resolveConfiguredStoreRoot().root;
+  } catch {
+    return null;
+  }
+  const travelling = [vault, store].map(landingPath);
   return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join33(dir, name);
 }
 function machineRecordKey(path) {
@@ -20832,8 +20838,8 @@ function custodyTargets(vault, protectToOwner) {
 function confirmationBlocked(vault) {
   return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_BRAIN : null;
 }
-function hasStoredForm({ env_var, allow }) {
-  return typeof env_var === "string" && Array.isArray(allow) && allow.every((pattern) => typeof pattern === "string");
+function hasStoredForm(entry) {
+  return typeof entry?.env_var === "string" && Array.isArray(entry.allow) && entry.allow.every((pattern) => typeof pattern === "string");
 }
 function digestOf(name, { env_var, allow, ciphertext, iv, tag }) {
   return createHash13("sha256").update(JSON.stringify([name, env_var, allow, ciphertext, iv, tag])).digest("hex");
@@ -20936,7 +20942,8 @@ function forgetConfirmed(vault, name, protectToOwner) {
     return;
   changeConfirmed(vault, protectToOwner, (names) => Object.hasOwn(names, name) && delete names[name]);
 }
-function toMetadata(name, stored) {
+function toMetadata(name, entry) {
+  const stored = entry ?? {};
   return {
     name,
     env_var: stored.env_var,
@@ -20968,8 +20975,10 @@ function readStore(vault, protectToOwner) {
   if (secrets === null || typeof secrets !== "object" || Array.isArray(secrets)) {
     throw new Error(`secrets store is corrupt: ${path}`);
   }
-  const entries = Object.entries(secrets).filter((entry) => typeof entry[1] === "object" && entry[1] !== null);
-  return { version: SECRETS_SCHEMA_VERSION, secrets: Object.fromEntries(entries) };
+  return {
+    version: SECRETS_SCHEMA_VERSION,
+    secrets: { ...secrets }
+  };
 }
 function writeStore(vault, file, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -21067,7 +21076,7 @@ var init_store = __esm(() => {
       return this.text(vaultFlag);
     }
   };
-  STATE_IN_BRAIN = "the state folder of this machine lies inside the vault or the brain store, so nothing can be " + "confirmed here; move it out of there (XDG_STATE_HOME, or LOCALAPPDATA on Windows)";
+  STATE_IN_BRAIN = "the state folder of this machine lies inside the vault or the brain store, or the brain store " + "cannot be found, so nothing can be confirmed here; move the folder out of there " + "(XDG_STATE_HOME, or LOCALAPPDATA on Windows), or repair the configuration of the store";
 });
 
 // src/openclaw/index.ts

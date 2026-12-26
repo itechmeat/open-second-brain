@@ -137,13 +137,20 @@ describe("o2b brain secret confirm", () => {
     const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
     const stored = JSON.parse(readFileSync(file, "utf8"));
     const { api } = stored.secrets;
-    const bent = { a: { env_var: undefined }, b: { allow: undefined }, c: { allow: "*" } };
+    const bent = {
+      a: { env_var: undefined },
+      b: { allow: undefined },
+      c: { allow: "*" },
+      d: { allow: { toString: "x" } },
+      e: { allow: [{ toString: null }] },
+    };
     for (const [name, change] of Object.entries(bent)) stored.secrets[name] = { ...api, ...change };
+    stored.secrets.f = null;
     writeFileSync(file, JSON.stringify(stored));
     const listed = await on("one", ["list", "--vault", vault]);
     expect(listed.returncode).toBe(0);
     const lines = listed.stdout.trimEnd().split("\n").slice(1);
-    expect(lines.map((line) => line.trim()[0])).toEqual(["a", "a", "b", "c"]);
+    expect(lines.map((line) => line.trim()[0])).toEqual(["a", "a", ..."bcdef"]);
     expect(lines.map((line) => line.endsWith("confirmed here: yes"))).toEqual(
       lines.map((line) => line.includes("  api  ")),
     );

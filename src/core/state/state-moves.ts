@@ -295,18 +295,22 @@ export function adoptFolder(from: string, to: string): boolean {
  * Copy every regular file below `from` that `to` lacks, once: `marker`
  * records the seeding, so a file deleted from `to` later is not brought
  * back. `from` is only read. Never throws; a failed seeding is retried by
- * the next process.
+ * the next process, and `<marker>.begun` beside the marker says until then
+ * that some files may have come from `from`.
  */
 export function seedFolderOnce(from: string, to: string, marker: string): void {
   if (existsSync(marker) || !existsSync(from)) return;
+  const begun = `${marker}.begun`;
   try {
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(begun, "");
     const seeded: string[] = [];
     for (const file of filesBelow(from)) {
       const rel = relative(from, file);
       if (copyNoClobber(file, join(to, rel))) seeded.push(rel.split(sep).join("/"));
     }
-    mkdirSync(dirname(marker), { recursive: true });
     writeFileSync(marker, `${JSON.stringify({ from, seeded }, null, 2)}\n`);
+    tryUnlink(begun);
   } catch {
     // Retried by the next process.
   }
