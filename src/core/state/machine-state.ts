@@ -403,29 +403,35 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
   return path;
 }
 
-/** Where the record `name` of this machine lies, also while {@link machineRecordPath} withholds it. */
-export function machineRecordFile(name: string): string {
-  return join(deviceStateDir(null), name);
+/** The configured store root, or `null` where the configuration of it is refused. */
+function storeRootOrNull(): string | null {
+  try {
+    return resolveConfiguredStoreRoot().root;
+  } catch {
+    return null;
+  }
 }
 
 /**
  * The file `name` in the state folder of all stores, for a record of this
  * machine about `vault` that must not travel with it; `null` where that
  * folder lies inside the vault or the configured brain store, by its real
- * path, or where that store cannot be resolved, since then nothing says
- * where the folder must not lie.
+ * path. Without a store root it is judged by the vault alone, so what it
+ * says may only be taken back: {@link machineRecordPath} is for the rest.
+ */
+export function machineRecordToClear(vault: string, name: string): string | null {
+  const dir = deviceStateDir(null);
+  const store = storeRootOrNull();
+  const travelling = (store === null ? [vault] : [vault, store]).map(landingPath);
+  return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join(dir, name);
+}
+
+/**
+ * The same file for a record that counts; `null` too where the store cannot
+ * be resolved, since then nothing says where the folder must not lie.
  */
 export function machineRecordPath(vault: string, name: string): string | null {
-  const dir = deviceStateDir(null);
-  let store: string;
-  try {
-    store = resolveConfiguredStoreRoot().root;
-  } catch {
-    return null;
-  }
-  const travelling = [vault, store].map(landingPath);
-  const travels = travelling.some((root) => pathIsInside(landingPath(dir), root));
-  return travels ? null : machineRecordFile(name);
+  return storeRootOrNull() === null ? null : machineRecordToClear(vault, name);
 }
 
 /** What names the folder `path` in a record of this machine: a digest of its real path. */

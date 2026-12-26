@@ -34,7 +34,10 @@ import {
 } from "../../../../src/core/brain/secrets/index.ts";
 import { lockDirSync } from "../../../../src/core/fs-lock.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import { resolveConfiguredStoreRoot } from "../../../../src/core/store/store-paths.ts";
+import {
+  resolveConfiguredStoreRoot,
+  storesStateDir,
+} from "../../../../src/core/store/store-paths.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/index.ts";
 import {
   forgetMachineStateCache,
@@ -306,10 +309,44 @@ describe("a secret in a vault", () => {
     expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/the brain store/);
   });
 
+  test("a secret removed after its folder moved is not confirmed when the folder is back", () => {
+    set();
+    expect(confirmed()).toBe(true);
+    const before = custodyDir();
+    const kept = join(env.parent, "kept");
+    cpSync(before, kept, { recursive: true });
+    initStore({ root: env.storeRoot, partitions: PARTITIONS });
+    switchDevice(env.storeRoot);
+    forgetMachineStateCache();
+    cpSync(kept, custodyDir(), { recursive: true });
+    expect(custodyDir()).not.toBe(before);
+    expect(confirmed()).toBe(true);
+    removeSecret(env.vault, "api", CTX, restrictToOwner);
+    const [record] = records();
+    expect(readFileSync(record!, "utf8")).not.toContain('"api"');
+  });
+
+  test("a record that travels with the vault stops no removal and is not changed", () => {
+    onMachine(join("vault", "state"));
+    set();
+    const path = join(storesStateDir(), RECORD);
+    expect(relative(env.vault, path)).not.toStartWith("..");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ version: 99 }));
+    expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
+    expect(readFileSync(path, "utf8")).toBe(JSON.stringify({ version: 99 }));
+  });
+
   test("an entry that is not in the form set stores hides no other one", async () => {
     set();
     setSecret(env.vault, { name: "second", value: VALUE, ...CTX }, restrictToOwner);
-    for (const change of [{ env_var: undefined }, { env_var: 5 }, { allow: "*" }, { allow: [5] }]) {
+    for (const change of [
+      { env_var: undefined },
+      { env_var: 5 },
+      { allow: "*" },
+      { allow: [5] },
+      { iv: undefined },
+    ]) {
       set();
       edit(change);
       const here = listSecretsHere(env.vault, restrictToOwner);
@@ -320,7 +357,10 @@ describe("a secret in a vault", () => {
       // oxlint-disable-next-line no-await-in-loop -- one store
       expect((await refusal()).message).toContain("not in a form");
       expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/not in a form/);
+      expect(exportIt).toThrow(/"api" is not in a form/);
     }
+    const named = () => resolveNamedSecret(env.vault, "$secret:api", restrictToOwner);
+    expect(named).toThrow(/"api" is not in a form/);
   });
 
   test.skipIf(IS_WINDOWS)("a link in the place of the mark is replaced, not followed", () => {

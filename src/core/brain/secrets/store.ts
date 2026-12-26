@@ -51,8 +51,8 @@ import type { OwnerProtection } from "../../paths/index.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 import {
   machineRecordKey,
-  machineRecordFile,
   machineRecordPath,
+  machineRecordToClear,
   machineStatePath,
   stateFolderBeganHere,
 } from "../../state/machine-state.ts";
@@ -524,7 +524,7 @@ export function removeSecret(
     () => {
       const file = readStore(vault, protectToOwner);
       if (file.secrets[normalized] === undefined) return false;
-      forgetConfirmed(vault, normalized, protectToOwner);
+      forgetConfirmed(vault, normalized, file.secrets[normalized], protectToOwner);
       const secrets = { ...file.secrets };
       delete secrets[normalized];
       writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
@@ -638,7 +638,7 @@ export function resolveSecretReadOnly(
     // discovery surface, so a wrong name learns nothing.
     throw new Error(`unknown secret "${normalized}"`);
   }
-  if (stored === null) throw new Error(notStoredBySet(normalized));
+  if (!holdsValue(stored)) throw new Error(notStoredBySet(normalized));
   const kp = keyPath(vault, protectToOwner);
   if (!existsSync(kp)) throw new SecretStoreKeyfileMissingError(kp);
   const key = loadOrCreateKey(kp, protectToOwner);
@@ -832,10 +832,16 @@ export function confirmationBlocked(vault: string): string | null {
   return machineRecordPath(vault, CONFIRMED_FILE) === null ? STATE_IN_BRAIN : null;
 }
 
-/** Whether an entry has the form `set` stores; a store that was edited elsewhere can hold any. */
+/** Whether an entry holds an encrypted value; a store that was edited elsewhere can hold any entry. */
+function holdsValue<T extends EncryptedValue>(entry: T | null): entry is T {
+  return [entry?.ciphertext, entry?.iv, entry?.tag].every((part) => typeof part === "string");
+}
+
+/** Whether an entry has the form `set` stores. */
 export function hasStoredForm<T extends StartsWith>(entry: T | null): entry is T {
   return (
-    typeof entry?.env_var === "string" &&
+    holdsValue(entry) &&
+    typeof entry.env_var === "string" &&
     Array.isArray(entry.allow) &&
     entry.allow.every((pattern) => typeof pattern === "string")
   );
@@ -941,19 +947,27 @@ function refusalHere(
   });
 }
 
-/** Change the record of this machine under its lock; nothing is written where nothing changes. */
+/**
+ * Change the record of this machine under its lock, place by place, with
+ * whether a place is one the secrets of `vault` lie under now; nothing is
+ * written where nothing changes.
+ */
 function changeConfirmed(
   vault: string,
   protectToOwner: OwnerProtection,
   path: string,
-  change: (names: Record<string, { digest: string; confirmed_at: string }>) => boolean,
+  change: (
+    names: Record<string, { digest: string; confirmed_at: string }>,
+    isHere: boolean,
+  ) => boolean,
 ): void {
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
+    const here = confirmedPlaces(vault, protectToOwner);
     let changed = false;
-    for (const place of confirmedPlaces(vault, protectToOwner)) {
+    for (const place of new Set([...here, ...Object.keys(places)])) {
       const names = { ...places[place] };
-      if (!change(names)) continue;
+      if (!change(names, here.includes(place))) continue;
       changed = true;
       places[place] = names;
     }
@@ -974,7 +988,8 @@ export function recordConfirmed(
   const path = machineRecordPath(vault, CONFIRMED_FILE);
   if (path === null) return;
   const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(vault, protectToOwner, path, (names) => {
+  changeConfirmed(vault, protectToOwner, path, (names, isHere) => {
+    if (!isHere) return false;
     for (const [name, entry] of entries) {
       names[name] = { digest: digestOf(name, entry), confirmed_at };
     }
@@ -982,16 +997,24 @@ export function recordConfirmed(
   });
 }
 
-/** Also where nothing can be confirmed now: that can change, and the record would count again. */
-function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProtection): void {
-  const path = machineRecordFile(CONFIRMED_FILE);
-  if (!existsSync(path)) return;
-  changeConfirmed(
-    vault,
-    protectToOwner,
-    path,
-    (names) => Object.hasOwn(names, name) && delete names[name],
-  );
+/**
+ * Drop the confirmation of a removed secret: also where the store cannot be
+ * resolved now, and also under a folder the secrets lay in before, by the
+ * very entry that is removed, since either can come back and count again.
+ */
+function forgetConfirmed(
+  vault: string,
+  name: string,
+  entry: StoredSecret | null,
+  protectToOwner: OwnerProtection,
+): void {
+  const path = machineRecordToClear(vault, CONFIRMED_FILE);
+  if (path === null || !existsSync(path)) return;
+  const digest = holdsValue(entry) ? digestOf(name, entry) : null;
+  changeConfirmed(vault, protectToOwner, path, (names, isHere) => {
+    if (!Object.hasOwn(names, name)) return false;
+    return (isHere || names[name]?.digest === digest) && delete names[name];
+  });
 }
 
 // ----- Internals -------------------------------------------------------------

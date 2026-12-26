@@ -141,21 +141,9 @@ const SOURCES = ["bin", "src", "hooks", "plugins/opencode"]
   .flatMap((root) => filesUnder(root, /\.(ts|js|mjs|cjs)$/))
   .map((path) => ({ path, code: withoutComments(readFileSync(join(REPO, path), "utf8")) }));
 
-/** What the sources take of the runtime that starts nothing. Any other use of it counts as a start. */
-const HARMLESS_OF_BUN =
-  "file|gc|Glob|main|serve|sleep|sleepSync|stdin|Subprocess|TOML|version|which";
 const TS_START = new RegExp(
   [
     String.raw`["'](node:)?child_process["']`,
-    // Neither one of its harmless members nor a word of a sentence.
-    String.raw`\bBun\b(?=\s*(\?\.|\?\?|\|\||!(?!=)|\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*[?!]?\.\s*(${HARMLESS_OF_BUN})\b)`,
-    // The runtime as the first branch of a conditional, as the compiler prints it.
-    String.raw`\bBun\s+:`,
-    // The runtime taken out of the global object under another name.
-    String.raw`[{,]\s*Bun\s*:`,
-    // The runtime by its name as a text: `runtime["Bun"]`.
-    String.raw`\[\s*["'\x60]Bun["'\x60]\s*\]`,
-    String.raw`\bBun\b\s+as\b(?!\s+(unknown\s+as\s+)?\{\s*which\b)`,
     String.raw`(from|require\(|import\()\s*["']bun["']`,
     String.raw`\bexecve\b`,
     String.raw`["']bun:ffi["']`,
@@ -175,9 +163,75 @@ const PY_START =
 const pythonStarts = (code: string): boolean =>
   PY_START.test(code.replace(/"""[\s\S]*?"""|#.*$/gm, ""));
 
-/** The runtime taken from the global object as something that has the hint for the collector only. */
-const HINT_ONLY = /\(globalThis as \{\s*Bun\?: \{\s*gc\([^{}]*\};?\s*\}\)\.Bun\b/g;
-const starts = (code: string): boolean => TS_START.test(code.replace(HINT_ONLY, "runtime"));
+/** What the sources take of the runtime that starts nothing. Any other use of it counts as a start. */
+const HARMLESS_OF_BUN: ReadonlySet<string> = new Set(
+  "file gc Glob main serve sleep sleepSync stdin Subprocess TOML version which".split(" "),
+);
+
+/** Whether `type` names members of the runtime, and none but harmless ones. */
+const harmlessShape = (type: ts.TypeNode | undefined): boolean =>
+  type !== undefined &&
+  ts.isTypeLiteralNode(type) &&
+  type.members.length > 0 &&
+  type.members.every(({ name }) => name !== undefined && isNamed(name, HARMLESS_OF_BUN));
+
+const isNamed = (node: ts.Node, names: ReadonlySet<string>): boolean =>
+  (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && names.has(node.text);
+
+const BUN: ReadonlySet<string> = new Set(["Bun"]);
+
+/** The global object under a type that knows only harmless members of the runtime. */
+function globalWithHarmlessBun(node: ts.Expression): boolean {
+  while (ts.isParenthesizedExpression(node)) node = node.expression;
+  if (!ts.isAsExpression(node) || !ts.isTypeLiteralNode(node.type)) return false;
+  const bun = node.type.members.find(({ name }) => name !== undefined && isNamed(name, BUN));
+  return bun !== undefined && ts.isPropertySignature(bun) && harmlessShape(bun.type);
+}
+
+/**
+ * Whether the name of the runtime at `node` is used for anything but a
+ * harmless member of it, a question whether it is there, or a type.
+ */
+function takesRuntime(node: ts.Node): boolean {
+  const { parent } = node;
+  // A text counts only where it names a member: `global["Bun"]`, `{ "Bun": runtime }`.
+  if (ts.isStringLiteralLike(node)) {
+    const names = ts.isElementAccessExpression(parent) || ts.isBindingElement(parent);
+    if (!names) return false;
+  }
+  if (ts.isPropertySignature(parent) || ts.isTypeReferenceNode(parent)) return false;
+  if (ts.isQualifiedName(parent)) return !isNamed(parent.right, HARMLESS_OF_BUN);
+  let used: ts.Node = node;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
+    if (globalWithHarmlessBun(parent.expression)) return false;
+    used = parent;
+  } else if (ts.isElementAccessExpression(parent) && parent.argumentExpression === node) {
+    used = parent;
+  }
+  for (;;) {
+    const around = used.parent;
+    if (ts.isAsExpression(around) || ts.isSatisfiesExpression(around)) {
+      if (harmlessShape(around.type)) return false;
+    } else if (!ts.isParenthesizedExpression(around) && !ts.isNonNullExpression(around)) {
+      if (ts.isTypeOfExpression(around)) return false;
+      return !(
+        ts.isPropertyAccessExpression(around) &&
+        around.expression === used &&
+        isNamed(around.name, HARMLESS_OF_BUN)
+      );
+    }
+    used = around;
+  }
+}
+
+function startsWithRuntime(code: string): boolean {
+  if (!/\bBun\b/.test(code)) return false;
+  const file = ts.createSourceFile("source.ts", code, ts.ScriptTarget.Latest, true);
+  const visit = (node: ts.Node): boolean =>
+    (isNamed(node, BUN) && takesRuntime(node)) || ts.forEachChild(node, visit) === true;
+  return visit(file);
+}
+const starts = (code: string): boolean => TS_START.test(code) || startsWithRuntime(code);
 
 describe("what starts a process", () => {
   test("is seen in every spelling", () => {
@@ -200,6 +254,8 @@ describe("what starts a process", () => {
       `Bun!.spawn([x]);`,
       `const runtime = globalThis.Bun ?? other;`,
       `const runtime = own ? globalThis.Bun : other;`,
+      `const runtime = own ? globalThis.Bun satisfies object : other;`,
+      `const { "Bun": runtime } = globalThis;`,
       `const { Bun: runtime } = globalThis;\nruntime.spawn([x]);`,
       `(globalThis as Host)["Bun"].spawn([x]);`,
       // A text that holds the beginning of a comment begins none.
@@ -227,7 +283,8 @@ describe("what starts a process", () => {
       `Bun.sleepSync(5);`,
       `if (typeof Bun !== "undefined") Bun.gc(true);`,
       "say(`needs Bun ${version} or newer`);",
-      `say("Bun: ready");`,
+      `say("Bun: ready", "Bun : ready", "Bun, or [Bun]");`,
+      `(globalThis as { Bun?: { gc(force: boolean): void } }).Bun?.gc(true);`,
       `(Bun as unknown as { which: Find }).which(name);`,
       `// Bun.spawn([x])`,
       `/* "quoted" Bun.spawn([x]) */`,
