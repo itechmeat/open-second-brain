@@ -47,6 +47,9 @@ const REDACTOR_ROWS: ReadonlyArray<Row> = [
   ["glued header flags", repeated("-HCookie:")],
   ["cookie names with an open quote", repeated("requestCookie:'")],
   ["bold cookies", repeated("**Cookie:** a=")],
+  ["addresses after a scheme", repeated("Bearer a://b:")],
+  ["hidden schemes with no host", repeated("***REDACTED***://b:")],
+  ["one endless address after a scheme", (n) => `Bearer a://${repeated("b@")(n)}`],
 ];
 
 const SIGN_IN_ROWS: ReadonlyArray<Row> = [

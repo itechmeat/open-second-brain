@@ -8,6 +8,7 @@ import {
   normaliseTextField,
   privateRegionTexts,
   redactRawOutput,
+  redactSpecifierCredentials,
   sanitiseTextField,
   stripPrivateRegions,
   wasScanTruncated,
@@ -106,6 +107,48 @@ describe("redactRawOutput (cross-module backward compat)", () => {
   test("preserves `Bearer ` prefix while masking the token", () => {
     const out = redactRawOutput("Authorization: Bearer eyJhbGci...");
     expect(out).toContain("Bearer ***REDACTED***");
+  });
+
+  // The scheme of an address reads as the token, and no pass over addresses
+  // finds one without a scheme afterwards.
+  const secret = fakeCredential("hunter", "Two");
+  const hidden = `${REDACTION_PLACEHOLDER}://${REDACTION_PLACEHOLDER}@host`;
+  test.each([
+    [`https://user:${secret}@host/x`, `${hidden}/x`],
+    [`https://:${secret}@host`, hidden],
+    [`https://${secret}@host/x?y=1`, `${hidden}/x?y=1`],
+    [`postgres://user:${secret}/a@host`, hidden],
+    [`https://user:a@${secret}@host`, hidden],
+    [`https://user:a"${secret}@host`, hidden],
+    [`git+ssh://user:${secret}@host`, hidden],
+  ])("an address in the place of a Bearer token keeps no credential (%#)", (address, shown) => {
+    for (const [before, after] of [
+      ["Authorization: Bearer ", ""],
+      ['curl -H "Authorization: Bearer ', '" next'],
+      ["AUTH=Bearer ", "\nnext"],
+    ] as const) {
+      const text = `${before}${address}${after}`;
+      for (const opts of [{}, { redactUrlCredentials: true }, { redactInfra: true }]) {
+        const out = redactRawOutput(text, opts);
+        expect(out).not.toContain(secret);
+        expect(redactRawOutput(out, opts)).toBe(out);
+        expect(redactSpecifierCredentials(out)).not.toContain(secret);
+      }
+      expect(redactRawOutput(text)).toBe(`${before}${shown}${after}`);
+    }
+  });
+
+  test("an address without a credential in the place of a Bearer token stays as it was", () => {
+    for (const rest of [
+      "host/a",
+      "host:5173/@vite/client",
+      'host:5173","mail":"a@b',
+      "host/a:b@c",
+    ]) {
+      expect(redactRawOutput(`Authorization: Bearer https://${rest}`)).toBe(
+        `Authorization: Bearer ${REDACTION_PLACEHOLDER}://${rest}`,
+      );
+    }
   });
 });
 

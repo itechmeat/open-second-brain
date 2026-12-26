@@ -1332,6 +1332,16 @@ const IPV4 = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
 const BASIC_AUTH_URL_RE =
   /\b([a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/)([^\s/:@]{0,256}):(?!\d{1,5}\/)([^\s@]{1,4096})@/g;
 
+// The userinfo of an address whose scheme was hidden as a token
+// (`Authorization: Bearer https://user:pass@host`), which the pass above no
+// longer finds. A run stops at a quote that ends the string it stands in, and
+// at the next such address, so many of them in a row are each read once.
+const HIDDEN_SCHEME_USERINFO_RE = new RegExp(
+  `(${PLACEHOLDER_PATTERN}://)(?:[^\\s/:@"']{0,256}:(?!\\d{1,5}/)(?:(?!${STRING_END}|${PLACEHOLDER_PATTERN}://)[^\\s@]){1,4096}|` +
+    `[^\\s/:?#@"']{1,4096})@(?:[^\\s/?#@"']{1,4096}@)*`,
+  "g",
+);
+
 // `ipv4:port` — a reachable service endpoint. Redacted whole regardless of
 // whether the address is public or private (the port is what leaks the
 // service). Runs before the bare-IPv4 pass so the port form is caught first.
@@ -3783,6 +3793,7 @@ function redactPasses(text: string, opts: RedactRawOutputOptions): string {
     out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
 
+  out = out.replace(HIDDEN_SCHEME_USERINFO_RE, `$1${PLACEHOLDER}@`);
   // Share links, over what the other rules left. Then last: a placeholder
   // any pass put into frontmatter value position has to be quoted or the
   // block stops parsing.
