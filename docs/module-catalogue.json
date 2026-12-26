@@ -230,7 +230,7 @@
     {
       "name": "core/brain/notes",
       "layer": "domain",
-      "tier": 1,
+      "tier": 2,
       "units": ["core/brain/notes"],
       "groups": ["core/brain/manifest.ts"],
       "hypothesis": false,
