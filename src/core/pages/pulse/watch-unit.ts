@@ -24,6 +24,7 @@ import { statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import { DEVICE_ID_ENV } from "../../config.ts";
+import { MCP_SHARED_SERVER_ENV } from "../../text/index.ts";
 import { STORE_ROOT_ENV } from "../../store/constants.ts";
 import { type PlatformDirsEnv, VIEW_TARGET_ENV } from "../../paths/index.ts";
 
@@ -61,9 +62,9 @@ export const PULSE_WATCH_UNIT_ENV: ReadonlyArray<string> = Object.freeze([
   "XDG_STATE_HOME",
   "XDG_CACHE_HOME",
   PULSE_WATCH_AUTO_ENV,
-  // The shared switch (`SHARED_SERVER_SWITCH_ENV`, `src/core/serving/shared-socket.ts`):
-  // set in the installer run, the service runs as the shared MCP process.
-  "OPEN_SECOND_BRAIN_SHARED_SERVER",
+  // The shared switch, carried as it was set in the installer run, on or off: the
+  // service reads it as every start does, and without it the machine setting.
+  MCP_SHARED_SERVER_ENV,
 ]);
 
 /** Whether `text` holds a control character, which no unit line can carry. */

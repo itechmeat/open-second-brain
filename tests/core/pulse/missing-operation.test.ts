@@ -284,7 +284,7 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   spawnPulseWatch: {
     shape: VIEW["launch"] as Shape,
     members: ["o2bCommand", "spawnSelfDetached"],
-    run: (launch) => spawnPulseWatch(STORE, CONFIG, launch),
+    run: (launch) => spawnPulseWatch(STORE, CONFIG, launch, { shared: false }),
   },
   openPulseStore: {
     shape: HOST,

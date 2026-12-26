@@ -35,7 +35,7 @@
  */
 
 import { DRAIN_STATE, type DrainOutcome } from "../drain-state.ts";
-import { handedOverSocketPath, SOCKET_PATH_MAX_BYTES } from "../shared-socket.ts";
+import { DOOR_FIELD, handedOverSocketPath, wholeWindowsPath } from "../shared-socket.ts";
 import {
   requireAssembly,
   TRANSPORT_NAME,
@@ -43,14 +43,20 @@ import {
   type McpEndpoint,
   type TransportRuntime,
 } from "../transport-contract.ts";
-import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 
+import {
+  armSynchronousStretch,
+  eventLoopTurn,
+  spendingSynchronousCommand,
+  synchronousWaitLimitMs,
+} from "../../lock-wait-allowance.ts";
 import { expandTilde } from "../../paths/index.ts";
 import { writerSessionKey } from "../../text/index.ts";
 import {
+  boundCommandWaits,
   type ConnectionContext,
   connectionFrom,
   installConnectionScopedProcess,
@@ -65,9 +71,11 @@ import {
   writeFrame,
 } from "../stdio.ts";
 import type { StdioTransportHandle } from "../stdio.ts";
+import { ownAddress, SharedAddressError } from "./address.ts";
 import { socketChannel, takeOverSocket, type ConnectionChannel } from "./fd-channel.ts";
 import type { McpLaunch } from "./launch.ts";
 import { loadLibc } from "./libc.ts";
+import { WaitingCalls } from "./turns.ts";
 import type { SharedWatchModule, WatchModuleState } from "./watch-module.ts";
 import {
   PATH_FLAGS,
@@ -79,6 +87,7 @@ import {
   SHARED_HELLO_TIMEOUT_MS,
   SHARED_PROTOCOL,
   SHARED_REFUSAL,
+  surroundingsProblem,
   type SharedRefusal,
 } from "./protocol.ts";
 
@@ -87,6 +96,13 @@ import {
  * once: one wake per burst of work, and no timer at all while it idles.
  */
 export const SHARED_QUIET_COLLECT_MS = 10_000;
+
+/**
+ * How long a call may wait for its turn behind calls of other sessions.
+ * Longer than any call takes in ordinary work, and shorter than the time
+ * hosts give a tool.
+ */
+const SHARED_TURN_WAIT_MS = 60_000;
 
 /** The launch of one connection this process serves. */
 export type ServedLaunch = Extract<McpLaunch, { kind: "serve" }>;
@@ -123,6 +139,12 @@ export interface SharedServerOptions {
   readonly log: (line: string) => void;
   /** The process's own environment, against which process-wide variables are compared. */
   readonly ownEnv: Readonly<Record<string, string | undefined>>;
+  /**
+   * What the process inherited (`surroundingsProblem` of `./protocol.ts`), as
+   * the forwarder reads it; `null` when that is not known, and then no session
+   * is served.
+   */
+  readonly surroundings: Readonly<Record<string, unknown>> | null;
   /** Resolves a hello's argv; `resolveMcpLaunch` in the product. */
   readonly resolveLaunch: (
     argv: string[],
@@ -143,7 +165,7 @@ export interface SharedServerOptions {
    * state.
    */
   readonly onFirstToolsList?: (launch: ServedLaunch) => Promise<void> | void;
-  /** Test seam: the clock of the idle exit. */
+  /** Test seam: the clock of the idle exit, the turns and the quiet collection. */
   readonly setTimer?: (fn: () => void, ms: number) => { cancel(): void };
   /**
    * Serve each accepted connection as a plain descriptor (`./fd-channel.ts`)
@@ -179,7 +201,14 @@ export interface SharedServerOptions {
   readonly collect?: () => void;
   /** Test seam: the quiet period before that collection. */
   readonly quietCollectMs?: number;
-  /** Release the single-instance lock: called when the process hands over. */
+  /** Test seam: what the process waits synchronously at most between two turns of its loop. */
+  readonly stretchMs?: number;
+  /**
+   * Release the single-instance lock: called when the process hands over,
+   * drains or stops, after its address went and its watch module stopped and
+   * before its calls ended. The watch service's process that hands over
+   * because a call hangs keeps the module. May be called more than once.
+   */
   readonly releaseLock?: () => void;
 }
 
@@ -201,6 +230,16 @@ export interface SharedConnectionStatus {
   readonly told: boolean;
 }
 
+/** One refused hello, as the status request lists it. */
+export interface SharedRefusalRecord {
+  readonly at: string;
+  readonly reason: SharedRefusal;
+  readonly message: string;
+}
+
+/** How many refusals the status keeps. */
+const REFUSALS_KEPT = 5;
+
 export interface SharedStatus {
   readonly o2b_status: 1;
   readonly pid: number;
@@ -221,6 +260,8 @@ export interface SharedStatus {
   readonly draining: boolean;
   readonly served_total: number;
   readonly refused_total: number;
+  /** The last refusals, oldest first: why sessions run servers of their own. */
+  readonly refusals: readonly SharedRefusalRecord[];
   readonly connections: readonly SharedConnectionStatus[];
 }
 
@@ -249,7 +290,8 @@ export interface SharedServerHandle {
   drain(): Promise<DrainOutcome>;
   /**
    * Stop accepting, release the lock and the watch module for a newer
-   * process, keep serving the open connections, and stop after the last.
+   * process, keep serving the open connections, and stop after the last. Also
+   * takes the module from a process that handed over by itself and kept it.
    */
   handOver(): Promise<SharedHandover>;
 }
@@ -265,9 +307,20 @@ interface LiveConnection {
   handle: StdioTransportHandle | null;
 }
 
+/**
+ * The only line this side has to say, then the connection ends. A pipe of
+ * Windows has no half that could end, so there it is closed once the line is
+ * out; a peer that waits for the end would wait for good.
+ */
+function sayLast(socket: Socket, answer: object): void {
+  const line = `${JSON.stringify(answer)}\n`;
+  if (process.platform === "win32") socket.end(line, () => socket.destroy());
+  else socket.end(line);
+}
+
 /** A refusal line, then the connection ends. */
 function refuse(socket: Socket, reason: SharedRefusal, message: string): void {
-  socket.end(`${JSON.stringify({ o2b_refused: reason, message })}\n`);
+  sayLast(socket, { o2b_refused: reason, message });
 }
 
 /** Read one line (the hello) from a fresh socket; the rest of the chunk is handed back. */
@@ -306,6 +359,11 @@ function readFirstLine(socket: Socket): Promise<{ line: string; rest: Buffer } |
   });
 }
 
+/** Whether `path` reads the same in every folder and on every drive. */
+function wholePath(path: string, platform: string): boolean {
+  return platform === "win32" ? wholeWindowsPath(path) : isAbsolute(path);
+}
+
 /**
  * Why a connection's environment cannot share this process, or `null`: a
  * process-wide variable that differs (absent and empty count as equal), a
@@ -314,23 +372,31 @@ function readFirstLine(socket: Socket): Promise<{ line: string; rest: Buffer } |
 export function environmentProblem(
   connection: Readonly<Record<string, string | undefined>>,
   own: Readonly<Record<string, string | undefined>>,
+  platform: string = process.platform,
 ): string | null {
-  const names = new Set(PROCESS_WIDE_ENV);
-  for (const env of [connection, own]) {
-    for (const name of Object.keys(env)) {
-      if (PROCESS_WIDE_ENV_PREFIXES.some((prefix) => name.startsWith(prefix))) names.add(name);
-    }
+  // The system finds a variable whatever its letters' case, and so does this.
+  const spelled = (name: string): string => (platform === "win32" ? name.toUpperCase() : name);
+  const read = (env: Readonly<Record<string, string | undefined>>) =>
+    new Map(Object.entries(env).map(([name, value]) => [spelled(name), value ?? ""]));
+  const theirs = read(connection);
+  const ours = read(own);
+  // `HOME` on Windows is a shell's own, often in that shell's form of a path;
+  // the home folder there is `USERPROFILE`.
+  const counts = (name: string): boolean => platform !== "win32" || name !== "HOME";
+  const names = new Set(PROCESS_WIDE_ENV.filter(counts).map(spelled));
+  for (const name of [...theirs.keys(), ...ours.keys()]) {
+    if (PROCESS_WIDE_ENV_PREFIXES.some((prefix) => name.startsWith(prefix))) names.add(name);
   }
-  const differ = [...names].filter((name) => (connection[name] ?? "") !== (own[name] ?? ""));
+  const differ = [...names].filter((name) => (theirs.get(name) ?? "") !== (ours.get(name) ?? ""));
   if (differ.length > 0) {
     return `process-wide variables differ from this server's: ${differ.toSorted().join(", ")}`;
   }
-  const relative = PROCESS_WIDE_PATH_ENV.filter((name) => {
-    const value = connection[name] ?? "";
-    return value !== "" && !isAbsolute(value);
+  const relative = PROCESS_WIDE_PATH_ENV.filter(counts).filter((name) => {
+    const value = theirs.get(name) ?? "";
+    return value !== "" && !wholePath(value, platform);
   });
   if (relative.length > 0) return `process-wide paths are relative: ${relative.join(", ")}`;
-  const brought = PROCESS_PRIVATE_ENV.filter((name) => (connection[name] ?? "") !== "");
+  const brought = PROCESS_PRIVATE_ENV.filter((name) => (theirs.get(name) ?? "") !== "");
   if (brought.length > 0) return `the session carries ${brought.join(", ")}`;
   return null;
 }
@@ -372,13 +438,30 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
   installConnectionScopedProcess();
   const libc = opts.takeOver === false ? null : await loadLibc();
   const startedAt = new Date().toISOString();
-  const writeGate = new WriteGate();
+  // One thread answers every session: what it waits for synchronously shares
+  // one short allowance between two turns of its event loop.
+  const disarmStretch = armSynchronousStretch(opts.stretchMs);
+  const unboundWaits = boundCommandWaits({
+    run: spendingSynchronousCommand,
+    longest: synchronousWaitLimitMs,
+  });
+  const disarmWaits = (): void => {
+    unboundWaits();
+    disarmStretch();
+  };
+  const writeGate = new WriteGate(eventLoopTurn);
   const readSlots = new ReadSlots(opts.readConcurrency ?? SHARED_READ_CONCURRENCY);
   const live = new Map<string, LiveConnection>();
   let pending = 0;
   let sequence = 0;
   let servedTotal = 0;
   let refusedTotal = 0;
+  const refusals: SharedRefusalRecord[] = [];
+  const noteRefusal = (reason: SharedRefusal, message: string): void => {
+    refusedTotal += 1;
+    refusals.push({ at: new Date().toISOString(), reason, message });
+    if (refusals.length > REFUSALS_KEPT) refusals.shift();
+  };
   let draining = false;
   const refreshingVaults = new Set<string>();
   const setTimer =
@@ -404,6 +487,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
   const done = new Promise<SharedServerEnd>((resolveDone) => {
     finish = resolveDone;
   });
+  void done.then(disarmWaits);
 
   let handedOver = false;
   let idleTimer: { cancel(): void } | null = null;
@@ -440,34 +524,93 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     });
   });
 
-  let socketIno: number | null = null;
-  // The path the listener is bound under: the key's, or its own after a
-  // hand-over (`handedOverSocketPath`).
-  let boundPath = opts.socketPath;
+  // Published under the key's name, or its own after a hand-over
+  // (`handedOverSocketPath`).
+  const address = ownAddress(opts.socketPath);
   let stopped = false;
+  // What a next process waits for: the watch module stops, then the lock
+  // goes, so whoever takes the lock finds the store's watch claim free. One
+  // stop for every way out, since a second one would not wait for the first.
+  let lettingLockGo: Promise<void> | null = null;
+  const letLockGo = (): Promise<void> => {
+    lettingLockGo ??= (async () => {
+      try {
+        await opts.watch?.stop();
+      } catch (error) {
+        opts.log(`server: the watch module did not stop cleanly: ${(error as Error).message}`);
+      } finally {
+        opts.releaseLock?.();
+      }
+    })();
+    return lettingLockGo;
+  };
+  // The way out of every stop but a hand-over, in the order a next process
+  // relies on. The address goes first: a session that connects now starts
+  // the next process instead of being welcomed by this one. Then the watch
+  // module and the lock. None of them waits for a running call.
+  let leaving: { readonly listenerClosed: Promise<void>; readonly left: Promise<void> } | null =
+    null;
+  const leave = (): NonNullable<typeof leaving> => {
+    leaving ??= {
+      listenerClosed: new Promise<void>((closed) => {
+        if (!server.listening) closed();
+        else server.close(() => closed());
+      }),
+      left: (async () => {
+        try {
+          address.remove();
+        } catch {
+          // Nobody answers there any more, and the next start removes it.
+        }
+        await letLockGo();
+      })(),
+    };
+    return leaving;
+  };
   const stop = async (how: SharedServerEnd): Promise<void> => {
     if (stopped) return;
     stopped = true;
     idleTimer?.cancel();
     quietTimer?.cancel();
-    // No connection is accepted from here: the listener closes and the
-    // socket goes before the watch module's stop, which can take a while,
-    // so a session that connects now starts the next process instead of
-    // being welcomed by this one.
-    const closing = new Promise<void>((closed) => {
-      if (!server.listening) closed();
-      else server.close(() => closed());
-    });
-    try {
-      if (socketIno !== null && lstatSync(boundPath).ino === socketIno) {
-        unlinkSync(boundPath);
-      }
-    } catch {
-      // already gone
-    }
-    await opts.watch?.stop();
-    await closing;
+    const { listenerClosed, left } = leave();
+    await left;
+    await listenerClosed;
     finish(how);
+  };
+
+  // A call that waited too long for its turn: the sessions go on with the
+  // next process instead of waiting for a call that may never end. This one
+  // hands over once. It tells the waiting calls that they were not carried out
+  // and closes every connection without a running call, the others as their
+  // call ends; and it does so each time a call waited too long, since a session
+  // kept for a call that runs may send another one, which waits as well.
+  let lettingGo = false;
+  const letGoIfIdle = (connection: LiveConnection): void => {
+    const { handle, channel } = connection;
+    if (handle === null || handle.drain.inFlight > 0) return;
+    void handle.close().finally(() => channel.close());
+  };
+  const turns = new WaitingCalls(SHARED_TURN_WAIT_MS, setTimer, () => {
+    const first = !lettingGo;
+    if (first) {
+      lettingGo = true;
+      handOverUnasked();
+    }
+    const waited = turns.dismissAll();
+    if (first) {
+      opts.log(
+        `server: a call waited ${SHARED_TURN_WAIT_MS / 1000} s for its turn; ${waited} waiting ` +
+          "call(s) answered as not carried out, sessions without a running call let go",
+      );
+    }
+    for (const connection of live.values()) letGoIfIdle(connection);
+  });
+
+  /** Count, log and answer a refusal: the one way out for every first line not served. */
+  const refused = (socket: Socket, reason: SharedRefusal, text: string): void => {
+    noteRefusal(reason, text);
+    opts.log(`server: refused a hello (${reason}): ${text}`);
+    refuse(socket, reason, text);
   };
 
   const serveConnection = async (socket: Socket): Promise<void> => {
@@ -477,23 +620,25 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     try {
       message = JSON.parse(first.line);
     } catch {
-      refusedTotal += 1;
-      refuse(socket, SHARED_REFUSAL.malformed, "the first line is not JSON");
+      refused(socket, SHARED_REFUSAL.malformed, "the first line is not JSON");
       return;
     }
     if (typeof message !== "object" || message === null) {
-      refusedTotal += 1;
-      refuse(socket, SHARED_REFUSAL.malformed, "the first line is not a hello");
+      refused(socket, SHARED_REFUSAL.malformed, "the first line is not a hello");
       return;
     }
     const record = message as Record<string, unknown>;
+    if (address.door !== null && record[DOOR_FIELD] !== address.door) {
+      refused(socket, SHARED_REFUSAL.door, "the first line does not carry the word of the address");
+      return;
+    }
     if (record["o2b_control"] === "status") {
-      socket.end(`${JSON.stringify(status())}\n`);
+      sayLast(socket, status());
       return;
     }
     if (record["o2b_control"] === "handover") {
       const answer = await handOver();
-      socket.end(`${JSON.stringify(answer)}\n`);
+      sayLast(socket, answer);
       return;
     }
     if (record["o2b_control"] === "told") {
@@ -507,17 +652,16 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           marked += 1;
         }
       }
-      socket.end(`${JSON.stringify({ o2b_told: marked })}\n`);
+      sayLast(socket, { o2b_told: marked });
       return;
     }
     if (record["o2b_control"] === "drain") {
-      socket.end(`${JSON.stringify({ o2b_draining: true, connections: live.size })}\n`);
+      sayLast(socket, { o2b_draining: true, connections: live.size });
       void drain();
       return;
     }
     if (record["o2b_hello"] !== 1) {
-      refusedTotal += 1;
-      refuse(socket, SHARED_REFUSAL.malformed, "the first line is not a hello");
+      refused(socket, SHARED_REFUSAL.malformed, "the first line is not a hello");
       return;
     }
     await serveHello(socket, record, first.rest);
@@ -528,31 +672,32 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     hello: Record<string, unknown>,
     rest: Buffer,
   ): Promise<void> => {
-    const refused = (reason: SharedRefusal, text: string): void => {
-      refusedTotal += 1;
-      opts.log(`server: refused a hello (${reason}): ${text}`);
-      refuse(socket, reason, text);
-    };
     if (draining || stopped) {
-      return refused(SHARED_REFUSAL.draining, "the shared server is draining");
+      return refused(socket, SHARED_REFUSAL.draining, "the shared server is draining");
     }
     if (handedOver) {
-      return refused(SHARED_REFUSAL.draining, "the shared server handed over to a newer one");
+      return refused(
+        socket,
+        SHARED_REFUSAL.draining,
+        "the shared server handed over to a newer one",
+      );
     }
     if (hello["protocol"] !== SHARED_PROTOCOL) {
       return refused(
+        socket,
         SHARED_REFUSAL.protocol,
         `hello protocol ${JSON.stringify(hello["protocol"])} is not ${SHARED_PROTOCOL}`,
       );
     }
     if (hello["version"] !== opts.version) {
       return refused(
+        socket,
         SHARED_REFUSAL.version,
         `the launcher is version ${JSON.stringify(hello["version"])}, this server ${opts.version}`,
       );
     }
     if (hello["root"] !== opts.root) {
-      return refused(SHARED_REFUSAL.root, `the launcher's code root is not ${opts.root}`);
+      return refused(socket, SHARED_REFUSAL.root, `the launcher's code root is not ${opts.root}`);
     }
     const argv = hello["argv"];
     const cwd = hello["cwd"];
@@ -561,16 +706,22 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       !Array.isArray(argv) ||
       !argv.every((word) => typeof word === "string") ||
       typeof cwd !== "string" ||
-      !isAbsolute(cwd) ||
+      !wholePath(cwd, process.platform) ||
       typeof env !== "object" ||
       env === null ||
       Array.isArray(env)
     ) {
-      return refused(SHARED_REFUSAL.malformed, "the hello lacks argv, an absolute cwd or env");
+      return refused(
+        socket,
+        SHARED_REFUSAL.malformed,
+        "the hello lacks argv, an absolute cwd or env",
+      );
     }
     const context = connectionFrom(`c${++sequence}`, env as Record<string, unknown>, cwd);
-    const problem = environmentProblem(context.env, opts.ownEnv);
-    if (problem !== null) return refused(SHARED_REFUSAL.environment, problem);
+    const problem =
+      environmentProblem(context.env, opts.ownEnv) ??
+      surroundingsProblem(hello["surroundings"], opts.surroundings);
+    if (problem !== null) return refused(socket, SHARED_REFUSAL.environment, problem);
     let launchText = "";
     let launch: McpLaunch | number;
     try {
@@ -580,30 +731,44 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
         }),
       );
     } catch (exc) {
-      return refused(SHARED_REFUSAL.launch, (exc as Error).message);
+      return refused(socket, SHARED_REFUSAL.launch, (exc as Error).message);
     }
     if (typeof launch === "number") {
-      return refused(SHARED_REFUSAL.launch, launchText.trim() || `o2b mcp would exit ${launch}`);
+      return refused(
+        socket,
+        SHARED_REFUSAL.launch,
+        launchText.trim() || `o2b mcp would exit ${launch}`,
+      );
     }
     if (launch.kind !== "serve" || launch.transport !== "stdio") {
       return refused(
+        socket,
         SHARED_REFUSAL.notShareable,
         "only a stdio server is served by the shared server",
       );
     }
     if (resolve(launch.config) !== resolve(opts.configPath)) {
-      return refused(SHARED_REFUSAL.config, `the launcher's config is not ${opts.configPath}`);
+      return refused(
+        socket,
+        SHARED_REFUSAL.config,
+        `the launcher's config is not ${opts.configPath}`,
+      );
     }
     // The launch was resolved after an await: a drain, a stop or a hand-over
     // that came meanwhile still keeps this session out.
     if (draining || stopped || handedOver) {
-      return refused(SHARED_REFUSAL.draining, "the shared server stopped accepting sessions");
+      return refused(
+        socket,
+        SHARED_REFUSAL.draining,
+        "the shared server stopped accepting sessions",
+      );
     }
     const served = launch;
     // From here the connection is the session's: taken over as a plain
     // descriptor where possible (no runtime timer while it idles), else
     // left on the runtime's socket.
-    const channel = takeOverSocket(socket, libc, rest) ?? socketChannel(socket, rest);
+    const channel =
+      takeOverSocket(socket, libc, rest) ?? socketChannel(socket, rest, address.door !== null);
     const send = (frame: object): void => {
       if (!channel.output.writableEnded) {
         writeFrame(channel.output, frame as Parameters<typeof writeFrame>[1]);
@@ -630,8 +795,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
             ),
       );
     } catch (exc) {
-      refusedTotal += 1;
       const text = (exc as Error).message;
+      noteRefusal(SHARED_REFUSAL.launch, text);
       opts.log(`server: refused a hello (${SHARED_REFUSAL.launch}): ${text}`);
       channel.output.write(
         `${JSON.stringify({ o2b_refused: SHARED_REFUSAL.launch, message: text })}\n`,
@@ -668,9 +833,15 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           server: mcp,
           writeGate,
           readSlots,
+          turns,
           withinRequest: (fn) => {
             const ran = runInConnection(context, fn);
-            void Promise.resolve(ran).then(afterWork, afterWork);
+            const settled = (): void => {
+              afterWork();
+              // Once the answer is written and the request's window closed.
+              if (lettingGo) setImmediate(() => letGoIfIdle(connection));
+            };
+            void Promise.resolve(ran).then(settled, settled);
             return ran;
           },
           onStart: (handle) => {
@@ -720,12 +891,13 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     version: opts.version,
     root: opts.root,
     config: opts.configPath,
-    socket: boundPath,
+    socket: address.path(),
     started_at: startedAt,
     idle_exit_s: Math.round(opts.idleExitMs / 1000),
     draining,
     served_total: servedTotal,
     refused_total: refusedTotal,
+    refusals: [...refusals],
     connections: [...live.values()].map((c) => ({
       id: c.context.id,
       scope: c.launch.scope,
@@ -738,50 +910,34 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     })),
   });
 
+  // The first step of a hand-over.
+  const stopAccepting = (): void => {
+    handedOver = true;
+    idleTimer?.cancel();
+    idleTimer = null;
+    // No new session: the newer process takes them, under the key's
+    // name. The listener moves to a name of its own, where it answers
+    // control requests (status, drain, told) and refuses every hello, so
+    // a session start and `o2b doctor` still find a session it serves.
+    // The file moves only while it is still the one this process bound;
+    // where it cannot (replaced, or the new name too long to bind), the
+    // listener closes as before.
+    if (!address.moveTo(handedOverSocketPath(opts.socketPath, process.pid))) {
+      if (server.listening) server.close();
+      try {
+        address.remove();
+      } catch {
+        // already gone
+      }
+    }
+  };
+
   let handing: Promise<SharedHandover> | null = null;
   const handOver = (): Promise<SharedHandover> => {
     handing ??= (async () => {
-      handedOver = true;
-      idleTimer?.cancel();
-      idleTimer = null;
-      // No new session: the newer process takes them, under the key's
-      // name. The listener moves to a name of its own, where it answers
-      // control requests (status, drain, told) and refuses every hello, so
-      // a session start and `o2b doctor` still find a session it serves.
-      // The file moves only while it is still the one this process bound;
-      // where it cannot (replaced, or the new name too long to bind), the
-      // listener closes as before.
-      let moved = false;
-      const aside = handedOverSocketPath(opts.socketPath, process.pid);
-      try {
-        if (
-          socketIno !== null &&
-          Buffer.byteLength(aside) <= SOCKET_PATH_MAX_BYTES &&
-          lstatSync(opts.socketPath).ino === socketIno
-        ) {
-          renameSync(opts.socketPath, aside);
-          boundPath = aside;
-          moved = true;
-        }
-      } catch {
-        // already gone or replaced
-      }
-      if (!moved) {
-        if (server.listening) server.close();
-        try {
-          if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
-            unlinkSync(opts.socketPath);
-          }
-        } catch {
-          // already gone or replaced
-        }
-      }
-      // The watch module stops before the lock goes: a process that waits
-      // for the lock (the watch service's start) then finds the store's
-      // watch claim free and runs the module itself.
+      if (!handedOver) stopAccepting();
       const watchWasOn = opts.watch?.state().state === "on";
-      await opts.watch?.stop();
-      opts.releaseLock?.();
+      await letLockGo();
       opts.log(
         `server: handed over (watch module ${watchWasOn ? "stopped" : "off"}); serving ${live.size} session(s) until they end`,
       );
@@ -796,6 +952,24 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     return handing;
   };
 
+  // A hand-over nobody asked for, because a call hangs. The next process is
+  // one a session starts, and it leaves the watch module to the watch service.
+  // The service's own process therefore keeps the module: its unit starts it
+  // again only once this process ended, which the call may hold up for good.
+  // It stops with the process, or when a hand-over is asked for (an update).
+  const handOverUnasked = (): void => {
+    const service = opts.held === true && opts.standIn !== true;
+    if (!service || handedOver || draining) {
+      void handOver();
+      return;
+    }
+    stopAccepting();
+    opts.releaseLock?.();
+    opts.log(
+      `server: handed over (watch module ${opts.watch?.state().state ?? "off"}, kept); serving ${live.size} session(s) until they end`,
+    );
+  };
+
   let drained: Promise<DrainOutcome> | null = null;
   const drain = (): Promise<DrainOutcome> => {
     drained ??= (async () => {
@@ -803,7 +977,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       idleTimer?.cancel();
       const started = Date.now();
       opts.log(`server: draining ${live.size} connection(s)`);
-      server.close();
+      // Its calls may take the whole deadline; the next process does not wait.
+      void leave();
       const outcomes = await Promise.all(
         [...live.values()].map(async (c) => {
           try {
@@ -826,17 +1001,20 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     return drained;
   };
 
-  await new Promise<void>((listening, failed) => {
-    server.once("error", failed);
-    server.listen(opts.socketPath, () => {
-      server.off("error", failed);
-      listening();
-    });
-  });
   try {
-    socketIno = lstatSync(opts.socketPath).ino;
-  } catch {
-    socketIno = null;
+    await new Promise<void>((listening, failed) => {
+      server.once("error", failed);
+      server.listen(address.listensOn, () => {
+        server.off("error", failed);
+        listening();
+      });
+    });
+    address.publish();
+  } catch (error) {
+    // Nobody would find it, and it would hold the lock.
+    if (server.listening) server.close();
+    disarmWaits();
+    throw new SharedAddressError((error as Error).message, { cause: error });
   }
   opts.log(
     `server: listening on ${opts.socketPath} (pid ${process.pid}, version ${opts.version}, config ${opts.configPath})`,

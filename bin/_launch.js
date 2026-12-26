@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  accessSync,
+  existsSync,
+  constants as fsConstants,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +44,75 @@ const bunFlags = [
   `--tsconfig-override=${none}`,
 ];
 
+// What an absent switch means, and a value that is no word (MCP_SHARED_SERVER
+// in src/core/text/shared-names.ts).
+const SHARED_SERVER_DEFAULT = false;
+
+/** Whether the switch is on: `onOffWord` in src/core/text/shared-names.ts, for the variable alone. */
+function sharedServerWanted() {
+  const raw = process.env.OPEN_SECOND_BRAIN_SHARED_SERVER ?? "";
+  const word = /^[ \t]*([a-z0-9]+)[ \t]*$/i.exec(raw)?.[1]?.toLowerCase();
+  if (["on", "1", "true", "yes"].includes(word)) return true;
+  if (["off", "0", "false", "no"].includes(word)) return false;
+  return SHARED_SERVER_DEFAULT;
+}
+
+/**
+ * What scripts/_shared-forward.sh does for a checkout, with the words after
+ * `o2b`: the native forwarder of this platform when the switch is on, the
+ * words are a session's and the program is in the package, else null. With
+ * the switch on, `env` is made fit for a start of the shared process itself.
+ * tests/scripts/shared-switch.test.ts holds the two to one table. A start for
+ * a check of the connection joins and starts nothing (CONNECTION_CHECK_ENV in
+ * src/core/runtime/connection-context.ts).
+ */
+function sharedForwarder(words, env) {
+  if (!sharedServerWanted() || process.env.OPEN_SECOND_BRAIN_CONNECTION_CHECK === "1") return null;
+  const [verb, second, third] = words;
+  if (
+    (words.length === 3 && verb === "brain" && second === "pulse" && third === "watch") ||
+    (verb === "mcp" && second === "shared" && third === "serve")
+  ) {
+    env.BUN_GC_TIMER_DISABLE = "1";
+    return null;
+  }
+  if (verb !== "mcp" || ["token", "shared", "http"].includes(second)) return null;
+  const apart = ["--probe", "--transport=http", "-h", "--help"];
+  const own = words.some(
+    (word, at) =>
+      at > 0 && (apart.includes(word) || (word === "http" && words[at - 1] === "--transport")),
+  );
+  if (own) return null;
+  const program = resolve(
+    root,
+    "native",
+    "forward",
+    "bin",
+    `${process.platform}-${process.arch}`,
+    process.platform === "win32" ? "o2b-forward.exe" : "o2b-forward",
+  );
+  try {
+    accessSync(program, fsConstants.X_OK);
+    return program;
+  } catch {
+    return null; // none for this platform: a server of the session's own
+  }
+}
+
+/**
+ * Become the forwarder, so that no runtime stays beside it for the length of
+ * the session. Returns where the system or the runtime cannot do that; the
+ * forwarder then runs as a child. The runtime calls it experimental.
+ */
+function becomeForwarder(argv, env) {
+  if (process.platform === "win32" || typeof process.execve !== "function") return;
+  try {
+    process.execve(argv[0], argv, env);
+  } catch {
+    // Nothing was replaced: this process goes on.
+  }
+}
+
 function macosEnvironment(env, command) {
   if (command !== "o2b" && command !== "o2b-mcp") return env;
   const platform = env.O2B_MACOS_FORCE_PLATFORM || process.platform;
@@ -72,6 +148,8 @@ export function launch(command, args = process.argv.slice(2)) {
     return;
   }
 
+  const env = macosEnvironment({ ...process.env }, command);
+  let forwarder = null;
   let entry;
   let childArgs;
   if (hook) {
@@ -100,18 +178,29 @@ export function launch(command, args = process.argv.slice(2)) {
       process.exitCode = 1;
       return;
     }
-    childArgs = ["run", ...bunFlags, resolve(root, prefix[0]), ...prefix.slice(1), ...args];
+    const words = [...prefix.slice(1), ...args];
+    childArgs = ["run", ...bunFlags, resolve(root, prefix[0]), ...words];
+    const program = sharedForwarder(words, env);
+    if (program !== null) forwarder = [program, root, process.execPath, ...words];
   }
 
-  const env = macosEnvironment({ ...process.env }, command);
+  const start = (argv) =>
+    Bun.spawn(argv, { env, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
   let child;
+  if (forwarder !== null) {
+    becomeForwarder(forwarder, env);
+    try {
+      child = start(forwarder);
+    } catch (error) {
+      // A program this machine cannot run.
+      process.stderr.write(
+        `o2b mcp: the forwarder does not start (${error.message}); ` +
+          "continuing with a server of this session's own\n",
+      );
+    }
+  }
   try {
-    child = Bun.spawn([process.execPath, ...childArgs], {
-      env,
-      stdin: "inherit",
-      stdout: "inherit",
-      stderr: "inherit",
-    });
+    child ??= start([process.execPath, ...childArgs]);
   } catch (error) {
     process.stderr.write(
       `Open Second Brain ${hook ? "hook" : "command"} failed to start: ${error.message}\n`,

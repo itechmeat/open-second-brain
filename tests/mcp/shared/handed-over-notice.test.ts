@@ -26,7 +26,12 @@ import {
   type SharedServerHandle,
 } from "../../../src/core/serving/shared/server.ts";
 import { sessionStartSharedOutdatedLine } from "../../../hooks/lib/outdated-session.ts";
-import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
+import {
+  helloFor,
+  openShared,
+  type SharedTestClient,
+  TEST_SURROUNDINGS,
+} from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 
@@ -42,10 +47,15 @@ afterEach(async () => {
   for (const s of servers.splice(0)) await s.drain();
 });
 
-/** A socket folder of the test's own, and the environment that names it. */
+/**
+ * A socket folder of the test's own, and the environment that names it. The
+ * names are short: a socket path has room for 103 bytes.
+ */
 function setup(): { dir: string; config: string; env: Record<string, string | undefined> } {
-  const base = mkTemp("o2b-handed-over-");
-  const run = join(base, "run");
+  const base = mkTemp("ho-");
+  // The runtime folder itself: a socket name with a process id is close to
+  // the longest a socket may have.
+  const run = base;
   const dir = join(run, "open-second-brain");
   mkdirSync(dir, { recursive: true });
   chmodSync(dir, 0o700);
@@ -77,6 +87,7 @@ async function startAt(
     idleExitMs: 60_000,
     log: () => {},
     ownEnv: { ...process.env },
+    surroundings: TEST_SURROUNDINGS,
     resolveLaunch: resolveMcpLaunch,
   });
   servers.push(handle);

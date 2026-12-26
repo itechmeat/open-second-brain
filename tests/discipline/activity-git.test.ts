@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { gitActivity } from "../../src/core/discipline/activity-git.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { HELD_AT_MOST_MS, heldByUnanswering } from "../helpers/unanswering-program.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -59,3 +60,23 @@ describe("gitActivity", () => {
     rmSync(empty, { recursive: true });
   });
 });
+
+test.skipIf(process.platform === "win32")(
+  "git that does not answer holds a process that serves others for one stretch",
+  () => {
+    const bin = mkdtempSync(join(tmpdir(), "o2b-disc-held-"));
+    try {
+      const held = heldByUnanswering(bin, "git", () =>
+        gitActivity(repo, {
+          startUtc: new Date("2026-05-17T00:00:00Z"),
+          endUtc: new Date("2026-05-18T00:00:00Z"),
+        }),
+      );
+      expect(held.answer).toBeNull();
+      expect(held.heldMs).toBeLessThan(HELD_AT_MOST_MS);
+    } finally {
+      rmSync(bin, { recursive: true });
+    }
+  },
+  20_000,
+);

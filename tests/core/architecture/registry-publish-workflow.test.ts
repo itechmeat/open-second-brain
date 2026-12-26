@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+import { OPTIONAL_PACKED_PATHS } from "../../../scripts/pack-manifest.ts";
+
 const workflow = readFileSync(".github/workflows/release.yml", "utf8");
 const publish = workflow.split("  publish:\n")[1]?.split("  publish-smoke:\n")[0] ?? "";
 const smoke = workflow.split("  publish-smoke:\n")[1] ?? "";
@@ -39,15 +41,29 @@ test("registry publish workflow keeps verification and identity boundaries", () 
   expect(smoke).toContain("if: needs.publish.outputs.action == 'publish'");
 });
 
-test("the release places the four CI-built forwarder binaries before the pack, and the build job publishes nothing", () => {
+test("the release places the five CI-built forwarder binaries before the pack, and the build job publishes nothing", () => {
   const forwarder = workflow.split("  forwarder:\n")[1]?.split("  publish:\n")[0] ?? "";
   expect(forwarder).not.toBe("");
   expect(forwarder).toContain("needs: verify");
-  for (const platform of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]) {
-    expect(forwarder).toContain(`platform: ${platform}`);
-    expect(publish).toContain(platform);
+  const platforms = OPTIONAL_PACKED_PATHS.map((path) => path.split("/")[3]!);
+  expect(platforms).toHaveLength(5);
+  for (const job of [forwarder, ciForwarder]) {
+    const built = [...job.matchAll(/- platform: (\S+)\n\s+runner: (\S+)/g)];
+    expect(built.map((match) => match[1])).toEqual(platforms);
+    // The one for Windows is built on Windows, and its file has the ending the system runs.
+    const runners = new Map(built.map((match) => [match[1], match[2]]));
+    expect(runners.get("win32-x64")).toBe("windows-latest");
+    expect(job).toMatch(/- platform: win32-x64\n\s+runner: windows-latest\n\s+suffix: \.exe\n/);
+    expect(job).toContain(
+      "BINARY: native/forward/bin/${{ matrix.platform }}/o2b-forward${{ matrix.suffix }}",
+    );
+    expect(job).toContain('"$BINARY" --print-socket "$PWD" bun mcp');
   }
+  // Every file the package may carry is placed, under the name it has there.
+  const placed = /for binary in ([^;]+); do/.exec(publish)?.[1]?.split(/[\s\\]+/) ?? [];
+  expect(placed.map((path) => `native/forward/bin/${path}`)).toEqual([...OPTIONAL_PACKED_PATHS]);
   expect(forwarder).toContain('test "$first" = "$second"');
+  expect(ciForwarder).toContain('test "$first" = "$second"');
   expect(forwarder).toContain("name: release-forwarder-${{ matrix.platform }}");
   expect(forwarder).not.toContain("id-token");
   expect(forwarder).not.toContain("npm publish");

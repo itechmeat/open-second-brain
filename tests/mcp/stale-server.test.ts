@@ -42,6 +42,7 @@ import {
   STALE_SERVER_REFUSAL,
   StaleServerGuard,
   bridgeCommandOf,
+  rememberPackagePaths,
   wayToTheBoard,
   type ServerFingerprint,
 } from "../../src/mcp/stale-server.ts";
@@ -220,6 +221,41 @@ describe("the shipped-path list of a checkout", () => {
     );
     clock += STALE_SERVER_CHECK_MS;
     expect(guard.reason()).toBeNull();
+  });
+
+  test("servers of one process share the list of its start: one that comes after a path went refuses its first write", () => {
+    const root = checkoutRoot("checkout-shared", PACKED_LIST);
+    const held = {};
+    const first = new StaleServerGuard({ root, held, running: "2.3.1" });
+    expect(first.reason()).toBeNull();
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
+    const later = new StaleServerGuard({ root, held, running: "2.3.1" });
+    expect(later.reason()).toContain("source files of the checkout were removed or moved");
+    // Another process starts with the list as it is now.
+    expect(new StaleServerGuard({ root, running: "2.3.1" }).reason()).toBeNull();
+  });
+
+  test("the list is the one of the code the process loaded, also when the first server comes later", () => {
+    const root = checkoutRoot("checkout-loaded", PACKED_LIST);
+    const held = {};
+    rememberPackagePaths(root, held);
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
+    const first = new StaleServerGuard({ root, held, running: "2.3.1" });
+    expect(first.reason()).toContain("source files of the checkout were removed or moved");
+  });
+
+  test("a list that could not be read is read again by the next server of the process", () => {
+    // As while a checkout writes the list anew.
+    const root = checkoutRoot("checkout-unread", "src/core/a.ts\n");
+    const held = {};
+    const options = { root, held, running: "2.3.1" };
+    expect(new StaleServerGuard(options).reason()).toBeNull();
+    writeFileSync(join(root, "package-files.txt"), PACKED_LIST);
+    expect(new StaleServerGuard(options).reason()).toBeNull();
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
+    expect(new StaleServerGuard(options).reason()).toContain(
+      "source files of the checkout were removed or moved",
+    );
   });
 
   test("a remembered path gone refuses at the next look, at most once a minute, with the restart message", () => {
@@ -665,8 +701,8 @@ function refusalOf(guard: StaleServerGuard): string {
 /** The installed folder's own POSIX script, the one a refusal names off Windows. */
 const scriptOf = (root: string): string => join(root, "scripts", "o2b");
 
-/** A guard of a refused server on a clock the test moves. */
-function refusedGuard(keepsMark: boolean) {
+/** A guard of a refused server on a clock the test moves, working in the project `name`. */
+function refusedGuard(keepsMark: boolean, name = "alpha") {
   const cache = makeInstalledCache(join(tmp, "machine"));
   const old = cache.install("2.3.1");
   const next = cache.install("2.3.2");
@@ -675,7 +711,7 @@ function refusedGuard(keepsMark: boolean) {
   const guard = new StaleServerGuard({
     root: old,
     running: "2.3.1",
-    workspaceDir: project("alpha"),
+    workspaceDir: project(name),
     now: () => clock,
     ...(keepsMark ? { keepsMark } : {}),
   });
@@ -809,6 +845,22 @@ describe("the way out of a refusal, and the mark", () => {
       tick(5_000);
       refusalOf(guard);
       expect(JSON.parse(readFileSync(markFile(), "utf8"))["at"]).toBe("2026-12-01T10:00:05.000Z");
+    });
+
+    test("sessions of one process keep one mark, which names the one refused last", () => {
+      const sessions = [refusedGuard(true, "alpha"), refusedGuard(true, "beta")] as const;
+      const refuse = (at: 0 | 1) => {
+        refusalOf(sessions[at].guard);
+        return JSON.parse(readFileSync(markFile(), "utf8")) as { folder: string; at: string };
+      };
+      expect(refuse(0).folder).toBe("alpha");
+      expect(refuse(1).folder).toBe("beta");
+      // The session the mark names writes it no second time.
+      sessions[1].tick(5_000);
+      expect(refuse(1).at).toBe("2026-12-01T10:00:00.000Z");
+      // Its session was restarted; the other one, still refused, is named again.
+      expect(refuse(0).folder).toBe("alpha");
+      expect(readdirSync(outdatedServersDir(handle()))).toEqual([`${process.pid}.json`]);
     });
 
     test("the mark names the host its client gave in the handshake, and never a path", () => {

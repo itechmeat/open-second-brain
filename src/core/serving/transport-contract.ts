@@ -83,6 +83,8 @@ export interface McpAssembly<R extends TransportRuntime = TransportRuntime> {
     vault: string | null,
     reach: TransportReach,
   ): JsonRpcResponse;
+  /** Remember the shipped paths of the code just loaded: the first server may come much later. */
+  rememberPackagePaths(): void;
 }
 
 /** The two error answers a transport builds itself. */

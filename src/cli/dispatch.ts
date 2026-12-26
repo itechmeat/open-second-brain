@@ -1357,7 +1357,7 @@ export async function loadMcpSharedOps(): Promise<McpSharedOps> {
   const shared = await import("./mcp-shared.ts");
   return {
     control: shared.control,
-    ensurePrivateFolder: shared.ensurePrivateFolder,
+    SHARED_NOT_SERVED_EXIT: shared.SHARED_NOT_SERVED_EXIT,
     privateFolder: shared.privateFolder,
     SHARED_CODE_ROOT: shared.SHARED_CODE_ROOT,
     watchServicePaths: shared.watchServicePaths,
@@ -1375,6 +1375,7 @@ export async function loadMcpSharedOps(): Promise<McpSharedOps> {
  */
 export async function loadMcpAssembly() {
   const { MCP_ASSEMBLY } = await import("../mcp/server.ts");
+  MCP_ASSEMBLY.rememberPackagePaths();
   return MCP_ASSEMBLY;
 }
 

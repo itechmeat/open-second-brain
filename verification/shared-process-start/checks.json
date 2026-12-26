@@ -1,0 +1,144 @@
+{
+  "checks": [
+    {
+      "id": "one-accepting",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "oneAccepting",
+      "maxSteps": 7
+    },
+    {
+      "id": "one-accepting-control-1",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "noQuestion",
+      "name": "oneAccepting",
+      "maxSteps": 7,
+      "guards": "one-accepting"
+    },
+    {
+      "id": "one-accepting-control-2",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "anyFile",
+      "name": "oneAccepting",
+      "maxSteps": 7,
+      "guards": "one-accepting"
+    },
+    {
+      "id": "one-accepting-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverSecondLockFile",
+      "maxSteps": 7,
+      "guards": "one-accepting"
+    },
+    {
+      "id": "serves-at-address",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "servesAtAddress",
+      "maxSteps": 7
+    },
+    {
+      "id": "serves-at-address-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "endClears",
+      "name": "servesAtAddress",
+      "maxSteps": 7,
+      "guards": "serves-at-address"
+    },
+    {
+      "id": "serves-at-address-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverServesAfterEnd",
+      "maxSteps": 7,
+      "guards": "serves-at-address"
+    },
+    {
+      "id": "no-own-server",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "noOwnServer",
+      "maxSteps": 8
+    },
+    {
+      "id": "no-own-server-control-1",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "oneStart",
+      "name": "noOwnServer",
+      "maxSteps": 8,
+      "guards": "no-own-server"
+    },
+    {
+      "id": "no-own-server-control-2",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "drainHoldsLock",
+      "name": "noOwnServer",
+      "maxSteps": 8,
+      "guards": "no-own-server"
+    },
+    {
+      "id": "no-own-server-witness-1",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverChildGone",
+      "maxSteps": 8,
+      "guards": "no-own-server"
+    },
+    {
+      "id": "no-own-server-witness-2",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverBesideDraining",
+      "maxSteps": 8,
+      "guards": "no-own-server"
+    },
+    {
+      "id": "watch-kept",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "watchKept",
+      "maxSteps": 8
+    },
+    {
+      "id": "watch-kept-control-1",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "asksOnce",
+      "name": "watchKept",
+      "maxSteps": 8,
+      "guards": "watch-kept"
+    },
+    {
+      "id": "watch-kept-control-2",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "startLeaves",
+      "name": "watchKept",
+      "maxSteps": 8,
+      "guards": "watch-kept"
+    },
+    {
+      "id": "watch-kept-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverAskedTwice",
+      "maxSteps": 8,
+      "guards": "watch-kept"
+    }
+  ]
+}

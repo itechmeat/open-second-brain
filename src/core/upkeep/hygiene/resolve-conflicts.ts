@@ -31,6 +31,11 @@ export type ResolveConflictCommand = (
   options: JsonCommandBridgeOptions,
 ) => JsonCommandBridgeResult;
 
+/** {@link ResolveConflictCommand} for a caller that answers others while the command runs. */
+export type ResolveConflictCommandAwaited = (
+  ...call: Parameters<ResolveConflictCommand>
+) => Promise<JsonCommandBridgeResult>;
+
 export interface ResolveConflictOptions {
   /** Runs the resolver command and returns its answer. */
   readonly resolveConflict: ResolveConflictCommand;
@@ -74,6 +79,25 @@ function withResolverEvidence(
   });
 }
 
+/** The call of the resolver these findings need, or null when none is to be asked. */
+function resolverCall(
+  findings: ReadonlyArray<HygieneFinding>,
+  opts: Pick<ResolveConflictOptions, "resolverCmd" | "timeoutMs">,
+): Parameters<ResolveConflictCommand> | null {
+  const conflicts = findings.filter((finding) => finding.detector === "conflicts");
+  if (conflicts.length === 0 || opts.resolverCmd === undefined || opts.resolverCmd.trim() === "") {
+    return null;
+  }
+  return [
+    opts.resolverCmd,
+    { conflicts },
+    {
+      label: "hygiene resolver",
+      ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+    },
+  ];
+}
+
 /**
  * Attach resolver verdicts to conflict findings. Non-conflict findings
  * pass through by reference; conflicts without a usable verdict stay
@@ -86,20 +110,31 @@ export function resolveConflictFindings(
   opts: ResolveConflictOptions,
 ): ReadonlyArray<HygieneFinding> {
   requirePolicyOperations(opts, ["resolveConflict"], "resolveConflictFindings");
-  const conflicts = findings.filter((finding) => finding.detector === "conflicts");
-  if (conflicts.length === 0 || opts.resolverCmd === undefined || opts.resolverCmd.trim() === "") {
-    return findings;
-  }
+  const call = resolverCall(findings, opts);
+  return call === null ? findings : withVerdicts(findings, opts.resolveConflict(...call));
+}
 
-  const result = opts.resolveConflict(
-    opts.resolverCmd,
-    { conflicts },
-    {
-      label: "hygiene resolver",
-      ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
-    },
-  );
+/**
+ * {@link resolveConflictFindings} with a command that is awaited, for a
+ * process that answers other callers while the resolver runs.
+ */
+export async function resolveConflictFindingsAwaited(
+  _vault: string,
+  findings: ReadonlyArray<HygieneFinding>,
+  opts: Omit<ResolveConflictOptions, "resolveConflict"> & {
+    readonly resolveConflict: ResolveConflictCommandAwaited;
+  },
+): Promise<ReadonlyArray<HygieneFinding>> {
+  requirePolicyOperations(opts, ["resolveConflict"], "resolveConflictFindingsAwaited");
+  const call = resolverCall(findings, opts);
+  return call === null ? findings : withVerdicts(findings, await opts.resolveConflict(...call));
+}
 
+/** The findings with what the resolver answered. */
+function withVerdicts(
+  findings: ReadonlyArray<HygieneFinding>,
+  result: JsonCommandBridgeResult,
+): ReadonlyArray<HygieneFinding> {
   if (result.status === "skipped") return findings;
   if (result.status === "error") {
     return Object.freeze(

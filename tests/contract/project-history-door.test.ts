@@ -50,11 +50,14 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./architect/generate.ts": ["generateArchDocs"],
     "./architect/manifests.ts": ["MANIFEST_STATUS"],
   },
-  noteHistory: { "./note-history.ts": ["decomposeNoteHistory"] },
+  noteHistory: {
+    "./note-history.ts": ["decomposeNoteHistory", "decomposeNoteHistoryAwaited"],
+  },
   codegraph: {
     "./partner/codegraph.ts": ["CODEGRAPH_CLI", "checkCodegraph", "findCodeProjects"],
     "./partner/codegraph-health.ts": ["GRAPH_HEALTH_CODES", "summarizeGraphHealth"],
     "./partner/codegraph-report.ts": ["buildCodegraphReport"],
+    "./partner/codegraph-awaited.ts": ["buildCodegraphReportAwaited", "checkCodegraphAwaited"],
   },
   resume: {
     "./resume/block.ts": ["resumeBlock"],

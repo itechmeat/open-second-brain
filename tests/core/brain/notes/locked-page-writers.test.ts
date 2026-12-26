@@ -941,7 +941,8 @@ const NO_NOTE: Readonly<Record<string, ReadonlyArray<string>>> = {
     "src/core/maintenance/o2b-command.ts",
     "src/core/maintenance/self-heal-upgrade-state.ts",
     "src/core/runtime/device-config.ts",
-    "src/core/serving/shared/server.ts",
+    "src/core/serving/shared/address.ts",
+    "src/core/serving/shared/lock.ts",
     "src/mcp/artifact-store.ts",
   ],
   "an export of JSON to a name the command builds": [

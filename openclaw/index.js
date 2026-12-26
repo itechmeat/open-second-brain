@@ -81,7 +81,13 @@ function callerCwd() {
   const connection = storage.getStore();
   return connection === undefined ? realCwd() : connection.cwd;
 }
-var storage, realEnv, realCwd, SHARED_SESSION_ONLY_ENV;
+function waitingForCommand(limitMs, fn) {
+  return commandWaitBound === null ? fn(limitMs) : commandWaitBound.run(limitMs, fn);
+}
+function commandWaitCut(limitMs) {
+  return commandWaitBound !== null && commandWaitBound.longest(limitMs) < limitMs;
+}
+var storage, realEnv, realCwd, commandWaitBound = null, SHARED_SESSION_ONLY_ENV;
 var init_connection_context = __esm(() => {
   storage = new AsyncLocalStorage;
   realEnv = process.env;
@@ -1585,6 +1591,13 @@ var init_untrusted_source = __esm(() => {
     }
   ]);
 });
+
+// src/core/text/shared-names.ts
+var MCP_SHARED_SERVER;
+var init_shared_names = __esm(() => {
+  MCP_SHARED_SERVER = Object.freeze({ fallback: false });
+});
+
 // src/core/text/similarity.ts
 var TOKEN_STOPWORDS;
 var init_similarity = __esm(() => {
@@ -1605,6 +1618,7 @@ var init_text = __esm(() => {
   init_chunk_tokens();
   init_semver();
   init_untrusted_source();
+  init_shared_names();
   init_similarity();
   init_neutralize_untrusted();
 });
@@ -5621,6 +5635,9 @@ function system32Tool(name, env = process.env) {
   const root = env["SystemRoot"] || env["windir"] || "C:\\Windows";
   return win325.join(root, "System32", name);
 }
+function runTool(name, argv) {
+  return waitingForCommand(TOOL_TIMEOUT_MS, (timeout) => spawnSync(system32Tool(name), [...argv], { encoding: "utf8", windowsHide: true, timeout }));
+}
 function parseWhoamiUser(stdout) {
   const m = /^\s*"([^"]+)","(S-1-\d+(?:-\d+)+)"\s*$/m.exec(stdout);
   return m ? { name: m[1], sid: m[2] } : null;
@@ -5629,14 +5646,14 @@ function currentWindowsIdentity() {
   if (cachedIdentity !== undefined)
     return cachedIdentity;
   try {
-    const proc = spawnSync(system32Tool("whoami.exe"), ["/user", "/fo", "csv", "/nh"], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: TOOL_TIMEOUT_MS
-    });
+    const proc = runTool("whoami.exe", ["/user", "/fo", "csv", "/nh"]);
     cachedIdentity = proc.error === undefined && proc.status === 0 ? parseWhoamiUser(proc.stdout) : null;
   } catch {
     cachedIdentity = null;
+  }
+  if (cachedIdentity === null && waitsForLess()) {
+    cachedIdentity = undefined;
+    return null;
   }
   return cachedIdentity;
 }
@@ -5644,12 +5661,15 @@ function ownerOnlyAclArgv(path, sid, kind) {
   const rights = kind === "directory" ? "(OI)(CI)F" : "F";
   return [path, "/inheritance:r", "/grant:r", `*${sid}:${rights}`];
 }
-function icacls(argv) {
-  return spawnSync(system32Tool("icacls.exe"), [...argv], {
+function restrictAfterReset(argv) {
+  return waitingForCommand(TOOL_TIMEOUT_MS, () => spawnSync(system32Tool("icacls.exe"), [...argv], {
     encoding: "utf8",
     windowsHide: true,
     timeout: TOOL_TIMEOUT_MS
-  });
+  }));
+}
+function icacls(argv) {
+  return runTool("icacls.exe", argv);
 }
 function listsOneEntry(stdout) {
   const lines = stdout.split(/\r?\n/);
@@ -5677,9 +5697,12 @@ function restrictPathToOwner(path, kind, platform = process.platform, force = fa
           proc = listed;
           outcome = "whether another account may still open it could not be checked";
         } else if (!listsOneEntry(listed.stdout)) {
-          proc = icacls([path, "/reset"]);
-          if (succeeded(proc))
-            proc = icacls(restrict);
+          const reset = icacls([path, "/reset"]);
+          const again = restrictAfterReset(restrict);
+          proc = succeeded(reset) ? again : reset;
+          if (succeeded(again) && !succeeded(reset)) {
+            outcome = "an account that was given rights on it by name may still have them";
+          }
         }
       }
       if (succeeded(proc)) {
@@ -5698,8 +5721,9 @@ function restrictPathToOwner(path, kind, platform = process.platform, force = fa
 function warnOnStandardError(text) {
   process.stderr.write(text);
 }
-var TOOL_TIMEOUT_MS = 1e4, cachedIdentity, succeeded = (proc) => proc.error === undefined && proc.status === 0, restricted, hostRestriction, restrictToOwner;
+var TOOL_TIMEOUT_MS = 1e4, waitsForLess = () => commandWaitCut(TOOL_TIMEOUT_MS), cachedIdentity, succeeded = (proc) => proc.error === undefined && proc.status === 0, restricted, hostRestriction, restrictToOwner;
 var init_owner_acl = __esm(() => {
+  init_connection_context();
   restricted = new Set;
   hostRestriction = Object.assign(restrictPathToOwner, { warn: warnOnStandardError });
   restrictToOwner = hostRestriction;
@@ -12512,6 +12536,21 @@ function spendLockWait(ms) {
   if (left === null || !(ms > 0))
     return;
   left = Math.max(0, left - ms);
+  askRefill();
+}
+function askRefill() {
+  if (stretchMs === null || refillAsked)
+    return;
+  refillAsked = true;
+  setImmediate(() => {
+    refillAsked = false;
+    if (stretchMs === null)
+      return;
+    left = stretchMs;
+    commandReserveLeft = stretchMs;
+    archiveLeft = stretchMs * ARCHIVE_SHARE;
+    reserveLeft = LOCK_WAIT_RESERVE_MS;
+  });
 }
 function spendingLockWait(fn) {
   if (left === null)
@@ -12526,7 +12565,7 @@ function spendingLockWait(fn) {
 function lockWaitAllowanceNote(budgetMs, allowedMs) {
   if (armedMs === null || allowedMs >= budgetMs)
     return null;
-  return `this process's lock waits share ${armedMs} ms in all, and that budget is spent`;
+  return stretchMs === null ? `this process's lock waits share ${armedMs} ms in all, and that budget is spent` : `this process serves several sessions and waits at most ${armedMs} ms at a time`;
 }
 function withLockWaitReserve(fn) {
   if (left === null)
@@ -12546,7 +12585,7 @@ function withLockWaitReserve(fn) {
   }
   return out;
 }
-var left = null, armedMs = null, LOCK_WAIT_RESERVE_MS = 250, reserveLeft;
+var left = null, armedMs = null, LOCK_WAIT_RESERVE_MS = 250, reserveLeft, ARCHIVE_SHARE = 5, commandReserveLeft = 0, stretchMs = null, archiveLeft = 0, refillAsked = false;
 var init_lock_wait_allowance = __esm(() => {
   reserveLeft = LOCK_WAIT_RESERVE_MS;
 });
@@ -14488,12 +14527,12 @@ function linuxIdentity(pid) {
   return `linux:${boot}:${ticks}`;
 }
 function query(command, args, env, timeoutMs = QUERY_TIMEOUT_MS) {
-  const out = spawnSync2(command, args, {
+  const out = waitingForCommand(timeoutMs, (timeout) => spawnSync2(command, args, {
     encoding: "utf8",
-    timeout: timeoutMs,
+    timeout,
     windowsHide: true,
     env: env ?? process.env
-  });
+  }));
   return out.status === 0 && typeof out.stdout === "string" ? out.stdout.trim() : "";
 }
 function windowsIdentity(pid, timeoutMs) {
@@ -14529,12 +14568,14 @@ function processStartIdentity(pid, timeoutMs = QUERY_TIMEOUT_MS) {
   } catch {
     identity = null;
   }
-  if (pid === process.pid)
+  if (pid === process.pid && (identity !== null || !commandWaitCut(timeoutMs))) {
     own = identity;
+  }
   return identity;
 }
 var QUERY_TIMEOUT_MS = 15000, STAT_STARTTIME_INDEX = 19, own;
 var init_process_identity = __esm(() => {
+  init_connection_context();
   init_process_alive();
 });
 
@@ -17312,19 +17353,22 @@ function relocationRunning(deviceStateDir) {
   return processLockHeld(relocationLockTarget(deviceStateDir));
 }
 function waitForRelocation(deviceStateDir, budgetMs = resolveLockWaitBudgetMs()) {
-  const started = Date.now();
+  const allowedMs = allowedLockWaitMs(budgetMs);
+  const started = performance.now();
   while (relocationRunning(deviceStateDir)) {
-    if (Date.now() - started >= budgetMs) {
+    if (performance.now() - started >= allowedMs) {
       const err = new Error("the brain store is being moved into the vault on this machine; retry in a moment");
       err.code = "ELOCKED";
       throw err;
     }
     sleepSync(50);
+    spendLockWait(50);
   }
 }
 var init_relocation_marker = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
+  init_lock_wait_allowance();
   init_process_lock();
   init_relocation_target();
 });
@@ -21565,22 +21609,16 @@ function defaultWhichCodegraph() {
 var CODEGRAPH_PROJECT_PATH_USAGE_TOKEN = /\[path\]/;
 var HELP_FLAG = "--help";
 var CODEGRAPH_PARTNER_TIMEOUT_MS = 1e4;
-function timedOut(proc) {
-  return proc.exitedDueToTimeout === true;
-}
 function defaultDetectProjectPathSupport(timeoutMs = CODEGRAPH_PARTNER_TIMEOUT_MS) {
   try {
     const proc = Bun.spawnSync({
-      cmd: [CODEGRAPH_CLI.bin, CODEGRAPH_CLI.statusSubcommand, HELP_FLAG],
+      cmd: [CODEGRAPH_CLI.bin, ...PARTNER_ARGS.help],
       stdout: "pipe",
       stderr: "pipe",
       env: partnerEnv(),
       timeout: timeoutMs
     });
-    if (timedOut(proc))
-      return false;
-    const help = new TextDecoder().decode(proc.stdout) + new TextDecoder().decode(proc.stderr);
-    return CODEGRAPH_PROJECT_PATH_USAGE_TOKEN.test(help);
+    return reportsProjectPathSupport(finished(proc));
   } catch {
     return false;
   }
@@ -21588,59 +21626,85 @@ function defaultDetectProjectPathSupport(timeoutMs = CODEGRAPH_PARTNER_TIMEOUT_M
 function defaultRunStatusJson(projectPath, timeoutMs = CODEGRAPH_PARTNER_TIMEOUT_MS) {
   try {
     const proc = Bun.spawnSync({
-      cmd: [
-        CODEGRAPH_CLI.bin,
-        CODEGRAPH_CLI.statusSubcommand,
-        CODEGRAPH_CLI.statusJsonFlag,
-        projectPath
-      ],
+      cmd: [CODEGRAPH_CLI.bin, ...PARTNER_ARGS.status, projectPath],
       stdout: "pipe",
       stderr: "pipe",
       env: partnerEnv(),
       timeout: timeoutMs
     });
-    if (timedOut(proc))
-      return { ok: false, unanswered: true, waitedMs: timeoutMs };
-    const stdout = new TextDecoder().decode(proc.stdout).trim();
-    const stderr = new TextDecoder().decode(proc.stderr).trim();
-    if (!proc.success) {
-      if (stdout) {
-        try {
-          const parsed = JSON.parse(stdout);
-          return { ok: true, data: parsed };
-        } catch {}
-      }
-      return {
-        ok: false,
-        error: stderr || `${CODEGRAPH_CLI.bin} ${CODEGRAPH_CLI.statusSubcommand} exited ${proc.exitCode}`
-      };
-    }
-    if (!stdout) {
-      return { ok: false, error: stderr || "empty status output" };
-    }
-    const parsed = JSON.parse(stdout);
-    return { ok: true, data: parsed };
+    return readStatusRun(finished(proc), timeoutMs);
   } catch (exc) {
-    return { ok: false, error: exc.message ?? String(exc) };
+    return statusFault(exc);
   }
 }
+var PARTNER_ARGS = Object.freeze({
+  help: [CODEGRAPH_CLI.statusSubcommand, HELP_FLAG],
+  status: [CODEGRAPH_CLI.statusSubcommand, CODEGRAPH_CLI.statusJsonFlag]
+});
+function finished(proc) {
+  return {
+    status: proc.exitCode,
+    timedOut: proc.exitedDueToTimeout === true,
+    stdout: new TextDecoder().decode(proc.stdout),
+    stderr: new TextDecoder().decode(proc.stderr)
+  };
+}
+function reportsProjectPathSupport(run) {
+  return !run.timedOut && CODEGRAPH_PROJECT_PATH_USAGE_TOKEN.test(run.stdout + run.stderr);
+}
+function readStatusRun(run, timeoutMs) {
+  if (run.timedOut)
+    return { ok: false, unanswered: true, waitedMs: timeoutMs };
+  const stdout = run.stdout.trim();
+  const stderr = run.stderr.trim();
+  if (run.status !== 0) {
+    if (stdout) {
+      try {
+        const parsed = JSON.parse(stdout);
+        return { ok: true, data: parsed };
+      } catch {}
+    }
+    return {
+      ok: false,
+      error: stderr || `${CODEGRAPH_CLI.bin} ${CODEGRAPH_CLI.statusSubcommand} exited ${run.status}`
+    };
+  }
+  if (!stdout) {
+    return { ok: false, error: stderr || "empty status output" };
+  }
+  const parsed = JSON.parse(stdout);
+  return { ok: true, data: parsed };
+}
+function statusFault(exc) {
+  return { ok: false, error: exc.message ?? String(exc) };
+}
+function* askStatus(projectPath) {
+  return yield { ask: "status", projectPath };
+}
+function answerPartner(steps, answer) {
+  let step = steps.next();
+  while (step.done !== true)
+    step = steps.next(answer(step.value));
+  return step.value;
+}
 function checkCodegraph(opts, deps) {
+  const timeoutMs = deps?.timeoutMs ?? CODEGRAPH_PARTNER_TIMEOUT_MS;
+  return answerPartner(codegraphCheckSteps(opts, deps?.whichCodegraph), (question) => question.ask === "status" ? (deps?.runStatusJson ?? defaultRunStatusJson)(question.projectPath, timeoutMs) : (deps?.detectProjectPathSupport ?? defaultDetectProjectPathSupport)(timeoutMs));
+}
+function* codegraphCheckSteps(opts, whichCodegraph = defaultWhichCodegraph) {
   if (opts.disabled)
     return codegraphDisabledResult();
   const projects = findCodeProjects(opts);
   if (projects.length === 0)
     return null;
-  const whichFn = deps?.whichCodegraph ?? defaultWhichCodegraph;
-  const cliPath = whichFn();
-  if (!cliPath) {
+  if (!whichCodegraph()) {
     return null;
   }
   if (projects.length === 1) {
-    return evaluateProjectStatus(projects[0], deps).result;
+    return (yield* evaluateProjectStatus(projects[0])).result;
   }
-  const detectFn = deps?.detectProjectPathSupport ?? (() => defaultDetectProjectPathSupport(partnerTimeout(deps)));
-  if (!detectFn()) {
-    const first = evaluateProjectStatus(projects[0], deps).result;
+  if ((yield { ask: "project-path-support" }) !== true) {
+    const first = (yield* evaluateProjectStatus(projects[0])).result;
     return {
       name: "code_graph",
       ok: first.ok,
@@ -21658,7 +21722,7 @@ function checkCodegraph(opts, deps) {
       });
       continue;
     }
-    const evaluated = evaluateProjectStatus(project, deps);
+    const evaluated = yield* evaluateProjectStatus(project);
     unanswered = evaluated.unanswered;
     results.push(evaluated.result);
   }
@@ -21670,9 +21734,6 @@ function checkCodegraph(opts, deps) {
 `)
   };
 }
-function partnerTimeout(deps) {
-  return deps?.timeoutMs ?? CODEGRAPH_PARTNER_TIMEOUT_MS;
-}
 function codegraphDisabledResult() {
   return {
     name: "code_graph",
@@ -21680,7 +21741,7 @@ function codegraphDisabledResult() {
     message: `check disabled by ${PARTNER_CODEGRAPH_DISABLED_ENV} / ` + `${PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY}: ${CODEGRAPH_CLI.bin} was not consulted, ` + "so nothing is claimed here about any index"
   };
 }
-function evaluateProjectStatus(project, deps) {
+function* evaluateProjectStatus(project) {
   const indexDir = join54(project, ".codegraph");
   let indexed;
   try {
@@ -21700,8 +21761,7 @@ function evaluateProjectStatus(project, deps) {
       message: `code project at ${project}: not indexed (run: ${codegraphInitCommand(project)})`
     });
   }
-  const runFn = deps?.runStatusJson ?? ((path) => defaultRunStatusJson(path, partnerTimeout(deps)));
-  const status = runFn(project);
+  const status = yield* askStatus(project);
   if (isCodegraphUnanswered(status)) {
     return {
       result: {
@@ -22148,6 +22208,24 @@ function environmentDirs() {
   return named ? { ...dirs, home: named } : dirs;
 }
 function doctor(opts) {
+  return [
+    ...checksBeforePartner(opts),
+    ...present(checkCodegraph(partnerQuestion(opts))),
+    ...checksAfterPartner(opts)
+  ];
+}
+function present(result) {
+  return result === null ? [] : [result];
+}
+function partnerQuestion(opts) {
+  return {
+    cwd: opts.cwd ?? callerCwd(),
+    vault: opts.vault,
+    scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
+    disabled: codegraphCheckDisabled(opts)
+  };
+}
+function checksBeforePartner(opts) {
   const results = [];
   results.push(checkVaultWriteable(opts.vault));
   if (opts.config) {
@@ -22163,20 +22241,16 @@ function doctor(opts) {
     results.push(checkOpenclawManifest(join55(root, "openclaw.plugin.json")));
     results.push(...checkOpenclawInstallability(root));
   }
-  const cg = checkCodegraph({
-    cwd: opts.cwd ?? callerCwd(),
-    vault: opts.vault,
-    scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
-    disabled: codegraphCheckDisabled(opts)
-  });
-  if (cg)
-    results.push(cg);
-  results.push(checkLauncher({
-    root: opts.root === undefined ? runningRoot() : opts.root,
-    dirs: opts.dirs ?? environmentDirs(),
-    bindir: opts.bindir
-  }));
   return results;
+}
+function checksAfterPartner(opts) {
+  return [
+    checkLauncher({
+      root: opts.root === undefined ? runningRoot() : opts.root,
+      dirs: opts.dirs ?? environmentDirs(),
+      bindir: opts.bindir
+    })
+  ];
 }
 
 // src/openclaw/identity-reminder.ts

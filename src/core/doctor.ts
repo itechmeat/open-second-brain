@@ -30,7 +30,7 @@ import { resolvePartnerCodegraphDisabled } from "./config.ts";
 import { statOrAbsent } from "./fs-utils.ts";
 import { BRAIN_ROOT_REL } from "./fs/index.ts";
 import { lookAtDirectory, unexaminablePath } from "./fs/index.ts";
-import { checkCodegraph } from "./project-history/partner/codegraph.ts";
+import { checkCodegraph, type CodegraphCheckOptions } from "./project-history/partner/codegraph.ts";
 import type { CheckResult } from "./types.ts";
 
 /**
@@ -564,6 +564,44 @@ function environmentDirs(): PlatformDirsEnv {
 }
 
 export function doctor(opts: DoctorOptions): CheckResult[] {
+  return [
+    ...checksBeforePartner(opts),
+    ...present(checkCodegraph(partnerQuestion(opts))),
+    ...checksAfterPartner(opts),
+  ];
+}
+
+/**
+ * {@link doctor} for a process that answers others meanwhile: the partner
+ * program is asked through `checkPartner`, which awaits it.
+ */
+export async function doctorAwaited(
+  opts: DoctorOptions,
+  checkPartner: (question: CodegraphCheckOptions) => Promise<CheckResult | null>,
+): Promise<CheckResult[]> {
+  return [
+    ...checksBeforePartner(opts),
+    ...present(await checkPartner(partnerQuestion(opts))),
+    ...checksAfterPartner(opts),
+  ];
+}
+
+function present(result: CheckResult | null): CheckResult[] {
+  return result === null ? [] : [result];
+}
+
+/** What the codegraph check is asked for these options. */
+function partnerQuestion(opts: DoctorOptions): CodegraphCheckOptions {
+  return {
+    cwd: opts.cwd ?? callerCwd(),
+    vault: opts.vault,
+    scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
+    disabled: codegraphCheckDisabled(opts),
+  };
+}
+
+/** The vault, the config and the plugin manifests. */
+function checksBeforePartner(opts: DoctorOptions): CheckResult[] {
   const results: CheckResult[] = [];
   results.push(checkVaultWriteable(opts.vault));
   if (opts.config) {
@@ -578,21 +616,19 @@ export function doctor(opts: DoctorOptions): CheckResult[] {
     results.push(checkOpenclawManifest(join(root, "openclaw.plugin.json")));
     results.push(...checkOpenclawInstallability(root));
   }
-  const cg = checkCodegraph({
-    cwd: opts.cwd ?? callerCwd(),
-    vault: opts.vault,
-    scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
-    disabled: codegraphCheckDisabled(opts),
-  });
-  if (cg) results.push(cg);
-  // The launcher of a plugin-cache install (design D2.16): the entries, the
-  // pointer and the version the record installs for the user.
-  results.push(
+  return results;
+}
+
+/**
+ * The launcher of a plugin-cache install (design D2.16): the entries, the
+ * pointer and the version the record installs for the user.
+ */
+function checksAfterPartner(opts: DoctorOptions): CheckResult[] {
+  return [
     checkLauncher({
       root: opts.root === undefined ? runningRoot() : opts.root,
       dirs: opts.dirs ?? environmentDirs(),
       bindir: opts.bindir,
     }),
-  );
-  return results;
+  ];
 }

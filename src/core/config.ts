@@ -63,7 +63,12 @@ export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BRAIN_CONFIG_FILE } from "./brain/path-constants.ts";
 import { BRAIN_ROOT_REL } from "./fs/index.ts";
-import { isWikiLinkFormat, WIKI_LINK_FORMATS, type WikiLinkFormat } from "./text/index.ts";
+import {
+  isWikiLinkFormat,
+  onOffWord,
+  WIKI_LINK_FORMATS,
+  type WikiLinkFormat,
+} from "./text/index.ts";
 import type { LinkOutputFormat } from "./brain/wikilink.ts";
 import {
   FALLBACK_AGENT_NAME,
@@ -2532,6 +2537,31 @@ export function resolveMcpSharedIdleExitS(
     onIgnored?.(twin);
   }
   return resolvePulseMs("mcp_shared_idle_exit_s", MCP_SHARED_IDLE_EXIT_S, configPath, onIgnored);
+}
+
+/**
+ * The machine config key `mcp_shared_server`, the words of
+ * {@link onOffWord}: whether the sessions of this machine share one MCP
+ * process. The variable `MCP_SHARED_SERVER_ENV` wins over it; the key is for
+ * a host started from a desktop, which sees no variable of a shell.
+ * `undefined` when it is absent or no word, handing the ignored text to
+ * `onIgnored`. A machine config that cannot be read may say off, so it
+ * answers `false`; whoever reads the config next names the failure.
+ */
+export function resolveMcpSharedServer(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): boolean | undefined {
+  let raw: string | undefined;
+  try {
+    raw = discoverConfig(configPath).data["mcp_shared_server"]?.trim();
+  } catch (err) {
+    if (err instanceof ConfigReadError) return false;
+    throw err;
+  }
+  const word = onOffWord(raw);
+  if (word === undefined && raw !== undefined && raw !== "") onIgnored?.(raw);
+  return word;
 }
 
 /** The address the pulse web page binds by default: the IPv4 loopback address. */

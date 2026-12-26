@@ -60,7 +60,7 @@
  * `tests/core/architecture/import-cycles.test.ts` gates.
  */
 
-import { type HostProbeSpec, RUNTIME_FACTS } from "../runtime/index.ts";
+import { type HostProbeSpec, RUNTIME_FACTS, waitingForCommand } from "../runtime/index.ts";
 import type { InstallTargetId } from "../paths/index.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import type { InstallEnv, VerifyStatus } from "./types.ts";
@@ -193,12 +193,16 @@ export function createHostProbeRunner(timeoutMs: number): HostProbeRunner {
     },
     run(bin: string, argv: ReadonlyArray<string>, env: HostProbeEnvironment): HostProbeRunResult {
       try {
-        const r = Bun.spawnSync({
-          cmd: [bin, ...argv],
-          env: { ...env },
-          stdout: "pipe",
-          stderr: "pipe",
-          timeout: timeoutMs,
+        let cappedMs = timeoutMs;
+        const r = waitingForCommand(timeoutMs, (allowedMs) => {
+          cappedMs = allowedMs;
+          return Bun.spawnSync({
+            cmd: [bin, ...argv],
+            env: { ...env },
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: allowedMs,
+          });
         });
         // `!= null`, not `!== null`: Bun leaves `signalCode` UNDEFINED on a
         // normal exit, so the strict form read every successful probe as a
@@ -212,7 +216,7 @@ export function createHostProbeRunner(timeoutMs: number): HostProbeRunner {
           return {
             exitCode: r.exitCode ?? 1,
             stdout: "",
-            stderr: `killed by ${r.signalCode}; the probe is capped at ${timeoutMs} ms`,
+            stderr: `killed by ${r.signalCode}; the probe is capped at ${cappedMs} ms`,
           };
         }
         return {

@@ -1,25 +1,87 @@
 /**
  * What the tests of the native forwarder (`native/forward/o2b-forward.c`)
- * share: the binary, built once per file, sessions started through it, and
+ * share: the binary, built once per file, whether this machine lets sessions
+ * share a process at all, sessions started through it, and
  * the shared processes found under the folders the file owns.
  *
  * `forwarderHarness()` is called once at the top of a test file; it registers
- * the build before the file's tests and the clean-up after each of them.
+ * the clean-up after each of its tests.
  */
 
-import { afterAll, afterEach, beforeAll, expect } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { afterAll, afterEach, expect } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../../src/cli/mcp-shared.ts";
-import { sharedPaths } from "../../../../src/core/serving/index.ts";
+import { loadSharedProtocol, sharedPaths } from "../../../../src/core/serving/index.ts";
 import { SERVER_VERSION } from "../../../../src/mcp/protocol.ts";
 import { openShared } from "../../../helpers/shared-client.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
+const { readSurroundings, surroundingsProblem } = await loadSharedProtocol();
+
 const compiler = process.platform === "win32" ? null : (Bun.which("cc") ?? Bun.which("gcc"));
 /** Whether this machine can build and run the forwarder. */
 export const canRun = compiler !== null && process.platform !== "win32";
+
+/** The folder of the binary, or `null` where none can be built. */
+const built = canRun ? mkdtempSync(join(tmpdir(), "o2b-forward-bin-")) : null;
+const forwarder = built === null ? "" : build(built);
+// Here and not in the harness: a file may take a helper of this one and no harness.
+afterAll(() => {
+  if (built !== null) rmSync(built, { recursive: true, force: true });
+});
+
+function build(folder: string): string {
+  const out = join(folder, "o2b-forward");
+  const made = Bun.spawnSync({
+    cmd: [
+      compiler as string,
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
+      "-o",
+      out,
+    ],
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (made.exitCode !== 0) throw new Error(`cc failed: ${made.stderr.toString()}`);
+  return out;
+}
+
+/**
+ * Why no two sessions of this machine share a process, by the product's own
+ * comparison, or `null` where they do. In a container it is usually the system
+ * call filter: nobody can read what a filter lets through.
+ */
+const neverShares = canRun
+  ? surroundingsProblem(inherited(), inherited(), process.platform)
+  : "the forwarder cannot be built here";
+
+function inherited(): ReturnType<typeof readSurroundings> {
+  return readSurroundings(Bun.spawnSync([forwarder, "--surroundings"]).stdout.toString());
+}
+
+/** Whether sessions share here, for the tests that need a shared process. */
+export const canShare = neverShares === null;
+/** Why not, for the title of what is skipped. */
+export const whyNot = canShare ? "" : ` (skipped: ${neverShares})`;
+/** The same for a block of which only the tests that share are skipped. */
+export const whyNotShared =
+  canRun && !canShare ? ` (what shares is skipped: ${neverShares})` : whyNot;
 export const BUN = process.execPath;
 
 export const INIT = {
@@ -78,8 +140,8 @@ export interface Session {
   lines(): string[];
   /** The next answer with `id`. */
   answer(id: number | string, ms?: number): Promise<Record<string, unknown>>;
-  /** End stdin and wait for the exit code. */
-  end(): Promise<number>;
+  /** End the input, after `rest` when given, and wait for the exit code. */
+  end(rest?: string): Promise<number>;
   stderr(): Promise<string>;
 }
 
@@ -114,29 +176,6 @@ export async function statusOf(socket: string): Promise<Record<string, unknown> 
 /** The build, the sessions and the clean-up of one test file. */
 export function forwarderHarness() {
   const mkTemp = tempDirs();
-
-  let forwarder = "";
-  beforeAll(() => {
-    if (!canRun) return;
-    const out = join(mkTemp("o2b-forward-bin-"), "o2b-forward");
-    const built = Bun.spawnSync({
-      cmd: [
-        compiler as string,
-        "-std=c11",
-        "-O2",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
-        "-o",
-        out,
-      ],
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    if (built.exitCode !== 0) throw new Error(`cc failed: ${built.stderr.toString()}`);
-    forwarder = out;
-  });
 
   /** Pids this file started (forwarders) or found under its own socket folders (shared processes). */
   const started = new Set<number>();
@@ -218,10 +257,24 @@ export function forwarderHarness() {
   function startSession(
     env: Record<string, string | undefined>,
     argv: string[] = [],
-    options: { cwd?: string; root?: string; extraFd?: number; bun?: string } = {},
+    options: {
+      cwd?: string;
+      root?: string;
+      extraFd?: number;
+      bun?: string;
+      /** A program that becomes the forwarder, with the forwarder's words after its own. */
+      through?: readonly string[];
+    } = {},
   ): Session {
     const proc = Bun.spawn({
-      cmd: [forwarder, options.root ?? SHARED_CODE_ROOT, options.bun ?? BUN, "mcp", ...argv],
+      cmd: [
+        ...(options.through ?? []),
+        forwarder,
+        options.root ?? SHARED_CODE_ROOT,
+        options.bun ?? BUN,
+        "mcp",
+        ...argv,
+      ],
       env,
       cwd: options.cwd ?? mkTemp("o2b-forward-cwd-"),
       stdio:
@@ -290,7 +343,8 @@ export function forwarderHarness() {
           });
         });
       },
-      async end() {
+      async end(rest = "") {
+        if (rest !== "") void proc.stdin.write(rest);
         void proc.stdin.end();
         return await proc.exited;
       },

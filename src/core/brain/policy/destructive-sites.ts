@@ -761,11 +761,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "deletes the persisted tuning choice under Brain/search on a legacy machine so search returns to its default parameters; the file holds no note and is rebuilt by a later tuning run.",
     },
-    "src/core/serving/shared/server.ts": {
-      calls: ["renameSync", "unlinkSync"],
+    "src/core/serving/shared/address.ts": {
+      calls: ["renameSync", "rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "removes or renames the shared server socket path in the user runtime directory after matching its inode; a socket entry holds no vault content.",
+        "removes or renames the address of the shared server in the user runtime directory, its socket or on Windows the file that names its pipe, after proving it is its own, and at its start, under the lock, puts its new address over what an ended process left, removing the new file where that fails; it holds no vault content.",
+    },
+    "src/core/serving/shared/lock.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the empty file it made a moment before in the user runtime directory to ask whether files there can be locked; it never held content.",
     },
     "src/core/sqlite-file-set.ts": {
       calls: ["renameSync", "unlinkSync"],

@@ -11,12 +11,14 @@ import { join } from "node:path";
 
 import {
   findProgram,
+  programVersion,
   programInvocation,
   runProgram,
   treeKillInvocation,
 } from "../../../src/core/runtime/run-program.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { HELD_AT_MOST_MS, heldByUnanswering } from "../../helpers/unanswering-program.ts";
 
 const mkTemp = tempDirs();
 const BUN = process.execPath;
@@ -306,3 +308,13 @@ describe("programInvocation", () => {
     expect(treeKillInvocation(4312, "linux")).toBeNull();
   });
 });
+
+test.skipIf(process.platform === "win32")(
+  "a program that does not say its version holds a process that serves others for one stretch",
+  () => {
+    const held = heldByUnanswering(mkTemp("o2b-run-program-"), "agent", programVersion);
+    expect(held.answer).toBeNull();
+    expect(held.heldMs).toBeLessThan(HELD_AT_MOST_MS);
+  },
+  20_000,
+);

@@ -23,13 +23,16 @@
  * cannot write: its unit does not restart on it), the others with exit 1.
  */
 
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+
 import {
+  forwarderBinaryOf,
   SHARED_GC_TIMER_ENV,
-  SHARED_SERVER_SWITCH_ENV,
   SHARED_STAND_IN_ENV,
-  sharedLibcAvailable,
 } from "../../../core/serving/index.ts";
-import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
+import { sharedWatchWanted } from "../../../core/text/index.ts";
+import { discoverConfig, defaultConfigPath, resolveMcpSharedServer } from "../../../core/config.ts";
 import { currentRuntime } from "../../../core/maintenance/o2b-command.ts";
 import { openPulse, type PulseGroupsOf } from "../../../core/pulse/index.ts";
 import {
@@ -143,16 +146,12 @@ async function cmdStatus(argv: ReadonlyArray<string>): Promise<number> {
   return 0;
 }
 
-/**
- * Whether `watch` runs as a module of the shared MCP process: the shared
- * switch is on (`OPEN_SECOND_BRAIN_SHARED_SERVER`), on Linux or macOS.
- * Off, the service runs as a process of its own, as before.
- */
-export function sharedWatchOn(env: Readonly<Record<string, string | undefined>>): boolean {
-  return (
-    env[SHARED_SERVER_SWITCH_ENV] === "on" &&
-    (process.platform === "linux" || process.platform === "darwin")
-  );
+/** Whether the watch service of this install runs as the shared MCP process. */
+function watchSharesProcess(configPath: string, onIgnored?: (raw: string) => void): boolean {
+  return sharedWatchWanted(process.env, resolveMcpSharedServer(configPath, onIgnored), () => {
+    const binary = forwarderBinaryOf(resolve(import.meta.dir, "..", "..", "..", ".."));
+    return binary !== null && existsSync(binary);
+  });
 }
 
 /**
@@ -163,7 +162,7 @@ export function sharedWatchOn(env: Readonly<Record<string, string | undefined>>)
  * module and serves its own sessions until they end. A watch service of
  * its own (one started with the switch off) is reported, as a second start
  * always was, and nothing starts. `null` when the shared process cannot
- * run here (no `flock`, no private socket folder): the caller runs the
+ * run here (no file locks, no private folder, no address): the caller runs the
  * service as a process of its own.
  */
 async function runAsSharedProcess(
@@ -171,10 +170,9 @@ async function runAsSharedProcess(
   configPath: string,
   loadMcpShared: () => Promise<McpSharedOps>,
 ): Promise<number | null> {
-  const { control, ensurePrivateFolder, runSharedProcess, watchServicePaths } =
+  const { control, runSharedProcess, SHARED_NOT_SERVED_EXIT, watchServicePaths } =
     await loadMcpShared();
   const paths = watchServicePaths(configPath);
-  if (!ensurePrivateFolder(paths.dir)) return null;
   const running = runningPulseWatch(store);
   if (running !== null) {
     // A shared process a session started (its module "auto") is taken
@@ -192,10 +190,8 @@ async function runAsSharedProcess(
       return 0;
     }
   }
-  // The shared process's lock is a `flock` through the C library.
-  if (!(await sharedLibcAvailable())) return null;
   ok(`pulse watch: runs in the shared MCP process (socket ${paths.socket}); press Ctrl+C to stop`);
-  return await runSharedProcess({
+  const code = await runSharedProcess({
     paths,
     configPath,
     watch: "held",
@@ -204,6 +200,9 @@ async function runAsSharedProcess(
       process.stderr.write(`${new Date().toISOString()} ${line}\n`);
     },
   });
+  if (code !== SHARED_NOT_SERVED_EXIT) return code;
+  ok("pulse watch: the shared MCP process cannot run here; the service runs by itself");
+  return null;
 }
 
 /** `watch`: the service in the foreground until a signal stops it. */
@@ -222,7 +221,13 @@ async function cmdRun(
     notOnStore("watch", opened.cause);
     return PULSE_WATCH_CONFIG_EXIT;
   }
-  if (sharedWatchOn(process.env)) {
+  const sayIgnored = (raw: string): void => {
+    ok(
+      `pulse watch: ignored mcp_shared_server ${JSON.stringify(raw)} in the machine config: ` +
+        "it takes on or off; the default is used",
+    );
+  };
+  if (watchSharesProcess(configPath, sayIgnored)) {
     const shared = await runAsSharedProcess(opened.store, configPath, loadMcpShared);
     if (shared !== null) return shared;
   }
@@ -320,7 +325,9 @@ export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number>
   let status = read();
   if (!status.running) {
     try {
-      spawnPulseWatch(store, configPath, view.launch);
+      spawnPulseWatch(store, configPath, view.launch, {
+        shared: watchSharesProcess(configPath),
+      });
     } catch (err) {
       return fail(
         `pulse open: the watch service could not be started: ${err instanceof Error ? err.message : String(err)}`,

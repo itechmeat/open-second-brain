@@ -810,7 +810,7 @@ export interface OutdatedServerRow extends OutdatedServerFacts {
   readonly running: string;
   /** The version installed when it was refused. */
   readonly installed: string;
-  /** When it was first refused, an ISO instant: the mark's time. */
+  /** When it was refused, an ISO instant: the mark's time. */
   readonly refused_at: string;
 }
 
