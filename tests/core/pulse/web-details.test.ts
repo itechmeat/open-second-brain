@@ -444,6 +444,63 @@ describe("a link of the details", () => {
     expect(b.document.activeElement).toBe(after);
     expect(after.fakeAttributes.get("href")).toBe("https://b.fr");
   });
+
+  test("an edit that puts a link before it, or takes it out, never gives the focus to another address", async () => {
+    const board = (details: string) =>
+      oneProject([
+        webItem({
+          id: "i1",
+          token: "o2b1",
+          details,
+          last_change: change(`c-${details}`, "edited", "An edit."),
+        }),
+      ]);
+    const b = await open(board("https://a.fr and https://b.fr, https://b.fr"));
+    const holder = classed(b.document.body, "item-more")[0]!;
+    holder.open = true;
+    fire(holder, "toggle");
+    linksOf(b)[2]!.focus();
+    const update = async (details: string): Promise<void> => {
+      b.board = board(details);
+      b.sources.at(-1)!.fakeEmit(b.sources.length + details.length);
+      await b.flush();
+    };
+    await update("https://c.fr, https://a.fr and https://b.fr, https://b.fr");
+    expect(b.document.activeElement).toBe(linksOf(b)[3]!);
+    await update("https://c.fr, https://a.fr and https://d.fr, https://e.fr");
+    expect(linksOf(b)).toHaveLength(4);
+    expect(linksOf(b).some((link) => link === b.document.activeElement)).toBe(false);
+  });
+
+  test("a live update leaves a closed item open, and the focus on its link", async () => {
+    const board = (label: string) =>
+      oneProject([
+        webItem({
+          id: "i1",
+          token: "o2b1",
+          section: "closed",
+          state: "done",
+          needs_owner: false,
+          closed_at: "2026-11-30T11:00:00.000Z",
+          details: "https://a.fr",
+          last_change: change(`c-${label}`, "closed", label),
+        }),
+      ]);
+    const b = await open(board("one"));
+    for (const name of ["closed", "closed-item"]) {
+      const holder = classed(b.document.body, name)[0]!;
+      holder.open = true;
+      fire(holder, "toggle");
+    }
+    const before = linksOf(b)[0]!;
+    before.focus();
+    b.board = board("two");
+    b.sources.at(-1)!.fakeEmit(9);
+    await b.flush();
+    expect(linksOf(b)[0]).not.toBe(before);
+    expect(classed(b.document.body, "closed-item")[0]!.open).toBe(true);
+    expect(b.document.activeElement).toBe(linksOf(b)[0]!);
+  });
 });
 
 describe("the boxes that scroll", () => {
@@ -461,6 +518,8 @@ describe("the boxes that scroll", () => {
     ]);
     const table = elementsOf(detailsOf(b)!).find((el) => el.tagName === "table")!;
     expect(table.fakeAttributes.get("aria-label")).toBe("Costs of a week:");
+    // Its name is a text of the record, in a language the page does not know.
+    expect(table.fakeAttributes.get("lang")).toBe("");
   });
 
   test("a table with no text before it, or a long one, has a fixed name", async () => {

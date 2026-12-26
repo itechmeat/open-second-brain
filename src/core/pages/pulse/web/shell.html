@@ -2350,6 +2350,7 @@ const state = {
   openItems: new Set(),
   openReplaced: new Set(),
   openClosed: new Set(),
+  openClosedItems: new Set(),
   openLines: new Set(),
   openNews: new Set(),
   /* The notices of the strip whose details are open, by notice; and the outdated servers' line last said. */
@@ -3431,11 +3432,13 @@ function shownAddress(address) {
 /*
  * A link of the details (change pulse-short-titles, design D5): in a new
  * tab, the whole address its tooltip. `links` counts the links of one
- * text, so a live update gives the focus back to the same one.
+ * text to each address, so a live update gives the focus back to a link
+ * that opens the same one, whatever stands before it now.
  */
 function linkNode(span, links) {
-  const node = focusable(el("a", ""), "link:" + links.key + ":" + links.count);
-  links.count += 1;
+  const nth = (links.counts.get(span.target) || 0) + 1;
+  links.counts.set(span.target, nth);
+  const node = focusable(el("a", ""), "link:" + links.key + ":" + nth + ":" + span.target);
   node.setAttribute("href", span.target);
   node.setAttribute("target", "_blank");
   node.setAttribute("rel", "noopener noreferrer");
@@ -3548,6 +3551,7 @@ function tableNode(block, before, links) {
     return tr;
   };
   const table = el("table", "");
+  table.setAttribute("lang", "");
   table.setAttribute("aria-label", tableName(before));
   const head = el("thead", "");
   head.appendChild(row("th", block.header));
@@ -3601,7 +3605,7 @@ function detailsNode(text, key) {
   const blocks = detailsBlocks(str(text));
   if (blocks.length === 0) return null;
   const box = el("div", "details");
-  appendBlocks(box, blocks, { key, count: 0, boxes: 0 });
+  appendBlocks(box, blocks, { key, counts: new Map(), boxes: 0 });
   return box;
 }
 
@@ -3862,6 +3866,7 @@ function renderClosed(item) {
   meta.appendChild(raised);
   body.appendChild(meta);
   details.appendChild(body);
+  keptOpen(details, state.openClosedItems, str(item.id));
   li.appendChild(details);
   return li;
 }
@@ -4322,9 +4327,11 @@ function renderBoard(doc) {
   else board.replaceChildren(fixed("p", "empty", "The board is empty."));
   board.setAttribute("aria-busy", "false");
   // Only the items and the projects on the board keep their open state.
-  state.openItems.forEach((id) => {
-    if (!items.has(id)) state.openItems.delete(id);
-  });
+  [state.openItems, state.openClosedItems].forEach((kept) =>
+    kept.forEach((id) => {
+      if (!items.has(id)) kept.delete(id);
+    }),
+  );
   state.seenFails.forEach((line, id) => {
     if (!items.has(id)) state.seenFails.delete(id);
   });
