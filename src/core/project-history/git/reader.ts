@@ -775,9 +775,12 @@ const WORK_OUTPUT_MAX_BYTES = 32 * 1024 * 1024;
 /**
  * What git says, without a language set, of a folder no repository is found
  * from. A linked tree whose link leads nowhere counts as such a folder: it
- * never answers again.
+ * never answers again. Newer releases of git have words of their own for it.
  */
-const NO_REPOSITORY = "not a git repository";
+const NO_REPOSITORY: ReadonlyArray<string> = [
+  "not a git repository",
+  "gitfile does not point to a valid repository",
+];
 
 /** What a failed run of `execFileSync` carries. */
 interface FailedRun {
@@ -803,7 +806,7 @@ function workRuns(dir: string, opts: BoundedGitRead): (...args: string[]) => str
       const failed = error as FailedRun;
       if (failed.code === "ETIMEDOUT") throw new GitUnansweredError("git-timeout");
       if (failed.code === "ENOBUFS") throw new GitUnansweredError("git-too-much");
-      if (failed.stderr?.includes(NO_REPOSITORY)) return null;
+      if (NO_REPOSITORY.some((words) => failed.stderr?.includes(words))) return null;
       // A bare repository and a git directory answer, and have no working tree.
       if (args[0] === "rev-parse" && failed.stdout?.trim() === "false") return null;
       throw new GitUnansweredError("git-failed");
