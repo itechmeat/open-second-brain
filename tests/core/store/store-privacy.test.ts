@@ -197,6 +197,15 @@ describe("on a store-only machine", () => {
   });
 });
 
+test("a link in a table row names its note, the backslash before its label left out", () => {
+  env = makeStoreEnv("o2b-store-privacy-");
+  mkdirSync(join(env.vault, "Notes"), { recursive: true });
+  writeFileSync(join(env.vault, "Notes", "hush.md"), "---\nvisibility: [private]\n---\n\nText.\n");
+  writeFileSync(join(env.vault, "Notes", "open.md"), "Text.\n");
+  expect(logRefsNamePrivatePage(env.vault, ["[[hush\\|a label]]"])).toBe(true);
+  expect(logRefsNamePrivatePage(env.vault, ["[[open\\|a label]]"])).toBe(false);
+});
+
 describe("with no vault", () => {
   test("a page reference cannot be judged and is private; free text names nothing", () => {
     env = makeStoreEnv("o2b-store-privacy-", { legacyTree: false, configureVault: false });

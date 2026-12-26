@@ -160,7 +160,14 @@ describe("the page a source resolves to decides, whatever its spelling", () => {
       { "plan.md": notePage("Text.") },
       { "Archive/plan.md": notePage("Text.", { reserved: true }) },
     );
-    const names = ["[[plan]]", "[[Plan#Part]]", "[[plan.md]]", "[it](plan.md)", "plan"];
+    const names = [
+      "[[plan]]",
+      "[[Plan#Part]]",
+      "[[plan.md]]",
+      "[it](plan.md)",
+      "[it](./plan.md)",
+      "plan",
+    ];
     // The path of the open page is that page alone.
     const paths = ["plan.md", "[[Archive/../plan]]"];
     const refs = [...names, ...paths].map((id) => ({ id }));

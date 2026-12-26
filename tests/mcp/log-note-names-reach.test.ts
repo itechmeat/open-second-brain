@@ -22,7 +22,7 @@ import { buildReachLogFixture, type ReachLogFixture } from "../helpers/reach-log
 import { callTool, request } from "./remote-reader-fixture.ts";
 
 const reserved = true;
-const PRIVATE = ["Quarry", "Notes/deep/Cavern"];
+const PRIVATE = ["Quarry", "Notes/deep/Cavern", "Notes/deep/Survey.draft", "Notes/ret-ro"];
 const LINKS = [
   ...PRIVATE.flatMap((path) => [...wikilinksTo(path), ...markdownLinksTo(path)]),
   // An alias, and names that an open note has too.
@@ -34,6 +34,8 @@ const LINKS = [
 const NAMES = [...PRIVATE.flatMap(plainNamesOf), "the old pit", "Plan"];
 /** What names an open note, no note, or something that is none. */
 const OPEN = [
+  // A path without a link is the page there alone, whatever others have its name.
+  "Plan.md",
   "[[Meadow]]",
   "[it](Meadow.md)",
   "Meadow",
@@ -45,9 +47,12 @@ const OPEN = [
 const marksOf = (kind: string, texts: ReadonlyArray<string>) =>
   texts.map((text, index) => ({ text, mark: `${kind}zq${index}q` }));
 const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES]);
+/** The second of the artifacts one event lists. */
+const LISTED = marksOf("l", ["Quarry", "[[Cavern]]", "Notes/deep/Cavern"]);
 const SENTENCES = marksOf("s", LINKS);
 const RECALLS = marksOf("r", [...LINKS, ...NAMES]);
 const OPEN_ARTIFACTS = marksOf("x", OPEN);
+const OPEN_LISTED = marksOf("w", ["Meadow", "Plan.md"]);
 const OPEN_SENTENCES = marksOf("y", OPEN);
 const OPEN_RECALLS = marksOf("z", OPEN);
 
@@ -66,6 +71,9 @@ describe("a private note named by its name, below local reach", () => {
     for (const [rel, text] of Object.entries({
       "Quarry.md": "---\nvisibility: [private]\naliases: [The old pit]\n---\n\nPrivate.\n",
       "Notes/deep/Cavern.md": notePage("Private.", { reserved }),
+      "Notes/deep/Survey.draft.md": notePage("Private.", { reserved }),
+      // A note whose name has the form of an id.
+      "Notes/ret-ro.md": notePage("Private.", { reserved }),
       "Archive/Plan.md": notePage("The private plan.", { reserved }),
       "Plan.md": notePage("The open plan."),
       "Notes/Meadow.md": notePage("Open."),
@@ -74,6 +82,13 @@ describe("a private note named by its name, below local reach", () => {
       writeFileSync(join(vault, rel), text, "utf8");
     }
     const timestamp = `${fixture.date}T00:00:01Z`;
+    for (const { text, mark } of [...LISTED, ...OPEN_LISTED]) {
+      appendLogEvent(vault, {
+        timestamp,
+        eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,
+        body: { preference: "[[pref-shared]]", artifact: ["Notes/Meadow.md", text], agent: mark },
+      });
+    }
     for (const { text, mark } of [...ARTIFACTS, ...OPEN_ARTIFACTS]) {
       appendLogEvent(vault, {
         timestamp,
@@ -147,8 +162,8 @@ describe("a private note named by its name, below local reach", () => {
         : kind === "rule"
           ? [ARTIFACTS, OPEN_ARTIFACTS]
           : [
-              [...ARTIFACTS, ...SENTENCES],
-              [...OPEN_ARTIFACTS, ...OPEN_SENTENCES],
+              [...ARTIFACTS, ...LISTED, ...SENTENCES],
+              [...OPEN_ARTIFACTS, ...OPEN_LISTED, ...OPEN_SENTENCES],
             ];
     test(`${name} leaves out what names it, and nothing else`, async () => {
       const answer = await ask(TRANSPORT_REACH.remote);

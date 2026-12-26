@@ -241,12 +241,16 @@ describe("absolute and Windows spellings", () => {
 });
 
 describe("a link that calls a note by its name", () => {
-  const NOTES = ["Quarry.md", "Notes/deep/Cavern.md", "Archive/Plan.md"];
+  const NAMED = [
+    "Quarry",
+    "Notes/deep/Cavern",
+    "Notes/deep/Survey.draft",
+    "Notes/Round (one (two))",
+    "Notes/ret-ro",
+  ];
+  const NOTES = [...NAMED.map((path) => `${path}.md`), "Archive/Plan.md"];
   const LINKS = [
-    ...["Quarry", "Notes/deep/Cavern"].flatMap((path) => [
-      ...wikilinksTo(path),
-      ...markdownLinksTo(path),
-    ]),
+    ...NAMED.flatMap((path) => [...wikilinksTo(path), ...markdownLinksTo(path)]),
     // A note at the root of the vault has the name too, and is open.
     "[[Plan]]",
     "[it](Plan.md)",
@@ -275,6 +279,16 @@ describe("a link that calls a note by its name", () => {
     );
     const view = everyArtifactRefView(reach, artifactRefView(vault, isShown));
     expect(LINKS.filter((link) => view.visible(link))).toEqual([]);
+  });
+
+  test("is judged so by its whole path on this machine", () => {
+    const view = belowLocal();
+    const path = join(vault, "Notes", "deep", "Cavern");
+    for (const link of [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`]) {
+      expect(view.visible(link), link).toBe(false);
+    }
+    // Another note has the name too; the path is the one of the open note alone.
+    expect(view.visible(`[it](${join(vault, "Plan.md")})`)).toBe(true);
   });
 
   test("names nothing hidden when no note has the name, or as a word without brackets", () => {

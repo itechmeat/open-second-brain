@@ -19,17 +19,17 @@ const reserved = true;
 const HOUR_MS = 60 * 60 * 1000;
 const start = Date.now() - 24 * HOUR_MS;
 
-/** One recorded claim, `minute` minutes after the first. */
+/** One recorded claim, `second` seconds after the first. */
 const claim = (
   agent: string,
   entity: string,
   value: string,
   source: string,
-  minute: number,
+  second: number,
 ): string =>
   `${JSON.stringify({
     v: 1,
-    ts: new Date(start + minute * 1000).toISOString(),
+    ts: new Date(start + second * 1000).toISOString(),
     agent,
     entity,
     aspect: "date",

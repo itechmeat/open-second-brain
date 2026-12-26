@@ -187,7 +187,7 @@ interface TextNames {
   readonly ids: Set<string>;
   /** The targets of links and the paths, without label, heading and lines. */
   readonly pages: Set<string>;
-  /** The destinations of Markdown links, which need not be paths of their own. */
+  /** The destinations of Markdown links, which need not be paths of their own, and linked ids. */
   readonly destinations: Set<string>;
   /** What a path is when its name holds the words around it: a page only if one is there. */
   readonly spaced: Set<string>;
@@ -254,7 +254,9 @@ function addNames(names: TextNames, text: string): void {
       const body = part.slice(open + 2, -2);
       const target = stripWikilinkDecoration(body).replace(LINE_RANGE_RE, "");
       addWhole(target);
-      if (target !== "" && !isRecordId(target)) addPage(names, target);
+      // A note can have the form of an id in its name.
+      if (isRecordId(target)) names.destinations.add(target);
+      else if (target !== "") addPage(names, target);
     }
   }
   for (const rest of text.split("](").slice(1)) {
@@ -407,15 +409,21 @@ function pageShown(refs: ArtifactRefView, page: string): boolean {
 /**
  * May a reader below local reach see each note that a link, or a field that
  * holds a reference and nothing else, calls `target`? See {@link notesCalled}.
+ * A retired rule has its old id as an alias: {@link recordShown} judges its page.
  */
 function calledShown(refs: ArtifactRefView, target: string): boolean {
-  if (refs.withholdsPrivate !== true || refs.pages === undefined) return true;
-  return notesCalled(refs.pages, target).every(refs.visible);
+  const { pages } = refs;
+  if (refs.withholdsPrivate !== true || pages === undefined) return true;
+  const isRulePage = (rel: string): boolean =>
+    isRecordId(target) &&
+    pages.hasPage(rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, ""));
+  return notesCalled(pages, target).every((rel) => isRulePage(rel) || refs.visible(rel));
 }
 
 /**
  * May the reader see the artifact an event at `at` is about? The field names it
- * and holds no sentence, so a plain name in it is one of a note too.
+ * and holds no sentence, so a plain name in it is one of a note too. An event of
+ * the timeline has lost the brackets of a link, so a path in it is asked as one.
  */
 export function artifactShown(refs: ArtifactRefView, artifact: string, at?: string): boolean {
   return textShown(refs, artifact, at) && calledShown(refs, targetOf(artifact));
@@ -431,6 +439,10 @@ const targetOf = (text: string): string =>
 
 /** {@link targetOf} without the lines it points at. */
 const pathOf = (text: string): string => targetOf(text).replace(LINE_RANGE_RE, "");
+
+/** Whether `text` is the path of a page and no link. */
+const isPagePath = (text: string): boolean =>
+  !ANCHORED_WIKILINK_RE.test(text.trim()) && PAGE_EXT_RE.test(pathOf(text));
 
 /** Whether `text` is the id of a rule, or a link to one with whatever follows it. */
 function isRuleRef(text: string): boolean {
@@ -625,8 +637,12 @@ export function logEntryAtReach(refs: ArtifactRefView, entry: BrainLogEntry): Br
   if (entry.eventType === BRAIN_LOG_EVENT_KIND.dream) return dreamEntryAtReach(refs, entry);
   const topic = entry.eventType === BRAIN_LOG_EVENT_KIND.reconcile ? entry.body["topic"] : null;
   if (typeof topic === "string" && !topicShown(refs, topic)) return null;
-  const { artifact } = entry.body;
-  if (typeof artifact === "string" && !artifactShown(refs, artifact, entry.timestamp)) return null;
+  // The body holds a list where the key was repeated. A path without a link is
+  // that page alone, and is judged below with the other texts.
+  const artifacts = [entry.body["artifact"] ?? []].flat();
+  if (!artifacts.every((each) => isPagePath(each) || artifactShown(refs, each, entry.timestamp))) {
+    return null;
+  }
   const named = logEntryArtifactRefs(entry);
   if (!named.every((text) => text === undefined || textShown(refs, text, entry.timestamp))) {
     return null;

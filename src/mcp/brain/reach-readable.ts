@@ -324,8 +324,10 @@ export function recordedSources(
   };
   // A name without a folder stands for every note that has it, also when one of
   // them is where the name is read as a path. Plain text with `.md` is a path.
+  // Which folder `./` and `../` of a link count from is not known.
   const namesakesShown = ({ targets, linked }: SourceLink): boolean =>
     targets
+      .map((name) => (linked ? name.replace(/^(?:\.{1,2}\/)+/u, "") : name))
       .filter((name) => !name.includes("/") && !RECORD_ID_RE.test(name))
       .filter((name) => linked || !name.endsWith(".md"))
       .every((name) => named(name.replace(/\.md$/iu, "")).every(shownAt));
