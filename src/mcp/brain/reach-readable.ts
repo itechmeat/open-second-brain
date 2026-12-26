@@ -208,7 +208,9 @@ export function recordedRefShown(
 export function sourceRefView(ctx: ServerContext, view: ArtifactRefView): ArtifactRefView {
   const reach = sourceReach(ctx);
   if (!reach.belowLocal) return view;
-  const { verdict } = recordedSources(ctx.vault, readableAtContextReach(ctx), view, reach);
+  // With no vault the records are read below the stand-in root.
+  const vault = laneVaultRoot(contextVault(ctx));
+  const { verdict } = recordedSources(vault, readableAtContextReach(ctx), view, reach);
   const visible = (ref: ArtifactRef): boolean =>
     view.visible(ref) && (!ref || verdict(ref) !== "withheld");
   return Object.freeze({
