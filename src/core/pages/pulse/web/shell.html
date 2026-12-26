@@ -2552,6 +2552,16 @@ function within(target, node) {
 }
 
 /* Run `change`, which moves or rebuilds controls, and give the focus back to the control of the same thing while it is on the page. */
+/* The node that takes the focus of `key`: its own, or the last link left to the same address. */
+function focusTargetOf(key) {
+  const link = /^(link:.*:)(\d+)$/u.exec(key);
+  for (let nth = link === null ? 1 : Number(link[2]); nth > 0; nth -= 1) {
+    const node = state.focusTargets.get(link === null ? key : link[1] + nth);
+    if (node && node.isConnected) return node;
+  }
+  return null;
+}
+
 function keepingFocus(change) {
   const key = focusedKey();
   state.rebuilding += 1;
@@ -2559,8 +2569,8 @@ function keepingFocus(change) {
     return change();
   } finally {
     state.rebuilding -= 1;
-    const target = key === null ? null : state.focusTargets.get(key);
-    if (target && target.isConnected && document.activeElement !== target) target.focus({ preventScroll: true });
+    const target = key === null ? null : focusTargetOf(key);
+    if (target !== null && document.activeElement !== target) target.focus({ preventScroll: true });
   }
 }
 
@@ -3442,7 +3452,7 @@ function shownAddress(address) {
 function linkNode(span, links) {
   const nth = (links.counts.get(span.target) || 0) + 1;
   links.counts.set(span.target, nth);
-  const node = focusable(el("a", ""), "link:" + links.key + ":" + nth + ":" + span.target);
+  const node = focusable(el("a", ""), "link:" + links.key + ":" + span.target + ":" + nth);
   node.setAttribute("href", span.target);
   node.setAttribute("target", "_blank");
   node.setAttribute("rel", "noopener noreferrer");
@@ -3466,12 +3476,12 @@ function scrollBox(node, name, links) {
   return focusable(node, "box:" + links.key + ":" + links.boxes);
 }
 
-/* The name of a table: the line right before it, without its marks, or a fixed word when there is none or it is a long one. */
+/* The name of a table: the line right before it, without its marks, or `null` when there is none or it is a long one. */
 function tableName(before) {
-  if (!before || (before.kind !== "heading" && before.kind !== "paragraph")) return "Table";
+  if (!before || (before.kind !== "heading" && before.kind !== "paragraph")) return null;
   const line = before.kind === "heading" ? before.text : before.lines[before.lines.length - 1];
   const name = detailsTextOf(detailsSpans(line));
-  return Array.from(name).length > 120 ? "Table" : name;
+  return Array.from(name).length > 120 ? null : name;
 }
 
 /* The spans of a line under `node`, every text of the record a text node; the host of a link whose words may name another stands behind it. */
@@ -3555,8 +3565,10 @@ function tableNode(block, before, links) {
     return tr;
   };
   const table = el("table", "");
-  table.setAttribute("lang", "");
-  table.setAttribute("aria-label", tableName(before));
+  const name = tableName(before);
+  // A name of the record is in a language the page does not know, its own word is not.
+  if (name !== null) table.setAttribute("lang", "");
+  table.setAttribute("aria-label", name === null ? "Table" : name);
   const head = el("thead", "");
   head.appendChild(row("th", block.header));
   table.appendChild(head);

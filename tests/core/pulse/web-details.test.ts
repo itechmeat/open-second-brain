@@ -467,6 +467,8 @@ describe("a link of the details", () => {
     };
     await update("https://c.fr, https://a.fr and https://b.fr, https://b.fr");
     expect(b.document.activeElement).toBe(linksOf(b)[3]!);
+    await update("https://c.fr, https://a.fr or https://b.fr");
+    expect(b.document.activeElement).toBe(linksOf(b)[2]!);
     await update("https://c.fr, https://a.fr and https://d.fr, https://e.fr");
     expect(linksOf(b)).toHaveLength(4);
     expect(linksOf(b).some((link) => link === b.document.activeElement)).toBe(false);
@@ -528,6 +530,7 @@ describe("the boxes that scroll", () => {
       const b = await openWith(`${before}${table}`);
       const el = elementsOf(detailsOf(b)!).find((node) => node.tagName === "table")!;
       expect(el.fakeAttributes.get("aria-label")).toBe("Table");
+      expect(el.fakeAttributes.has("lang")).toBe(false);
     }
   });
 
