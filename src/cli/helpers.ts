@@ -122,6 +122,10 @@ export function refuseBroadFolder(
   }
 }
 
+/** `path` as this platform compares paths: Windows ignores letter case. */
+const pathAsCompared = (path: string): string =>
+  process.platform === "win32" ? path.toLowerCase() : path;
+
 /**
  * {@link refuseBroadFolder} for the `--vault` of a command that chooses a
  * vault and keeps it: one that creates a brain or a profile there,
@@ -131,7 +135,7 @@ export function refuseBroadFolder(
 export function refuseBroadVault(raw: unknown, configPath?: string | null): void {
   const named = normalizeFlagString(raw);
   if (named === null) return;
-  if (resolve(named) === noVaultRoot()) {
+  if (pathAsCompared(resolve(named)) === pathAsCompared(noVaultRoot())) {
     throw new CliError(
       `${named} stands for no vault on this machine and cannot be one; name the folder of your notes`,
     );

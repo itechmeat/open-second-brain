@@ -19,6 +19,7 @@ import {
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -213,9 +214,13 @@ test("the stand-in folder for no vault is refused as a vault, and the bound one 
   const kept = readFileSync(join(storesStateDir(dirs), VAULT_BINDING_FILE), "utf8");
   const config = readFileSync(configPath, "utf8");
   const standIn = noVaultRootFrom(dirs);
-  const r = await runCli(["init", "--vault", standIn], { env: env() });
-  expect(r.returncode).not.toBe(0);
-  expect(r.stderr).toContain("stands for no vault");
+  // Windows ignores letter case in a path.
+  for (const named of IS_WINDOWS ? [standIn, standIn.toUpperCase()] : [standIn]) {
+    // oxlint-disable-next-line no-await-in-loop -- both would write one configuration
+    const r = await runCli(["init", "--vault", named], { env: env() });
+    expect(r.returncode).not.toBe(0);
+    expect(r.stderr).toContain("stands for no vault");
+  }
   expect(readFileSync(configPath, "utf8")).toBe(config);
   expect(readFileSync(join(storesStateDir(dirs), VAULT_BINDING_FILE), "utf8")).toBe(kept);
 });
