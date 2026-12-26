@@ -160,9 +160,12 @@ export function acquireProcessLock(
   const budgetMs = options.budgetMs ?? resolveLockWaitBudgetMs();
   const unknownHolderIsLive = options.unknownHolderIsLive === true;
   const holderPath = `${lockTarget}${HOLDER_SUFFIX}`;
+  // Read before the mutex: it can cost an external query, and a process that
+  // holds the mutex meanwhile without a record looks like none to the others.
+  const identity = selfIdentity();
   const record = (): ProcessLockHolder => ({
     pid: process.pid,
-    started: selfIdentity(),
+    started: identity,
     at: now(),
     token: randomBytes(16).toString("hex"),
   });

@@ -13627,7 +13627,54 @@ function query(command, args, env, timeoutMs = QUERY_TIMEOUT_MS) {
   });
   return out.status === 0 && typeof out.stdout === "string" ? out.stdout.trim() : "";
 }
+function openProcessTimes() {
+  const { getBuiltinModule } = process;
+  const ffi = getBuiltinModule?.("bun:ffi");
+  if (ffi === undefined)
+    return null;
+  const { ptr: pointer, u32, i32, i64_fast: handle } = ffi.FFIType;
+  const kernel = ffi.dlopen("kernel32.dll", {
+    OpenProcess: { args: [u32, i32, u32], returns: handle },
+    GetExitCodeProcess: { args: [handle, pointer], returns: i32 },
+    GetProcessTimes: { args: [handle, pointer, pointer, pointer, pointer], returns: i32 },
+    CloseHandle: { args: [handle], returns: i32 }
+  }).symbols;
+  return {
+    startOf: (pid) => {
+      const opened = kernel.OpenProcess(QUERY_LIMITED_INFORMATION, 0, pid);
+      if (Number(opened) === 0)
+        return null;
+      try {
+        const exitCode = new Uint32Array(1);
+        const times = new BigUint64Array(4);
+        const running = kernel.GetExitCodeProcess(opened, ffi.ptr(exitCode)) !== 0 && exitCode[0] === STILL_ACTIVE;
+        if (!running)
+          return null;
+        const read = kernel.GetProcessTimes(opened, ffi.ptr(times, 0), ffi.ptr(times, 8), ffi.ptr(times, 16), ffi.ptr(times, 24));
+        return read === 0 ? null : times[0];
+      } finally {
+        kernel.CloseHandle(opened);
+      }
+    }
+  };
+}
+function windowsLook(pid) {
+  if (processTimes === undefined) {
+    try {
+      processTimes = openProcessTimes();
+    } catch {
+      processTimes = null;
+    }
+  }
+  if (processTimes === null)
+    return;
+  const created = processTimes.startOf(pid);
+  return created === null ? null : `win32:${created}`;
+}
 function windowsIdentity(pid, timeoutMs) {
+  const seen = windowsLook(pid);
+  if (seen !== undefined)
+    return seen;
   const out = query("powershell.exe", [
     "-NoProfile",
     "-NonInteractive",
@@ -13664,7 +13711,7 @@ function processStartIdentity(pid, timeoutMs = QUERY_TIMEOUT_MS) {
     own = identity;
   return identity;
 }
-var QUERY_TIMEOUT_MS = 15000, STAT_STARTTIME_INDEX = 19, own;
+var QUERY_TIMEOUT_MS = 15000, STAT_STARTTIME_INDEX = 19, QUERY_LIMITED_INFORMATION = 4096, STILL_ACTIVE = 259, processTimes, own;
 var init_process_identity = __esm(() => {
   init_process_alive();
 });

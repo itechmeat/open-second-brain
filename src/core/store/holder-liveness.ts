@@ -14,10 +14,11 @@
  * `core/runtime/process-alive.ts` and the start identity of
  * `core/runtime/process-identity.ts`, both host code.
  *
- * Reading an identity can cost an external query (PowerShell on Windows,
- * `ps` on macOS and the BSDs). Paths that must stay cheap (a session start,
- * the runtime notices) judge a holder with the signal probe alone and leave
- * the exact check to the worker and the manual verb.
+ * Reading an identity can cost an external query (`ps` on macOS and the
+ * BSDs, PowerShell on Windows where the system library cannot be asked).
+ * Paths that must stay cheap (a session start, the runtime notices) judge a
+ * holder with the signal probe alone and leave the exact check to the worker
+ * and the manual verb.
  */
 
 /**

@@ -1881,7 +1881,7 @@ nothing at all. A session start never waits for another process making or
 judging a claim, and it
 never runs a subprocess to check on a worker or a migration: it goes by the
 recorded process id and the age of the claim, and leaves the exact check
-of the process (PowerShell on Windows, `ps` on macOS) to the worker and to
+of the process (`ps` on macOS) to the worker and to
 `o2b brain migrate-store`. A gate file that cannot be read starts no
 worker either, and a worker lock file that cannot be read (a permission
 or an I/O error) is never taken over: `o2b brain migrate-store` reports
