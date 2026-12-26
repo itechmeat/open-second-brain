@@ -24,7 +24,7 @@ The watch service of `pulse-watch` SHALL also serve the board as a live web page
 
 ### Requirement: The status tells the state of the web listener
 
-`o2b brain pulse watch status` SHALL tell `web` `off`, `not-running` (no service of this store runs on this machine), `starting`, `listener-failed` (with the reason in `web_message`) and `running` (with the bound address in `web_address`) apart, and `snapshot` `complete` or `incomplete` with them; while a service runs, `status` SHALL read these from the service's state file `pulse/watch-state.json` in the board's device-local state, which the service writes at its start and at every check.
+`o2b brain pulse watch status` SHALL tell `web` `off`, `not-running` (no service of this store runs on this machine), `starting`, `listener-failed` (with the reason in `web_message`) and `running` (with the bound address in `web_address`) apart, and `snapshot` `complete` or `incomplete` with them; while a service runs, `status` SHALL read these from the service's state file `pulse/watch-state.json` in the board's device-local state.
 
 #### Scenario: A listener that failed
 
@@ -37,7 +37,7 @@ A service that serves the web page and cannot write its state file SHALL NOT sta
 
 #### Scenario: The state file cannot be written
 - **WHEN** the service is started and its state file cannot be written
-- **THEN** the command exits 1 with a message naming the reason, and no loop and no listener run
+- **THEN** the command exits 78 with a message naming the reason, and no loop and no listener run
 
 ### Requirement: The settings of the web page are read at every check
 
@@ -98,7 +98,7 @@ The files of the installable page SHALL be `/manifest.webmanifest`, `/icon-192.p
 
 ### Requirement: An access token guards every route but the health document
 
-With an access token set, every route SHALL also be served under the prefix `/<token>` and on the `Authorization` header `Bearer <token>`; a request with neither SHALL be `401`, except on `/health`, which needs no token so that a second start can prove the first with a token set.
+With an access token set, every route SHALL be served on the `Authorization` header `Bearer <token>` and, the manifest apart, also under the prefix `/<token>`; a request with neither SHALL be `401`, except on `/health`, which needs no token so that a second start can prove the first with a token set.
 
 #### Scenario: The health document needs no token
 - **WHEN** `pulse_web_token` is set and a start asks `GET /health` with no prefix and no header
@@ -195,11 +195,11 @@ The service SHALL keep a revision counter from zero at its start and raise it by
 
 ### Requirement: The event stream carries revisions and no board content
 
-The event stream SHALL write, at once on every connection, one line naming the current revision, then one line at every raise, and a keep-alive comment every 15 seconds; no board content SHALL travel on the stream.
+The event stream SHALL write, at once on every connection, one line naming the current revision, then one line at every raise, and a keep-alive comment every 45 seconds; no board content SHALL travel on the stream.
 
 #### Scenario: The stream carries no board
 - **WHEN** the event stream is read for a minute while the board changes
-- **THEN** every line names a revision only, and a keep-alive comment arrives at least three times
+- **THEN** every line names a revision only, and a keep-alive comment arrives at least once
 
 ### Requirement: The event streams are bounded
 
@@ -362,7 +362,7 @@ Every answer SHALL carry exactly these headers: the content security policy of t
 
 #### Scenario: The stream through a proxy
 - **WHEN** a proxy that buffers responses forwards `/events`
-- **THEN** each revision line reaches the page at once and a keep-alive comment arrives every 15 seconds
+- **THEN** each revision line reaches the page at once and a keep-alive comment arrives every 45 seconds
 
 ### Requirement: The content security policy allows only the packaged page
 

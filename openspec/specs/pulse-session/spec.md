@@ -100,11 +100,19 @@ A reply line SHALL be a prompt line that starts in its first column with `=`, fo
 
 ### Requirement: The spelling of a reply line is a token or an old number
 
-The spelling of a reply line SHALL be a token `(?:q|[a-z]{2,4})[1-9][0-9]{0,8}`: two to four lower-case letters, or the single letter `q`, and a decimal number without leading zero of at most nine digits; or a 2.2.0 number: one to nine digits not starting with `0`, optionally `.` and one to nine digits not starting with `0`, optionally `@` and a device id. The token SHALL be the same grammar the resolver of `pulse-board` accepts, so the hook and the resolver never disagree on what a token is.
+The spelling of a reply line SHALL be a token `(?:q|[a-z0-9]{1,3}[a-z])[1-9][0-9]{0,8}`: letters of a project (two to four lower-case letters and digits, the last a letter) or `q`, and a number without leading zero of at most nine digits; or a 2.2.0 number: one to nine digits not starting with `0`, optionally `.` and one to nine digits not starting with `0`, optionally `@` and a device id.
 
 #### Scenario: An old displaced spelling
 - **WHEN** the prompt holds the line `=1@dev-b use the old schema`
 - **THEN** it is a reply line, the spelling resolves through the one resolver to the one item it names, and no device id reaches the hook's lines
+
+### Requirement: The hook and the resolver read one grammar of a token
+
+The token of a reply line SHALL be the same grammar the resolver of `pulse-board` accepts, so the hook and the resolver never disagree on what a token is.
+
+#### Scenario: Letters with a digit
+- **WHEN** the prompt holds the lines `=o2b12 yes` and `=ab24 yes`
+- **THEN** the first names item 12 of the project `o2b`, and the second item 24 of the project `ab`, as the resolver reads both
 
 ### Requirement: A reply line has one of three forms
 

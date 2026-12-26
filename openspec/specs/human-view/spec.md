@@ -7,18 +7,22 @@ The human view is the small set of readable Markdown pages a person actually wan
 ## Requirements
 
 ### Requirement: Configurable target
-The human view SHALL be written to a configurable folder: a folder inside the vault, any other folder, or none. With no target, the brain SHALL work fully and write no pages.
+The human view SHALL be written to a configurable folder: a folder inside the vault, any other folder, or none (`none` or `off`). With a vault and no configured target it SHALL be the folder `o2b-memory/` in the vault. With no target, the brain SHALL work fully and write no pages.
+
+#### Scenario: The default target
+- **WHEN** a vault is configured and no human-view target is
+- **THEN** the pages are written to `o2b-memory/` in the vault
 
 #### Scenario: No target
-- **WHEN** no human-view target is configured
+- **WHEN** the human-view target is `none` or `off`, or neither a target nor a vault is configured
 - **THEN** no page is written anywhere, and every brain operation still works
 
 #### Scenario: Vault target
 - **WHEN** the target is a folder inside the vault
-- **THEN** Obsidian shows the pages, and no other brain file exists in the vault
+- **THEN** Obsidian shows the pages, and the vault holds no other brain file outside the reserved store folder, which Obsidian does not show
 
 ### Requirement: Fixed page set
-The view SHALL contain: a page about the owner as a person (`about-me.md`), a page of every confirmed rule (`rules.md`), a weekly history in plain language, decisions, reports and source summaries, and topics. Raw signals, log events, ledgers, metrics, caches and agent context digests SHALL NOT appear in the view.
+The view SHALL contain: a page about the owner as a person (`about-me.md`), a page of every confirmed rule (`rules.md`), a weekly history in plain language, decisions with a page per year for the older ones, reports and source summaries, topics with a hub page per project, the pulse board's page (`pulse.md`), and the task board's files only when `board.vault_board` is on. Raw signals, log events, ledgers, metrics, caches and agent context digests SHALL NOT appear in the view.
 
 #### Scenario: Machine data excluded
 - **WHEN** the view is rendered on an install with thousands of signals and log events

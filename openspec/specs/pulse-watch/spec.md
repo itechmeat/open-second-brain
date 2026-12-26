@@ -20,7 +20,7 @@ State how the watch service keeps the snapshot and the page of the pulse board c
 
 ### Requirement: The watch status tells the unit, the role and the web listener
 
-`o2b brain pulse watch status` SHALL print, as text or as one JSON document with `--json`, whether the installer's unit is on this machine (`installed`, read from the presence of the unit's file), its interval, whether this machine holds the writer role and the time of the last successful check.
+`o2b brain pulse watch status` SHALL print, as text or as one JSON document with `--json`, whether the installer's unit is on this machine (`installed`, read from the presence of the unit's file), its interval, whether this machine holds the writer role and the time of the last check that had a cause: the start, a wake, or a change the interval's check found.
 
 #### Scenario: Status
 - **WHEN** the owner runs `o2b brain pulse watch status --json`
@@ -28,7 +28,7 @@ State how the watch service keeps the snapshot and the page of the pulse board c
 
 ### Requirement: The watch status tells the state of the web page
 
-`o2b brain pulse watch status` SHALL print the state of the web listener: `web` `off`, `not-running`, `starting`, `listener-failed` or `running`, with the bound address when it runs, and `snapshot` `complete` or `incomplete` when the service runs; while a service runs, the values of `status` SHALL be read from the service's state file `pulse/watch-state.json` in the board's device-local state, which the service writes at its start and at every check.
+`o2b brain pulse watch status` SHALL print the state of the web listener: `web` `off`, `not-running`, `starting`, `listener-failed` or `running`, with the bound address when it runs, and `snapshot` `complete` or `incomplete` when the service runs; while a service runs, the values of `status` SHALL be read from the service's state file `pulse/watch-state.json` in the board's device-local state.
 
 #### Scenario: The states of the web page
 - **WHEN** `status` runs with the page off, with no service running, with a service whose listener is about to bind, whose listener failed and whose listener runs
@@ -41,6 +41,14 @@ State how the watch service keeps the snapshot and the page of the pulse board c
 #### Scenario: A live service with an old state file
 - **WHEN** the process the state file names is alive with the recorded start identity and the file was last written an hour ago (the machine slept, or a check ran long)
 - **THEN** it is the running service: no start takes its place, and `o2b uninstall --apply-local` finds it
+
+### Requirement: An idle service writes nothing
+
+The service SHALL write its state file at its start and when its content changes, and a check that finds nothing SHALL write no file. Only a service that holds no wake channel, or whose own start identity cannot be read, SHALL write its state file at every check, since that is the one proof of life a reader has.
+
+#### Scenario: An idle hour
+- **WHEN** a service with a wake channel and a readable start identity runs for an hour in which nothing changes
+- **THEN** its state file is not written in that hour, and `watch status` still says that it runs
 
 ### Requirement: A service without its state file does not start
 

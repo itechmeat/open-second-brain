@@ -6,15 +6,22 @@ The brain store holds every piece of Open Second Brain machine data outside the 
 
 ## Requirements
 
-### Requirement: Store location independent of the vault
-The store SHALL live at a configurable root directory that is not inside a configured vault. When no root is configured, a per-user default data directory SHALL be used. A configured root inside the vault SHALL be refused, and doctor SHALL name the cause.
+### Requirement: The store has one configurable root
+The store SHALL live at one configurable root directory. With a vault and no configured root it SHALL be the vault's reserved hidden folder `.open-second-brain-store/`, which travels with whatever syncs the vault; with no vault it SHALL be a per-user default data directory. A store that version 2.0.0 left in the per-user directory SHALL stay in use there until it is moved into the vault. Status SHALL report the root in use.
 
-#### Scenario: Default root
-- **WHEN** Open Second Brain starts with no store root configured
+#### Scenario: Default root with a vault
+- **WHEN** Open Second Brain starts with a vault, no store root configured and no store in the per-user directory
+- **THEN** it uses `.open-second-brain-store/` in the vault and reports it in status
+
+#### Scenario: Default root without a vault
+- **WHEN** Open Second Brain starts with no vault and no store root configured
 - **THEN** it uses the per-user default data directory and reports it in status
 
-#### Scenario: Root inside the vault
-- **WHEN** the store root is configured to a path inside the vault
+### Requirement: The reserved folder is the only store root inside the vault
+A configured root at any other place inside the vault than the reserved folder SHALL be refused, and doctor SHALL name the cause.
+
+#### Scenario: Another root inside the vault
+- **WHEN** the store root is configured to a path inside the vault other than `.open-second-brain-store/`
 - **THEN** every write refuses with an error naming the setting, and doctor reports the same
 
 ### Requirement: Store works without a vault
@@ -98,11 +105,18 @@ Each machine SHALL publish, per partition, a digest of each fold together with t
 - **THEN** doctor on either machine reports the divergence with both device ids and the stream
 
 ### Requirement: Device-local state stays local
-Locks, caches, leases on local resources, hook state, the derived index and snapshots SHALL live in a device-local directory that is not part of the synced store. The setup guide SHALL list the `shared` and `private` partition folders as separate sync folders and SHALL say never to sync the store root or the device-local directory as a whole.
+Locks, caches, leases on local resources, hook state, the derived index and snapshots SHALL live in a device-local directory that is not part of the synced store. The setup guide SHALL say never to sync the device-local directory.
 
 #### Scenario: Cache never syncs
 - **WHEN** the store folder is synced to another machine
 - **THEN** no lock, cache, index or snapshot file of the first machine appears on the second
+
+### Requirement: The setup guide says how each partition syncs
+The setup guide SHALL say that a store in the vault travels with the vault whole, `private` included, and how to keep `private` off a machine that receives the vault. For a root the user chose it SHALL list the `shared` and `private` partition folders as separate sync folders and SHALL say never to sync that root as a whole.
+
+#### Scenario: A machine that must not hold private records
+- **WHEN** a user reads the setup guide before a further machine receives the vault
+- **THEN** it says that the vault's sync delivers `private` as well, and names what to exclude on that machine
 
 ### Requirement: Bounded growth
 Caches SHALL be pruned by age or count. Stream files of closed months SHALL never be rewritten except by compaction on their owning device, which SHALL write the same records to a new file, then a `compacted` record naming the old and new files, then remove the old file. Readers SHALL treat a shard named in a `compacted` record as replaced and SHALL not report its disappearance.
@@ -168,7 +182,7 @@ The product SHALL document what the store contains in plain text, which partitio
 - **THEN** it states, per partition, what is stored, where it goes and how to keep it off a given machine
 
 ### Requirement: Shared store settings
-Settings that every machine must agree on (the view writer, topic thresholds, the view language, decision-model use modes for shared folds) SHALL be stored as records in the store, not in device-local config.
+Settings that every machine must agree on (the view writer, topic thresholds, decision-model use modes for shared folds) SHALL be stored as records in the store, not in device-local config.
 
 #### Scenario: Setting changed on one machine
 - **WHEN** the user changes the topic creation threshold on machine A

@@ -69,7 +69,7 @@ The result with a declared list SHALL be the result without it, in which further
 
 #### Scenario: Two patterns
 
-- **WHEN** `acme*` has the exception `acme-docs` and `*-docs` is declared too
+- **WHEN** `acme*` has the exception `acme-docs` and `*docs` is declared too
 - **THEN** `acme-docs` is hidden
 
 #### Scenario: A declared word in the name of a credential

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Makes what an agent needs from the owner reach the pulse board: the rule that every question, approval or action is raised as an item, an advisory check at the end of a turn, a route to the board for a session whose server refuses writes, and a count on the pages of servers that cannot write it.
+Makes what an agent needs from the owner reach the pulse board: the rule that every question, approval or action is raised as an item, an advisory check at the end of a turn, by question marks and, where a decision model is enabled, by its verdict, a route to the board for a session whose server refuses writes, and a count on the pages of servers that cannot write it.
 
 ## Requirements
 
@@ -106,9 +106,29 @@ The check SHALL run only for a main session with a person in the conversation: n
 - **WHEN** each question line of the final message names an open item's token
 - **THEN** the check prints nothing
 
+### Requirement: The check stays silent while an ask stands or work runs
+
+The check SHALL print nothing when the payload says that background work is still running, when a question, an approval or an action that this turn raised or edited still stands open or answered on the board, or when the session already holds an open ask of its own. When the board's snapshot is older than the turn's own accepted write, so that the check cannot tell, it SHALL print nothing.
+
+#### Scenario: The turn raised the ask
+- **WHEN** the turn raised an approval that is still open and the final message asks for it with no token on that line
+- **THEN** the check prints nothing
+
+#### Scenario: The turn raised only a notice
+- **WHEN** the turn's one board write raised a notice, the session holds no open ask and the final message asks an uncovered question
+- **THEN** the turn continues once
+
+#### Scenario: Background work
+- **WHEN** the payload lists a running background task and the final message asks an uncovered question
+- **THEN** the check prints nothing
+
 ### Requirement: The check reads little and waits on nothing
 
-The check SHALL scan the message first and read nothing on disk, the machine config included, when the message holds no question line. It SHALL read the board's snapshot only when it is a regular file under a size cap, and SHALL read nothing under the working folder.
+Without a question line and without a decision model for this use, the check SHALL read the machine config and nothing of the board. It SHALL read the board's snapshot only when it is a regular file under a size cap, and SHALL read nothing under the working folder.
+
+#### Scenario: No question line and no model
+- **WHEN** the final message holds no question line and no decision model is enabled
+- **THEN** the check reads no snapshot and prints nothing
 
 #### Scenario: A FIFO at the snapshot's place
 - **WHEN** the snapshot's path holds a FIFO and the final message asks an uncovered question
@@ -120,7 +140,7 @@ The check SHALL scan the message first and read nothing on disk, the machine con
 
 ### Requirement: An uncovered question continues the turn once without an error
 
-With an uncovered question line, the check SHALL continue the turn once: on Claude Code with `hookSpecificOutput.additionalContext`, the form the other Stop advisories use in their synchronous mode, and with `decision: "block"` and a `reason` only on a host with no other way to continue. Its text SHALL name the uncovered lines and say that a line which is no ask to the owner needs nothing: finish without changing anything.
+With an uncovered question line, the check SHALL continue the turn once: on Claude Code with `hookSpecificOutput.additionalContext`, the form the other Stop advisories use in their synchronous mode, and with `decision: "block"` and a `reason` only on a host with no other way to continue. Its text SHALL quote at most three of the lines and name two ways and no third: raise what is the owner's and name its token on that line, or take the decision and do the step now.
 
 #### Scenario: Claude Code
 - **WHEN** a Claude Code turn ends with a final message that asks the owner a question with no token
@@ -132,7 +152,59 @@ With an uncovered question line, the check SHALL continue the turn once: on Clau
 
 #### Scenario: A false alarm
 - **WHEN** the agent reads the text after a rhetorical question
-- **THEN** the text tells it to finish without changing anything when the line asks the owner nothing
+- **THEN** the text tells it to take the decision itself, never to finish waiting for the owner's word, and the next Stop of the turn ends it whatever the agent did
+
+### Requirement: A decision model may find a wait without a question mark
+
+When no question line is uncovered and a decision model is enabled for the use `pulse_ask`, the check SHALL ask it whether the answer withholds a step until the owner's word or asks the owner to choose or approve. A verdict at or over the threshold SHALL continue the turn once, with the same two ways, where the use runs in `enforce`; in `shadow` it SHALL only be recorded. A closing line that names the token of an ask SHALL send nothing.
+
+#### Scenario: An ask without a question mark
+- **WHEN** a decision model is enabled in `enforce`, the final message ends with `Waiting for your word.` and the model judges it a wait
+- **THEN** the turn continues once with a text that quotes the closing line
+
+#### Scenario: No answer in time
+- **WHEN** the model does not answer in time, fails, may not be asked, or answers under the threshold
+- **THEN** the check prints nothing
+
+### Requirement: The model use is on only where a model may enforce
+
+The use `pulse_ask` SHALL be `enforce` by default where an enabled decision model may enforce: a calibrated provider, or an uncalibrated one the user allowed. It SHALL never enable a model by itself. `decision_model_uses: "pulse_ask:off"` SHALL switch off the model's part alone.
+
+#### Scenario: No model is configured
+- **WHEN** no decision model is enabled on the machine
+- **THEN** no text leaves the check, and the question lines alone decide
+
+#### Scenario: The model's part is off
+- **WHEN** a decision model is enabled and `decision_model_uses` holds `pulse_ask:off`
+- **THEN** nothing is sent for the check, and an uncovered question line still continues the turn
+
+### Requirement: What the check may send to the model is bounded
+
+The check SHALL send the model at most the last 600 characters of the closing prose and the first 400 characters of the owner's last message, and nothing of that message when the host started the turn. Before any cut, private regions, code, quoted lines and what the redactor hides SHALL be removed from the whole text.
+
+#### Scenario: A private region in the answer
+- **WHEN** the final message holds a `<private>` region and ends with a line that asks for approval with no question mark
+- **THEN** the request holds nothing of the region
+
+#### Scenario: A turn the host started
+- **WHEN** the turn was started by the notice of a background task
+- **THEN** the request holds the closing prose and no message of the owner
+
+### Requirement: A text the check cannot vouch for is not sent
+
+A text whose structure is in doubt (a fence or a run of backticks left open, a private marker without its pair, markup) or that is longer than 262144 UTF-16 code units SHALL NOT be sent. When that text is the answer, or nothing of the answer is left, no request SHALL be made and the question lines alone SHALL decide. The same SHALL hold when a configured vault cannot be examined, so that its opt-out from decision models cannot be read.
+
+#### Scenario: A fence that never closes
+- **WHEN** the final message opens a code fence that never closes and asks nothing with a question mark
+- **THEN** no request is made and the check prints nothing
+
+### Requirement: Each hit of the check is recorded with its source
+
+Each continuation the check asks for SHALL be written, best effort, as one line of the device-local hook audit that names its source, the question mark or the decision model.
+
+#### Scenario: A hit by a question mark
+- **WHEN** an uncovered question line continues the turn
+- **THEN** the hook audit gains one line that names the question mark as the source
 
 ### Requirement: One continuation carries both texts
 
@@ -148,10 +220,10 @@ The check SHALL run inside the Stop log guardrail's hook. When both want the tur
 
 ### Requirement: The end-of-turn check states its limits and can be switched off
 
-The check SHALL be an advisory heuristic: it SHALL guarantee at most one continuation per turn and nothing about what the agent then does, SHALL not detect an ask without a question mark, and SHALL treat a rhetorical or quoted question outside code as an ask. It SHALL exit 0 on every path. The machine setting `pulse_ask_check_enabled`, default on, or its environment variable SHALL switch it off.
+The check SHALL be an advisory heuristic: it SHALL guarantee at most one continuation per turn and nothing about what the agent then does, SHALL not detect an ask without a question mark where no decision model is enabled, and SHALL treat a rhetorical or quoted question outside code as an ask. It SHALL exit 0 on every path. The machine setting `pulse_ask_check_enabled`, default on, or its environment variable SHALL switch it off.
 
 #### Scenario: A known miss
-- **WHEN** the final message ends with `Should I proceed.`
+- **WHEN** no decision model is enabled and the final message ends with `Should I proceed.`
 - **THEN** the hook prints nothing for it
 
 #### Scenario: Switched off

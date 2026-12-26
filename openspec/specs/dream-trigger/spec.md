@@ -90,6 +90,15 @@ A machine that is not the owner SHALL say nothing about dream at session start, 
 - **WHEN** the owner's newest covered window is four days old and a session starts on another machine
 - **THEN** that session shows the one line, and a second session the same day does not
 
+### Requirement: A brain with no dream owner says so
+
+On a brain with no dream owner a session start SHALL show, at most once a day on a machine, one line that no session starts a pass, with the command that makes a machine the owner, and SHALL name the command that sets the dream agent when none is set.
+
+#### Scenario: No owner
+
+- **WHEN** a brain in the store has no dream owner and two sessions start on one machine on one day
+- **THEN** the first shows the line with the command, the second does not, and neither starts a pass
+
 ### Requirement: The state of the day is visible
 
 `o2b dream status` SHALL show whether automatic dream is on, whether this device is the owner, the day, whether it is closed and why not, the last run with its outcome, and the retry time.

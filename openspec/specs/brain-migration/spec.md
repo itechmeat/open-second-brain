@@ -183,19 +183,19 @@ After converting, the migration SHALL re-scan every source and import whatever c
 - **THEN** the old tree is left in place, and the report names the missing item
 
 ### Requirement: Machine-data removal from the vault
-After the legacy tree leaves the vault, the vault SHALL contain no Open Second Brain machine data; only the human view, if targeted there, SHALL remain. The legacy tree SHALL be archived to device-local state and never deleted automatically.
+After the legacy tree leaves the vault, the vault SHALL contain no Open Second Brain machine data outside the reserved store folder; beside it only the human view, if targeted there, SHALL remain. What the legacy tree holds SHALL be archived to device-local state, except what can be built again (the search index, caches, generated pages), which SHALL be deleted and named with its size in the removal report.
 
 #### Scenario: Archived, not deleted
 - **WHEN** the legacy tree leaves the vault
-- **THEN** a dated copy exists in device-local state and nothing was deleted
+- **THEN** a dated copy of everything that cannot be built again exists in device-local state, and the report names each deleted file or folder that can
 
 ### Requirement: Removal waits for the migration cohort
 
-The legacy tree SHALL leave the vault only when every device in the durable migration cohort (every device id found in the legacy tree) has switched, been retired by a human record, or been retired by silence, or when the user forces it with a report naming the devices that will stop receiving data. The removal SHALL stay the user's command: nothing SHALL remove the tree automatically.
+The legacy tree SHALL leave the vault only when every device in the durable migration cohort (every device id found in the legacy tree) has switched, been retired by a human record, or been retired by silence, or when the user forces it with a report naming the devices that will stop receiving data.
 
 #### Scenario: All machines switched
-- **WHEN** every roster device has switched and the view target is inside the vault
-- **THEN** the vault holds the view folder and the user's own notes, and no other Open Second Brain file
+- **WHEN** every roster device has switched, the view target is inside the vault and the store is at its default root
+- **THEN** the vault holds the view folder, the reserved store folder and the user's own notes, and no other Open Second Brain file
 
 #### Scenario: One machine still on the old release
 - **WHEN** machine B has not upgraded yet and wrote within the threshold
@@ -209,6 +209,42 @@ The legacy tree SHALL leave the vault only when every device in the durable migr
 - **WHEN** `migration.silent_device_days` is 0
 - **THEN** no device is retired by silence and the cohort has no age limit
 
+### Requirement: The legacy tree leaves by itself once the cohort allows it
+
+On a switched machine the removal SHALL run by itself, in the background, at the start of a session or of the tool server, by the same judgement and with the same refusals as the command, and never with force. It SHALL be tried at most once an hour while the cohort waits for a device and at most once a day after a refusal. The command SHALL do the same at once.
+
+#### Scenario: The last device switches
+- **WHEN** the last pending device of the cohort has switched and a session starts on a switched machine an hour after the last attempt
+- **THEN** the legacy tree leaves the vault without a command, with its archive, and a session start says so once
+
+#### Scenario: A device is still pending
+- **WHEN** a session starts on a switched machine while one device of the cohort is pending
+- **THEN** the tree stays, and at most one line a day names the device to update
+
+### Requirement: The removal waits for records still in flight
+
+The removal SHALL NOT move the tree while another device of the cohort is known to have switched and its records have not all arrived on this machine, even when the cohort would count that device as retired by silence. The command SHALL then refuse without `--force` and name what is missing; the automatic removal SHALL wait and try again.
+
+#### Scenario: A switched device whose store has not arrived
+- **WHEN** the synced legacy log holds the migration mark of device B, B's records are not in this machine's store, and B's last evidence is older than the threshold
+- **THEN** the tree stays, the command names B's missing records, and nothing is moved
+
+### Requirement: A legacy root that holds no file is removed
+
+The automatic removal SHALL remove a legacy root that holds no file at any depth, such as sync leaves behind when another machine's removal took the files, whatever the cohort still waits for. A root that holds a file or cannot be read SHALL stay.
+
+#### Scenario: Empty folders after another machine's removal
+- **WHEN** sync deleted every file of `Brain/` on this machine and left its folders
+- **THEN** the next automatic removal removes the empty `Brain/`, and nothing is archived
+
+### Requirement: The automatic removal can be switched off
+
+The machine setting `auto_legacy_removal`, default on, or its environment variable SHALL switch the automatic removal off, and it SHALL be off whenever `auto_store_migration` is off. A value that is not recognised and a machine config that cannot be read SHALL count as off.
+
+#### Scenario: The setting is off
+- **WHEN** `auto_legacy_removal: "false"` is set and every device of the cohort has switched
+- **THEN** no start removes the tree, and doctor names the command that does
+
 ### Requirement: The removal report names the devices
 
 The removal report (text and `--json`) SHALL name the devices that switched and, apart from them, each device retired by silence with its last evidence date, and the `legacy-tree-removed` record SHALL carry the devices retired by silence and the threshold.
@@ -219,7 +255,7 @@ The removal report (text and `--json`) SHALL name the devices that switched and,
 - **THEN** the report names it apart from the switched devices with its last evidence date, and the `legacy-tree-removed` record carries it and the threshold
 
 ### Requirement: Machines migrate independently
-Each machine SHALL switch to the store when the user runs the migration on it. A later machine SHALL wait until its copy of the store holds every record named in the first machine's completion record, then import its own legacy records that the store lacks (matched by checksum), move its own device-local state and record that it switched.
+Each machine SHALL switch to the store when the migration runs on it, by itself or by the user's command. A later machine SHALL wait until its copy of the store holds every record named in the first machine's completion record, then import its own legacy records that the store lacks (matched by checksum), move its own device-local state and record that it switched.
 
 #### Scenario: Second machine holds records the first never saw
 - **WHEN** machine B migrates after A, and B's legacy tree holds signals that never synced to A
@@ -389,7 +425,7 @@ The automatic path SHALL initialise the store when none exists yet, exactly as `
 
 ### Requirement: The automatic migration stops before it creates anything
 
-The automatic path SHALL refuse when the resolved store root lies inside the vault or cannot be created, and SHALL stop before creating anything when the dry run lists an unmapped entry or an unparseable item, or when a cheap preflight fails (the device id, a store that holds `shared`, the free disk, the gate held by another migration).
+The automatic path SHALL refuse when the resolved store root lies inside the vault at any other place than the reserved store folder or cannot be created, and SHALL stop before creating anything when the dry run lists an unmapped entry or an unparseable item, or when a cheap preflight fails (the device id, a store that holds `shared`, the free disk, the gate held by another migration).
 
 #### Scenario: Unparseable legacy item
 - **WHEN** the dry run lists an item it cannot parse
@@ -526,11 +562,15 @@ The look for another device's migration in the synced Brain log SHALL read a bou
 - **THEN** the attempt records a wait that names what could not be read, creates no store, and looks again at the next start
 
 ### Requirement: Success is announced once
-After a successful automatic migration the product SHALL append one line to the brain log and one metrics row, and the next session start SHALL show a one-time notice that the brain moved to the store, where the snapshot is, and how to roll back with `o2b brain migrate-store --rollback`.
+After a successful automatic migration the product SHALL append one line to the brain log and one metrics row, and the next session start SHALL show a one-time notice that the brain moved to the store and, while the legacy tree is still in the vault, where the snapshot is and how to roll back with `o2b brain migrate-store --rollback`.
 
 #### Scenario: The next session start after a successful migration
 - **WHEN** the machine starts a session after the automatic migration succeeded
 - **THEN** the digest names the migration, the snapshot location and the rollback command, and a later session start shows none of it
+
+#### Scenario: The migration removed the legacy tree in the same run
+- **WHEN** the machine was the whole cohort, so the legacy tree left the vault right after the switch, and a session starts
+- **THEN** one line says both, and it names no rollback, which is no longer possible
 
 #### Scenario: Two sessions start at once
 - **WHEN** two session starts both find the one-time notice

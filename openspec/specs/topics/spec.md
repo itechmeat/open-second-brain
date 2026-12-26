@@ -20,7 +20,7 @@ Each topic SHALL be a folder `topics/<name>/` in the human view holding a requir
 
 #### Scenario: A held decision is a decision item
 - **WHEN** a topic holds a decision an agent recorded with the decision kind (`brain_decision`), and no decision model gave the topic an item for it
-- **THEN** `topic.md` shows it as a decision item derived from that record when the page is rendered, marked when it resolved an open decision and with its outcome once one is recorded, and it leaves the page when the assignment or the topic is undone
+- **THEN** the topic page shows it as a decision item derived from that record when the page is rendered, marked when it resolved an open decision and with its outcome once one is recorded, and it leaves the page when the assignment or the topic is undone
 
 ### Requirement: The name of a topic page is its own on every file system
 
@@ -51,7 +51,7 @@ A topic SHALL have exactly one status from `Active`, `Waiting`, `Blocked`, `On h
 - **THEN** the next brief or digest asks the user whether to keep it, put it on hold, mark it done or close it, and the status is unchanged until the user answers
 
 ### Requirement: Topic events as the write path
-Agents SHALL change a topic only by recording topic events in the brain store, from the canonical list in design.md D8 (`topic-create`, `topic-rename`, `topic-status`, `topic-goal`, `decision`, `open-question`, `question-resolved`, `log-entry`, `milestone`, `milestone-done`, `assign`, `unassign`, `merge`, `split`, `link`, `undo`). Agents SHALL NOT write `topic.md` directly.
+Agents SHALL change a topic only by recording topic events in the brain store, from one fixed list (`topic-create`, `topic-rename`, `topic-status`, `topic-goal`, `decision`, `open-question`, `question-resolved`, `log-entry`, `milestone`, `milestone-done`, `assign`, `unassign`, `merge`, `split`, `link`, `undo`). Agents SHALL NOT write a topic page directly.
 
 #### Scenario: Agent records a decision
 - **WHEN** an agent records a decision for topic T
@@ -66,7 +66,7 @@ A topic page SHALL be rendered as a pure function of the topic's records. Pages 
 
 #### Scenario: Two machines record events for one topic
 - **WHEN** agents on two machines record events for topic T before either sees the other's
-- **THEN** after both files reach the view writer, it renders one `topic.md` containing both events in clock order, and no sync conflict copy of `topic.md` exists
+- **THEN** after both files reach the view writer, it renders one page of T containing both events in clock order, and no sync conflict copy of that page exists
 
 #### Scenario: View writer offline
 - **WHEN** the view-writer laptop is closed for a week
@@ -80,26 +80,33 @@ Each topic SHALL have an immutable id. The title SHALL be a display value. The f
 - **THEN** its title changes, its folder and page name stay, its id stays, and events recorded before the rename still belong to it
 
 ### Requirement: Human edits win
-A user edit to `topic.md` SHALL be detected by the view writer before every render, merged three ways against the last rendered text (kept in the store), and recorded as a human event in the store before the page is rewritten. A human event SHALL take precedence over any agent or decision-model event that touches the same item.
+A user edit to a topic page SHALL be detected by the view writer before every render, merged three ways against the last rendered text (kept in the store), and recorded as a human event in the store before the page is rewritten. A human event SHALL take precedence over any agent or decision-model event that touches the same item.
 
 #### Scenario: User rewrites the goal
-- **WHEN** the user edits the goal in `topic.md` and an agent event later proposes a different goal
+- **WHEN** the user edits the goal on the topic page and an agent event later proposes a different goal
 - **THEN** the rendered page keeps the user's goal, and the agent's proposal appears as an open question attributed to the agent
 
 #### Scenario: User edit on the phone
-- **WHEN** the user edits `topic.md` on a phone that only syncs the human view
+- **WHEN** the user edits a topic page on a phone that only syncs the human view
 - **THEN** the view writer records the edit as a human event and the next render keeps it
 
 #### Scenario: Edit races a render
-- **WHEN** the phone's edit to `topic.md` arrives while the view writer is rewriting that page
+- **WHEN** the phone's edit to a topic page arrives while the view writer is rewriting that page
 - **THEN** either the pre-rename check catches it, or the resulting sync-conflict copy is ingested as a human edit; in both cases the user's text is in the next render and no copy is left behind
 
 ### Requirement: Log entries are earned
-Only corrections, decisions made outside the normal flow, blockers, reframings and rejected approaches (with the reason) SHALL produce a log entry on the topic page. Routine progress SHALL stay in the store and SHALL NOT appear on the page.
+Only corrections, decisions made outside the normal flow, blockers, reframings and rejected approaches (with the reason) SHALL produce a log entry of the topic. A log entry recorded as routine progress SHALL stay in the store and SHALL NOT appear on the page.
 
 #### Scenario: Routine progress
-- **WHEN** an agent records that it ran the tests and they passed
-- **THEN** the event is stored but `topic.md` gains no log entry
+- **WHEN** an agent records a log entry of the class `routine`, that it ran the tests and they passed
+- **THEN** the event is stored but the topic page gains no log entry
+
+### Requirement: The log shows the notes the topic holds
+The log of a topic page SHALL list, beside the earned entries and the lines the user wrote there, the notes the topic holds, by the day each happened, the newest 30. Those past that number and those judged not readable by the history step SHALL be counted with the command that lists them all, `o2b topic show <topic> --held`. A held rule SHALL be counted, never listed, and nothing private SHALL appear.
+
+#### Scenario: More notes than the page lists
+- **WHEN** a topic holds 34 readable shared notes
+- **THEN** its page lists the newest 30 in the log and says that four more are held, with the command
 
 ### Requirement: Milestone completion needs evidence or the user
 A milestone SHALL be marked done only by the user, or by an agent that cites verifiable evidence. A decision-model verdict alone SHALL only propose completion.
@@ -109,7 +116,7 @@ A milestone SHALL be marked done only by the user, or by an agent that cites ver
 - **THEN** the page shows the milestone as open with a "looks done, confirm" marker, and the status stays open
 
 ### Requirement: Automatic grouping during dream
-The topic-planning step of dream SHALL run only on the view writer. It SHALL route unassigned events to existing topics and SHALL create a new topic only when related unassigned events cross a configured threshold and come from at least two sessions. Each automatic create, route or move SHALL be undoable and SHALL be listed in the dream report. An undo SHALL be a synced human record that every machine honours.
+The topic-planning step of dream SHALL run only on the dream owner's device, and on a brain with no dream owner only on the view writer's. It SHALL route unassigned events to existing topics and SHALL create a new topic only when related unassigned events cross a configured threshold and come from at least two sessions. Each automatic create, route or move SHALL be undoable and SHALL be listed in the dream report. An undo SHALL be a synced human record that every machine honours.
 
 #### Scenario: New topic from a cluster
 - **WHEN** enough unassigned events about one subject accumulate in one project, as lasting, living work
@@ -184,8 +191,8 @@ The page of a topic SHALL say in one fixed line how many distinct rules were lea
 Merging two topics and splitting one SHALL be proposed to the user and applied only after the user confirms.
 
 #### Scenario: Two machines run dream at once
-- **WHEN** dream runs on the view writer and on another machine over the same unassigned events
-- **THEN** only the view writer creates topics, and exactly one topic exists for the cluster
+- **WHEN** dream runs on the dream owner's device and on another machine over the same unassigned events
+- **THEN** only the dream owner's device creates topics, and exactly one topic exists for the cluster
 
 #### Scenario: One busy session does not make a topic
 - **WHEN** many related events come from a single session

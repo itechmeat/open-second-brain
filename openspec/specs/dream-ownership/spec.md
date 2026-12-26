@@ -22,7 +22,7 @@ A brain whose records live in the brain store SHALL have at most one dream owner
 
 ### Requirement: The creating installation becomes the owner
 
-When a brain is created, the installation that creates it SHALL become the dream owner. Attaching a device to a brain that already exists, initialising again, switching a machine to the store and starting another agent's plugin SHALL never change the owner. When the creating installation has no agent identity, the brain is created with no owner and the command says so.
+When a brain is created, the installation that creates it SHALL become the dream owner. Attaching a device to a brain that already exists, initialising again, switching a machine to the store and starting another agent's plugin SHALL never change an owner that is recorded. When the creating installation has no agent identity, the brain is created with no owner and the command says so.
 
 #### Scenario: A new brain
 
@@ -38,6 +38,20 @@ When a brain is created, the installation that creates it SHALL become the dream
 
 - **WHEN** a brain is created from a terminal with no agent name configured and no name is given
 - **THEN** the brain has no owner, and the command prints how to choose one
+
+### Requirement: The first machine that migrates a brain becomes its owner
+
+The first machine that moves an existing brain into the store SHALL become the dream owner when its agent name is configured and no owner is recorded, whether the migration ran by itself or by the command. With no agent name, or when the claim fails, the switch SHALL stand and the brain SHALL have no owner.
+
+#### Scenario: The first machine migrates
+
+- **WHEN** a machine with a configured agent name is the first to move a legacy brain into the store
+- **THEN** that device and agent are recorded as the owner
+
+#### Scenario: A later machine migrates
+
+- **WHEN** a second machine switches to the same store
+- **THEN** the owner is unchanged
 
 ### Requirement: Only the owner's device runs a live pass
 
@@ -121,7 +135,7 @@ A brain with no owner record SHALL behave as before: a live pass runs from any d
 
 ### Requirement: Adoption is the transfer operation and is never inferred
 
-Adoption is the transfer operation run on the device that is to own the role; ownership SHALL never be inferred from an installed agent, from the last writer in the log or from the machine that performed an update. A brain whose records still live in the legacy tree SHALL report that ownership is enforced only after the brain moves to the store.
+Adoption is the transfer operation run on the device that is to own the role; apart from the claim of the first machine that migrates a brain, ownership SHALL never be inferred from an installed agent, from the last writer in the log or from the machine that performed an update. A brain whose records still live in the legacy tree SHALL report that ownership is enforced only after the brain moves to the store.
 
 #### Scenario: Adoption
 

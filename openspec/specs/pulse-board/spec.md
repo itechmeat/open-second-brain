@@ -590,7 +590,7 @@ A checkpoint SHALL answer `already_recorded` when no closed, unarchived item of 
 
 ### Requirement: The shape of the arguments is checked first
 
-Before it reads anything, the handler SHALL fail as invalid parameters: an unknown property at any level; a value of the wrong JSON type; an `op`, `scope` or `action` outside its list; more than 20 changes or tokens; more than three `recent` or `next` lines; a property a change's action does not take (`rename` takes `letters` and `quote` only; an `answer` of a listed choice takes `item`, `text` and `change_text`; a `checkpoint` takes `label` only, no `change_text`; `change_text` is required on `raise`, `edit`, `close`, `withdraw`, `reopen` and `answer`; `lines` takes `now`, `recent`, `next` and `change_text`, and its `change_text` is a string); a read property on a write or the reverse; a write with neither `lines` nor a change.
+Before it reads anything, the handler SHALL fail as invalid parameters: an unknown property at any level; a value of the wrong JSON type; an `op`, `scope` or `action` outside its list; more than 20 changes or tokens; more than three `recent` or `next` lines; a property a change's action does not take (`rename` takes `letters` and `quote` only; an `answer` of a listed choice takes `item`, `text` and `change_text`; a `checkpoint` takes `label` only, no `change_text`; `change_text` is required on `raise`, `edit`, `close`, `withdraw`, `reopen` and `answer`; `lines` takes `now`, `recent`, `next`, `change_text` and `spoken_text`, the last two strings; `spoken_text` is taken wherever `change_text` is and nowhere else); a read property on a write or the reverse; a write with neither `lines` nor a change.
 
 #### Scenario: Too many changes
 - **WHEN** a write carries 21 changes
@@ -770,7 +770,7 @@ A caller below local reach (a remote MCP transport) SHALL read every project and
 
 ### Requirement: An item is named by a token
 
-Every item raised after this change SHALL be named by a token: the project's letters followed by a decimal number (`osb4`); outside projects the letters are `q` (`q3`). The owner SHALL type `=osb4`; there SHALL be no form without letters. Letters SHALL be two to four lowercase ASCII letters, proposed from the project name at the project's first write, unique over the board, with `q` reserved; they SHALL be data of the project record, never of a machine. The number SHALL be a counter per project: a raise SHALL take the largest number the machine has ever folded for the project (open, closed, withdrawn and archived items alike, raise and renumber claims alike) plus one, under the local board lock. Numbers SHALL never be reused or reset, and a rename of letters SHALL NOT touch them. No token SHALL hold a device id or a machine name.
+Every item raised after this change SHALL be named by a token: the project's letters followed by a decimal number (`osb4`); outside projects the letters are `q` (`q3`). The owner SHALL type `=osb4`; there SHALL be no form without letters. Letters SHALL be two to four lowercase ASCII letters and digits, the last a letter (so a token splits at its last letter), proposed from the project name at the project's first write, unique over the board, with `q` reserved; they SHALL be data of the project record, never of a machine. The number SHALL be a counter per project: a raise SHALL take the largest number the machine has ever folded for the project (open, closed, withdrawn and archived items alike, raise and renumber claims alike) plus one, under the local board lock. Numbers SHALL never be reused or reset, and a rename of letters SHALL NOT touch them. No token SHALL hold a device id or a machine name.
 
 #### Scenario: The first items of a project
 - **WHEN** the first two items are raised in project `osb`, one in project `gf` and one outside projects
@@ -824,9 +824,29 @@ After a renumber the page SHALL mark the item "was `<old>`" for seven days after
 - **WHEN** eight days have passed since the renumber and the owner types `=osb4 yes`
 - **THEN** the answer is recorded on the holder of `osb4` alone
 
-### Requirement: Only the owner's word renames letters
+### Requirement: The owner renames any project, an agent its own
 
-Letters SHALL be renamed only by the owner's word: the command `o2b brain pulse rename <old> <new>`, or a `rename` change relayed by an agent with a `quote` that the server finds in the owner's turns of the calling session, by the check the task board applies to a relayed request. A relayed rename whose quote is not found, or that carries none, SHALL be refused `invalid` naming `quote`; on a host whose session log cannot be read only the command SHALL rename. After a rename every item of the project, closed ones too, SHALL show the new letters; `=<old><n>` SHALL keep reaching the same item; the old letters SHALL stay reserved to that project. A request for letters another project holds or held SHALL be refused `invalid` naming `letters` and naming that project. Old letters given to another project explicitly later SHALL make a token that names two items list both and record nothing, for as long as both exist. A rename SHALL be a record with the project's immutable id; a raise racing the rename SHALL keep its number and show the new letters once both are folded. Of two renames of one project made on two machines, the first in record order SHALL hold and the other SHALL be reported to the owner as not applied.
+The owner SHALL rename the letters of any project with the command `o2b brain pulse rename <old> <new>`. An agent SHALL rename only its caller's own project, by a `rename` change; without a `quote` the rename SHALL be recorded as the agent's own, on the agent's authority.
+
+#### Scenario: An agent's own rename
+- **WHEN** an agent sends a `rename` change to `fx` for its own project with no `quote`
+- **THEN** the rename is recorded on the agent's authority and with no quote
+
+#### Scenario: Letters with a digit
+- **WHEN** an agent asks to rename its project to `o2b`, and another time to `ab2`
+- **THEN** the first is recorded and the items read `o2b<n>`, and the second is refused `invalid` naming `letters`, since the last of them is no letter
+
+### Requirement: A quote on a rename is the owner's words
+
+A `rename` change with a `quote` relays the owner's words: the server SHALL find the quote in the owner's turns of the calling session, by the check the task board applies to a relayed request, and SHALL else refuse the change `invalid` naming `quote`, also on a host whose session log cannot be read.
+
+#### Scenario: A host with no readable session log
+- **WHEN** an agent on such a host sends a `rename` change with a `quote`
+- **THEN** it is refused `invalid` naming `quote`, and the message says that the rename may be sent without a quote as the agent's own
+
+### Requirement: A rename keeps every item within reach
+
+After a rename every item of the project, closed ones too, SHALL show the new letters; `=<old><n>` SHALL keep reaching the same item; the old letters SHALL stay reserved to that project. A request for letters another project holds or held SHALL be refused `invalid` naming `letters` and naming that project. Old letters given to another project explicitly later SHALL make a token that names two items list both and record nothing, for as long as both exist. A rename SHALL be a record with the project's immutable id; a raise racing the rename SHALL keep its number and show the new letters once both are folded. Of two renames of one project made on two machines, the first in record order SHALL hold and the other SHALL be reported to the owner as not applied.
 
 #### Scenario: A rename by command (A5)
 - **WHEN** the owner runs `o2b brain pulse rename gf fx`
@@ -837,7 +857,7 @@ Letters SHALL be renamed only by the owner's word: the command `o2b brain pulse 
 - **THEN** the rename is recorded
 
 #### Scenario: A relayed rename without a matching quote (A5)
-- **WHEN** an agent sends a `rename` change whose `quote` is not in the owner's turns of the calling session, or carries none
+- **WHEN** an agent sends a `rename` change whose `quote` is not in the owner's turns of the calling session
 - **THEN** the call is refused `invalid` naming `quote` and no record is written
 
 #### Scenario: Letters another project holds (A5)
