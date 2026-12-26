@@ -24,6 +24,15 @@ export interface NotesBatchGroup extends Pick<
   "applyWriteBatch"
 > {}
 
+/** The operation group of an edit of a part of a note. */
+export interface NotesPartEditGroup extends Pick<
+  typeof import("./section-edit.ts"),
+  "editedText"
+> {}
+
+/** The operation group of a read of a part of a note. */
+export interface NotesReadGroup extends Pick<typeof import("./read-note.ts"), "readNotePart"> {}
+
 /** The scaffold operation group. */
 export interface NotesScaffoldGroup extends Pick<
   typeof import("./scaffold-stub.ts"),
@@ -172,6 +181,8 @@ export interface NotesGroups {
   readonly log: NotesLogGroup;
   readonly create: NotesCreateGroup;
   readonly batch: NotesBatchGroup;
+  readonly read: NotesReadGroup;
+  readonly partEdit: NotesPartEditGroup;
   readonly scaffold: NotesScaffoldGroup;
   readonly lifecycle: NotesLifecycleGroup;
   readonly session: NotesSessionGroup;
@@ -206,6 +217,8 @@ export interface NotesHandle {
   log(): Promise<NotesLogGroup>;
   create(): Promise<NotesCreateGroup>;
   batch(): Promise<NotesBatchGroup>;
+  read(): Promise<NotesReadGroup>;
+  partEdit(): Promise<NotesPartEditGroup>;
   scaffold(): Promise<NotesScaffoldGroup>;
   lifecycle(): Promise<NotesLifecycleGroup>;
   session(): Promise<NotesSessionGroup>;
@@ -245,6 +258,18 @@ export function openNotes(): NotesHandle {
       const writeBatch = await import("./write-batch.ts");
       return {
         applyWriteBatch: writeBatch.applyWriteBatch,
+      };
+    },
+    async read(): Promise<NotesReadGroup> {
+      const readNote = await import("./read-note.ts");
+      return {
+        readNotePart: readNote.readNotePart,
+      };
+    },
+    async partEdit(): Promise<NotesPartEditGroup> {
+      const sectionEdit = await import("./section-edit.ts");
+      return {
+        editedText: sectionEdit.editedText,
       };
     },
     async scaffold(): Promise<NotesScaffoldGroup> {

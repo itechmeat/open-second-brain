@@ -362,7 +362,9 @@ describe("the write surface names the write binding it enforces", () => {
   // its refusals; a caller reads that list as complete, so the binding
   // has to appear in it.
   const BINDING_TERM = "write binding";
-  for (const t of [...NOTES_TOOLS, ...WRITE_BATCH_TOOLS]) {
+  // The reader changes no note, so the binding does not concern it.
+  const writers = NOTES_TOOLS.filter((t) => t.name !== "brain_read_note");
+  for (const t of [...writers, ...WRITE_BATCH_TOOLS]) {
     test(`${t.name} lists the binding among its refusals`, () => {
       expect(t.description.toLowerCase()).toContain(BINDING_TERM);
     });
@@ -440,6 +442,7 @@ describe("brain_create_note - the lint attached to the receipt", () => {
       "created",
       "outcome",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",
@@ -532,6 +535,7 @@ describe("brain_create_note - the undated-quantity lint", () => {
       "created",
       "outcome",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",
@@ -602,6 +606,7 @@ describe("brain_create_note - widened near-duplicate hint", () => {
       "created",
       "outcome",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",

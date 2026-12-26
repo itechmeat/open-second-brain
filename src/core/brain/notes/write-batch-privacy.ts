@@ -71,6 +71,7 @@ export type JudgedOperation =
       readonly path: string;
       readonly frontmatter?: Readonly<Record<string, unknown>>;
       readonly body?: string;
+      readonly edit?: object;
     }
   | { readonly kind: "append_note"; readonly path: string; readonly content: string };
 
@@ -161,7 +162,13 @@ function operationVerdict(
             memo,
             op.frontmatter,
           ),
-        content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
+        content: [
+          text({
+            frontmatter: op.frontmatter ?? null,
+            body: op.body ?? null,
+            edit: op.edit ?? null,
+          }),
+        ],
       });
     case "append_note":
       return operationPrivacy(vault, {

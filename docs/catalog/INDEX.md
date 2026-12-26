@@ -128,7 +128,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 
 ## vault - Vault notes and the human view (vault.json)
 
-- `vault-notes` — Creates, updates, appends, renames, moves and archives vault notes atomically, alone or in validated batches. | kw: note crud, markdown notes, atomic writes, link-preserving rename, batch writes
+- `vault-notes` — Reads parts of vault notes; creates, changes, moves and archives notes atomically, alone or in batches. | kw: note crud, markdown notes, atomic writes, link-preserving rename, batch writes
 - `write-sessions` — A prompt, validate and approve cycle for model-written artifacts and decision panels, for any provider. | kw: structured output validation, self-correction loop, provider-agnostic generation, multi-perspective review, decision panel
 - `human-view` — Renders Markdown pages of rules, history, decisions and topics; editing a page records a correction. | kw: human-readable export, two-way sync, markdown rendering, editable memory, user corrections
 - `vault-scope` — Which vault paths are read, ignored or indexed, the folder role map, one-path inspection and a page listing. | kw: ignore rules, include paths, indexing scope, folder roles, path filtering

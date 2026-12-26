@@ -609,11 +609,11 @@ not enter through the correction door. The predicate
 surfaces differ in what they serve, never in what the rule says.
 
 The enforcement lives in `tests/mcp/agent-scope-matrix.test.ts`, and its shape
-is the point rather than its size. One hundred and sixteen classified tools
-carry 259 call recipes - one per mode, view or operation, because one executed
+is the point rather than its size. One hundred and seventeen classified tools
+carry 261 call recipes - one per mode, view or operation, because one executed
 view is not an executed classification. Every recipe runs TWICE against the same
 two-owner fixture, once with the gate closed and once with it open, and the
-classification decides what the open run must show: the 33 recipes classified
+classification decides what the open run must show: the 35 recipes classified
 as reaching owner-taggable content must surface the marker with the gate off,
 which is what stops the closed run from passing vacuously. The other 226 carry
 a claim of unreachability, and that claim is executed directly - the marker

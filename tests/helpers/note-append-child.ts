@@ -29,6 +29,8 @@ export interface NoteAppendTask {
   readonly count: number;
   /** Tries of one append before it is given up as refused. */
   readonly tries: number;
+  /** The checksum every append names. */
+  readonly checksum?: string;
   /** The folder where the two processes tell each other where they stand. */
   readonly meeting?: string;
 }
@@ -40,7 +42,11 @@ export interface NoteAppendAnswer {
 }
 
 /** Refusals after which the same append is right to try again. */
-const RETRY_CODES: ReadonlySet<string> = new Set(["target_changed", "note_busy"]);
+const RETRY_CODES: ReadonlySet<string> = new Set([
+  "target_changed",
+  "checksum_mismatch",
+  "note_busy",
+]);
 
 /** How long the first rename waits for the other process, and each later one. */
 const FIRST_MEETING_MS = 500;
@@ -86,7 +92,11 @@ async function append(task: NoteAppendTask): Promise<NoteAppendAnswer> {
   for (let i = 0; i < task.count; i++) {
     for (let attempt = 0; attempt < task.tries; attempt++) {
       try {
-        await tool.handler(context, { path: task.path, content: `${task.who}-${i}.` });
+        await tool.handler(context, {
+          path: task.path,
+          content: `${task.who}-${i}.`,
+          expected_checksum: task.checksum,
+        });
         applied++;
         break;
       } catch (err) {

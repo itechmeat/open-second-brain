@@ -48,7 +48,12 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  isLockedPage,
+  isLockedPageFile,
+  LockedPageError,
+} from "../fs-atomic.ts";
 import { closedToWriters } from "../path-safety.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
@@ -91,10 +96,11 @@ export interface LintDemotion {
  * a chain that does not terminate would be a guess, and rewriting an open page
  * to the id of a private one would publish it. It is REPORTED rather than skipped in silence: a
  * merged-link pass that quietly drops the links it could not resolve
- * looks like a pass that found nothing wrong.
+ * looks like a pass that found nothing wrong. What a page its owner locked
+ * keeps, a link or a stale lifecycle, is named here too.
  */
 export interface LintUnresolvedLink {
-  readonly kind: typeof LINT_CONSOLIDATE_KIND.mergedLink;
+  readonly kind: LintFix["kind"] | LintDemotion["kind"];
   readonly path: string;
   readonly target: string;
   readonly reason: string;
@@ -460,6 +466,13 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
         } = scanFileForMergedLinks(full, raw, merge, isPrivate);
         unresolved.push(...fileUnresolved);
         if (fileFixes.length === 0) continue;
+        if (isLockedPage(full, raw)) {
+          const { message: reason } = new LockedPageError(full);
+          unresolved.push(
+            ...fileFixes.map(({ kind, path, from }) => ({ kind, path, target: from, reason })),
+          );
+          continue;
+        }
         fixes.push(...fileFixes);
         if (opts.apply && rewritten !== raw) {
           atomicWriteFileSync(full, rewritten);
@@ -470,7 +483,12 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
   }
 
   // Phase 2: stale-stable demotions.
-  const demotions = detectStaleStable(vault, now, staleDays, opts.policy);
+  const demotions = detectStaleStable(vault, now, staleDays, opts.policy).filter((d) => {
+    if (storeOnly || !isLockedPageFile(d.path)) return true;
+    const { message: reason } = new LockedPageError(d.path);
+    unresolved.push({ kind: d.kind, path: d.path, target: d.id, reason });
+    return false;
+  });
   if (opts.apply) {
     // The fold's pages once, keyed by the path each demotion names.
     const byPath = storeOnly

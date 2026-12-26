@@ -533,7 +533,8 @@ export const VERB_HELP: Record<string, string> = {
     "comes off the log shard, so a legacy un-sharded log prints '-' rather than a guess.\n" +
     "revert plans what undoing the selected writes would do: each target resolves to\n" +
     "restore, delete or a named refusal (drift, interleaved, image-missing, unrecorded,\n" +
-    "already-reverted), and the plan is sealed by a digest printed with the exact --apply\n" +
+    "already-reverted, PAGE_LOCKED for a note its owner locked with the front matter line\n" +
+    "locked: true), and the plan is sealed by a digest printed with the exact --apply\n" +
     "line that runs it. A selector naming no agent, device or path is refused - a time\n" +
     "window alone is a vault rollback, which is o2b brain rollback. --apply re-plans,\n" +
     "refuses a digest that no longer describes the vault before any byte moves, takes a\n" +

@@ -333,7 +333,7 @@ describe("brain_write_batch - the lint attached to the receipt", () => {
     ]);
     expect(Object.keys(res)).toEqual(["applied", "results", "done"]);
     const only = (res["results"] as ReadonlyArray<Record<string, unknown>>)[0]!;
-    expect(Object.keys(only)).toEqual(["kind", "path", "created", "write_id"]);
+    expect(Object.keys(only)).toEqual(["kind", "path", "created", "checksum", "write_id"]);
     expect(only).toMatchObject({
       kind: "create_note",
       path: "Notes/CleanBatch.md",
@@ -484,7 +484,7 @@ describe("brain_write_batch - the absolute-path advisory on the receipt", () => 
     seedNote("Notes/Clean.md", "old", "title: Clean");
     const res = await runBatch([{ op: "update_note", path: "Notes/Clean.md", content: "new" }]);
     const only = res.results[0]!;
-    expect(Object.keys(only)).toEqual(["kind", "path", "updated", "write_id"]);
+    expect(Object.keys(only)).toEqual(["kind", "path", "updated", "checksum", "write_id"]);
     expect("path_advisory" in only).toBe(false);
   });
 
@@ -542,6 +542,7 @@ describe("brain_write_batch - the absolute-path advisory on the receipt", () => 
     expect(Object.keys(res)).toEqual([
       "appended",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",

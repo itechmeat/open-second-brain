@@ -15,6 +15,7 @@ import { searchConfigOperations } from "../../helpers.ts";
 import { existsSync } from "node:fs";
 
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
+import { assertPageNotLocked, LockedPageError } from "../../../core/fs-atomic.ts";
 import { withNoteLock } from "../../../core/store/local-lock.ts";
 import { editablePage, FrontmatterEditError, editPageFrontmatter } from "../../../core/vault.ts";
 import type { FrontmatterMap } from "../../../core/text/index.ts";
@@ -122,7 +123,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
 
       if (op === "restore") {
         const leftAsItWas = (err: unknown): number => {
-          if (!(err instanceof FrontmatterEditError)) throw err;
+          if (!(err instanceof FrontmatterEditError || err instanceof LockedPageError)) throw err;
           const message = `tiers restore: ${relPath} was left as it is: ${err.message}`;
           if (!asJson) return fail(message);
           okJson({ ok: false, message });
@@ -132,6 +133,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
         let path: string;
         try {
           path = editablePage(vault, relPath!);
+          assertPageNotLocked(path);
         } catch (err) {
           return leftAsItWas(err);
         }

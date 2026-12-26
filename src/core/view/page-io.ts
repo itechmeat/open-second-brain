@@ -27,6 +27,7 @@
  */
 
 import { STORE_VAULT_DIR } from "../fs/index.ts";
+import { isLockedPageFile, lockedPagesUnder } from "../fs-atomic.ts";
 import { READ_NO_FOLLOW_FLAGS, sameDevIno } from "../fs/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -448,8 +449,9 @@ export function conflictCopies(path: string, listed?: ReadonlyArray<string>): st
  * writer's pages) into the folder the topic moved to, when a rename moved
  * its page. `skip` names the writer's own pages; temp files and names the
  * new folder already has stay where they are; `only`, when given, limits
- * the move to those names. Best effort: a file that cannot move stays in
- * the old folder, which is then kept.
+ * the move to those names. Best effort: a file that cannot move, and a page
+ * its owner locked with the folder that holds it, stay in the old folder,
+ * which is then kept.
  */
 export function moveCompanions(
   fromDir: string,
@@ -459,12 +461,24 @@ export function moveCompanions(
 ): void {
   for (const name of listCompanions(fromDir, skip)) {
     if (only !== undefined && !only.has(name)) continue;
+    if (holdsLockedPage(join(fromDir, name))) continue;
     try {
       mkdirSync(toDir, { recursive: true });
       moveNoReplace(join(fromDir, name), join(toDir, name));
     } catch {
       // left in the old folder
     }
+  }
+}
+
+/** Whether the file or folder at `path` holds a page its owner locked, or one that cannot be read. */
+function holdsLockedPage(path: string): boolean {
+  try {
+    if (isLockedPageFile(path)) return true;
+    const { locked, unread } = lockedPagesUnder(path);
+    return locked.length + unread.length > 0;
+  } catch {
+    return true;
   }
 }
 

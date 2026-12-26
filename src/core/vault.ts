@@ -57,6 +57,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
@@ -107,7 +108,12 @@ import {
   tokenise,
 } from "./text/index.ts";
 
-import { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./paths/index.ts";
+import {
+  FRONTMATTER_KEY_RE,
+  KEY_VALUE_RE,
+  matchFrontmatterBlock,
+  noteTextStart,
+} from "./paths/index.ts";
 
 export { matchFrontmatterBlock } from "./paths/index.ts";
 
@@ -483,12 +489,15 @@ export class FrontmatterKeyError extends Error {
  * Fields that were read from a page whose reservation the parser could not
  * read ({@link visibilityIsUnclear}) are written with a plain one: what the
  * parser dropped is not in the map, and a page printed from it would be open.
+ *
+ * With `asNote` the values keep their type for a reader of YAML
+ * ({@link editNoteText}).
  */
-export function formatFrontmatter(metadata: FrontmatterMap, body: string): string {
+export function formatFrontmatter(metadata: FrontmatterMap, body: string, asNote = false): string {
   const lines: string[] = ["---"];
   for (const [key, value] of Object.entries(withReservation(metadata))) {
     if (!isFrontmatterKey(key)) throw new FrontmatterKeyError(key);
-    lines.push(`${key}: ${formatYamlValue(value)}`);
+    lines.push(`${key}: ${formatYamlValue(value, asNote)}`);
   }
   lines.push("---");
   if (body) {
@@ -661,6 +670,8 @@ export interface WriteFrontmatterAtomicOptions {
    * relative to it.
    */
   readonly vaultForRelativePath?: string;
+  /** The page is a note: its values keep their type for a reader of YAML ({@link editNoteText}). */
+  readonly asNote?: boolean;
 }
 
 /**
@@ -706,7 +717,7 @@ export function writeFrontmatterAtomic(
   opts: WriteFrontmatterAtomicOptions = {},
 ): boolean {
   if (opts.vaultForRelativePath !== undefined) assertOutsideCore(opts.vaultForRelativePath, path);
-  const contents = formatFrontmatter(metadata, body);
+  const contents = formatFrontmatter(metadata, body, opts.asNote);
   if (opts.overwrite) {
     return atomicWriteFileSync(path, contents, { skipIfUnchanged: true });
   }
@@ -775,6 +786,90 @@ export function editFrontmatterText(
   body?: string,
   newText = false,
 ): string {
+  return editedPage(raw, changes, body, { newText, asNote: false, emptyPair: true });
+}
+
+/**
+ * {@link editFrontmatterText} for a note other programs read too. A text
+ * keeps its type for a reader of YAML: `42` sent as a text is quoted, as a
+ * number it stays bare, and a field whose type alone differs is written. A
+ * block that loses its last field goes, and a page without one gets none; an
+ * empty pair stands only where the text would be read as fields without it.
+ */
+export function editNoteText(raw: string, changes: FrontmatterChanges, body?: string): string {
+  const how = { newText: true, asNote: true };
+  try {
+    return editedPage(raw, changes, body, { ...how, emptyPair: false });
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    return editedPage(raw, changes, body, { ...how, emptyPair: true });
+  }
+}
+
+/**
+ * `raw` with the text after its front matter block turned into what `change`
+ * makes of it. The block, and a page `change` leaves alone, keep every byte.
+ *
+ * @throws {FrontmatterEditError} when the page would read with other fields.
+ */
+export function editNoteBody(raw: string, change: (text: string) => string): string {
+  const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
+  const text = raw.slice(mark.length);
+  const block = matchFrontmatterBlock(text);
+  if (opensUnclosedBlock(text)) throw unclosedBlock();
+  let head = text.slice(0, noteTextStart(text));
+  const held = text.slice(head.length);
+  const next = change(held);
+  if (next === held) return raw;
+  const fields = JSON.stringify(parseFrontmatterText(text)[0]);
+  const eol = lineEndOf(text);
+  if (block !== null && held === "" && !head.endsWith("\n") && !/^\r?\n/.test(next)) head += eol;
+  // An empty block reads back only with a blank line after it.
+  const heads = block === null ? ["", `---${eol}---${eol}${eol}`] : [head, head + eol];
+  for (const above of heads) {
+    const page = above + next;
+    if (opensUnclosedBlock(page)) continue;
+    const [after, afterText] = parseFrontmatterText(page);
+    if (JSON.stringify(after) === fields && afterText === next.trim()) return mark + page;
+  }
+  throw new FrontmatterEditError("its text would not read back as intended");
+}
+
+/** `text` with the line ends of `page`, when every one of them is CRLF. */
+export function withLineEndsOf(page: string, text: string): string {
+  const crlf = /\r\n/.test(page) && !/(?:^|[^\r])\n/.test(page);
+  return crlf ? text.replace(/\r?\n/g, "\r\n") : text;
+}
+
+/** The line end of the first line of `text`. */
+function lineEndOf(text: string): string {
+  return /\r\n/.test(text.slice(0, text.indexOf("\n") + 1)) ? "\r\n" : "\n";
+}
+
+/** Whether `text` begins with the fence of a block that never closes: it reads as text, and no edit takes it. */
+function opensUnclosedBlock(text: string): boolean {
+  return OPENING_FENCE_RE.test(text) && matchFrontmatterBlock(text) === null;
+}
+
+function unclosedBlock(): FrontmatterEditError {
+  return new FrontmatterEditError("its frontmatter block has no closing line");
+}
+
+interface PageEdit {
+  /** `body` is a text of the caller's, not one made from the page's own. */
+  readonly newText: boolean;
+  /** Values keep their type for a reader of YAML ({@link editNoteText}). */
+  readonly asNote: boolean;
+  /** An empty block stands above a text without fields. */
+  readonly emptyPair: boolean;
+}
+
+function editedPage(
+  raw: string,
+  changes: FrontmatterChanges,
+  body: string | undefined,
+  { newText, asNote, emptyPair }: PageEdit,
+): string {
   const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
   const text = raw.slice(mark.length);
   const [current, currentBody] = parseFrontmatterText(text);
@@ -787,8 +882,16 @@ export function editFrontmatterText(
       delete wanted[key];
     } else {
       // As it reads back, not as given: a number comes back as its text.
-      const readBack = parseFrontmatterText(formatFrontmatter({ [key]: value }, ""))[0][key]!;
-      if (Object.hasOwn(current, key) && sameFrontmatterValue(current[key]!, readBack)) continue;
+      const readBack = parseFrontmatterText(formatFrontmatter({ [key]: value }, "", asNote))[0][
+        key
+      ]!;
+      if (
+        Object.hasOwn(current, key) &&
+        sameFrontmatterValue(current[key]!, readBack) &&
+        !(asNote && typeDiffers(text, key, value))
+      ) {
+        continue;
+      }
       wanted[key] = readBack;
     }
     names.push(key);
@@ -799,11 +902,9 @@ export function editFrontmatterText(
   if (names.length === 0 && !changesBody) return raw;
 
   const block = matchFrontmatterBlock(text);
-  if (block === null && OPENING_FENCE_RE.test(text)) {
-    throw new FrontmatterEditError("its frontmatter block has no closing line");
-  }
-  const eol = /\r\n/.test(text.slice(0, text.indexOf("\n") + 1)) ? "\r\n" : "\n";
-  let head = block === null ? "" : text.slice(0, block.length);
+  if (opensUnclosedBlock(text)) throw unclosedBlock();
+  const eol = lineEndOf(text);
+  let head = text.slice(0, noteTextStart(text));
   let rest = text.slice(head.length);
   if (names.length > 0) {
     const cr = eol === "\r\n" ? "\r" : "";
@@ -814,17 +915,17 @@ export function editFrontmatterText(
       const from = text.indexOf("\n") + 1;
       open = text.slice(0, from);
       lines = block.block === "" && text.startsWith("---", from) ? [] : block.block.split("\n");
-      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), block.length);
+      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), head.length);
     }
     for (const key of names) {
       const value = changes[key];
       const line =
-        value === undefined || value === null ? null : `${key}: ${formatYamlValue(value)}${cr}`;
+        value === undefined || value === null
+          ? null
+          : `${key}: ${formatYamlValue(value, asNote)}${cr}`;
       lines = editFrontmatterLines(lines, key, line);
     }
-    // An empty block reads back only with a blank line after it. Insert the
-    // separator before any indentation the block matcher kept as body space,
-    // so indented text stays code instead of becoming a paragraph.
+    // An empty block reads back only with a blank line after it.
     if (lines.length === 0 && rest !== "" && !/\n[^\S\n]*\n/.test(close)) {
       const lineEnd = close.indexOf("\n");
       close =
@@ -833,6 +934,11 @@ export function editFrontmatterText(
           : `${close.slice(0, lineEnd + 1)}${eol}${close.slice(lineEnd + 1)}`;
     }
     head = open + lines.map((line) => `${line}\n`).join("") + close;
+    if (lines.length === 0 && !emptyPair) {
+      head = "";
+      // The blank lines set the text apart from the block that goes.
+      rest = rest.replace(/^(?:[^\S\n]*\n)+/, "");
+    }
   }
   if (changesBody) {
     const firstLine = (of: string): string => of.split("\n", 1)[0]!.trimEnd();
@@ -847,11 +953,12 @@ export function editFrontmatterText(
       head = head === "" ? "" : `${head.trimEnd()}${eol}${eol}`;
       rest = `${newBody}${eol}`;
     } else {
-      if (!indented) head = head.replace(/[^\S\n]+$/, "");
       rest = lead + newBody + tail;
     }
   }
+  if (asNote && emptyPair && head === "") head = `---${eol}---${eol}${eol}`;
   const edited = head + rest;
+  if (asNote && opensUnclosedBlock(edited)) throw unclosedBlock();
   const [after, afterBody] = parseFrontmatterText(edited);
   const keys = new Set([...Object.keys(wanted), ...Object.keys(after)]);
   for (const key of keys) {
@@ -869,6 +976,34 @@ export function editFrontmatterText(
   return mark + edited;
 }
 
+/** A plain scalar the core schema of YAML 1.2 reads as null, a truth value or a number. */
+const OTHER_TYPE_RE =
+  /^(?:|~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?\d+|0o[0-7]+|0x[\da-fA-F]+|[-+]?(?:\.\d+|\d+(?:\.\d*)?)(?:[eE][-+]?\d+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
+/** What an older reader of YAML takes for another type besides, and what would open a list. */
+const RISKY_TEXT_RE =
+  /^(?:null|true|false|yes|no|on|off|[-+]?0b[01_]+|[-+]?0x[\da-f_]+|[-+]?[\d.][\d_]*(?:\.[\d_]*)?(?:e[-+]?\d+)?|-(?:\s.*)?)$/i;
+
+/** Whether the field `key` of the page `text` holds `value` as another type than it has. */
+function typeDiffers(text: string, key: string, value: FrontmatterValue): boolean {
+  const lines = (matchFrontmatterBlock(text)?.block ?? "").split("\n");
+  const at = fieldLine(lines, key);
+  // The parser also reads a nested field; its line belongs to another one.
+  if (at < 0) return false;
+  const held = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
+  const isText = typeof value === "string" || Array.isArray(value);
+  let items = [held];
+  if (held.startsWith("[")) items = inlineItems(held.slice(1, held.lastIndexOf("]")));
+  else if (held === "" && Array.isArray(value)) {
+    items = lines
+      .slice(at + 1, fieldEnd(lines, at))
+      .flatMap((line) => DASH_ITEM_RE.exec(line.trim())?.slice(1) ?? [])
+      .map((item) => item ?? "");
+  }
+  return items.some(
+    (item) => OTHER_TYPE_RE.test(item.replace(/(?:^|\s)#.*$/, "").trim()) === isText,
+  );
+}
+
 const COMMENT_RE = /(?:^|\s)#/;
 
 /** `value` without its quoted scalars. A quote inside a plain scalar (`Bob's`) opens none. */
@@ -879,13 +1014,15 @@ function withoutQuoted(value: string): string {
     : value.replace(/^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/, "");
 }
 
-/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
-function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
-  // The last one counts, as in the parser.
-  const at = lines.findLastIndex(
+/** The line of the top-level field `key`, or -1. The last one counts, as in the parser. */
+function fieldLine(lines: ReadonlyArray<string>, key: string): number {
+  return lines.findLastIndex(
     (text) => !/^\s/.test(text) && KEY_VALUE_RE.exec(text.trim())?.[1] === key,
   );
-  if (at < 0) return line === null ? lines : [...lines, line];
+}
+
+/** The line after the last one that belongs to the field at `at`. */
+function fieldEnd(lines: ReadonlyArray<string>, at: number): number {
   let end = at + 1;
   for (let i = end; i < lines.length; i++) {
     const text = lines[i]!;
@@ -894,6 +1031,14 @@ function editFrontmatterLines(lines: string[], key: string, line: string | null)
     if (!/^\s/.test(text) && !DASH_ITEM_RE.test(trimmed)) break;
     end = i + 1;
   }
+  return end;
+}
+
+/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
+function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
+  const at = fieldLine(lines, key);
+  if (at < 0) return line === null ? lines : [...lines, line];
+  const end = fieldEnd(lines, at);
   const value = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
   const held =
     /^[|>{&*!]/.test(value) ||
@@ -942,6 +1087,18 @@ export function readPageForEdit(path: string): string {
   } catch (err) {
     throw new FrontmatterEditError("the page is not valid UTF-8 text", { cause: err });
   }
+}
+
+/** How many hexadecimal digits of the hash a page checksum keeps. */
+const PAGE_CHECKSUM_CHARS = 16;
+
+/**
+ * The checksum that names the state of a page: of its text as
+ * {@link readPageForEdit} gives it, which is the bytes of the file, or of the
+ * text a caller is shown when that is less.
+ */
+export function pageChecksum(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex").slice(0, PAGE_CHECKSUM_CHARS);
 }
 
 /**
@@ -2377,6 +2534,11 @@ function unescapeDoubleQuoted(inner: string): string {
  * contains a comma.
  */
 function splitInlineArray(inner: string): string[] {
+  return inlineItems(inner).map(stripQuotes);
+}
+
+/** The items of {@link splitInlineArray} as they are written. */
+function inlineItems(inner: string): string[] {
   const out: string[] = [];
   let current = "";
   let inQuote = false;
@@ -2399,7 +2561,7 @@ function splitInlineArray(inner: string): string[] {
       continue;
     }
     if (ch === ",") {
-      out.push(stripQuotes(current.trim()));
+      out.push(current.trim());
       current = "";
       continue;
     }
@@ -2407,14 +2569,20 @@ function splitInlineArray(inner: string): string[] {
   }
   // Trailing element (no trailing comma case).
   if (current.trim() !== "") {
-    out.push(stripQuotes(current.trim()));
+    out.push(current.trim());
   }
   return out;
 }
 
-function formatYamlScalar(value: FrontmatterValue): string {
+/** A character a reader of YAML would refuse, or read otherwise, even inside quotes. */
+const UNSAFE_IN_QUOTES_RE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\uFEFF]/gu;
+
+/** With `asNote` a text is quoted where a reader of YAML would take it for another type. */
+function formatYamlScalar(value: FrontmatterValue, asNote = false): string {
   const text = typeof value === "string" ? value : String(value);
-  if (text && PLAIN_SCALAR_RE.test(text) && !text.includes(": ") && !text.includes(" #")) {
+  if (asNote && typeof value !== "string") return text;
+  const plain = !asNote || !(OTHER_TYPE_RE.test(text) || RISKY_TEXT_RE.test(text));
+  if (plain && text && PLAIN_SCALAR_RE.test(text) && !text.includes(": ") && !text.includes(" #")) {
     return text;
   }
   const escaped = text
@@ -2423,14 +2591,20 @@ function formatYamlScalar(value: FrontmatterValue): string {
     .replace(/\n/g, "\\n")
     .replace(/\r/g, "\\r")
     .replace(/\t/g, "\\t");
-  return `"${escaped}"`;
+  const safe = asNote
+    ? escaped.replace(
+        UNSAFE_IN_QUOTES_RE,
+        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+      )
+    : escaped;
+  return `"${safe}"`;
 }
 
-function formatYamlValue(value: FrontmatterValue): string {
+function formatYamlValue(value: FrontmatterValue, asNote = false): string {
   if (Array.isArray(value)) {
-    return "[" + value.map((item) => formatYamlScalar(item)).join(", ") + "]";
+    return "[" + value.map((item) => formatYamlScalar(item, asNote)).join(", ") + "]";
   }
-  return formatYamlScalar(value);
+  return formatYamlScalar(value, asNote);
 }
 
 /** Re-exported for callers that want the same exclusion lists in JS plugins. */

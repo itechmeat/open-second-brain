@@ -34,7 +34,7 @@ import { join } from "node:path";
 import { PrivatePartsHeldError } from "../paths/index.ts";
 import {
   PRIVATE_REGION_PLACEHOLDER,
-  privateRegionSpans,
+  maskPrivateRegions,
   privateRegionTexts,
   stripPrivateRegions,
 } from "../redactor.ts";
@@ -487,15 +487,7 @@ export function treeMembersAtReach(
  * tags out of a page and not its text. Every line keeps its number.
  */
 export function textAtReach(text: string): string {
-  if (!privateWithheld()) return text;
-  let out = "";
-  let cursor = 0;
-  for (const { start, end } of privateRegionSpans(text)) {
-    const breaks = text.slice(start, end).replace(/[^\n]+/g, "");
-    out += text.slice(cursor, start) + PRIVATE_REGION_PLACEHOLDER + breaks;
-    cursor = end;
-  }
-  return out + text.slice(cursor);
+  return privateWithheld() ? maskPrivateRegions(text) : text;
 }
 
 const HELD_BELOW_REACH =

@@ -148,6 +148,8 @@ export type CreateNoteErrorCode =
   | "outside_vault"
   | "invalid_document"
   | "invalid_template"
+  // A field only the owner writes, in the file itself.
+  | "reserved_frontmatter_key"
   // provenance-at-the-boundary, unit B. The operator's declared
   // boundary over caller-named destinations, kept distinct from
   // `excluded` on purpose: vault scope says a path is not part of the
@@ -187,6 +189,62 @@ export class CreateNoteError extends Error {
     this.code = code;
     this.violations = violations;
   }
+}
+
+/** Machine-readable reason a part of a note could not be read. */
+export type ReadNoteErrorCode =
+  /** No such note, or one the caller may not read: the two answer alike. */
+  | "target_missing"
+  /** The note is there and its text cannot be read. */
+  | "target_unreadable"
+  /** The asked line comes after the last one. */
+  | "line_past_end"
+  /** The note has no such heading. */
+  | "section_not_found"
+  /** The note has several headings of that name. */
+  | "section_ambiguous";
+
+/** A read of a part of a note that has no answer. `details` name what would have one. */
+export class ReadNoteError extends Error {
+  readonly code: ReadNoteErrorCode;
+  readonly details: Readonly<Record<string, unknown>>;
+  constructor(
+    code: ReadNoteErrorCode,
+    message: string,
+    details: Readonly<Record<string, unknown>> = {},
+  ) {
+    super(message);
+    this.name = "ReadNoteError";
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/** How many of several headings of one name a refusal lists. */
+const MAX_HEADINGS_NAMED = 10;
+
+/** Why a request that names one section by `name` has none: `found` are the headings it fits, `otherwise` what names a part without a heading. */
+export function sectionRefusal(
+  name: string,
+  found: ReadonlyArray<{ readonly section: string; readonly line: number }>,
+  otherwise: string,
+): {
+  readonly code: "section_not_found" | "section_ambiguous";
+  readonly message: string;
+  readonly details: Readonly<Record<string, unknown>>;
+} {
+  if (found.length === 0) {
+    const message = `the note has no section ${JSON.stringify(name)}`;
+    return { code: "section_not_found", message, details: {} };
+  }
+  const headings = found.slice(0, MAX_HEADINGS_NAMED);
+  return {
+    code: "section_ambiguous",
+    message:
+      `${found.length} sections are named ${JSON.stringify(name)}; ask for one by a longer path, or where it has none ${otherwise}: ` +
+      headings.map(({ section, line }) => `${section} (line ${line})`).join(", "),
+    details: { headings },
+  };
 }
 
 /** Machine-readable reason a `noteLifecycle` call was refused. */
@@ -353,6 +411,12 @@ export type WriteBatchErrorCode =
   // The note holds other bytes than when this batch read it. A retry reads
   // it again. `operations_written` says how many operations stand.
   | "target_changed"
+  // The write names a checksum the note is not at. `checksum` is the one it is
+  // at now; `operations_written` stands beside it when the note changed while
+  // the write ran.
+  | "checksum_mismatch"
+  // The owner locked the page (`locked: true` in its front matter).
+  | "PAGE_LOCKED"
   // Another writer on this machine held the note longer than a write waits
   // for it. `operations_written` as above.
   | "note_busy"
@@ -369,6 +433,13 @@ export type WriteBatchErrorCode =
   // that carries text with a blank one. See
   // `refuseBlankOverwrite`; `allowEmpty` is the way through.
   | "blank_overwrite_refused"
+  // An edit names a heading the note has not, or several of that name; its
+  // new text does not start with that heading; the text to replace stands
+  // another number of times.
+  | "section_not_found"
+  | "section_ambiguous"
+  | "section_heading_missing"
+  | "count_mismatch"
   // The new text would replace one that holds a part the owner marked
   // private and that the caller was shown as a placeholder.
   | "private_parts_held"
@@ -416,6 +487,22 @@ export type WriteBatchErrorCode =
   // before the existing note is read, so the refusal answers the claim
   // and never the question of whether the target exists.
   | "owner_write_refused";
+
+/** An edit of a part of a note that does not fit its text, before a batch names its operation. `details` say what would fit. */
+export class NoteEditError extends Error {
+  readonly code: WriteBatchErrorCode;
+  readonly details: Readonly<Record<string, unknown>>;
+  constructor(
+    code: WriteBatchErrorCode,
+    message: string,
+    details: Readonly<Record<string, unknown>> = {},
+  ) {
+    super(message);
+    this.name = "NoteEditError";
+    this.code = code;
+    this.details = details;
+  }
+}
 
 /**
  * All-or-nothing failure for `applyWriteBatch`. Thrown during the

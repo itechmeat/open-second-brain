@@ -1,0 +1,118 @@
+{
+  "checks": [
+    {
+      "id": "namedRevision",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "namedRevision",
+      "maxSteps": 10
+    },
+    {
+      "id": "namedRevision-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "namedControl",
+      "name": "namedRevision",
+      "maxSteps": 10,
+      "guards": "namedRevision"
+    },
+    {
+      "id": "namedRevision-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "namedAppliedUnreached",
+      "maxSteps": 10,
+      "guards": "namedRevision"
+    },
+    {
+      "id": "namedRevision-gap",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "saveReplacedUnreached",
+      "maxSteps": 10,
+      "guards": "namedRevision"
+    },
+    {
+      "id": "oneWinner",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "oneWinner",
+      "maxSteps": 12
+    },
+    {
+      "id": "oneWinner-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "lastControl",
+      "name": "oneWinner",
+      "maxSteps": 12,
+      "guards": "oneWinner"
+    },
+    {
+      "id": "oneWinner-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "oneRefusedUnreached",
+      "maxSteps": 12,
+      "guards": "oneWinner"
+    },
+    {
+      "id": "oneWinner-back",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "cameBackUnreached",
+      "maxSteps": 12,
+      "guards": "oneWinner"
+    },
+    {
+      "id": "oneWinner-overtaken",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "overtakenUnreached",
+      "maxSteps": 12,
+      "guards": "oneWinner"
+    },
+    {
+      "id": "oneWinner-early",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "overtakenEarlyUnreached",
+      "maxSteps": 12,
+      "guards": "oneWinner"
+    },
+    {
+      "id": "refusalKeeps",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "refusalKeeps",
+      "maxSteps": 12
+    },
+    {
+      "id": "refusalKeeps-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "refusalControl",
+      "name": "refusalKeeps",
+      "maxSteps": 12,
+      "guards": "refusalKeeps"
+    },
+    {
+      "id": "refusalKeeps-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "refusedLastUnreached",
+      "maxSteps": 12,
+      "guards": "refusalKeeps"
+    }
+  ]
+}

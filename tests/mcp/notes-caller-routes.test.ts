@@ -309,6 +309,15 @@ const ROUTES: ReadonlyArray<Route> = [
     pin: 1029,
     base: 1585,
   },
+  {
+    label: "brain_read_note",
+    name: "brain_read_note",
+    args: { path: "source.md", line_start: 1, line_count: 1 },
+    answer: DONE,
+    readsRules: true,
+    pin: 1042,
+    base: 1585,
+  },
 ];
 
 /** The folder of the rules; the server holds the opener itself, so a door that is opened shows by its files. */
