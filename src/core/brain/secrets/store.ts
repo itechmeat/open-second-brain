@@ -51,6 +51,7 @@ import type { OwnerProtection } from "../../paths/index.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 import {
   machineRecordKey,
+  machineRecordFile,
   machineRecordPath,
   machineStatePath,
   stateFolderBeganHere,
@@ -86,7 +87,8 @@ interface StoredSecret extends EncryptedValue {
 
 interface SecretsFile {
   readonly version: number;
-  readonly secrets: Record<string, StoredSecret>;
+  /** As the file holds them: one that was edited elsewhere can hold anything in an entry's place. */
+  readonly secrets: Record<string, StoredSecret | null>;
 }
 
 /** Metadata view - everything except the ciphertext material. */
@@ -473,7 +475,7 @@ export function confirmSecret(
   requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const normalized = name.trim().toLowerCase();
-  const read = (): StoredSecret => {
+  const read = (): StoredSecret | null => {
     const found = readStore(vault, protectToOwner).secrets[normalized];
     if (found === undefined) throw new Error(`unknown secret "${normalized}"`);
     return found;
@@ -492,7 +494,7 @@ export function confirmSecret(
         !hasStoredForm(entry) ||
         !isValidSecretEnvVar(entry.env_var)
       ) {
-        throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
+        throw new Error(notStoredBySet(normalized));
       }
       normalizeAllowPatterns(entry.allow);
       const blocked = confirmationBlocked(vault);
@@ -600,7 +602,8 @@ export function startableSecret(
     audit(vault, ctx, "secret_exec_denied", normalized, { command: ctx.command, reason }, false);
     throw refused;
   }
-  return { name: normalized, stored };
+  // Only an entry in the form `set` stores is not refused.
+  return { name: normalized, stored: stored as StoredSecret };
 }
 
 /**
@@ -635,6 +638,7 @@ export function resolveSecretReadOnly(
     // discovery surface, so a wrong name learns nothing.
     throw new Error(`unknown secret "${normalized}"`);
   }
+  if (stored === null) throw new Error(notStoredBySet(normalized));
   const kp = keyPath(vault, protectToOwner);
   if (!existsSync(kp)) throw new SecretStoreKeyfileMissingError(kp);
   const key = loadOrCreateKey(kp, protectToOwner);
@@ -814,10 +818,14 @@ interface ConfirmedFile {
 }
 
 const NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again';
+/** The refusal of an entry that is there and holds no secret `set` could have stored. */
+export const notStoredBySet = (name: string): string =>
+  `secret ${JSON.stringify(name)} is ${NOT_STORED_BY_SET}`;
 const STATE_IN_BRAIN =
-  "the state folder of this machine lies inside the vault or the brain store, or the brain store " +
-  "cannot be found, so nothing can be confirmed here; move the folder out of there " +
-  "(XDG_STATE_HOME, or LOCALAPPDATA on Windows), or repair the configuration of the store";
+  "the state folder of this machine lies inside the vault or the brain store, or the configured " +
+  "place of that store is refused, so nothing can be confirmed here; move the folder out of there " +
+  "(XDG_STATE_HOME, or LOCALAPPDATA on Windows), or correct store_root or " +
+  "OPEN_SECOND_BRAIN_STORE_ROOT";
 
 /** Why nothing can be confirmed on this machine for `vault`; `null` when it can. */
 export function confirmationBlocked(vault: string): string | null {
@@ -825,7 +833,7 @@ export function confirmationBlocked(vault: string): string | null {
 }
 
 /** Whether an entry has the form `set` stores; a store that was edited elsewhere can hold any. */
-function hasStoredForm(entry: StartsWith | null): boolean {
+export function hasStoredForm<T extends StartsWith>(entry: T | null): entry is T {
   return (
     typeof entry?.env_var === "string" &&
     Array.isArray(entry.allow) &&
@@ -881,7 +889,10 @@ export function admitUnconfirmed(vault: string, now: Date, protectToOwner: Owner
   requireOwnerProtection(protectToOwner);
   if (confirmationBlocked(vault) === null && allWrittenHere(vault, protectToOwner)) {
     const { secrets } = readStore(vault, protectToOwner);
-    recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+    const formed = Object.entries(secrets).filter((entry): entry is [string, StoredSecret] =>
+      hasStoredForm(entry[1]),
+    );
+    recordConfirmed(vault, formed, now, protectToOwner);
   }
   const mark = join(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
   // The folder can lie in a synced vault: a link in the place of the mark is replaced, not followed.
@@ -911,7 +922,7 @@ function confirmationsOf(
 function refusalHere(
   vault: string,
   name: string,
-  entry: StoredSecret,
+  entry: StoredSecret | null,
   protectToOwner: OwnerProtection,
 ): SecretRefusedError | null {
   const formed = hasStoredForm(entry);
@@ -934,10 +945,9 @@ function refusalHere(
 function changeConfirmed(
   vault: string,
   protectToOwner: OwnerProtection,
+  path: string,
   change: (names: Record<string, { digest: string; confirmed_at: string }>) => boolean,
 ): void {
-  const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null) return;
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
     let changed = false;
@@ -961,8 +971,10 @@ export function recordConfirmed(
   protectToOwner: OwnerProtection,
 ): void {
   requireOwnerProtection(protectToOwner);
+  const path = machineRecordPath(vault, CONFIRMED_FILE);
+  if (path === null) return;
   const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(vault, protectToOwner, (names) => {
+  changeConfirmed(vault, protectToOwner, path, (names) => {
     for (const [name, entry] of entries) {
       names[name] = { digest: digestOf(name, entry), confirmed_at };
     }
@@ -970,12 +982,14 @@ export function recordConfirmed(
   });
 }
 
+/** Also where nothing can be confirmed now: that can change, and the record would count again. */
 function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProtection): void {
-  const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null || !existsSync(path)) return;
+  const path = machineRecordFile(CONFIRMED_FILE);
+  if (!existsSync(path)) return;
   changeConfirmed(
     vault,
     protectToOwner,
+    path,
     (names) => Object.hasOwn(names, name) && delete names[name],
   );
 }
@@ -1028,7 +1042,7 @@ export function readStore(vault: string, protectToOwner: OwnerProtection): Secre
   }
   return {
     version: SECRETS_SCHEMA_VERSION,
-    secrets: { ...(secrets as Record<string, StoredSecret>) },
+    secrets: { ...(secrets as SecretsFile["secrets"]) },
   };
 }
 
@@ -1065,7 +1079,7 @@ function touchLastUsed(
     () => {
       const file = readStore(vault, protectToOwner);
       const stored = file.secrets[name];
-      if (stored === undefined) return;
+      if (stored === undefined || stored === null) return;
       writeStore(
         vault,
         {

@@ -14368,8 +14368,8 @@ function seedFolderOnce(from, to, marker) {
     return;
   const begun = `${marker}.begun`;
   try {
-    mkdirSync8(dirname21(marker), { recursive: true });
-    writeFileSync3(begun, "");
+    mkdirOwnerOnly(dirname21(marker));
+    writeFileSync3(begun, "", { mode: 384 });
     const seeded = [];
     for (const file of filesBelow(from)) {
       const rel = relative10(from, file);
@@ -14539,6 +14539,9 @@ function machineStatePathIn(root, ...segments) {
   assertOutsideCore(root, path);
   return path;
 }
+function machineRecordFile(name) {
+  return join33(deviceStateDir(null), name);
+}
 function machineRecordPath(vault, name) {
   const dir = deviceStateDir(null);
   let store;
@@ -14548,7 +14551,8 @@ function machineRecordPath(vault, name) {
     return null;
   }
   const travelling = [vault, store].map(landingPath);
-  return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join33(dir, name);
+  const travels = travelling.some((root) => pathIsInside(landingPath(dir), root));
+  return travels ? null : machineRecordFile(name);
 }
 function machineRecordKey(path) {
   const real = landingPath(path);
@@ -20487,6 +20491,7 @@ __export(exports_store, {
   confirmSecret: () => confirmSecret,
   confirmationBlocked: () => confirmationBlocked,
   custodyTargets: () => custodyTargets,
+  hasStoredForm: () => hasStoredForm,
   isValidSecretEnvVar: () => isValidSecretEnvVar,
   isValidSecretName: () => isValidSecretName,
   keyPath: () => keyPath,
@@ -20494,6 +20499,7 @@ __export(exports_store, {
   listSecretsHere: () => listSecretsHere,
   lockSecretKeyfile: () => lockSecretKeyfile,
   normalizeAllowPatterns: () => normalizeAllowPatterns,
+  notStoredBySet: () => notStoredBySet,
   readStore: () => readStore,
   recordConfirmed: () => recordConfirmed,
   removeSecret: () => removeSecret,
@@ -20703,7 +20709,7 @@ function confirmSecret(vault, name, ctx, protectToOwner) {
     if (steers)
       throw steeringRefusal(normalized, entry.env_var);
     if (!isValidSecretName(normalized) || !hasStoredForm(entry) || !isValidSecretEnvVar(entry.env_var)) {
-      throw new Error(`secret ${JSON.stringify(normalized)} is ${NOT_STORED_BY_SET}`);
+      throw new Error(notStoredBySet(normalized));
     }
     normalizeAllowPatterns(entry.allow);
     const blocked = confirmationBlocked(vault);
@@ -20767,6 +20773,8 @@ function resolveSecretReadOnly(vault, name, protectToOwner) {
   if (stored === undefined) {
     throw new Error(`unknown secret "${normalized}"`);
   }
+  if (stored === null)
+    throw new Error(notStoredBySet(normalized));
   const kp = keyPath(vault, protectToOwner);
   if (!existsSync15(kp))
     throw new SecretStoreKeyfileMissingError(kp);
@@ -20872,7 +20880,8 @@ function admitUnconfirmed(vault, now, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   if (confirmationBlocked(vault) === null && allWrittenHere(vault, protectToOwner)) {
     const { secrets } = readStore(vault, protectToOwner);
-    recordConfirmed(vault, Object.entries(secrets), now, protectToOwner);
+    const formed = Object.entries(secrets).filter((entry) => hasStoredForm(entry[1]));
+    recordConfirmed(vault, formed, now, protectToOwner);
   }
   const mark = join49(secretsDir(vault, protectToOwner), NOT_ALL_OURS_MARK);
   atomicWriteFileSync(mark, "", { mode: 384 });
@@ -20905,10 +20914,7 @@ function refusalHere(vault, name, entry, protectToOwner) {
     return `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`;
   });
 }
-function changeConfirmed(vault, protectToOwner, change) {
-  const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null)
-    return;
+function changeConfirmed(vault, protectToOwner, path, change) {
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
     let changed = false;
@@ -20928,8 +20934,11 @@ function changeConfirmed(vault, protectToOwner, change) {
 }
 function recordConfirmed(vault, entries, now, protectToOwner) {
   requireOwnerProtection(protectToOwner);
+  const path = machineRecordPath(vault, CONFIRMED_FILE);
+  if (path === null)
+    return;
   const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(vault, protectToOwner, (names) => {
+  changeConfirmed(vault, protectToOwner, path, (names) => {
     for (const [name, entry] of entries) {
       names[name] = { digest: digestOf(name, entry), confirmed_at };
     }
@@ -20937,10 +20946,10 @@ function recordConfirmed(vault, entries, now, protectToOwner) {
   });
 }
 function forgetConfirmed(vault, name, protectToOwner) {
-  const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null || !existsSync15(path))
+  const path = machineRecordFile(CONFIRMED_FILE);
+  if (!existsSync15(path))
     return;
-  changeConfirmed(vault, protectToOwner, (names) => Object.hasOwn(names, name) && delete names[name]);
+  changeConfirmed(vault, protectToOwner, path, (names) => Object.hasOwn(names, name) && delete names[name]);
 }
 function toMetadata(name, entry) {
   const stored = entry ?? {};
@@ -20993,7 +21002,7 @@ function touchLastUsed(vault, name, now, protectToOwner) {
   withSecretsLock(vault, () => {
     const file = readStore(vault, protectToOwner);
     const stored = file.secrets[name];
-    if (stored === undefined)
+    if (stored === undefined || stored === null)
       return;
     writeStore(vault, {
       version: SECRETS_SCHEMA_VERSION,
@@ -21014,7 +21023,7 @@ function audit(vault, ctx, action, name, details, ok = true) {
     details
   }, vault);
 }
-var SECRETS_SCHEMA_VERSION = 1, NOT_ALL_OURS_MARK = "not-all-written-here", CONFIRMED_FILE = "confirmed-secrets.json", CONFIRMED_SCHEMA_VERSION = 1, NAME_RE, ENV_VAR_RE, STEERING_PREFIXES, CREDENTIAL_SUFFIXES, STEERING_SUFFIXES, STEERING_NAMES, steeringVariableText = (envVar) => `the variable ${envVar} decides what programs load or start, so no secret is handed over in it; ` + "store the secret under another variable", typed = (words, vaultFlag) => `\`${commandForGivenConfig(`o2b brain secret ${words}${vaultFlag}`)}\``, SecretRefusedError, confirmCall = (name, vaultFlag) => `the owner confirms it with ${typed(`confirm ${name}`, vaultFlag)}`, NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again', STATE_IN_BRAIN;
+var SECRETS_SCHEMA_VERSION = 1, NOT_ALL_OURS_MARK = "not-all-written-here", CONFIRMED_FILE = "confirmed-secrets.json", CONFIRMED_SCHEMA_VERSION = 1, NAME_RE, ENV_VAR_RE, STEERING_PREFIXES, CREDENTIAL_SUFFIXES, STEERING_SUFFIXES, STEERING_NAMES, steeringVariableText = (envVar) => `the variable ${envVar} decides what programs load or start, so no secret is handed over in it; ` + "store the secret under another variable", typed = (words, vaultFlag) => `\`${commandForGivenConfig(`o2b brain secret ${words}${vaultFlag}`)}\``, SecretRefusedError, confirmCall = (name, vaultFlag) => `the owner confirms it with ${typed(`confirm ${name}`, vaultFlag)}`, NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again', notStoredBySet = (name) => `secret ${JSON.stringify(name)} is ${NOT_STORED_BY_SET}`, STATE_IN_BRAIN;
 var init_store = __esm(() => {
   init_fs_atomic();
   init_audit();
@@ -21076,7 +21085,7 @@ var init_store = __esm(() => {
       return this.text(vaultFlag);
     }
   };
-  STATE_IN_BRAIN = "the state folder of this machine lies inside the vault or the brain store, or the brain store " + "cannot be found, so nothing can be confirmed here; move the folder out of there " + "(XDG_STATE_HOME, or LOCALAPPDATA on Windows), or repair the configuration of the store";
+  STATE_IN_BRAIN = "the state folder of this machine lies inside the vault or the brain store, or the configured " + "place of that store is refused, so nothing can be confirmed here; move the folder out of there " + "(XDG_STATE_HOME, or LOCALAPPDATA on Windows), or correct store_root or " + "OPEN_SECOND_BRAIN_STORE_ROOT";
 });
 
 // src/openclaw/index.ts

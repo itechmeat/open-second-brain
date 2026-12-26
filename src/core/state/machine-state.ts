@@ -403,6 +403,11 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
   return path;
 }
 
+/** Where the record `name` of this machine lies, also while {@link machineRecordPath} withholds it. */
+export function machineRecordFile(name: string): string {
+  return join(deviceStateDir(null), name);
+}
+
 /**
  * The file `name` in the state folder of all stores, for a record of this
  * machine about `vault` that must not travel with it; `null` where that
@@ -419,7 +424,8 @@ export function machineRecordPath(vault: string, name: string): string | null {
     return null;
   }
   const travelling = [vault, store].map(landingPath);
-  return travelling.some((root) => pathIsInside(landingPath(dir), root)) ? null : join(dir, name);
+  const travels = travelling.some((root) => pathIsInside(landingPath(dir), root));
+  return travels ? null : machineRecordFile(name);
 }
 
 /** What names the folder `path` in a record of this machine: a digest of its real path. */

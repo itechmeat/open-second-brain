@@ -352,6 +352,11 @@ describe("a secret in a vault", () => {
     await run();
     const after = JSON.parse(readFileSync(storeFile(), "utf8")) as { secrets: object };
     expect(after.secrets).toHaveProperty("none", null);
+    const named = () => resolveNamedSecret(env.vault, "$secret:none", restrictToOwner);
+    expect(named).toThrow(/"none" is not in a form/);
+    expect(exportIt).toThrow(/"none" is not in a form/);
+    removeSecret(env.vault, "none", CTX, restrictToOwner);
+    expect(exportIt).not.toThrow();
   });
 
   test("where the store cannot be resolved secrets are listed, and none starts a command", async () => {
@@ -360,8 +365,19 @@ describe("a secret in a vault", () => {
     process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(env.vault, "notes");
     expect(() => resolveConfiguredStoreRoot()).toThrow();
     expect(confirmed()).toBe(false);
-    expect((await refusal()).message).toContain("cannot be found");
-    expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/cannot be found/);
+    expect((await refusal()).message).toContain("is refused");
+    expect(() => confirmSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/is refused/);
+  });
+
+  test("a secret removed while nothing can be confirmed is not confirmed when it is back", () => {
+    set();
+    const stored = readFileSync(storeFile(), "utf8");
+    const root = process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
+    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(env.vault, "notes");
+    removeSecret(env.vault, "api", CTX, restrictToOwner);
+    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = root;
+    writeFileSync(storeFile(), stored);
+    expect(confirmed()).toBe(false);
   });
 
   test("a confirmation waits for a writer of the secrets, and records what stands then", () => {
@@ -475,6 +491,25 @@ describe("a store of this machine", () => {
     forgetMachineStateCache();
     expect(confirmed()).toBe(false);
     expect((await refusal()).reason).toBe("not-confirmed");
+  });
+
+  test("an import without the owner passes an entry that is no object", () => {
+    open({ partitions: PARTITIONS, legacyTree: false });
+    set();
+    const bundle = exportIt();
+    setSecret(env.vault, { name: "older", value: VALUE, ...CTX }, restrictToOwner);
+    const stored = JSON.parse(readFileSync(storeFile(), "utf8")) as { secrets: object };
+    writeFileSync(
+      storeFile(),
+      JSON.stringify({ ...stored, secrets: { ...stored.secrets, none: null } }),
+    );
+    importIt(bundle);
+    const here = listSecretsHere(env.vault, restrictToOwner);
+    expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([
+      ["api", false],
+      ["none", false],
+      ["older", true],
+    ]);
   });
 
   test("an import without the owner is not confirmed there, and the others keep working", async () => {

@@ -130,9 +130,9 @@ machine, `confirmed-secrets.json` in the state folder, and goes with no vault,
 store or backup. Where the state folder itself lies inside the vault or the
 brain store, for example when your home folder is the vault, nothing can be
 confirmed and no command can be started with a secret; `o2b brain secret set`
-says so. The same holds while the brain store the configuration names cannot be
-found. Move the state folder out with `XDG_STATE_HOME` (`LOCALAPPDATA` on
-Windows).
+says so. Move the state folder out with `XDG_STATE_HOME` (`LOCALAPPDATA` on
+Windows). The same holds while the configured place of the brain store is
+refused; then correct `store_root` or `OPEN_SECOND_BRAIN_STORE_ROOT`.
 
 A secret in a variable that steers a shell, a loader or a runtime cannot be
 confirmed or used. These are single names such as `PATH`, `HOME`, `PAGER`,

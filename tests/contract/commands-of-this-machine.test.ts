@@ -149,6 +149,8 @@ const TS_START = new RegExp(
     String.raw`["'](node:)?child_process["']`,
     // Neither one of its harmless members nor a word of a sentence.
     String.raw`\bBun\b(?=\s*(\?\.|\?\?|\|\||!(?!=)|\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*[?!]?\.\s*(${HARMLESS_OF_BUN})\b)`,
+    // The runtime as the first branch of a conditional, as the compiler prints it.
+    String.raw`\bBun\s+:`,
     // The runtime taken out of the global object under another name.
     String.raw`[{,]\s*Bun\s*:`,
     // The runtime by its name as a text: `runtime["Bun"]`.
@@ -197,6 +199,7 @@ describe("what starts a process", () => {
       `Bun?.spawn([x]);`,
       `Bun!.spawn([x]);`,
       `const runtime = globalThis.Bun ?? other;`,
+      `const runtime = own ? globalThis.Bun : other;`,
       `const { Bun: runtime } = globalThis;\nruntime.spawn([x]);`,
       `(globalThis as Host)["Bun"].spawn([x]);`,
       // A text that holds the beginning of a comment begins none.

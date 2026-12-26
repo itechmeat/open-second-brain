@@ -302,8 +302,8 @@ export function seedFolderOnce(from: string, to: string, marker: string): void {
   if (existsSync(marker) || !existsSync(from)) return;
   const begun = `${marker}.begun`;
   try {
-    mkdirSync(dirname(marker), { recursive: true });
-    writeFileSync(begun, "");
+    mkdirOwnerOnly(dirname(marker));
+    writeFileSync(begun, "", { mode: 0o600 });
     const seeded: string[] = [];
     for (const file of filesBelow(from)) {
       const rel = relative(from, file);

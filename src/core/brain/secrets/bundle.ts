@@ -54,7 +54,9 @@ import {
   isValidSecretEnvVar,
   isValidSecretName,
   keyPath,
+  hasStoredForm,
   normalizeAllowPatterns,
+  notStoredBySet,
   readStore,
   admitUnconfirmed,
   confirmationBlocked,
@@ -179,6 +181,9 @@ export function exportSecretBundle(
       const entries: Record<string, SecretBundleEntry> = {};
       for (const name of Object.keys(file.secrets).toSorted()) {
         const stored = file.secrets[name]!;
+        if (!hasStoredForm(stored)) {
+          throw new SecretBundleError(BUNDLE_REFUSAL_CODES.entry, notStoredBySet(name));
+        }
         const metadata = { env_var: stored.env_var, allow: [...stored.allow] };
         entries[name] = {
           ...metadata,
