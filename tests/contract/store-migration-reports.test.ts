@@ -1,6 +1,6 @@
 /**
  * The recorded reports of the store migration commands and their shard and
- * tree digests: on the four released-store fixtures and on a legacy vault,
+ * tree digests: on the five released-store fixtures and on a legacy vault,
  * for dry run, migrate, the automatic transition, rollback and removal.
  * The clock is fixed for each run, so run ids and snapshot names repeat;
  * temporary paths, path separators, record ids and snapshot sizes are
@@ -1074,6 +1074,156 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },
+  // Its records are younger than the fixed clock, and later evidence is not
+  // counted: `as_of` is null where the older fixtures name a time.
+  "2.7.0": {
+    dryRunReport: {
+      dry_run: true,
+      ok: true,
+      unreadable_folders: [],
+      devices: {
+        roster_window_days: 30,
+        cohort: [],
+        roster: [],
+        unsharded_files: 0,
+      },
+      totals: {
+        items: 1,
+        unparseable: 0,
+        unmapped: 0,
+      },
+      surfaces: [
+        {
+          id: "signals",
+          source: "lane",
+          path: "Brain/inbox",
+          destination: {
+            to: "stream",
+            stream: "events",
+            ledger: null,
+            kind: "signal",
+            partition: "by-item",
+          },
+          present: true,
+          files: 1,
+          bytes: 81,
+          items: 1,
+          partitions: {
+            shared: 1,
+            private: 0,
+            "private-when-held": 0,
+          },
+          unparseable: 0,
+        },
+      ],
+      surface_count: 84,
+      unparseable: [],
+      unmapped: [],
+      sync_copies: {
+        surfaces: [],
+        kept: [],
+        temps_ignored: 0,
+        temps: [],
+        in_folders: [],
+        store_records_imported: 0,
+        searchable_documents_imported: 0,
+      },
+      search_index_estimate: {
+        store_records: 1,
+        documents: 1,
+        bytes: 2178,
+        seconds: 0,
+      },
+    },
+    afterDryRun: {
+      shards: "<id>",
+      shardDigest: "a6d25cfd25c543a1abd97fbc4cfe70ffeb9cb2ebeba402498cebe209546f217b",
+      treeDigest: "3ca36fa5f06a71b1691460733d920e00b9e2b38aabfe3606839d27ffb497198e",
+    },
+    migrateReport: {
+      mode: "transition",
+      ok: true,
+      device: "dev-a",
+      imported: 1,
+      passes: 2,
+      converged: true,
+      unparseable: 0,
+      held_back: 0,
+      legacy_devices: [],
+      pending_evidence: [],
+      switched: ["dev-a"],
+      retired: [],
+      retired_by_silence: [],
+      silence_threshold_days: 30,
+      as_of: null,
+      settings: {
+        written: [],
+        unchanged: [],
+        defaults: [],
+        device: [],
+        unknown: [],
+      },
+      device_config: {
+        path: "<root>/config/open-second-brain/config.yaml",
+        written: [],
+        kept: [],
+      },
+      permissions_conflict: false,
+      bound: true,
+      unseen_shards: [],
+    },
+    afterMigrate: {
+      shards: "<id>",
+      shardDigest: "288b375ac9b27ecf5e9161a2c7aa256e2028419fa82c2b52497391e4cd88f40b",
+      treeDigest: "3ca36fa5f06a71b1691460733d920e00b9e2b38aabfe3606839d27ffb497198e",
+    },
+    transitionReport: {
+      status: "imported",
+      imported: 1,
+      passes: 2,
+      converged: true,
+      unparseable: 0,
+      held_back: 0,
+      legacy_devices: [],
+    },
+    afterTransition: {
+      shards: "<id>",
+      shardDigest: "190b3befe28124ad9e92599f4faac4d473a4b9487a9401d261418a23345b8f11",
+      treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
+    },
+    rollbackReport: {
+      ok: false,
+      name: "RollbackRefusedError",
+      message: "this machine holds no migration backup to roll back to",
+    },
+    afterRollback: {
+      shards: "<id>",
+      shardDigest: "190b3befe28124ad9e92599f4faac4d473a4b9487a9401d261418a23345b8f11",
+      treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
+    },
+    removalReport: {
+      removed: true,
+      archive: "<root>/state/open-second-brain/stores/<id>/legacy-archive/2026-12-18T13-00-00-000Z",
+      moved: ["Brain"],
+      skipped: [],
+      skipped_sizes: [],
+      skipped_bytes: 0,
+      forced: false,
+      stopped: [],
+      tree_already_left: false,
+      imported: 0,
+      switched: ["dev-a"],
+      retired: [],
+      retired_by_silence: [],
+      silence_threshold_days: 30,
+      as_of: null,
+    },
+    afterRemoval: {
+      shards: "<id>",
+      shardDigest: "6de0e8e8af8060dd808f019247f792e525623cf5124df767272d0122f906d671",
+      treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    },
+  },
   legacy: {
     dryRunReport: {
       dry_run: true,
@@ -1750,7 +1900,7 @@ const CAPTURE_TIMEOUT_MS = 120_000;
 
 describe("the store migration reports and digests", () => {
   test(
-    "the four released-store fixtures and the legacy vault keep their recorded reports and digests",
+    "the five released-store fixtures and the legacy vault keep their recorded reports and digests",
     () => {
       expect(capturedReports()).toEqual(EXPECTED_REPORTS);
     },
