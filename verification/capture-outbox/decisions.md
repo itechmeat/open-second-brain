@@ -275,5 +275,6 @@ its own, within the 900 seconds rule 13 allows a leg of 30 minutes:
 Undivided, `noEventLost` took 252 to 322 seconds there and reached the limit of 360
 seconds of one check on GitHub's machine, which needs up to one and a half times as long,
 and the one leg took 1,202 seconds. The rederivation of the traces (`traces.ts --check`)
-takes 15 seconds. The times of the three legs on GitHub's machine are those of the run of
-the pull request that brings the division, and are still to be entered here.
+takes 15 seconds. On GitHub's machine the checks of the three parts took 504, 302 and
+502 seconds, the longest single ones 188 (`modelInterrupted`), 70 (`modelTwoEnds`) and
+254 (`endPartsRun`), each below its limit of 360.
