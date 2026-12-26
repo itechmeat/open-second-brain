@@ -251,7 +251,18 @@ describe("a folder that is no vault", () => {
   });
 
   test("the parser reads a tilde as the core does", () => {
-    for (const given of ["~", "~/a b", "~/", "~a", "a/~", "./~", "~\\a", "/x", "C:\\x"]) {
+    for (const given of [
+      "~",
+      "~/a b",
+      "~/",
+      "~a",
+      "a/~",
+      "./~",
+      "~\\a",
+      "/x",
+      "C:\\x",
+      " notes ",
+    ]) {
       const folder = expandTilde(given, process.platform, homedir());
       expect([given, vaultFolder(given)]).toEqual([
         given,

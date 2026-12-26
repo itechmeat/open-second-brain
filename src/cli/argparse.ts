@@ -53,8 +53,7 @@ export function vaultFolder(given: string): string {
   if (given === "~") return homedir();
   const below = given.startsWith("~/") || (process.platform === "win32" && given.startsWith("~\\"));
   if (below) return join(homedir(), given.slice(2));
-  const named = given.trim();
-  return named === "" || win32.isAbsolute(given) ? given : resolve(named);
+  return given.trim() === "" || win32.isAbsolute(given) ? given : resolve(given);
 }
 
 export interface FlagSpec {
