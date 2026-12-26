@@ -174,6 +174,18 @@ describe("the block of a group (pulseSessionBlock)", () => {
     }
   });
 
+  test("a long summary an earlier release stored is cut at the end of a word (change pulse-short-titles)", () => {
+    const summary = "Résumé of the choice ".repeat(20).trim();
+    const { records } = items([{ summary }]);
+    const line = blockOf(records, "alpha", { full: true })
+      .split("\n")
+      .find((l) => l.startsWith("="))!;
+    const shown = line.slice(line.indexOf("Résumé"), -"...".length);
+    expect(line.endsWith("...")).toBe(true);
+    expect(shown.length).toBeGreaterThan(20);
+    expect(summary.startsWith(`${shown} `)).toBe(true);
+  });
+
   test("items come in number order, stale items are marked, answered items are replies waiting", () => {
     const { records, ids } = items([
       { summary: "goes on meanwhile", waiting: "continuing", meanwhile: "writing tests" },

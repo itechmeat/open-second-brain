@@ -28,7 +28,8 @@
  * then the project: an id of Needed is titled "Pulse: <project> needs
  * you", an id of News "Pulse: <project>: news", an id of Changed alone
  * "Pulse: <project>: <op>". The body is the change entry's text as
- * stored; the token and the summary are not repeated.
+ * stored; the token and the summary are not repeated. The summary of a
+ * moved item is cut to {@link notifiedSummary}.
  *
  * The page's script (`web/shell.html`) carries the rule in plain script;
  * `tests/core/pulse/web-shell.test.ts` proves the two agree.
@@ -64,6 +65,27 @@ export const PULSE_WEB_OUTSIDE_NAME = "Outside projects";
 
 /** Changes that raise no notification of their own (D14.2). */
 const SILENT_OPS: ReadonlySet<PulseWebChangeOp> = new Set(["closed", "withdrawn", "archived"]);
+
+/** Most code points of a summary in a notification's body. */
+const SUMMARY_SHOWN = 120;
+
+/**
+ * A summary as a notification shows it: whole within the limit of a new
+ * one; a longer one, which an earlier release stored, cut at a word with
+ * an ellipsis, or inside a word that fills more than half of the room
+ * (change pulse-short-titles, design D2).
+ */
+export function notifiedSummary(summary: string): string {
+  const points = [...summary];
+  if (points.length <= SUMMARY_SHOWN) return summary;
+  const room = SUMMARY_SHOWN - 1;
+  let end = room;
+  if (!/\s/u.test(points[room] ?? "")) {
+    while (end > 0 && !/\s/u.test(points[end - 1] ?? "")) end -= 1;
+    if (end < room / 2) end = room;
+  }
+  return `${points.slice(0, end).join("").trimEnd()}…`;
+}
 
 /** A token's runs of digits and of other characters. */
 const runs = (s: string): string[] => s.match(/\d+|\D+/g) ?? [];
@@ -160,7 +182,10 @@ export function pulseNotifications(
         : `${PULSE_NOTIFY_HEAD}: ${projectName(group)}: ${
             news.has(id) ? NEWS_TAIL : (item.last_change?.op ?? "")
           }`,
-      body: item.last_change?.op === "moved" ? item.summary : (item.last_change?.text ?? ""),
+      body:
+        item.last_change?.op === "moved"
+          ? notifiedSummary(item.summary)
+          : (item.last_change?.text ?? ""),
       tag: id,
     }))
     .toSorted((a, b) => compareTokens(a.token, b.token));

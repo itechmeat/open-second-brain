@@ -658,7 +658,7 @@ describe("outcomes", () => {
 
 describe("the answer", () => {
   test("has the shape of design D8", () => {
-    const long = "w".repeat(300);
+    const long = "w".repeat(100);
     ok(write({ changes: Array.from({ length: 20 }, (_, i) => notice(`${i} ${long}`)) }));
     const asked = raised(question("asked the owner"));
     ok(write({ changes: [{ action: "answer", number: asked, text: "z".repeat(1000) }] }, owner));
@@ -1080,5 +1080,110 @@ describe("write steps", () => {
     );
     expect(read.status).toBe("ok");
     expect("incomplete" in read).toBe(false);
+  });
+});
+
+/**
+ * The limit of a summary binds new writes only (change pulse-short-titles,
+ * spec `pulse-board` "The limit of a summary binds new writes only"): an
+ * item an earlier release stored with a longer one, on this device or on
+ * another whose shard arrives by sync, lives on.
+ */
+describe("a summary longer than a new write may hold", () => {
+  const LONG = "La réponse est publiée et tout le texte est ici ".repeat(9).trim().slice(0, 400);
+  const LONG_ITEM = "01KB00000000000000000000T7";
+
+  /** A raise as an earlier release wrote it: the record of a short item with a long summary. */
+  function storedLong(device: string, kind: "question" | "notice"): void {
+    raised(kind === "question" ? question("short") : notice("short"));
+    const [raise] = records().filter((r) => r.kind === "pulse-raise");
+    appendRecord(openStore({ root: store!.root, device }), {
+      partition: "shared",
+      stream: PULSE_STREAM,
+      kind: raise!.kind,
+      agent: "agent-1",
+      body: { ...raise!.body, item: LONG_ITEM, claim: { n: 2 }, summary: LONG },
+    });
+  }
+
+  const longItem = (): FoldedItem => fold().items.get(LONG_ITEM)!;
+
+  test("a new raise and an edit that write one are refused and write nothing", () => {
+    const number = raised(question("short"));
+    const before = count();
+    for (const changes of [
+      [question(LONG)],
+      [{ action: "edit", number, summary: LONG }],
+      [notice("fine"), notice("x".repeat(121))],
+    ]) {
+      const answer = write({ changes });
+      expect(answer).toMatchObject({ status: "refused", reason: "invalid" });
+      expect(JSON.stringify(answer)).toContain("put the rest into details");
+      expect(JSON.stringify(answer)).toContain('"field":"summary"');
+    }
+    expect(count()).toBe(before);
+  });
+
+  test.each([
+    ["on this device", DEVICE],
+    ["on another device, arrived by sync", "dev-b"],
+  ])(
+    "stored %s it folds, is shown whole and cut at a word, and is a valid record",
+    (_name, device) => {
+      storedLong(device, "question");
+      expect(longItem().fields.summary).toBe(LONG);
+      const read = (input: object) =>
+        withDeviceId(DEVICE, () =>
+          pulseRead(
+            { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+            input,
+          ),
+        ) as unknown as {
+          incomplete?: unknown;
+          groups: Array<{ items: Array<{ token: string; summary: string }> }>;
+          items: Array<{ summary: string }>;
+        };
+      const listing = read({ scope: "all" });
+      expect(listing.incomplete).toBeUndefined();
+      const shown = listing.groups[0]!.items.find((i) => i.token === "al2")!.summary;
+      expect([...shown].length).toBeLessThanOrEqual(120);
+      expect(shown.endsWith("…")).toBe(true);
+      // Whole words of the summary, and nothing else.
+      const kept = shown.slice(0, -1);
+      expect(LONG.startsWith(`${kept} `)).toBe(true);
+      expect(read({ tokens: ["al2"] }).items[0]!.summary).toBe(LONG);
+    },
+  );
+
+  test("it is edited in its other fields, answered, reopened and closed, and keeps its summary", () => {
+    storedLong("dev-b", "question");
+    const steps: ReadonlyArray<readonly [PulseChangeInput, PulseCaller]> = [
+      [{ action: "edit", number: "al2", details: "- one\n- two" }, agent()],
+      [{ action: "answer", number: "al2", text: "Oui" }, owner],
+      [{ action: "close", number: "al2" }, agent()],
+      [{ action: "reopen", number: "al2", reason: "one more point", waiting: "blocked" }, agent()],
+      [{ action: "withdraw", number: "al2" }, agent()],
+    ];
+    for (const [change, caller] of steps) {
+      expect(ok(write({ changes: [change] }, caller)).results[0]!.outcome).toBe("recorded");
+      expect(longItem().fields.summary).toBe(LONG);
+    }
+    expect(longItem().fields.details).toBe("- one\n- two");
+    // A short summary may take its place.
+    ok(
+      write({
+        changes: [{ action: "reopen", number: "al2", reason: "again", waiting: "blocked" }],
+      }),
+    );
+    ok(write({ changes: [{ action: "edit", number: "al2", summary: "Published" }] }));
+    expect(longItem().fields.summary).toBe("Published");
+  });
+
+  test("a notice that replaces it keeps its summary whole, and the owner ends it", () => {
+    storedLong("dev-b", "notice");
+    ok(write({ changes: [notice("newer", { replaces: ["al2"] })] }));
+    const newer = [...fold().items.values()].find((i) => i.fields.summary === "newer")!;
+    expect(JSON.stringify(newer)).toContain(LONG);
+    expect(ok(write({ changes: [{ action: "close", number: "al1" }] }, owner)).status).toBe("ok");
   });
 });

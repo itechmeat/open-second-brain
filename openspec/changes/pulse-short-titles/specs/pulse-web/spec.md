@@ -1,0 +1,137 @@
+# pulse-web Specification Delta
+
+## MODIFIED Requirements
+
+### Requirement: The details of an item are read as blocks
+
+One pure function SHALL read a details text as blocks: paragraphs, ordered and unordered lists, lists and code blocks inside an item, tables, code blocks, quotes and headings. A blank line SHALL end a block. Consecutive lines that start with one to three digits, `.` or `)` and white space SHALL form an ordered list whose items keep their author's numbers; consecutive lines that start with `-`, `*` or `•` and white space an unordered list. A line under an item SHALL continue that item as the scenarios name. Any other line SHALL belong to a paragraph. No text SHALL be lost, and what forms no block SHALL stand in a paragraph as written. The time to read SHALL grow with the length of the text and no faster.
+
+#### Scenario: Lists written in lines
+- **WHEN** the details hold the lines "3. third", "7. seventh" and "120. the last", a blank line, and the lines "- a dash" and "* a star"
+- **THEN** the blocks are an ordered list whose items carry the numbers 3, 7 and 120, and an unordered list of two items, each item's text without its marker
+
+#### Scenario: Paragraphs
+- **WHEN** the details hold two lines, a blank line and a third line
+- **THEN** the blocks are two paragraphs, the first of two lines
+
+#### Scenario: A line under an item
+- **WHEN** the details hold the line "1. Keep the key" and under it an indented line "it is in use"
+- **THEN** the item holds both lines
+
+#### Scenario: A list indented as a whole
+- **WHEN** the details hold the lines "1. Keep the key" and "it is in use", both indented as far as the marker, and the line "2. Replace it" at that indent
+- **THEN** the blocks are one ordered list of two items, and the second line is inside the first item
+
+#### Scenario: A list inside an item
+- **WHEN** a line that starts with a list marker stands two columns or more deeper than the item above it
+- **THEN** it opens a list inside that item, and a line at the outer indent goes on with the outer list
+
+#### Scenario: Steps parted by a code block
+- **WHEN** the details hold the lines "1. first" and "2. second", a code block, and the line "3. third"
+- **THEN** the third step is an item of an ordered list under its number, and not a paragraph
+
+#### Scenario: A table
+- **WHEN** the details hold a row with vertical lines, a line of dashes of as many cells, and rows
+- **THEN** the block is a table with a header, an alignment per column and the rows, a missing cell is empty, and the text of a cell too many stands in the last cell
+
+#### Scenario: Lines that are no table, quote, heading or code block
+- **WHEN** the details hold a line with one vertical line and no line of dashes under it, "> 5 MB", "#123" or a fence that no line ends
+- **THEN** each is a paragraph as written
+
+#### Scenario: Nothing is lost
+- **WHEN** the blocks of a generated text of words, markers, numbers, marks and white space are joined again
+- **THEN** the result is the text, apart from white space
+
+#### Scenario: A long text
+- **WHEN** a record that arrived by sync holds details of a hundred thousand characters of markers, brackets, backticks or vertical lines
+- **THEN** they are read in time that grows with their length
+
+### Requirement: The details of an item are drawn as paragraphs and lists
+
+The page SHALL draw an item's details from their blocks with real elements: `p`, `ol`, `ul`, `li`, `table` with its head and body, `pre`, `blockquote`, `h4`, `strong`, `em`, `code`, `a`, and `br` between two lines. Every text of the record SHALL be a text node; an ordered block of one item SHALL be drawn as a paragraph, unless its number goes on from, or into, an ordered list of two or more. Every paragraph, list item, heading and cell SHALL take its direction from its text, and each line of a paragraph of several SHALL isolate its own direction. A table and a code block SHALL scroll inside a box of their own. The details of an open, an answered, a closed and a replaced item SHALL be drawn alike; a summary, an answer, a meanwhile text and a work line SHALL stay literal. The page's script SHALL hold the same functions as the module, and a test SHALL hold the two to one table of cases.
+
+#### Scenario: Options written on one line
+- **WHEN** an item's details are one line with an intro, seven options written "1) ... 2) ..." up to "7) ..." and a closing sentence, and the owner opens the item
+- **THEN** the page shows the intro as a paragraph and a numbered list of seven items one under the other
+
+#### Scenario: A date that starts with a number
+- **WHEN** an item's details are "1. 5 May 2026", "01. 02. 2026" or "1) only one marker"
+- **THEN** the page shows one paragraph with the text as written
+
+#### Scenario: Markup in the details
+- **WHEN** the details are `<b>x</b> and ![a](x.png)`
+- **THEN** the page shows those characters as text in one paragraph, and no element is built from them
+
+#### Scenario: The owner's answer
+- **WHEN** the owner's answer holds `**yes**` and an address
+- **THEN** the page shows it as written
+
+#### Scenario: The script and the module
+- **WHEN** the functions of the page's script and of the module read every text of the shared table of cases and a set of generated texts
+- **THEN** both give the same blocks and the same marks for each
+
+#### Scenario: A narrow screen, seen in a browser
+- **WHEN** the page is opened 320 CSS pixels wide and an item's details hold a table of six columns, a code line of two hundred characters and a list item with one unbroken word of over a hundred characters
+- **THEN** the table and the code scroll inside their boxes, the word breaks inside the item, and the page has no horizontal scroll
+
+### Requirement: The description of details tells agents to write in lines
+
+The description of `details` in the schema of `brain_pulse` SHALL say how many characters they hold, that lists, tables, links, bold, code, quotes and small headings are formatted, and that one option stands on one line, numbered for a choice. It SHALL stay within the cap of a property description.
+
+#### Scenario: The schema
+- **WHEN** the schema of `brain_pulse` is read
+- **THEN** the description of `details` holds these rules, at most 168 characters long, and `auditToolDescriptions` reports nothing for the pulse tools
+
+## ADDED Requirements
+
+### Requirement: Marks inside a line are read at the edges of words
+
+One pure function SHALL read a line of the details into text, code between backticks, bold between two asterisks, italic between single asterisks or underscores, and links. A mark SHALL open and close at the edge of a word only and SHALL NOT reach over a line break. A mark with no partner SHALL stay text.
+
+#### Scenario: Names and formulas
+- **WHEN** the details hold `snake_case_name`, `__init__.py`, `*.ts and *.js`, `src/**/*.ts`, `2*3*4` or `a * b * c`
+- **THEN** each is text as written
+
+#### Scenario: Marks inside marks
+- **WHEN** a line holds bold text with inline code and italic inside
+- **THEN** the marks nest, and an asterisk inside the code is text
+
+### Requirement: Links open where they say
+
+`[text](address)` and a bare address with the scheme `https` or `http` SHALL be a link; every other address SHALL stay text. The target and the tooltip SHALL be the address as written. A bare address SHALL end before the punctuation of the sentence.
+
+#### Scenario: An address at the end of a sentence
+- **WHEN** the details hold "(see https://example.org/a_(b)). Next"
+- **THEN** the link's target is `https://example.org/a_(b)`, and the bracket and the full stop are text behind it
+
+#### Scenario: Another scheme
+- **WHEN** the details hold `[x](javascript:alert(1))`, `[x](data:text/html,x)`, `[x](//example.org)` or `ftp://example.org`
+- **THEN** each is text as written
+
+#### Scenario: An address that hides where it goes
+- **WHEN** an address holds a control character, a direction mark, an invisible character, a backslash, a user name before `@`, a percent sign in its host, an encoded line break or an encoded direction mark
+- **THEN** it is text as written
+
+#### Scenario: A text that names another host
+- **WHEN** a link's text names a host and its address has another, or the address has letters outside ASCII in its host
+- **THEN** the host the browser goes to stands in brackets behind the link
+
+### Requirement: A link is pressed without leaving the item
+
+A link SHALL open in a new tab with `rel="noopener noreferrer"`, SHALL be reached by the keyboard and SHALL keep the focus across a live update. A click on it SHALL NOT open or close the item. A bare address of more than 60 characters SHALL be shortened on the page, never in the target and never inside its host.
+
+#### Scenario: A press on a link
+- **WHEN** the owner presses a link in the details of an opened item
+- **THEN** the address opens in a new tab and the item stays open
+
+#### Scenario: A long address
+- **WHEN** the details hold an address of 200 characters whose host has 80
+- **THEN** the page shows the scheme, the whole host and an ellipsis, and the target and the tooltip hold all 200 characters
+
+### Requirement: The notification of a moved item holds a short summary
+
+The body of the notification of a moved item SHALL be the item's summary, cut to 120 characters at the end of a word with an ellipsis when it is longer. The page SHALL show the whole summary.
+
+#### Scenario: A long summary an earlier release stored
+- **WHEN** an item whose summary has 400 characters is moved to another project while the page is open
+- **THEN** the notification's body holds at most 120 characters and ends with an ellipsis behind a whole word, and the item's row shows the whole summary

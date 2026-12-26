@@ -4293,6 +4293,21 @@ function projectName(group) {
   return group.kind === "outside" ? OUTSIDE_NAME : shownName(group);
 }
 
+/* A summary as a notification shows it: a longer one than a new write may hold is cut at a word, or inside a word that fills more than half of the room. */
+const NOTIFY_SUMMARY = 120;
+
+function notifiedSummary(summary) {
+  const points = Array.from(summary);
+  if (points.length <= NOTIFY_SUMMARY) return summary;
+  const room = NOTIFY_SUMMARY - 1;
+  let end = room;
+  if (!/\s/u.test(points[room])) {
+    while (end > 0 && !/\s/u.test(points[end - 1])) end -= 1;
+    if (end < room / 2) end = room;
+  }
+  return points.slice(0, end).join("").trimEnd() + "\u2026";
+}
+
 function notificationsFor(previous, next) {
   if (!previous) return [];
   const needsOwner = new Set();
@@ -4343,7 +4358,7 @@ function notificationsFor(previous, next) {
         ? NOTIFY_HEAD + ": " + name + " needs you"
         : NOTIFY_HEAD + ": " + name + ": " + (news.has(id) ? "news" : str(item.last_change.op)),
       // A moved item is named by its summary (design D10.1), as the module's rule reads.
-      body: str(item.last_change.op) === "moved" ? str(item.summary) : str(item.last_change.text),
+      body: str(item.last_change.op) === "moved" ? notifiedSummary(str(item.summary)) : str(item.last_change.text),
       tag: id,
     };
   }).sort((a, b) => compareTokens(str(a.token), str(b.token)));

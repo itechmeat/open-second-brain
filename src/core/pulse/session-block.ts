@@ -30,6 +30,7 @@ import { fenceUntrustedContent, neutralizeUntrustedText } from "../text/index.ts
 import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "./language-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
+import { wordsWithin } from "./format.ts";
 import { openPulseStore } from "./handler.ts";
 import {
   requireMembers,
@@ -178,14 +179,14 @@ function renderPulseBlock(
       lines.push(whole);
       continue;
     }
-    // The summary cut to the longest prefix that fits, if one worth a line does.
+    // The summary cut at a word to the longest prefix that fits, if one worth a line does.
     const points = [...item.summary];
     let low = MIN_SUMMARY;
     let high = points.length - 1;
     let best: string | null = null;
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
-      const line = prefix + points.slice(0, mid).join("").trimEnd() + CUT;
+      const line = prefix + wordsWithin(points, mid) + CUT;
       if (measure(text([...lines, line], footer, more)) <= max) {
         best = line;
         low = mid + 1;

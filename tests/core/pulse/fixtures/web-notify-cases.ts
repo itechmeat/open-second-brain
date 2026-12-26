@@ -28,6 +28,9 @@ const first = webItem({
   last_change: change("rec-raise-1", "raised", "Which schema do we keep"),
 });
 
+/** A summary an earlier release stored, longer than a new one may be. */
+const LONG = "Le texte entier ".repeat(25).trim();
+
 const edited = (id: string, text: string, over: Partial<PulseWebItem> = {}): PulseWebItem => ({
   ...first,
   last_change: change(id, "edited", text),
@@ -504,6 +507,28 @@ const targetGroup = (items: ReadonlyArray<PulseWebItem>, displayName: string | n
  * script mirrors the `moved` body rule.
  */
 export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
+  {
+    name: "a moved item with a summary longer than a new write may hold",
+    previous: webBoard([
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [{ ...first, summary: LONG }] }),
+      targetGroup([]),
+    ]),
+    next: webBoard([
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [] }),
+      targetGroup([
+        {
+          ...first,
+          summary: LONG,
+          token: "fx45",
+          last_change: change("rec-move-0", "moved", "Moved to another project by the owner."),
+        },
+      ]),
+    ]),
+    expected: ["rec-move-0"],
+    titles: ["Pulse: fx-app: moved"],
+    // Seven times sixteen characters and the word that still fits: 117 with the ellipsis.
+    bodies: [`${"Le texte entier ".repeat(7)}Le…`],
+  },
   {
     name: "an open ask moved to another project",
     previous: webBoard([
