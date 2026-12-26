@@ -190,6 +190,27 @@ describe("replacing an exact text", () => {
     }
   });
 
+  test("whatever the text holds, only the stated count of places is replaced", async () => {
+    const some = (max: number, min = 0) =>
+      fc.string({ unit: fc.constantFrom("a", "b", "\n"), minLength: min, maxLength: max });
+    let made = 0;
+    await fc.assert(
+      fc.property(some(12), some(2, 1), fc.integer({ min: 1, max: 4 }), (text, find, stated) => {
+        const between = text.split(find);
+        const count = between.length - 1;
+        const edit = replace(find, stated, "c");
+        if (count === stated) {
+          made += 1;
+          expect(edited(text, edit)).toBe(between.join("c"));
+        } else {
+          expect(refused(text, edit).details).toEqual({ count, expected_count: stated });
+        }
+      }),
+      { numRuns: 1500 },
+    );
+    expect(made).toBeGreaterThan(100);
+  });
+
   test("a request without a text to find or without a count is refused", () => {
     for (const edit of [replace("", 1, "x"), replace("a", 0, "x"), replace("a", 1.5, "x")]) {
       expect(refused("a", edit).code).toBe("invalid_operation");
@@ -297,8 +318,8 @@ describe("whatever the note holds", () => {
     }
   }
 
-  test("a section replaced by itself, as it is read, changes nothing", () => {
-    fc.assert(
+  test("a section replaced by itself, as it is read, changes nothing", async () => {
+    await fc.assert(
       fc.property(note, fc.nat(9), ({ text, eol }, at) => {
         const found = parts(text, at);
         if (found === null) return;
@@ -314,9 +335,9 @@ describe("whatever the note holds", () => {
     );
   });
 
-  test("a replacement and an insert keep every byte around them and every other heading", () => {
+  test("a replacement and an insert keep every byte around them and every other heading", async () => {
     let made = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(note, fc.nat(9), ({ text, eol }, at) => {
         const found = parts(text, at);
         if (found === null) return;

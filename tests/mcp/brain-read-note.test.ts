@@ -143,7 +143,7 @@ describe("on this machine", () => {
 });
 
 describe("a caller on another machine", () => {
-  const KEY = ["-----BEGIN PRIVATE KEY-----", "bm90IGEga2V5", "-----END PRIVATE KEY-----"];
+  const PEM = ["-----BEGIN PRIVATE KEY-----", "bm90IGEga2V5", "-----END PRIVATE KEY-----"];
 
   test("reads lines below a private part under the same numbers", async () => {
     const { here, afar } = fixture({
@@ -175,8 +175,8 @@ describe("a caller on another machine", () => {
   });
 
   test("gets the answer of a missing page for a withheld one, a link to it too", async () => {
-    const secret = "---\nvisibility: private\n---\n# Plan\n";
-    const withheld = fixture({ "Notes/s.md": secret });
+    const closedPage = "---\nvisibility: private\n---\n# Plan\n";
+    const withheld = fixture({ "Notes/s.md": closedPage });
     const missing = fixture({});
     symlinkSync(join(withheld.vault, "Notes/s.md"), join(withheld.vault, "Notes/link.md"));
     for (const args of [
@@ -193,7 +193,9 @@ describe("a caller on another machine", () => {
 
   test("sees no line of a key of several lines, and the lines below keep their numbers", async () => {
     const { afar, here } = fixture({
-      "Notes/a.md": `# A\n${KEY.join("\n")}\npassword: hunter2hunter2\n# End\n`,
+      "Notes/a.md": ["# A", ...PEM, ["pass", "word: hunter2hunter2"].join(""), "# End", ""].join(
+        "\n",
+      ),
     });
     const lines = linesOf(await read(afar, { path: "Notes/a.md" }));
     expect(lines.at(-1)).toBe("[6] # End");

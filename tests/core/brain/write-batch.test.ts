@@ -36,6 +36,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -896,7 +897,7 @@ describe("applyWriteBatch note operations", () => {
     expect(readFileSync(plain, "utf8")).toBe("---\ntitle: Open\n\nText.\n");
   });
 
-  test("an edit keeps the kind of line end and every line it does not name", () => {
+  test("an edit keeps the kind of line end and every line it does not name", async () => {
     const abs = seedNote("Notes/Lines.md", "seed");
     const io = {
       policy: testRulePolicy,
@@ -905,7 +906,7 @@ describe("applyWriteBatch note operations", () => {
     };
     const words = fc.stringMatching(/^[a-z#][a-z #]{0,8}[a-z]$/);
     const lines = fc.array(fc.oneof(words, fc.constant("")), { minLength: 1, maxLength: 5 });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom("\n", "\r\n"),
         fc.boolean(),
@@ -950,6 +951,42 @@ describe("applyWriteBatch note operations", () => {
       ),
       { numRuns: 60 },
     );
+  });
+
+  test("no edit makes a page that is not there", async () => {
+    const text = fc.string({ maxLength: 12 });
+    const edit = fc.oneof(
+      fc.record({
+        mode: fc.constantFrom("replace_section", "insert_before", "insert_after"),
+        section: text,
+        text,
+      }),
+      fc.record({ mode: fc.constant("prepend"), text }),
+      fc.record({
+        mode: fc.constant("replace_text"),
+        find: text,
+        expectedCount: fc.nat(3),
+        text,
+      }),
+    );
+    const before = readdirSync(vault, { recursive: true }).toSorted();
+    await fc.assert(
+      fc.property(edit, fc.boolean(), (asked, allowEmpty) => {
+        const run = (): unknown =>
+          applyWriteBatch(
+            vault,
+            [{ kind: "update_note", path: "Notes/None.md", edit: asked as never, allowEmpty }],
+            {
+              policy: testRulePolicy,
+              platformDirsEnv: processDirsEnv(),
+              configPath: defaultConfigPath(),
+            },
+          );
+        expect(run).toThrow(WriteBatchError);
+      }),
+      { numRuns: 200 },
+    );
+    expect(readdirSync(vault, { recursive: true }).toSorted()).toEqual(before);
   });
 
   test("a page with both kinds of line end takes a text as it was sent", () => {

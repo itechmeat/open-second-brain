@@ -192,8 +192,8 @@ describe("editNoteText", () => {
     fc.array(text, { maxLength: 4 }),
   );
 
-  test("a text stays a text and a number a number, alone and in a list", () => {
-    fc.assert(
+  test("a text stays a text and a number a number, alone and in a list", async () => {
+    await fc.assert(
       fc.property(value, fc.constantFrom("Text.\n", "---\na: b\n---\nText.\n"), (sent, page) => {
         const edited = editNoteText(page, { code: sent });
         const expected = page.startsWith("---") ? { a: "b", code: sent } : { code: sent };
@@ -257,6 +257,40 @@ describe("editNoteText", () => {
     expect(() => editNoteText(RICH, { place: null })).toThrow(FrontmatterEditError);
   });
 
+  test("whatever stands around it, a removed field takes its own line and no other", async () => {
+    const name = fc.constantFrom("a", "b_c", "Due", "x-1");
+    const plain = fc.constantFrom("1", "yes", '"q: #"', "[a, 'b']", "caf\u00e9", "2026-01-31", "");
+    const rich = fc.constantFrom("v # why", "|\n  text", "\n  k: v", "{k: v}");
+    const other = fc.constantFrom("# mine", "zone:\n  k: v", 'title:   "T"', "");
+    const around = fc.array(other, { maxLength: 3 });
+    const taken = { removed: 0, refused: 0 };
+    await fc.assert(
+      fc.property(
+        name,
+        fc.oneof(plain, rich),
+        around,
+        around,
+        fc.constantFrom("\n", "\r\n"),
+        (field, value, before, after, end) => {
+          const page = (lines: ReadonlyArray<string>): string =>
+            ["---", ...before, ...lines, ...after, "last: 1", "---", "", "T", ""]
+              .join("\n")
+              .replaceAll("\n", end);
+          const whole = page([`${field}: ${value}`]);
+          if (/[#|{]|^\n/u.test(value.replace('"q: #"', ""))) {
+            taken.refused += 1;
+            expect(() => editNoteText(whole, { [field]: null })).toThrow(FrontmatterEditError);
+          } else {
+            taken.removed += 1;
+            expect(editNoteText(whole, { [field]: null })).toBe(page([]));
+          }
+        },
+      ),
+      { numRuns: 1000 },
+    );
+    expect(Math.min(taken.removed, taken.refused)).toBeGreaterThan(100);
+  });
+
   test("the last field takes its block along, unless the text would be read as fields", () => {
     expect(editNoteText("---\na: b\n---\n\nText.\n", { a: null })).toBe("Text.\n");
     expect(editNoteText("\uFEFF---\r\na: b\r\n---\r\nT\r\n", { a: null })).toBe("\uFEFFT\r\n");
@@ -280,8 +314,8 @@ describe("editNoteBody", () => {
   const eol = fc.constantFrom("\n", "\r\n");
   const head = fc.constantFrom("", "---\na: b\n# mine\nn:  1\n---\n", "---\n---\n\n");
 
-  test("keeps the block and every byte in front of what is added, or refuses", () => {
-    fc.assert(
+  test("keeps the block and every byte in front of what is added, or refuses", async () => {
+    await fc.assert(
       fc.property(fc.boolean(), head, lines, eol, (marked, block, held, end) => {
         const page = (marked ? "\uFEFF" : "") + (block + held.join("\n")).replaceAll("\n", end);
         const fields = parseFrontmatterText(page.replace("\uFEFF", ""))[0];
