@@ -24,20 +24,16 @@
  * when the pages the call committed are clean.
  */
 
+import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import {
-  CREATE_NOTE_IF_EXISTS,
-  CreateNoteError,
-  ReadNoteError,
-  TRANSPORT_REACH,
-} from "../../core/paths/index.ts";
+import { CREATE_NOTE_IF_EXISTS, CreateNoteError, ReadNoteError } from "../../core/paths/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { storedMemoryPageText } from "../../core/sources/provenance/reach-read.ts";
 import { coerceStr, coerceStringOptional } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { policyGroups } from "../rule-claims-operations.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { advisoryFields, rpcCodeFor } from "./notes-shared.ts";
 import { EXPECTED_CHECKSUM_SCHEMA, NOTE_EDIT_SCHEMA } from "./notes-shared.ts";
@@ -127,7 +123,7 @@ async function toolBrainReadNote(
   )
     .openRules()
     .gates();
-  const cache = new Map();
+  const cache: FrontmatterCache = new Map();
   try {
     const read = readNotePart(ctx.vault, {
       ...part,

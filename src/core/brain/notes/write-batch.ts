@@ -59,6 +59,7 @@ import {
   NOTE_OWNER_FRONTMATTER_KEY,
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
+  lockFieldRefusal,
   logWatchedNoteOwnerWrite,
   noteOwnerGateVerdict,
   resolveNoteTarget,
@@ -783,6 +784,16 @@ function projectCreateNote(
       `operation ${index}: create_note at ${target.relPath}: ${ownerGate.reason}`,
     );
   }
+  // The same all-or-nothing reason: the create writer asks again at commit.
+  const lockRefusal = lockFieldRefusal(op.frontmatter ?? {});
+  if (lockRefusal !== null) {
+    throw new WriteBatchError(
+      "reserved_frontmatter_key",
+      index,
+      `operation ${index}: create_note at ${target.relPath}: ${lockRefusal}`,
+      { path: target.relPath },
+    );
+  }
   // Pre-check existence so a clobber aborts the batch before any commit.
   // The commit still goes through the exclusive create-note writer, whose
   // link(2) exclusivity closes the residual TOCTOU race race-free.
@@ -1042,12 +1053,9 @@ function projectUpdateNote(
     op.edit === undefined
       ? state.raw
       : partEdited(state.raw, op.edit, op.allowEmpty === true, target.relPath, index, opts);
-  const newBody =
-    op.body !== undefined
-      ? withLineEndsOf(state.raw, op.body)
-      : op.edit !== undefined
-        ? parseFrontmatterText(page)[1]
-        : undefined;
+  let newBody: string | undefined;
+  if (op.body !== undefined) newBody = withLineEndsOf(state.raw, op.body);
+  else if (op.edit !== undefined) newBody = parseFrontmatterText(page)[1];
   // The one seam the blank-overwrite guard is wired at - it covers both
   // callers, `brain_update_note` and `brain_write_batch`'s update op,
   // because both project through here.
@@ -1076,7 +1084,7 @@ function projectUpdateNote(
   for (const [held, next] of replaced) {
     const lost =
       privatePartsRefusal(held, next, KEEP_PRIVATE_PART.write) ??
-      (opts.shown !== undefined && marksIn(next) > marksIn(held) ? CREDENTIAL_MARK_SENT : null);
+      (sendsCredentialMark(held, next, opts.shown) ? CREDENTIAL_MARK_SENT : null);
     if (lost === null) continue;
     throw new WriteBatchError(
       PRIVATE_PARTS_HELD_CODE,
@@ -1093,7 +1101,9 @@ function projectUpdateNote(
   // `access: read-only`, or `access: public` becoming `access: team` -
   // writes exactly as any other content key does).
   const removed = Object.fromEntries(
-    Object.entries(op.frontmatter ?? {}).filter(([, value]) => value === null),
+    Object.entries(op.frontmatter ?? {}).filter(
+      ([, value]) => value === null || value === undefined,
+    ),
   );
   for (const [what, key] of [
     ["set", reservedFrontmatterKey(setFields, RESERVED_UPDATE_FRONTMATTER_KEYS)],
@@ -1668,12 +1678,29 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
 function textBelow(raw: string, text: string, added: string): string {
   const eol = withLineEndsOf(raw, "\n");
   const ends = text.slice(text.trimEnd().length).split("\n").length - 1;
-  return text + eol.repeat(Math.max(0, 2 - ends)) + added + (ends > 0 ? eol : "");
+  // Spaces on a last line without an end would indent what is added.
+  const least = /\n[^\S\n]+$/.test(text) ? 1 : 0;
+  return text + eol.repeat(Math.max(least, 2 - ends)) + added + (ends > 0 ? eol : "");
 }
 
 /** How often the mark of a hidden credential stands in `text`. */
 function marksIn(text: string): number {
   return text.split(REDACTION_PLACEHOLDER).length - 1;
+}
+
+/**
+ * Whether `next` holds a mark where `held` holds a credential the caller, who
+ * reads through `shown`, is not shown. A text that holds the mark itself does
+ * not tell which of the marks came back.
+ */
+function sendsCredentialMark(
+  held: string,
+  next: string,
+  shown: ApplyWriteBatchOptions["shown"],
+): boolean {
+  const sent = marksIn(next);
+  if (shown === undefined || sent === 0) return false;
+  return sent > marksIn(held) || marksIn(shown(held)) > marksIn(held);
 }
 
 const CREDENTIAL_MARK_SENT =
@@ -1834,8 +1861,9 @@ function readNoteText(
     const { code, message } = new LockedPageError(abs);
     throw new WriteBatchError(code, index, `operation ${index}: ${message}`, { path: relPath });
   }
+  if (named === undefined) return raw;
   const checksum = checksumShown(raw, { shown });
-  if (named !== undefined && named !== checksum) {
+  if (named !== checksum) {
     throw new WriteBatchError(
       "checksum_mismatch",
       index,

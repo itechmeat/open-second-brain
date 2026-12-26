@@ -136,7 +136,7 @@ describe("on this machine", () => {
     ]) {
       expect(await refusal(here, args)).toContain('"code":"excluded"');
     }
-    symlinkSync(dirname(vault), join(vault, "out"));
+    symlinkSync(dirname(vault), join(vault, "out"), "junction");
     expect(await refusal(here, { path: "out/config.md" })).toContain('"code":"outside_vault"');
     expect(await refusal(here, { path: "../config.md" })).toContain('"code":"invalid_path"');
   });
@@ -201,6 +201,16 @@ describe("a caller on another machine", () => {
     expect(linesOf(await read(withheld.here, { path: "Notes/link.md" }))).toHaveLength(4);
   });
 
+  test("gets that answer here too for a page of another owner, where the owner says so", async () => {
+    const page = { "Notes/s.md": "---\nowner: somebody-else\n---\n# Plan\n" };
+    const scoped = "integrity:\n  owner_scope_delivery: fail\n";
+    const args = { path: "Notes/s.md" };
+    expect(await refusal(fixture(page, "", scoped).here, args)).toBe(
+      await refusal(fixture({}, "", scoped).here, args),
+    );
+    expect(linesOf(await read(fixture(page).here, args))).toHaveLength(4);
+  });
+
   test("sees no line of a key of several lines, and the lines below keep their numbers", async () => {
     const { afar, here } = fixture({
       "Notes/a.md": ["# A", ...PEM, ["pass", "word: hunter2hunter2"].join(""), "# End", ""].join(
@@ -222,6 +232,20 @@ describe("a caller on another machine", () => {
       "[3] ***REDACTED***",
       "[4] ***REDACTED***",
       "[5] # End",
+    ]);
+  });
+
+  test("sees no line of such a value where the same line stands in the open below", async () => {
+    const { afar } = fixture({
+      "Notes/a.md": "# A\npassword: |\n  first\n  second\n# End\n  first\n",
+    });
+    expect(linesOf(await read(afar, { path: "Notes/a.md" }))).toEqual([
+      "[1] # A",
+      "[2] ***REDACTED***",
+      "[3] ***REDACTED***",
+      "[4] ***REDACTED***",
+      "[5] # End",
+      "[6] ***REDACTED***",
     ]);
   });
 

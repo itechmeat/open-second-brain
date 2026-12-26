@@ -2,7 +2,7 @@ import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { LockedPageError } from "../../core/fs-atomic.ts";
+import { LockedPageError, UnreadablePageError } from "../../core/fs-atomic.ts";
 /**
  * Note lifecycle MCP tool: `brain_note_lifecycle` (B2, t_9571a47f).
  *
@@ -302,6 +302,10 @@ async function toolBrainNoteLifecycle(
       const busy = err.code === "note_busy" ? { path: err.path, operations_written: 0 } : {};
       const data = { code: err.code, ...busy };
       throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, data);
+    }
+    if (err instanceof UnreadablePageError) {
+      const code = "target_unreadable";
+      throw new MCPError(rpcCodeFor(code), `${TOOL}: ${err.message}`, { code });
     }
     if (err instanceof CreateNoteError || err instanceof LockedPageError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });

@@ -240,7 +240,7 @@ export function sectionRefusal(
   return {
     code: "section_ambiguous",
     message:
-      `${found.length} sections are named ${JSON.stringify(name)}; ask for one by its path: ` +
+      `${found.length} sections are named ${JSON.stringify(name)}; ask for one by a longer path, or by its lines where it has none: ` +
       headings.map(({ section, line }) => `${section} (line ${line})`).join(", "),
     details: { headings },
   };

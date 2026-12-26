@@ -284,7 +284,7 @@ export async function toolBrainUpdateNote(
   if (frontmatter === undefined && content === undefined && edit === undefined) {
     throw new MCPError(
       INVALID_PARAMS,
-      "brain_update_note: provide 'frontmatter', and 'content' or 'edit'",
+      "brain_update_note: provide 'frontmatter', 'content' or 'edit'",
     );
   }
   const op: UpdateNoteOperation = {

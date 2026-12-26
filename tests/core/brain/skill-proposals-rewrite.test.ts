@@ -557,6 +557,8 @@ describe("the journal captures prior content", () => {
       recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
       expect(readFileSync(skillPath, "utf8")).toBe(locked);
       expect(readSkillAcceptJournals(vault).entries).toEqual([]);
+      // Where it replaced a skill, the copy is all that is left of that one.
+      if (existed) expect(readFileSync(prior, "utf8")).toBe(INCUMBENT_BODY);
     },
   );
 

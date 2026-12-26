@@ -146,14 +146,15 @@ export function headingSections(
  * `firstLine`. An edit replaces what this finds, so a line in a code block or
  * in a comment is told by the exact walk of {@link nonProseSpans}; the search
  * index reads an indented or a longer fence more loosely and knows no comment.
- * A code span ends before a heading, so it hides none.
+ * Only a comment that begins its line reaches over a blank line or a heading;
+ * one inside a paragraph, like a code span, ends with it or is plain text.
  */
 export function noteSections(
   lines: ReadonlyArray<string>,
   firstLine: number,
 ): ReadonlyArray<HeadingSection> {
   const text = lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line)).join("\n");
-  const { inline, blocks } = walkNonProse(text);
+  const { inline, blocks } = walkNonProse(text, true);
   const comments = inline.filter(([start]) => text[start] !== "`");
   const hidden = inOrder([...comments, ...blocks]);
   const headings: HeadingMark[] = [];
@@ -408,12 +409,62 @@ const INLINE_OPENER_RE = /<!--|`+/g;
 /** A line that may be a fence. */
 const FENCE_RUN_RE = /`{3}|~{3}/;
 
+/** A line that is a heading, whether or not it opens a section. */
+const HEADING_BREAK_RE = /^ {0,3}#{1,6}(?:\s|$)/;
+
+/** A line that begins with a comment. */
+const COMMENT_LINE_RE = /^ {0,3}<!--/;
+
+/** Whether `line` ends the paragraph above it and belongs to none: a blank line or a fence. */
+function isParagraphBreak(line: string): boolean {
+  return (
+    line.trim() === "" ||
+    (FENCE_RUN_RE.test(line) && openFence(expandTabsWithMap(line).text, true) !== null)
+  );
+}
+
+/**
+ * Where each comment of `text` ends, by its start. One that begins its line
+ * ends at the next mark of its end, or with the text. One inside a paragraph
+ * ends in it: before a blank line, a fence, a heading or a line that begins
+ * with a comment. Without an end there it is no comment.
+ */
+function commentEnds(text: string): ReadonlyMap<number, number> {
+  const ends = new Map<number, number>();
+  let below: number | undefined;
+  let inParagraph: number | undefined;
+  let offset = text.length + 1;
+  for (const line of text.split("\n").toReversed()) {
+    offset -= line.length + 1;
+    const heading = HEADING_BREAK_RE.test(line);
+    if (heading || isParagraphBreak(line)) inParagraph = undefined;
+    const marks = [...line.matchAll(/-->/g)];
+    // `<!-->` is a whole comment: its end may begin inside its start.
+    const endsFrom = (column: number): void => {
+      while (marks.length > 0 && marks.at(-1)!.index >= column) {
+        below = inParagraph = offset + marks.pop()!.index + COMMENT_CLOSE.length;
+      }
+    };
+    for (const { index } of [...line.matchAll(/<!--/g)].toReversed()) {
+      endsFrom(index + 2);
+      const end = COMMENT_LINE_RE.test(line.slice(0, index + COMMENT_OPEN.length))
+        ? (below ?? text.length)
+        : inParagraph;
+      if (end !== undefined) ends.set(offset + index, end);
+    }
+    endsFrom(0);
+    if (heading || COMMENT_LINE_RE.test(line)) inParagraph = undefined;
+  }
+  return ends;
+}
+
 /**
  * Where each inline code span of `text` ends, by the start of its opening
  * run: after the next run of its length in its paragraph, which a blank line
- * or a fence ends.
+ * or a fence ends, and with `asBlocks` a heading or a line that begins with a
+ * comment too.
  */
-function codeSpanEnds(text: string): ReadonlyMap<number, number> {
+function codeSpanEnds(text: string, asBlocks: boolean): ReadonlyMap<number, number> {
   const ends = new Map<number, number>();
   /** The end of the nearest run to the right, by its length. */
   const nearest = new Map<number, number>();
@@ -421,19 +472,19 @@ function codeSpanEnds(text: string): ReadonlyMap<number, number> {
   for (const rawLine of text.split("\n").toReversed()) {
     offset -= rawLine.length + 1;
     const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-    if (
-      line.trim() === "" ||
-      (FENCE_RUN_RE.test(line) && openFence(expandTabsWithMap(line).text, true) !== null)
-    ) {
+    if (isParagraphBreak(line)) {
       nearest.clear();
       continue;
     }
+    const heading = asBlocks && HEADING_BREAK_RE.test(line);
+    if (heading) nearest.clear();
     for (const run of [...line.matchAll(/`+/g)].toReversed()) {
       const start = offset + run.index;
       const close = nearest.get(run[0].length);
       if (close !== undefined) ends.set(start, close);
       nearest.set(run[0].length, start + run[0].length);
     }
+    if (heading || (asBlocks && COMMENT_LINE_RE.test(line))) nearest.clear();
   }
   return ends;
 }
@@ -457,12 +508,20 @@ function inOrder(spans: Array<[number, number]>): Array<[number, number]> {
   return spans.toSorted(([a], [b]) => a - b);
 }
 
-/** The spans of {@link nonProseSpans}: comments and code spans, and the fenced blocks. */
-function walkNonProse(text: string): {
+/**
+ * The spans of {@link nonProseSpans}: comments and code spans, and the fenced
+ * blocks. With `asBlocks` the first two end where a block of Markdown ends
+ * them, which tells the headings of a note exactly.
+ */
+function walkNonProse(
+  text: string,
+  asBlocks = false,
+): {
   readonly inline: Array<[number, number]>;
   readonly blocks: Array<[number, number]>;
 } {
-  const codeEnds = codeSpanEnds(text);
+  const codeEnds = codeSpanEnds(text, asBlocks);
+  const blockEnds = asBlocks ? commentEnds(text) : null;
   const openers = [...text.matchAll(INLINE_OPENER_RE)];
   const walk = (plain: ReadonlySet<number>): FenceWalk & { inline: Array<[number, number]> } => {
     const inline: Array<[number, number]> = [];
@@ -472,7 +531,12 @@ function walkNonProse(text: string): {
       for (; next < openers.length && openers[next]!.index < to; next++) {
         const { index, 0: opener } = openers[next]!;
         if (index < at) continue;
-        const end = opener === COMMENT_OPEN ? commentEnd(text, index) : codeEnds.get(index);
+        const end =
+          opener !== COMMENT_OPEN
+            ? codeEnds.get(index)
+            : blockEnds === null
+              ? commentEnd(text, index)
+              : blockEnds.get(index);
         at = end ?? index + opener.length;
         if (end !== undefined) inline.push([index, end]);
       }

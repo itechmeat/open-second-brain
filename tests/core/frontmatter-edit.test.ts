@@ -337,7 +337,10 @@ describe("editNoteBody", () => {
         const pair = `---${end}---${end}${end}`;
         const bare = page.replace("\uFEFF", "");
         const after = edited.replace("\uFEFF", "");
-        expect([`${bare}${end}added${end}`, `${pair}${bare}${end}added${end}`]).toContain(after);
+        const added = `${end}added${end}`;
+        // An empty pair reads as one only with a blank line below it.
+        const below = bare === pair.trim() ? [bare + end + added] : [];
+        expect([bare + added, pair + bare + added, ...below]).toContain(after);
         expect(edited.startsWith("\uFEFF")).toBe(marked);
         expect(parseFrontmatterText(after)[0]).toEqual(fields);
       }),
@@ -367,6 +370,19 @@ describe("editNoteBody", () => {
       "---\n---\n\n---\na: b\n---\nText.\n",
     );
     expect(() => editNoteBody("---\na: b\nText.\n", () => "New.")).toThrow("no closing line");
+  });
+
+  test("a text that begins with an open fence stays one that can be edited again", () => {
+    const once = editNoteBody("Text.\n", () => "---\nText.\n");
+    expect(once).toBe("---\n---\n\n---\nText.\n");
+    expect(editNoteBody(once, (text) => `Top.\n${text}`)).toContain("Top.\n");
+    // Below an empty pair too, whose blank line an edit may take away.
+    const pair = editNoteBody("---\n---\n", () => "Text.\n");
+    expect(pair).toBe("---\n---\n\nText.\n");
+    expect(editNoteBody(pair, () => "New.\n")).toBe("---\n---\n\nNew.\n");
+    expect(() => editNoteText("---\na: b\n---\n\n---\nText.\n", { a: null })).not.toThrow();
+    const kept = editNoteText("---\na: b\n---\n\n---\nText.\n", { a: null });
+    expect(editNoteText(kept, { c: "d" })).toContain("c: d\n");
   });
 
   test("a text takes the line ends of its page only where the page has one kind", () => {

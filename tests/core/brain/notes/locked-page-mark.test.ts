@@ -46,18 +46,19 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 const LOCKED = "---\nlocked: true\n---\n\nText.\n";
 const OPEN = "---\nlocked: false\n---\n\nText.\n";
 
-/** Each shared writer that replaces the file at `target`. */
-const WRITERS: Readonly<Record<string, (target: string, text: string) => unknown>> = {
-  atomicWriteFileSync: (target, text) => atomicWriteFileSync(target, text),
-  "atomicWriteFileSync with the text it read": (target, text) =>
-    atomicWriteFileSync(target, text, { expectBefore: readFileSync(target, "utf8") }),
-  atomicWriteText: (target, text) => atomicWriteText(target, text),
-  atomicCopyFileSync: (target, text) => {
-    const source = join(dir, "source.txt");
-    writeFileSync(source, text);
-    return atomicCopyFileSync(source, target);
-  },
-};
+/** Each shared writer that replaces the file at `target`, which held `before`. */
+const WRITERS: Readonly<Record<string, (target: string, text: string, before: string) => unknown>> =
+  {
+    atomicWriteFileSync: (target, text) => atomicWriteFileSync(target, text),
+    "atomicWriteFileSync with the text it read": (target, text, expectBefore) =>
+      atomicWriteFileSync(target, text, { expectBefore }),
+    atomicWriteText: (target, text) => atomicWriteText(target, text),
+    atomicCopyFileSync: (target, text) => {
+      const source = join(dir, "source.txt");
+      writeFileSync(source, text);
+      return atomicCopyFileSync(source, target);
+    },
+  };
 
 const thrownBy = (run: () => unknown): unknown => {
   try {
@@ -139,7 +140,7 @@ describe("the shared writers", () => {
   for (const [name, write] of Object.entries(WRITERS)) {
     test(`${name} leaves a locked page and says what to do`, () => {
       writeFileSync(page, LOCKED);
-      const thrown = thrownBy(() => write(page, OPEN));
+      const thrown = thrownBy(() => write(page, OPEN, LOCKED));
       expect(thrown).toBeInstanceOf(LockedPageError);
       const err = thrown as LockedPageError;
       expect(err.code).toBe("PAGE_LOCKED");
@@ -153,17 +154,17 @@ describe("the shared writers", () => {
 
     test(`${name} reads the mark from the file, not from the text it is given`, () => {
       writeFileSync(page, OPEN);
-      write(page, LOCKED);
+      write(page, LOCKED, OPEN);
       expect(readFileSync(page, "utf8")).toBe(LOCKED);
       writeFileSync(page, OPEN);
-      write(page, "Text.\n");
+      write(page, "Text.\n", OPEN);
       expect(readFileSync(page, "utf8")).toBe("Text.\n");
     });
 
     test.skipIf(CHMOD_CANNOT_DENY)(`${name} leaves a page it cannot read`, () => {
       writeFileSync(page, LOCKED);
       chmodSync(page, 0o000);
-      const thrown = thrownBy(() => write(page, OPEN));
+      const thrown = thrownBy(() => write(page, OPEN, LOCKED));
       chmodSync(page, 0o644);
       expect(readFileSync(page, "utf8")).toBe(LOCKED);
       expect((thrown as NodeJS.ErrnoException).code).toBe("EACCES");

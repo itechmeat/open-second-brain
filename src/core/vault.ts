@@ -816,7 +816,7 @@ export function editNoteBody(raw: string, change: (text: string) => string): str
   const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
   const text = raw.slice(mark.length);
   const block = matchFrontmatterBlock(text);
-  if (block === null && OPENING_FENCE_RE.test(text)) throw unclosedBlock();
+  if (opensUnclosedBlock(text)) throw unclosedBlock();
   let head = text.slice(0, noteTextStart(text));
   const held = text.slice(head.length);
   const next = change(held);
@@ -824,10 +824,13 @@ export function editNoteBody(raw: string, change: (text: string) => string): str
   const fields = JSON.stringify(parseFrontmatterText(text)[0]);
   const eol = lineEndOf(text);
   if (block !== null && held === "" && !head.endsWith("\n") && !/^\r?\n/.test(next)) head += eol;
-  const heads = block === null ? ["", `---${eol}---${eol}${eol}`] : [head];
+  // An empty block reads back only with a blank line after it.
+  const heads = block === null ? ["", `---${eol}---${eol}${eol}`] : [head, head + eol];
   for (const above of heads) {
-    const [after, afterText] = parseFrontmatterText(above + next);
-    if (JSON.stringify(after) === fields && afterText === next.trim()) return mark + above + next;
+    const page = above + next;
+    if (opensUnclosedBlock(page)) continue;
+    const [after, afterText] = parseFrontmatterText(page);
+    if (JSON.stringify(after) === fields && afterText === next.trim()) return mark + page;
   }
   throw new FrontmatterEditError("its text would not read back as intended");
 }
@@ -841,6 +844,11 @@ export function withLineEndsOf(page: string, text: string): string {
 /** The line end of the first line of `text`. */
 function lineEndOf(text: string): string {
   return /\r\n/.test(text.slice(0, text.indexOf("\n") + 1)) ? "\r\n" : "\n";
+}
+
+/** Whether `text` begins with the fence of a block that never closes: it reads as text, and no edit takes it. */
+function opensUnclosedBlock(text: string): boolean {
+  return OPENING_FENCE_RE.test(text) && matchFrontmatterBlock(text) === null;
 }
 
 function unclosedBlock(): FrontmatterEditError {
@@ -894,9 +902,7 @@ function editedPage(
   if (names.length === 0 && !changesBody) return raw;
 
   const block = matchFrontmatterBlock(text);
-  if (block === null && OPENING_FENCE_RE.test(text)) {
-    throw unclosedBlock();
-  }
+  if (opensUnclosedBlock(text)) throw unclosedBlock();
   const eol = lineEndOf(text);
   let head = text.slice(0, noteTextStart(text));
   let rest = text.slice(head.length);
@@ -952,6 +958,7 @@ function editedPage(
   }
   if (asNote && emptyPair && head === "") head = `---${eol}---${eol}${eol}`;
   const edited = head + rest;
+  if (asNote && opensUnclosedBlock(edited)) throw unclosedBlock();
   const [after, afterBody] = parseFrontmatterText(edited);
   const keys = new Set([...Object.keys(wanted), ...Object.keys(after)]);
   for (const key of keys) {
@@ -993,7 +1000,7 @@ function typeDiffers(text: string, key: string, value: FrontmatterValue): boolea
       .map((item) => item ?? "");
   }
   return items.some(
-    (item) => OTHER_TYPE_RE.test(item.replace(/(?:^|\s+)#.*$/, "").trim()) === isText,
+    (item) => OTHER_TYPE_RE.test(item.replace(/(?:^|\s)#.*$/, "").trim()) === isText,
   );
 }
 

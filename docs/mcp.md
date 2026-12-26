@@ -3944,9 +3944,9 @@ and lines of up to ten headings of that name.
 A caller on another machine reads the page without its private parts, private
 keys and credentials. Every line keeps its number, and an empty line or a
 placeholder stands where something is held back. Numbers, headings and the
-checksum are taken from that text, so its checksum differs from the one a
-caller on this machine gets for the same page. A page it may not read answers
-like a page that is not there.
+checksum are taken from that text, so where something is held back its checksum
+differs from the one a caller on this machine gets for the same page. A page it
+may not read answers like a page that is not there.
 
 ## Editing a part of a note
 
@@ -3972,7 +3972,8 @@ nothing and answers `updated: false`. A missing note is refused and not made.
 The codes of a refusal are `section_not_found`, `section_ambiguous`,
 `section_heading_missing`, `count_mismatch` with the `count` found,
 `blank_overwrite_refused`, and `invalid_operation`, among others for a text
-that opens a code block or a comment and does not close it.
+that opens a code block or a comment and does not close it, or that would hide
+a heading outside the place.
 
 A caller on another machine that is not shown the whole body gets
 `private_parts_held` for every `edit` of that note, whatever it names. A whole
@@ -3988,7 +3989,9 @@ the words `yes`, `no`, `on` and `off` are quoted, a date is not. A field that
 holds nested values, a block text or a comment is not rewritten:
 `target_frontmatter_lossy`.
 
-**Lines.** What a write does not name stays byte for byte. A note whose line
+**Lines.** What a write does not name stays byte for byte. One field is
+excepted: a note stamped `origin_channel: cli` gets the channel of the tool
+that changes it. A note whose line
 ends are all CRLF gets the text of the caller with CRLF; one that mixes both
 kinds gets it as sent. A note without front matter gets no empty block, unless
 its text would be read as fields without one.
@@ -4008,11 +4011,12 @@ that names none works as before.
 One checksum that does not match refuses a batch before its first write. A
 note can change while a call runs: the answer is then `checksum_mismatch`,
 `target_missing` or `PAGE_LOCKED`, by what became of it, or `target_changed`
-when all that changed is a part the caller is not shown.
+when all that changed is a part the caller is not shown. A call that named no
+checksum is told `target_changed` in each of these cases.
 
 The checksum of a caller on another machine is taken from the text that caller
-is shown. It differs from the one a caller on this machine gets, and it does
-not change with a part that is held back. The kept answer of a repeated
+is shown. Where a part is held back it differs from the one a caller on this
+machine gets, and it does not change with that part. The kept answer of a repeated
 `request_id` holds no checksum.
 
 Of two writers on one machine that name the same checksum, one is applied and
@@ -4025,7 +4029,9 @@ than its lock lasts.
 A note whose front matter holds `locked: true` is changed by its owner only,
 in an editor. No tool, command or background pass writes it, moves it,
 renames it or removes it; the refusal is `PAGE_LOCKED`. To allow a change, the
-owner takes the line out. No tool sets or removes the mark.
+owner takes the line out. No tool sets or removes the mark. A note that cannot
+be read is left alone too, since it may hold the mark; only a confirmed delete
+of that note removes it.
 
 - A batch with a locked note writes nothing, and `index` names the operation.
 - A rename or a move of a folder that holds a locked note is refused, and

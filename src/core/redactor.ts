@@ -1978,7 +1978,8 @@ const PRIVATE_KEY_BLOCK_RE =
  * `text` without its private regions, private keys and credentials, line by
  * line: a line of the answer is the line of the same number, changed where it
  * held one. A rule that takes several lines at once would move the ones below
- * it, so then each line that did not come through whole is hidden.
+ * it, so then each line that did not come through whole is hidden, and so is
+ * each line equal to one that was taken out.
  */
 export function hiddenPartsMasked(text: string): string {
   const masked = maskPrivateRegions(text).replace(
@@ -1992,8 +1993,12 @@ export function hiddenPartsMasked(text: string): string {
   }).split("\n");
   const lines = masked.split("\n");
   if (redacted.length === lines.length) return redacted.join("\n");
-  const whole = new Set(redacted);
-  return lines.map((line) => (whole.has(line) ? line : PLACEHOLDER)).join("\n");
+  const missing = new Map<string, number>();
+  for (const line of lines) missing.set(line, (missing.get(line) ?? 0) + 1);
+  for (const line of redacted) missing.set(line, (missing.get(line) ?? 0) - 1);
+  return lines
+    .map((line) => (line.trim() === "" || missing.get(line) === 0 ? line : PLACEHOLDER))
+    .join("\n");
 }
 
 /**

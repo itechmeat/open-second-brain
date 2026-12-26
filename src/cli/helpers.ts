@@ -16,8 +16,10 @@ import {
 } from "../core/config.ts";
 import {
   assertPageNotLocked,
+  isLockedPage,
   isViewPageFile,
   isViewPageText,
+  LockedPageError,
   ViewPageWriteError,
 } from "../core/fs-atomic.ts";
 import { isPathInside, isPathInsideResolved, landingPath } from "../core/fs/index.ts";
@@ -406,12 +408,12 @@ function namesMarkdown(path: string): boolean {
   return MARKDOWN_FILE_RE.test(basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
 }
 
-/** Whether the file at `path` has a second name and holds a page of the human view. */
-function isHardLinkToViewPage(path: string): boolean {
+/** The text of the file at `path` when it has a second name, so that a write to it changes that one too. */
+function textOfHardLink(path: string): string | null {
   try {
-    return statSync(path).nlink > 1 && isViewPageText(readFileSync(path, "utf8"));
+    return statSync(path).nlink > 1 ? readFileSync(path, "utf8") : null;
   } catch {
-    return false; // absent, or the write itself says what stands in its way
+    return null; // absent, or the write itself says what stands in its way
   }
 }
 
@@ -438,11 +440,15 @@ export async function assertDestinationOutsideView(
   const path = resolve(destination);
   const host = processDirsEnv();
   if (kind === "file") {
-    if (isHardLinkToViewPage(path)) {
+    const linked = textOfHardLink(path);
+    if (linked !== null && isViewPageText(linked)) {
       throw new CliError(
         `${destination} is a link to a page of the human view, which the export would overwrite; ` +
           "name another destination",
       );
+    }
+    if (linked !== null && isLockedPage(path, linked)) {
+      throw new CliError(new LockedPageError(path).message);
     }
     const places = [path, landingPath(path)];
     if (!places.some(namesMarkdown)) return;
@@ -450,7 +456,7 @@ export async function assertDestinationOutsideView(
     const page = places.toReversed().find(isViewPageFile);
     if (page !== undefined) throw new CliError(new ViewPageWriteError(page).message);
     try {
-      assertPageNotLocked(path);
+      for (const place of places.toReversed()) assertPageNotLocked(place);
     } catch (err) {
       throw new CliError((err as Error).message);
     }

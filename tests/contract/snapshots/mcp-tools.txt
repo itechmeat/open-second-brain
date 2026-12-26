@@ -4797,7 +4797,7 @@
                 },
                 "edit": {
                   "type": "object",
-                  "description": "Change one part of the body, in place of content; every other byte stays.",
+                  "description": "update_note only. Change one part of the body, in place of content; every other byte stays.",
                   "properties": {
                     "mode": {
                       "type": "string",
@@ -4836,7 +4836,7 @@
                 },
                 "allow_empty": {
                   "type": "boolean",
-                  "description": "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused."
+                  "description": "update_note only: allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false; a blank body over a note that has text is refused."
                 },
                 "expected_checksum": {
                   "type": "string",

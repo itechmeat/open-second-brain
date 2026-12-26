@@ -35,7 +35,7 @@ import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.t
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { HOLDER_COMMAND, holdNote } from "../helpers/held-note.ts";
+import { HOLDER_COMMAND, holdNote, withStepBeforeLock } from "../helpers/held-note.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 let vault: string;
@@ -524,6 +524,22 @@ describe("a page its owner locked", () => {
       expect(read("Projects/Old/deep/Held.md")).toBe(LOCKED);
     });
   }
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a page that cannot be read when its turn comes has a code of its own",
+    async () => {
+      note("Projects/Held.md", "mine\n");
+      const abs = join(vault, "Projects/Held.md");
+      const err = await withStepBeforeLock(
+        abs,
+        () => chmodSync(abs, 0o000),
+        () => refusal({ action: "archive", path: "Projects/Held.md", apply: true }),
+      );
+      chmodSync(abs, 0o600);
+      expect(err.data).toMatchObject({ code: "target_unreadable" });
+      expect(read("Projects/Held.md")).toBe("mine\n");
+    },
+  );
 
   test("a folder with many locked pages names ten of them", async () => {
     for (let i = 10; i < 22; i++) note(`Projects/Old/${i}.md`, LOCKED);

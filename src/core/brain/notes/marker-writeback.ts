@@ -452,10 +452,10 @@ export async function applyMarkerWritebacks(
       // ---- 3. Write. Report mode takes the same path short of the write. -
       // The frontmatter WRITE itself still propagates on failure - a
       // mutation that never landed is a hard error, not a partial state.
-      // Two refusals are a verdict instead: a page that cannot be changed
-      // safely, and a governance refusal. The walls ran in step 1b, but the
-      // filesystem or the binding can change between that check and this
-      // write. Either is a verdict about THIS marker, not a reason to
+      // Three refusals are a verdict instead: a page that cannot be changed
+      // safely, one its owner locked, and a governance refusal. The walls ran
+      // in step 1b, but the filesystem or the binding can change between that
+      // check and this write. Either is a verdict about THIS marker, not a reason to
       // abandon the rest of the run.
       try {
         opts.policy.assignNoteAttribute(
@@ -476,7 +476,9 @@ export async function applyMarkerWritebacks(
           !(err instanceof opts.policy.GovernedPathWriteRefusedError) &&
           !(err instanceof StandingRulesWriteRefusedError) &&
           // A page that cannot be changed safely: the other markers go on.
-          !(err instanceof FrontmatterEditError)
+          !(err instanceof FrontmatterEditError) &&
+          !(err instanceof LockedPageError) &&
+          !(err instanceof UnreadablePageError)
         ) {
           throw err;
         }

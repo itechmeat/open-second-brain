@@ -283,11 +283,11 @@ function existingEdgeKeys(abs: string): Set<string> {
   return keys;
 }
 
-/**
- * Add the edge to the note at `abs`, or with `apply` false only see that it
- * can be added. False when the page cannot be changed without losing something.
- */
-function appendEdge(abs: string, target: string, apply: boolean): boolean {
+/** How adding an edge ended; `unsafe` when the page cannot be changed without losing something. */
+type EdgeOutcome = "added" | "unsafe" | "locked";
+
+/** Add the edge to the note at `abs`, or with `apply` false only see that it can be added. */
+function appendEdge(abs: string, target: string, apply: boolean): EdgeOutcome {
   const link = `- [[${canonicalNotePath(target)}]]`;
   try {
     const raw = readPageForEdit(abs);
@@ -298,10 +298,11 @@ function appendEdge(abs: string, target: string, apply: boolean): boolean {
       : [body, "", REPAIR_SECTION_HEADING, "", link];
     const next = editFrontmatterText(raw, {}, lines.join(eol));
     if (apply) writeEditedPage(abs, raw, next, withNoteLock);
-    return true;
+    return "added";
   } catch (err) {
     // The owner may lock the page after the look at it.
-    if (err instanceof FrontmatterEditError || err instanceof LockedPageError) return false;
+    if (err instanceof LockedPageError) return "locked";
+    if (err instanceof FrontmatterEditError) return "unsafe";
     throw err;
   }
 }
@@ -343,6 +344,13 @@ export function runRepairLane(
   // it writes, so a duplicate candidate later in the run is skip-existing and
   // a full rerun after apply converges to zero writes.
   const linkedBySource = new Map<string, Set<string>>();
+  const linksOf = (source: string, abs: string): Set<string> => {
+    const known = linkedBySource.get(source);
+    if (known !== undefined) return known;
+    const linked = existingEdgeKeys(abs);
+    linkedBySource.set(source, linked);
+    return linked;
+  };
   const viewPageBySource = new Map<string, boolean>();
   const lockedBySource = new Map<string, boolean>();
   const privateByPath = new Map<string, boolean>();
@@ -394,9 +402,17 @@ export function runRepairLane(
       locked = isLockedSource(sourceAbs);
       lockedBySource.set(candidate.source, locked);
     }
-    if (locked) {
+    const refuse = (outcome: Exclude<EdgeOutcome, "added">): void => {
+      if (outcome === "unsafe") return decide("skip-unsafe");
+      lockedBySource.set(candidate.source, true);
       const { message: reason } = new LockedPageError(sourceAbs);
       decisions.push({ ...candidate, action: "skip-page-locked", reason });
+    };
+    if (locked) {
+      // A link that is there already asks nothing of the owner.
+      const key = endpointKey(candidate.target);
+      if (key !== null && linksOf(candidate.source, sourceAbs).has(key)) decide("skip-existing");
+      else refuse("locked");
       continue;
     }
     const targetAbs = noteAbsPath(vault, candidate.target);
@@ -411,8 +427,10 @@ export function runRepairLane(
       // to the skip rather than writing an edge to a note that still does
       // not exist.
       // Nor is one made for a source that could not take the edge.
-      if (scaffoldPort !== null && !appendEdge(sourceAbs, candidate.target, false)) {
-        decide("skip-unsafe");
+      const possible =
+        scaffoldPort === null ? "added" : appendEdge(sourceAbs, candidate.target, false);
+      if (possible !== "added") {
+        refuse(possible);
         continue;
       }
       if (
@@ -443,11 +461,7 @@ export function runRepairLane(
       continue;
     }
 
-    let linked = linkedBySource.get(candidate.source);
-    if (linked === undefined) {
-      linked = existingEdgeKeys(sourceAbs);
-      linkedBySource.set(candidate.source, linked);
-    }
+    const linked = linksOf(candidate.source, sourceAbs);
     if (linked.has(targetKey)) {
       decide("skip-existing");
       continue;
@@ -465,8 +479,9 @@ export function runRepairLane(
       continue;
     }
 
-    if (!appendEdge(sourceAbs, candidate.target, apply)) {
-      decide("skip-unsafe");
+    const outcome = appendEdge(sourceAbs, candidate.target, apply);
+    if (outcome !== "added") {
+      refuse(outcome);
       continue;
     }
     linked.add(targetKey);

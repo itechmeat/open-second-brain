@@ -21,6 +21,11 @@ When the stored front matter of a note holds `locked: true`, every tool, command
 - **WHEN** a page holds `locked: false`, or a nested field of that name
 - **THEN** it is edited as any other page
 
+#### Scenario: The owner locks the page while a write runs
+
+- **WHEN** the owner sets the mark after an update has read the page and before it replaces it
+- **THEN** the page stays, and the refusal is `PAGE_LOCKED` when the update names a checksum and `target_changed` when it names none
+
 #### Scenario: A page the caller may not see
 
 - **WHEN** a caller on another machine updates a locked page it may not read
@@ -70,11 +75,11 @@ A write SHALL be refused when the permissions document or the mark refuses it. S
 #### Scenario: A tool sets the mark
 
 - **WHEN** a creation or an update sends `locked`
-- **THEN** it is refused as `reserved_frontmatter_key` and nothing is written
+- **THEN** it is refused as `reserved_frontmatter_key` and nothing is written, the other operations of a batch included
 
 ### Requirement: The mark belongs to the vault of its owner
 
-An export SHALL write a copy of a locked page without locking the copy, and an import SHALL NOT lock a page by what a bundle or a pack says. A trusted import of a bundle this product exported SHALL set the mark back. An export into a folder that holds a locked page SHALL be refused before any file is written.
+An export SHALL write a copy of a locked page without locking the copy, and an import SHALL NOT lock a page by what a bundle or a pack says. A trusted import of a bundle this product exported SHALL set the mark back. An export that would replace a locked page SHALL be refused before any file is written.
 
 #### Scenario: A bundle is written again
 
@@ -93,7 +98,7 @@ An export SHALL write a copy of a locked page without locking the copy, and an i
 
 ### Requirement: A page that cannot be read stays
 
-A write to a page that is there and cannot be read SHALL be refused, since it cannot be known whether its owner locked it.
+A write to a page that is there and cannot be read SHALL be refused, since it cannot be known whether its owner locked it. Only a confirmed delete of that note SHALL remove it.
 
 #### Scenario: No permission to read
 

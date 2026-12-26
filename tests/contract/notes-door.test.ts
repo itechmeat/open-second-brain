@@ -233,6 +233,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "NOTE_LIFECYCLE_ACTIONS",
     "NOTE_REVERT_ERROR",
     "NOTE_WRITE_OPS",
+    "NoteEditError",
     "NoteLifecycleError",
     "NoteRevertError",
     "NoteTemplateError",

@@ -435,8 +435,10 @@ function applyInvocation(selector: NoteRevertSelector, digest: string): string {
 
 /** What to do about the notes of a plan their owner locked; nothing when there are none. */
 function printLockedHint(entries: ReadonlyArray<NoteRevertEntry>): void {
-  const locked = entries.find((entry) => entry.reason === "PAGE_LOCKED");
-  if (locked !== undefined) ok(`note: ${new LockedPageError(locked.target).message}`);
+  for (const { target, reason } of entries) {
+    if (reason !== "PAGE_LOCKED") continue;
+    ok(`note: ${new LockedPageError(target, `${target} is locked by its owner`).message}`);
+  }
 }
 
 /** One planned target: what, where, why not, how many writes, both digests. */

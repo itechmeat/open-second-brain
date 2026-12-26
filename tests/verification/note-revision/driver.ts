@@ -206,6 +206,11 @@ export class Machine {
     this.processes.delete(who);
   }
 
+  /** Take both writers away, so that the next history starts with new ones. */
+  async clear(): Promise<void> {
+    await Promise.all([...this.processes.keys()].map((who) => this.kill(who)));
+  }
+
   /** The note of the next history, relative to the vault. */
   nextNote(): string {
     this.notes += 1;
@@ -213,7 +218,7 @@ export class Machine {
   }
 
   async close(): Promise<void> {
-    await Promise.all([...this.processes.keys()].map((who) => this.kill(who)));
+    await this.clear();
     rmSync(this.root, REMOVE_TREE);
   }
 }
@@ -390,7 +395,11 @@ export async function drive(
       await history.make(step);
       options.onStep?.(step, history.observe());
     }
-  } finally {
     await history.finish();
+  } catch (error) {
+    // The error of the run is the answer. A writer that ended or stands in the
+    // middle of a write is of no use to the next history.
+    await machine.clear();
+    throw error;
   }
 }

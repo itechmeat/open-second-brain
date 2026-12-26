@@ -4,7 +4,7 @@
 
 ### Requirement: A section can be edited by its heading
 
-An update SHALL be able to replace a section with its subsections, to insert text before or after it, and to add text at the top of the body. Every byte outside the edited place SHALL stay, except one blank line that an insert adds where none stands. A missing page SHALL be refused and not created. A section SHALL be found by the rule `brain_read_note` finds it by.
+An update SHALL be able to replace a section with its subsections, to insert text before or after it, and to add text at the top of the body. Every byte outside the edited place SHALL stay, except a blank line above and one below an inserted text where none stands, and the origin stamp that every write by a tool corrects. A missing page SHALL be refused and not created. A section SHALL be found by the rule `brain_read_note` finds it by.
 
 #### Scenario: Replace one of two sections of the same name
 

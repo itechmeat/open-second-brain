@@ -409,13 +409,14 @@ export function removeSkillAcceptJournalFile(vault: string, path: string): void 
 /**
  * Remove the journal for `slug`, and the prior-content copy beside it
  * when a rewrite captured one. Idempotent: both removals are forced, so
- * clearing a journal that never captured anything is not an error.
+ * clearing a journal that never captured anything is not an error. With
+ * `keepCopy` the copy stays, until the next accept of `slug` captures its own.
  */
-export function clearSkillAcceptJournal(vault: string, slug: string): void {
+export function clearSkillAcceptJournal(vault: string, slug: string, keepCopy = false): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   rmSync(skillAcceptJournalPath(vault, slug), { force: true });
-  rmSync(skillAcceptPriorContentPath(vault, slug), { force: true });
+  if (!keepCopy) rmSync(skillAcceptPriorContentPath(vault, slug), { force: true });
   rmSync(localRecordPath(vault, `${slug}${JOURNAL_SUFFIX}`), { force: true });
 }
 

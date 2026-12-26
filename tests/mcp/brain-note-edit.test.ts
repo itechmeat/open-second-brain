@@ -353,6 +353,12 @@ describe("a caller on another machine", () => {
     expect(text).toContain("private_parts_held");
     expect(text).not.toContain("hunter2");
     expect(page()).toBe(CREDENTIAL);
+    // Nor beside a mark of the text itself, where the marks do not add up to more.
+    const beside = `${CREDENTIAL}\nWritten ***REDACTED*** by hand.\n`;
+    put(beside);
+    const swapped = await call(remote, "brain_update_note", { path: NOTE, content: masked });
+    expect(swapped.text).toContain("private_parts_held");
+    expect(page()).toBe(beside);
     // On a page that holds the mark itself, it is a text like any other.
     put(`${masked}`);
     const again = await call(remote, "brain_update_note", { path: NOTE, content: `${masked}\nx` });
@@ -383,6 +389,30 @@ describe("a note that is written with its checksum", () => {
       });
       expect(body["appended"], text).toBe(true);
     }
+  });
+
+  test("a batch takes an edit for an update and for nothing else", async () => {
+    const edit = { mode: "prepend", text: "Top." };
+    for (const op of [
+      { op: "create_note", path: "Notes/other.md", content: "x" },
+      { op: "append_note", path: NOTE, content: "x" },
+      { op: "append_log_line", text: "x" },
+    ]) {
+      const operations = [{ ...op, edit }];
+      const { refused, text } = await call(local, "brain_write_batch", { operations });
+      expect([refused, text]).toEqual([true, expect.stringContaining(`${op.op} takes no 'edit'`)]);
+    }
+    expect([existsSync(join(at.vault, "Notes/other.md")), page()]).toEqual([false, PAGE]);
+  });
+
+  test("a page that would be locked is refused before anything of its batch is written", async () => {
+    const operations = [
+      { op: "append_note", path: NOTE, content: "x" },
+      { op: "create_note", path: "Notes/other.md", content: "x", frontmatter: { Locked: true } },
+    ];
+    const { text } = await call(local, "brain_write_batch", { operations });
+    expect(text).toContain("reserved_frontmatter_key");
+    expect([existsSync(join(at.vault, "Notes/other.md")), page()]).toEqual([false, PAGE]);
   });
 
   test("a batch takes a checksum for an update or an append and for nothing else", async () => {

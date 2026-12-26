@@ -68,7 +68,9 @@ function contentEnd(text: string): number {
 function gap(above: string, below: string, eol: string): string {
   if (above.trim() === "") return "";
   const between = above.slice(contentEnd(above)) + /^\s*/.exec(below)![0];
-  return eol.repeat(Math.max(0, 3 - between.split("\n").length));
+  // Spaces on a last line without an end would indent what follows.
+  const least = /\n[^\S\n]+$/.test(above) ? 1 : 0;
+  return eol.repeat(Math.max(least, 3 - between.split("\n").length));
 }
 
 function leavesOpen(): NoteEditError {
@@ -107,8 +109,45 @@ function withReplacedText(text: string, edit: NoteEdit & { mode: "replace_text" 
     );
   }
   const edited = around.join(edit.text);
-  if (endsOpen(edited) && !endsOpen(text)) throw leavesOpen();
+  if ((endsOpen(edited) && !endsOpen(text)) || hidesHeading(text, edited, edit, around)) {
+    throw leavesOpen();
+  }
   return edited;
+}
+
+/** The headings of `text`, each as the offset of its line and its name. */
+function headingPlaces(text: string): ReadonlyArray<{ at: number; end: number; name: string }> {
+  const headings = new Map(headingsOf(text).map((mark) => [mark.line, mark.text]));
+  let at = 0;
+  return text.split("\n").flatMap((line, i) => {
+    const name = headings.get(i);
+    const place = { at, end: at + line.length, name: name ?? "" };
+    at += line.length + 1;
+    return name === undefined ? [] : [place];
+  });
+}
+
+/** Whether a heading of `text` that no replaced place touches is none in `edited`. */
+function hidesHeading(
+  text: string,
+  edited: string,
+  { find, text: put }: NoteEdit & { mode: "replace_text" },
+  around: ReadonlyArray<string>,
+): boolean {
+  const after = new Set(headingPlaces(edited).map(({ at, name }) => `${at} ${name}`));
+  let part = 0;
+  // Where the text between two places begins and ends in `text`.
+  let from = 0;
+  let to = around[0]!.length;
+  for (const { at, end, name } of headingPlaces(text)) {
+    while (at > to) {
+      from = to + find.length;
+      to = from + around[++part]!.length;
+    }
+    const touched = (part > 0 && at <= from) || (part < around.length - 1 && end >= to);
+    if (!touched && !after.has(`${at + part * (put.length - find.length)} ${name}`)) return true;
+  }
+  return false;
 }
 
 /** What replaces the section `held`: the new text, and the blank lines `held` ends with. */

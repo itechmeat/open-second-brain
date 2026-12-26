@@ -1634,6 +1634,7 @@ function resolveSkillAccept(
     // Judged before anything is undone: a refusal leaves the whole sequence
     // as it is, for the machine that started it or for the operator.
     const undo = judgeSkillAcceptRollback(vault, journal);
+    let keepCopy = false;
     if (!journal.acceptedExisted) {
       removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug), snapshotGate);
     }
@@ -1657,8 +1658,12 @@ function resolveSkillAccept(
     } else if (
       undo.restore !== null &&
       journal.materializedPath !== undefined &&
-      !isLockedPageFile(journal.materializedPath)
+      isLockedPageFile(journal.materializedPath)
     ) {
+      // The owner locked the rewrite, so it stays. The captured body is then
+      // the only copy of what stood there: it stays beside the journals.
+      keepCopy = true;
+    } else if (undo.restore !== null && journal.materializedPath !== undefined) {
       // The incumbent EXISTED and a scored rewrite may have replaced its
       // bytes mid-sequence: restore the captured incumbent body. This is
       // the one rollback in the module that restores CONTENT, not just
@@ -1667,7 +1672,7 @@ function resolveSkillAccept(
       // atomic writer leaves either the incumbent or the candidate.
       writeLaneText(vault, journal.materializedPath, undo.restore.toString("utf8"));
     }
-    clearSkillAcceptJournal(vault, journal.slug);
+    clearSkillAcceptJournal(vault, journal.slug, keepCopy);
     return "rolled_back";
   }
 

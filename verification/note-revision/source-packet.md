@@ -3,8 +3,10 @@
 The sources of rule 2 of [the verification rules](../../docs/verification.md) for the
 note revision model of Open Second Brain. Every invariant of `invariants.md` is
 written from the clauses quoted here, never from the code or its tests. Each
-clause is cited by its document and heading, so the citation stays true after the
-change that holds it is archived into `openspec/specs/`.
+clause of a capability is cited by the capability and its requirement, so the
+citation stays true after the change that holds it is archived into
+`openspec/specs/`. A design is cited by its change and heading; its folder moves to
+`openspec/changes/archive/` when the change is archived.
 
 ## S1. A write that names a revision
 
@@ -49,11 +51,13 @@ names", "Comparison".
 
 > When the last comparison fails, a caller that named a checksum gets `checksum_mismatch` with the checksum of the page as it stands then, and one that named none gets `target_changed` as today.
 
+> A write whose result stands on the disk already is refused as well when the checksum it names is an old one; one that names none has nothing left to do then and is answered as not updated, as today.
+
 ## S5. The limit
 
 Document: the same section, "What stays open".
 
-> an editor takes no lock, so a save between the last comparison and the rename is replaced, as today; a writer stopped for over a minute in that moment can lose its turn; and a change on another machine is seen once the sync tool has brought it.
+> an editor takes no lock, so a save between the last comparison and the rename is replaced, as today; a writer stopped for over a minute before its replacement can lose its lock and its turn; and a change on another machine is seen once the sync tool has brought it.
 
 ## Public names
 

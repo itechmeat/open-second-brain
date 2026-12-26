@@ -328,13 +328,13 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // its records carry no `owner:`, and every group is in `shared`.
 // 114 -> 115, the rule subjects (change about-me): brain_rules, one
 // ownerless recipe - a subject names a rule and whom it is about.
-// 115 -> 116, the partial read of a note: brain_read_note, two recipes -
-// the caller names the page, and the answer holds that page alone.
+// 115 -> 116, the partial read of a note: brain_read_note, two recipes that
+// name the other owner's page.
 // 116 -> 117, the links of a note: brain_note_links, one recipe that reaches
 // the other owner's page as a row.
 export const PROBE_ENTRY_COUNT = 117;
 export const PROBE_RECIPE_COUNT = 261;
-export const PROBE_TWO_SIDED_COUNT = 33;
+export const PROBE_TWO_SIDED_COUNT = 35;
 
 /**
  * `brain_trigger` read arguments, with the queue populated first.
@@ -471,16 +471,6 @@ export const UNSCOPED_CONTENT: ReadonlyArray<ProbeEntry> = [
         "filter here would announce the existence of the page it is meant to hide while the " +
         "same history stays readable through git itself.",
     ),
-  },
-  {
-    name: "brain_read_note",
-    calls: [
-      { args: { path: "notes/shared.md" }, reason: REASON.callerNamedArtifact },
-      {
-        args: { path: "notes/shared.md", line_start: 1, line_count: 1 },
-        reason: REASON.callerNamedArtifact,
-      },
-    ],
   },
   {
     name: "brain_artifact_get",
@@ -1073,6 +1063,16 @@ export const NON_CONTENT: ReadonlyArray<ProbeEntry> = [
       {
         args: { operation: "mark_outcome", id: "proc-probe-absent", outcome: "success" },
         reason: REASON.ownerlessLane,
+      },
+    ],
+  },
+  {
+    name: "brain_read_note",
+    calls: [
+      { args: { path: "notes/owned-a.md" }, reason: REASON.ownerFiltered },
+      {
+        args: { path: "notes/owned-a.md", line_start: 1, line_count: 50 },
+        reason: REASON.ownerFiltered,
       },
     ],
   },

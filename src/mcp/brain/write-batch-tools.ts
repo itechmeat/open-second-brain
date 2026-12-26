@@ -117,6 +117,12 @@ function mapOperation(
       `brain_write_batch: operations[${index}] ${String(op)} takes no 'expected_checksum'`,
     );
   }
+  if (obj["edit"] !== undefined && obj["edit"] !== null && op !== "update_note") {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `brain_write_batch: operations[${index}] ${String(op)} takes no 'edit'`,
+    );
+  }
   const named = checksum !== undefined ? { expectedChecksum: checksum } : {};
   switch (op) {
     case "create_note":
@@ -394,11 +400,14 @@ export const WRITE_BATCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
                 description:
                   "Note body: create_note/update_note replacement, or append_note appended text.",
               },
-              edit: NOTE_EDIT_SCHEMA,
+              edit: {
+                ...NOTE_EDIT_SCHEMA,
+                description: `update_note only. ${NOTE_EDIT_SCHEMA.description}`,
+              },
               allow_empty: {
                 type: "boolean",
                 description:
-                  "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused.",
+                  "update_note only: allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false; a blank body over a note that has text is refused.",
               },
               expected_checksum: EXPECTED_CHECKSUM_SCHEMA,
               pref_id: { type: "string", description: "Preference id for apply_evidence." },

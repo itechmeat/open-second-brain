@@ -1732,11 +1732,9 @@ function importFrontmatter(
   trusted: boolean,
   nowIso: string,
 ): FrontmatterMap {
-  const meta: FrontmatterMap = { ...page.frontmatter };
-  if (!trusted || foreign) {
-    for (const key of FOREIGN_MACHINERY_KEYS) delete meta[key];
-    for (const key of Object.keys(meta)) if (isLockKey(key)) delete meta[key];
-  } else if (meta[RAW_LOCKED_KEY] !== undefined) {
+  const strip = !trusted || foreign;
+  const meta = strip ? stripOkfMachinery(page.frontmatter) : { ...page.frontmatter };
+  if (!strip && meta[RAW_LOCKED_KEY] !== undefined) {
     meta["locked"] = meta[RAW_LOCKED_KEY];
     delete meta[RAW_LOCKED_KEY];
   }

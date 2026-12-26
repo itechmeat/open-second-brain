@@ -4,7 +4,7 @@
 
 ### Requirement: A write can name the revision it is based on
 
-`brain_read_note` and every creation, update and append of a note SHALL return a checksum of the page. An update, an append or an edit that names a checksum SHALL be applied only when the page is still at it at the last comparison before its replacement, and SHALL otherwise be refused as `checksum_mismatch` with the current checksum and without a change. A write that names none SHALL behave as before.
+`brain_read_note` and every applied creation, update and append of a note SHALL return a checksum of the page. An update, an append or an edit that names a checksum SHALL be applied only when the page is still at it at the last comparison before its replacement, and SHALL otherwise be refused as `checksum_mismatch` with the current checksum and without a change. A write that names none SHALL behave as before.
 
 #### Scenario: Nobody changed the page
 
@@ -20,6 +20,16 @@
 
 - **WHEN** the page is at the named checksum when the write begins and is changed before the last comparison
 - **THEN** the write is refused as `checksum_mismatch` with the checksum of the changed page
+
+#### Scenario: Something else became of the page while the write runs
+
+- **WHEN** the page is removed, is no longer readable for the caller, or is locked by its owner before the last comparison
+- **THEN** the write is refused without a checksum, as `target_missing` in the first two cases and as `PAGE_LOCKED` in the third
+
+#### Scenario: Only a part the caller is not shown changed
+
+- **WHEN** the caller would be told the very checksum it sent
+- **THEN** the write is refused as `target_changed`
 
 #### Scenario: A batch
 

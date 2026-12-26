@@ -68,6 +68,25 @@ test("--write applies the full-path rewrite", async () => {
   expect(after).toContain("[[beta]]"); // ambiguous, untouched
 });
 
+test("a locked page still reports the links only its owner can settle", async () => {
+  const index = join(vault, "Brain", "notes", "index.md");
+  rmSync(index);
+  const locked = "---\nlocked: true\n---\nLinks: [[alpha]], [[beta]].\n";
+  writeFileSync(join(vault, "Open.md"), locked);
+  const args = ["brain", "links", "normalize", "", "--mode", "full", "--write"];
+  const json = JSON.parse((await runCli([...args, "--json"], { env: env() })).stdout) as {
+    total_changed: number;
+    files: unknown;
+  };
+  expect(json.total_changed).toBe(0);
+  expect(json.files).toEqual([{ path: "Open.md", changed: 0, ambiguous: ["beta"] }]);
+  writeFileSync(join(vault, "Open.md"), locked.replace(", [[beta]]", ""));
+  const { stdout } = await runCli(args, { env: env() });
+  expect(stdout).toContain("PAGE_LOCKED");
+  expect(stdout).toContain("no other links to rewrite");
+  expect(readFileSync(join(vault, "Open.md"), "utf8")).toContain("[[alpha]]");
+});
+
 test("--write names a note another writer holds, leaves it and exits 1", async () => {
   const index = join(vault, "Brain", "notes", "index.md");
   const before = readFileSync(index, "utf8");

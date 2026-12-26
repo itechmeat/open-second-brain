@@ -31,6 +31,30 @@ describe("noteSections", () => {
     expect(spans("# A\nit` is\n## B\nand` so")).toHaveLength(2);
   });
 
+  test("a comment inside a paragraph ends with it, one that begins its line does not", () => {
+    // Never closed in its paragraph: text, wherever an end stands below.
+    for (const below of ["", "\n-->", "\n\nan arrow --> here"]) {
+      expect(spans(`# A\nsee <!-- here\n\n## B${below}`).map(([name]) => name)).toEqual([
+        "A",
+        "A > B",
+      ]);
+      expect(spans(`# A\nsee <!-- here\n## B${below}`)).toHaveLength(2);
+    }
+    expect(spans("# A\nsee <!-- one\n# two --> x\n## B")).toHaveLength(3);
+    expect(spans("# A\nsee <!-- one\ntwo --> x\n## B")).toHaveLength(2);
+    // At the start of its line it is a block, over blank lines and headings.
+    expect(spans("# A\n   <!-- one\n\n## no\n\n--> x\n## B")).toHaveLength(2);
+    expect(spans("# A\ntext\n<!-- one\n## no")).toHaveLength(1);
+    expect(spans("# A\n<!-->\n## B")).toHaveLength(2);
+  });
+
+  test("a comment between two stray marks of a code span is a comment", () => {
+    expect(spans("# A\na ` mark\n<!--\n## no\n-->\nand ` one\n## B")).toEqual([
+      ["A", 1, 7],
+      ["A > B", 7, 7],
+    ]);
+  });
+
   test("three marks with text after them on the line open no block", () => {
     expect(spans("# A\n```x``` text\n## B\n```\n# c\n```")).toEqual([
       ["A", 1, 6],

@@ -4,7 +4,7 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 1. One rule for headings (line A)
 
-- [x] 1.1 `tests/core/text/heading-sections.test.ts`: levels, indented and longer fences, repeated headings, a heading that holds `/`, CRLF, the last line of a section; the headings of ordinary generated pages equal those of the index.
+- [x] 1.1 `tests/core/text/heading-sections.test.ts`: levels, indented and longer fences, repeated headings, a heading that holds `/`, CRLF, the last line of a section. `tests/core/search/chunker-heading-path.test.ts`: the headings of ordinary generated pages equal those of the index.
 - [x] 1.2 The rule of a heading line, its level and its path move from `src/core/search/chunker.ts` into `src/core/text/fenced-lines.ts`; the chunker uses them. Its tests and the stored chunks stay as they are.
 
 ## 2. Reading a part (line A, after 1)
@@ -48,6 +48,6 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 8. Closing
 
-- [x] 8.1 `docs/mcp.md`, `docs/catalog/vault.json`, `docs/catalog/trust.json`, the contract page; the index stays inside its limit by shorter texts.
+- [x] 8.1 `docs/mcp.md`, `docs/catalog/vault.json`, the contract page; the index stays inside its limit by shorter texts.
 - [x] 8.2 The surface snapshots, the boundary records, the package list and the bundle where they change.
 - [x] 8.3 `CHANGELOG.md` under Unreleased, with the two changes of behaviour: no empty block, and pages that carry `locked: true` already.

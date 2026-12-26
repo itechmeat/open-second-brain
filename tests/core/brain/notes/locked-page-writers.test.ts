@@ -9,11 +9,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,6 +48,7 @@ import {
   SOURCE_CLEANUP_EFFECTS,
 } from "../../../helpers/destructive-effects.ts";
 import { withStepBeforeLock } from "../../../helpers/held-note.ts";
+import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
@@ -721,7 +724,72 @@ describe("a page its owner locks while a writer waits for it", () => {
     expect(await lockFirst(() => onNote(action, "Notes/Held.md", to))).toMatch(NAMED);
     expect(readFileSync(page, "utf8")).toBe(LOCKED_NOW);
   });
+
+  test("a marker that names it is refused as a row, and the run goes on", async () => {
+    markerConfig();
+    const page = put("Notes/Held.md", "---\ntype: paper\n---\nMine.\n");
+    const other = put("Notes/Paper.md", "---\ntype: paper\n---\nx\n");
+    put(
+      "Notes/journal.md",
+      ["Held", "Paper"]
+        .map((name) => `@o2b set note=${name} field=status value=queued\n`)
+        .join("\n"),
+    );
+    const lockedNow = LOCKED_NOW.replace("---\n", "---\ntype: paper\n");
+    const input = viewGuardInputs();
+    const { validateAttributeAssignment } = input.policy;
+    // The owner locks it after the look at the page and before the write.
+    const policy: typeof input.policy = {
+      ...input.policy,
+      validateAttributeAssignment: (...assignment) => {
+        if (!readFileSync(page, "utf8").includes("locked")) writeFileSync(page, lockedNow);
+        return validateAttributeAssignment(...assignment);
+      },
+    };
+    const said = await answerOf(() =>
+      applyMarkerWritebacks(vault, {
+        ...input,
+        policy,
+        files: ["Notes/journal.md"],
+        apply: true,
+        agent: "t",
+        now: NOW,
+      }),
+    );
+    expect(said).toMatch(/"status":"refused"[^}]*PAGE_LOCKED/u);
+    expect(readFileSync(page, "utf8")).toBe(lockedNow);
+    expect(readFileSync(other, "utf8")).toContain("status=queued");
+  });
 });
+
+test("a link that stands on a locked page already asks nothing of its owner", () => {
+  put("Notes/Target.md", "# Target\n");
+  const page = held(LOCKED, "Notes/Held.md", "See [[Notes/Target]].\n");
+  const text = readFileSync(page, "utf8");
+  for (const options of [{}, { apply: true, confirm: REPAIR_CONFIRM_PHRASE }]) {
+    const { decisions } = runRepairLane(vault, REPAIRS.slice(0, 1), {
+      ...viewGuardInputs(),
+      ...options,
+    });
+    expect(decisions.map(({ action }) => action)).toEqual(["skip-existing"]);
+  }
+  expect(readFileSync(page, "utf8")).toBe(text);
+});
+
+test.skipIf(IS_WINDOWS)(
+  "an export asks for the mark at the name it is given and where that leads",
+  async () => {
+    const page = put("Notes/Held.md", "---\nlocked: true\n---\nMine.\n");
+    const link = join(root, "config.json");
+    for (const make of [symlinkSync, linkSync]) {
+      make(page, link);
+      // oxlint-disable-next-line no-await-in-loop -- one name, two kinds of link
+      expect(await o2b("export-config", "--output", link)).toMatch(NAMED);
+      rmSync(link);
+    }
+    expect(readFileSync(page, "utf8")).toContain("Mine.");
+  },
+);
 
 /** Files with a question about the mark that a test beside their own fixtures holds. */
 const HELD_ELSEWHERE: Readonly<Record<string, string>> = {

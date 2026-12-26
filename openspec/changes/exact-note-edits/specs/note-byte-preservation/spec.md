@@ -4,7 +4,7 @@
 
 ### Requirement: An edit keeps the line ends of the page
 
-When every line end of a page is CRLF, text added or replaced by an update, an append or an edit SHALL be written with CRLF, and a text to be found SHALL be matched that way. Lines the edit does not name SHALL stay byte for byte. On a page with both kinds of line ends the text SHALL be written as it was sent.
+When every line end of a page is CRLF, text added or replaced by an update, an append or an edit SHALL be written with CRLF, and a text to be found SHALL be matched that way. Lines the edit does not name SHALL stay byte for byte; only the stamp `origin_channel: cli` gets the channel of a writer that is not the command line. On a page with both kinds of line ends the text SHALL be written as it was sent.
 
 #### Scenario: One changed line
 

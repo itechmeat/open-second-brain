@@ -423,7 +423,14 @@ describe("promise 6: a page its owner locked stays as it is", () => {
     expect(await moved.then(String, (error) => (error as { code?: string }).code)).toBe(
       "PAGE_LOCKED",
     );
-    expect(codeOf(() => undo(p, { agent: "agent-a" }, digest))).not.toHaveProperty("answered");
+    const selector = { agent: "agent-a" };
+    expect(codeOf(() => undo(p, selector, digest))).not.toHaveProperty("answered");
+    // A plan made now names the page and leaves it too.
+    const now = planNoteRevert(p.vault, selector);
+    expect(now.entries.map((entry) => [entry.target, entry.action])).toEqual([
+      ["Notes/mine.md", "refuse"],
+    ]);
+    codeOf(() => undo(p, selector, now.digest));
     expect(bytesUnder(p.vault)).toEqual(before);
   });
 });
@@ -434,7 +441,7 @@ const anyWrite = fc.oneof(
   fc.record({
     kind: fc.constant("update_note" as const),
     frontmatter: fc.dictionary(
-      fc.constantFrom("title", "tags", "due"),
+      fc.constantFrom("title", "tags", "due", "locked", "Locked"),
       fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.constant(null)),
       { minKeys: 1 },
     ),
@@ -480,7 +487,7 @@ describe("promise 6: the mark is the one of the file", () => {
       ),
       { seed: SEED, numRuns: 150 },
     );
-    expect(sent).toBeGreaterThan(100);
+    expect(sent).toBeGreaterThan(80);
   });
 });
 

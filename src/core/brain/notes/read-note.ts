@@ -8,7 +8,7 @@
  * an answer says nothing of a part that is held back.
  */
 
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 
 import {
   noteTextStart,
@@ -103,7 +103,7 @@ function textOfNote(vault: string, input: ReadNotePartInput): { relPath: string;
   const stored = input.stored?.(landsAt) ?? null;
   if (stored !== null) return { relPath, text: stored };
   // Only a file has a text: a folder has none, and a pipe would never end.
-  if (!existsSync(abs) || !statSync(abs).isFile()) throw missing();
+  if (statSync(abs, { throwIfNoEntry: false })?.isFile() !== true) throw missing();
   try {
     return { relPath, text: readPageForEdit(abs) };
   } catch (err) {

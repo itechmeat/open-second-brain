@@ -165,6 +165,10 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       }
       if (isLockedPage(file.absPath, before)) {
         if (result.changed > 0) lockedPages.push(file.relPath);
+        // Nothing is written, and an ambiguous link is still the owner's to settle.
+        if (result.ambiguous.length > 0) {
+          changes.push({ path: file.relPath, changed: 0, ambiguous: result.ambiguous });
+        }
         continue;
       }
       if (write && result.changed > 0) {
@@ -238,7 +242,11 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     }
     for (const note of left) ok(`${note.path}: left as it is: ${note.reason}`);
     if (changes.length === 0 && left.length === 0) {
-      ok("no links to rewrite");
+      ok(
+        viewPages.length + lockedPages.length > 0
+          ? "no other links to rewrite"
+          : "no links to rewrite",
+      );
       return 0;
     }
     for (const c of changes) {

@@ -96,6 +96,13 @@ describe("replacing a section", () => {
     );
   });
 
+  test("spaces on a last line without an end do not indent what is put behind", () => {
+    const note = "# A\n\nText.\n\n\n    ";
+    expect(edited(note, { mode: "insert_after", section: "A", text: "New." })).toBe(
+      `${note}\nNew.`,
+    );
+  });
+
   test("a section without text can be filled", () => {
     expect(
       edited("# A\n# B\n", { mode: "replace_section", section: "A", text: "# A\n\nNew.\n" }),
@@ -258,6 +265,29 @@ describe("a text that takes in what follows it", () => {
     expect(refused(note, { mode: "insert_after", section: "A", text }).code).toBe(
       "invalid_operation",
     );
+  });
+
+  test("a replaced text that hides a heading below it is refused, one that takes it out is not", () => {
+    const note = "# A\n\nfirst mark\n\n# B\n\n-->\n\n# C\n\nmark\n";
+    const change = (find: string, text: string, expectedCount = 1): NoteEdit => ({
+      mode: "replace_text",
+      find,
+      expectedCount,
+      text,
+    });
+    // The comment is closed further down, so nothing is left open at the end.
+    expect(refused(note, change("first mark", "<!--")).message).toContain("close it");
+    expect(refused("# A\nx\n# B\n-->\n", change("x", "<!--")).code).toBe("invalid_operation");
+    expect(refused("# A\nx\n# B\n```\n", change("x", "```")).code).toBe("invalid_operation");
+    // A heading in the place itself, or right beside it, is the caller's to change.
+    expect(edited(note, change("# B", "Text."))).toBe(note.replace("# B", "Text."));
+    expect(edited("# A\n# B\n# C\n", change("# B\n", ""))).toBe("# A\n# C\n");
+    expect(edited("# A\n\n# B\n", change("\n\n#", " #"))).toBe("# A # B\n");
+    // Places of another length above keep every other heading.
+    expect(edited(note, change("mark", "a longer text\n\n## New\n", 2))).toBe(
+      note.replaceAll("mark", "a longer text\n\n## New\n"),
+    );
+    expect(edited("mark # A\n# mark\n# Z\n", change("mark", "", 2))).toBe(" # A\n# \n# Z\n");
   });
 
   test("nothing is put behind a code block that is never closed, and it can be closed", () => {

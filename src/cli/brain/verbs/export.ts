@@ -516,8 +516,7 @@ function deliverSpool(spool: string, outPath: string | undefined): number {
   try {
     if (outPath !== undefined) {
       // The owner may have locked the page while the export ran.
-      assertPageNotLocked(outPath);
-      renameWithRetry(spool, outPath);
+      renameWithRetry(spool, outPath, {}, () => assertPageNotLocked(outPath));
       ok(`wrote ${outPath}`);
       return 0;
     }

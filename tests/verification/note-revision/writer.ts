@@ -89,6 +89,7 @@ interface Current {
   asked: boolean;
   made: boolean;
   held: boolean;
+  renamed: boolean;
 }
 let current: Current | null = null;
 
@@ -113,7 +114,11 @@ spyOn(fs, "statSync").mockImplementation(((path: fs.PathLike, ...rest: []) => {
   return stat;
 }) as typeof fs.statSync);
 spyOn(fs, "renameSync").mockImplementation((from, to) => {
-  if (current !== null && basename(String(to)) === current.note) stand({ at: "renames" });
+  // A rename that Windows refuses for a moment is tried again: one step of the model.
+  if (current?.renamed === false && basename(String(to)) === current.note) {
+    current.renamed = true;
+    stand({ at: "renames" });
+  }
   renameSync(from, to);
 });
 /** The first touch of a lock that is held is its release; one that is taken over is not held yet. */
@@ -135,7 +140,7 @@ spyOn(fs, "rmdirSync").mockImplementation(((path: fs.PathLike, ...rest: []) => {
 
 function write({ path, body, named }: Extract<Request, { do: "write" }>): Point {
   const lock = `${noteLockTarget(join(vault, path))}.lock`;
-  current = { note: basename(path), lock, asked: false, made: false, held: false };
+  current = { note: basename(path), lock, asked: false, made: false, held: false, renamed: false };
   try {
     const { results } = applyWriteBatch(
       vault,

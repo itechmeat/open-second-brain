@@ -672,6 +672,14 @@ export const NOTE_OWNER_FRONTMATTER_KEY = "owner";
 /** The field an owner writes into a page to keep every writer away from it. */
 export const LOCKED_FIELD = "locked";
 
+/** Why no writer makes a page with these fields, or `null`: one of them is the owner's lock. */
+export function lockFieldRefusal(frontmatter: FrontmatterMap): string | null {
+  const key = Object.keys(frontmatter).find((name) => normToken(name) === LOCKED_FIELD);
+  return key === undefined
+    ? null
+    : `frontmatter key "${key}" is reserved: only the owner locks a page, by writing the line in the file`;
+}
+
 /** The outcome of the note-lane owner gate. `refused` carries `reason`. */
 export interface NoteOwnerGateResult {
   readonly refused: boolean;
@@ -897,12 +905,11 @@ function createNoteInScope(
       `note create at ${relPath}: ${ownerGate.reason}`,
     );
   }
-  const lockKey = Object.keys(callerFrontmatter).find((key) => normToken(key) === LOCKED_FIELD);
-  if (lockKey !== undefined) {
+  const lockRefusal = lockFieldRefusal(callerFrontmatter);
+  if (lockRefusal !== null) {
     throw new CreateNoteError(
       "reserved_frontmatter_key",
-      `note create at ${relPath}: frontmatter key "${lockKey}" is reserved: only the owner ` +
-        "locks a page, by writing the line in the file",
+      `note create at ${relPath}: ${lockRefusal}`,
     );
   }
   const body = resolveBody(input);
