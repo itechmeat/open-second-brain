@@ -1027,16 +1027,16 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
       }
     });
 
-    test(`${platform}: a blank vault names none, so a unit of this store is still known as its own`, () => {
+    test(`${platform}: a blank vault or store root names none, so a unit of this store is still known as its own`, () => {
       const blank = "   ";
-      for (const named of ["variable", "config", "profile"]) {
+      for (const named of ["VAULT_DIR", STORE_ROOT_ENV, "config", "profile"]) {
         const base = machineOf(platform);
         delete process.env[STORE_ROOT_ENV];
         // The store lies below the start folder, where a store may not lie in a vault.
         const root = join(base.home, "data");
         initStore({ root, partitions: ["shared", "private"] });
-        const dirs: PlatformDirsEnv =
-          named === "variable" ? { ...base, env: { ...base.env, VAULT_DIR: blank } } : base;
+        const variable = named === "VAULT_DIR" || named === STORE_ROOT_ENV;
+        const dirs = variable ? { ...base, env: { ...base.env, [named]: blank } } : base;
         const config = join(base.home, "config.yaml");
         const vault = named === "config" ? `vault: "${blank}"\n` : "";
         writeFileSync(config, `store_root: ${root}\n${vault}`);

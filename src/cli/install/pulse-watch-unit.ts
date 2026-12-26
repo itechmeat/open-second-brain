@@ -1443,13 +1443,19 @@ export function unitStoreOf(
     const expanded = tilde ? homeExpanded(value, dirs.home) : value;
     return posix.isAbsolute(expanded) ? posix.normalize(expanded) : posix.resolve(start, expanded);
   };
-  /** A vault as its process reads it: a blank one names none, least of all the start folder. */
-  const vaultAt = (value: string): string => (value.trim() === "" ? value : at(value, true));
+  /**
+   * A vault or a store root as its process reads it. Their reader trims, so a
+   * blank one names none, least of all the start folder; the readers of the
+   * config path and of the base folders take blanks for a name.
+   */
+  const unlessBlank = (value: string): string => (value.trim() === "" ? value : at(value, true));
   const env: Record<string, string> = { ...facts.environment };
-  for (const name of [STORE_ROOT_ENV, "OPEN_SECOND_BRAIN_CONFIG"]) {
-    if (env[name]) env[name] = at(env[name], true);
+  for (const name of [STORE_ROOT_ENV, "VAULT_DIR"]) {
+    if (env[name]) env[name] = unlessBlank(env[name]);
   }
-  if (env["VAULT_DIR"]) env["VAULT_DIR"] = vaultAt(env["VAULT_DIR"]);
+  if (env["OPEN_SECOND_BRAIN_CONFIG"]) {
+    env["OPEN_SECOND_BRAIN_CONFIG"] = at(env["OPEN_SECOND_BRAIN_CONFIG"], true);
+  }
   for (const name of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"]) {
     if (env[name]) env[name] = at(env[name], false);
   }
@@ -1470,7 +1476,7 @@ export function unitStoreOf(
     let vault: string | null = env["VAULT_DIR"] || projectPointers(configPath, start).vault;
     if (vault === null) {
       const configured = machineVaultSetting(discovery);
-      vault = configured === null ? null : vaultAt(configured);
+      vault = configured === null ? null : unlessBlank(configured);
     }
     return {
       root: resolveStoreRoot({
