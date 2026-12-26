@@ -329,6 +329,40 @@ describe("a secret in a vault", () => {
     expect(confirmed()).toBe(false);
   });
 
+  test("one removed in the vault is not confirmed in the folder the state lay in before", () => {
+    initStore({ root: env.storeRoot, partitions: PARTITIONS });
+    set();
+    const [tree, aside] = [join(env.vault, "Brain"), join(env.parent, "aside")];
+    const inVault = custodyDir();
+    renameSync(tree, aside);
+    forgetMachineStateCache();
+    const outside = custodyDir();
+    confirmSecret(env.vault, "api", CTX, restrictToOwner);
+    rmSync(tree, { recursive: true, force: true });
+    renameSync(aside, tree);
+    forgetMachineStateCache();
+    expect(custodyDir()).toBe(inVault);
+    removeSecret(env.vault, "api", CTX, restrictToOwner);
+
+    rmSync(tree, { recursive: true });
+    forgetMachineStateCache();
+    expect(custodyDir()).toBe(outside);
+    expect(confirmed()).toBe(false);
+  });
+
+  test("a removal that cannot take the confirmation back fails, and the secret stays", () => {
+    set();
+    const [record] = records();
+    const kept = readFileSync(record!, "utf8");
+    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(env.vault, "notes");
+    writeFileSync(record!, JSON.stringify({ version: 99 }));
+    expect(() => removeSecret(env.vault, "api", CTX, restrictToOwner)).toThrow(/newer version/);
+    writeFileSync(record!, kept);
+    expect(confirmed()).toBe(false);
+    expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
+    expect(confirmed()).toBeUndefined();
+  });
+
   test("a secret removed from one copy of a vault stays confirmed in the other", () => {
     set();
     const copy = join(env.parent, "copy");
@@ -343,14 +377,19 @@ describe("a secret in a vault", () => {
   });
 
   test("a record that travels with the vault stops no removal and is not changed", () => {
-    onMachine(join("vault", "state"));
     set();
+    const [counted] = records();
+    const valid = readFileSync(counted!, "utf8");
+    onMachine(join("vault", "state"));
     const path = join(storesStateDir(), RECORD);
     expect(relative(env.vault, path)).not.toStartWith("..");
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, JSON.stringify({ version: 99 }));
-    expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
-    expect(readFileSync(path, "utf8")).toBe(JSON.stringify({ version: 99 }));
+    for (const text of [valid, JSON.stringify({ version: 99 })]) {
+      set();
+      writeFileSync(path, text);
+      expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
+      expect(readFileSync(path, "utf8")).toBe(text);
+    }
   });
 
   test("an entry that is not in the form set stores hides no other one", async () => {

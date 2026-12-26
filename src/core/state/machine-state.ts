@@ -404,31 +404,31 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
 }
 
 /**
- * Where the record `name` of this machine lies, wherever that is. It counts
- * only where {@link machineRecordPath} gives it; this is for taking back
- * what it says.
+ * The file `name` in the state folder of all stores, for a record of this
+ * machine about `vault` whose word is only taken back; `null` where that
+ * folder lies inside the vault, by its real path, since that record never
+ * counts. {@link machineRecordPath} is for the rest.
  */
-export function machineRecordFile(name: string): string {
-  return join(deviceStateDir(null), name);
+export function machineRecordToClear(vault: string, name: string): string | null {
+  const dir = deviceStateDir(null);
+  return pathIsInside(landingPath(dir), landingPath(vault)) ? null : join(dir, name);
 }
 
 /**
- * The file `name` in the state folder of all stores, for a record of this
- * machine about `vault` that must not travel with it; `null` where that
- * folder lies inside the vault or the configured brain store, by its real
- * path, or where that store cannot be resolved, since then nothing says
- * where the folder must not lie.
+ * The same file for a record that counts, which must not travel with the
+ * vault: `null` too where the folder lies inside the configured brain store,
+ * or where that store cannot be resolved, since then nothing says where the
+ * folder must not lie.
  */
 export function machineRecordPath(vault: string, name: string): string | null {
-  const path = machineRecordFile(name);
-  let store: string;
+  const path = machineRecordToClear(vault, name);
+  if (path === null) return null;
   try {
-    store = resolveConfiguredStoreRoot().root;
+    const store = landingPath(resolveConfiguredStoreRoot().root);
+    return pathIsInside(landingPath(dirname(path)), store) ? null : path;
   } catch {
     return null;
   }
-  const folder = landingPath(dirname(path));
-  return [vault, store].some((root) => pathIsInside(folder, landingPath(root))) ? null : path;
 }
 
 /** What names the folder `path` in a record of this machine: a digest of its real path. */

@@ -51,8 +51,8 @@ import type { OwnerProtection } from "../../paths/index.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 import {
   machineRecordKey,
-  machineRecordFile,
   machineRecordPath,
+  machineRecordToClear,
   machineStatePath,
   stateFolderBeganHere,
 } from "../../state/machine-state.ts";
@@ -810,12 +810,17 @@ type StartsWith = Pick<StoredSecret, "env_var" | "allow" | keyof EncryptedValue>
 /**
  * The record: under each place the names confirmed there. A place is the
  * vault or the folder of its secrets, by the digest of the real path, and an
- * entry under either counts, so it stands when the state moves.
+ * entry under either counts, so it stands when the state moves. Each names
+ * the vault it was confirmed for, so a removal finds it under any folder.
  */
 interface ConfirmedFile {
   readonly version: number;
-  readonly places: Record<string, Record<string, { digest: string; confirmed_at: string }>>;
+  readonly places: ConfirmedPlaces;
 }
+type ConfirmedPlaces = Record<
+  string,
+  Record<string, { digest: string; confirmed_at: string; vault: string }>
+>;
 
 const NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again';
 /** The refusal of an entry that is there and holds no secret `set` could have stored. */
@@ -947,22 +952,11 @@ function refusalHere(
   });
 }
 
-/** Change what the record says under `keys`, under its lock; nothing is written where nothing changes. */
-function changeConfirmed(
-  path: string,
-  keys: ReadonlyArray<string>,
-  change: (names: Record<string, { digest: string; confirmed_at: string }>) => boolean,
-): void {
+/** Change the record under its lock; nothing is written where `change` says it changed nothing. */
+function changeConfirmed(path: string, change: (places: ConfirmedPlaces) => boolean): void {
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
-    let changed = false;
-    for (const place of keys) {
-      const names = { ...places[place] };
-      if (!change(names)) continue;
-      changed = true;
-      places[place] = names;
-    }
-    if (!changed) return;
+    if (!change(places)) return;
     const next: ConfirmedFile = { version: CONFIRMED_SCHEMA_VERSION, places };
     atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
   });
@@ -971,37 +965,50 @@ function changeConfirmed(
 /** Record the entries as confirmed here: set on this machine, or confirmed or imported by the owner. */
 export function recordConfirmed(
   vault: string,
-  entries: ReadonlyArray<readonly [string, StartsWith]>,
+  entries: ReadonlyArray<readonly [string, StoredSecret]>,
   now: Date,
   protectToOwner: OwnerProtection,
 ): void {
   requireOwnerProtection(protectToOwner);
   const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null) return;
-  const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(path, confirmedPlaces(vault, protectToOwner), (names) => {
-    for (const [name, entry] of entries) {
-      names[name] = { digest: digestOf(name, entry), confirmed_at };
+  if (path === null || entries.length === 0) return;
+  const said = {
+    confirmed_at: isoSecondAt({ nowMs: now.getTime() }),
+    vault: machineRecordKey(vault),
+  };
+  const added = Object.fromEntries(
+    entries.map(([name, entry]) => [name, { digest: digestOf(name, entry), ...said }]),
+  );
+  changeConfirmed(path, (places) => {
+    for (const place of confirmedPlaces(vault, protectToOwner)) {
+      places[place] = { ...places[place], ...added };
     }
-    return entries.length > 0;
+    return true;
   });
 }
 
 /**
- * Drop the confirmation of a removed secret, also while the record does not
- * count and also for the folder in the vault the secrets may have moved from:
- * either can count again. A record that does not count stops no removal.
+ * Drop the confirmation of a removed secret: under the folder it lies in and
+ * under every one it was confirmed in for this vault, since the state can
+ * move back; and also where the record does not count now, since it can count
+ * again.
  */
 function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProtection): void {
-  const path = machineRecordFile(CONFIRMED_FILE);
-  if (!existsSync(path)) return;
-  const inVault = machineRecordKey(join(vault, DERIVED_STORE_DIR, "secrets"));
-  const keys = new Set([...confirmedPlaces(vault, protectToOwner), inVault]);
-  try {
-    changeConfirmed(path, [...keys], (names) => Object.hasOwn(names, name) && delete names[name]);
-  } catch (err) {
-    if (machineRecordPath(vault, CONFIRMED_FILE) !== null) throw err;
-  }
+  const path = machineRecordToClear(vault, CONFIRMED_FILE);
+  if (path === null || !existsSync(path)) return;
+  const here = confirmedPlaces(vault, protectToOwner);
+  const own = machineRecordKey(vault);
+  changeConfirmed(path, (places) => {
+    let changed = false;
+    for (const [place, names] of Object.entries(places)) {
+      if (!Object.hasOwn(names, name)) continue;
+      if (!here.includes(place) && names[name]?.vault !== own) continue;
+      const { [name]: _removed, ...left } = names;
+      places[place] = left;
+      changed = true;
+    }
+    return changed;
+  });
 }
 
 // ----- Internals -------------------------------------------------------------

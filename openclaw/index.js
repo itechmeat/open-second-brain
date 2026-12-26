@@ -14539,19 +14539,20 @@ function machineStatePathIn(root, ...segments) {
   assertOutsideCore(root, path);
   return path;
 }
-function machineRecordFile(name) {
-  return join33(deviceStateDir(null), name);
+function machineRecordToClear(vault, name) {
+  const dir = deviceStateDir(null);
+  return pathIsInside(landingPath(dir), landingPath(vault)) ? null : join33(dir, name);
 }
 function machineRecordPath(vault, name) {
-  const path = machineRecordFile(name);
-  let store;
+  const path = machineRecordToClear(vault, name);
+  if (path === null)
+    return null;
   try {
-    store = resolveConfiguredStoreRoot().root;
+    const store = landingPath(resolveConfiguredStoreRoot().root);
+    return pathIsInside(landingPath(dirname22(path)), store) ? null : path;
   } catch {
     return null;
   }
-  const folder = landingPath(dirname22(path));
-  return [vault, store].some((root) => pathIsInside(folder, landingPath(root))) ? null : path;
 }
 function machineRecordKey(path) {
   const real = landingPath(path);
@@ -20916,18 +20917,10 @@ function refusalHere(vault, name, entry, protectToOwner) {
     return `what secret ${JSON.stringify(name)} may start is not confirmed on this machine; ${remedy}`;
   });
 }
-function changeConfirmed(path, keys, change) {
+function changeConfirmed(path, change) {
   withLocalLock(path, () => {
     const places = { ...readConfirmed(path).places };
-    let changed = false;
-    for (const place of keys) {
-      const names = { ...places[place] };
-      if (!change(names))
-        continue;
-      changed = true;
-      places[place] = names;
-    }
-    if (!changed)
+    if (!change(places))
       return;
     const next = { version: CONFIRMED_SCHEMA_VERSION, places };
     atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}
@@ -20937,28 +20930,39 @@ function changeConfirmed(path, keys, change) {
 function recordConfirmed(vault, entries, now, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null)
+  if (path === null || entries.length === 0)
     return;
-  const confirmed_at = isoSecondAt({ nowMs: now.getTime() });
-  changeConfirmed(path, confirmedPlaces(vault, protectToOwner), (names) => {
-    for (const [name, entry] of entries) {
-      names[name] = { digest: digestOf(name, entry), confirmed_at };
+  const said = {
+    confirmed_at: isoSecondAt({ nowMs: now.getTime() }),
+    vault: machineRecordKey(vault)
+  };
+  const added = Object.fromEntries(entries.map(([name, entry]) => [name, { digest: digestOf(name, entry), ...said }]));
+  changeConfirmed(path, (places) => {
+    for (const place of confirmedPlaces(vault, protectToOwner)) {
+      places[place] = { ...places[place], ...added };
     }
-    return entries.length > 0;
+    return true;
   });
 }
 function forgetConfirmed(vault, name, protectToOwner) {
-  const path = machineRecordFile(CONFIRMED_FILE);
-  if (!existsSync15(path))
+  const path = machineRecordToClear(vault, CONFIRMED_FILE);
+  if (path === null || !existsSync15(path))
     return;
-  const inVault = machineRecordKey(join49(vault, DERIVED_STORE_DIR, "secrets"));
-  const keys = new Set([...confirmedPlaces(vault, protectToOwner), inVault]);
-  try {
-    changeConfirmed(path, [...keys], (names) => Object.hasOwn(names, name) && delete names[name]);
-  } catch (err) {
-    if (machineRecordPath(vault, CONFIRMED_FILE) !== null)
-      throw err;
-  }
+  const here = confirmedPlaces(vault, protectToOwner);
+  const own = machineRecordKey(vault);
+  changeConfirmed(path, (places) => {
+    let changed = false;
+    for (const [place, names] of Object.entries(places)) {
+      if (!Object.hasOwn(names, name))
+        continue;
+      if (!here.includes(place) && names[name]?.vault !== own)
+        continue;
+      const { [name]: _removed, ...left } = names;
+      places[place] = left;
+      changed = true;
+    }
+    return changed;
+  });
 }
 function toMetadata(name, entry) {
   const stored = entry ?? {};

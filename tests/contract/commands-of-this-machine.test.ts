@@ -199,6 +199,7 @@ function takesRuntime(node: ts.Node): boolean {
     const names =
       ts.isElementAccessExpression(parent) ||
       ts.isBindingElement(parent) ||
+      (ts.isPropertyAssignment(parent) && parent.name === node) ||
       ts.isComputedPropertyName(parent);
     if (!names) return false;
   }
@@ -265,6 +266,7 @@ describe("what starts a process", () => {
       `const runtime = own ? globalThis.Bun satisfies object : other;`,
       `const { "Bun": runtime } = globalThis;`,
       `const { ["Bun"]: runtime } = globalThis;`,
+      `({ "Bun": runtime } = globalThis);`,
       `const runtime = Bun satisfies { version: string };`,
       `const { Bun: runtime } = globalThis;\nruntime.spawn([x]);`,
       `(globalThis as Host)["Bun"].spawn([x]);`,
