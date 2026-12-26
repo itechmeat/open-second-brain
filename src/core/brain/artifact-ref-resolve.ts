@@ -1065,9 +1065,9 @@ const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
 
 /** The name in what a link calls its target: no way there, no lines, no `.md`. */
 export const calledName = (called: string): string =>
-  [LINK_START_RE, /[\\/]$/u, LINK_LINES_RE, LINK_LINES_RE, NOTE_EXT_RE].reduce(
+  [LINK_START_RE, ROW_BAR_RE, LINK_BLOCK_RE, LINK_LINES_RE, LINK_LINES_RE, NOTE_EXT_RE].reduce(
     (name, part) => name.replace(part, ""),
-    called.trim(),
+    called.trim().replaceAll("\\", "/"),
   );
 
 /**

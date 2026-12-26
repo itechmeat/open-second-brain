@@ -33,6 +33,8 @@ const LINKS = [
   // Names that end as a place in a page does.
   "[[Size:L]]",
   "[[Pit:12]]",
+  // A path with its lines, as plain text.
+  "Notes/deep/Cavern.md:L3-L9",
   // A rule, live and retired, whose id stands in another letter case.
   "[[pref-QUARRIED]]",
   "[it](pref-QUARRIED.md)",
@@ -44,12 +46,18 @@ const LINKS = [
     `[[${id}\\|a label]]`,
     `[[${id}:L3-L9]]`,
     `[[./${id}]]`,
+    `[[.\\${id}]]`,
+    `[[${id}^b1]]`,
     `[it](${id}.md)`,
     `[it](./${id}.md)`,
     `[it](<${id}.md>)`,
     `[it](${encodeURIComponent(id)}.md#part)`,
   ]),
 ];
+/** In a log row alone: a name in the form of an id, before a line that is not finished. */
+const LOGGED = "[[ret-ro:]]";
+/** As a whole reference alone: the page of a rule that is gone may have been private. */
+const GONE = "[[pref-nowhere.md:12]]";
 const NAMES = [
   ...PRIVATE.flatMap(plainNamesOf),
   "the old pit",
@@ -71,7 +79,7 @@ const OPEN = [
 /** One mark for each text of each kind of record. */
 const marksOf = (kind: string, texts: ReadonlyArray<string>) =>
   texts.map((text, index) => ({ text, mark: `${kind}zq${index}q` }));
-const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES]);
+const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES, LOGGED, GONE]);
 /** The second of the artifacts one event lists. */
 const LISTED = marksOf("l", ["Quarry", "[[Cavern]]", "Notes/deep/Cavern"]);
 /** The rule an event is about, by its id alone. */
@@ -88,7 +96,7 @@ const RULES = marksOf("p", [
   "PREF-QUARRIED|a label",
 ]);
 const OPEN_RULES = marksOf("q", ["pref-shared"]);
-const SENTENCES = marksOf("s", LINKS);
+const SENTENCES = marksOf("s", [...LINKS, LOGGED]);
 const RECALLS = marksOf("r", [...LINKS, ...NAMES]);
 const OPEN_ARTIFACTS = marksOf("x", OPEN);
 const OPEN_LISTED = marksOf("w", ["Meadow", "Plan.md"]);

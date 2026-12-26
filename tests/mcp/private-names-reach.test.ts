@@ -1449,9 +1449,10 @@ describe("on page files", () => {
             expect([...seen[index]!, ...used[index]!]).toEqual([]);
             continue;
           }
-          // A link that starts with a dot, or to an id with a space in it, may be
-          // held back with the private rule that has the id today.
-          const isPlain = (nth: number): boolean => slug === "again" && (all || nth !== 1);
+          // A link that starts with a dot may be held back with the private rule
+          // that has the id today, and so may one to an id with a space in it.
+          const isPlain = (nth: number): boolean =>
+            slug === "again" ? all || nth !== 1 : all && links[nth]!.startsWith("[it]");
           const plain = marks[index]!.filter((_, nth) => isPlain(nth));
           expect(seen[index]).toEqual(expect.arrayContaining(plain));
           expect(used[index]).toEqual(expect.arrayContaining(plain));
