@@ -10,9 +10,10 @@
  * code or a character reference in Obsidian or in CommonMark as one code
  * span. The rule is the same for a record that never passed the write
  * check, so whatever arrived by sync, nothing of it renders, opens a
- * block or loads anything. The one frame the page draws from a record's
- * own lines is the blocks of details (change pulse-notices, design D6):
- * the list lines an author wrote become lists the page writes itself.
+ * block or loads anything. What the page does form from a record is the
+ * blocks and marks of details that `../pulse/details-blocks.ts` read
+ * (changes pulse-notices, design D6, and pulse-short-titles, design D6):
+ * the page writes them itself, and the text between them by the rule.
  *
  * The rule, as the design states it:
  *
@@ -21,9 +22,8 @@
  *    become `\n`. A
  *    single-line field (`"single-line"`) collapses every run of white
  *    space to one space and is trimmed. Details (`"details"`) are read
- *    as blocks by `pulseDetailsBlocks` (`../pulse/details-blocks.ts`):
- *    paragraphs, ordered lists that keep their author's numbers and
- *    unordered lists, each line without the white space at its ends.
+ *    as blocks by `pulseDetailsBlocks`, and each line of a block as text
+ *    and marks by `pulseDetailsSpans`.
  *  - **Fragments.** On each line, the first match of F1 to F16 below,
  *    leftmost first and longest at a position, non-overlapping, is a
  *    fragment; the search goes on after it. Every backslash is one, so
@@ -34,7 +34,7 @@
  *    position only, so no block opens and no table forms: a heading
  *    marker, a list, quote or table marker, a callout marker, an ordered
  *    item's number, a line of `=` or `-` alone, a run of `$` and a table
- *    delimiter row.
+ *    delimiter row. The text of a heading and of a cell starts no line.
  *  - **Code span.** A fragment is one code span: a fence one backtick
  *    longer than the longest run of backticks inside it (at least one),
  *    with a space inside the fence on a side where the fragment starts or
@@ -47,12 +47,22 @@
  *    a details line under `> `, and `>` alone between two blocks. An
  *    ordered item is its author's number, a full stop and its text
  *    (`> 3. text`), an unordered item a dash and its text (`> - text`),
- *    whatever marker the author wrote, and a further line of an item
- *    stands under the item's text. The marker is the page's own, so it is
- *    neither a code span nor behind a backslash; the item's text is
- *    written by the rule above. A single-line field is written behind the
- *    page's own prefix (the token of an item line, `- ` of a work line,
- *    `## Project: ` of a group), never at the start of a line.
+ *    whatever marker the author wrote, and a further line of an item, or a
+ *    block inside it, stands under the item's text. The marker is the
+ *    page's own, so it is neither a code span nor behind a backslash; the
+ *    item's text is written by the rule above. A single-line field is
+ *    written behind the page's own prefix (the token of an item line, `- `
+ *    of a work line, `## Project: ` of a group), never at the start of a
+ *    line.
+ *  - **Marks.** Bold and italic keep their author's marks, a named link is
+ *    `[text](address)` and a bare one `<address>`, whole. A code block has
+ *    a fence longer than any run of backticks in it and no language, since
+ *    a plugin of the editor may run a block by its language. Inline code
+ *    that starts with `=` or `$=` is a query or a script to a known
+ *    plugin, so these signs stand before the span as character references.
+ *    A vertical line in a cell is a character reference outside every
+ *    span. Where a line holds marks and two or more `$` or `~`, each of
+ *    these is a code span, so no pair forms across the marks.
  *
  * The page's fixed words (states, kinds, the title, the marks) never pass
  * through here. The task board's shared escape (`escapeBoardText`) stays
@@ -61,13 +71,17 @@
 
 import type { ViewPulseOperations } from "./ports.ts";
 
+type DetailsBlock = ReturnType<ViewPulseOperations["pulseDetailsBlocks"]>[number];
+type DetailsSpan = ReturnType<ViewPulseOperations["pulseDetailsSpans"]>[number];
+type DetailsItem = Extract<DetailsBlock, { items: unknown }>["items"][number];
+
 /** The kind of a record field: one line, or details of several lines. */
 export type PulseTextKind = "single-line" | "details";
 
-/** What a field takes from the pulse board: its line breaks and the blocks of its details. */
+/** What a field takes from the pulse board: its line breaks, and the blocks and marks of its details. */
 export type PulseTextOperations = Pick<
   ViewPulseOperations,
-  "PULSE_LINE_BREAK_CHARS" | "pulseDetailsBlocks"
+  "PULSE_LINE_BREAK_CHARS" | "pulseDetailsBlocks" | "pulseDetailsSpans"
 >;
 
 /** The render of one field ({@link pulseTextRenderer}). */
@@ -151,16 +165,38 @@ function longestBacktickRun(fragment: string): number {
 /** `fragment` as one code span: its fence, its padding and the fragment. */
 function codeSpan(fragment: string): string {
   const fence = "`".repeat(longestBacktickRun(fragment) + 1);
-  const spacesOnly = fragment.trim() === "";
-  const padStart = fragment.startsWith("`") || spacesOnly;
-  const padEnd = fragment.endsWith("`") || spacesOnly;
+  // One space on both sides is what a reader takes away.
+  const spaced = fragment.startsWith(" ") && fragment.endsWith(" ");
+  const padStart = fragment.startsWith("`") || spaced;
+  const padEnd = fragment.endsWith("`") || spaced;
   return `${fence}${padStart ? " " : ""}${fragment}${padEnd ? " " : ""}${fence}`;
 }
 
+/** The signs that pair across the marks of a line: math, and a strike of some readers. */
+const PAIRED_SIGN = /[$~]+/y;
+
+/** Where a text stands: whether it starts a line, and whether signs that pair stand on both sides of a mark. */
+interface TextPlace {
+  readonly lineStart: boolean;
+  readonly pairs: boolean;
+}
+
+/** A piece of a written line: a code span of the record's text, or Markdown as it stands. */
+interface Piece {
+  readonly text: string;
+  readonly code: boolean;
+  /** Whether the record's author wrote the code, not the rule. */
+  readonly authored?: boolean;
+}
+
 /** The first fragment at `at` in `line`, or `null`: longest at that position. */
-function fragmentAt(line: string, at: number, lineStart: boolean): string | null {
+function fragmentAt(line: string, at: number, place: TextPlace): string | null {
   let found: string | null = null;
-  const expressions = lineStart ? [...FRAGMENTS, ...LINE_START] : FRAGMENTS;
+  const expressions = [
+    ...FRAGMENTS,
+    ...(at === 0 && place.lineStart ? LINE_START : []),
+    ...(place.pairs ? [PAIRED_SIGN] : []),
+  ];
   for (const expression of expressions) {
     expression.lastIndex = at;
     const match = expression.exec(line);
@@ -169,64 +205,174 @@ function fragmentAt(line: string, at: number, lineStart: boolean): string | null
   return found;
 }
 
-/**
- * The fragment at `at`, with every fragment that begins exactly where it
- * ends: two spans written back to back (`` `<b>``` ` `` ``) would read as
- * one span with a run of three backticks between, so fragments with no
- * text between them share one code span.
- */
-function fragmentFrom(line: string, at: number): string | null {
-  let fragment = fragmentAt(line, at, at === 0);
-  if (fragment === null) return null;
-  let end = at + fragment.length;
-  for (
-    let next = fragmentAt(line, end, false);
-    next !== null;
-    next = fragmentAt(line, end, false)
-  ) {
-    fragment += next;
-    end += next.length;
-  }
-  return fragment;
-}
-
-/** One line with every fragment as a code span. */
-function renderLine(line: string): string {
-  let out = "";
+/** `text` as pieces: every fragment code, the text between them as it is. */
+function literalPieces(text: string, place: TextPlace): Piece[] {
+  const pieces: Piece[] = [];
+  let from = 0;
   let at = 0;
-  while (at < line.length) {
-    const fragment = fragmentFrom(line, at);
+  // Behind the last closing bracket an opening one is a fragment of its own:
+  // told here, so a long run of them is not searched to its end each time.
+  const closed = text.lastIndexOf("]");
+  while (at < text.length) {
+    const alone = at > closed ? /^!?\[/u.exec(text.slice(at, at + 2)) : null;
+    const fragment = alone !== null ? alone[0] : fragmentAt(text, at, place);
     if (fragment === null) {
-      out += line[at];
       at += 1;
       continue;
     }
-    out += codeSpan(fragment);
+    if (at > from) pieces.push({ text: text.slice(from, at), code: false });
+    pieces.push({ text: fragment, code: true });
     at += fragment.length;
+    from = at;
+  }
+  if (from < text.length) pieces.push({ text: text.slice(from), code: false });
+  return pieces;
+}
+
+/**
+ * Code the author wrote as Markdown. A span that starts with `=` or `$=`
+ * is a query or a script to a plugin of the editor, so these signs stand
+ * before it as character references.
+ */
+function authoredSpan(code: string): string {
+  const signs = /^\$?=+/u.exec(code)?.[0] ?? "";
+  const rest = code.slice(signs.length);
+  const references = Array.from(signs, (sign) => `&#${sign.charCodeAt(0)};`).join("");
+  return references + (rest === "" ? "" : codeSpan(rest));
+}
+
+/**
+ * `pieces` as one line. Code pieces that touch share one span: two spans
+ * written back to back (`` `<b>``` ` `` ``) would read as one span with a
+ * run of three backticks between. In a `cell` a vertical line is a
+ * character reference, outside every span.
+ */
+function writtenLine(pieces: ReadonlyArray<Piece>, cell = false): string {
+  let out = "";
+  for (let i = 0; i < pieces.length; i += 1) {
+    if (!pieces[i]!.code) {
+      out += cell ? pieces[i]!.text.replaceAll("|", "&#124;") : pieces[i]!.text;
+      continue;
+    }
+    let code = "";
+    let authored = false;
+    for (; i < pieces.length && pieces[i]!.code; i += 1) {
+      code += pieces[i]!.text;
+      authored ||= pieces[i]!.authored === true;
+    }
+    i -= 1;
+    out += (cell ? code.split("|") : [code])
+      .map((part) => (part === "" ? "" : authored ? authoredSpan(part) : codeSpan(part)))
+      .join("&#124;");
   }
   return out;
 }
 
-/** The lines of a list item under `marker`: the first behind it, the others under its text. */
-function itemLines(marker: string, lines: ReadonlyArray<string>): string[] {
+/** One line with every fragment as a code span. */
+function renderLine(line: string): string {
+  return writtenLine(literalPieces(line, { lineStart: true, pairs: false }));
+}
+
+/** `target` as the address of a named link: what would read as a character reference is none. */
+const linkAddress = (target: string): string => target.replace(/&(?=#?[A-Za-z0-9]+;)/gu, "&amp;");
+
+/** The spans of a line as pieces: the page's own marks, and the text between them by the rule. */
+function spanPieces(spans: ReadonlyArray<DetailsSpan>, place: TextPlace): Piece[] {
+  const own = (text: string): Piece => ({ text, code: false });
+  return spans.flatMap((span, i): Piece[] => {
+    const inside = { ...place, lineStart: place.lineStart && i === 0 && span.kind === "text" };
+    if (span.kind === "text") return literalPieces(span.text, inside);
+    if (span.kind === "code") return [{ text: span.text, code: true, authored: true }];
+    const pieces = spanPieces(span.spans, inside);
+    if (span.kind !== "link") {
+      const mark = own(span.kind === "strong" ? "**" : span.mark);
+      return [mark, ...pieces, mark];
+    }
+    const host = span.host === null ? [] : literalPieces(` (${span.host})`, inside);
+    if (span.bare) return [own(`<${span.target}>`), ...host];
+    // A bracket and an exclamation mark at the start of a quote would open a callout.
+    if (!pieces[0]!.code && pieces[0]!.text.startsWith("!"))
+      pieces.splice(0, 1, own("&#33;"), own(pieces[0]!.text.slice(1)));
+    return [own("["), ...pieces, own(`](${linkAddress(span.target)})`), ...host];
+  });
+}
+
+/** One line of details as Markdown with its marks, by where it stands. */
+type LineWriter = (text: string, where?: "line" | "heading" | "cell") => string;
+
+/** The writer of the lines of details by the rules of the pulse board `pulse`. */
+function lineWriter(pulse: PulseTextOperations): LineWriter {
+  return (text, where = "line") => {
+    const spans = pulse.pulseDetailsSpans(text);
+    const marked = spans.some((span) => span.kind !== "text");
+    const pairs = marked && ["$", "~"].some((sign) => text.split(sign, 3).length === 3);
+    return writtenLine(spanPieces(spans, { lineStart: where === "line", pairs }), where === "cell");
+  };
+}
+
+/** A table as Markdown: its header, the line of dashes, its rows. */
+function tableLines(block: Extract<DetailsBlock, { kind: "table" }>, write: LineWriter): string[] {
+  const row = (cells: ReadonlyArray<string>): string =>
+    `| ${cells.map((cell) => write(cell, "cell")).join(" | ")} |`;
+  const dashes = block.align.map((align) => {
+    if (align === "center") return ":-:";
+    if (align === "right") return "--:";
+    return align === "left" ? ":--" : "---";
+  });
+  return [row(block.header), `| ${dashes.join(" | ")} |`, ...block.rows.map(row)];
+}
+
+/** Whether `block` can stand right under a line of text, with no blank line to part the two. */
+const joinsText = (block: DetailsBlock): boolean =>
+  block.kind === "unordered" || (block.kind === "ordered" && block.items[0]!.number === 1);
+
+/** The lines of a list item under `marker`: the first behind it, the others and its blocks under its text. */
+function itemLines(marker: string, item: DetailsItem, write: LineWriter): string[] {
   const under = " ".repeat(marker.length + 1);
-  return lines.map((line, i) => `> ${i === 0 ? `${marker} ` : under}${renderLine(line)}`);
+  const lines = item.lines.map((line, i) => `${i === 0 ? `${marker} ` : under}${write(line)}`);
+  (item.blocks ?? []).forEach((block, i) => {
+    if (i > 0 || !joinsText(block)) lines.push("");
+    for (const line of blockLines(block, write)) lines.push(line === "" ? "" : under + line);
+  });
+  return lines;
+}
+
+/** The lines of one block of the details, without the prefix of the quote they stand in. */
+function blockLines(block: DetailsBlock, write: LineWriter): string[] {
+  switch (block.kind) {
+    case "paragraph":
+      return block.lines.map((line) => write(line));
+    case "heading":
+      return [`#### ${write(block.text, "heading")}`];
+    case "table":
+      return tableLines(block, write);
+    case "quote":
+      return blocksLines(block.blocks, write).map((line) => (line === "" ? ">" : `> ${line}`));
+    case "code": {
+      const longest = block.lines.reduce(
+        (most, line) => Math.max(most, longestBacktickRun(line)),
+        2,
+      );
+      const fence = "`".repeat(longest + 1);
+      return [fence, ...block.lines, fence];
+    }
+    case "ordered":
+      return block.items.flatMap((item) => itemLines(`${item.number}.`, item, write));
+    default:
+      return block.items.flatMap((item) => itemLines("-", item, write));
+  }
+}
+
+/** The lines of `blocks`, an empty one between two. */
+function blocksLines(blocks: ReadonlyArray<DetailsBlock>, write: LineWriter): string[] {
+  return blocks.flatMap((block, i) => [...(i > 0 ? [""] : []), ...blockLines(block, write)]);
 }
 
 /** The details `value` as the quote block of its item, block by block. */
 function renderDetails(value: string, pulse: PulseTextOperations): string {
-  const out: string[] = [];
-  for (const block of pulse.pulseDetailsBlocks(value)) {
-    if (out.length > 0) out.push(">");
-    if (block.kind === "paragraph") {
-      for (const line of block.lines) out.push(`> ${renderLine(line)}`);
-    } else if (block.kind === "ordered") {
-      for (const item of block.items) out.push(...itemLines(`${item.number}.`, item.lines));
-    } else {
-      for (const item of block.items) out.push(...itemLines("-", item.lines));
-    }
-  }
-  return out.join("\n");
+  return blocksLines(pulse.pulseDetailsBlocks(value), lineWriter(pulse))
+    .map((line) => (line === "" ? ">" : `> ${line}`))
+    .join("\n");
 }
 
 /**

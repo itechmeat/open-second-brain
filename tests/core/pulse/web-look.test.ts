@@ -289,12 +289,49 @@ describe("the details as blocks (change pulse-notices, D6)", () => {
     // its own, each item is a column for the number and one for the text,
     // and the unordered list keeps its discs.
     expect(prop(baseRule(".details ol"), "list-style")).toBe("none");
+    // The column of the numbers is the indent of the ordered list.
+    expect(prop(baseRule(".details ol"), "padding-inline-start")).toBe("0");
     // The column holds three digits and the full stop after them.
     expect(prop(baseRule(".details ol > li"), "grid-template-columns")).toBe("4ch minmax(0, 1fr)");
     expect(prop(baseRule(".details ul"), "list-style-type")).toBe("disc");
     // The numbers are one column: figures of one width, set to the end.
     expect(prop(baseRule(".details .num"), "font-variant-numeric")).toBe("tabular-nums");
     expect(prop(baseRule(".details .num"), "text-align")).toBe("end");
+  });
+
+  test("a link is told by its underline, never by the accent, and reads on every ground of an item", () => {
+    const link = baseRule(".details a");
+    expect(prop(link, "text-decoration")).toBe("underline");
+    expect(prop(link, "color")).toBe("var(--ink)");
+    expect(rulesOf(style()).some((r) => /\.details a:focus/.test(r.selector))).toBe(false);
+    expect(prop(baseRule(".details .link-host"), "color")).toBe("var(--faint)");
+    for (const [name, body] of namedThemes()) {
+      const grounds = ["--surface", "--sunken", "--blocked-wash", "--accent-wash", "--code-wash"];
+      for (const ground of grounds) {
+        const ratio = contrast(prop(body, "--ink") ?? "", prop(body, ground) ?? "");
+        expect({ name, ground, reads: ratio >= 4.5 }).toEqual({ name, ground, reads: true });
+      }
+      // Inline code keeps the muted colour of its line on the wash of code.
+      const code = contrast(prop(body, "--muted") ?? "", prop(body, "--code-wash") ?? "");
+      expect({ name, code: code >= 4.5 }).toEqual({ name, code: true });
+    }
+  });
+
+  test("a table and a code block scroll in their own box, a cell breaks between words only", () => {
+    const boxes = rulesOf(style()).find((r) =>
+      /^\.details \.table-box,\s*\.details pre$/.test(r.selector),
+    );
+    expect(prop(boxes?.body ?? "", "overflow-x")).toBe("auto");
+    expect(prop(boxes?.body ?? "", "max-inline-size")).toBe("100%");
+    expect(prop(baseRule(".details :is(th, td)"), "overflow-wrap")).toBe("break-word");
+    expect(prop(baseRule(".details pre"), "overflow-wrap")).toBe("normal");
+    // The inner lists step in less than the outer one: four levels fit a phone.
+    expect(prop(baseRule(".details li ul"), "padding-inline-start")).toBe("1.15em");
+  });
+
+  test("a heading of the details is a strong line of the text's own size", () => {
+    expect(prop(baseRule(".details h4"), "font-size")).toBe("inherit");
+    expect(prop(baseRule(".details :is(h4, strong, th)"), "color")).toBe("var(--ink)");
   });
 
   test("no rule of the details sets a fixed width or keeps a long word on one line", () => {
@@ -619,7 +656,8 @@ describe("nothing from outside the file", () => {
     expect(text).not.toMatch(/rel="stylesheet"/i);
     expect(text).not.toMatch(/@font-face/i);
     expect(text).not.toMatch(/@import/i);
-    expect(text).not.toMatch(/url\(/i);
+    // The script reads one address, to tell the host of a link; it loads nothing.
+    expect(text.replace("new URL(address)", "")).not.toMatch(/url\(/i);
     expect(text).not.toMatch(/https?:/i);
     expect(text).not.toMatch(/\/\/[a-z0-9]/i);
   });

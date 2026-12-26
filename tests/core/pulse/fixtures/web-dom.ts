@@ -31,24 +31,36 @@ export const ALLOWED_TAGS: ReadonlySet<string> = new Set([
   "a",
   "aside",
   "b",
+  "blockquote",
   "br",
   "button",
+  "code",
   "dd",
   "details",
   "div",
   "dl",
   "dt",
+  "em",
   "h2",
   "h3",
+  "h4",
   "header",
   "li",
   "ol",
   "p",
+  "pre",
   "section",
   "span",
+  "strong",
   "summary",
+  "table",
+  "tbody",
+  "td",
   "textarea",
+  "th",
+  "thead",
   "time",
+  "tr",
   "ul",
 ]);
 
@@ -56,6 +68,8 @@ export const ALLOWED_TAGS: ReadonlySet<string> = new Set([
  * Attributes the page may set: none of them loads or runs anything. `href`
  * and `id` carry only a group's position (`#g1`, `g1`) and `value` only the
  * number of a list item of the details; the tests hold them to that shape.
+ * A link of the details carries in `href` the address its reader took, and
+ * `target` and `rel` as `web-details.test.ts` pins them.
  */
 export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "aria-busy",
@@ -71,7 +85,9 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "lang",
   "id",
   "readonly",
+  "rel",
   "tabindex",
+  "target",
   "title",
   "type",
   "value",

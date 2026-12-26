@@ -338,9 +338,9 @@ describe("agent text on the page", () => {
     expect(shown).toContain("Pick `` ` ``a`` ` `` or `_`b`_`: see `www.example.com`");
     expect(shown).toContain("- now: Ship `*`v2`*` per `[the plan](https://example.com/p)`");
     expect(shown).toContain("- recent: 50% `%%done`");
-    // The list lines an author wrote are a list the page writes itself;
-    // the text of each item stays literal (change pulse-notices, D6).
-    expect(shown).toContain("> - first\n> - `**`second`**`");
+    // The list lines and the marks an author wrote in details are the
+    // page's own (changes pulse-notices, D6, and pulse-short-titles, D6).
+    expect(shown).toContain("> - first\n> - **second**");
     expect(outsideSpans(shown.replace(/^.*\n/u, ""))).not.toContain("\\");
   });
 
@@ -387,19 +387,25 @@ describe("agent text on the page", () => {
     );
     const shown = text();
     expect(shown).toContain("attacker");
-    // Every image, tag and link definition sits inside a code span: the
-    // addresses are visible text, and nothing outside a span could render.
+    // Every image, tag and link definition sits inside a code span, and
+    // nothing outside a span could load. An address in the details is a link
+    // to itself, which opens on a press only (change pulse-short-titles).
     expect(shown).toContain("Pick `![](https://attacker.example/p.png?d=1)`");
     expect(shown).toContain(
-      '> `<img src="https://attacker.example/q.png">`\n> `![x][r]`\n>\n> `[r]: https://attacker.example/r.png`',
+      '> `<img src="`<https://attacker.example/q.png>">\n> `![x][r]`\n>\n> `[r]: `<https://attacker.example/r.png>',
     );
     const outside = outsideSpans(shown.replace(/^.*\n/u, ""));
     expect(outside).not.toMatch(/!\[|<img|\[r\]:/u);
     expect(outside).not.toContain("\\");
     const html = commonMarkHtml(shown.replace(/^.*\n/u, ""));
-    expect(html).not.toMatch(/<(?:a|img)\b/u);
+    expect(html).not.toMatch(/<img\b/u);
     expect(html).not.toContain("<!--");
-    expect(html).toContain("[r]: https://attacker.example/r.png");
+    expect([...(html.match(/<a .*?<\/a>/gu) ?? [])]).toEqual(
+      ["q", "r"].map((name) => {
+        const address = `https://attacker.example/${name}.png`;
+        return `<a href="${address}">${address}</a>`;
+      }),
+    );
   });
 });
 
@@ -937,7 +943,7 @@ describe("the layout of the page (design D7)", () => {
         "=3.1 open · question · blocked · agent-other · since 2026-11-02: From the other machine",
         "",
         "=2.2 answered (waits for the agent) · question · blocked · agent-raiser · since 2026-11-02: Answered one",
-        "> `## `Plan",
+        "> #### Plan",
         ">",
         "> - first",
         "",

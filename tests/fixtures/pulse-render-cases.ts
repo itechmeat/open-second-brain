@@ -7,11 +7,13 @@
  * The expected text is the Markdown the renderer writes for the field on
  * its own (no line prefix of the page around it): a fragment is one code
  * span, text between fragments is as written, details lines are under
- * `> `, a list line behind the marker the page writes for it.
+ * `> `, a list line behind the marker the page writes for it, and the
+ * marks its author wrote are the page's own.
  */
 import { HtmlRenderer, Parser } from "commonmark";
 
 import { PULSE_SNAPSHOT_SCHEMA } from "../../src/core/pulse/constants.ts";
+import type { PulseListingGroup } from "../../src/core/pulse/index.ts";
 import type {
   PulseSnapshot,
   SnapshotGroup,
@@ -276,12 +278,12 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
   c(
     "the details of the spec",
     '## Plan\n- first\n<img src="x">',
-    '> `## `Plan\n>\n> - first\n>\n> `<img src="x">`',
+    '> #### Plan\n>\n> - first\n>\n> `<img src="x">`',
   ),
   c(
     "trimmed lines and dropped end lines",
     "  \n ## Plan \n\n- first  \n\n",
-    "> `## `Plan\n>\n> - first",
+    "> #### Plan\n>\n> - first",
   ),
   c("carriage returns", "a\r\nb\rc", "> a\n> b\n> c"),
   c("one empty line", "\n", ""),
@@ -290,12 +292,12 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
   c(
     "a table under its header row",
     "a | b\n:--- | ---:\nx | y",
-    "> a | b\n> `:--- | ---:`\n> x | y",
+    "> | a | b |\n> | :-- | --: |\n> | x | y |",
   ),
   c(
     "a table with outer pipes",
     "| a | b |\n|:---|---:|\n| x | y |",
-    "> `|` a | b |\n> `|:---|---:|`\n> `|` x | y |",
+    "> | a | b |\n> | :-- | --: |\n> | x | y |",
   ),
   c(
     "a processing instruction keeps the next line",
@@ -307,7 +309,7 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
   c(
     "line and paragraph separators break the line",
     "a\u2028# h\u2029- i",
-    "> a\n> `# `h\n>\n> - i",
+    "> a\n>\n> #### h\n>\n> - i",
   ),
   c(
     "a paragraph separator before the backticks of a long code span",
@@ -315,6 +317,57 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
     "> `%%`\n> a ```` ``` ```` b",
   ),
   c("display math over lines", "$$\n\\href{x}{y}\n$$", "> `$$`\n> `\\`href{x}{y}\n> `$$`"),
+  // The blocks and marks of change pulse-short-titles, design D6.
+  c("a line of dashes of another count", "a | b\n---|---|---", "> a | b\n> `---|---|---`"),
+  c("marks and the text between them", "**a <b>** _c_ `d` *e", "> **a `<b>`** _c_ `d` `*`e"),
+  c(
+    "links: a named one, a bare one, one that names another host",
+    "See [the page](https://e.fr/a_(b)), https://e.fr/x?y=1&z. [good.fr](https://evil.test/)",
+    "> See [the page](https://e.fr/a_(b)), <https://e.fr/x?y=1&z>. [good.fr](https://evil.test/) (evil.test)",
+  ),
+  c(
+    "an address that would read as a character reference",
+    "[a](https://e.fr/?x&copy;=1)",
+    "> [a](https://e.fr/?x&amp;copy;=1)",
+  ),
+  c(
+    "code with backticks and with spaces at both ends",
+    "``a`b`` and ``  c  ``",
+    "> ``a`b`` and `  c  `",
+  ),
+  c("code beside a fragment", "<b>`x`", "> `<b>x`"),
+  c(
+    "code a plugin would run",
+    "`= this.file` `$=dv.x` `==` `a=b`",
+    "> &#61;` this.file` &#36;&#61;`dv.x` &#61;&#61; `a=b`",
+  ),
+  c(
+    "a code block whose first line names a language and whose lines hold fences",
+    "```dataviewjs\n````x\n  dv.x \n```",
+    "> `````\n> ````x\n>   dv.x \n> `````",
+  ),
+  c(
+    "vertical lines inside a cell, in text and in code",
+    "| a |\n|---|\n| x\\|y `p\\|=q` |",
+    "> | a |\n> | --- |\n> | x&#124;y `p`&#124;&#61;`q` |",
+  ),
+  c(
+    "two dollar signs and two tildes around a mark",
+    "$5 **x** 6$ ~a and $b ~",
+    "> `$`5 **x** 6`$` `~a and $b ~`",
+  ),
+  c("one dollar sign beside a mark", "a $5 **x** ~a", "> a $5 **x** ~a"),
+  c(
+    "a quote whose link would open a callout",
+    "> [!note](https://e.fr)\n> - x",
+    "> > [&#33;note](https://e.fr)\n> >\n> > - x",
+  ),
+  c("a heading that starts like a list", "# 1. First - `x`", "> #### 1. First - `x`"),
+  c(
+    "lists and code inside items",
+    "1. a\n   - b\n     c\n  d\n2. e\n   3. f\n   4. g\n3. h\n   ```\n   x\n\n   y\n   ```",
+    "> 1. a\n>    - b\n>      c\n>\n>    d\n> 2. e\n>\n>    3. f\n>    4. g\n> 3. h\n>\n>    ```\n>    x\n>\n>    y\n>    ```",
+  ),
 ];
 
 /**
@@ -483,6 +536,125 @@ export function commonMarkNodes(markdown: string): string[] {
     nodes.push(node.type === "heading" ? `heading${node.level}` : node.type);
   }
   return nodes;
+}
+
+/** `text` without white space, as one leaf of a tree; none when nothing is left. */
+const leaf = (text: string): string => {
+  const packed = withoutSpace(text);
+  return packed === "" ? "" : JSON.stringify(packed);
+};
+
+/** An address as every writer of it spells it: what CommonMark encodes decoded again. */
+const spelled = (address: string): string => {
+  try {
+    return decodeURI(address);
+  } catch {
+    return address;
+  }
+};
+
+/** What ends one run of text and starts the next in the trees below. */
+const joinLeaves = (parts: ReadonlyArray<string | { readonly text: string }>): string => {
+  let out = "";
+  let text = "";
+  for (const part of parts) {
+    if (typeof part !== "string") {
+      text += part.text;
+      continue;
+    }
+    out += leaf(text) + part;
+    text = "";
+  }
+  return out + leaf(text);
+};
+
+/**
+ * `markdown` read by CommonMark as one line: every block and mark by its
+ * name with what it holds, code spans as the text they show, no white
+ * space. A table is no CommonMark: its lines read as a paragraph.
+ */
+export function commonMarkTree(markdown: string): string {
+  type Node = ReturnType<Parser["parse"]>;
+  const names: Record<string, string> = {
+    block_quote: "quote",
+    item: "li",
+    paragraph: "p",
+    strong: "b",
+    emph: "i",
+  };
+  const read = (node: Node): string | { readonly text: string } => {
+    if (node.type === "text" || node.type === "code") return { text: node.literal ?? "" };
+    if (node.type === "softbreak") return { text: "" };
+    if (node.type === "code_block") return `pre(${leaf(node.literal ?? "")})`;
+    const parts: Array<string | { readonly text: string }> = [];
+    for (let at = node.firstChild; at !== null; at = at.next) parts.push(read(at));
+    const inside = joinLeaves(parts);
+    if (node.type === "document") return inside;
+    if (node.type === "link") return `a[${spelled(node.destination ?? "")}](${inside})`;
+    if (node.type === "list") return `${node.listType === "ordered" ? "ol" : "ul"}(${inside})`;
+    if (node.type === "heading") return `h${node.level}(${inside})`;
+    return `${names[node.type] ?? node.type}(${inside})`;
+  };
+  return read(new Parser().parse(markdown)) as string;
+}
+
+/** The board's reader of details, as the door types it. */
+type DetailsReader = Pick<PulseListingGroup, "pulseDetailsBlocks" | "pulseDetailsSpans">;
+type PulseDetailsBlock = ReturnType<DetailsReader["pulseDetailsBlocks"]>[number];
+type PulseDetailsSpan = ReturnType<DetailsReader["pulseDetailsSpans"]>[number];
+
+/** The tree {@link commonMarkTree} must find on the page for the details `text`: the blocks and marks `reader` found, and no other. */
+export function detailsTree(text: string, reader: DetailsReader): string {
+  const spans = (all: ReadonlyArray<PulseDetailsSpan>): Array<string | { text: string }> =>
+    all.flatMap((span) => {
+      if (span.kind === "text" || span.kind === "code") return [{ text: span.text }];
+      const inside = joinLeaves(spans(span.spans));
+      if (span.kind === "strong") return [`b(${inside})`];
+      if (span.kind === "emphasis") return [`i(${inside})`];
+      const link = `a[${spelled(span.target)}](${inside})`;
+      return span.host === null ? [link] : [link, { text: `(${span.host})` }];
+    });
+  const line = (l: string) => spans(reader.pulseDetailsSpans(l));
+  const row = (cells: ReadonlyArray<string>) => [
+    { text: "|" },
+    ...cells.flatMap((cell) => [...line(cell), { text: "|" }]),
+  ];
+  const dashes = { left: ":--", center: ":-:", right: "--:" };
+  const tree = (block: PulseDetailsBlock): string => {
+    if (block.kind === "paragraph") return `p(${joinLeaves(block.lines.flatMap(line))})`;
+    if (block.kind === "heading") return `h4(${joinLeaves(line(block.text))})`;
+    if (block.kind === "quote") return `quote(${joined(block.blocks).map(tree).join("")})`;
+    if (block.kind === "code") return `pre(${leaf(block.lines.join(""))})`;
+    if (block.kind === "table") {
+      const under = block.align.map((align) => (align === null ? "---" : dashes[align]));
+      const lines = [row(block.header), [{ text: `|${under.join("|")}|` }], ...block.rows.map(row)];
+      return `p(${joinLeaves(lines.flat())})`;
+    }
+    const items = block.items.map((item) => {
+      const inner = joined(item.blocks ?? [])
+        .map(tree)
+        .join("");
+      return `li(p(${joinLeaves(item.lines.flatMap(line))})${inner})`;
+    });
+    return `${block.kind === "ordered" ? "ol" : "ul"}(${items.join("")})`;
+  };
+  // CommonMark reads two lists of one kind as one, the blank line between
+  // them aside: the page writes both with one marker.
+  const joined = (blocks: ReadonlyArray<PulseDetailsBlock>): PulseDetailsBlock[] => {
+    const out: PulseDetailsBlock[] = [];
+    for (const block of blocks) {
+      const last = out[out.length - 1];
+      if ("items" in block && last !== undefined && last.kind === block.kind && "items" in last)
+        out[out.length - 1] = {
+          kind: block.kind,
+          items: [...last.items, ...block.items],
+        } as PulseDetailsBlock;
+      else out.push(block);
+    }
+    return out;
+  };
+  const inside = joined(reader.pulseDetailsBlocks(text)).map(tree).join("");
+  return inside === "" ? "" : `quote(${inside})`;
 }
 
 /** The node types a record's text never forms on its own: what renders, opens a block or loads. */

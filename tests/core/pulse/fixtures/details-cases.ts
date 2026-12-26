@@ -1,11 +1,22 @@
 /**
  * The table of details texts and the blocks they are drawn as (change
- * pulse-notices, design D6 "The details of an item as blocks"), shared by
- * the test of the pure function, the test that the page's script holds the
- * same function, and the tests of what the two pages draw.
+ * pulse-notices, design D6 "The details of an item as blocks"), and the
+ * table of lines and their marks (change pulse-short-titles, design D3 to
+ * D5), shared by the test of the pure functions, the test that the page's
+ * script holds the same functions, and the tests of what the two pages
+ * draw.
  */
-import type { PulseDetailsBlock } from "../../../../src/core/pulse/details-blocks.ts";
-import { rightToLeftLetters, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+import type {
+  PulseDetailsAlign,
+  PulseDetailsBlock,
+  PulseDetailsSpan,
+  PulseDetailsUnorderedItem,
+} from "../../../../src/core/pulse/details-blocks.ts";
+import {
+  codePointsMatching,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../../helpers/unicode-samples.ts";
 
 export interface DetailsCase {
   readonly name: string;
@@ -31,6 +42,49 @@ export const ul = (...items: ReadonlyArray<readonly [string, ...string[]]>): Pul
   kind: "unordered",
   items: items.map(([marker, ...lines]) => ({ marker, lines })),
 });
+
+/** An item of a list with the blocks inside it; a marker with a digit makes it an ordered item. */
+export const li = (
+  marker: string,
+  line: string,
+  ...blocks: PulseDetailsBlock[]
+): PulseDetailsUnorderedItem => ({
+  marker,
+  ...(/^\d/u.test(marker) ? { number: Number.parseInt(marker, 10) } : {}),
+  lines: [line],
+  ...(blocks.length > 0 ? { blocks } : {}),
+});
+
+/** A list of the items of {@link li}. */
+export const nested = (...items: PulseDetailsUnorderedItem[]): PulseDetailsBlock =>
+  ({
+    kind: "number" in items[0]! ? "ordered" : "unordered",
+    items,
+  }) as PulseDetailsBlock;
+
+export const h = (marker: string, text: string): PulseDetailsBlock => ({
+  kind: "heading",
+  marker,
+  text,
+});
+
+export const pre = (language: string, ...lines: string[]): PulseDetailsBlock => ({
+  kind: "code",
+  language,
+  lines,
+});
+
+export const quote = (...blocks: PulseDetailsBlock[]): PulseDetailsBlock => ({
+  kind: "quote",
+  blocks,
+});
+
+/** A table: the alignment of its columns, its header, its rows. */
+export const table = (
+  align: PulseDetailsAlign[],
+  header: string[],
+  ...rows: string[][]
+): PulseDetailsBlock => ({ kind: "table", align, header, rows });
 
 /**
  * The shape of the text the owner could not read: an intro, seven options
@@ -187,6 +241,43 @@ export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
     ],
   },
   {
+    name: "numbered items parted by a code block and a text",
+    text: "1. first\n2. second\n```\nrun\n```\n3. third\n\n4. fourth\n\nThen:\n5. fifth",
+    blocks: [
+      ol(["1.", "first"], ["2.", "second"]),
+      { kind: "code", language: "", lines: ["run"] },
+      ol(["3.", "third"]),
+      ol(["4.", "fourth"]),
+      p("Then:"),
+      ol(["5.", "fifth"]),
+    ],
+  },
+  {
+    name: "a single item whose number goes on into a list, inside an item too",
+    text: "- a\n  1. one\n  ```\n  run\n  ```\n- b\n\n1. one\n\nand\n\n2. two\n3. three",
+    blocks: [
+      {
+        kind: "unordered",
+        items: [
+          {
+            marker: "-",
+            lines: ["a", "1. one"],
+            blocks: [{ kind: "code", language: "", lines: ["run"] }],
+          },
+          { marker: "-", lines: ["b"] },
+        ],
+      },
+      ol(["1.", "one"]),
+      p("and"),
+      ol(["2.", "two"], ["3.", "three"]),
+    ],
+  },
+  {
+    name: "single numbered lines whose numbers go on into no list",
+    text: "1. 5 May 2026\n\nand\n\n3. 6 May 2026\n\n5. one\n6. two",
+    blocks: [p("1. 5 May 2026"), p("and"), p("3. 6 May 2026"), ol(["5.", "one"], ["6.", "two"])],
+  },
+  {
     name: "a blank line ends a list, and a list needs two items",
     text: "1) one\n\n2) two",
     blocks: [p("1) one"), p("2) two")],
@@ -225,6 +316,142 @@ export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
       ol(["1)", "one"], ["2)", "two"], ["3)", "three"]),
     ],
   },
+  // The blocks of change pulse-short-titles, design D3.
+  {
+    name: "a list inside an item, to the fourth level, and back out",
+    text: "- a\n  - b\n    - c\n      - d\n        - e\n    - f\n  - g\n- h",
+    blocks: [
+      nested(
+        li(
+          "-",
+          "a",
+          nested(
+            li("-", "b", nested(li("-", "c", ul(["-", "d"], ["-", "e"])), li("-", "f"))),
+            li("-", "g"),
+          ),
+        ),
+        li("-", "h"),
+      ),
+    ],
+  },
+  {
+    name: "a list inside a numbered item, a tab for its indent",
+    text: "1. first\n\t- one\n\t- two\n2. second",
+    blocks: [nested(li("1.", "first", ul(["-", "one"], ["-", "two"])), li("2.", "second"))],
+  },
+  {
+    name: "a numbered list inside an item, its line and what stands behind it",
+    text: "- first\n    1) one\n       more of one\n    2) two\n  of the first\n- second",
+    blocks: [
+      nested(
+        li("-", "first", ol(["1)", "one", "more of one"], ["2)", "two"]), p("of the first")),
+        li("-", "second"),
+      ),
+    ],
+  },
+  {
+    name: "a marker one column deeper is a sibling, not a list of its own",
+    text: "- a\n - b\n- c",
+    blocks: [ul(["-", "a"], ["-", "b"], ["-", "c"])],
+  },
+  {
+    name: "a marker between two levels stays with the inner list",
+    text: "- a\n    - b\n  - c",
+    blocks: [nested(li("-", "a", ul(["-", "b"], ["-", "c"])))],
+  },
+  {
+    name: "one number inside an item is text of the item, as written",
+    text: "- a\n  2. b\n- c",
+    blocks: [ul(["-", "a", "2. b"], ["-", "c"])],
+  },
+  {
+    name: "two kinds of list inside one item",
+    text: "- a\n  - b\n  1. c\n  2. d",
+    blocks: [nested(li("-", "a", ul(["-", "b"]), ol(["1.", "c"], ["2.", "d"])))],
+  },
+  {
+    name: "one numbered line with a list under it",
+    text: "1. Only this\n   - one\n   - two",
+    blocks: [p("1. Only this"), ul(["-", "one"], ["-", "two"])],
+  },
+  {
+    name: "a table between two paragraphs, without a blank line",
+    text: "Before\n| Part | State | Time |\n|:-----|:-----:|-----:|\n| web | ready | 5 |\n| page | | 12 |\nAfter",
+    blocks: [
+      p("Before"),
+      table(
+        ["left", "center", "right"],
+        ["Part", "State", "Time"],
+        ["web", "ready", "5"],
+        ["page", "", "12"],
+      ),
+      p("After"),
+    ],
+  },
+  {
+    name: "a table without the outer lines, a cell missing and a cell too many",
+    text: "a | b\n--- | ---\n1 | 2 | 3\n4 |\n\nEnd",
+    blocks: [table([null, null], ["a", "b"], ["1", "2 | 3"], ["4", ""]), p("End")],
+  },
+  {
+    name: "a vertical line inside a cell",
+    text: "| a |\n|---|\n| x\\|y |",
+    blocks: [table([null], ["a"], ["x|y"])],
+  },
+  {
+    name: "a table without rows",
+    text: "| a | b |\n|---|---|",
+    blocks: [table([null, null], ["a", "b"])],
+  },
+  {
+    name: "a line of dashes of another count makes no table",
+    text: "a | b\n---|---|---",
+    blocks: [p("a | b", "---|---|---")],
+  },
+  {
+    name: "a code block keeps its lines, blank ones and marks included",
+    text: "Run:\n```sh\n$ ls  | wc\n\n  - *x* # y\n```\nDone",
+    blocks: [p("Run:"), pre("sh", "$ ls  | wc", "", "  - *x* # y"), p("Done")],
+  },
+  {
+    name: "a longer fence holds a shorter one",
+    text: "````\n```\nx\n```\n````",
+    blocks: [pre("", "```", "x", "```")],
+  },
+  {
+    name: "a code block inside an item, and the item behind it",
+    text: "1. Run\n   ```\n   a\n     b\n   ```\n   then\n2. Stop",
+    blocks: [nested(li("1.", "Run", pre("", "a", "  b"), p("then")), li("2.", "Stop"))],
+  },
+  {
+    name: "a fence only a shorter one follows is text",
+    text: "`````\nx\n```",
+    blocks: [p("`````", "x", "```")],
+  },
+  {
+    name: "an open fence is text and the list behind it a list",
+    text: "```js\n- a\n- b",
+    blocks: [p("```js"), ul(["-", "a"], ["-", "b"])],
+  },
+  {
+    name: "headings of every level, and lines that only start like one",
+    text: "# One\ntext\n###### Six\n####### seven\n#123",
+    blocks: [h("#", "One"), p("text"), h("######", "Six"), p("####### seven", "#123")],
+  },
+  {
+    name: "a quote with its own blocks, and no quote inside it",
+    text: "They wrote:\n> First line\n>second line\n>\n> - a\n> - b\n> > deeper\nAnd so",
+    blocks: [
+      p("They wrote:"),
+      quote(p("First line", "second line"), ul(["-", "a"], ["-", "b"]), p("> deeper")),
+      p("And so"),
+    ],
+  },
+  {
+    name: "a heading and a quote under an item are its text",
+    text: "- a\n  # b\n  > c",
+    blocks: [ul(["-", "a", "# b", "> c"])],
+  },
 ];
 
 /** A text that is one paragraph as written. */
@@ -249,6 +476,16 @@ export const DETAILS_KEPT: ReadonlyArray<DetailsCase> = [
   kept("a marker inside a word", "a1) one b2) two"),
   kept("a number of four digits", "1000. is not an item"),
   kept("a plus sign", "+ is not a marker here"),
+  kept("a comparison", "> 5 MB"),
+  kept("a greater-than sign without white space", ">quoted"),
+  kept("a tag", "#pulse"),
+  kept("a sign alone", "#"),
+  kept("a line with one vertical line", "ls | wc"),
+  kept("a line with vertical lines on both sides", "| a | b |"),
+  kept("a line of dashes with a vertical line", "|---|---|"),
+  kept("a rule of dashes", "---"),
+  kept("a fence alone", "```"),
+  kept("a fence on one line", "```x```"),
   kept("a marker with no text", "-"),
   kept("a marker glued to its text", "-dash 1.dot *star"),
   kept("markup", "<b>x</b> and [a](http://x) and **bold** and `code` and # heading"),
@@ -317,17 +554,311 @@ export const DETAILS_CASES: ReadonlyArray<DetailsCase> = [
 
 /**
  * The blocks as one text again: a block per paragraph of the text, a list
- * item behind its marker, an item's further lines indented. What the
- * function cut away is white space only.
+ * item behind its marker, its further lines two columns in and a list
+ * inside it four. What the function cut away is white space, the outer
+ * lines of a table and what makes no difference in a fence.
  */
 export function joinDetailsBlocks(blocks: ReadonlyArray<PulseDetailsBlock>): string {
-  return blocks
-    .map((block) =>
-      block.kind === "paragraph"
-        ? block.lines.join("\n")
-        : block.items.map((item) => `${item.marker} ${item.lines.join("\n    ")}`).join("\n"),
+  return blocks.map(joinBlock).join("\n\n");
+}
+
+/** `text` with `indent` before each of its lines. */
+const indented = (indent: string, text: string): string => text.replace(/^/gmu, indent);
+
+function joinBlock(block: PulseDetailsBlock): string {
+  if (block.kind === "paragraph") return block.lines.join("\n");
+  if (block.kind === "heading") return `${block.marker} ${block.text}`;
+  if (block.kind === "quote") return indented("> ", joinDetailsBlocks(block.blocks));
+  if (block.kind === "code") {
+    const longest = Math.max(
+      2,
+      ...(block.lines.join("\n").match(/`+/gu) ?? []).map((r) => r.length),
+    );
+    const fence = "`".repeat(longest + 1);
+    return [fence + block.language, ...block.lines, fence].join("\n");
+  }
+  if (block.kind === "table") {
+    const dashes = { left: ":--", center: ":-:", right: "--:" };
+    return [block.header, block.align.map((a) => (a === null ? "---" : dashes[a])), ...block.rows]
+      .map((cells) => `| ${cells.map((cell) => cell.replaceAll("|", "\\|")).join(" | ")} |`)
+      .join("\n");
+  }
+  return block.items
+    .map((item) =>
+      [
+        `${item.marker} ${item.lines.join("\n  ")}`,
+        ...(item.blocks ?? []).map((inner) =>
+          indented(
+            inner.kind === "ordered" || inner.kind === "unordered" ? "    " : "  ",
+            joinBlock(inner),
+          ),
+        ),
+      ].join("\n"),
     )
-    .join("\n\n");
+    .join("\n");
+}
+
+/** A line and the spans it is read as. */
+export interface LineCase {
+  readonly name: string;
+  readonly line: string;
+  readonly spans: ReadonlyArray<PulseDetailsSpan>;
+}
+
+export const t = (text: string): PulseDetailsSpan => ({ kind: "text", text });
+export const c = (text: string): PulseDetailsSpan => ({ kind: "code", text });
+
+type Inside = string | PulseDetailsSpan;
+const inside = (spans: ReadonlyArray<Inside>): PulseDetailsSpan[] =>
+  spans.map((span) => (typeof span === "string" ? t(span) : span));
+
+export const b = (...spans: Inside[]): PulseDetailsSpan => ({
+  kind: "strong",
+  spans: inside(spans),
+});
+export const em = (mark: string, ...spans: Inside[]): PulseDetailsSpan => ({
+  kind: "emphasis",
+  mark,
+  spans: inside(spans),
+});
+/** A bare address, with the host the page adds when the letters say another. */
+export const url = (target: string, host: string | null = null): PulseDetailsSpan => ({
+  kind: "link",
+  target,
+  bare: true,
+  host,
+  spans: [t(target)],
+});
+export const link = (
+  target: string,
+  spans: Inside[],
+  host: string | null = null,
+): PulseDetailsSpan => ({ kind: "link", target, bare: false, host, spans: inside(spans) });
+
+const line = (name: string, text: string, ...spans: Inside[]): LineCase => ({
+  name,
+  line: text,
+  spans: inside(spans),
+});
+
+/** Lines with marks (design D4, D5). */
+export const LINES_MARKED: ReadonlyArray<LineCase> = [
+  line(
+    "bold, italic of both spellings and code",
+    "**a b** *c* _d_ `e`",
+    b("a b"),
+    " ",
+    em("*", "c"),
+    " ",
+    em("_", "d"),
+    " ",
+    c("e"),
+  ),
+  line(
+    "bold around code, a link and italic",
+    "**x `*y*` [z](https://e.fr) *w*.**",
+    b("x ", c("*y*"), " ", link("https://e.fr", ["z"]), " ", em("*", "w"), "."),
+  ),
+  line(
+    "marks beside punctuation",
+    '(*a*), «**b**»; "_c_"!',
+    "(",
+    em("*", "a"),
+    "), «",
+    b("b"),
+    '»; "',
+    em("_", "c"),
+    '"!',
+  ),
+  line(
+    "bold and italic around the same words",
+    "**_a_** _**b**_",
+    b(em("_", "a")),
+    " ",
+    em("_", b("b")),
+  ),
+  line("the later of two open marks is the one that closes", "*a *b*", "*a ", em("*", "b")),
+  line("a mark another one closes over stays text", "**a *b** c*", b("a *b"), " c*"),
+  line(
+    "an emoji and a number in italic",
+    "*\u{1F600} ok* *15 %*",
+    em("*", "\u{1F600} ok"),
+    " ",
+    em("*", "15 %"),
+  ),
+  line("code with a longer fence and with padding", "``a`b`` `` `c` ``", c("a`b"), " ", c("`c`")),
+  line(
+    "a named link",
+    "See [the page](https://e.fr/a?b=1&c=2#d).",
+    "See ",
+    link("https://e.fr/a?b=1&c=2#d", ["the page"]),
+    ".",
+  ),
+  line(
+    "a named link whose address has brackets",
+    "[a](https://e.fr/x_(y))",
+    link("https://e.fr/x_(y)", ["a"]),
+  ),
+  line(
+    "marks in the text of a link",
+    "[**a** `b`](http://e.fr)",
+    link("http://e.fr", [b("a"), " ", c("b")]),
+  ),
+  line(
+    "an address in the text of a link is no second link",
+    "[https://e.fr/a](https://e.fr/a)",
+    link("https://e.fr/a", ["https://e.fr/a"]),
+  ),
+  line(
+    "a bare address and the full stop behind it",
+    "At https://e.fr/a.",
+    "At ",
+    url("https://e.fr/a"),
+    ".",
+  ),
+  line(
+    "a bare address in round brackets that has some of its own",
+    "(see https://e.fr/a_(b)). Next",
+    "(see ",
+    url("https://e.fr/a_(b)"),
+    "). Next",
+  ),
+  line(
+    "bare addresses before a comma, a quotation mark, an ellipsis and in bold",
+    'https://a.fr/b, "http://c.fr" «https://d.fr» https://e.fr… **https://f.fr/**',
+    url("https://a.fr/b"),
+    ', "',
+    url("http://c.fr"),
+    '" «',
+    url("https://d.fr"),
+    "» ",
+    url("https://e.fr"),
+    "… ",
+    b(url("https://f.fr/")),
+  ),
+  line(
+    "marks inside an address are part of it",
+    "https://e.fr/a_b_c/*d*/~e?f=g*h",
+    url("https://e.fr/a_b_c/*d*/~e?f=g*h"),
+  ),
+  line(
+    "a scheme in capitals and a port",
+    "HTTPS://E.fr:8443/A https://e.fr:443/",
+    url("HTTPS://E.fr:8443/A"),
+    " ",
+    url("https://e.fr:443/"),
+  ),
+  line("letters beyond ASCII in the path", "https://e.fr/été", url("https://e.fr/été")),
+  line(
+    "a host the letters do not show",
+    "https://é.fr/ http://2130706433/",
+    url("https://é.fr/", "xn--9ca.fr"),
+    " ",
+    url("http://2130706433/", "127.0.0.1"),
+  ),
+  line(
+    "a text that names another host",
+    "[www.good.fr/login](https://evil.test/x)",
+    link("https://evil.test/x", ["www.good.fr/login"], "evil.test"),
+  ),
+  line(
+    "a text that names the host or one above it",
+    "[e.fr](https://e.fr/) [e.fr](https://www.e.fr/)",
+    link("https://e.fr/", ["e.fr"]),
+    " ",
+    link("https://www.e.fr/", ["e.fr"]),
+  ),
+  line("brackets around a link", "[[a](https://e.fr)]", "[", link("https://e.fr", ["a"]), "]"),
+];
+
+/** Lines that are text and nothing else (design D4, D5). */
+export const LINES_PLAIN: ReadonlyArray<LineCase> = (
+  [
+    ["names with underscores", "snake_case_name and __init__.py and _private"],
+    ["patterns of file names", "*.ts and *.js in src/**/*.ts, tests/*"],
+    ["formulas", "2*3*4 = 24, a * b * c, 2**8, x ** y ** z"],
+    ["arguments", "f(*args, **kwargs) and **kw, **kw2"],
+    ["a mark with no partner", "**a and *b and _c and `d"],
+    ["runs that are no mark", "***a*** __b__ ____ ****"],
+    ["marks with white space inside", "** a ** * b * _ c _"],
+    ["a mark in the middle of a word", "un**bold**ed a*b*c"],
+    ["a mark that ends before a file extension", "*foo*.ts"],
+    ["a mark behind a backslash", "\\*a* and \\**b** and \\`c` and \\[d](/e)"],
+    ["backticks around nothing", "`` ` ` ```."],
+    ["HTML", '<b>x</b> <img src="p.png" onerror="x()"> &amp; <!-- c -->'],
+    ["an image", "![a](https://e.fr/p.png) ![](x.png)"],
+    [
+      "other addresses",
+      "[x](javascript:alert(1)) [x](data:text/html,x) [x](//e.fr) [x](/a) [x](mailto:a@e.fr)",
+    ],
+    ["other schemes", "ftp://e.fr file:///etc javascript:alert(1) obsidian://open www.e.fr"],
+    ["a scheme inside a word", "xhttps://e.fr éhttp://e.fr"],
+    ["a scheme and nothing else", "https:// http://, https:///e.fr"],
+    ["a reference and a footnote", "[a][b] [a] [^1] [[note]]"],
+    ["a strike, a highlight and math", "~~a~~ ==b== $c$"],
+  ] as const
+).map(([name, text]) => line(name, text, text));
+
+/** The encoded form of a code point's bytes. */
+const encoded = (codePoint: number): string => encodeURIComponent(String.fromCodePoint(codePoint));
+
+/** A letter that is drawn as nothing. */
+const [FILLER] = codePointsMatching(/(?=\p{Default_Ignorable_Code_Point})\p{L}/u, 1);
+
+/** Addresses that hide where they go or hold what no address holds: never a link (design D5). */
+export const HOSTILE_ADDRESSES: ReadonlyArray<readonly [string, string]> = [
+  ["a control character", "https://e.fr/a\u0007b"],
+  ["a zero width space", "https://e.fr/a\u200bb"],
+  ["a soft hyphen in the host", "https://e\u00advil.fr/"],
+  ["a word joiner", "https://e.fr/\u2060x"],
+  ["a letter no font shows", `https://e.fr/${FILLER}x`],
+  ["a variation selector", "https://e.fr/\ufe0fx"],
+  ["a tag character", "https://e.fr/\u{e0061}x"],
+  ["a private character", "https://e.fr/\ue000"],
+  ["half a character", "https://e.fr/\ud83d"],
+  ...[0x61c, 0x200e, 0x200f, 0x202a, 0x202e, 0x2066, 0x2069].flatMap(
+    (mark) =>
+      [
+        [`a direction mark U+${mark.toString(16)}`, `https://e.fr/${String.fromCodePoint(mark)}x`],
+        [`an encoded direction mark U+${mark.toString(16)}`, `https://e.fr/${encoded(mark)}x`],
+      ] as const,
+  ),
+  ["an encoded line feed", "https://e.fr/%0aSet-Cookie:x"],
+  ["an encoded carriage return", "https://e.fr/%0D"],
+  ["an encoded zero", "https://e.fr/%00"],
+  ["an encoded delete", "https://e.fr/%7F"],
+  ["an encoded next line", `https://e.fr/${encoded(0x85)}`],
+  ["an encoded line separator", `https://e.fr/${encoded(0x2028)}`],
+  ["an encoded mark behind a byte that is none", "https://e.fr/%ff%e2%80%ae"],
+  ["a percent sign that encodes nothing", "https://e.fr/100%"],
+  ["a percent sign before other letters", "https://e.fr/%zz"],
+  ["a percent sign in the host", "https://e%2efr/"],
+  ["a user name", "https://good.fr@evil.test/"],
+  ["a user name and a password", "https://a:b@evil.test/"],
+  ["a backslash", "https://good.fr\\@evil.test/"],
+  ["a backslash in the path", "https://e.fr/a\\b"],
+  ["a curly bracket", "https://e.fr/{x}"],
+  ["a vertical line", "https://e.fr/a|b"],
+  ["a caret", "https://e.fr/a^b"],
+  ["a port that is none", "https://e.fr:x/"],
+  ["a bracket in the host", "https://[e.fr/"],
+  ["more than two thousand characters", `https://e.fr/${"a".repeat(2000)}`],
+];
+
+export const LINE_CASES: ReadonlyArray<LineCase> = [...LINES_MARKED, ...LINES_PLAIN];
+
+/** The spans as one line again. */
+export function joinDetailsSpans(spans: ReadonlyArray<PulseDetailsSpan>): string {
+  return spans
+    .map((span) => {
+      if (span.kind === "text") return span.text;
+      if (span.kind === "code") return `\`${span.text}\``;
+      const text = joinDetailsSpans(span.spans);
+      if (span.kind === "strong") return `**${text}**`;
+      if (span.kind === "emphasis") return `${span.mark}${text}${span.mark}`;
+      return span.bare ? text : `[${text}](${span.target})`;
+    })
+    .join("");
 }
 
 /** Texts built from a fixed seed out of words, markers, numbers and white space. */
@@ -363,6 +894,33 @@ export function generatedDetails(count: number, seed = 11): string[] {
     "\u0085",
     "<b>",
     "[a](b)",
+    // The marks of change pulse-short-titles.
+    "\n  ",
+    "\n    ",
+    "\n  - ",
+    "\n      1) ",
+    "\n```\n",
+    "\n> ",
+    "\n# ",
+    "\n| a | b |\n|---|:-:|\n| ",
+    "|",
+    "**",
+    "_",
+    "`",
+    "``",
+    "\\",
+    "$",
+    "~",
+    "=",
+    ">",
+    "#",
+    "(",
+    ")",
+    "]",
+    "!",
+    "https://e.fr/a",
+    "[a b](https://e.fr/c)",
+    "[g.fr](http://e.fr)",
   ];
   let state = seed;
   const next = (bound: number): number => {

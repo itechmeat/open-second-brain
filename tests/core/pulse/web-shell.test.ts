@@ -167,7 +167,11 @@ describe("the packaged file", () => {
     }
     const anchors = [...script.matchAll(/setAttribute\(\s*"(href|id)"\s*,\s*([^;]+);/g)];
     expect(anchors.length).toBeGreaterThanOrEqual(2);
-    for (const [, name, value] of anchors) {
+    // The one address the page takes from a record: a link of the details,
+    // which `detailsAddressOf` let through (change pulse-short-titles).
+    const links = anchors.filter(([, name, value]) => name === "href" && value === "span.target)");
+    expect(links).toHaveLength(1);
+    for (const [, name, value] of anchors.filter((anchor) => !links.includes(anchor))) {
       expect({ name, value }).toEqual({
         name,
         value: expect.stringMatching(/^(?:"#" \+ )?groupAnchor\(index\)\)$/),
@@ -211,12 +215,28 @@ describe("the packaged file", () => {
 function expectTextOnly(b: Browser, board: PulseWebBoard): void {
   const strings = recordStrings(board).filter((s) => /^[a-z_-]+: /.test(s));
   expect(strings.length).toBeGreaterThan(20);
+  // The hostile texts hold good addresses, and in details each is a link that
+  // shows it or carries it (change pulse-short-titles); everywhere else they
+  // are text like the rest.
+  const links = b.document.fakeCreated.filter((el) => el.fakeAttributes.get("target") === "_blank");
+  for (const link of links) {
+    expect(link.tagName).toBe("a");
+    const target = link.fakeAttributes.get("href") ?? "";
+    expect(target).toMatch(/^https:\/\/pulse\.example\.org\/(?:x\.png)?$/);
+    expect(link.fakeAttributes.get("title")).toBe(target);
+    expect(["link", target]).toContain(link.textContent);
+    expect(link.fakeAttributes.get("rel")).toBe("noopener noreferrer");
+    let holder: FakeElement | null = link;
+    while (holder !== null && !holder.classList.contains("details")) holder = holder.parentNode;
+    expect(holder === null).toBe(false);
+  }
   for (const el of b.document.fakeCreated) {
     expect({ tag: el.tagName, allowed: ALLOWED_TAGS.has(el.tagName) }).toEqual({
       tag: el.tagName,
       allowed: true,
     });
     for (const [name, value] of el.fakeAttributes) {
+      if (links.includes(el) && (name === "href" || name === "title")) continue;
       expect({ name, allowed: ALLOWED_ATTRIBUTES.has(name) }).toEqual({ name, allowed: true });
       for (const s of strings) expect(value.includes(s)).toBe(false);
       expect(/[<>]|javascript:|example\.org/.test(value)).toBe(false);
@@ -238,7 +258,8 @@ function expectTextOnly(b: Browser, board: PulseWebBoard): void {
   const item = group?.items[0] as PulseWebItem;
   for (const text of [
     item.summary,
-    item.details ?? "",
+    // The details are text around their marks: the bold word and the link.
+    ...(item.details ?? "").split("**bold** [link](https://pulse.example.org/)"),
     item.meanwhile ?? "",
     item.answer ?? "",
     item.agent,
