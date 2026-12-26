@@ -1,16 +1,16 @@
 --- a/src/core/store-engine/append.ts
 +++ b/src/core/store-engine/append.ts
-@@ -421,13 +421,6 @@
-             () => {
-               if (!targetStands(w, target, first.partition)) return false;
-               assertTargetIdentity(w, target, first.partition);
--              for (const line of group) {
--                if (line.blob === null) continue;
--                writeBlob(partitionDir(target.root, line.partition), line.blob, {
--                  tempDir: join(w.deviceStateDir, STORE_TMP_DIR),
--                  processId: state.lock!.processId,
--                });
--              }
-               appendLine(
-                 w,
-                 partitionDir(target.root, first.partition),
+@@ -422,13 +422,6 @@
+           wrote = state.lock!.withLock(lock, () => {
+             if (!targetStands(w, target, first.partition)) return false;
+             assertTargetIdentity(w, target, first.partition);
+-            for (const line of group) {
+-              if (line.blob === null) continue;
+-              writeBlob(partitionDir(target.root, line.partition), line.blob, {
+-                tempDir: join(w.deviceStateDir, STORE_TMP_DIR),
+-                processId: state.lock!.processId,
+-              });
+-            }
+             appendLine(
+               w,
+               partitionDir(target.root, first.partition),

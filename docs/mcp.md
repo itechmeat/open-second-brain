@@ -4591,6 +4591,16 @@ is given with. So does a file below a top folder with a dot in its name
 (`v1.2/a.md`), which could be a host.
 `brain_search_by_source` and `brain_delete_by_source` compare paths in the same
 way, so any spelling of the path finds what was written under another one.
+`brain_delete_by_source` also names what it leaves: `kept_archive_entries` holds
+the archived texts that stay, `unresolved_originals` the sources in a folder of
+the vault that lead to no file, each with the reason. Below local reach
+`kept_archive_entries` is never given, also when a text stays: the page that
+cites it can be one the caller is not shown. A text no page cites any more, left
+because a part of the brain could not be read or lies out of the caller's reach,
+is found by no later forget, so forget a source whose archived text must go at
+local reach. In a
+brain store a rule the owner wrote or ended stays and is listed under
+`mentions`.
 
 Text that only has to be found needs no ingest: `brain_create_note` stores it,
 and a Markdown file of the vault that its scope takes in is in the search index
@@ -5878,9 +5888,11 @@ missing.
   title, a description or a goal of a shared topic whose latest version is
   private. The refusal is `private_parts_held`, or carries the same sentence
   where a tool has a code of its own, and does not depend on the text that was
-  sent. Appending stays possible. Not covered: `brain_tension` writes its page
-  anew from its own fields, so text added to that page by hand is dropped; a
-  confirmed delete by `brain_note_lifecycle` removes a note as a whole;
+  sent. A delete by `brain_note_lifecycle` of a note with such a region, and one by
+  `brain_delete_by_source` that would remove a page or an original with one, are
+  refused in the same way. Appending stays possible. Not covered: `brain_tension`
+  writes its page anew from its own fields, so text added to that page by hand is
+  dropped;
   `brain_topic` still writes a new version of an item it was shown, also when a
   later version of that item is private; and a `merge` of topics shows the
   texts of the topic merged into until it is undone. At local reach the same

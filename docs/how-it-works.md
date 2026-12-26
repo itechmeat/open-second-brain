@@ -138,13 +138,17 @@ stateDiagram-v2
     Confirmed --> Quarantine: dream (violated_count ≥ applied_count<br/>AND applied_count > low_max_applied)
     Quarantine --> Confirmed: dream (applied_count > violated_count)
     Quarantine --> Retired_Quarantine: dream (one further violated)
-    Confirmed --> Retired_Stale: dream (last_evidence_at<br/>older than stale_evidence_days)
+    Confirmed --> Retired_Stale: dream (last use and last confirmation<br/>older than stale_evidence_days)
     Confirmed --> Retired_Rebutted: dream (≥candidate_threshold<br/>opposite-sign signals collected)
     Confirmed --> Retired_Superseded: dream (one apply-evidence with<br/>result: outdated)
     Quarantine --> Retired_Superseded: dream (one apply-evidence with<br/>result: outdated)
     Confirmed --> Retired_UserRejected: o2b brain reject
     Quarantine --> Retired_UserRejected: o2b brain reject
     Unconfirmed --> Retired_UserRejected: o2b brain reject
+    Retired_Stale --> Confirmed: the owner, o2b brain rules restore --apply
+    Retired_Stale --> Quarantine: the owner, o2b brain rules restore --apply<br/>(it was in quarantine)
+    Retired_Expired --> Confirmed: the owner, o2b brain rules restore --apply
+    Retired_Expired --> Unconfirmed: the owner, o2b brain rules restore --apply<br/>(the owner had moved its deadline)
     Retired_Expired --> [*]
     Retired_Stale --> [*]
     Retired_Rebutted --> [*]
@@ -499,7 +503,9 @@ Defaults from `_brain.yaml`:
 - `medium_min: 0.40`, `high_min: 0.75` — the band thresholds on the
   numeric `confidence_value` (see below); nothing else sets the band.
 - `stale_evidence_days: 90` (under `retire`) — the age of the last
-  evidence at which freshness reaches `0`.
+  evidence at which freshness reaches `0`. The pass retires a confirmed
+  rule as `stale-no-evidence` once that many days have gone by since the
+  last use or the confirmation, whichever is later.
 - `low_max_applied: 2` — does not set the band: a confirmed rule with
   two or fewer applications stays out of quarantine, and the doctor's
   `low-evidence-confirmed` warning lists it once it has been confirmed

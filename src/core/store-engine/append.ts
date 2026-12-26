@@ -13,6 +13,7 @@
 import { closeSync, fstatSync, fsyncSync, openSync, readSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { makeFoldersForOwner } from "../fs/index.ts";
 import {
   BLOB_REF_BYTES_KEY,
   BLOB_REF_KEY,
@@ -193,7 +194,7 @@ function appendLine(
   onDurable: () => void,
 ): void {
   ensureStoreDir(partitionRoot, dirname(path));
-  const fd = openShardForAppend(path);
+  const fd = openShardForAppend(path, dirname(partitionRoot));
   let created = false;
   try {
     const pre = fstatSync(fd, { bigint: true });
@@ -414,35 +415,34 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
       let moved = false;
       for (const group of byShard) {
         const first = group[0]!;
+        const lock = shardLockTarget(w.deviceStateDir, first.partition, first.result.rel);
+        makeFoldersForOwner(w.deviceStateDir, dirname(lock));
         let wrote: boolean;
         {
-          wrote = state.lock!.withLock(
-            shardLockTarget(w.deviceStateDir, first.partition, first.result.rel),
-            () => {
-              if (!targetStands(w, target, first.partition)) return false;
-              assertTargetIdentity(w, target, first.partition);
-              for (const line of group) {
-                if (line.blob === null) continue;
-                writeBlob(partitionDir(target.root, line.partition), line.blob, {
-                  tempDir: join(w.deviceStateDir, STORE_TMP_DIR),
-                  processId: state.lock!.processId,
-                });
-              }
-              appendLine(
-                w,
-                partitionDir(target.root, first.partition),
-                first.result.path,
-                Buffer.concat(group.map((line) => line.bytes)),
-                () => {
-                  // Recorded once the lines are durable: a failure after the
-                  // flush, including the lock release, still names them.
-                  for (const line of group) results[lines.indexOf(line)] = line.result;
-                  done += group.length;
-                },
-              );
-              return true;
-            },
-          );
+          wrote = state.lock!.withLock(lock, () => {
+            if (!targetStands(w, target, first.partition)) return false;
+            assertTargetIdentity(w, target, first.partition);
+            for (const line of group) {
+              if (line.blob === null) continue;
+              writeBlob(partitionDir(target.root, line.partition), line.blob, {
+                tempDir: join(w.deviceStateDir, STORE_TMP_DIR),
+                processId: state.lock!.processId,
+              });
+            }
+            appendLine(
+              w,
+              partitionDir(target.root, first.partition),
+              first.result.path,
+              Buffer.concat(group.map((line) => line.bytes)),
+              () => {
+                // Recorded once the lines are durable: a failure after the
+                // flush, including the lock release, still names them.
+                for (const line of group) results[lines.indexOf(line)] = line.result;
+                done += group.length;
+              },
+            );
+            return true;
+          });
         }
         // A lock service that throws after its work is durable (its own
         // release failure, reported by the service) ends the batch like

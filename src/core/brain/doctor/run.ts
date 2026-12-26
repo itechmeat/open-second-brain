@@ -147,7 +147,7 @@ import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
 import { connectStoreCommand } from "../../shell-quote.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { viewWriterCheck } from "./view-writer-check.ts";
-import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
+import { ruleRestoreCheck, ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
@@ -322,6 +322,8 @@ function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorChe
     viewWriterCheck,
     // Whom the rules are about (change about-me): silent without a store.
     ruleSubjectsCheck,
+    // The rules a restore would bring back: silent without one, and below local reach.
+    ruleRestoreCheck,
     // The content repairs: silent without a store or a pass.
     repairsCheck,
     // The dream owner (agent-neutral dream): silent unless the role is enforced.
@@ -862,6 +864,7 @@ function runArchivedTreePass(
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
+    ...(opts.restorableRules !== undefined ? { restorableRules: opts.restorableRules } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -1076,6 +1079,7 @@ function resolveContext(
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
+    ...(opts.restorableRules !== undefined ? { restorableRules: opts.restorableRules } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),

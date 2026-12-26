@@ -1,6 +1,6 @@
 # Invariants of the rule lifecycle
 
-The eight definitions of the rule lifecycle model of Open Second Brain, in the
+The nine definitions of the rule lifecycle model of Open Second Brain, in the
 order of the acceptance matrix. Each has one sentence, its sources in
 `source-packet.md`, a pair of hand-worked inputs that differ in one fact with
 both expected results, its status under rule 11 of
@@ -20,13 +20,14 @@ change that declares the module.
 | Definition | Sentence | Sources | Status | Control rule | Witness |
 | --- | --- | --- | --- | --- | --- |
 | `retireKeeps` | No retirement, merge, supersede, tombstone or expiry this module writes removes a rule's words or evidence; only a forget or a create over the retired rule does. | S1, S2, S4 | accepted | `RETIRE_AS_REMOVAL` | `retireKeepsUnreached` |
-| `retiredStays` | A retired rule becomes non-retired on a device only through a later write of the owner, or for a rule retired at agent or model authority through a write issued by a device that had not folded it, or through a create of its slug that starts a new life with none of the old fields. | S1, S2, S4 | accepted | `MERGE_WITHOUT_PRESENCE` | `retiredStaysUnreached` |
-| `ownerWins` | On every device that folds the owner's record of a rule's status, subject or words, no write at agent or model authority to the same incarnation changes what that device folds for that field, in any delivery order. | S2, S4 | accepted | `PASS_AT_HUMAN` | `ownerWinsUnreached` |
+| `retiredStays` | A retired rule becomes non-retired on a device only through a later write of the owner, or for a rule retired at agent or model authority through a write issued by a device that had not folded it, or through a create of its slug that starts a new life with none of the old fields. | S1, S2, S4, S6 | accepted | `MERGE_WITHOUT_PRESENCE` | `retiredStaysUnreached` |
+| `ownerWins` | On every device that folds the owner's record of a rule's status, subject or words, no write at agent or model authority to the same incarnation changes what that device folds for that field, in any delivery order; the owner's restore, a status held at agent authority, stands against every retirement made before it. | S2, S4 | accepted | `PASS_AT_HUMAN` | `ownerWinsUnreached` |
 | `mergeOnce` | On the device that writes a merge, interrupted and retried there, no two copies name the same `merged_from` record; while it folds no merge of the same pair by another device, each evidence record it folded for the dropped rule counts exactly once on the kept rule from the point it wrote the retirement. | S1, S2, S4 | accepted | `COPY_WITHOUT_CHECK` | `mergeOnceUnreached` |
 | `chainTip` | A chain walk reports a resolved live tip only for a rule the walking device folds unsuperseded; a dangling successor gives `resolvedAll` false, and a cycle or an exhausted depth gives `cycle` true. | S4, S5 | accepted | `UNKNOWN_TIP` | `chainTipUnreached` |
 | `stateOnly` | A state record carries no words, never makes a rule exist or brings back one a removal ended, and loses to the record it comes from wherever both are read. | S2, S4 | accepted | `STATE_AFTER_SOURCE` | `stateOnlyUnreached` |
 | `strikeGate` | An agent's rule about the person whose words the owner did not write is refused exactly when its strike identity holds at least the limit of strikes stamped from 30 days before to one day after the write, both ends included, and the write carries no sentence of the owner. | S2, S3, S4 | accepted | `NO_STRIKE_WINDOW` | `strikeGateUnreached` |
 | `stateAsOne` | The state of a rule is read as one thing: the owner's rejection decides the status until the owner's return, and from it on only the records written since; a retired rule reads with the reason of the record that retired it; a rule on trial has the deadline of its own trial, never the one of an earlier life, whatever authority holds that one, and the deadline the owner sets during the trial stays when a device that has not read it writes the trial again. | S2 | accepted | `EACH_FIELD_ALONE` | `stateAsOneUnreached` |
+| `restoreMatches` | A restore brings a rule back only while the retirement that was previewed holds, and never one the owner retired. | S6 | accepted | `ANY_HASH` | `restoreMatchesUnreached` |
 
 The accepted limits have their own witnesses: `mergeOnce-limitA` for
 concurrent merges of one pair on two devices, `mergeOnce-limitB` for late
@@ -88,6 +89,12 @@ retired has the witness `retiredStays-create`.
    deadline of the record that made the rule unconfirmed unless the register
    was won since the trial began. Left: the rule reads D1 from the trial's
    record. Right: it reads D2 from the owner's record.
+9. `restoreMatches`. Left: a rule the pass retired while its device had not read
+   a use of it is previewed, the hash of the preview is given back and the rule
+   is written. Right: the same preview, and then the owner rejects the rule
+   **before** the hash is given back. S6 computes the plan again and refuses
+   another hash. Left: the rule is confirmed. Right: the answer is a refusal and
+   the rule stays retired by the owner.
 
 ## Additional cases
 
@@ -119,4 +126,15 @@ retired has the witness `retiredStays-create`.
    a whole retirement with the reason `expired-unconfirmed`, although the return
    holds the reason register as cleared, and the rejection delivered after both
    changes nothing. A refresh by a machine that has not read the owner's
-   deadline does not replace it.
+   deadline does not replace it. The owner's restore of a trial that ran out is
+   written after every other record and decides the status.
+6. `retiredStays` and `ownerWins`: the owner's restore ends the retirement of the
+   pass, is refused over the owner's rejection and holds when an earlier
+   rejection arrives after it; the words the owner wrote stay the owner's.
+7. `restoreMatches`: the pass of another machine retires the rule again, or a use
+   calls it obsolete, between the preview and the hash, and the hash is refused;
+   the owner rejects the rule, or it is retired again, between the accepted hash
+   and the write, and the write leaves the rule alone; a write that stopped after
+   its first record leaves the rule retired and the same hash finishes it; a rule
+   without a use the retirement did not know is not listed until such a use
+   arrives, and one the owner rejected is never listed.

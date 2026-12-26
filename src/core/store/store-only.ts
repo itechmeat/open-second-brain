@@ -36,8 +36,8 @@
  * switched use {@link deviceSwitchedHere}, which reads the same marker.
  */
 
-import { lstatSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { lstatSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { readDeviceId, resolveVault } from "../config.ts";
@@ -269,7 +269,6 @@ function updateMarker(
 ): void {
   try {
     const path = markerPath(dirs);
-    mkdirSync(dirname(path), { recursive: true });
     withLocalLock(path, () => {
       const known = readMarkerForChange(path);
       if (!change(known)) return;

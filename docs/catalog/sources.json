@@ -18,7 +18,7 @@
         "`brain batch-plan` packs new or modified files into batches (default 1 MiB, 25 files), honouring `.gitignore`",
         "`brain extract` previews HTML and CSV/TSV extraction and the appended byte range since the recorded watermark",
         "Lists every page derived from one source, whichever way its path is spelled (`brain_search_by_source`)",
-        "On confirm, snapshots and deletes pages tracing only to one source (`forget-source`, `brain_delete_by_source`)"
+        "On confirm deletes pages of one source alone (`forget-source`, `brain_delete_by_source`) or of a `--folder`"
       ],
       "limits": [
         "Runs no model, fetches no URL and does no OCR: the calling agent supplies the text, summary and entities",

@@ -26,8 +26,8 @@
  * on purpose.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
@@ -122,7 +122,6 @@ function writeBinding(
   device: string,
   repair = false,
 ): void {
-  mkdirSync(dirname(path), { recursive: true });
   withLocalLock(path, () => writeBindingLocked(path, root, storeId, device, repair));
 }
 
@@ -222,7 +221,6 @@ export function assertStoreIdentityForWrite(
     try {
       // The check and the first bind are one step: of two processes
       // binding the same root at once, the second sees the first's.
-      mkdirSync(dirname(path), { recursive: true });
       binding = withLocalLock(path, () => {
         const again = readBindingsStrict(path);
         if (again === null) throw unreadableBindings(root, path);

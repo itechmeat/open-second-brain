@@ -115,7 +115,7 @@ cannot be called back. The page itself stays open, and a search for a word of
 the part still finds it. Run `o2b search index` after you mark a part, so that
 the search follows. An agent on another machine can no longer replace the text
 of a page that holds such a part; it can add to a note, and the rest is changed
-on the machine that keeps the page. It can still delete a whole note. If such an
+on the machine that keeps the page. Nor can it delete such a page. If such an
 agent edited your notes before, look for `***PRIVATE***` in them: there it wrote
 over a part it could not see, and `o2b brain writes` shows the write. On this
 machine you see what you saw.
@@ -333,8 +333,8 @@ writing machine. The finding ends once both run this release
 and their older digests age out (seven days). Quit and start every host
 process so its sessions write the new way.
 
-Five more actions, with the detail under "After the update" in the entry
-of this release in [`CHANGELOG.md`](../CHANGELOG.md):
+Six more actions, the first five with the detail under "After the update"
+in the entry of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 
 1. Restart a shared MCP server and the pulse watch service too, unless
    `o2b update` has done it: source files moved.
@@ -349,6 +349,13 @@ of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 5. Add `--as-owner` to your own scripts and timers that run one of
    [the owner's commands](cli-reference.md#the-owners-commands). Without a
    terminal such a command now exits 1 with `owner-only`.
+6. Where an administrator froze a brain with an earlier release
+   (`sudo o2b brain freeze`) and your writes fail with a permission error
+   since, let the administrator freeze and unfreeze it once more: the clock
+   of the store is yours again after that. Where the error names a folder of
+   the log, the folder `clock`, a folder below `locks` or a file in them,
+   that freeze was the first write of the brain: give the folder back with `sudo chown -R
+   "$(id -un)" <folder>`.
 
 **A misspelled `visibility` key.** A page with `visiblity: private` in its head
 was open to every reader and still is: a key that is spelled wrongly closes

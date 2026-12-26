@@ -7,8 +7,8 @@
  * directory, never from the process.
  */
 
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { isKnownStoreFormat, STORE_IDENTITY_FILE, STORE_PARTITIONS } from "./layout.ts";
 import {
@@ -110,7 +110,6 @@ export function recordHeldPartitions(
     const marker = heldMarkerPath(storesStateDir, resolved, partition);
     if (existsSync(marker)) continue;
     try {
-      mkdirSync(dirname(marker), { recursive: true });
       publishText(marker, `${resolved}\n`);
     } catch {
       // The next open records again.

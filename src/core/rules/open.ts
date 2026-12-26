@@ -69,6 +69,7 @@ export interface RulesPreferencePagesGroup
     Pick<
       typeof import("./preference-store.ts"),
       | "PREFERENCE_TEXT_FIELD"
+      | "holdsRuleRetiredUnused"
       | "isRetiredEntry"
       | "preferenceLockTarget"
       | "preferencesStoreOnly"
@@ -258,7 +259,10 @@ export interface RulesEvidenceGroup
       | "isApplyEvidenceTargetPresent"
     >,
     Pick<typeof import("./evidence.ts"), "matchEvidenceForSlug">,
-    Pick<typeof import("./evidence-read.ts"), "privateEvidenceCounts" | "readEvidenceDays">,
+    Pick<
+      typeof import("./evidence-read.ts"),
+      "privateEvidenceCounts" | "readEvidenceDays" | "readStoreEvidence"
+    >,
     Pick<typeof import("./most-applied.ts"), "computeMostApplied">,
     Pick<
       typeof import("./pref-audit.ts"),
@@ -529,6 +533,19 @@ export interface RulesDreamPassGroup
     >,
     Pick<typeof import("./trust/self-approval-guardrail.ts"), "applySelfApprovalGuardrail"> {}
 
+/** The restore operation group: what the records say of a retirement, and the write that ends it. */
+export interface RulesRestoreGroup extends Pick<
+  typeof import("./restore.ts"),
+  "readRetirement" | "restoreRule"
+> {}
+
+/** The restoreReads read group: what the plan of a restore reads of the uses of a rule. */
+export interface RulesRestoreReadsGroup
+  extends
+    Pick<typeof import("./evidence-read.ts"), "privateEvidenceCounts" | "readStoreEvidence">,
+    Pick<typeof import("./evidence.ts"), "matchEvidenceForSlug">,
+    Pick<typeof import("./preference-store.ts"), "preferencesStoreOnly"> {}
+
 /** The dreamScan read group: the parsers and folds of one scan of the memory pages. */
 export interface RulesDreamScanGroup
   extends
@@ -600,6 +617,7 @@ export interface RulesDiagnosticReadsGroup
       | "storeMemoryPage"
       | "storeRecordPages"
     >,
+    Pick<typeof import("./preference-store.ts"), "holdsRuleRetiredUnused">,
     Pick<
       typeof import("./preference.ts"),
       | "BrainStatusFolderMismatchError"
@@ -663,6 +681,8 @@ export interface RulesGroups {
   readonly preferenceText: RulesPreferenceTextGroup;
   readonly personRules: RulesPersonRulesGroup;
   readonly dreamPass: RulesDreamPassGroup;
+  readonly restore: RulesRestoreGroup;
+  readonly restoreReads: RulesRestoreReadsGroup;
   readonly dreamScan: RulesDreamScanGroup;
   readonly upkeepScan: RulesUpkeepScanGroup;
   readonly upkeepRecords: RulesUpkeepRecordsGroup;
@@ -713,6 +733,8 @@ export interface RulesHandle {
   preferenceText(): Promise<RulesPreferenceTextGroup>;
   personRules(): Promise<RulesPersonRulesGroup>;
   dreamPass(): Promise<RulesDreamPassGroup>;
+  restore(): Promise<RulesRestoreGroup>;
+  restoreReads(): Promise<RulesRestoreReadsGroup>;
   dreamScan(): Promise<RulesDreamScanGroup>;
   upkeepScan(): Promise<RulesUpkeepScanGroup>;
   upkeepRecords(): Promise<RulesUpkeepRecordsGroup>;
@@ -804,6 +826,7 @@ export function openRules(): RulesHandle {
         storePreferencePages: preferencePageWrite.storePreferencePages,
         writePreferencePageText: preferencePageWrite.writePreferencePageText,
         PREFERENCE_TEXT_FIELD: preferenceStore.PREFERENCE_TEXT_FIELD,
+        holdsRuleRetiredUnused: preferenceStore.holdsRuleRetiredUnused,
         isRetiredEntry: preferenceStore.isRetiredEntry,
         preferenceLockTarget: preferenceStore.preferenceLockTarget,
         preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
@@ -1023,6 +1046,7 @@ export function openRules(): RulesHandle {
         matchEvidenceForSlug: evidence.matchEvidenceForSlug,
         privateEvidenceCounts: evidenceRead.privateEvidenceCounts,
         readEvidenceDays: evidenceRead.readEvidenceDays,
+        readStoreEvidence: evidenceRead.readStoreEvidence,
         computeMostApplied: mostApplied.computeMostApplied,
         PREF_AUDIT_GRAMMAR: prefAudit.PREF_AUDIT_GRAMMAR,
         readPrefAudit: prefAudit.readPrefAudit,
@@ -1378,6 +1402,26 @@ export function openRules(): RulesHandle {
         applySelfApprovalGuardrail: trustSelfApprovalGuardrail.applySelfApprovalGuardrail,
       };
     },
+    async restore(): Promise<RulesRestoreGroup> {
+      const restore = await import("./restore.ts");
+      return {
+        readRetirement: restore.readRetirement,
+        restoreRule: restore.restoreRule,
+      };
+    },
+    async restoreReads(): Promise<RulesRestoreReadsGroup> {
+      const [evidenceRead, evidence, preferenceStore] = await Promise.all([
+        import("./evidence-read.ts"),
+        import("./evidence.ts"),
+        import("./preference-store.ts"),
+      ]);
+      return {
+        privateEvidenceCounts: evidenceRead.privateEvidenceCounts,
+        readStoreEvidence: evidenceRead.readStoreEvidence,
+        matchEvidenceForSlug: evidence.matchEvidenceForSlug,
+        preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
+      };
+    },
     async dreamScan(): Promise<RulesDreamScanGroup> {
       const [lifecycleTombstoneRead, memoryPages, preference, signal] = await Promise.all([
         import("./lifecycle/tombstone-read.ts"),
@@ -1470,6 +1514,7 @@ export function openRules(): RulesHandle {
         lessonsPromotion,
         memoryPageRecords,
         memoryPages,
+        preferenceStore,
         preference,
         ruleSubjectStore,
         ruleSubjectSummary,
@@ -1487,6 +1532,7 @@ export function openRules(): RulesHandle {
         import("./lessons-promotion.ts"),
         import("./memory-page-records.ts"),
         import("./memory-pages.ts"),
+        import("./preference-store.ts"),
         import("./preference.ts"),
         import("./rule-subject-store.ts"),
         import("./rule-subject-summary.ts"),
@@ -1515,6 +1561,7 @@ export function openRules(): RulesHandle {
         signalPageRaw: memoryPages.signalPageRaw,
         storeMemoryPage: memoryPages.storeMemoryPage,
         storeRecordPages: memoryPages.storeRecordPages,
+        holdsRuleRetiredUnused: preferenceStore.holdsRuleRetiredUnused,
         BrainStatusFolderMismatchError: preference.BrainStatusFolderMismatchError,
         parsePreference: preference.parsePreference,
         parsePreferenceMeta: preference.parsePreferenceMeta,

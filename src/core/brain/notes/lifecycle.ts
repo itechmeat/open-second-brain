@@ -200,6 +200,7 @@ import {
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { noteLockTarget, refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
+import { assertDeletableAtReach, fileHoldsUnshownPart } from "../../store/lane-reach-guard.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
@@ -1104,6 +1105,10 @@ export async function noteLifecycle(
   if (sourceStat === null || !sourceStat.isFile()) {
     throw new NoteLifecycleError("source_missing", `no note file at ${source.relPath}`);
   }
+  // Before the confirmation is asked for, so the plan refuses as the write does.
+  if (action === NOTE_LIFECYCLE_ACTION.delete) {
+    assertDeletableAtReach(source.abs);
+  }
   // Every action drops the name the note has now; the plan is refused too.
   assertNotKnownLocked(source.abs);
   const destination = resolveDestination(vault, input, source);
@@ -1277,6 +1282,8 @@ export async function noteLifecycle(
           assertOutsideCore(vault, source.abs);
           try {
             withNoteLock(source.abs, () => {
+              // Read again: the part may have been written since the plan.
+              assertDeletableAtReach(source.abs);
               assertNotKnownLocked(source.abs);
               unlinkSync(source.abs);
             });
@@ -1286,6 +1293,7 @@ export async function noteLifecycle(
           // By path, with the reason. The paths are sorted, so the signals of
           // the inbox go before the rules that rest on them.
           const stayed = new Map<string, string>();
+          const holdsPart = unshownPartIn(vault);
           for (const rel of derivedFiles) {
             const ground = evidence?.get(rel)?.find((signal) => stayed.has(signal));
             if (ground !== undefined) {
@@ -1293,6 +1301,7 @@ export async function noteLifecycle(
               continue;
             }
             try {
+              if (holdsPart(rel)) assertDeletableAtReach(join(vault, rel));
               // Gone already is what the operation wants.
               effects.removeDerived(vault, rel, effects.snapshotGate);
             } catch (err) {
@@ -1496,6 +1505,14 @@ export async function noteLifecycle(
 }
 
 /**
+ * Whether the page at a path holds a part this caller is not shown. In the brain
+ * store such a page lies in the private partition and is withheld whole, and a
+ * file that still lies at its path says nothing about it.
+ */
+const unshownPartIn = (vault: string): ((rel: string) => boolean) =>
+  isStoreOnly({ vault }) ? () => false : (rel) => fileHoldsUnshownPart(join(vault, rel));
+
+/**
  * Split everything that references the note into the two lists
  * {@link NoteDeleteCascade} promises.
  *
@@ -1536,12 +1553,17 @@ function planCascade(
   readonly evidence: ReadonlyMap<string, ReadonlyArray<string>>;
 } {
   // A page the caller may not read is neither deleted nor reported, as in
-  // a vault without it.
-  const traced = traceNoteDerivations(vault, sourceRel, readable).filter((entry) =>
-    readable(entry.path),
-  );
+  // a vault without it. One that holds a part this caller is not shown is not
+  // deleted either, and the rules that rest on it stay with it.
+  const holdsPart = unshownPartIn(vault);
+  const traced = traceNoteDerivations(
+    vault,
+    sourceRel,
+    (rel) => readable(rel) && !holdsPart(rel),
+  ).filter((entry) => readable(entry.path));
   const derived = traced
     .filter((entry) => entry.deletable && entry.structuredProvenance)
+    .filter((entry) => !holdsPart(entry.path))
     .map((entry) => entry.path)
     // The note itself is never a Brain page, but a fold that ever
     // returned it would otherwise put it in the set twice.

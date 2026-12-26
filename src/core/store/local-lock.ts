@@ -41,13 +41,13 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
 import { lockDirSync, lockDirSyncOwned } from "../fs-lock.ts";
-import { landingPath } from "../fs/index.ts";
+import { ensureFolderForOwner, landingPath } from "../fs/index.ts";
 import {
   allowedLockWaitMs,
   lockWaitAllowanceLeft,
@@ -629,7 +629,7 @@ export function withLocalLock<T>(
   budgetMs?: number,
   options: Pick<DirLockOptions, "ownedRelease"> = {},
 ): T {
-  mkdirSync(dirname(lockTarget), { recursive: true });
+  ensureFolderForOwner(dirname(lockTarget));
   const release = acquireDirLock(lockTarget, {
     staleMs: STORE_LOCK_STALE_MS,
     budgetMs: budgetMs ?? storeLockWaitMs(),

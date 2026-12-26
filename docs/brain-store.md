@@ -3115,6 +3115,35 @@ still on disk (the store is the truth there):
   part of the store they could not read (`unreachable`); a confirmed
   `forget-source` that carries it exits 1, and running it again once the
   shard reads removes the rest.
+- **Forgetting a folder.** `o2b brain forget-source <folder> --folder` lists
+  what derives from the files of one folder of the vault alone and writes
+  nothing. It gives the counts, what stays with the reason (an entry with a
+  source elsewhere, a rule one of whose signals stays, a page without a
+  stated source or kind, a file in a closed folder) and a hash of all that
+  goes. The owner removes exactly that with `--confirm --expect-hash <hash>`;
+  where it is no longer the same the hash is another, and nothing is written.
+  A retired rule that rests on signals of the folder alone goes too, so that no
+  restore brings it back. One the owner rejected stays and is named: its
+  page keeps the rule from being learned again. When an agent forgets, a rule
+  the owner wrote or ended stays too, since the store keeps the owner's word
+  over an agent's. The archived text of a source
+  goes once no other page cites it, before the last page that cites it, so a
+  stop in between leaves a page the next preview names and never a text
+  without one. A text that another page cites stays and is named. The forget
+  of one source does the same; where a part of the brain could not be read, its
+  pages go and the text stays and is named, since a page there may cite it.
+  Below local reach `brain_delete_by_source` does not name a text that stays.
+  The files of the folder stay unless `--include-originals` is given, and
+  then only those a removed entry or a row of the manifest names as its
+  source. One that cannot be read, or whose entry could not be removed, stays
+  and is named. A source that is itself a link is not removed: the link and
+  the file it leads to are named for you to remove by hand. A name that leads
+  to no file, or can be more than one, is given with the files it can be, and
+  none of them is removed. A run that was stopped leaves whole entries, and
+  the next preview lists the rest. The removed words stay in the shards of the
+  store ("Removed is not erased" below), the recovery point holds no store
+  records, and an entry that arrives later from another machine shows in the
+  next preview. The tool `brain_delete_by_source` takes one source as before.
 - **Claims, report snapshots, the signal dedup index.** `o2b brain claims`
   and `brain_claims` build the claim graph from the store's preferences,
   signals and `theses` entries; the explorer console lists report snapshot

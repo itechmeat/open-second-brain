@@ -700,7 +700,7 @@ const STORE_MIGRATION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
 /** The protocol of the rule lifecycle model. */
 const RULE_LIFECYCLE_PROTOCOL = "rule-lifecycle";
 
-/** The 29 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
+/** The 32 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
 const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "retireKeeps", "invariant", "retireKeeps", 3, "PASS", "PASS"],
   ["rule-lifecycle", "retireKeeps-control", "control", "retireKeeps", 3, "FAIL", "FAIL"],
@@ -726,6 +726,17 @@ const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "stateAsOne", "invariant", "stateAsOne", 3, "PASS", "PASS"],
   ["rule-lifecycle", "stateAsOne-control", "control", "stateAsOne", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "stateAsOne-witness", "witness", "stateAsOneUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "restoreMatches", "invariant", "restoreMatches", 5, "PASS", "PASS"],
+  ["rule-lifecycle", "restoreMatches-control", "control", "restoreMatches", 5, "FAIL", "FAIL"],
+  [
+    "rule-lifecycle",
+    "restoreMatches-witness",
+    "witness",
+    "restoreMatchesUnreached",
+    5,
+    "FAIL",
+    "FAIL",
+  ],
   ["rule-lifecycle", "retiredStays-create", "witness", "createUnreached", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitA", "witness", "limitAUnreached", 4, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitB", "witness", "limitBUnreached", 4, "FAIL", "FAIL"],
@@ -1276,6 +1287,26 @@ const SHARED_START_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["shared-process-start", "watch-kept-witness", "witness", "neverAskedTwice", 8, "FAIL", "FAIL"],
 ];
 
+/** The protocol of the folder forget model. */
+const SOURCE_PURGE_PROTOCOL = "source-purge";
+
+/** The 5 folder forget checks (`verification/source-purge/checks.json`) as the runner reports them. */
+const SOURCE_PURGE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["source-purge", "purgeMatches", "invariant", "purgeMatches", 11, "PASS", "PASS"],
+  ["source-purge", "purgeMatches-control", "control", "purgeMatches", 11, "FAIL", "FAIL"],
+  ["source-purge", "purgeMatches-witness", "witness", "refusedUnreached", 11, "FAIL", "FAIL"],
+  ["source-purge", "purgeMatches-again", "witness", "finishedAgainUnreached", 11, "FAIL", "FAIL"],
+  [
+    "source-purge",
+    "purgeMatches-behind",
+    "witness",
+    "replacedBehindTraceUnreached",
+    11,
+    "FAIL",
+    "FAIL",
+  ],
+];
+
 /**
  * `null` when a run's checks are exactly the discovery expected for its
  * selection (every protocol in name order, or the sample alone), else a
@@ -1301,6 +1332,7 @@ function discoveryMismatch(
           ...SETTLEMENT_REPORT_ROWS,
           ...SHARED_SESSION_ROWS,
           ...SHARED_START_ROWS,
+          ...SOURCE_PURGE_ROWS,
           ...STORE_APPEND_ROWS,
           ...STORE_MIGRATION_ROWS,
         ];
@@ -1317,7 +1349,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the capture outbox, dream owner, dream queue, note revision, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, shared process session and start, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the capture outbox, dream owner, dream queue, note revision, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, shared process session and start, source purge, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -1347,6 +1379,7 @@ describe("the real sample", () => {
       SETTLEMENT_REPORT_PROTOCOL,
       SHARED_SESSION_PROTOCOL,
       SHARED_START_PROTOCOL,
+      SOURCE_PURGE_PROTOCOL,
     ]) {
       const withoutProtocol = all.filter((row) => row[0] !== protocol);
       expect(discoveryMismatch(null, withoutProtocol)).toContain("expected");

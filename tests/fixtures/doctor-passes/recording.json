@@ -296,6 +296,11 @@
       "failSoft": true
     },
     {
+      "name": "ruleRestoreCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
       "name": "repairsCheck",
       "module": "src/core/brain/doctor/repairs-check.ts",
       "failSoft": true
@@ -528,6 +533,11 @@
       "failSoft": true
     },
     {
+      "name": "ruleRestoreCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
       "name": "repairsCheck",
       "module": "src/core/brain/doctor/repairs-check.ts",
       "failSoft": true
@@ -626,6 +636,11 @@
     },
     {
       "name": "ruleSubjectsCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "ruleRestoreCheck",
       "module": "src/core/brain/doctor/rule-subjects-check.ts",
       "failSoft": true
     },

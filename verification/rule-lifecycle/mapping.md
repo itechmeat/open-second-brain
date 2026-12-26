@@ -16,10 +16,11 @@ named it is the final path the relocation gives, never an intermediate path.
    field register by authority then clock, counts evidence records, follows
    links and counts strikes.
 2. The adapter reaches the code only through the door of the rule lifecycle
-   module, and the chain walk through the door of the module that declares it.
-   A forget is an environment action that appends a `preference-remove` through
-   the store engine door, the adapter's only write that does not go through
-   this module's door. A crash between two records of one write is the partial
+   module, the chain walk through the door of the module that declares it, and
+   the restore command through the door of `core/dream`. Two environment actions
+   write past these doors: a forget appends a `preference-remove` through the
+   store engine door, and a use of a rule is an event of the log, written by
+   `appendLogEvent`. A crash between two records of one write is the partial
    prefix of a delivery that stops after the first record, and two devices are
    two store-only vaults whose records are delivered by copying.
 3. After every step the replay compares existence, the winning field records
@@ -39,6 +40,9 @@ named it is the final path the relocation gives, never an intermediate path.
 | Owner records (`owner`, `owner-reject`, `owner-write`) | `moveToRetired` at human authority for the owner's reject; `writePreference` at human for words; a classification at human through the subject writer; the owner's later write through the writer at human | Owner status, words and subject values and winning record identities |
 | Owner's return and deadline (`owner-return`, `owner-deadline`) | One `writePreference` at human over the rejected rule, and one at human over the rule on trial with its deadline | Status, retire reason and deadline, and the record the status and the deadline are read from |
 | A trial and its end (`trial`, `pass-late`) | `writePreference` at agent authority with the status `unconfirmed` and its deadline, a refresh writing the same rule again; `moveToRetired` with the expiry reason at agent authority | As above |
+| The owner's restore (`restore`, `owner-restore`) | `restoreRule` of the module's door: the cleared retirement at the owner's authority in a state record, the status and its time at agent authority | Status, retire reason, words and the record the status is read from |
+| Uses of the rule beside the restore command (`late-use`, `outdated-use`) | `appendLogEvent` with an `apply-evidence` event of the result `applied` or `outdated` | Whether the next preview lists the rule |
+| The restore command (`preview`, `apply`, `write`, `write-half`) | `planRestore`, `acceptRestore` and `applyRestore` of the door of `core/dream`; a half write is the first record `restoreRule` of the module's door writes, delivered alone | Whether the rule is listed, the answer to the hash, the result of the write, the status and the retirement that holds |
 | Pass retirement (`retire`) | `moveToRetired` with the stale or expiry reason at agent or model authority | Rule retired with its reason and fields retained |
 | Merge, merge records and merge attempts | `mergePreferences`, including its presence check, the copied-record skip by `merged_from`, the evidence copy and the retirement through `moveToRetired` | Copy counts per `merged_from` and writing device, completion flags, merge result, dropped status |
 | Supersede, tombstone and chain walk | `supersede` from the tombstone writer and the declaring module's `resolveChainTip` | Rules, superseded-by links and the walk result `(tip, steps, cycle, resolvedAll)` |

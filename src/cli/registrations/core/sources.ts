@@ -9,11 +9,15 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
     position: 71,
     node: command(
       "forget-source",
-      "Find and delete entries derived from an exact source file (dry-run by default)",
+      "Find and delete entries derived from an exact source file, or from every file of a folder (dry-run by default)",
       [
         flag("vault", "string"),
         flag("confirm", "boolean"),
         flag("include-originals", "boolean"),
+        flag("folder", "boolean"),
+        flag("expect-hash", "string"),
+        flag("expect", "string"),
+        flag("strict", "boolean"),
         flag("json", "boolean"),
       ],
     ),

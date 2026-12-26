@@ -544,10 +544,11 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "brain redaction check": r,
   "brain redaction list": r,
   "brain redaction remove": o("config"),
-  // Whom the rules are about (change about-me): subject and strike records
-  // in the store, never a vault file.
+  // Whom the rules are about (change about-me), and the return of a rule:
+  // subject, strike and state records in the store, never a vault file.
   "brain rules check": o("store"),
   "brain rules classify": o("store"),
+  "brain rules restore": o("store"),
   "brain rules unclassified": r,
   // The content repairs (`src/core/repairs/`): repair records in the store
   // and device-local state, never a vault file; status only reads.

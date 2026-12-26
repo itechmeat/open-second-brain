@@ -9,8 +9,8 @@
  * live in the resource object, not at module scope.
  */
 
-import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { SEEN_SHARDS_FILE, STORE_PARTITIONS } from "./layout.ts";
 import { publishText } from "./atomic.ts";
@@ -165,7 +165,6 @@ function flushPending(
       () => {
         const ledger = loadLedger(path);
         applyChanges(root, ledger, queued);
-        mkdirSync(dirname(path), { recursive: true });
         publishText(path, serialise(ledger));
       },
       TRACK_LOCK_BUDGET_MS,

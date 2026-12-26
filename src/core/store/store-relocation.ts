@@ -69,7 +69,6 @@ import {
   fstatSync,
   fsyncSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -84,6 +83,13 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, removeTreeSync, renameWithRetry } from "../fs-atomic.ts";
+import {
+  ensureFolderForOwner,
+  fdIdentity,
+  giveNewFile,
+  makeFolderForOwner,
+  placeOfOpen,
+} from "../fs/index.ts";
 import { requireMembers } from "../paths/index.ts";
 import { MOVE_INTO_VAULT_COMMAND } from "./constants.ts";
 import {
@@ -99,7 +105,13 @@ import { recordHeldPartitions } from "./held-ledger.ts";
 import { STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
 import { acquireProcessLock } from "./process-lock.ts";
 import { bindRelocatedStoreIdentity } from "./store-identity.ts";
-import { createStoreTempFile, ensureStoreDir, openShardForAppend } from "./safe-fs.ts";
+import {
+  createStoreTempFile,
+  ensureStoreDir,
+  openRegularFileForRead,
+  openShardForAppend,
+  STORE_DIR_MODE,
+} from "./safe-fs.ts";
 import { heldPartitions, readStoreId } from "./store-inspect.ts";
 import { heldPartitionsChecked } from "./store-open.ts";
 import { LinkedVaultStoreFolderError, StoreOpenError } from "../store-engine/index.ts";
@@ -331,6 +343,7 @@ function writeTo(partitionRoot: string, dest: string, bytes: Buffer, compared?: 
   // name (`safe-fs.ts`): that would truncate a file outside the store.
   const fd = createStoreTempFile(temp);
   try {
+    giveNewFile(fd, temp, dirname(partitionRoot));
     let written = 0;
     while (written < bytes.length) written += writeSync(fd, bytes, written);
     fsyncSync(fd);
@@ -442,7 +455,7 @@ function lstatOrNull(path: string): Stats | null {
 function destinationRoot(to: string): void {
   const stat = lstatOrNull(to);
   if (stat === null) {
-    mkdirSync(to, { mode: 0o700 });
+    makeFolderForOwner(to, dirname(to), STORE_DIR_MODE);
     return;
   }
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
@@ -500,6 +513,42 @@ function destinationPartition(dest: string, storeId: string): "absent" | "ours" 
   return "absent";
 }
 
+/**
+ * The bytes of the file `<partition>/<rel>` of store `storeId` below `root`. What is
+ * copied can come to belong to another user, so a link put at the name since the file
+ * was listed is not followed, and the partition folder the open file really lies in
+ * must be one of this store, whatever its own name was made to lead to.
+ */
+function readOwn(root: string, file: string, storeId: string): Buffer {
+  const path = join(root, ...file.split("/"));
+  const [partition, ...rel] = file.split("/");
+  const fd = openRegularFileForRead(path, join(root, partition!));
+  if (fd === null) {
+    throw new StoreRelocationRefused(
+      `${path} is no regular file any more; nothing of it is copied`,
+    );
+  }
+  try {
+    const place = placeOfOpen(fd, path);
+    const isOwn =
+      place === null
+        ? fdIdentity(fd) === null
+        : partitionHolds(
+            rel.reduce((dir) => dirname(dir), place),
+            storeId,
+          );
+    if (!isOwn) {
+      throw new StoreRelocationRefused(
+        `${path} is no file of this store, or it was replaced while it was read; nothing of it ` +
+          `is copied. If another program writes there, run ${MOVE_INTO_VAULT_COMMAND} again`,
+      );
+    }
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** The hidden staging folder of a store's copy inside the vault's store folder. */
 function stagingName(storeId: string): string {
   return `.relocating-${storeId}`;
@@ -528,11 +577,7 @@ function copyPartitions(
       ...list.filter((rel) => rel === STORE_IDENTITY_FILE),
     ];
     for (const rel of ordered) {
-      const bytes = bytesToCopy(
-        rel,
-        device,
-        readFileSync(join(from, partition, ...rel.split("/"))),
-      );
+      const bytes = bytesToCopy(rel, device, readOwn(from, `${partition}/${rel}`, storeId));
       copyOne(partitionRoot, rel, bytes);
       copied.set(`${partition}/${rel}`, bytes.length);
     }
@@ -546,8 +591,8 @@ function copyPartitions(
         continue;
       }
       const staged = join(stage, partition);
-      mkdirSync(stage, { recursive: true, mode: 0o700 });
-      mkdirSync(staged, { mode: 0o700 });
+      ensureFolderForOwner(stage, STORE_DIR_MODE);
+      makeFolderForOwner(staged, to, STORE_DIR_MODE);
       copyAll(partition, staged);
       try {
         renameWithRetry(staged, dest);
@@ -692,7 +737,7 @@ export function relocateStore(options: RelocationOptions): RelocationOutcome {
   const deviceStateDir = deviceStateDirFor(storeId, dirs);
   let release: () => void;
   try {
-    mkdirSync(deviceStateDir, { recursive: true });
+    ensureFolderForOwner(deviceStateDir);
     release = acquireProcessLock(relocationLockTarget(deviceStateDir), {
       label: "store relocation lock",
       budgetMs: 0,
@@ -830,7 +875,6 @@ function readCarried(path: string): Record<string, number> {
 
 /** Record that the old root's file `rel` is carried up to `size` bytes. */
 function saveCarried(path: string, rel: string, size: number): void {
-  mkdirSync(dirname(path), { recursive: true });
   withLocalLock(path, () => {
     const carried = readCarried(path);
     carried[rel] = Math.max(carried[rel] ?? 0, size);
@@ -1052,7 +1096,6 @@ export function carryLateWrites(at: RelocationPlace): CarryResult {
   let carried = 0;
   let waiting = 0;
   for (const file of lateFiles(moved)) {
-    const origin = join(from, ...file.rel.split("/"));
     const dest = join(marker.to, ...file.rel.split("/"));
     const slash = file.rel.indexOf("/");
     const partition = file.rel.slice(0, slash) as StorePartition;
@@ -1066,7 +1109,7 @@ export function carryLateWrites(at: RelocationPlace): CarryResult {
       // Content-addressed: one already there whole is the same blob. One a
       // sync left short or changed is replaced by a verified copy, and the
       // offset is saved only once the new root holds the source's bytes.
-      const source = readFileSync(origin);
+      const source = readOwn(from, file.rel, marker.store_id);
       if (!(readOrNull(dest)?.equals(source) ?? false)) writeTo(partitionRoot, dest, source);
       if (!(readOrNull(dest)?.equals(source) ?? false)) {
         waiting += 1;
@@ -1084,7 +1127,7 @@ export function carryLateWrites(at: RelocationPlace): CarryResult {
         // an older copy) is owed again, and one the new root holds is not
         // appended twice (`holdsLine` below).
         const base = marker.files[file.rel] ?? 0;
-        const source = readFileSync(origin);
+        const source = readOwn(from, file.rel, marker.store_id);
         if (source.length <= base) return "nothing";
         const tail = source.subarray(base);
         const end = tail.lastIndexOf(0x0a);
@@ -1093,7 +1136,7 @@ export function carryLateWrites(at: RelocationPlace): CarryResult {
         // be this store's, or nothing is written and the offset stays.
         if (!partitionHolds(partitionRoot, marker.store_id)) return "waiting";
         ensureStoreDir(partitionRoot, dirname(dest));
-        const fd = openShardForAppend(dest);
+        const fd = openShardForAppend(dest, dirname(partitionRoot));
         try {
           const size = fstatSync(fd).size;
           const present = readWhole(fd, size);
