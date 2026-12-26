@@ -161,8 +161,8 @@ describe("files the in-vault state writers name", () => {
     // count is pinned: a moved number names the writer that added or
     // dropped a file in the same commit.
     // 21: the first sweep (change migration-sync-conflict-copies).
-    // 22: the mark of a folder of secrets that was taken over from a vault,
-    // written into the device-local copy only.
+    // 22: the record of the secrets confirmed on this machine
+    // (`confirmed-secrets.json`), written into the state folder of the machine only.
     expect(all.length).toBe(22);
   });
 

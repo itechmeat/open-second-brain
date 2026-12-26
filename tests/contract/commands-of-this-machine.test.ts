@@ -14,6 +14,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
+import ts from "typescript-api";
+
 import { BOARD_SETTINGS, machineCommand } from "../../src/core/paths/index.ts";
 import { shellArgv } from "../../src/core/reliability/command-bridge.ts";
 import { isOperatorOnlySetting, MACHINE_COMMAND_SETTINGS } from "../../src/core/store/constants.ts";
@@ -129,9 +131,11 @@ function filesUnder(root: string, endings: RegExp): string[] {
   return out;
 }
 
-/** The source without its comments; a `//` behind a colon is an address. */
+const printer = ts.createPrinter({ removeComments: true });
+
+/** The source without its comments, as the compiler prints it. */
 const withoutComments = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+  printer.printFile(ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, false));
 
 const SOURCES = ["bin", "src", "hooks", "plugins/opencode"]
   .flatMap((root) => filesUnder(root, /\.(ts|js|mjs|cjs)$/))
@@ -144,7 +148,9 @@ const TS_START = new RegExp(
   [
     String.raw`["'](node:)?child_process["']`,
     // Neither one of its harmless members nor a word of a sentence.
-    String.raw`\bBun\b(?=\s*(\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*\.\s*(${HARMLESS_OF_BUN})\b)`,
+    String.raw`\bBun\b(?=\s*(\?\.|\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*\??\.\s*(${HARMLESS_OF_BUN})\b)`,
+    // The runtime by its name as a text: `runtime["Bun"]`.
+    String.raw`\[\s*["'\x60]Bun["'\x60]\s*\]`,
     String.raw`\bBun\b\s+as\b(?!\s+(unknown\s+as\s+)?\{\s*which\b)`,
     String.raw`(from|require\(|import\()\s*["']bun["']`,
     String.raw`\bexecve\b`,
@@ -159,13 +165,15 @@ const TS_START = new RegExp(
     String.raw`\bnew Function\(`,
   ].join("|"),
 );
+/** Any use of the module that starts processes, and the starting operations of the others. */
 const PY_START =
-  /\bsubprocess\.(Popen|run|call|check_call|check_output)\b|\bos\.(system|exec\w*|spawn\w*|popen)\b/;
+  /\bsubprocess\b|\bcreate_subprocess_(exec|shell)\b|\bpty\b|\bos\.(system|exec\w*|(posix_)?spawn\w*|popen)\b|\bfrom\s+os\s+import\b[^\n]*\b(system|exec\w*|(posix_)?spawn\w*|popen)\b/;
+const pythonStarts = (code: string): boolean =>
+  PY_START.test(code.replace(/"""[\s\S]*?"""|#.*$/gm, ""));
 
 /** The runtime taken from the global object as something that has the hint for the collector only. */
-const HINT_ONLY = /\(globalThis as \{ Bun\?: \{ gc\([^{}]*\} \}\)\.Bun\b/g;
-const starts = (code: string): boolean =>
-  TS_START.test(withoutComments(code).replace(HINT_ONLY, "runtime"));
+const HINT_ONLY = /\(globalThis as \{\s*Bun\?: \{\s*gc\([^{}]*\};?\s*\}\)\.Bun\b/g;
+const starts = (code: string): boolean => TS_START.test(code.replace(HINT_ONLY, "runtime"));
 
 describe("what starts a process", () => {
   test("is seen in every spelling", () => {
@@ -184,17 +192,36 @@ describe("what starts a process", () => {
       `const { spawn } = await import("bun");`,
       `(globalThis as { Bun: Runtime }).Bun.spawn([x]);`,
       `process.execve(program, words);`,
+      `Bun?.spawn([x]);`,
+      `(globalThis as Host)["Bun"].spawn([x]);`,
+      // A text that holds the beginning of a comment begins none.
+      `const all = "*/*.jsonl";\nBun.spawn([x]);\n/** What it does. */`,
+      "const all = `${dir}/**`;\nBun.spawn([x]);\n/** What it does. */",
+      'const quote = /^["`]/;\nBun.spawn([x]);\n// a `word`',
     ]) {
-      expect([code, starts(code)]).toEqual([code, true]);
+      expect([code, starts(withoutComments(code))]).toEqual([code, true]);
     }
+    for (const code of [
+      "subprocess.run(words)",
+      "from subprocess import Popen",
+      "import subprocess as sp",
+      "await asyncio.create_subprocess_exec(program)",
+      "os.posix_spawn(program, words, env)",
+      "from os import path, system",
+    ]) {
+      expect([code, pythonStarts(code)]).toEqual([code, true]);
+    }
+    expect(pythonStarts('"""Starts no subprocess."""\nimport os  # not subprocess')).toBe(false);
     for (const code of [
       `Bun.sleepSync(5);`,
       `if (typeof Bun !== "undefined") Bun.gc(true);`,
       "say(`needs Bun ${version} or newer`);",
       `(Bun as unknown as { which: Find }).which(name);`,
       `// Bun.spawn([x])`,
+      `/* "quoted" Bun.spawn([x]) */`,
+      'const quote = /^["`]/;\n/** `Bun.spawn` starts nothing here. */',
     ]) {
-      expect([code, starts(code)]).toEqual([code, false]);
+      expect([code, starts(withoutComments(code))]).toEqual([code, false]);
     }
   });
 
@@ -202,7 +229,7 @@ describe("what starts a process", () => {
     const found = [
       ...SOURCES.filter(({ code }) => starts(code)).map(({ path }) => path),
       ...filesUnder("plugins/hermes", /\.py$/).filter((path) =>
-        PY_START.test(readFileSync(join(REPO, path), "utf8").replace(/"""[\s\S]*?"""|#.*$/gm, "")),
+        pythonStarts(readFileSync(join(REPO, path), "utf8")),
       ),
     ];
     expect(found.toSorted()).toEqual(Object.keys(STARTS).toSorted());

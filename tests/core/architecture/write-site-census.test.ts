@@ -980,7 +980,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`rmSync` drops this process's own staging folder of the vault-secrets " +
       "adoption (`<secrets dir>.adopt-<random suffix>`, in the device-local state), which is " +
       "copied whole and renamed into place so the secrets folder appears complete or not at all, " +
-      "and `writeFileSync` puts the empty mark of the takeover into that staging folder.",
+      "and `writeFileSync` puts the empty mark of the takeover into that staging folder, and the " +
+      "same mark into the live folder of the secrets before an import nobody confirmed.",
   },
   "src/core/brain/secrets/token-store.ts": {
     categories: [C.machineArtifact],
