@@ -9,7 +9,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { nextCommandField } from "../../../src/core/answers/next-step.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { vaultCommand } from "../../../src/core/text/index.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
@@ -121,14 +123,40 @@ describe("a store bound to another vault than the configured one", () => {
     expect(readFileSync(vaultBindingPath(), "utf8")).toBe(restarted);
   });
 
-  test("a vault with a brain of files of its own is sent to the migration, which binds it", () => {
+  test("a vault with old brain files: the error stands too, with the command that imports them", () => {
     env = makeStoreEnv("o2b-doctor-mismatch-tree-", { legacyTree: true });
     boundElsewhere(env);
     mkdirSync(join(env.vault, "Brain", "inbox"), { recursive: true });
     writeFileSync(join(env.vault, "Brain", "inbox", "sig-a.md"), "a signal\n");
     const result = pass(env);
-    expect(result.uncertain!.map((entry) => entry.code)).toContain("migration-available");
+    const found = result.errors.find((issue) => issue.code === "store-vault-unimported");
+    expect(found?.message).toContain("is refused");
+    expect(found?.message).toContain(
+      vaultCommand("brain migrate-store", env.vault, process.platform),
+    );
+    expect(found?.message).not.toContain("o2b init");
+    expect(nextCommandField(found!.code)).toEqual({ next_command: "o2b brain migrate-store" });
     expect(codes(result)).not.toContain("store-vault-mismatch");
+    expect(result.uncertain!.map((entry) => entry.code)).toContain("migration-available");
+  });
+
+  test("below local reach neither finding names the vault in its text", () => {
+    for (const old of [false, true]) {
+      env = makeStoreEnv("o2b-doctor-mismatch-far-", { legacyTree: old });
+      boundElsewhere(env);
+      if (old) {
+        mkdirSync(join(env.vault, "Brain", "inbox"), { recursive: true });
+        writeFileSync(join(env.vault, "Brain", "inbox", "sig-a.md"), "a signal\n");
+      }
+      const found = pass(env, { reach: "remote" }).errors.filter((issue) =>
+        issue.code.startsWith("store-vault-"),
+      );
+      expect(found).toHaveLength(1);
+      expect(found[0]!.message).toContain("<path>");
+      expect(found[0]!.message).not.toContain(env.vault);
+      env.cleanup();
+      env = null;
+    }
   });
 });
 

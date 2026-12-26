@@ -167,6 +167,11 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
   },
   "core/text": {
     values: [
+      "cmdWord",
+      "shellQuote",
+      "shellWord",
+      "vaultCommand",
+      "windowsShellWords",
       "describe",
       "fencedLineMask",
       "nonProseSpans",

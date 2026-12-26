@@ -22,7 +22,10 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { anticipatoryCachePath } from "../../src/core/delivery/anticipatory-cache.ts";
-import { CAPTURE_OUTBOX_MAX_ENTRIES } from "../../src/core/delivery/anticipatory-queue.ts";
+import {
+  CAPTURE_OUTBOX_MAX_ENTRIES,
+  handOverEvent,
+} from "../../src/core/delivery/anticipatory-queue.ts";
 import { setConfigJsonValue } from "../../src/core/config.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import {
@@ -420,6 +423,39 @@ describe("whose event it is", () => {
     await runHook(at, null, WORKER);
     expect(waitingIn(at.outbox)).toEqual([]);
     expect(topics(at)).toEqual(["tabs"]);
+  });
+
+  test("the events of a vault that is not bound leave half of the outbox to the bound one", async () => {
+    const at = machine("store");
+    const bound = join(at.parent, "bound");
+    mkdirSync(bound);
+    bindVaultToStore(bound, { configPath: at.configPath });
+    const boundConfig = join(at.parent, "bound.yaml");
+    writeFileSync(boundConfig, `vault: ${bound}\n`);
+    const env = { OPEN_SECOND_BRAIN_CONFIG: boundConfig };
+    for (let i = 0; i < CAPTURE_OUTBOX_MAX_ENTRIES; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- the entries keep their order
+      const write = await handOverEvent(at.outbox, prompt(`words ${i}`, `other-${i % 8}`), {
+        cwd: join(at.parent, "work"),
+        env: at.env,
+        now: new Date(Date.now() - 10 * 60_000 + i),
+        suppressed: () => false,
+      });
+      expect(write?.written).toBe(true);
+    }
+    for (let run = 0; run < 4; run++) await runHook(at, null, WORKER);
+    // The newest wait for the owner to bind the vault, as before; the others are set aside.
+    const free = CAPTURE_OUTBOX_MAX_ENTRIES / 2;
+    expect(waitingIn(at.outbox)).toHaveLength(free - 1);
+    expect(parkedIn(at.outbox).filter((name) => name.endsWith(".json"))).toHaveLength(free + 1);
+
+    const release = holdStoreLock(at);
+    await runHook(at, prompt(marker("tabs"), "good"), { env });
+    release();
+    await processesEnded(at.env);
+    await runHook(at, null, { ...WORKER, env });
+    expect(topics(at)).toEqual(["tabs"]);
+    expect(waitingIn(at.outbox)).toHaveLength(free - 1);
   });
 
   test("a vault that is gone: the event goes to the store, and without one it is set aside", async () => {

@@ -17,7 +17,7 @@ import type {
   UnitCommandRunner,
 } from "../../../../src/cli/install/pulse-watch-unit.ts";
 import type { PlatformDirsEnv } from "../../../../src/core/paths/index.ts";
-import { shellWord } from "../../../../src/core/shell-quote.ts";
+import { shellWord } from "../../../../src/core/text/index.ts";
 
 /** A clock that moves only when a wait sleeps, and writes down each sleep. */
 export class SteppedClock implements PulseWatchClock {

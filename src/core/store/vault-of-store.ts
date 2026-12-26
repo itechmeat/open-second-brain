@@ -49,13 +49,14 @@ export function foreignVaultProblem(
   const status = vaultBindingStatus(vault, options);
   if (status.state === "match") keepDeviceNumber(vault, status.binding, options);
   if (status.state !== "mismatch") return null;
+  const cause = new VaultBindingMismatchError(vault, status.detail, status.reason);
   return {
     message:
       `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` +
-      `If this is the vault you mean to use, run \`o2b init --vault ${vault}\` to bind it. ` +
+      `If this is the vault you mean to use, run ${cause.command} to bind it. ` +
       "To keep a second vault, give it its own configuration (--config <file>, or " +
       "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)",
-    cause: new VaultBindingMismatchError(vault, status.detail, status.reason),
+    cause,
   };
 }
 

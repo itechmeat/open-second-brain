@@ -62,15 +62,6 @@ export class CronTemplateError extends Error {
   }
 }
 
-/**
- * The quoting every operator path a recipe bakes into its script goes
- * through. It lives in the core layer now, because the commands other
- * surfaces print - the release step a parked index is named with - are
- * quoted by the same rule, and a second copy of it would be a second
- * answer to "how is a path spelled in a command".
- */
-export { shellQuote, shellWord } from "../core/shell-quote.ts";
-
 /** A line feed or a carriage return anywhere in a value. */
 const LINE_BREAK_PATTERN = /[\n\r]/u;
 

@@ -137,7 +137,7 @@ const SYSTEM_CLOCK: PulseWatchClock = Object.freeze({
 
 /**
  * One word of a command as the owner's shell reads it (`shellWord` of
- * `core/shell-quote.ts`). Handed in, so that a run that prints no command
+ * `core/text`). Handed in, so that a run that prints no command
  * loads no file for it.
  */
 export type ShellWord = (word: string) => string;
@@ -1821,7 +1821,7 @@ export async function pulseWatchUnitUpkeep(options: {
   const need = options.need ?? (await pulseWatchNeedOf(options.configPath));
   const kept = pulseWatchUnitStep({ ...options, need });
   if (!("failure" in kept)) return kept;
-  const { shellWord } = await import("../../core/shell-quote.ts");
+  const { shellWord } = await import("../../core/text/index.ts");
   return unitResultOf(kept, userId(), shellWord);
 }
 

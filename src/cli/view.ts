@@ -345,7 +345,7 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
       else process.stderr.write(`error: ${found.reason}\n`);
       return VIEW_EXIT.refused;
     }
-    const { shellWord } = await import("../core/shell-quote.ts");
+    const { shellWord } = await import("../core/text/index.ts");
     // Without the statement of the owner, which stands beside it in words:
     // the output of a preview run as it is must not pass for the owner's call.
     const command = commandForGivenConfig(`o2b view accept ${shellWord(page)} --apply ${found.id}`);

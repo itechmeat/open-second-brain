@@ -81,7 +81,7 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
@@ -99,6 +99,7 @@ import {
   type DegradationNotice,
 } from "../integrity/index.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
+import { BRAIN_BASES_REL, BRAIN_CONFIG_FILE, BRAIN_MANUAL_FILE } from "./path-constants.ts";
 import { assertVaultNotFrozen, WRITE_LANE, type WriteLane } from "./freeze-marker.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
@@ -470,4 +471,62 @@ export function assertVaultIdentityForWrite(
     }),
     evidence,
   );
+}
+
+// --- Whether a vault keeps an old brain (`store/legacy-tree.ts`) ---
+
+const BASES_DIR_NAME = BRAIN_BASES_REL.slice(BRAIN_ROOT_REL.length + 1);
+
+/** Files a fresh bootstrap writes at the root of `Brain/`, which hold no memory. */
+const BOOTSTRAP_ROOT_FILES: ReadonlySet<string> = new Set([
+  BRAIN_CONFIG_FILE,
+  BRAIN_MANUAL_FILE,
+  VAULT_IDENTITY_FILE,
+]);
+
+/**
+ * Metadata files an operating system or a tool drops into any folder
+ * (Finder, Explorer, empty-folder keepers). They hold no brain data; a
+ * sync-conflict copy is not one of them.
+ */
+export const OS_METADATA_NAMES: ReadonlySet<string> = new Set([
+  ".DS_Store",
+  "Thumbs.db",
+  "desktop.ini",
+  ".gitkeep",
+]);
+
+/**
+ * Whether `brainRoot` holds a file a bootstrap does not write. Stops at
+ * the first such file, so the probe is cheap on a real brain. A folder
+ * that cannot be listed counts as holding data: a tree that cannot be
+ * judged is never taken for a fresh one.
+ */
+export function holdsLegacyData(brainRoot: string): boolean {
+  const walk = (dir: string, top: boolean): boolean => {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch (err) {
+      return (err as NodeJS.ErrnoException).code !== "ENOENT";
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (top && entry.name === BASES_DIR_NAME) continue;
+        if (walk(join(dir, entry.name), false)) return true;
+      } else if (OS_METADATA_NAMES.has(entry.name)) {
+        continue;
+      } else if (!(top && BOOTSTRAP_ROOT_FILES.has(entry.name))) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return walk(brainRoot, true);
+}
+
+/** Whether `vault` keeps a legacy brain: a `Brain/` that holds legacy data. */
+export function holdsLegacyBrain(vault: string | null): boolean {
+  if (vault === null || vault.trim() === "") return false;
+  return holdsLegacyData(join(vault, BRAIN_ROOT_REL));
 }

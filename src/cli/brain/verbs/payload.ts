@@ -37,7 +37,7 @@ import {
   PayloadRefError,
   PayloadRegistry,
 } from "../../../core/brain/payload-registry.ts";
-import { shellWord, windowsShellWords } from "../../../core/shell-quote.ts";
+import { shellWord, windowsShellWords } from "../../../core/text/index.ts";
 import { describeErrorChain } from "../../output.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { CliError } from "../../argparse.ts";

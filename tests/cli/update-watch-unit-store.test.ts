@@ -50,7 +50,7 @@ import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { vaultStoreRoot } from "../../src/core/store/store-paths.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
-import { shellWord } from "../../src/core/shell-quote.ts";
+import { shellWord } from "../../src/core/text/index.ts";
 import {
   FakeLaunchd,
   SteppedClock,

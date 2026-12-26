@@ -28,9 +28,10 @@
  *  - another directory at another path is another vault.
  *
  * The rule is {@link isBoundFolder}. When the identity is unknown on either
- * side (a file system that reports no inode), the real paths decide. A vault never bound passes: binding is
- * what init and the migration add, and an older install has none yet.
- * Running `o2b init --vault <path>` again is the remedy a refusal names.
+ * side (a file system that reports no inode), the real paths decide. A
+ * vault never bound passes: binding is what init and the migration add, and
+ * an older install has none yet. The remedy a refusal names is
+ * {@link bindingRemedy}.
  */
 
 import {
@@ -49,6 +50,8 @@ import { readDeviceId } from "../config.ts";
 import { atomicWriteFileSync, sleepSync } from "../fs-atomic.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { vaultCommand } from "../text/index.ts";
+import { holdsLegacyBrain } from "../brain/vault-identity.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore } from "../store/store-open.ts";
 import {
@@ -112,6 +115,34 @@ export const VAULT_BINDING_MISMATCH_CODE = "vault_binding_mismatch";
 /** Why a vault that is not the bound one is refused, naming no path. */
 const OTHER_VAULT_REASON = "the vault is not the vault bound to the brain store";
 
+/** How a vault becomes the bound one. */
+export interface BindingRemedy {
+  /** The command in backticks, its path quoted for the shell. */
+  readonly command: string;
+  /** The folder holds old brain files, which the command imports. */
+  readonly imports: boolean;
+}
+
+/**
+ * How `vault` becomes the bound one: `o2b init` leaves a vault with old brain
+ * files of its own unbound, and the migration imports them and binds it. The
+ * one choice for the refusal, the doctor and the notice of a session start.
+ * `named` stands in the command for a reader who is not to see the path.
+ */
+export function bindingRemedy(vault: string, named: string = vault): BindingRemedy {
+  const imports = holdsLegacyBrain(vault);
+  const verb = imports ? "brain migrate-store" : "init";
+  return { command: vaultCommand(verb, named, process.platform), imports };
+}
+
+/** What the doctor and a session start say of a vault that is not the bound one. */
+export function unboundVaultText(what: string, { command }: BindingRemedy): string {
+  return (
+    `${what}. Every write made for this vault is refused, and its session events wait. If it is ` +
+    `the vault you mean to use, run ${command}; the events that wait are then captured`
+  );
+}
+
 /**
  * A note write refused because the vault is not the one bound to the
  * store. The message names the vault handed in (the caller's own vault,
@@ -121,15 +152,19 @@ const OTHER_VAULT_REASON = "the vault is not the vault bound to the brain store"
  */
 export class VaultBindingMismatchError extends Error {
   readonly code = VAULT_BINDING_MISMATCH_CODE;
+  /** The command that binds the vault ({@link bindingRemedy}). */
+  readonly command: string;
   constructor(
     readonly vault: string,
     readonly detail: string,
     reason: string = OTHER_VAULT_REASON,
   ) {
+    const { command } = bindingRemedy(vault);
     super(
-      `refusing to write: ${reason}. If this is the vault you mean to use, run ` +
-        `\`o2b init --vault ${vault}\` to bind it.`,
+      `refusing to write: ${reason}. If this is the vault you mean to use, run ${command} ` +
+        "to bind it.",
     );
+    this.command = command;
     this.name = "VaultBindingMismatchError";
   }
 }

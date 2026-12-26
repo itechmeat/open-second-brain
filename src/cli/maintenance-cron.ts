@@ -37,7 +37,7 @@ import {
   type CronRecipeSpec,
   type RecipeFormat,
 } from "./cron-recipe.ts";
-import { shellQuote } from "../core/shell-quote.ts";
+import { shellQuote } from "../core/text/index.ts";
 
 /**
  * Stem of the per-vault job name. The full name appends a vault suffix

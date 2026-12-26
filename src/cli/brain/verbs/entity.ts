@@ -16,7 +16,7 @@ import { CliError } from "../../argparse.ts";
 import { fail, info, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
-import { shellWord } from "../../cron-recipe.ts";
+import { shellWord } from "../../../core/text/index.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 
 /** The ids each entity is held apart from, whichever page of the pair holds the record. */

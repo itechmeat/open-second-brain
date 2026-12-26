@@ -21,6 +21,7 @@ import {
   RelocatedStoreUnavailableError,
 } from "../store-engine/index.ts";
 import { StoreWriteError } from "./store-write.ts";
+import { VaultBindingMismatchError } from "../vault-adapter/vault-binding.ts";
 import { isVaultBindingRefusal } from "./vault-of-store.ts";
 
 /** The errno codes of the temporary causes. */
@@ -105,6 +106,16 @@ function isTemporaryCause(error: Error): boolean {
  */
 export function isTemporaryRefusal(error: unknown): boolean {
   return !isEntryLogged(error) && causesOf(error).some(isTemporaryCause);
+}
+
+/**
+ * Whether a write was refused because its vault is not the one bound to the
+ * store: of the temporary causes the one that no waiting ends.
+ */
+export function isUnboundVaultRefusal(error: unknown): boolean {
+  return (
+    !isEntryLogged(error) && causesOf(error).some((at) => at instanceof VaultBindingMismatchError)
+  );
 }
 
 /** Whether a store write failed over the record itself: what it holds, or where it belongs. */

@@ -112,6 +112,7 @@ type EventOptions = Pick<
   | "now"
   | "transcriptBytes"
   | "othersAt"
+  | "crowded"
   | "resumed"
   | "suppressed"
   | "goneProject"
@@ -234,6 +235,7 @@ function stepsUntil(
         eventId: entry.id,
         now: new Date(entry.at),
         othersAt: context.othersAt(),
+        crowded: context.crowded(),
         resumed: context.resumed(),
         onWriteRefused: (error) => refusals.push(error),
         ...(entry.transcriptBytes === undefined ? {} : { transcriptBytes: entry.transcriptBytes }),

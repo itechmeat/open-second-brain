@@ -61,6 +61,11 @@ import {
   storeSetAside,
   unmarkedBesideStore,
 } from "../store/store-only.ts";
+import {
+  bindingRemedy,
+  unboundVaultText,
+  vaultBindingStatus,
+} from "../vault-adapter/vault-binding.ts";
 import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
@@ -286,6 +291,21 @@ function collectRuntimeNoticesJudged(
     const report = brainConfigUnreadableReport(vault, configPath);
     if (report !== null) {
       notices.push(notice("brain_config_unreadable", "warning", report));
+    }
+  } catch {
+    // best-effort
+  }
+
+  // A vault that is not the bound one: nothing is written for it, and its
+  // session events wait without a word. No registered command: which of two
+  // helps depends on what the folder holds, so the message names it.
+  try {
+    const status = vaultBindingStatus(vault, { configPath });
+    if (status.state === "mismatch" && isStoreOnly({ vault, configPath })) {
+      const far = opts.withholdsPrivate === true;
+      const what = status.reason[0]!.toUpperCase() + status.reason.slice(1);
+      const remedy = bindingRemedy(vault, far ? "<path>" : vault);
+      notices.push(notice("vault_not_bound", "warning", `${unboundVaultText(what, remedy)}.`));
     }
   } catch {
     // best-effort

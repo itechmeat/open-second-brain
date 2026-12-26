@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, statSyn
 import { join } from "node:path";
 
 import { restrictMachineConfigPermissions } from "../../src/cli/update.ts";
-import { shellWord } from "../../src/core/shell-quote.ts";
+import { shellWord } from "../../src/core/text/index.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 

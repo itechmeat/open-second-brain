@@ -33,7 +33,13 @@ function withRealpath(path: string): string[] {
   }
   // An error may spell a Windows path with either separator.
   const slashed = out.filter((p) => p.includes("\\")).map((p) => p.replaceAll("\\", "/"));
-  return [...out, ...slashed];
+  return [...out, ...slashed].flatMap(withShellQuoted);
+}
+
+/** `path` as it stands, and inside the quotes of a printed command where that differs. */
+function withShellQuoted(path: string): string[] {
+  if (!path.includes("'")) return [path];
+  return [path, path.replaceAll("'", "'\\''"), path.replaceAll("'", "''")];
 }
 
 /**
@@ -64,7 +70,9 @@ export function redactErrorForCaller(
     // its match destroyed by an unsorted vault substitution first, and
     // leak the residue - the exact failure the longest-first rule exists
     // to prevent.
-    return redactRawOutput(raw, { literals: sortedDistinctLiterals([vault, ...literals]) });
+    return redactRawOutput(raw, {
+      literals: sortedDistinctLiterals([...withShellQuoted(vault), ...literals]),
+    });
   }
   const roots: Array<readonly [string, string]> = [];
   for (const [path, label] of [

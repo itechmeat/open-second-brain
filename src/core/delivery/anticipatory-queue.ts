@@ -409,6 +409,13 @@ export interface CaptureContext {
    * name of this one: the lines on the pulse board are that session's now.
    */
   readonly relaunched: () => boolean;
+  /**
+   * Whether half of the outbox or more is taken. An event of a vault that is
+   * not the bound one then waits no longer: its capture fails, so that three
+   * attempts set it aside. The outbox is one for every vault of this device,
+   * and the other half stays free for events that only a busy store holds up.
+   */
+  readonly crowded: () => boolean;
 }
 
 /** What the outbox reads of the result of a capture (`captureSessionLifecycleEvent`). */
@@ -606,6 +613,11 @@ function launcherOf(entry: ReadCaptureEntry | null): string | undefined {
   return settings["OPEN_SECOND_BRAIN_SESSION_ID"] ?? undefined;
 }
 
+/** Whether half of the outbox `dir` or more is taken ({@link CaptureContext.crowded}). */
+function slotsCrowd(dir: string): boolean {
+  return slotsIn(dir).length >= CAPTURE_OUTBOX_MAX_ENTRIES / 2;
+}
+
 function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry): CaptureContext {
   const othersAt = (): number[] => {
     if (slot.session === null) return [];
@@ -632,6 +644,7 @@ function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry
     othersAt,
     resumed: () => othersAt().some((at) => at > slot.at),
     relaunched,
+    crowded: () => slotsCrowd(dir),
   };
 }
 
@@ -742,7 +755,7 @@ async function captureEntry(
     const parts = { ...result, resumed: resumed || context.relaunched() };
     return (await steps.endParts(entry, parts)) === "done" ? "done" : refusal;
   } catch (error) {
-    if (await waitsForItsPlace(error)) return refusal;
+    if (await waitsForItsPlace(error, context.crowded)) return refusal;
     throw error;
   }
 }
@@ -751,11 +764,16 @@ async function captureEntry(
  * Whether `error` says that the place of an event refuses it for a cause
  * that passes: the event waits then, and no attempt is spent. Asked for
  * what a step throws, such as settings that cannot be read, and by the
- * parts of a session end that run as processes of their own.
+ * parts of a session end that run as processes of their own. Those have no
+ * `crowded` ({@link CaptureContext}): the end itself was captured, so its
+ * vault was the bound one.
  */
-export async function waitsForItsPlace(error: unknown): Promise<boolean> {
-  const { isTemporaryRefusal } = await import("../store/write-refusal.ts");
-  return isTemporaryRefusal(error);
+export async function waitsForItsPlace(
+  error: unknown,
+  crowded: () => boolean = () => false,
+): Promise<boolean> {
+  const { isTemporaryRefusal, isUnboundVaultRefusal } = await import("../store/write-refusal.ts");
+  return isTemporaryRefusal(error) && !(isUnboundVaultRefusal(error) && crowded());
 }
 
 /**
@@ -786,7 +804,7 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
     } catch (failure) {
       outcome = { failure };
       // No child could be started for now, such as without a free file handle.
-      passing = await waitsForItsPlace(failure);
+      passing = await waitsForItsPlace(failure, () => slotsCrowd(run.dir));
       if (passing) run.faults.push(failure);
     }
     if (apart !== null) {

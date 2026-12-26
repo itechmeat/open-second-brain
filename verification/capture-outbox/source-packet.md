@@ -52,7 +52,8 @@ Specification, requirement "A broken event does not hold up the others".
 > **THEN** every event still waits, and none was set aside
 
 `refusalParksNothing` is about the refusals for a temporary cause. A lasting one is an
-attempt that failed.
+attempt that failed. So is the refusal of a vault the store is not bound to, once half of
+the outbox is taken.
 
 ## S4. The parts of a session end
 

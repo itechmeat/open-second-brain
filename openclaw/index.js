@@ -1568,7 +1568,33 @@ var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
 var init_slug = () => {};
 
 // src/core/text/plain-text.ts
-var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE;
+function shellQuote(value) {
+  return "'" + value.replace(/'/gu, "'\\''") + "'";
+}
+function shellWord(value) {
+  return POSIX_PLAIN_WORD.test(value) ? value : shellQuote(value);
+}
+function cmdWord(value) {
+  if (WINDOWS_PLAIN_WORD.test(value))
+    return value;
+  return '"' + value.replace(/"/gu, '""') + '"';
+}
+function windowsShellWords(value) {
+  const cmd = value.includes("%") || value.includes("!") ? null : cmdWord(value);
+  if (!/[$`%!\u201C-\u201E]/u.test(value))
+    return { cmd, powershell: cmdWord(value) };
+  return { cmd, powershell: "'" + value.replace(/['\u2018-\u201B]/gu, "$&$&") + "'" };
+}
+function vaultCommand(verb, vault, platform) {
+  const command = (word) => `\`o2b ${verb} --vault ${word}\``;
+  if (platform !== "win32")
+    return command(shellWord(vault));
+  const { cmd, powershell } = windowsShellWords(vault);
+  if (cmd === powershell)
+    return command(powershell);
+  return `${command(powershell)} in PowerShell${cmd === null ? "" : `, ${command(cmd)} in cmd.exe`}`;
+}
+var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE, POSIX_PLAIN_WORD, WINDOWS_PLAIN_WORD;
 var init_plain_text = __esm(() => {
   WIKI_LINK_FORMATS = Object.freeze([
     "preserve",
@@ -1601,6 +1627,8 @@ var init_plain_text = __esm(() => {
   ]);
   CODEC_ESC_LITERAL = `${CODEC_ESC}x`;
   MARKER_RE = new RegExp(`${CODEC_ESC}([sn])(\\d+)${CODEC_ESC}`, "g");
+  POSIX_PLAIN_WORD = /^[A-Za-z0-9_./-]+$/u;
+  WINDOWS_PLAIN_WORD = /^[A-Za-z0-9_.:\\/-]+$/u;
 });
 
 // src/core/text/session-stamp.ts
@@ -3250,7 +3278,7 @@ function isInBrainLane(relPath, lanes) {
     return laneTail.every((segment, i) => foldSegment(segment) === foldSegment(tail[i]));
   });
 }
-var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, SWITCHED_SKILLS_DIR = "skills", BRAIN_SKILLS_REL, SKILL_FILE_NAME = "SKILL.md", BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, SWITCHED_SKILLS_DIR = "skills", BRAIN_SKILLS_REL, SKILL_FILE_NAME = "SKILL.md", BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_CONFIG_FILE = "_brain.yaml", BRAIN_MANUAL_FILE = "_BRAIN.md", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
@@ -15126,7 +15154,7 @@ var init_migration_gate = __esm(() => {
 });
 
 // src/core/brain/vault-identity.ts
-import { existsSync as existsSync9, readFileSync as readFileSync23, statSync as statSync22 } from "node:fs";
+import { existsSync as existsSync9, readdirSync as readdirSync8, readFileSync as readFileSync23, statSync as statSync22 } from "node:fs";
 import { join as join36, resolve as resolve23 } from "node:path";
 function vaultIdentityPath(vault) {
   return ensureInsideVault(join36(vault, BRAIN_ROOT_REL, VAULT_IDENTITY_FILE), vault);
@@ -15218,13 +15246,43 @@ function assertVaultIdentityForWrite(vault, sink, lane = WRITE_LANE2.content) {
     detail: `refusing to write: the store at this root is not the one this process opened (${formatStampMismatch(evidence)})`
   }), evidence);
 }
-var VAULT_IDENTITY_SCHEMA_VERSION = 1, VAULT_IDENTITY_FILE = "vault-id.json", SITE2 = "vault-identity", VAULT_ID_FIELD2 = "vault_id", VaultIdentityMismatchError, PINNED_IDENTITIES, MARKER_STAMPS2, MARKER_PATHS2;
+function holdsLegacyData(brainRoot) {
+  const walk = (dir, top) => {
+    let entries;
+    try {
+      entries = readdirSync8(dir, { withFileTypes: true });
+    } catch (err) {
+      return err.code !== "ENOENT";
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (top && entry.name === BASES_DIR_NAME)
+          continue;
+        if (walk(join36(dir, entry.name), false))
+          return true;
+      } else if (OS_METADATA_NAMES.has(entry.name)) {
+        continue;
+      } else if (!(top && BOOTSTRAP_ROOT_FILES.has(entry.name))) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return walk(brainRoot, true);
+}
+function holdsLegacyBrain(vault) {
+  if (vault === null || vault.trim() === "")
+    return false;
+  return holdsLegacyData(join36(vault, BRAIN_ROOT_REL));
+}
+var VAULT_IDENTITY_SCHEMA_VERSION = 1, VAULT_IDENTITY_FILE = "vault-id.json", SITE2 = "vault-identity", VAULT_ID_FIELD2 = "vault_id", VaultIdentityMismatchError, PINNED_IDENTITIES, MARKER_STAMPS2, MARKER_PATHS2, BASES_DIR_NAME, BOOTSTRAP_ROOT_FILES, OS_METADATA_NAMES;
 var init_vault_identity = __esm(() => {
   init_fs_atomic();
   init_fs();
   init_path_safety();
   init_integrity();
   init_integrity();
+  init_path_constants();
   init_freeze_marker();
   init_migration_gate();
   init_fs();
@@ -15241,6 +15299,18 @@ var init_vault_identity = __esm(() => {
   PINNED_IDENTITIES = new Map;
   MARKER_STAMPS2 = new Map;
   MARKER_PATHS2 = new Map;
+  BASES_DIR_NAME = BRAIN_BASES_REL.slice(BRAIN_ROOT_REL.length + 1);
+  BOOTSTRAP_ROOT_FILES = new Set([
+    BRAIN_CONFIG_FILE,
+    BRAIN_MANUAL_FILE,
+    VAULT_IDENTITY_FILE
+  ]);
+  OS_METADATA_NAMES = new Set([
+    ".DS_Store",
+    "Thumbs.db",
+    "desktop.ini",
+    ".gitkeep"
+  ]);
 });
 
 // src/core/brain/paths.ts
@@ -15854,7 +15924,7 @@ import {
   lstatSync as lstatSync15,
   mkdirSync as mkdirSync10,
   readFileSync as readFileSync24,
-  readdirSync as readdirSync8,
+  readdirSync as readdirSync9,
   realpathSync as realpathSync9,
   statSync as statSync24,
   writeFileSync as writeFileSync5
@@ -16216,7 +16286,7 @@ function noteAliases(path) {
 function walkBasenames(root, dir, skipDirs, skipFiles, out, notices) {
   let entries;
   try {
-    entries = readdirSync8(dir, { withFileTypes: true });
+    entries = readdirSync9(dir, { withFileTypes: true });
   } catch (err) {
     if (notices.sink !== undefined) {
       emitDegradationNotice(notices.sink, {
@@ -16250,7 +16320,7 @@ function walkBasenames(root, dir, skipDirs, skipFiles, out, notices) {
 function walk(root, dir, skipDirs, skipFiles, out, notices) {
   let entries;
   try {
-    entries = readdirSync8(dir, { withFileTypes: true });
+    entries = readdirSync9(dir, { withFileTypes: true });
   } catch (err) {
     if (notices.sink !== undefined) {
       emitDegradationNotice(notices.sink, {
@@ -18151,7 +18221,7 @@ var init_memory_ids = __esm(() => {
 
 // src/core/brain/artifact-ref-resolve.ts
 import { isAbsolute as isAbsolute15, join as join43, posix as posix16 } from "node:path";
-import { existsSync as existsSync11, readdirSync as readdirSync9, readFileSync as readFileSync29, statSync as statSync30 } from "node:fs";
+import { existsSync as existsSync11, readdirSync as readdirSync10, readFileSync as readFileSync29, statSync as statSync30 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
     return false;
@@ -18728,13 +18798,18 @@ import {
   copyFileSync as copyFileSync2,
   existsSync as existsSync13,
   mkdirSync as mkdirSync11,
-  readdirSync as readdirSync10,
+  readdirSync as readdirSync11,
   readFileSync as readFileSync30,
   realpathSync as realpathSync10,
   renameSync as renameSync3,
   statSync as statSync32
 } from "node:fs";
 import { basename as basename19, dirname as dirname28, join as join44, resolve as resolve29 } from "node:path";
+function bindingRemedy(vault, named = vault) {
+  const imports = holdsLegacyBrain(vault);
+  const verb = imports ? "brain migrate-store" : "init";
+  return { command: vaultCommand(verb, named, process.platform), imports };
+}
 function vaultBindingPath(dirs = processDirsEnv()) {
   return join44(storesStateDir(dirs), VAULT_BINDING_FILE);
 }
@@ -18875,6 +18950,8 @@ var init_vault_binding = __esm(() => {
   init_config();
   init_fs_atomic();
   init_platform_dirs2();
+  init_text();
+  init_vault_identity();
   init_local_lock();
   init_store_open();
   init_store_paths();
@@ -18882,10 +18959,13 @@ var init_vault_binding = __esm(() => {
     vault;
     detail;
     code = VAULT_BINDING_MISMATCH_CODE;
+    command;
     constructor(vault, detail, reason = OTHER_VAULT_REASON) {
-      super(`refusing to write: ${reason}. If this is the vault you mean to use, run ` + `\`o2b init --vault ${vault}\` to bind it.`);
+      const { command } = bindingRemedy(vault);
+      super(`refusing to write: ${reason}. If this is the vault you mean to use, run ${command} ` + "to bind it.");
       this.vault = vault;
       this.detail = detail;
+      this.command = command;
       this.name = "VaultBindingMismatchError";
     }
   };
@@ -18917,9 +18997,10 @@ function foreignVaultProblem(vault, configPath) {
     keepDeviceNumber(vault, status.binding, options);
   if (status.state !== "mismatch")
     return null;
+  const cause = new VaultBindingMismatchError(vault, status.detail, status.reason);
   return {
-    message: `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` + `If this is the vault you mean to use, run \`o2b init --vault ${vault}\` to bind it. ` + "To keep a second vault, give it its own configuration (--config <file>, or " + "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)",
-    cause: new VaultBindingMismatchError(vault, status.detail, status.reason)
+    message: `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` + `If this is the vault you mean to use, run ${cause.command} to bind it. ` + "To keep a second vault, give it its own configuration (--config <file>, or " + "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)",
+    cause
   };
 }
 var init_vault_of_store = __esm(() => {
@@ -20323,7 +20404,7 @@ __export(exports_store, {
 import {
   chmodSync as chmodSync6,
   existsSync as existsSync15,
-  readdirSync as readdirSync11,
+  readdirSync as readdirSync12,
   readFileSync as readFileSync36,
   renameSync as renameSync4,
   statSync as statSync33,
@@ -20340,7 +20421,7 @@ function secretsDir(vault, protectToOwner) {
 function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (legacy === dir || existsSync15(dir) || !existsSync15(legacy))
     return;
-  const names = readdirSync11(legacy).filter((name) => statSync33(join49(legacy, name)).isFile());
+  const names = readdirSync12(legacy).filter((name) => statSync33(join49(legacy, name)).isFile());
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
@@ -21781,7 +21862,7 @@ import { dirname as dirname36, join as join56 } from "node:path";
 // src/core/project-history/partner/codegraph.ts
 init_config();
 init_fs_utils();
-import { existsSync as existsSync19, readdirSync as readdirSync12, realpathSync as realpathSync16 } from "node:fs";
+import { existsSync as existsSync19, readdirSync as readdirSync13, realpathSync as realpathSync16 } from "node:fs";
 import { dirname as dirname35, join as join55, resolve as resolve36 } from "node:path";
 
 // src/core/project-history/project-manifests.ts
@@ -21917,7 +21998,7 @@ function findCodeProjects(opts) {
   if (isDir(vaultParent)) {
     let entries = [];
     try {
-      entries = readdirSync12(vaultParent);
+      entries = readdirSync13(vaultParent);
     } catch {
       entries = [];
     }
