@@ -3937,7 +3937,10 @@ line longer than that is given whole.
 
 The paths are those the note tools may touch, and pages below `Brain/` can be
 read as well, on a machine that switched to the brain store from the store and
-not from the files it left behind; the write binding does not limit a read. The codes of a refusal
+not from the files it left behind. The daily log and the compiled pages, such as
+`Brain/active.md`, are no pages of the store: there they answer
+`target_missing`, and the resources `o2b://log/{date}` and
+`o2b://preferences/active` give them. The write binding does not limit a read. The codes of a refusal
 are `target_missing`, `target_unreadable`, `line_past_end` with
 `total_lines`, `section_not_found`, and `section_ambiguous` with the paths
 and lines of up to ten headings of that name.
