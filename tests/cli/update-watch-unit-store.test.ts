@@ -1018,6 +1018,38 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
       }
     });
 
+    test(`${platform}: a blank vault names none, so a unit of this store is still known as its own`, () => {
+      const blank = "   ";
+      for (const named of ["variable", "config", "profile"]) {
+        const base = machineOf(platform);
+        delete process.env[STORE_ROOT_ENV];
+        // The store lies below the start folder, where a store may not lie in a vault.
+        const root = join(base.home, "data");
+        initStore({ root, partitions: ["shared", "private"] });
+        const dirs: PlatformDirsEnv =
+          named === "variable" ? { ...base, env: { ...base.env, VAULT_DIR: blank } } : base;
+        const config = join(base.home, "config.yaml");
+        const vault = named === "config" ? `vault: "${blank}"\n` : "";
+        writeFileSync(config, `store_root: ${root}\n${vault}`);
+        if (named === "profile") {
+          writeFileSync(
+            join(base.home, "profiles.json"),
+            JSON.stringify({ active: "p", profiles: { p: { vault: blank } } }),
+          );
+        }
+        installUnitOf(dirs, config);
+        const result = pulseWatchUpkeep({
+          store: openStore({ root, device: process.env["O2B_DEVICE_ID"]! }),
+          configPath: config,
+          dirs,
+          runner: scriptedManager({ active: false, pid: null }),
+          dryRun: true,
+          ...FACTS(platform),
+        });
+        expect([named, result.unit.action]).toEqual([named, "kept"]);
+      }
+    });
+
     /*
      * The decision table of an existing unit (closure review of the asks,
      * second round, finding 2): a running unit is rewritten or restarted

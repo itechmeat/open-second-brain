@@ -1438,8 +1438,12 @@ export function unitStoreOf(
   }
   const facts = place.kind === "systemd" ? systemdFacts(text, place) : launchdFacts(text);
   if ("unknown" in facts) return facts;
-  /** `value` as its process reads it: `~` expanded (with `tilde`), then anchored at `start`. */
+  /**
+   * `value` as its process reads it: `~` expanded (with `tilde`), then anchored at `start`.
+   * A blank one stays blank: it names nothing, least of all the start folder.
+   */
   const at = (value: string, tilde: boolean): string => {
+    if (value.trim() === "") return value;
     const expanded = tilde ? homeExpanded(value, dirs.home) : value;
     return posix.isAbsolute(expanded) ? posix.normalize(expanded) : posix.resolve(start, expanded);
   };
