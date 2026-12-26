@@ -20,7 +20,7 @@ import {
 import { processStartIdentity } from "../../../src/core/runtime/index.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env.ts";
-import { markedProcessesEnded, PROCESS_MARK_ENV } from "../../helpers/process-mark.ts";
+import { markedProcessesEnded, noteMarked, PROCESS_MARK_ENV } from "../../helpers/process-mark.ts";
 import { parkedIn, waitingIn } from "../../core/delivery/fixtures/outbox.ts";
 
 /** Who holds a lock, as its record says. */
@@ -110,6 +110,7 @@ export function startHook(
     stderr: "pipe",
     env: { ...machine.env, ...options.env },
   });
+  noteMarked(machine.parent, proc.pid);
   proc.stdin.write(options.raw ?? JSON.stringify(payload));
   void proc.stdin.end();
   return proc;
@@ -162,8 +163,8 @@ export function settled({ outbox }: CaptureMachine): boolean {
  * Resolve once every process started with the environment `env` has ended,
  * the worker a hook left behind included: one that still runs would write
  * into a folder the test removes. `env` carries its mark
- * (`tests/helpers/process-mark.ts`); where the system shows no marks, the
- * worker's lock tells.
+ * (`tests/helpers/process-mark.ts`); where the system shows neither marks nor
+ * who started a process, the worker's lock tells.
  */
 export async function processesEnded(
   env: Readonly<Record<string, string | undefined>>,

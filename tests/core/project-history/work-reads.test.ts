@@ -15,11 +15,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openProjectHistory } from "../../../src/core/project-history/index.ts";
-import { checkout, git } from "../../helpers/checkout-fixture.ts";
+import { checkout, git, NO_SETTINGS } from "../../helpers/checkout-fixture.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -64,7 +64,7 @@ function gitAt(dir: string, authorMs: number, committerMs: number, ...args: stri
     stdio: "ignore",
     env: {
       ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))),
-      GIT_CONFIG_GLOBAL: devNull,
+      GIT_CONFIG_GLOBAL: NO_SETTINGS,
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_AUTHOR_DATE: stamp(authorMs),
       GIT_COMMITTER_DATE: stamp(committerMs),

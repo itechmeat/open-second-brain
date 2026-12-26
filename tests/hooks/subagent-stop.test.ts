@@ -27,7 +27,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
+import { noteMarked, PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
 import { processesEnded, waitFor } from "./fixtures/capture-machine.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -80,6 +80,7 @@ async function runHook(
       VAULT_AGENT_NAME: "claude-vps-agent",
     },
   });
+  noteMarked(configHome, proc.pid);
   proc.stdin.write(JSON.stringify(payload));
   await proc.stdin.end();
   const [stdout, stderr] = await Promise.all([

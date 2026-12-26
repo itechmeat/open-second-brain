@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { IS_WINDOWS, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
+import { noteMarked, PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
 import { processesEnded, waitFor } from "./fixtures/capture-machine.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -62,6 +62,7 @@ async function runHook(
       ...env,
     },
   });
+  noteMarked(configHome, proc.pid);
   let killed = false;
   const timer =
     killAfterMs === undefined

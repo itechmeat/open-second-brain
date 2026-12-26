@@ -14,10 +14,15 @@
  * Linux shows each process's environment at its start in
  * `/proc/<pid>/environ`, readable for the processes of the same user, and
  * the suite's guard against temp entries that outlive their test fails
- * the run on POSIX only (`tests/setup.ts`). Elsewhere no process is found
- * and the wait ends at once, as before.
+ * the run on POSIX only (`tests/setup.ts`). Windows shows no environment,
+ * but keeps for each process who started it, also once that one has ended:
+ * there a test names the processes it starts itself ({@link noteMarked}),
+ * and what they started is found from them. Elsewhere, and for a test that
+ * names none, no process is found and the wait ends at once.
  */
 import { readdirSync, readFileSync } from "node:fs";
+
+import { runningDescendants, windowsProcesses } from "./windows-processes.ts";
 
 /** The environment variable whose value marks the processes of one test. */
 export const PROCESS_MARK_ENV = "O2B_TEST_PROCESS_MARK";
@@ -30,8 +35,32 @@ export interface MarkedProcess {
   readonly command: string;
 }
 
+/** Per mark, the processes of it seen so far, on Windows. */
+const noted = new Map<string, Set<number>>();
+
+/**
+ * Say that this test started process `pid` with the mark `mark`. Its handle
+ * is this process's, so Windows gives the number to no other one before the
+ * wait for it.
+ */
+export function noteMarked(mark: string, pid: number): void {
+  if (process.platform !== "win32") return;
+  const known = noted.get(mark) ?? new Set();
+  noted.set(mark, known.add(pid));
+}
+
+function markedOnWindows(mark: string): MarkedProcess[] {
+  const known = noted.get(mark);
+  if (known === undefined) return [];
+  return runningDescendants(known, windowsProcesses()).map(({ pid, program }) => ({
+    pid,
+    command: program,
+  }));
+}
+
 /** Every live process whose environment carries `mark`. */
 export function markedProcesses(mark: string): MarkedProcess[] {
+  if (process.platform === "win32") return markedOnWindows(mark);
   if (process.platform !== "linux") return [];
   const entry = `${PROCESS_MARK_ENV}=${mark}`;
   const found: MarkedProcess[] = [];
