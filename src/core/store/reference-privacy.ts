@@ -43,6 +43,7 @@ import {
   type ArtifactRefScope,
   artifactRefScope,
   laneRefMatch,
+  linkedNoteName,
   resolveArtifactRef,
 } from "../brain/artifact-ref-resolve.ts";
 import { resolveNotePath } from "../paths/index.ts";
@@ -295,20 +296,11 @@ function runPrivacyBatch<T>(fn: () => T): T {
   }
 }
 
-/**
- * A file of a code repository or an address: a link to it names no note. A
- * colon alone makes no address, for a note's name or alias may hold one.
- */
-const NO_NOTE_RE =
-  /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
-
 /** The notes the wikilink `ref` may mean by their name or alias; none for any other text. */
 function linkedNotes(notes: NoteNames, ref: string): ReadonlyArray<string> {
-  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
-  if (body === undefined) return [];
-  const target = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(/\.md$/iu, "");
+  const name = linkedNoteName(ref);
   // An id names its record alone, and that one was looked for.
-  return NO_NOTE_RE.test(target) || isBrainArtifactId(target) ? [] : notes.named(target);
+  return name === "" || isBrainArtifactId(name) ? [] : notes.named(name);
 }
 
 /** {@link logRefsNamePrivatePage} with the store-only verdict worked out once by the caller. */

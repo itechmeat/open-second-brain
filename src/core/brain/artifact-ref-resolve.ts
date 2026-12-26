@@ -47,6 +47,7 @@ import {
 import { type BrainDirs, brainDirs } from "./paths.ts";
 import {
   ANCHORED_WIKILINK_RE,
+  isBrainArtifactId,
   PREF_ID_PREFIX,
   RETIRED_ID_PREFIX,
   stripWikilinkDecoration,
@@ -1024,6 +1025,74 @@ export function namedPagesOf({
       return held;
     },
   });
+}
+
+/**
+ * A file of a code repository or an address: a link to it names no note. A
+ * colon alone makes no address, for a note's name or alias may hold one.
+ */
+const NO_NOTE_RE =
+  /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
+
+const NOTE_EXT_RE = /\.md$/iu;
+
+/**
+ * The name the wikilink `ref` calls a note by, without its label, heading and
+ * `.md`. Empty for any other text and for a link to a code file or an address.
+ */
+export function linkedNoteName(ref: string): string {
+  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
+  if (body === undefined) return "";
+  const name = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(NOTE_EXT_RE, "");
+  return NO_NOTE_RE.test(name) ? "" : name;
+}
+
+const LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
+const LINK_BLOCK_RE = /\^[^^/]*$/u;
+/** `/`, `./` and `../` before a path: which folder a link counts from is not known. */
+const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+
+/**
+ * The files a link may lead to, given what it calls its target: the one at that
+ * path, or every note with that name or alias when it gives no folder or none
+ * is there. The id of a memory record names the record alone.
+ */
+export function notesCalled(
+  pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes">,
+  called: string,
+): ReadonlyArray<string> {
+  const whole = called.trim().replaceAll("\\", "/").replace(LINK_START_RE, "");
+  const spelled = [whole, whole.replace(LINK_LINES_RE, ""), whole.replace(LINK_BLOCK_RE, "")];
+  const names = new Set(spelled.map((name) => name.trim().replace(NOTE_EXT_RE, "")));
+  return [...names].flatMap((name) => {
+    if (name === "" || NO_NOTE_RE.test(name)) return [];
+    if (isBrainArtifactId(name) && pages.hasPage(name)) return [];
+    const at = name.includes("/") ? [`${name}${PAGE_EXT}`, name].find(pages.hasPath) : undefined;
+    return at === undefined ? pages.notes(name) : [at];
+  });
+}
+
+/** What the text after the `](` of a Markdown link may call its target. */
+export function markdownTargets(rest: string): ReadonlyArray<string> {
+  // Its own parentheses close it; an ending may be a title or a part of the name.
+  const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? /^(?:[^()]|\([^()]*\))*/u.exec(rest)![0].trim();
+  return [whole, whole.replace(/\s["'(].*$/su, "")].map((target) => {
+    const plain = target.split("#", 1)[0]!;
+    try {
+      return decodeURIComponent(plain);
+    } catch {
+      return plain;
+    }
+  });
+}
+
+/** What `ref` calls its target when all of it is one link; nothing for any other text. */
+export function linkTargets(ref: string): ReadonlyArray<string> {
+  const link = ref.trim().replace(/^!/u, "");
+  const body = ANCHORED_WIKILINK_RE.exec(link)?.[1];
+  if (body !== undefined) return [stripWikilinkDecoration(body)];
+  const label = link.startsWith("[") && link.endsWith(")") ? link.indexOf("](") : -1;
+  return label < 0 ? [] : markdownTargets(link.slice(label + 2));
 }
 
 /**

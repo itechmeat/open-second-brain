@@ -41,7 +41,12 @@ import {
   stripWikilinkDecoration,
 } from "./wikilink.ts";
 import { logEntryArtifactRefs, type BrainLogEntry, type BrainLogEntryPayload } from "./log.ts";
-import type { NamedPages, RuleLife } from "./artifact-ref-resolve.ts";
+import {
+  markdownTargets,
+  type NamedPages,
+  notesCalled,
+  type RuleLife,
+} from "./artifact-ref-resolve.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { BRAIN_PREFERENCES_REL } from "./path-constants.ts";
@@ -182,6 +187,8 @@ interface TextNames {
   readonly ids: Set<string>;
   /** The targets of links and the paths, without label, heading and lines. */
   readonly pages: Set<string>;
+  /** The destinations of Markdown links, which need not be paths of their own. */
+  readonly destinations: Set<string>;
   /** What a path is when its name holds the words around it: a page only if one is there. */
   readonly spaced: Set<string>;
   /**
@@ -219,6 +226,7 @@ function namesOf(text: string): TextNames {
     values,
     ids: new Set(),
     pages: new Set(),
+    destinations: new Set(),
     spaced: new Set(),
     inPaths: new Map(),
   };
@@ -248,6 +256,9 @@ function addNames(names: TextNames, text: string): void {
       addWhole(target);
       if (target !== "" && !isRecordId(target)) addPage(names, target);
     }
+  }
+  for (const rest of text.split("](").slice(1)) {
+    for (const target of markdownTargets(rest)) names.destinations.add(target);
   }
   if (text.includes("-")) {
     for (const [word] of text.matchAll(RECORD_ID_RE)) {
@@ -384,10 +395,30 @@ function pageShown(refs: ArtifactRefView, page: string): boolean {
     if (refs.pages === undefined || !isGone(refs.pages, page)) return false;
     // A memory page keeps its name in the folder it moved to.
     const name = page.slice(page.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
-    return !refs.pages.hasPage(name) || refs.visible(name);
+    return refs.pages.hasPage(name) ? refs.visible(name) : calledShown(refs, page);
   }
   // A note is linked by its name alone, whatever folder it is in.
-  return page.includes("/") || (refs.pages?.notes(page) ?? []).every(refs.visible);
+  return (
+    (page.includes("/") || (refs.pages?.notes(page) ?? []).every(refs.visible)) &&
+    calledShown(refs, page)
+  );
+}
+
+/**
+ * May a reader below local reach see each note that a link, or a field that
+ * holds a reference and nothing else, calls `target`? See {@link notesCalled}.
+ */
+function calledShown(refs: ArtifactRefView, target: string): boolean {
+  if (refs.withholdsPrivate !== true || refs.pages === undefined) return true;
+  return notesCalled(refs.pages, target).every(refs.visible);
+}
+
+/**
+ * May the reader see the artifact an event at `at` is about? The field names it
+ * and holds no sentence, so a plain name in it is one of a note too.
+ */
+export function artifactShown(refs: ArtifactRefView, artifact: string, at?: string): boolean {
+  return textShown(refs, artifact, at) && calledShown(refs, targetOf(artifact));
 }
 
 /** Whether `page` spells the path of a page that is not there. */
@@ -410,7 +441,7 @@ function isRuleRef(text: string): boolean {
 /** May the reader see everything `text`, logged at `at`, names? */
 export function textShown(refs: ArtifactRefView, text: string, at?: string): boolean {
   if (refs.filtersNothing) return true;
-  const { values, ids, pages, spaced, inPaths } = namesFor(refs, text);
+  const { values, ids, pages, destinations, spaced, inPaths } = namesFor(refs, text);
   // The id of a rule is judged below, by the page that had it at `at`.
   const valueShown = (value: string): boolean =>
     refs.visible(value) || retiredSinceShown(refs, pathOf(value), at);
@@ -431,6 +462,7 @@ export function textShown(refs: ArtifactRefView, text: string, at?: string): boo
   return (
     [...ids].every(idShown) &&
     [...pages].every((page) => pageShown(refs, page)) &&
+    [...destinations].every((target) => calledShown(refs, target)) &&
     [...spaced].every((page) => refs.pages?.hasPath(page) === false || refs.visible(page)) &&
     [...inPaths].every(([path, held]) => {
       const page = [path, `${path}.md`].find((each) => refs.pages?.hasPath(each) === true);
@@ -593,6 +625,8 @@ export function logEntryAtReach(refs: ArtifactRefView, entry: BrainLogEntry): Br
   if (entry.eventType === BRAIN_LOG_EVENT_KIND.dream) return dreamEntryAtReach(refs, entry);
   const topic = entry.eventType === BRAIN_LOG_EVENT_KIND.reconcile ? entry.body["topic"] : null;
   if (typeof topic === "string" && !topicShown(refs, topic)) return null;
+  const { artifact } = entry.body;
+  if (typeof artifact === "string" && !artifactShown(refs, artifact, entry.timestamp)) return null;
   const named = logEntryArtifactRefs(entry);
   if (!named.every((text) => text === undefined || textShown(refs, text, entry.timestamp))) {
     return null;

@@ -85,6 +85,7 @@ import {
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   type SourceShown,
+  sourceRefView,
 } from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
@@ -148,7 +149,9 @@ function scanWithResolver(
     operations,
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
-    ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
+    ...(view.withholdsPrivate === true
+      ? { visible: view.visible, sourceVisible: sourceRefView(ctx, view).visible }
+      : {}),
     configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const resolverCmd = resolverCmdFromConfig(vault, settings);

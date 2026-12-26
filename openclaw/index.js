@@ -17259,7 +17259,14 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
     return pageCandidate(vault, bare, scope);
   return artifactPath(vault, bare, scope, laneMatch);
 }
-var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, UNLISTED_PAGE, UNLISTED_SIGNALS;
+function linkedNoteName(ref) {
+  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
+  if (body === undefined)
+    return "";
+  const name = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(NOTE_EXT_RE, "");
+  return NO_NOTE_RE.test(name) ? "" : name;
+}
+var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, NO_NOTE_RE, NOTE_EXT_RE, UNLISTED_PAGE, UNLISTED_SIGNALS;
 var init_artifact_ref_resolve = __esm(() => {
   init_path_safety();
   init_text();
@@ -17297,6 +17304,8 @@ var init_artifact_ref_resolve = __esm(() => {
     BRAIN_PENDING_REL
   ]);
   NONE = Object.freeze([]);
+  NO_NOTE_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
+  NOTE_EXT_RE = /\.md$/iu;
   UNLISTED_PAGE = `*${PAGE_EXT2}`;
   UNLISTED_SIGNALS = new Set(MEMORY_FOLDERS.filter((folder) => folder !== BRAIN_PREFERENCES_REL && folder !== BRAIN_RETIRED_REL).map((folder) => posix16.join(folder, UNLISTED_PAGE)));
 });
@@ -17416,11 +17425,8 @@ function batchScope(b, vault, fromStore, configPath) {
   return scope;
 }
 function linkedNotes(notes, ref) {
-  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
-  if (body === undefined)
-    return [];
-  const target = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(/\.md$/iu, "");
-  return NO_NOTE_RE.test(target) || isBrainArtifactId(target) ? [] : notes.named(target);
+  const name = linkedNoteName(ref);
+  return name === "" || isBrainArtifactId(name) ? [] : notes.named(name);
 }
 function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath, notes = vault === null ? undefined : vaultNoteNames(vault)) {
   let guessSpared = guessed === undefined;
@@ -17476,7 +17482,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
   }
   return false;
 }
-var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false, NO_NOTE_RE;
+var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false;
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
   init_paths();
@@ -17492,7 +17498,6 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
-  NO_NOTE_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
 });
 
 // src/core/vault-adapter/vault-binding.ts

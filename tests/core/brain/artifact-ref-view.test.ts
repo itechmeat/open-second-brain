@@ -15,9 +15,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { artifactRefView } from "../../../src/core/brain/artifact-ref-view.ts";
+import {
+  artifactRefView,
+  everyArtifactRefView,
+} from "../../../src/core/brain/artifact-ref-view.ts";
 import { logEntryArtifactRefs } from "../../../src/core/brain/log.ts";
 import type { BrainLogEntry } from "../../../src/core/brain/log.ts";
+import { markdownLinksTo, wikilinksTo } from "../../helpers/note-spellings.ts";
 
 const HIDDEN_ID = "pref-hidden";
 const HIDDEN_REL = `Brain/preferences/${HIDDEN_ID}.md`;
@@ -234,4 +238,73 @@ describe("absolute and Windows spellings", () => {
       expect(hidingView().visible(`Brain\\preferences\\${HIDDEN_ID}.md`)).toBe(false);
     },
   );
+});
+
+describe("a link that calls a note by its name", () => {
+  const NOTES = ["Quarry.md", "Notes/deep/Cavern.md", "Archive/Plan.md"];
+  const LINKS = [
+    ...["Quarry", "Notes/deep/Cavern"].flatMap((path) => [
+      ...wikilinksTo(path),
+      ...markdownLinksTo(path),
+    ]),
+    // A note at the root of the vault has the name too, and is open.
+    "[[Plan]]",
+    "[it](Plan.md)",
+  ];
+
+  beforeEach(() => {
+    mkdirSync(join(vault, "Notes", "deep"), { recursive: true });
+    mkdirSync(join(vault, "Archive"));
+    for (const rel of [...NOTES, "Plan.md"]) writeFileSync(join(vault, rel), "text\n");
+  });
+
+  const isShown = (rel: string): boolean => !NOTES.includes(rel);
+  const belowLocal = () => artifactRefView(vault, isShown, () => false, true);
+
+  test("is judged by every note of that name below local reach", () => {
+    const view = belowLocal();
+    expect(LINKS.filter((link) => view.visible(link))).toEqual([]);
+  });
+
+  test("is judged so by a second rule asked beside the reach", () => {
+    const reach = artifactRefView(
+      vault,
+      () => true,
+      () => false,
+      true,
+    );
+    const view = everyArtifactRefView(reach, artifactRefView(vault, isShown));
+    expect(LINKS.filter((link) => view.visible(link))).toEqual([]);
+  });
+
+  test("names nothing hidden when no note has the name, or as a word without brackets", () => {
+    const view = belowLocal();
+    for (const ref of [
+      "[[nowhere]]",
+      "[it](nowhere.md)",
+      "[[Quarry two]]",
+      "[[src/Quarry.ts:12]]",
+      "https://example.com/Quarry",
+      "Quarry",
+      "Plan.md",
+    ]) {
+      expect(view.visible(ref), ref).toBe(true);
+    }
+  });
+
+  test("is not looked up at local reach", () => {
+    const view = artifactRefView(vault, isShown);
+    expect(view.visible("[[Cavern]]")).toBe(true);
+    expect(view.visible("[[Notes/deep/Cavern]]")).toBe(false);
+  });
+
+  test("a link of any length is read in time that grows with it", () => {
+    const view = belowLocal();
+    const started = performance.now();
+    for (const unit of ["](", "((", "^", ' "', "./", ":1", "%41", "[["]) {
+      view.visible(`[it](${unit.repeat(50_000)})`);
+      view.visible(`[[${unit.repeat(50_000)}]]`);
+    }
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
 });

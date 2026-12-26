@@ -29,7 +29,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput } from "../tool-contract.ts";
 import { privateWithheld } from "../../core/store/caller-reach.ts";
-import { requestRefView } from "./reach-events.ts";
+import { refWithheld, requestRefView } from "./reach-events.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
@@ -69,8 +69,12 @@ function callerVisibleTelemetry(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
   );
   if (local && refs.filtersNothing) return records;
+  const withheld = refWithheld(ctx);
   const hiddenRef = (ref: unknown): boolean =>
-    typeof ref === "string" && ref !== "" && !refs.filtersNothing && !refs.visible(ref);
+    typeof ref === "string" &&
+    ref !== "" &&
+    !refs.filtersNothing &&
+    (!refs.visible(ref) || withheld?.(ref) === true);
   return records.filter((record) => {
     if (!local && record.private) return false;
     if (refs.filtersNothing) return true;
@@ -339,7 +343,9 @@ export async function toolBrainRecallTelemetry(
       ),
     );
     const rates = [...observedReuseRates(ctx.vault).entries()];
-    const artifacts = (refs.filtersNothing ? rates : rates.filter(([key]) => refs.visible(key)))
+    const withheld = refWithheld(ctx);
+    const shown = (key: string): boolean => refs.visible(key) && withheld?.(key) !== true;
+    const artifacts = (refs.filtersNothing ? rates : rates.filter(([key]) => shown(key)))
       .map(([key, r]) => ({ key, ...r }))
       .toSorted((a, b) => (a.score !== b.score ? b.score - a.score : a.key < b.key ? -1 : 1));
     return { vault_path: vaultPathField(ctx), total: artifacts.length, artifacts };
