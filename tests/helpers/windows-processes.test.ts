@@ -55,6 +55,29 @@ describe("the running processes a test started", () => {
     expect(look(new Map([[10, 1n]]), rows)).toEqual([30]);
   });
 
+  test("do not hold a child of the other process after it has ended too", () => {
+    const known = new Map([[10, 1n]]);
+    expect(
+      look(known, [
+        [10, 7, 5n],
+        [40, 10, 6n],
+        [30, 10, 3n],
+      ]),
+    ).toEqual([30]);
+    expect(
+      look(known, [
+        [40, 10, 6n],
+        [30, 10, 3n],
+      ]),
+    ).toEqual([30]);
+  });
+
+  test("do not hold a child of the other process when it was seen before the child", () => {
+    const known = new Map([[10, 1n]]);
+    expect(look(known, [[10, 7, 5n]])).toEqual([]);
+    expect(look(known, [[40, 10, 6n]])).toEqual([]);
+  });
+
   test("are found through starts that were read alone, so nothing foreign is held", () => {
     const rows: Row[] = [
       [10, 7, 5n],
