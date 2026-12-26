@@ -41,6 +41,7 @@ The text of a query is sent as before. No setting is added.
 - An evidence line about a note that was deleted cannot be judged any more. A retired page, a mined draft and an entity page that exist are not written again.
 - A claim or a log row whose link names no note stays visible, also when the note was private and is deleted. A word without brackets in the text of a log row is no reference. A whole reference that ends in `.md` and leads to no file is held back, also in double brackets.
 - The order of search results and the number of times recall found a gap rest on every recall record, also on one that cites a private note.
+- A quote before a punctuation mark ends the string an address stands in, also when a user name or a password holds the two as they are.
 - What a marker made does not follow its note later: it has the visibility the note had when the marker was read. A signal that exists already is not written again when a private note repeats it.
 
 ## Capabilities
