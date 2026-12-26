@@ -119,7 +119,7 @@ export const boardCheck: StoreSideDoctorCheck = {
     if (!health.silent || health.line === null) return;
     out.uncertain.push({
       code: BOARD_CAPTURE_SILENT_CODE,
-      message: `${health.line}. Capture is the agent's call; see o2b brain board show.`,
+      message: `${health.line}. Cards come from what an agent records and from work the hooks saw; see o2b brain board show.`,
     });
   },
 };

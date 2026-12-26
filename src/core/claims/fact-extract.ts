@@ -331,6 +331,14 @@ export interface RouteFactsInput {
    */
   readonly onWriteRefused?: (error: unknown) => void;
   /**
+   * Told of each line about a skipped fact that the log refused, by a
+   * caller that captures the event again. Absent, a store counts the lost
+   * line and nobody else is told.
+   */
+  readonly onLogRefused?: (error: unknown) => void;
+  /** Asked before each fact: `true` leaves it and the rest to a later call of the caller. */
+  readonly stopped?: () => boolean;
+  /**
    * Link-derived entity ids the CALLER resolved from this capture's
    * source page, in the page's first-occurrence (body) order
    * (note-change truth maintenance, F4). The kernel unions them into
@@ -411,6 +419,7 @@ export function buildAnchorables(
   index: ReturnType<typeof buildEntityIndex>,
   agent: string,
   now: Date,
+  onLogRefused?: (error: unknown) => void,
 ): AnchorableEntity[] {
   const lexicon = resolveEntityLexicon(vault);
   const out: AnchorableEntity[] = [];
@@ -426,10 +435,11 @@ export function buildAnchorables(
             eventType: BRAIN_LOG_EVENT_KIND.entityAnchorSkip,
             body: { entity: entity.id, name: entity.name, reason: nameVerdict.reason!, agent },
           },
-          { failOpen: true },
+          { failOpen: onLogRefused === undefined },
         );
-      } catch {
+      } catch (err) {
         // A skip that cannot be logged must still not break capture.
+        onLogRefused?.(err);
       }
       // Fall through: entityMatchForms drops the junk name form itself, so a
       // valid alias still yields an anchorable form.
@@ -588,9 +598,10 @@ export function routeExtractedFacts(
             agent: input.agent,
             body: { count: String(count), session_ref: input.sessionRef, agent: input.agent },
           },
-          { failOpen: true },
+          { failOpen: input.onLogRefused === undefined },
         );
-      } catch {
+      } catch (err) {
+        input.onLogRefused?.(err);
         // A withheld capture that cannot be logged must still stay withheld.
       }
     }
@@ -610,7 +621,7 @@ export function routeExtractedFacts(
   // neither anchors nor logs skips). Junk-label nodes are skipped-with-log here.
   const anchorables = input.dryRun
     ? []
-    : buildAnchorables(vault, entityIndex, input.agent, input.now);
+    : buildAnchorables(vault, entityIndex, input.agent, input.now, input.onLogRefused);
 
   // Resolve the operator durability denylist once (an injected list wins so
   // tests exercise the wiring without the default config path). Tolerant: a
@@ -644,6 +655,7 @@ export function routeExtractedFacts(
   const targetDir = writeApprovalEnabled ? brainDirsForWrite(vault).pending : undefined;
 
   for (const fact of input.facts) {
+    if (input.stopped?.() === true) break;
     const hash = factDedupHash(fact);
     // Chain order: dedup -> durability -> staging -> write. A deduped item
     // never reaches the durability gate.
@@ -677,9 +689,10 @@ export function routeExtractedFacts(
                 agent: input.agent,
               },
             },
-            { failOpen: true },
+            { failOpen: input.onLogRefused === undefined },
           );
-        } catch {
+        } catch (err) {
+          input.onLogRefused?.(err);
           // A skip that cannot be logged must still not break capture.
         }
       }

@@ -32,7 +32,6 @@ src/core/delivery/agent-context/neighbours.ts
 src/core/delivery/agent-context/pinned-block.ts
 src/core/delivery/agent-context/session-identity.ts
 src/core/delivery/agent-context/topic-tail.ts
-src/core/delivery/anticipatory-cache.ts
 src/core/delivery/anticipatory-queue.ts
 src/core/delivery/digest-brief.ts
 src/core/delivery/inject-failopen.ts

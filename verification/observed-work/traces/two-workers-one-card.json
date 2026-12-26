@@ -1,0 +1,940 @@
+{
+  "version": 1,
+  "schedule": "two-workers-one-card",
+  "initial": "nothing",
+  "maxSteps": 16,
+  "steps": ["ask", "edit", "look", "look", "settle", "settle"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "at": null,
+        "cut": null,
+        "f": null,
+        "part": null,
+        "target": null,
+        "upTo": null,
+        "w": null,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "cards": {
+          "1": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": [],
+        "editAt": {
+          "1": {
+            "f1": 0,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          },
+          "2": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          }
+        },
+        "heldBack": false,
+        "idx": 0,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 0,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 0,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 0,
+          "last": 0,
+          "read": 0
+        },
+        "startAt": {
+          "1": 0,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 0,
+        "typed": {
+          "1": false,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 0
+      }
+    },
+    {
+      "action": "ask",
+      "picks": {
+        "at": null,
+        "cut": null,
+        "f": null,
+        "part": null,
+        "target": null,
+        "upTo": null,
+        "w": null,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "cards": {
+          "1": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": [],
+        "editAt": {
+          "1": {
+            "f1": 0,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          },
+          "2": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          }
+        },
+        "heldBack": false,
+        "idx": 1,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 1,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 0,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 0,
+          "last": 0,
+          "read": 0
+        },
+        "startAt": {
+          "1": 1,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 1,
+        "typed": {
+          "1": true,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 0
+      }
+    },
+    {
+      "action": "edit",
+      "picks": {
+        "at": null,
+        "cut": null,
+        "f": "f1",
+        "part": null,
+        "target": null,
+        "upTo": null,
+        "w": null,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "cards": {
+          "1": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": ["f1"],
+        "editAt": {
+          "1": {
+            "f1": 2,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          },
+          "2": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          }
+        },
+        "heldBack": false,
+        "idx": 2,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 2,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 0,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 0,
+          "last": 0,
+          "read": 0
+        },
+        "startAt": {
+          "1": 1,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 1,
+        "typed": {
+          "1": true,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 2
+      }
+    },
+    {
+      "action": "look",
+      "picks": {
+        "at": null,
+        "cut": null,
+        "f": null,
+        "part": null,
+        "target": null,
+        "upTo": 2,
+        "w": 1,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "cards": {
+          "1": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": ["f1"],
+        "editAt": {
+          "1": {
+            "f1": 2,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": true,
+            "over": false,
+            "piece": {
+              "first": 1,
+              "last": 1,
+              "read": 2
+            },
+            "reallyOver": false,
+            "truth": ["f1"],
+            "work": ["f1"],
+            "worked": 2
+          },
+          "2": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          }
+        },
+        "heldBack": false,
+        "idx": 3,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 2,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 0,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 1,
+          "last": 1,
+          "read": 2
+        },
+        "startAt": {
+          "1": 1,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 1,
+        "typed": {
+          "1": true,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 2
+      }
+    },
+    {
+      "action": "look",
+      "picks": {
+        "at": null,
+        "cut": null,
+        "f": null,
+        "part": null,
+        "target": null,
+        "upTo": 2,
+        "w": 2,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "cards": {
+          "1": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": ["f1"],
+        "editAt": {
+          "1": {
+            "f1": 2,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": true,
+            "over": false,
+            "piece": {
+              "first": 1,
+              "last": 1,
+              "read": 2
+            },
+            "reallyOver": false,
+            "truth": ["f1"],
+            "work": ["f1"],
+            "worked": 2
+          },
+          "2": {
+            "ended": false,
+            "on": true,
+            "over": false,
+            "piece": {
+              "first": 1,
+              "last": 1,
+              "read": 2
+            },
+            "reallyOver": false,
+            "truth": ["f1"],
+            "work": ["f1"],
+            "worked": 2
+          }
+        },
+        "heldBack": false,
+        "idx": 4,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 2,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 1,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 1,
+          "last": 1,
+          "read": 2
+        },
+        "startAt": {
+          "1": 1,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 1,
+        "typed": {
+          "1": true,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 2
+      }
+    },
+    {
+      "action": "settle",
+      "picks": {
+        "at": null,
+        "cut": false,
+        "f": null,
+        "part": null,
+        "target": null,
+        "upTo": null,
+        "w": 1,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "cards": {
+          "1": {
+            "col": "doing",
+            "last": "rule",
+            "parked": 0,
+            "reopened": false,
+            "turn": 1
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": ["f1"],
+        "editAt": {
+          "1": {
+            "f1": 2,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          },
+          "2": {
+            "ended": false,
+            "on": true,
+            "over": false,
+            "piece": {
+              "first": 1,
+              "last": 1,
+              "read": 2
+            },
+            "reallyOver": false,
+            "truth": ["f1"],
+            "work": ["f1"],
+            "worked": 2
+          }
+        },
+        "heldBack": false,
+        "idx": 5,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 2,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 1,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 1,
+          "last": 1,
+          "read": 2
+        },
+        "startAt": {
+          "1": 1,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 1,
+        "typed": {
+          "1": true,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 2
+      }
+    },
+    {
+      "action": "settle",
+      "picks": {
+        "at": null,
+        "cut": false,
+        "f": null,
+        "part": null,
+        "target": null,
+        "upTo": null,
+        "w": 2,
+        "whole": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "cards": {
+          "1": {
+            "col": "doing",
+            "last": "rule",
+            "parked": 0,
+            "reopened": false,
+            "turn": 1
+          },
+          "2": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "3": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          },
+          "4": {
+            "col": "none",
+            "last": "none",
+            "parked": 0,
+            "reopened": false,
+            "turn": 0
+          }
+        },
+        "close": {
+          "dirty": [],
+          "landed": [],
+          "made": false,
+          "over": false,
+          "work": []
+        },
+        "dirty": ["f1"],
+        "editAt": {
+          "1": {
+            "f1": 2,
+            "f2": 0
+          },
+          "2": {
+            "f1": 0,
+            "f2": 0
+          },
+          "3": {
+            "f1": 0,
+            "f2": 0
+          }
+        },
+        "held": {
+          "1": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          },
+          "2": {
+            "ended": false,
+            "on": false,
+            "over": false,
+            "piece": {
+              "first": 0,
+              "last": 0,
+              "read": 0
+            },
+            "reallyOver": false,
+            "truth": [],
+            "work": [],
+            "worked": 0
+          }
+        },
+        "heldBack": false,
+        "idx": 6,
+        "landed": {
+          "f1": 0,
+          "f2": 0
+        },
+        "len": 2,
+        "mark": {
+          "at": 0,
+          "end": false
+        },
+        "misjudged": 1,
+        "move": {
+          "last": "none",
+          "made": false
+        },
+        "piece": {
+          "first": 1,
+          "last": 1,
+          "read": 2
+        },
+        "startAt": {
+          "1": 1,
+          "2": 0,
+          "3": 0
+        },
+        "turn": 1,
+        "typed": {
+          "1": true,
+          "2": false,
+          "3": false
+        },
+        "workedAt": 2
+      }
+    }
+  ]
+}

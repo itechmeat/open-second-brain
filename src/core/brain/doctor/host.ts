@@ -18,6 +18,21 @@ export interface DerivedStoreGitState {
   readonly ignored: boolean;
 }
 
+/** The captured events of this machine that wait or were given up: counts and times, nothing they hold. */
+export interface CaptureOutboxFacts {
+  readonly dir: string;
+  readonly parkedDir: string;
+  readonly waiting: number;
+  readonly parked: number;
+  /** Epoch milliseconds of the oldest waiting event, or null. */
+  readonly oldestWaitingAt: number | null;
+  readonly oldestParkedAt: number | null;
+  /** How long a worker may take over the events, in milliseconds: a longer wait is no work in progress. */
+  readonly workerMs: number;
+  /** How long an event is kept, in milliseconds. */
+  readonly keptMs: number;
+}
+
 /** The host members the checks, the repair and the remediation call. */
 export interface DoctorHost {
   /** The settings of the configuration file at `path`, empty when there is none. */
@@ -63,4 +78,6 @@ export interface DoctorHost {
   /** The class of the refusal {@link DoctorHost.readRulesBlock} throws. */
   readonly RulesBlockError: abstract new (...args: never[]) => Error;
   readonly selfHealUpgradeLockAdvice: (holder: SelfHealUpgradeLockHolder) => string;
+  /** What the outbox of the session capture holds, or null when this machine has none. */
+  readonly captureOutbox: () => CaptureOutboxFacts | null;
 }

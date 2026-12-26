@@ -20,7 +20,7 @@ export const PLAN_SCHEMA = 1;
 export const SELECTOR_VERSION = 3;
 
 /** The largest number of Linux and Windows slices of an affected run. */
-export const PLATFORM_SLICES = { linux: 4, windows: 10 } as const;
+export const PLATFORM_SLICES = { linux: 6, windows: 10 } as const;
 
 export type Platform = keyof typeof PLATFORM_SLICES;
 export const PLATFORMS: ReadonlyArray<Platform> = ["linux", "windows"];

@@ -44,6 +44,12 @@ export interface CaptureBoundary {
   sessionDecision(sessionId: string | undefined, transcriptPath?: string): SessionCaptureDecision;
   /** True when the message text must not reach extraction or storage. */
   suppressMessage(text: string): boolean;
+  /**
+   * The settings cannot be read, so nothing is captured for now. Told apart
+   * from a session the settings exclude: that one is never captured, this
+   * event can be once the settings read again.
+   */
+  readonly closed: boolean;
   /** Invalid patterns skipped at compile time (doctor surfaces these). */
   readonly warnings: ReadonlyArray<string>;
   /** The resolved pattern lists, for diagnostics surfaces. */
@@ -92,6 +98,7 @@ export function compileCaptureBoundary(policy: ResolvedBrainSessionsConfig): Cap
     suppressMessage(text: string) {
       return suppress.some((re) => re.test(text));
     },
+    closed: false,
     warnings: Object.freeze(warnings),
     policy,
   });
@@ -134,6 +141,7 @@ function closedBoundary(reason: string): CaptureBoundary {
   return Object.freeze({
     sessionDecision: () => "ignore" as const,
     suppressMessage: () => true,
+    closed: true,
     warnings: Object.freeze([`capture is off: ${reason}`]),
     policy: BRAIN_SESSIONS_DEFAULTS,
   });

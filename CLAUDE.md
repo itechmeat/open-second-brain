@@ -369,7 +369,7 @@ re-vendored for Hermes as well (the section above).
 
 The Windows CI job splits the suite into ten shards and the Linux job
 (`validate-tests`, with `validate` the one check over them and the
-static job) into four. Both cut by the staged map of their platform:
+static job) into six. Both cut by the staged map of their platform:
 `bun scripts/test-timings.ts stage --platform <windows|linux> --out <file>`
 replays the run files under `.github/test-timings/<platform>/` in
 increasing run ID order over the starting map

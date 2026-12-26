@@ -26,6 +26,7 @@ import { tempDirs } from "../../../helpers/temp-dir.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+const BOUND = { timeoutMs: CLI_SPAWN_BUDGET_MS };
 const mkTemp = tempDirs();
 const ENV = {
   ...process.env,
@@ -147,13 +148,33 @@ describe("a repository whose configuration names programs", () => {
     expect(programsRun()).toEqual([]);
   });
 
+  test("is asked for the work of a session, and none of them runs", async () => {
+    touchNote("ten\n");
+    const work = await openProjectHistory().repository();
+    expect(work.readWorkCheckout(repo, BOUND)).not.toBeNull();
+    expect(work.commitsSince(repo, 0, BOUND)!.map((commit) => commit.id)).toContain(head);
+    expect(work.uncommittedPaths(repo, null, BOUND)).toEqual(["note.md"]);
+    // `git config` would list this file in place of the repository's, and hide the filter.
+    const before = process.env["GIT_CONFIG"];
+    process.env["GIT_CONFIG"] = join(repo, "..", "empty-config");
+    writeFileSync(process.env["GIT_CONFIG"], "");
+    try {
+      expect(work.uncommittedPaths(repo, null, BOUND)).toEqual(["note.md"]);
+    } finally {
+      if (before === undefined) delete process.env["GIT_CONFIG"];
+      else process.env["GIT_CONFIG"] = before;
+    }
+    expect(programsRun()).toEqual([]);
+  });
+
   for (const [what, name] of [
     ["an equals sign", Buffer.from("a=b")],
     ["a line separator", Buffer.from("a\u2028b")],
     ["a byte that is no text", Buffer.from([0x61, 0xff, 0x62])],
     ["nothing at all", Buffer.from("")],
   ] as const) {
-    test(`a filter whose name holds ${what} is refused`, () => {
+    test(`a filter whose name holds ${what} is refused`, async () => {
+      const { uncommittedPaths } = await openProjectHistory().repository();
       touchNote("odd\n");
       const config = join(repo, ".git", "config");
       const attributes = join(repo, ".gitattributes");
@@ -167,6 +188,7 @@ describe("a repository whose configuration names programs", () => {
       try {
         expect(() => listDirtyMarkdownPaths(repo)).toThrow(VaultDirtyError);
         expect(() => listDirtyMarkdownPaths(repo)).toThrow("cannot turn off");
+        expect(() => uncommittedPaths(repo, null, BOUND)).toThrow("git-filter");
         expect(programsRun()).toEqual([]);
       } finally {
         writeFileSync(config, before[0]);
@@ -229,7 +251,7 @@ describe("a repository whose configuration names programs", () => {
     expect(programsRun()).toEqual([]);
   });
 
-  test("a missing object is not fetched from the remote the folder names", () => {
+  test("a missing object is not fetched from the remote the folder names", async () => {
     git(["config", "uploadpack.allowFilter", "true"]);
     const partial = join(repo, "..", "partial");
     const url = Bun.pathToFileURL(repo).href;
@@ -241,6 +263,11 @@ describe("a repository whose configuration names programs", () => {
     // The contents a count of lines needs are missing: no answer, so the
     // caller falls back to the times of the files.
     expect(gitActivity(partial, window())).toBeNull();
+    // The names of the files of a commit need no contents.
+    const { commitsSince } = await openProjectHistory().repository();
+    expect(commitsSince(partial, 0, BOUND)).toMatchObject([
+      { id: head, paths: [".gitattributes", "note.md"] },
+    ]);
     expect(programsRun()).toEqual([]);
   });
 });

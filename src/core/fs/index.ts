@@ -59,5 +59,13 @@ export {
   readRegularText,
 } from "./regular-file.ts";
 export type { BoundedHash, NoFollowReadResult, RegularHeadRead } from "./regular-file.ts";
-export { repositoryRoot, repositoryRootName, repositoryRootNameBefore } from "./repository-root.ts";
-export type { RepositoryRoot } from "./repository-root.ts";
+export {
+  bareRepositoryRoot,
+  isNoProjectFolder,
+  realOrResolved,
+  repositoryRoot,
+  repositoryRootName,
+  repositoryRootNameBefore,
+  systemTempRoots,
+} from "./repository-root.ts";
+export type { NoProjectPlaces, RepositoryRoot } from "./repository-root.ts";

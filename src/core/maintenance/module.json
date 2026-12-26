@@ -39,10 +39,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/project-identity.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/text/sanitize-principle.ts",
       "until": "core/text claims this file and the import uses its door"
     },

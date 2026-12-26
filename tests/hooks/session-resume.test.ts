@@ -20,12 +20,14 @@ import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
 import { readDeviceId } from "../../src/core/config.ts";
+import { captureOutboxDir } from "../../src/core/delivery/anticipatory-queue.ts";
 import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { listLaneFiles, parseLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { sessionKey } from "../../src/core/text/index.ts";
+import { put } from "../core/delivery/fixtures/outbox.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { checkout, commit, git } from "../helpers/checkout-fixture.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -314,6 +316,56 @@ for (const over of ["store", "vault"] as const) {
       await tenNotes(5);
       expect(await start()).not.toContain("step ");
     });
+
+    test("a session whose end still waits to be captured is shown as ended, whatever else waits", async () => {
+      await tenNotes(5);
+      const outbox = captureOutboxDir();
+      await put(outbox, { at: Date.now(), event: "SessionEnd", session: "session-other" });
+      expect(await start()).not.toContain("step ");
+      await put(outbox, { at: Date.now(), event: "SessionEnd", session: EARLIER });
+      const block = await start();
+      expect(block).toMatch(/Last session: agent-a, ended .* UTC\./);
+      expect(block).toContain("step 9");
+      // The session was resumed: its end is none.
+      await put(outbox, { at: Date.now(), event: "SessionStart", session: EARLIER });
+      expect(await start()).not.toContain("step ");
+    });
+
+    // The stand-in for git is a shell script.
+    test.skipIf(process.platform === "win32")(
+      "with handoff notes on, a start takes the note that is written just after it began",
+      async () => {
+        await tenNotes(5);
+        const outbox = captureOutboxDir();
+        const end = await put(outbox, { at: Date.now(), event: "SessionEnd", session: EARLIER });
+        const root = over === "store" ? env.storeRoot : env.vault;
+        const files = () => readdirSync(root, { recursive: true, encoding: "utf8" });
+        const before = new Set(files());
+        await handoff(4, "the gate");
+        const written = files().filter((rel) => !before.has(rel) && /\.(?:md|jsonl)$/.test(rel));
+        expect(written).toHaveLength(1);
+        const recorded = join(root, written[0]!);
+        const held = join(env.parent, "held");
+        renameSync(recorded, held);
+        // The capture of the end, 200 ms after the start asked for the commits.
+        const bin = join(env.parent, "bin");
+        mkdirSync(bin);
+        const capture = `(sleep 0.2; mv "${held}" "${recorded}"; rm -f "${join(outbox, end.name)}") >/dev/null 2>&1 &`;
+        writeFileSync(
+          join(bin, "git"),
+          `#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && ${capture}\ndone\nexec "${Bun.which("git")!}" "$@"\n`,
+          { mode: 0o755 },
+        );
+        const block = await start(app, {
+          env: {
+            PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
+            OPEN_SECOND_BRAIN_SESSION_HANDOFF: "true",
+          },
+        });
+        expect(block).toContain("Request: the gate");
+        expect(block).not.toContain("step ");
+      },
+    );
 
     test("where the digests cannot be read there is no snapshot, and the rest of the block stays", async () => {
       await tenNotes(60);

@@ -157,6 +157,8 @@ describe("importSession — attribution across the delegation boundary", () => {
     expect(worker).toBe(`${OPERATOR_AGENT}-sub-7f3c21ab`);
     expect(worker).not.toBe(OPERATOR_AGENT);
     expect(normalizeAgentArgument(worker)).toBe(worker!);
+    // The brief is the parent's text to the worker, not a word of the person.
+    expect(agentByTopic(tmp)["delegation-brief"]).toBeUndefined();
   });
 
   test("a directory walk keeps the parent and its worker apart", async () => {

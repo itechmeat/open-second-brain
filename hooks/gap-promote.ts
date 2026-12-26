@@ -1,7 +1,9 @@
 #!/usr/bin/env -S bun
 /**
- * SessionEnd hook: opt-in knowledge-gap promotion and auto-close (theme A,
- * t_67d38036).
+ * Opt-in knowledge-gap promotion and auto-close (theme A, t_67d38036): a
+ * part of the end of a session, started by the worker of
+ * `session-capture.ts`, or by the host itself where an older hooks file
+ * names it.
  *
  * When `gap_loop_enabled` is set (default OFF), at session end:
  *   1. every recurring recall gap (from the recall-telemetry gap_counts
@@ -14,7 +16,9 @@
  *
  * Gap-task notes are plain durable files; they never touch the Hermes
  * kanban board. Flag off writes nothing (byte-identical no-op). Fail-open:
- * the hook arms the shared process ceiling and exits 0 on every path; a
+ * the hook arms the shared process ceiling and exits 0 on every path a host
+ * started, and answers the worker with an exit code
+ * (`lib/session-end-part.ts`); a
  * best-effort audit line records the run's counts, and a run that threw
  * records a `gap_loop_failed` line plus a stderr notice instead of
  * vanishing. SessionEnd cannot carry additionalContext, so this hook never
@@ -29,9 +33,20 @@ import {
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
-import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
+import { armProcessCeiling } from "./lib/process-ceiling.ts";
+import {
+  answerFailure,
+  answerRefused,
+  endPartCeiling,
+  runsAsEndPart,
+} from "./lib/session-end-part.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { reindexStartInput, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
+import {
+  reindexStartInput,
+  resolveHookTarget,
+  searchConfigOperations,
+  targetOfWaitingEvent,
+} from "./lib/hook-vault.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
@@ -100,11 +115,12 @@ function reportRunFailure(exc: unknown): void {
 }
 
 async function main(): Promise<void> {
-  armHookLockWait("end");
+  // No host waits for a part the worker started: each lock keeps its own wait.
+  if (!runsAsEndPart()) armHookLockWait("end");
   // Fast opt-out FIRST: default OFF means an immediate no-op, no writes.
   if (!resolveGapLoopEnabled()) return;
 
-  const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
+  const disarm = armProcessCeiling(endPartCeiling());
   try {
     try {
       asHookPayload(await readHookInput());
@@ -113,7 +129,7 @@ async function main(): Promise<void> {
     }
 
     // With no vault the hook does its store-side part (design D14, task 2.10).
-    const target = resolveHookTarget();
+    const target = runsAsEndPart() ? targetOfWaitingEvent() : resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
     auditedVault = vault;
@@ -147,6 +163,7 @@ async function main(): Promise<void> {
       now,
       ...(threshold !== undefined ? { threshold } : {}),
     });
+    if (promotion.refused > 0) answerRefused();
     const closure = await autoCloseRecalledGaps(vault, retriever, { now });
     auditRun(vault, {
       promoted: promotion.created.length,
@@ -175,4 +192,5 @@ main().catch((exc: unknown) => {
   // Never crash the runtime; the session end must proceed regardless -
   // but never fail invisibly either. See `reportRunFailure`.
   reportRunFailure(exc);
+  return answerFailure(exc);
 });

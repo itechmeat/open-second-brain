@@ -10,13 +10,14 @@
  */
 import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PULSE_OUTSIDE_GROUP } from "../../../src/core/pulse/constants.ts";
 import {
   pulseEarlierProjectOf,
   pulseFolderKeyOf,
+  pulseGoneProjectOf,
   pulseGroupOf,
   pulseProjectOf,
 } from "../../../src/core/pulse/identity.ts";
@@ -244,5 +245,48 @@ describe("the keys earlier releases gave", () => {
     writeFileSync(join(wt2, ".git"), `gitdir: ${lowerGitdir}\n`);
     expect(pulseEarlierProjectOf(wt2, vault, PULSE_HOST_FACTS)).toBeNull();
     expect(pulseFolderKeyOf(wt2, vault, PULSE_HOST_FACTS)).toBe("zephyr");
+  });
+});
+
+describe("pulseGoneProjectOf", () => {
+  /** A repository at `dir` whose remote names it otherwise than its folder does. */
+  function named(dir: string): string {
+    mkdirSync(join(dir, ".git"), { recursive: true });
+    writeFileSync(
+      join(dir, ".git", "config"),
+      '[remote "origin"]\n\turl = https://example.invalid/org/app.git\n',
+    );
+    return dir;
+  }
+
+  test("a linked folder that is gone keeps its name, not one of the repository around it", () => {
+    const { root, vault } = setup("o2b-gone-linked-");
+    const folder = join(named(join(root, "repo")), "packages", "alpha");
+    mkdirSync(folder, { recursive: true });
+    linkProject(folder, vault);
+    const before = {
+      project: pulseProjectOf(folder, vault, PULSE_HOST_FACTS)!,
+      earlier: pulseEarlierProjectOf(folder, vault, PULSE_HOST_FACTS),
+    };
+    const recorded = { folder, via: "linked", name: "alpha" } as const;
+    expect(pulseGoneProjectOf(recorded, vault, PULSE_HOST_FACTS)).toEqual(before);
+    rmSync(folder, { recursive: true });
+    expect(pulseGoneProjectOf(recorded, vault, PULSE_HOST_FACTS)).toEqual(before);
+    expect(before.earlier).toBeNull();
+  });
+
+  test("a worktree that is gone is what it was, though its main folder is linked", () => {
+    const { root, vault } = setup("o2b-gone-worktree-");
+    const main = named(join(root, "main"));
+    linkProject(main, vault);
+    const wt = worktree(root, main, "feature");
+    const before = {
+      project: pulseProjectOf(wt, vault, PULSE_HOST_FACTS)!,
+      earlier: pulseEarlierProjectOf(wt, vault, PULSE_HOST_FACTS),
+    };
+    expect(before).toMatchObject({ project: { key: "app" }, earlier: { key: "main" } });
+    rmSync(wt, { recursive: true });
+    const recorded = { folder: main, via: "repository" } as const;
+    expect(pulseGoneProjectOf(recorded, vault, PULSE_HOST_FACTS)).toEqual(before);
   });
 });

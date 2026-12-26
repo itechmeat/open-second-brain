@@ -189,6 +189,21 @@ describe("the serve reads the log when the item is handed (part B step 3)", () =
     expect(JSON.stringify(payload)).not.toContain("zqtoolboardzq");
   });
 
+  test("a background task's notification is withheld from the agent", async () => {
+    const e = setup("o2b-pointer-notification-");
+    writeLog(e, "s-1", [
+      { role: "user", text: "Show me the board please" },
+      { role: "assistant", text: "Here is what is ready today" },
+      { role: "user", text: "zqnotificationzq water the plants", inserted: "notification" },
+      { role: "user", text: "Now water the plants on the balcony" },
+    ]);
+    await boardPass(e);
+    const [handed] = await fakeAgent(e, () => undefined);
+    const payload = handed!.item["payload"] as Record<string, unknown>;
+    expect(payload["withheld"]).toEqual([{ index: 2, why: "inserted" }]);
+    expect(JSON.stringify(payload)).not.toContain("zqnotificationzq");
+  });
+
   test("on another device, and on a store that does not hold the private partition, nothing is served", async () => {
     const e = setup("o2b-pointer-serve-device-");
     writeLog(e, "s-1", plainTurns(2));

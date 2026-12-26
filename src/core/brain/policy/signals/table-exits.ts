@@ -211,6 +211,14 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     nextCommand: "o2b search check",
     autoRepairable: false,
   },
+  {
+    // The notice is one line with a number; the finding of the doctor
+    // names the folder, the age and what becomes of the events.
+    code: "capture_events_parked",
+    issueClass: "session events whose capture was given up",
+    nextCommand: "o2b brain doctor",
+    autoRepairable: false,
+  },
   // --- Capture-routing states (signals-that-survive, unit 4) ---
   // A capture that resolved no scope is recorded and unroutable: it
   // is not a fault - the write is exactly what the operator asked

@@ -1066,14 +1066,15 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
     drive: "selfHealUpgrade",
   },
   "self-heal search reindex": { kind: "same-as", entry: "cli:search reindex" },
-  "deferred session capture": { kind: "same-as", entry: "hook:Stop:session-capture" },
-  // The refresh worker runs the anticipatory cache refresh the prompt
-  // hook used to run inline (`refreshAnticipatoryCache`), and nothing else
-  // that reaches a vault: its worker lock (the store's process lock) is
-  // device-local state.
-  "anticipatory refresh worker": {
+  // The worker of the capture outbox runs the capture a hook runs itself
+  // when it cannot hand over, and the two other parts of a session end, as
+  // children it waits for. Its outbox and locks are device-local state. After
+  // a capture it also brings the task board in line with the work seen: those
+  // are writes of the board's rule, which the migration gate holds like every
+  // other write of the board, and a census run spawns no worker.
+  "capture outbox worker (session-capture --worker)": {
     kind: "same-as",
-    entry: "hook:UserPromptSubmit:session-capture",
+    entry: "hook:SessionEnd:session-capture",
   },
   "freshen-on-read search index": { kind: "same-as", entry: "cli:search index" },
   "content repair worker (brain repair run --worker)": {
@@ -1135,8 +1136,8 @@ export interface SpawnSite {
 
 export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.freeze({
   "hooks/session-capture.ts": {
-    calls: 2,
-    starts: ["deferred session capture", "anticipatory refresh worker"],
+    calls: 1,
+    starts: ["capture outbox worker (session-capture --worker)"],
   },
   "hooks/view-render.ts": { calls: 1, starts: ["view pass (view-render --pass)"] },
   "src/core/maintenance/ensure-current.ts": {

@@ -222,7 +222,7 @@ export interface GitCall {
  * file. Nor does a reading write the index again for the sake of speed, an
  * event the folder may tie a program to under a name of its own choice.
  * `git status` also runs the filters of the folder, whose names only
- * its caller can read (`src/cli/vault-dirty.ts`).
+ * its caller can read ({@link repositoryFiltersOff}).
  */
 export function gitFolderCall(
   folder: string,
@@ -239,6 +239,54 @@ export function gitFolderCall(
     args: ["-C", folder, "--no-pager", ...off, ...args],
     env: { ...env, GIT_ALLOW_PROTOCOL: "none", GIT_OPTIONAL_LOCKS: "0" },
   };
+}
+
+/** What git calls the files of the repository's own configuration, those they include with them. */
+const REPOSITORY_SCOPES: ReadonlySet<string> = new Set(["local", "worktree"]);
+
+/** A key of a named content filter: anything between the first dot and the last names it. */
+const FILTER_KEY_RE = /^filter\.[^]*\./i;
+
+/**
+ * Such a key whose name an option repeats byte for byte. `-c` ends the key
+ * at the first `=`, a byte that is no text does not come back as it was,
+ * and a line break or an empty name is easily lost on the way, so only
+ * plain characters count.
+ */
+const PLAIN_FILTER_KEY_RE = /^filter\.([\w @+/:.-]+)\.[a-z][a-z0-9-]*$/i;
+
+/** The options that turn the content filters of a repository off. */
+export interface RepositoryFiltersOff {
+  readonly options: ReadonlyArray<string>;
+  /** The key of a filter no option can turn off: with one, nothing that runs filters may be started. */
+  readonly refused: string | null;
+}
+
+/**
+ * The options that take the programs out of every content filter the
+ * repository's own configuration declares, from `settings`: the scope and the
+ * key of each entry `git config --show-scope --list` gives. `git status` runs
+ * a filter on each changed file, and a file of the repository says which. A
+ * filter the user set for the machine, as Git LFS is, stays.
+ */
+export function repositoryFiltersOff(
+  settings: ReadonlyArray<readonly [scope: string, key: string]>,
+): RepositoryFiltersOff {
+  const names = new Set<string>();
+  let refused: string | null = null;
+  for (const [scope, key] of settings) {
+    if (!REPOSITORY_SCOPES.has(scope) || !FILTER_KEY_RE.test(key)) continue;
+    const name = PLAIN_FILTER_KEY_RE.exec(key)?.[1];
+    if (name === undefined) refused ??= key;
+    else names.add(name);
+  }
+  const options = [...names].flatMap((name) =>
+    ["clean=", "smudge=", "process=", "required=false"].flatMap((setting) => [
+      "-c",
+      `filter.${name}.${setting}`,
+    ]),
+  );
+  return { options, refused };
 }
 
 /** Restrict `path` to the current user: the Windows ACL, a no-op elsewhere. */

@@ -85,6 +85,41 @@ test("an onExpire that throws still lets the process exit", () => {
   expect(exits).toEqual([0]);
 });
 
+/** Expire at once with `onExpire`, and note when the process would exit. */
+function expireWith(onExpire: () => Promise<void>): number[] {
+  const exits: number[] = [];
+  armProcessCeiling({
+    ceilingMs: 10,
+    onExpire,
+    exit: (code) => exits.push(code),
+    setTimer: (fn) => fn(),
+    clearTimer: () => {},
+  });
+  return exits;
+}
+
+test("the exit waits for an onExpire that answers later, whether it succeeds or fails", async () => {
+  for (const settle of ["resolve", "reject"] as const) {
+    const effect = Promise.withResolvers<void>();
+    const exits = expireWith(() => effect.promise);
+    // oxlint-disable-next-line no-await-in-loop -- one ceiling after the other
+    await Bun.sleep(5);
+    expect(exits).toEqual([]);
+    effect[settle]();
+    // oxlint-disable-next-line no-await-in-loop -- one ceiling after the other
+    await Bun.sleep(5);
+    expect(exits).toEqual([0]);
+  }
+});
+
+test("an onExpire that never answers holds the exit up for half the headroom only", async () => {
+  const exits = expireWith(() => new Promise(() => {}));
+  await Bun.sleep(HOOK_CEILING_HEADROOM_MS / 2 - 200);
+  expect(exits).toEqual([]);
+  await Bun.sleep(400);
+  expect(exits).toEqual([0]);
+});
+
 test("resolveHookCeilingMs: default, override, and invalid fallback", () => {
   expect(resolveHookCeilingMs({})).toBe(DEFAULT_HOOK_CEILING_MS);
   expect(resolveHookCeilingMs({ OPEN_SECOND_BRAIN_HOOK_CEILING_MS: "30000" })).toBe(30_000);

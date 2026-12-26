@@ -52,7 +52,12 @@ export interface MaintenanceProgramsGroup
     Pick<typeof import("./detached-launcher.ts"), "HOST_PULSE_LAUNCH" | "hostDetachedLauncher">,
     Pick<
       typeof import("./o2b-command.ts"),
-      "currentRuntime" | "o2bCommand" | "selfCommand" | "spawnFreshenChild" | "spawnSelfDetached"
+      | "currentRuntime"
+      | "o2bCommand"
+      | "runSelf"
+      | "selfCommand"
+      | "spawnFreshenChild"
+      | "spawnSelfDetached"
     > {}
 
 /** The upgrade of the managed files, asked for or started by itself. */
@@ -177,6 +182,7 @@ export function openMaintenance(): MaintenanceHandle {
         hostDetachedLauncher: detachedLauncher.hostDetachedLauncher,
         currentRuntime: o2bCommand.currentRuntime,
         o2bCommand: o2bCommand.o2bCommand,
+        runSelf: o2bCommand.runSelf,
         selfCommand: o2bCommand.selfCommand,
         spawnFreshenChild: o2bCommand.spawnFreshenChild,
         spawnSelfDetached: o2bCommand.spawnSelfDetached,

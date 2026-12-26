@@ -1545,7 +1545,9 @@ var init_regular_file = __esm(() => {
 });
 
 // src/core/fs/repository-root.ts
-var init_repository_root = () => {};
+var init_repository_root = __esm(() => {
+  init_path_inside();
+});
 
 // src/core/fs/index.ts
 var init_fs = __esm(() => {
@@ -1638,7 +1640,7 @@ function requireOwnerProtection(protectToOwner) {
   }
   return protectToOwner;
 }
-var APP_DIR_NAME = "open-second-brain", XDG_VARIABLE, POSIX_DEFAULT, MissingOperationError;
+var APP_DIR_NAME = "open-second-brain", XDG_VARIABLE, POSIX_DEFAULT, REPOSITORY_SCOPES, MissingOperationError;
 var init_platform_dirs = __esm(() => {
   XDG_VARIABLE = Object.freeze({
     config: "XDG_CONFIG_HOME",
@@ -1652,6 +1654,7 @@ var init_platform_dirs = __esm(() => {
     state: [".local", "state"],
     cache: [".cache"]
   });
+  REPOSITORY_SCOPES = new Set(["local", "worktree"]);
   MissingOperationError = class MissingOperationError extends TypeError {
     name = "MissingOperationError";
   };
@@ -2241,9 +2244,23 @@ var init_neutralize_untrusted = __esm(() => {
 });
 
 // src/core/text/untrusted-source.ts
-var PROVENANCE_LEVELS, TEXT_PATTERNS, DELIMITER_PATTERNS;
+var UNTRUSTED_SOURCE_TAG = "untrusted_source", HOST_BLOCK_TAGS, ARGUMENTS_TAG = "command-args", PASTE_TAG = "pasted_content", HOST_TAG_RE, PROVENANCE_LEVELS, TEXT_PATTERNS, DELIMITER_PATTERNS;
 var init_untrusted_source = __esm(() => {
   init_neutralize_untrusted();
+  HOST_BLOCK_TAGS = [
+    UNTRUSTED_SOURCE_TAG,
+    "system-reminder",
+    "task-notification",
+    "command-name",
+    "command-message",
+    "local-command-caveat",
+    "local-command-stdout",
+    "local-command-stderr",
+    "bash-input",
+    "bash-stdout",
+    "bash-stderr"
+  ];
+  HOST_TAG_RE = new RegExp(`<(/?)(${[...HOST_BLOCK_TAGS, ARGUMENTS_TAG, PASTE_TAG].join("|")})(\\s[^<>]*)?(>|(?=<)|$)`, "g");
   PROVENANCE_LEVELS = Object.freeze([
     "stated",
     "deduced",
@@ -6754,7 +6771,7 @@ var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, 
     `(?:share\\.)?yopass\\.se${query}`,
     `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`
   ]
-], LINK_PART_HIDDEN, LINK_SIGN, shareLinkRegExp = (reach) => new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${shareLinks(reach).map(([address, fragment]) => `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`, "gi"), SHARE_LINK_LAST_RE, SHARE_LINK_FIRST_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE;
+], LINK_PART_HIDDEN, LINK_SIGN, shareLinkRegExp = (reach) => new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${shareLinks(reach).map(([address, fragment]) => `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`, "gi"), SHARE_LINK_LAST_RE, SHARE_LINK_FIRST_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, RECEIVED_TEXT_REDACTION, QUOTE_OR_HIDDEN_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -7035,6 +7052,12 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   MIXED_PLACE_RE = /(?<=[a-z])[A-Z]|(?<=[A-Za-z])\d|(?<=\d)[A-Za-z]/g;
   MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*(?:=>|[:=])[ \\t]*$|\\bbearer$`, "i");
   FLAG_AT_END_RE = new RegExp(`^-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$`, "i");
+  RECEIVED_TEXT_REDACTION = Object.freeze({
+    redactVendorTokens: true,
+    redactUrlCredentials: true,
+    maxInput: Number.POSITIVE_INFINITY
+  });
+  QUOTE_OR_HIDDEN_RE = new RegExp(`(:[ \\t]*)"(${PLACEHOLDER_PATTERN}")|\\\\.|["\\r\\n]`, "g");
   IDENTIFIER_KEY_RE = /(^|[_-])(id|ids|uuid|uuids|guid|path|paths|slug|slugs|filename|filenames|basename)$/i;
   PATH_ANCHOR_RE = /^(?:[/\\]|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:[/\\])/;
   VENDOR_TOKEN_TEST_RE = new RegExp(VENDOR_TOKEN_RE.source);
@@ -13665,7 +13688,22 @@ function gateHolderLiveness(gate, judge, probes) {
     return probes.alive(gate.pid) ? "unknown" : "dead";
   return holderLiveness(gate.pid, gate.started, probes);
 }
-var QUERY_TIMEOUT_MS2 = 15000;
+function parseHolder(text) {
+  try {
+    const v = JSON.parse(text);
+    const { pid, started, at, token } = v;
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0)
+      return null;
+    if (typeof at !== "number" || typeof token !== "string")
+      return null;
+    if (started !== null && typeof started !== "string")
+      return null;
+    return { pid, started, at, token };
+  } catch {
+    return null;
+  }
+}
+var QUERY_TIMEOUT_MS2 = 15000, HOLDER_SUFFIX = ".holder";
 
 // src/core/migration-gate.ts
 import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
@@ -16316,21 +16354,6 @@ var init_requirement_gate = __esm(() => {
 
 // src/core/store/process-lock.ts
 import { readFileSync as readFileSync28, statSync as statSync27, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
-function parseHolder(text) {
-  try {
-    const v = JSON.parse(text);
-    const { pid, started, at, token } = v;
-    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0)
-      return null;
-    if (typeof at !== "number" || typeof token !== "string")
-      return null;
-    if (started !== null && typeof started !== "string")
-      return null;
-    return { pid, started, at, token };
-  } catch {
-    return null;
-  }
-}
 function readHolder(path) {
   let text;
   let mtimeMs;
@@ -16366,7 +16389,7 @@ function processLockHeld(lockTarget, now = Date.now) {
   }
   return !abandoned(seen, now(), false);
 }
-var HOLDER_PROBES2, HOLDER_SUFFIX = ".holder";
+var HOLDER_PROBES2;
 var init_process_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
@@ -20058,7 +20081,7 @@ function samePath3(a, b) {
   const right = resolve33(b);
   return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
-function realOrResolved(path) {
+function realOrResolved2(path) {
   try {
     return realpathSync13(path);
   } catch {
@@ -20296,7 +20319,7 @@ function posixEntryState(link, name, launcherDir) {
   const dangling = real === null || !existsSync17(real);
   const o2b = looksLikeScript(target, name, "linux");
   const state = (kind) => ({ kind, target, o2b, dangling });
-  if (samePath3(target, join52(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved(launcherDir), real)) {
+  if (samePath3(target, join52(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved2(launcherDir), real)) {
     return state("launcher");
   }
   return state(o2b && underPluginCache(target) ? "cache-script" : "other");

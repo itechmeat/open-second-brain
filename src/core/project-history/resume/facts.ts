@@ -70,6 +70,14 @@ export interface ResumeCheckout {
   readonly gone: (path: string) => boolean;
 }
 
+/** A session end that waits to be captured, as its place in the queue describes it. */
+export interface WaitingEnd {
+  /** The first characters of the session's stamp. */
+  readonly session: string;
+  /** When the session ended, as an ISO time. */
+  readonly at: string;
+}
+
 /** Everything a start knows of a project. */
 export interface ResumeFacts {
   readonly project: { readonly key: string; readonly name: string };
@@ -84,6 +92,8 @@ export interface ResumeFacts {
    */
   readonly recordsSince: string | null;
   readonly events: ReadonlyArray<ResumeEvent>;
+  /** The session ends this machine took and has not yet written into the log. */
+  readonly waitingEnds: ReadonlyArray<WaitingEnd>;
   /**
    * Whether what an event says may be told, asked only of an event that is to
    * be shown: to judge every note of a month would take the time of the start.

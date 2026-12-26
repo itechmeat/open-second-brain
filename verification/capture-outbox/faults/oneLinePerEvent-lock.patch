@@ -1,0 +1,29 @@
+--- a/src/core/delivery/anticipatory-queue.ts
++++ b/src/core/delivery/anticipatory-queue.ts
+@@ -655,7 +655,7 @@
+ function claimEntry(run: Run, listed: Slot): Claim | null {
+   const release = run.busySessions.has(listed.session)
+     ? null
+-    : lockSession(run.tools, run.dir, listed.session);
++    : lockSession(run.tools, run.dir, listed.key);
+   if (release === null) {
+     // The later entries of the session wait too, so its order holds.
+     run.busySessions.add(listed.session);
+@@ -791,7 +791,7 @@
+     }
+     if (apart !== null) {
+       try {
+-        release = lockSession(run.tools, run.dir, slot.session);
++        release = lockSession(run.tools, run.dir, slot.key);
+       } catch (fault) {
+         // The answer of the child counts all the same.
+         run.faults.push(fault);
+@@ -946,7 +946,7 @@
+   const tools = await loadTools();
+   let release: (() => void) | null = null;
+   try {
+-    release = lockSession(tools, dir, slot.session);
++    release = lockSession(tools, dir, slot.key);
+     if (release === null) return "gone";
+     const read = readSlot(tools, join(dir, slot.name));
+     if (read === null) return "gone";

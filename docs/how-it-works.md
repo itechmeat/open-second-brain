@@ -240,7 +240,7 @@ Four independent paths land a signal in `Brain/inbox/`:
 - **Live** - the agent calls `brain_feedback` (MCP) or `o2b brain feedback` (CLI) the moment the rule is formulated. This is the path the end-to-end sequence above documents.
 - **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside. What a marker makes has the visibility of its note, and is private inside a `<private>` region.
 - **Session import** - `o2b brain import-session <path>` reads a Claude Code / Codex CLI / Hermes session JSONL and extracts both `@o2b` markers from message text and replays of `brain_feedback` tool-use calls. Useful when MCP was not available at recording time or the agent did not make the call live. Since v1.50.0 the same verb also sweeps the machine: `--status` reports per-runtime coverage over the session roots this build declares, `--discover` lists the logs that have never been imported, and `--discover --all` imports them through the same code path a named path takes. A content-digest ledger under `<vault>/.open-second-brain/` keeps a re-run from re-parsing a log whose bytes have not changed.
-- **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which captures the payload in-process through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb), handing an event that needs the signal dedup index to a detached worker. `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs are captured immediately through the same signal dedup hash, while SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations append non-blocking lifecycle audit/log rows. The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
+- **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which writes the event into an outbox of this device and returns. A detached worker captures it a moment later through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb): `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs through the same signal dedup hash, SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations as lifecycle audit/log rows. See [How an event survives](#how-an-event-survives). The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
 
 Session capture is role-filterable (since v0.37.0): `session_capture_roles`
 in the config (comma-separated subset of `user,assistant,system,tool,meta`)
@@ -287,6 +287,27 @@ are both explicit.
 When coding work happens in a project directory that is not the vault itself, add a pointer snippet to your project's `CLAUDE.md` or `AGENTS.md` so the agent knows where to read preferences from. The canonical snippet, the rules for multi-device Syncthing setups, and the `o2b brain set-primary` invocation are in [`cross-project-pointer.md`](cross-project-pointer.md).
 
 A vault shared across hosts has one dream owner: one agent installation on one device, recorded in the brain store and shown by `o2b dream owner` (MCP `brain_dream_owner`). The installation that creates the brain becomes it; `o2b dream owner --here` moves it (on another device as a request the owner's device releases the next time it looks). On every other device a live dream pass is refused with `dream_not_owner` before anything is asked or written, and a dry run still answers. A brain from before the dream owner has no owner record and runs as before: a live pass from any device, with the non-fatal `non-primary-dream-run` warning when a declared `primary_agent` differs from the caller, until it is adopted with `o2b dream owner --here`. The walkthrough is in [`cross-project-pointer.md`](cross-project-pointer.md).
+
+### Whose words are mined
+
+Facts, and the markers and mentions of a user turn, are taken from what the person wrote. An import also reads the agent's own turns for markers and mentions, never for facts. Hosts put more into a user turn than the person's words: reminders, the output of a command, the text of a skill, notifications of background tasks, and the memory Open Second Brain itself injected. Such a block is recognised by its tag at the start of a line and is left out with its content, in an imported transcript, in a live prompt, in the capture of an interrupted session and in the handoff note. A turn that is a host's prompt as a whole, or the brief a session wrote for its sub-agent, gives nothing. The arguments you type behind a slash command and text you paste count as yours. A tag you mention inside a sentence changes nothing.
+
+Credentials, one-time codes and login links are hidden before a user turn is mined, so a marker or fact that held one is stored without it. A fact whose own text is hidden, such as a link with a token, is no longer stored. The searchable record of a session keeps whole turns as before, with sign-in secrets hidden. Facts stored before this rule are not cleaned.
+
+### How an event survives
+
+The hook writes one file per event into `capture-outbox` in this device's state folder, starts a worker and returns, so no host has to wait for a capture. The file holds only what the capture reads, with credentials hidden before it is written, and the few settings that choose the brain and the session. It is never synchronised, and it never holds the rest of your environment or the content of a file an agent wrote.
+
+An event leaves the outbox when its capture is complete:
+
+1. While the store is busy, read-only, full or out of reach, the event waits, and the next hook run tries again.
+2. When a worker is killed, the next one repeats the event. Nothing is stored twice: facts and signals are recognised by their content, and the line in the log by the event's id.
+3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text. Doctor also says how old the oldest is, and names waiting events once one has waited for more than ten minutes, longer than any capture takes.
+4. Waiting and parked events are kept for 14 days, 256 of each at most. When a worker cannot be started, the hook captures the event itself, and one the store refuses waits. When no file can be kept (the outbox is full, the event is larger than 1 MiB), the hook tries once: what the store refuses then is lost, and only a refused signal, fact or log line is counted as a skipped write.
+
+At the end of a session the same worker writes the handoff note when it is on, ends the session's lines on the pulse board and promotes knowledge gaps when that is on. So a host that stops its end hooks early, as Codex does after 3 seconds, loses none of them once the event is written. A session that ends and is resumed at once keeps its lines. `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` turns the hand-over off: the hook then does all of it before it returns, with one try as above, and no card comes from the work itself, because a host would wait for git.
+
+How long the first start of Bun takes on a Windows machine is outside of this. If that alone passes the host's limit, the line of the session's end is missing; the prompts were captured one by one before it.
 
 ## The dream pass in detail
 
@@ -879,7 +900,11 @@ the log and the newest handoff pages), shows nothing recorded more than
 30 days ago, and stops after 1.2 seconds
 (`OPEN_SECOND_BRAIN_PROJECT_RESUME_BUDGET_MS` sets another limit): a part
 that was not read in time is left out, and without knowing whether the
-last session left a handoff or digest the block shows no notes of it. It
+last session left a handoff or digest the block shows no notes of it. A
+session that ended a moment ago is shown as ended also while its end still
+waits to be captured. With handoff notes on (`session_handoff`) the start
+waits for the note of such a session, half a second at most and beside the
+limit above; with them off it does not wait. The block
 is on by default; `project_resume_enabled: "false"` in the machine config
 (environment `OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED`) turns it off. A
 child session (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`), an automated run

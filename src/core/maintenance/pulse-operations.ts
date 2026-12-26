@@ -32,9 +32,8 @@ import {
   resolveViewTarget,
   VIEW_TARGET_HOST,
 } from "../config.ts";
-import { systemTempRoots } from "../brain/project-identity.ts";
 import type { BoardPages } from "../board/index.ts";
-import { repositoryRoot, repositoryRootNameBefore } from "../fs/index.ts";
+import { repositoryRoot, repositoryRootNameBefore, systemTempRoots } from "../fs/index.ts";
 import type {
   BoardPageStep,
   BoardPageStepLoader,

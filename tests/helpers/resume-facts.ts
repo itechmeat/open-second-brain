@@ -90,6 +90,7 @@ export function resumeFacts(over: Partial<ResumeFacts> = {}): ResumeFacts {
     records: [],
     recordsSince: "2026-05-01T00:00:00Z",
     events: [],
+    waitingEnds: [],
     tells: () => true,
     ...over,
   };

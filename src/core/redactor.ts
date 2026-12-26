@@ -3924,6 +3924,180 @@ export function labelEnding(
   return !read.includes(probe) && read !== alone ? { unfinished: null } : null;
 }
 
+// ----- A received text, hidden in place -------------------------------------
+
+/**
+ * Every tag that parts a received text: those of a private region and those
+ * of the blocks `personWords` of the text module takes out of a user turn.
+ * The names stand here again because this file imports nothing. A tag added
+ * there is added here and to tests/core/brain/sessions/mined-words.test.ts,
+ * whose law fails when one it lists is missing here.
+ */
+const PARTING_TAG_RE =
+  /(<\/?(?:private|untrusted_source|system-reminder|task-notification|command-(?:name|message|args)|local-command-(?:caveat|stdout|stderr)|bash-(?:input|stdout|stderr)|pasted_content)\b)([^<>]*)(>|(?=<)|$)/gi;
+
+const RECEIVED_TEXT_REDACTION: RedactRawOutputOptions = Object.freeze({
+  redactVendorTokens: true,
+  redactUrlCredentials: true,
+  maxInput: Number.POSITIVE_INFINITY,
+});
+
+const QUOTE_OR_HIDDEN_RE = new RegExp(`(:[ \\t]*)"(${PLACEHOLDER_PATTERN}")|\\\\.|["\\r\\n]`, "g");
+
+/**
+ * The common rules for one part. The colon rule sets quotes round what it
+ * hides to the end of a line; inside a quoted value, as the principle of a
+ * marker is, the first of them would end that value and the marker be lost.
+ */
+function redactPart(text: string): string {
+  let quoted = false;
+  return redactRawOutput(text, RECEIVED_TEXT_REDACTION).replace(
+    QUOTE_OR_HIDDEN_RE,
+    (match: string, colon: string | undefined, hidden: string | undefined) => {
+      if (colon !== undefined && quoted) {
+        quoted = false;
+        return `${colon}${hidden!}`;
+      }
+      if (match === '"') quoted = !quoted;
+      else if (match === "\n" || match === "\r") quoted = false;
+      return match;
+    },
+  );
+}
+
+/**
+ * One text between two tags with its credentials hidden. White space at its
+ * end stays as it is, so a tag behind it stands where it stood in its line.
+ * `before` is what stands in front of a private tag, as received: a label or
+ * an open quote at its end has its value here, and so has a value the tag cut
+ * in two, which `hiddenBefore` shows: it goes to the next white space, as a
+ * value does, and punctuation alone is none of it. With `goesOn` the part is
+ * read inside a value that reaches to the end of its line.
+ */
+function hidePart(text: string, before = "", hiddenBefore = "", goesOn = false): string {
+  const core = text.trimEnd();
+  if (core === "") return text;
+  const lead = core.slice(0, core.length - core.trimStart().length);
+  let body = core.slice(lead.length);
+  const label = before === "" ? null : labelEnding(before, RECEIVED_TEXT_REDACTION);
+  if (goesOn && !/[\r\n]/.test(lead)) {
+    body = body.replace(/^[^\r\n\p{L}\p{N}]*[\p{L}\p{N}][^\r\n]*/u, PLACEHOLDER);
+  } else if (label !== null) {
+    const context =
+      label.unfinished === null
+        ? `${before
+            .trimEnd()
+            .split(/[\r\n]/)
+            .at(-1)!} `
+        : `password=${label.unfinished}`;
+    const read = redactPart(`${context}${body}`);
+    // A whole quoted value loses its quotes, and the one behind the tag has to stay.
+    const closed = `password=${PLACEHOLDER}`;
+    if (read.startsWith(context)) body = read.slice(context.length);
+    else if (label.unfinished !== null && read.startsWith(closed)) {
+      body = `${PLACEHOLDER}${label.unfinished}${read.slice(closed.length)}`;
+    }
+    // Where the reading leaves the label otherwise than it stands, the line goes whole.
+    else body = body.replace(/^[^\r\n]*/, PLACEHOLDER);
+  } else if (lead === "" && endsInHiddenValue(before, hiddenBefore)) {
+    body = body.replace(/^[^\s\p{L}\p{N}]*[\p{L}\p{N}]\S*/u, PLACEHOLDER);
+  }
+  return `${redactPart(lead + body).trimEnd()}${text.slice(core.length)}`;
+}
+
+/**
+ * Whether a value was hidden at the end of a part and may go on behind the tag
+ * there. What follows `key="value"` without a space is hidden with it, since
+ * that rule drops the quotes.
+ */
+function endsInHiddenValue(before: string, hiddenBefore: string): boolean {
+  return hiddenBefore.endsWith(PLACEHOLDER) || endsInHiddenLine(before, hiddenBefore);
+}
+
+/**
+ * Whether the colon rule hid the end of a part. It reads to the end of the line
+ * and sets quotes round what it hides; a quote that stood there as received has
+ * closed the value.
+ */
+function endsInHiddenLine(before: string, hiddenBefore: string): boolean {
+  return hiddenBefore.endsWith(`${PLACEHOLDER}"`) && !before.endsWith('"');
+}
+
+/** What the part behind `received` is read after: an open quote runs on until a part closes it. */
+function readBehind(before: string, received: string): string {
+  const quote = before === "" ? null : labelEnding(before, RECEIVED_TEXT_REDACTION)?.unfinished;
+  if (quote === null || quote === undefined) return received;
+  const open = `password=${quote}`;
+  const still = labelEnding(open + received, RECEIVED_TEXT_REDACTION)?.unfinished === quote;
+  return still ? open : received;
+}
+
+/** `text` without the white space behind its last visible character or line break. */
+function trimLineEnd(text: string): string {
+  const core = text.trimEnd();
+  const tail = text.slice(core.length);
+  return core + tail.slice(0, Math.max(tail.lastIndexOf("\n"), tail.lastIndexOf("\r")) + 1);
+}
+
+function hideOnce(text: string): string {
+  const coded = stripSignInSecrets(text);
+  let out = "";
+  let before = "";
+  let hiddenBefore = "";
+  /** The part in front ended inside a value that reaches to the end of its line. */
+  let inLine = false;
+  /** Such a value goes on over a region that begins in it, to the end of the line. */
+  let goesOn = false;
+  let cursor = 0;
+  const part = (end: number): void => {
+    // The `<` that ends an unfinished tag goes with the tag, not with a value behind it.
+    if (cursor > 0 && end > cursor && coded[cursor] === "<" && coded[cursor - 1] !== ">") {
+      out += "<";
+      cursor++;
+    }
+    const received = coded.slice(cursor, end);
+    const hidden = hidePart(received, before, hiddenBefore, goesOn);
+    const isSameLine = !/[\r\n]/.test(received);
+    goesOn &&= isSameLine;
+    if (received.trim() !== "" || !isSameLine) {
+      inLine = endsInHiddenLine(trimLineEnd(received), trimLineEnd(hidden));
+    }
+    if (received.trim() !== "") [before, hiddenBefore] = [readBehind(before, received), hidden];
+    // White space alone ends a value cut in two; a label or an open quote reads on over it.
+    else if (received !== "") hiddenBefore = "";
+    out += hidden;
+  };
+  for (const tag of coded.matchAll(PARTING_TAG_RE)) {
+    part(tag.index);
+    out += tag[1]! + hidePart(tag[2]!) + tag[3]!;
+    cursor = tag.index + tag[0].length;
+    // A label in a host block has no value in the person's text, nor the other way round.
+    if (!/^<\/?private$/i.test(tag[1]!)) {
+      before = hiddenBefore = "";
+      inLine = goesOn = false;
+    } else if (tag[1]!.startsWith("</")) {
+      // A value that began in the region ends with it.
+      inLine &&= goesOn;
+    } else if (inLine) goesOn = true;
+  }
+  part(coded.length);
+  return out;
+}
+
+/**
+ * A text the product received, with every credential the common rules know,
+ * every one-time code and every login link hidden, and all else in its
+ * place: the tags of private regions and of host blocks stay, and what stands
+ * between them is hidden part by part, so no rule reads across a tag and
+ * takes it for a value. Hiding twice gives what hiding once gives.
+ */
+export function hideCredentials(text: string): string {
+  let hidden = text;
+  // A placeholder can bring a later word into the reach of a rule.
+  for (let next = hideOnce(text); next !== hidden; next = hideOnce(next)) hidden = next;
+  return hidden;
+}
+
 // ----- Identifiers, which are checked rather than rewritten ----------------
 //
 // A payload can be replaced: the vault still holds the original and the

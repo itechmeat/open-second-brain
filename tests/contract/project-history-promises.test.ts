@@ -2,7 +2,8 @@
  * Promises of `core/project-history`, tested through its door. The ones held
  * elsewhere: an unsafe commit id is refused before git starts, and no history
  * and an empty one differ (`tests/core/brain/git/reader.test.ts`,
- * `ingest.test.ts`); the text of the operator in an architecture note survives
+ * `ingest.test.ts`); a git that gives no answer on the work of a session is
+ * an error with a name (`tests/core/project-history/work-reads.test.ts`); the text of the operator in an architecture note survives
  * (`tests/core/brain/architect.test.ts`); a frozen vault gets nothing
  * (`tests/core/install/write-guards.test.ts`).
  */
@@ -54,6 +55,10 @@ test("a read changes nothing in the repository", async () => {
   const before = treeSnapshot(repository(), { mtime: true });
   expect(history.readGitRepositoryLayout(repository())).not.toBeNull();
   expect(history.readGitWorkspaceIdentity(repository())).not.toBeNull();
+  const bound = { timeoutMs: CLI_SPAWN_BUDGET_MS };
+  expect(history.readWorkCheckout(repository(), bound)).not.toBeNull();
+  expect(history.commitsSince(repository(), 0, bound)).toHaveLength(1);
+  expect(history.uncommittedPaths(repository(), null, bound)).toEqual([]);
   expect(history.ingestGitHistory(vault, repository()).newCommits).toBe(1);
   expect(history.generateArchDocs(vault, repository())).toBeDefined();
   expect(treeSnapshot(repository(), { mtime: true })).toEqual(before);

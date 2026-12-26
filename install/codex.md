@@ -194,7 +194,8 @@ through `cmd.exe` reports every Open Second Brain hook as failed without
 blocking the session; update Codex to 0.172.0 or later. In the Codex plugin
 every hook but `SessionEnd` has a 30 s timeout, because a cold `o2b-hook`
 start took 5 to 12 s on a Windows machine; Codex caps `SessionEnd` hooks at
-3 s. [`windows.md`](windows.md) has the rest of the Windows setup.
+3 s. One hook runs there: it writes the event down and returns, and a background
+worker does the rest of the session's end after Codex has moved on. [`windows.md`](windows.md) has the rest of the Windows setup.
 
 Codex runs a hook only after you have trusted it. Its hooks documentation
 says that non-managed hooks (the plugin's, and a `hooks.json` in

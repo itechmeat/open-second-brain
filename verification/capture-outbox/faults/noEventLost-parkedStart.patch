@@ -1,0 +1,11 @@
+--- a/src/core/delivery/anticipatory-queue.ts
++++ b/src/core/delivery/anticipatory-queue.ts
+@@ -609,7 +609,7 @@
+ function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry): CaptureContext {
+   const othersAt = (): number[] => {
+     if (slot.session === null) return [];
+-    return [...slotsIn(dir), ...slotsIn(join(dir, CAPTURE_PARKED_DIR))]
++    return [...slotsIn(dir)]
+       .filter((other) => other.session === slot.session && other.kind === "event")
+       .filter((other) => other.key !== slot.key)
+       .map((other) => other.at)
