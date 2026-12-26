@@ -13,6 +13,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,6 +52,28 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
+});
+
+describe("the folder of the events", () => {
+  const linkSearchTo = (to: string): void => {
+    mkdirSync(to, { recursive: true });
+    symlinkSync(to, join(vault, "Brain", "search"), "junction");
+  };
+
+  test("reads as empty behind a link into a key folder", () => {
+    linkSearchTo(join(vault, ".ssh"));
+    expect(loadAccessEvents(vault)).toEqual([]);
+  });
+
+  test("reports a link that leads out of the vault instead of reading as empty", () => {
+    const outside = mkdtempSync(join(tmpdir(), "o2b-activation-outside-"));
+    try {
+      linkSearchTo(outside);
+      expect(() => loadAccessEvents(vault)).toThrow("escapes vault");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("recordAccessEvent", () => {
@@ -226,6 +249,70 @@ describe("sweepActivationEvents", () => {
     expect(readActivationState(vault)?.paths["Brain/old.md"]).toBeUndefined();
     expect(readActivationState(vault)?.paths["Brain/new.md"]).toBeDefined();
   });
+});
+
+test("no event and no state is written or removed through a link into a key folder", () => {
+  const key = join(vault, ".ssh", "key");
+  mkdirSync(join(vault, ".ssh"));
+  writeFileSync(key, "key\n");
+  recordAccessEvent(vault, ev(T0 - 120 * DAY, ["Brain/old.md"]));
+  recordAccessEvent(vault, ev(T0, ["Brain/new.md"]));
+  const state = activationStatePath(vault);
+  rmSync(state);
+  symlinkSync(key, state);
+  expect(() => writeActivationState(vault, computeActivationState([]))).toThrow("key folder");
+  expect(activationStateFingerprint(vault)).toBe("off");
+  expect(readActivationState(vault)).toBeNull();
+  rmSync(state);
+
+  const events = activationDir(vault);
+  const files = readdirSync(events).toSorted();
+  for (const file of files) {
+    writeFileSync(join(vault, ".ssh", file), readFileSync(join(events, file), "utf8"));
+  }
+  rmSync(events, { recursive: true });
+  symlinkSync(join(vault, ".ssh"), events, "junction");
+  expect(() => recordAccessEvent(vault, ev(T0 + 1, ["Brain/x.md"]))).toThrow("key folder");
+  expect(loadAccessEvents(vault)).toEqual([]);
+  expect(() => sweepActivationEvents(vault, { nowMs: T0 + 1000 })).toThrow("key folder");
+  expect(readdirSync(join(vault, ".ssh")).toSorted()).toEqual([...files, "key"].toSorted());
+  expect(readFileSync(key, "utf8")).toBe("key\n");
+});
+
+test("one odd link among the events does not end the sweep, and is named", () => {
+  const events = activationDir(vault);
+  mkdirSync(join(events), { recursive: true });
+  const outside = mkdtempSync(join(tmpdir(), "o2b-activation-out-"));
+  try {
+    writeFileSync(join(outside, "x.json"), "{}\n");
+    symlinkSync(join(outside, "x.json"), join(events, "1-outside.json"));
+    symlinkSync(join(events, "2-loop.json"), join(events, "2-loop.json"));
+    recordAccessEvent(vault, ev(T0 - 120 * DAY, ["Brain/old.md"]));
+    recordAccessEvent(vault, ev(T0, ["Brain/new.md"]));
+    const outcome = sweepActivationEvents(vault, { nowMs: T0 + 1000 });
+    expect(outcome).toMatchObject({ removed: 1, kept: 3 });
+    expect(outcome.skipped?.map((event) => event.name)).toEqual(["1-outside.json", "2-loop.json"]);
+    expect(outcome.skipped?.[0]?.reason).toContain("escapes vault");
+    expect(readFileSync(join(outside, "x.json"), "utf8")).toBe("{}\n");
+    expect(readActivationState(vault)?.paths["Brain/old.md"]).toBeUndefined();
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("a state in a key folder is refused before an event is written or removed", () => {
+  recordAccessEvent(vault, ev(T0 - 120 * DAY, ["Brain/old.md"]));
+  const before = readdirSync(activationDir(vault));
+  mkdirSync(join(vault, ".ssh"));
+  rmSync(activationStatePath(vault));
+  symlinkSync(
+    join(vault, ".ssh", "state"),
+    join(vault, "Brain", "search", "activation-state.json"),
+  );
+  expect(() => recordAccessEvent(vault, ev(T0, ["Brain/new.md"]))).toThrow("key folder");
+  expect(() => sweepActivationEvents(vault, { nowMs: T0 + 1000 })).toThrow("key folder");
+  expect(readdirSync(activationDir(vault))).toEqual(before);
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
 });
 
 describe("bare vaults (store-only, design D14 item 1)", () => {

@@ -7,20 +7,36 @@
  * to a process of its own, idle exit, status and drain.
  */
 
-import { pathsBeside } from "../../../src/core/serving/index.ts";
-import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync } from "node:fs";
-import { connect } from "node:net";
-import { join } from "node:path";
+import {
+  pathsBeside,
+  serverAddress,
+  SOCKET_PATH_MAX_BYTES,
+} from "../../../src/core/serving/index.ts";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { callerEnv, currentConnection } from "../../../src/core/runtime/connection-context.ts";
 import { privateWithheld, withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import {
+  absolutePathFlags,
   environmentProblem,
   startSharedServer,
   type ServedLaunch,
@@ -28,9 +44,17 @@ import {
 } from "../../../src/core/serving/shared/server.ts";
 import type { WatchModuleState } from "../../../src/core/serving/shared/watch-module.ts";
 import { runCli } from "../../helpers/run-cli.ts";
-import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
+import {
+  helloFor,
+  openShared,
+  openSilent,
+  type SharedTestClient,
+  TEST_SURROUNDINGS,
+} from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
+import { heldByAnother } from "./fixtures/forwarder-windows.ts";
 
 const mkTemp = tempDirs();
 const SESSION = "OPEN_SECOND_BRAIN_SESSION_ID";
@@ -171,6 +195,7 @@ async function startFixture(
     idleExitMs: options.idleExitMs ?? 60_000,
     log: (line) => log.push(line),
     ownEnv: { ...process.env },
+    surroundings: TEST_SURROUNDINGS,
     resolveLaunch:
       options.vault === undefined
         ? resolveMcpLaunch
@@ -213,6 +238,35 @@ async function connectAs(
   fixture.clients.push(client);
   return client;
 }
+
+describe("the path flags of a connection", () => {
+  const cwd = resolve("/started/here");
+  test.each([
+    [
+      ["--vault", "~/notes"],
+      ["--vault", join(homedir(), "notes")],
+    ],
+    [["--vault=~"], [`--vault=${homedir()}`]],
+    [
+      ["--vault", "notes"],
+      ["--vault", join(cwd, "notes")],
+    ],
+    // The parser reads the tilde of no other flag.
+    [["--config=~/c.yaml"], [`--config=${join(cwd, "~", "c.yaml")}`]],
+    // A blank reaches the parser, which refuses it.
+    [
+      ["--vault", " "],
+      ["--vault", " "],
+    ],
+    [["--repo="], ["--repo="]],
+    [
+      ["--scope", "~"],
+      ["--scope", "~"],
+    ],
+  ])("%j is what a process of its own would read", (given, read) => {
+    expect(absolutePathFlags(given, cwd)).toEqual(read);
+  });
+});
 
 describe("shared server: one connection's context is never another's", () => {
   test.each([
@@ -414,6 +468,77 @@ describe("shared server: a read-only connection reaches no write tool", () => {
   });
 });
 
+describe("shared server: a program that only reads beside one that writes", () => {
+  const VARIABLE = "OPEN_SECOND_BRAIN_MCP_READ_ONLY";
+  const CONFIG = "OPEN_SECOND_BRAIN_CONFIG";
+  const configBefore = process.env[CONFIG];
+  afterEach(() => {
+    if (configBefore === undefined) delete process.env[CONFIG];
+    else process.env[CONFIG] = configBefore;
+  });
+  const note = (client: SharedTestClient, name: string) =>
+    client.request("tools/call", {
+      name: "brain_create_note",
+      arguments: { path: `notes/${name}.md`, frontmatter: { title: "New" }, content: "text" },
+    });
+  const codeOf = (frame: Record<string, unknown>): unknown =>
+    (frame["error"] as { data?: { code?: string } } | undefined)?.data?.code;
+
+  test("each has its own rights, whichever way it was started, and only the writer writes", async () => {
+    const vault = mkTemp("o2b-shared-vault-");
+    const config = join(mkTemp("o2b-shared-config-"), "config.yaml");
+    writeFileSync(config, `vault: ${JSON.stringify(vault)}\n`);
+    (await openInstall().brain()).bootstrapBrain(vault, { configPath: config });
+    // The process and its connections share one configuration, taken from the environment.
+    process.env[CONFIG] = config;
+    // The brain of this machine is kept in the vault, so the two hold all of it.
+    const bytes = () => [...treeEntries(vault), ["config", readFileSync(config, "utf8")]];
+    const before = bytes();
+    const refreshed: string[] = [];
+    const fixture = await startFixture({
+      vault,
+      onFirstToolsList: () => void refreshed.push(String(process.env[SESSION])),
+    });
+    const flag = await connectAs(fixture, { argv: ["--read-only"], env: { [SESSION]: "flag" } });
+    const variable = await connectAs(fixture, { env: { [SESSION]: "variable", [VARIABLE]: "1" } });
+    const [flagNames, variableNames] = await Promise.all([
+      listedNames(flag),
+      listedNames(variable),
+    ]);
+    expect(flagNames).toContain("brain_search");
+    expect(flagNames).not.toContain("brain_create_note");
+    expect(variableNames).toEqual(flagNames);
+    // A third one reads, is refused a note and ends its input.
+    const leaving = await connectAs(fixture, { argv: ["--read-only"] });
+    const read = await leaving.request("tools/call", {
+      name: "brain_pinned_context",
+      arguments: {},
+    });
+    expect((read["result"] as { isError: boolean }).isError).toBe(false);
+    expect(codeOf(await note(leaving, "leaving"))).toBe("server_read_only");
+    await leaving.close();
+    expect(refreshed).toEqual([]);
+    expect(bytes()).toEqual(before);
+
+    const writer = await connectAs(fixture, { env: { [SESSION]: "writer", [VARIABLE]: "" } });
+    expect(await listedNames(writer)).toContain("brain_create_note");
+    expect(refreshed).toEqual(["writer"]);
+    const [byFlag, byVariable, written] = await Promise.all([
+      note(flag, "flag"),
+      note(variable, "variable"),
+      note(writer, "writer"),
+    ]);
+    expect([codeOf(byFlag), codeOf(byVariable), codeOf(written)]).toEqual([
+      "server_read_only",
+      "server_read_only",
+      undefined,
+    ]);
+    expect(
+      ["flag", "variable", "writer"].map((n) => existsSync(join(vault, "notes", `${n}.md`))),
+    ).toEqual([false, false, true]);
+  });
+});
+
 describe("shared server: one write gate for every connection", () => {
   test("writes of two connections never overlap and keep their arrival order per connection", async () => {
     const events: string[] = [];
@@ -545,9 +670,30 @@ describe("shared server: refusals send the session back to a process of its own"
       contains: "o2b mcp: invalid --scope value: nope",
     },
     {
+      name: "another proxy than the runtime of the process uses",
+      reason: "environment",
+      hello: (base) => ({
+        ...base,
+        env: { ...(base["env"] as object), HTTPS_PROXY: "http://127.0.0.1:9" },
+      }),
+      contains: "HTTPS_PROXY",
+    },
+    {
+      name: "another time zone",
+      reason: "environment",
+      hello: (base) => ({ ...base, env: { ...(base["env"] as object), TZ: "Etc/GMT+11" } }),
+      contains: "TZ",
+    },
+    {
       name: "a relative folder",
       reason: "malformed",
       hello: (base) => ({ ...base, cwd: "relative/folder" }),
+    },
+    {
+      name: "a first line that is no hello",
+      reason: "malformed",
+      hello: () => ({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      contains: "not a hello",
     },
   ];
 
@@ -566,8 +712,15 @@ describe("shared server: refusals send the session back to a process of its own"
       if (testCase.contains !== undefined) {
         expect(String(client.reply["message"])).toContain(testCase.contains);
       }
-      expect(fixture.handle.status().refused_total).toBe(1);
-      expect(fixture.handle.status().connections.length).toBe(0);
+      const status = fixture.handle.status();
+      expect(status.refused_total).toBe(1);
+      expect(status.refusals.map((r) => [r.reason, r.message])).toEqual([
+        [testCase.reason, String(client.reply["message"])],
+      ]);
+      expect(status.connections.length).toBe(0);
+      expect(fixture.log).toContain(
+        `server: refused a hello (${testCase.reason}): ${String(client.reply["message"])}`,
+      );
     });
   }
 });
@@ -622,6 +775,7 @@ describe("shared server: hand-over order", () => {
       idleExitMs: 60_000,
       log: () => {},
       ownEnv: { ...process.env },
+      surroundings: TEST_SURROUNDINGS,
       resolveLaunch: resolveMcpLaunch,
       held: true,
       releaseLock: () => order.push("lock released"),
@@ -648,6 +802,81 @@ describe("shared server: hand-over order", () => {
   });
 });
 
+/** A process on `socket`, and a session on it. */
+async function served(socket: string): Promise<Fixture & { readonly session: SharedTestClient }> {
+  const handle = await startSharedServer({
+    assembly: MCP_ASSEMBLY,
+    socketPath: socket,
+    configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
+    root: SHARED_CODE_ROOT,
+    version: SERVER_VERSION,
+    idleExitMs: 60_000,
+    log: () => {},
+    ownEnv: { ...process.env },
+    surroundings: TEST_SURROUNDINGS,
+    resolveLaunch: resolveMcpLaunch,
+    makeServer: (launch) => probeServer(launch, []),
+  });
+  const fixture: Fixture = { socket, handle, log: [], clients: [] };
+  live.push(fixture);
+  return { ...fixture, session: await connectAs(fixture) };
+}
+
+/** The process that answers at `socket`, by when it started; `null` when nobody does. */
+const startOf = async (socket: string): Promise<unknown> =>
+  openShared(socket, { o2b_control: "status" }).then(
+    (client) => client.reply["started_at"],
+    () => null,
+  );
+
+describe("shared server: the address of the process that serves", () => {
+  /** A folder that makes the path of a key's socket `length` bytes long. */
+  function socketOfLength(length: number): string {
+    const base = mkdtempSync(process.platform === "win32" ? join(tmpdir(), "a-") : "/tmp/o2b-ad-");
+    folders.push(base);
+    const name = "s-0123456789abcdef.sock";
+    const dir = join(base, "r".repeat(Math.max(1, length - base.length - name.length - 2)));
+    mkdirSync(dir);
+    chmodSync(dir, 0o700);
+    return join(dir, name);
+  }
+  const folders: string[] = [];
+  afterAll(() => {
+    for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+  });
+
+  // The second one is the longest that can be bound: no room for a longer name beside it.
+  for (const length of [70, SOCKET_PATH_MAX_BYTES]) {
+    test(`stays when a process that handed over ends after its last session, a path of ${length} bytes`, async () => {
+      const socket = socketOfLength(length);
+      const first = await served(socket);
+      await first.handle.handOver();
+      // Two processes never start in the same millisecond; two servers of a test might.
+      await pause(2);
+      const next = await served(socket);
+      expect(await startOf(socket)).toBe(next.handle.status().started_at);
+      expect((await first.session.request("still/here"))["result"]).toEqual({
+        method: "still/here",
+      });
+
+      await first.session.close();
+      expect(await first.handle.done).toBe("handed-over");
+      expect(await startOf(socket)).toBe(next.handle.status().started_at);
+      expect(readdirSync(dirname(socket))).toEqual([basename(socket)]);
+    });
+  }
+
+  test("stays when a process ends whose address another one replaced", async () => {
+    const socket = socketOfLength(70);
+    const first = await served(socket);
+    unlinkSync(socket);
+    await pause(2);
+    const next = await served(socket);
+    await first.handle.drain();
+    expect(await startOf(socket)).toBe(next.handle.status().started_at);
+  });
+});
+
 describe("shared server: no session is welcomed by a process on its way out", () => {
   test("a hello during an idle exit's slow watch stop is never welcomed", async () => {
     const dir = join(mkTemp("o2b-shared-server-"), "run");
@@ -664,6 +893,7 @@ describe("shared server: no session is welcomed by a process on its way out", ()
       idleExitMs: 50,
       log: () => {},
       ownEnv: { ...process.env },
+      surroundings: TEST_SURROUNDINGS,
       resolveLaunch: resolveMcpLaunch,
       watch: {
         mode: "auto",
@@ -699,9 +929,7 @@ describe("shared server: no session is welcomed by a process on its way out", ()
 
   test("a connection opened before a hand-over and greeted after it is refused", async () => {
     const fixture = await startFixture();
-    const early = await new Promise<import("node:net").Socket>((ready) => {
-      const raw = connect(fixture.socket, () => ready(raw));
-    });
+    const { socket: early, say } = await openSilent(fixture.socket);
     await fixture.handle.handOver();
     const line = await new Promise<string>((done) => {
       let text = "";
@@ -710,8 +938,14 @@ describe("shared server: no session is welcomed by a process on its way out", ()
         if (text.includes("\n")) done(text);
       });
       early.on("close", () => done(text));
-      early.write(
-        `${JSON.stringify(helloFor({ root: SHARED_CODE_ROOT, version: SERVER_VERSION, argv: [], cwd: "/", env: { ...process.env } }))}\n`,
+      say(
+        helloFor({
+          root: SHARED_CODE_ROOT,
+          version: SERVER_VERSION,
+          argv: [],
+          cwd: "/",
+          env: { ...process.env },
+        }),
       );
     });
     early.destroy();
@@ -771,6 +1005,78 @@ describe("shared server: the machine config is compared as the file it names", (
     expect(
       environmentProblem({ HOME: "/home/u", OPEN_SECOND_BRAIN_CONFIG: "rel.yaml" }, own),
     ).toContain("relative");
+  });
+});
+
+describe("shared server: the environment of a connection on Windows", () => {
+  const own = { USERPROFILE: "C:\\Users\\a", HTTP_PROXY: "http://p" };
+  const problem = (env: Record<string, string>) => environmentProblem(env, own, "win32");
+
+  test("a variable is the same one in any letter case", () => {
+    expect(problem({ UserProfile: "C:\\Users\\a", http_proxy: "http://p" })).toBeNull();
+    expect(problem({ UserProfile: "C:\\Users\\a", http_proxy: "http://q" })).toContain(
+      "HTTP_PROXY",
+    );
+    expect(problem({ ...own, open_second_brain_embedding_model: "m" })).toContain(
+      "OPEN_SECOND_BRAIN_EMBEDDING_MODEL",
+    );
+    expect(problem({ ...own, Open_Second_Brain_Secrets_Passphrase: "x" })).toContain("carries");
+  });
+
+  test("a path that lacks its drive is relative, but the home folder of a shell counts for nothing", () => {
+    const config = (value: string) => problem({ ...own, OPEN_SECOND_BRAIN_CONFIG: value });
+    expect(config("\\c.yaml")).toContain("relative");
+    expect(config("C:c.yaml")).toContain("relative");
+    expect(config("C:/c.yaml")).toBeNull();
+    expect(config("\\\\server\\share\\c.yaml")).toBeNull();
+    // Also where only one of the two has it: a shell sets it, a desktop does not.
+    const home = { HOME: "/c/Users/a" };
+    expect(environmentProblem({ ...own, ...home }, { ...own, ...home }, "win32")).toBeNull();
+    expect(environmentProblem({ ...own, ...home }, own, "win32")).toBeNull();
+    expect(environmentProblem(own, { ...own, ...home }, "win32")).toBeNull();
+    expect(environmentProblem({ ...own, ...home }, own, "linux")).toContain("HOME");
+    expect(problem({ USERPROFILE: "C:\\Users\\b", HTTP_PROXY: "http://p" })).toContain(
+      "USERPROFILE",
+    );
+  });
+});
+
+describe.skipIf(process.platform !== "win32")("shared server: the word of the address", () => {
+  test("a first line without it, or with another one, is told nothing", async () => {
+    const fixture = await startFixture();
+    for (const first of [{ o2b_control: "status" }, { o2b_control: "status", o2b_door: "0" }]) {
+      // oxlint-disable-next-line no-await-in-loop -- one connection after the other
+      const client = await openShared(fixture.socket, { o2b_door: undefined, ...first });
+      expect(client.reply["o2b_refused"]).toBe("door");
+      expect(client.reply["pid"]).toBeUndefined();
+      // oxlint-disable-next-line no-await-in-loop
+      await client.close();
+    }
+    expect(fixture.handle.status().refusals.map((r) => r.reason)).toEqual(["door", "door"]);
+  });
+
+  test("the address moves aside at a hand-over and goes with a drain", async () => {
+    const fixture = await startFixture();
+    const client = await connectAs(fixture, { argv: ["--scope", "writer"] });
+    await fixture.handle.handOver();
+    expect(existsSync(fixture.socket)).toBe(false);
+    const aside = fixture.handle.status().socket;
+    expect(serverAddress(aside)).not.toBeNull();
+    expect((await client.request("tools/list"))["result"]).toBeDefined();
+    await fixture.handle.drain();
+    expect(existsSync(aside)).toBe(false);
+  });
+
+  test("one that another program has open for a moment is still this process's own", async () => {
+    const fixture = await startFixture();
+    const client = await connectAs(fixture, { argv: ["--scope", "writer"] });
+    await heldByAnother(fixture.socket, 100);
+    await fixture.handle.handOver();
+    const aside = fixture.handle.status().socket;
+    expect(aside).not.toBe(fixture.socket);
+    expect(serverAddress(aside)).not.toBeNull();
+    expect(existsSync(fixture.socket)).toBe(false);
+    await client.close();
   });
 });
 

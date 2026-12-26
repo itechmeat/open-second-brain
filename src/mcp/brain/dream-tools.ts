@@ -25,6 +25,7 @@ import {
 } from "../../core/dream/index.ts";
 import { openInstall } from "../../core/install/index.ts";
 import { collectBetweenSteps } from "../../core/runtime/index.ts";
+import { rulesCountedFor } from "./reach-events.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";
 import { openMaintenance } from "../../core/maintenance/index.ts";
@@ -204,8 +205,9 @@ export async function toolBrainDream(
     throw new MCPError(INVALID_PARAMS, DREAM_LOCAL_REACH_ONLY);
   }
   const { loadDreamOperations, loadDreamStatusOperations } = await door.operations();
+  // Below local reach the preview counts the uses the caller may see.
   const [operations, { decisions }] = await Promise.all([
-    loadDreamOperations(),
+    loadDreamOperations().then((loaded) => rulesCountedFor(ctx, loaded)),
     loadDreamStatusOperations(),
   ]);
   const previewScope = previewReadable !== undefined ? { previewReadable } : {};
@@ -541,8 +543,12 @@ export async function toolBrainDream(
         ? undefined
         : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
-    // reach, bounded, never throws (change task-board).
-    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
+    // reach, bounded by what is left of the call's safeguard, never throws (change task-board).
+    const leftMs =
+      safeguard.timeoutMs === null ? null : safeguard.timeoutMs - (Date.now() - startedAt);
+    const boardReads = dryRun
+      ? undefined
+      : ((await readBoardDreamLogs(vault, { ...board, leftMs })) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {

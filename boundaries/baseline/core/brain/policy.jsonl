@@ -183,7 +183,6 @@
 {"rule":"D1","file":"tests/core/brain/schema-store-only.test.ts","target":"src/core/brain/policy/freeze.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-store-only.test.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-store-snapshot.test.ts","target":"src/core/brain/policy/settings-write.ts"}
-{"rule":"D1","file":"tests/core/brain/settings-operator-only.test.ts","target":"src/core/brain/policy/settings-keys.ts"}
 {"rule":"D1","file":"tests/core/brain/settings-operator-only.test.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"tests/core/brain/settings-write-edges.test.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"tests/core/brain/settings-write-store-switch.test.ts","target":"src/core/brain/policy/settings-write.ts"}

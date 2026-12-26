@@ -52,9 +52,12 @@ import {
   requirePolicyOperations,
   withConfigFile,
 } from "../../paths/index.ts";
+import { lstatSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { toPosix, vaultRelative } from "../../path-safety.ts";
+import { pathIsInside, toPosix, vaultRelative } from "../../path-safety.ts";
+import { insideWithheldSkill, pageMark, skillFolderMark } from "../../vault.ts";
+import { SKILL_FILE_NAME } from "../path-constants.ts";
 import { lookAtDirectory } from "../../fs/index.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 
@@ -76,7 +79,13 @@ import { inboxArchivableCheck } from "./inbox-archive-check.ts";
 import { privacyMarkerCheck } from "./privacy-marker-check.ts";
 import { deliveryProvenanceCheck } from "./delivery-provenance-check.ts";
 import { plantedRowsCheck } from "./planted-rows-check.ts";
-import { capturePatternCheck, configCheck, vaultIgnoreCheck } from "./config-checks.ts";
+import {
+  broadVaultIssue,
+  capturePatternCheck,
+  configCheck,
+  declaredPatternCheck,
+  vaultIgnoreCheck,
+} from "./config-checks.ts";
 import { entityRegistryCheck } from "./entity-checks.ts";
 import { brokenBacklinkCheck } from "./link-checks.ts";
 import { mergeChainDanglingCheck } from "./merge-chain-check.ts";
@@ -119,15 +128,26 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { readableBelowLocal, storeCheck } from "./store-check.ts";
+import {
+  readableBelowLocal,
+  storeCheck,
+  storeOpenFailureDetail,
+  withholdsPrivate,
+} from "./store-check.ts";
 import { requireStoreSideReads, runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
-import { configuredVaultMissing, storeOnlyMode } from "../../store/store-only.ts";
+import {
+  configuredVaultMissing,
+  storeOnlyMode,
+  DeadTreeLinkError,
+  unconnectedStoreRoot,
+} from "../../store/store-only.ts";
 import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
+import { connectStoreCommand } from "../../shell-quote.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { viewWriterCheck } from "./view-writer-check.ts";
-import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
+import { ruleRestoreCheck, ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
@@ -296,11 +316,14 @@ function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorChe
     permissionsDocumentCheck,
     permissionsLegacyOnlyCheck,
     // The brain store section (task 1.11): silent unless the store is in use.
+    declaredPatternCheck,
     storeCheck,
     // The human view writer (task 2.7): silent unless the store is in use.
     viewWriterCheck,
     // Whom the rules are about (change about-me): silent without a store.
     ruleSubjectsCheck,
+    // The rules a restore would bring back: silent without one, and below local reach.
+    ruleRestoreCheck,
     // The content repairs: silent without a store or a pass.
     repairsCheck,
     // The dream owner (agent-neutral dream): silent unless the role is enforced.
@@ -331,6 +354,12 @@ function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorChe
 
 /** Issue code for a resolved root that carries no Brain layer. */
 const BRAIN_ROOT_ABSENT_CODE = "brain-root-absent";
+
+/** A vault with no `Brain/` and a store beside it that this machine has not switched to. */
+const STORE_NOT_CONNECTED_CODE = "store-not-connected";
+
+/** A vault with no `Brain/` whose store has not arrived in full, or cannot be read. */
+const STORE_UNREADABLE_CODE = "store-unreadable";
 
 /** Issue code for a configured vault whose folder is not there. */
 const VAULT_FOLDER_MISSING_CODE = "vault-folder-missing";
@@ -395,6 +424,49 @@ function storeOnlyShape(
 }
 
 /**
+ * What a vault with no `Brain/` finds beside it, with the exit that fits:
+ * a store this machine is not connected to, a store that cannot be told
+ * (`o2b brain init` refuses there too, so it is no advice), or none.
+ */
+function absentRootFinding(
+  vault: string,
+  configPath: string | undefined,
+  brain: string,
+  storeBeside: boolean,
+  caller: Pick<RunDoctorOptions, "reach" | "withholdsPrivate">,
+): { readonly code: string; readonly message: string } {
+  const absent = `no Brain layer at ${brain}`;
+  const otherwise = "if this is the intended vault, otherwise the resolved vault root is wrong";
+  let store: string | null;
+  try {
+    store =
+      unconnectedStoreRoot({ vault, configPath }) ??
+      (storeBeside ? resolveConfiguredStoreRoot(configPath).root : null);
+  } catch (e) {
+    // The folder may be on a disk that is not mounted: nothing connects or
+    // creates a brain in its place.
+    if (e instanceof DeadTreeLinkError) return { code: STORE_UNREADABLE_CODE, message: e.message };
+    return {
+      code: STORE_UNREADABLE_CODE,
+      message:
+        `${absent}, and it cannot be told whether the brain of this vault lives in its brain ` +
+        `store: ${storeOpenFailureDetail(e, null, caller)}`,
+    };
+  }
+  return store === null
+    ? {
+        code: BRAIN_ROOT_ABSENT_CODE,
+        message: `${absent}; run \`o2b brain init\` ${otherwise}`,
+      }
+    : {
+        code: STORE_NOT_CONNECTED_CODE,
+        message:
+          `${absent}, and this machine is not connected to the brain store at ${store}; run ` +
+          `${connectStoreCommand(vault)} ${otherwise}`,
+      };
+}
+
+/**
  * The pass of a machine with no vault: the store-side checks when there is
  * a store (`doctor/store-side-pass.ts`), which name one that does not
  * open, else the absence.
@@ -449,7 +521,11 @@ export function runDoctor(
   return withConfigFile(opts.configPath, () =>
     withoutSeenRecording(() =>
       withVerifiedOnce(() =>
-        withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+        withMissingVaultEntry(
+          withBroadVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+          vault,
+          opts,
+        ),
       ),
     ),
   );
@@ -485,7 +561,33 @@ function withMissingVaultEntry(
     code: VAULT_FOLDER_MISSING_CODE,
     message: missing.notice,
   };
-  return Object.freeze({ ...result, warnings: Object.freeze([entry, ...result.warnings]) });
+  return withLeadingWarning(result, entry);
+}
+
+/**
+ * `result` with `entry` in front of its warnings. The pass judged its own
+ * findings alone, and a warning is never `clean`.
+ */
+function withLeadingWarning(result: RunDoctorResult, entry: DoctorIssue): RunDoctorResult {
+  return Object.freeze({
+    ...result,
+    ...(result.trust_verdict === "clean" ? { trust_verdict: "watch" as TrustVerdict } : {}),
+    warnings: Object.freeze([entry, ...result.warnings]),
+  });
+}
+
+/**
+ * The entry for a vault in a folder that is no place for one, in front of
+ * the pass's own warnings and by every pass alike: which of them runs
+ * depends on where the brain is kept, not on what its vault is.
+ */
+function withBroadVaultEntry(
+  result: RunDoctorResult,
+  vault: string | null,
+  opts: RunDoctorOptions,
+): RunDoctorResult {
+  const entry = vault === null ? null : broadVaultIssue(vault, opts);
+  return entry === null ? result : withLeadingWarning(result, entry);
 }
 
 function runDoctorPass(
@@ -543,18 +645,18 @@ function runDoctorPass(
     // as a named warning plus an `uncertain` entry: every check below
     // was skipped, so nothing about this root has actually been
     // verified.
-    const message =
-      storeShape === "unbound-store"
-        ? `no Brain layer at ${dirs.brain}, and this vault is not the one bound to the brain ` +
-          `store; run \`o2b init --vault ${vault}\` if this is the intended vault, otherwise ` +
-          "the resolved vault root is wrong"
-        : `no Brain layer at ${dirs.brain}; run \`o2b brain init\` if this is the ` +
-          "intended vault, otherwise the resolved vault root is wrong";
+    const { code, message } = absentRootFinding(
+      vault,
+      opts.configPath,
+      dirs.brain,
+      storeShape === "unbound-store",
+      opts,
+    );
     return Object.freeze({
       warnings: Object.freeze([
         {
           severity: "warning",
-          code: BRAIN_ROOT_ABSENT_CODE,
+          code,
           path: dirs.brain,
           message,
         } satisfies DoctorIssue,
@@ -564,7 +666,7 @@ function runDoctorPass(
       instruction_file_warnings: Object.freeze([]),
       uncertain: Object.freeze([
         {
-          code: BRAIN_ROOT_ABSENT_CODE,
+          code,
           path: dirs.brain,
           message: "every Brain check was skipped: the layer is absent",
         },
@@ -576,9 +678,10 @@ function runDoctorPass(
   // its three directory reads have to be able to report. Resolved before
   // any check runs, an unreadable `Brain/preferences` or a `Brain/log`
   // that is a regular file ended the pass with no findings at all.
+  const nameable = nameableBelowLocal(vault, opts);
   const findings: DoctorFindings = {
     issues: [],
-    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
+    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable, nameable)),
   };
   const ctx = resolveContext(vault, opts, findings.uncertain, configPath);
   for (const check of doctorChecks(opts.installationChecks ?? installationChecks())) {
@@ -623,8 +726,9 @@ function runDoctorPass(
 
   // Partition by severity. Stable sort preserves discovery order which
   // is convenient for tests asserting on `path`+`code`.
-  const warnings = findings.issues.filter((i) => i.severity === "warning");
-  const errors = findings.issues.filter((i) => i.severity === "error");
+  const issues = nameable === undefined ? findings.issues : findings.issues.filter(nameable);
+  const warnings = issues.filter((i) => i.severity === "warning");
+  const errors = issues.filter((i) => i.severity === "error");
 
   // v0.10.16 trust layer. Each computation is best-effort: a failure
   // in a helper must not poison the legacy warning / error stream.
@@ -740,9 +844,10 @@ function runArchivedTreePass(
   opts: RunDoctorOptions,
   configPath: string,
 ): RunDoctorResult {
+  const nameable = nameableBelowLocal(vault, opts);
   const findings: DoctorFindings = {
     issues: [],
-    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
+    uncertain: uncertainStream(uncertainAdmission(vault, opts.readable, nameable)),
   };
   let config;
   try {
@@ -759,6 +864,7 @@ function runArchivedTreePass(
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
+    ...(opts.restorableRules !== undefined ? { restorableRules: opts.restorableRules } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -806,8 +912,9 @@ function runArchivedTreePass(
       /* doctor never throws */
     }
   }
-  const warnings = findings.issues.filter((i) => i.severity === "warning");
-  const errors = findings.issues.filter((i) => i.severity === "error");
+  const issues = nameable === undefined ? findings.issues : findings.issues.filter(nameable);
+  const warnings = issues.filter((i) => i.severity === "warning");
+  const errors = issues.filter((i) => i.severity === "error");
   const verificationCounts = verificationCountsOf(vault, opts);
   return Object.freeze({
     warnings: Object.freeze(warnings),
@@ -887,12 +994,44 @@ const PAGE_EXT = ".md";
 function uncertainAdmission(
   vault: string,
   readable: ((rel: string) => boolean) | undefined,
+  nameable: ((entry: { readonly path?: string }) => boolean) | undefined,
 ): UncertainAdmission | undefined {
-  if (readable === undefined) return undefined;
+  if (readable === undefined) return nameable;
   return (entry) =>
-    entry.path === undefined ||
-    !entry.path.endsWith(PAGE_EXT) ||
-    readable(toPosix(relative(vault, resolve(vault, entry.path))));
+    (nameable === undefined || nameable(entry)) &&
+    (entry.path === undefined ||
+      !entry.path.endsWith(PAGE_EXT) ||
+      readable(toPosix(relative(vault, resolve(vault, entry.path)))));
+}
+
+/**
+ * Below local reach, whether a finding may name its path; `undefined` at local
+ * reach, where every finding may. The page rule judges pages alone, and two
+ * other paths tell of what is withheld: a folder or a file of a withheld
+ * skill, and a link, whose target may be one. A link is named only when it
+ * leads to an open skill or an open note.
+ */
+function nameableBelowLocal(
+  vault: string,
+  opts: RunDoctorOptions,
+): ((entry: { readonly path?: string }) => boolean) | undefined {
+  if (!withholdsPrivate(opts)) return undefined;
+  const inWithheldSkill = insideWithheldSkill(vault);
+  return ({ path }) => {
+    if (path === undefined) return true;
+    const abs = resolve(vault, path);
+    if (!pathIsInside(abs, vault)) return true;
+    if (inWithheldSkill(join(abs, SKILL_FILE_NAME))) return false;
+    try {
+      const at = lstatSync(abs, { throwIfNoEntry: false });
+      if (at?.isSymbolicLink() !== true) return true;
+      if (statSync(abs).isDirectory()) return skillFolderMark(abs) === "open";
+      return abs.endsWith(PAGE_EXT) && pageMark(abs) === "open";
+    } catch {
+      // A link to nowhere, or a place that cannot be looked at.
+      return false;
+    }
+  };
 }
 
 /**
@@ -940,6 +1079,7 @@ function resolveContext(
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
+    ...(opts.restorableRules !== undefined ? { restorableRules: opts.restorableRules } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -1041,6 +1181,7 @@ const DOCTOR_READ_MEMBERS = Object.freeze([
   "findMalformedEntityLabels",
   "findOversizedContinuityRows",
   "forecastStorageUsage",
+  "heldApart",
   "heldChunkDocCensus",
   "isNameablePlace",
   "isPersonCategory",
@@ -1103,7 +1244,9 @@ const DOCTOR_MIGRATION_MEMBERS = Object.freeze([
   "interruptedSwitch",
   "ownMigrationRunRead",
   "autoMigrationReport",
+  "knownVaultId",
   "readSyncCopiesArchive",
+  "readLeftFiles",
   "syncCopiesListPath",
   "cohortStatusHere",
   "migrationStoreHere",
@@ -1208,6 +1351,7 @@ const DOCTOR_HOST_MEMBERS = Object.freeze([
   "readRulesBlock",
   "RulesBlockError",
   "selfHealUpgradeLockAdvice",
+  "captureOutbox",
 ] as const satisfies ReadonlyArray<keyof DoctorHost>);
 
 /** Refuse by name, before any read or write, a host record that lacks a member. */

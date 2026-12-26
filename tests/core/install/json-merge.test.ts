@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  entriesPart,
   mergeMcpServers,
   removeMcpServers,
   JsonMergeError,
@@ -167,6 +168,44 @@ const opencodeShape = (e: {
   command: [e.command, ...e.args],
   ...(e.env && Object.keys(e.env).length > 0 ? { environment: { ...e.env } } : {}),
   enabled: true,
+});
+
+describe("the entries of a seat that only reads", () => {
+  const READING: McpPayload = {
+    full: { ...O2B_PAYLOAD.full, args: ["mcp", "--read-only", "--vault", "/home/u/vault"] },
+    writer: null,
+  };
+  const other = { command: "x", args: ["1"] };
+
+  test("a merge writes the one entry and takes the writer away", () => {
+    const before = JSON.stringify({ mcpServers: { other }, theme: "dark" }, null, 2) + "\n";
+    const both = mergeMcpServers(before, O2B_PAYLOAD);
+    const one = mergeMcpServers(both, READING);
+    expect(JSON.parse(one)).toEqual({
+      mcpServers: { other, "open-second-brain": READING.full },
+      theme: "dark",
+    });
+    expect(mergeMcpServers(one, READING)).toBe(one);
+    expect(mergeMcpServers(one, O2B_PAYLOAD)).toBe(both);
+    expect(removeMcpServers(one)).toBe(before);
+  });
+
+  test("a writer that came back is taken away though the other entry is right", () => {
+    const one = JSON.parse(mergeMcpServers("", READING));
+    one.mcpServers["open-second-brain-writer"] = O2B_PAYLOAD.writer;
+    const next = mergeMcpServers(JSON.stringify(one), READING);
+    expect(Object.keys(JSON.parse(next).mcpServers)).toEqual(["open-second-brain"]);
+  });
+
+  test("the entries of each seat are ones a version of ours wrote, and no mixture is", () => {
+    const servers = (payload: McpPayload) => JSON.parse(mergeMcpServers("", payload)).mcpServers;
+    const ours = (block: Record<string, unknown>) => entriesPart("", block, O2B_PAYLOAD).ours();
+    expect(ours(servers(O2B_PAYLOAD))).toBe(true);
+    expect(ours(servers(READING))).toBe(true);
+    expect(ours({ ...servers(O2B_PAYLOAD), ...servers(READING) })).toBe(false);
+    const { "open-second-brain": alone } = servers(O2B_PAYLOAD);
+    expect(ours({ "open-second-brain": alone })).toBe(false);
+  });
 });
 
 describe("mergeMcpServers serializeEntry injection", () => {

@@ -534,11 +534,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/audit/continuity/store.ts": {
     categories: [C.appendOnlyLedger],
-    calls: ["writeFileSync"],
+    calls: ["ftruncateSync", "writeSync"],
     reason:
-      "`writeFileSync(..., { flag: 'a' })` under the shard lock - an O_APPEND write, " +
-      "not a rewrite. Continuity appends are deliberately unfsynced and fail-open so " +
-      "telemetry can never fail the operation it observes.",
+      "a write on a descriptor opened with the append flag, under the shard lock - not a " +
+      "rewrite. Continuity appends are deliberately unfsynced and fail-open so telemetry can " +
+      "never fail the operation it observes. The truncate, under the same lock and only on the " +
+      "file that was appended to, takes off the half line an append stopped by a full disk left.",
   },
   "src/core/commitments/decisions/receipts.ts": {
     categories: [C.appendOnlyLedger],
@@ -611,11 +612,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/upkeep/maintenance/journal.ts": {
     categories: [C.appendOnlyLedger],
-    calls: ["appendFileSync", "renameSync", "writeFileSync"],
+    calls: ["appendFileSync"],
     reason:
       "O_APPEND per line so gate-refusal writers - which run BEFORE the lease is " +
-      "held - interleave instead of racing a read-modify-rewrite. The tmp-plus-rename " +
-      "sweep is the one safe rewrite point and runs only while the lease is held.",
+      "held - interleave instead of racing a read-modify-rewrite. The cap sweep is the one " +
+      "safe rewrite point: it goes through `atomicWriteFileSync` while the lease is held.",
   },
   "src/core/audit/metrics.ts": {
     categories: [C.appendOnlyLedger],
@@ -712,7 +713,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/notes/lifecycle.ts": {
     categories: [C.lifecycleMove, C.retentionDelete],
-    calls: ["copyFileSync", "linkSync", "renameSync", "unlinkSync"],
+    calls: ["linkSync", "renameSync", "unlinkSync"],
     reason:
       "the note-file rename / move / archive is a relocation whose write half is " +
       "`linkSync` - a second NAME for the source inode, re-confirmed on disk before the " +
@@ -720,9 +721,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "never leaving the filesystem. It relinks rather than re-rendering, so a note's " +
       "own prose AND its exact bytes survive whatever their encoding; reading it as " +
       "UTF-8 and writing the string back replaced every unpaired byte with U+FFFD. " +
-      "`copyFileSync` with `COPYFILE_EXCL` is the `EXDEV` arm, for a vault with a mount " +
-      "point inside it, and has the same two properties that matter: byte-exact and " +
-      "refuse-if-present. `renameSync` completes the case-only rename, where the " +
+      "The `EXDEV` arm, for a vault with a mount point inside it, copies through the " +
+      "shared atomic writer, refuse-if-present. `renameSync` completes the case-only rename, where the " +
       "destination NAMES the source entry: the inode gets a third, private name, the " +
       "source name goes, and the rename attaches the staged name to the destination - " +
       "so the bytes are reachable under some name at every instant. The second " +
@@ -732,16 +732,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/notes/folder-lifecycle.ts": {
     categories: [C.lifecycleMove],
-    calls: ["rmdirSync", "unlinkSync"],
+    calls: ["rmdirSync"],
     reason:
-      "the folder move's per-file relocation rides the file surface's own shared " +
-      "helpers, so the module's direct calls are the emptied-directories prune and " +
-      "one fault cleanup: `rmdirSync` removes each directory the moves emptied, " +
+      "the folder move's per-file relocation, and the name a failed one takes back, " +
+      "ride the file surface's own shared helpers, so the module's direct call is " +
+      "the emptied-directories prune: `rmdirSync` removes each directory the moves emptied, " +
       "deepest first, and refuses a non-empty directory, so a folder whose subtree " +
-      "still holds a failed file keeps it; the one `unlinkSync` drops a destination " +
-      "name a mid-set fault linked after the source name's drop had already failed, " +
-      "with the source name still holding that inode. No byte is ever reached, and " +
-      "the report names where every file stands.",
+      "still holds a failed file keeps it. No byte is ever reached, and the report names where every file stands.",
   },
   "src/core/brain/recompile.ts": {
     categories: [C.lifecycleMove],
@@ -825,30 +822,46 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "inside `withDestructiveSnapshot`, which the destructive-site census holds, and the " +
       "plan is re-measured inside that recovery point so a newly referenced payload survives.",
   },
-  "src/core/serving/shared/server.ts": {
+  "src/core/serving/shared/address.ts": {
+    categories: [C.machineArtifact],
+    calls: ["renameSync", "rmSync", "unlinkSync", "writeFileSync"],
+    reason:
+      "the shared MCP process (behind OPEN_SECOND_BRAIN_SHARED_SERVER) removes its own address " +
+      "when it stops, and moves it to a name of its own when it hands over to a newer process, " +
+      "in both cases only while the address is still its own. At its start it moves the new " +
+      "address over what an ended process left; the caller holds the lock then. The address is its " +
+      "Unix socket, on Windows a file that names its pipe, written whole under another name first, and that one is removed when it could not be put in place. It lives in the user's runtime folder, never in " +
+      "a vault, and is no content a shared writer could author.",
+  },
+  "src/core/serving/shared/lock.ts": {
+    categories: [C.machineArtifact],
+    calls: ["unlinkSync"],
+    reason:
+      "whether a file of the runtime folder can be locked at all is asked with an empty file of " +
+      "its own name, removed before the question (on Windows after it); never in a vault.",
+  },
+  "src/core/brain/notes/pending/settlement.ts": {
     categories: [C.machineArtifact],
     calls: ["renameSync", "unlinkSync"],
     reason:
-      "the shared MCP process (behind OPEN_SECOND_BRAIN_SHARED_SERVER) removes its own Unix " +
-      "socket when it stops, and moves it to a name of its own when it hands over to a newer " +
-      "process, in both cases only while the file is still the one it bound (same inode). " +
-      "The socket lives in the user's runtime folder, never in a vault, and is no content a " +
-      "shared writer could author.",
+      "the interests of the agents whose staged writes wait for review, one small file per " +
+      "staging in this device's state folder and never in a vault: a session start claims a " +
+      "settled one by renaming it to a name of its own and deletes that claim once its report " +
+      "is written; an interest without a verdict is deleted after 90 days. The entry itself, " +
+      "its bytes and the row of its verdict are not touched.",
   },
   "src/core/delivery/anticipatory-queue.ts": {
     categories: [C.machineArtifact, C.lockPrimitive],
     calls: ["renameSync", "unlinkSync", "writeFileSync"],
     reason:
-      "the anticipatory refresh queue, device-local state under the store state " +
-      "directory and never in a vault (it lives under `src/core/brain/`, which is " +
-      "what puts it in population): one JSON request file per event, written to " +
-      "a `.tmp` and renamed into place so the worker never reads a partial file, " +
-      "renamed again by the worker to its attempt name (`.a1.json`, ...) to mark " +
-      "it in flight, and unlinked only after its refresh (or at once when it is " +
-      "not a request); its worker lock is the store's process lock " +
-      "(`process-lock.ts`, which writes the holder record), taken and released " +
-      "through that module, no lock file of its own. Nothing here is vault " +
-      "content a shared writer could author.",
+      "the capture outbox, device-local state under the store state directory " +
+      "and never in a vault: one JSON file per event of a session, written to a " +
+      "`.tmp` and renamed into place so the worker never reads a partial file, " +
+      "renamed to its attempt name and back, unlinked after its capture, or " +
+      "renamed into `parked/` beside a note of the error's class and the time; " +
+      "its locks are the store's process lock (`process-lock.ts`), taken and " +
+      "released through that module. " +
+      "Nothing here is vault content a shared writer could author.",
   },
   "src/core/delivery/anticipatory-prune.ts": {
     categories: [C.retentionDelete],
@@ -1693,14 +1706,16 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 91 -> 92: `src/core/dream/trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 93 -> 94: the anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
- * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
+ * 94 -> 95: the shared MCP process (`src/core/serving/shared/address.ts`) removes its own socket in the user's runtime folder when it stops.
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
  * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
  * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 101 -> 100: `src/core/store-migration/transition-watermark.ts` writes the watermark through the shared atomic writer, owner-only.
  * 100 -> 105: the audit ledger, the symlink-safe file layer of the store, two device-local records of the store migration and the page writer of the human view join when the vocabulary is read through a door as well; none of the five is a new write.
+ * 105 -> 106: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are claimed by a rename and deleted once told, in device-local state, never in a vault.
+ * 106 -> 107: the shared MCP process's lock (`src/core/serving/shared/lock.ts`) removes the empty file with which it asks whether its runtime folder has file locks.
  */
-const DIRECT_WRITE_ROWS = 105;
+const DIRECT_WRITE_ROWS = 107;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -2008,8 +2023,17 @@ const DIRECT_WRITE_ROWS = 105;
  * 136 -> 138: the two device-local records of the store migration
  * (`auto-removal-notice.ts`, `relocation-surface.ts`) join when the
  * vocabulary is read through a door as well.
+ * 138 -> 139: `src/core/brain/notes/lifecycle.ts` copies a note that moves
+ * to another device through the shared atomic writer instead of
+ * `copyFileSync`, so a copy cut short leaves nothing under the new name.
+ * 139 -> 140: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are created through the shared exclusive writer.
+ * 140 -> 139: a write session writes its pages through the lane page store
+ * alone, so `src/core/brain/notes/write-session/engine.ts` calls the
+ * shared writer no more.
+ * 139 -> 140: the cap sweep of the maintenance journal
+ * (`src/core/upkeep/maintenance/journal.ts`) writes through the shared atomic writer.
  */
-const SHARED_HELPER_ROWS = 138;
+const SHARED_HELPER_ROWS = 140;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2146,7 +2170,7 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/delivery/anticipatory-queue.ts`), device-local machine state, no note.
- * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/server.ts`), machine state, no note.
+ * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/address.ts`), machine state, no note.
  * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
@@ -2154,8 +2178,10 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 100 -> 99: the watermark of the transition import (`src/core/store-migration/transition-watermark.ts`) goes through the shared atomic writer.
  * 99 -> 104: the five modules that join when the vocabulary is read through a door as well; none writes a note a channel is stamped on.
+ * 104 -> 105: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
+ * 105 -> 106: the lock probe of the shared MCP process (`src/core/serving/shared/lock.ts`), an empty file of the runtime folder, no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 104;
+const UNSTAMPED_DIRECT_ROWS = 106;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2337,8 +2363,13 @@ const UNSTAMPED_DIRECT_ROWS = 104;
  * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
  * 131 -> 132: the watermark of the transition import, device-local, and no note.
  * 132 -> 134: two device-local records of the store migration, and no note.
+ * 134 -> 135: the move of a note to another device, which keeps its bytes
+ * and with them the origin channel it was written with.
+ * 135 -> 136: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
+ * 136 -> 135: a write session writes its pages through the lane page store alone.
+ * 135 -> 136: the cap sweep of the maintenance journal, a record of runs and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 134;
+const UNSTAMPED_SHARED_ROWS = 136;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

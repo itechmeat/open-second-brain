@@ -1,6 +1,6 @@
 {
   "layer": "domain",
-  "tier": 1,
+  "tier": 2,
   "allow": [
     "core/brain/policy",
     "core/brain/secrets",
@@ -54,7 +54,7 @@
     },
     {
       "imports": "core/brain/dedup-hash.ts",
-      "until": "core/paths claims this file and the import uses its door"
+      "until": "core/egress claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/idempotency-ledger.ts",
@@ -158,6 +158,10 @@
     },
     {
       "imports": "core/store/lane-reach-guard.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/local-lock.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

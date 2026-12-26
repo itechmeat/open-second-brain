@@ -52,7 +52,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
-import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { markerOperation, migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -127,7 +127,7 @@ describe("finishing an interrupted switch", () => {
   test("binds only the vault that run migrated, never one configured since", () => {
     // Another vault with legacy data of its own, which this switch never touched.
     const other = join(bench.fx.parent, "vault-b");
-    bootstrapBrain(other, {});
+    bootstrapBrain(other, markerOperation());
     writeSignal(
       other,
       {

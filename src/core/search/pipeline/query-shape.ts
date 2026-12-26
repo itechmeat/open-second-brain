@@ -13,6 +13,7 @@ import { buildQueryPlan } from "../query-plan.ts";
 import { expandQuery, type ExpansionReads } from "../query-expansion.ts";
 import { structuredKeywordQuery, structuredSemanticQuery } from "../structured-lanes.ts";
 import { tokenizeForExpansion } from "../synonyms.ts";
+import type { LaneText } from "../embeddings/query-embed.ts";
 import type { Store } from "../store.ts";
 import type { TemporalIntent } from "../temporal-intent.ts";
 import type { QueryPlan, StructuredRecallQueryDocument } from "../types.ts";
@@ -92,7 +93,7 @@ export interface QueryShapeInput {
 export interface QueryShape {
   readonly structured: StructuredRecallQueryDocument | undefined;
   readonly keywordQuery: string;
-  readonly semanticLaneQuery: string | null;
+  readonly semanticLaneQuery: LaneText | null;
   readonly surfaceVocabulary: ReadonlySet<string>;
   readonly basePlan: QueryPlan;
 }
@@ -117,7 +118,9 @@ export function resolveQueryShape(input: QueryShapeInput): QueryShape {
     structuredQuery ??
     (expandActive === true ? expandQuery(vault, query, operations, { commonTokens }) : undefined);
   const keywordQuery = structuredKeywordQuery(query, structured);
-  const semanticLaneQuery = structuredSemanticQuery(structured);
+  const laneText = structuredSemanticQuery(structured);
+  const semanticLaneQuery =
+    laneText === null ? null : { text: laneText, declared: structuredQuery !== undefined };
   // Query plan (v0.20.0): one structural pass yields the intent weight
   // profile and the cache key. Expanded terms (if any) are folded in
   // once they have been derived from the store by the keyword lane.

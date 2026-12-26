@@ -16,13 +16,14 @@ import {
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
 import { foldPulse } from "../../../src/core/pulse/fold.ts";
-import { compactBoard, itemsBySpellings } from "../../../src/core/pulse/read.ts";
+import { compactBoard, cutText, itemsBySpellings } from "../../../src/core/pulse/read.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 import { appendForeignItem, appendHeldItem } from "./fixtures/foreign-item.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
@@ -522,5 +523,34 @@ describe("the display name of a project in the answers (change pulse-project-nam
     const answer = write({ lines: { now: "more alpha work" } }, agent("alpha"));
     expect([answer.group, answer.project_name]).toEqual(["alpha", "Alpha Site"]);
     expect(write({ lines: { now: "beta work" } }, agent("beta")).project_name).toBeNull();
+  });
+});
+
+describe("a text that goes on is cut at a word (change pulse-short-titles, D2)", () => {
+  test.each([
+    ["a text within the room is whole", "one two", 7, "one two"],
+    ["the cut falls inside a word", "one two three", 10, "one two…"],
+    ["the cut falls right behind a word", "one two three", 8, "one two…"],
+    ["the cut falls behind a space", "one two three", 9, "one two…"],
+    ["a long word is cut where the room ends", "a bcdefghijklmnop", 9, "a bcdefg…"],
+    ["no white space at all", "abcdefghij", 5, "abcd…"],
+    ["room for the ellipsis alone", "abc", 1, "…"],
+  ] as const)("%s", (_name, text, max, expected) => {
+    expect(cutText(text, max)).toBe(expected);
+  });
+
+  test("a text written without spaces and an emoji of two units are cut between code points", () => {
+    const text = ideographs(3).join("").repeat(50);
+    expect([...cutText(text, 120)]).toHaveLength(120);
+    expect(cutText("\u{1F600}".repeat(9), 5)).toBe(`${"\u{1F600}".repeat(4)}…`);
+  });
+
+  test("it never holds more than its room, and is always the beginning of the text", () => {
+    const text = "Un résumé de mots courts et de motsbeaucoupplusslongs que les autres ";
+    for (let max = 1; max < 90; max += 1) {
+      const cut = cutText(text, max);
+      expect([...cut].length).toBeLessThanOrEqual(max);
+      if (cut !== text) expect(text.startsWith(cut.slice(0, -1))).toBe(true);
+    }
   });
 });

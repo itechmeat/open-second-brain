@@ -84,6 +84,7 @@ const QUESTIONS = {
 
 function provider(apiKey: string = FAKE_DECISION_KEY): ConverseDecisionProvider {
   return new ConverseDecisionProvider({
+    declaredList: undefined,
     name: "converse",
     baseUrl: server.url,
     model: "gateway-jev-1",
@@ -144,6 +145,7 @@ describe("converse request mapping", () => {
   test("the model id is URL-encoded into the path", async () => {
     server.setReply(() => converseReply({ refunded: { type: "noul", noul: 0.9 } }));
     const wide = new ConverseDecisionProvider({
+      declaredList: undefined,
       name: "converse",
       baseUrl: server.url,
       model: "family/jev 1",

@@ -181,11 +181,12 @@ export class Replayer {
       });
       this.children.add(child);
       let output = "";
-      const take = (chunk: Buffer): void => {
-        if (output.length < OUTPUT_LIMIT) output += chunk.toString("utf8");
+      const take = (chunk: string): void => {
+        if (output.length < OUTPUT_LIMIT) output += chunk;
       };
-      child.stdout?.on("data", take);
-      child.stderr?.on("data", take);
+      // Each stream decodes across its own pieces.
+      child.stdout?.setEncoding("utf8").on("data", take);
+      child.stderr?.setEncoding("utf8").on("data", take);
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;

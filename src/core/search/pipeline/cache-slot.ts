@@ -11,6 +11,7 @@ import { canonicalSourceSetKey } from "../../scope-key.ts";
 import { sha256Hex, canonicalJson } from "../../integrity/index.ts";
 import { activationStateFingerprint } from "../activation/store.ts";
 import { effectiveInputWindowTokens, queryPrefixSentByProvider } from "../embeddings/presets.ts";
+import { queryMayBeShortened, type LaneText } from "../embeddings/query-embed.ts";
 import { learnedWeightsFingerprint } from "../feedback.ts";
 import { buildCacheKey, getCachedOutcome, putCachedOutcome } from "../query-cache.ts";
 import { reinforceFingerprint } from "../reinforce.ts";
@@ -396,6 +397,8 @@ export interface CacheProbe {
   /** Null when the cache could not be reached; nothing is written back. */
   readonly slot: CacheSlot | null;
   readonly hit: SearchOutcome | null;
+  /** The instants {@link hit} was ranked with (`CachedOutcome`). */
+  readonly rankedInstants?: string | undefined;
 }
 
 export interface CacheProbeInput {
@@ -407,6 +410,8 @@ export interface CacheProbeInput {
   readonly sessionFocus: SearchSessionFocus | null;
   readonly tuned: TunedParameters | null;
   readonly planHash: string;
+  /** The text the vector lane embeds in place of the query, when there is one. */
+  readonly semanticLaneQuery: LaneText | null;
   /**
    * The entities a caller below local reach may not see, by id; absent at
    * local reach. A reason names an entity, not a page, so the admission of
@@ -421,6 +426,23 @@ export interface CacheProbeInput {
  */
 function reservedEntitiesSuffix(ids: ReadonlyArray<string>): string {
   return ids.length === 0 ? "" : `|ent:${sha256Hex(canonicalJson(ids.toSorted()))}`;
+}
+
+/**
+ * The rule by which a long query is embedded by a part of it, as a key
+ * segment. Raise the number with every change of a released rule, so no
+ * answer computed under an older one is served.
+ */
+const QUERY_FOCUS_KEY = "qf:1";
+
+/**
+ * The key segment of a query the vector lane may embed by a part of it;
+ * empty for every other one, whose key keeps its layout. The whole query
+ * stays in the key: the keyword lane searches all of it, so two queries
+ * that end in the same question have two answers.
+ */
+function queryFocusSuffix({ config, opts, semanticLaneQuery }: CacheProbeInput): string {
+  return queryMayBeShortened(config, opts.query, semanticLaneQuery) ? `|${QUERY_FOCUS_KEY}` : "";
 }
 
 /**
@@ -475,20 +497,35 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
       planHash,
       // The iterative fields join the suffix only when the mode is on,
       // so off-mode keys (and every pre-wave row) stay byte-identical.
-      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}`,
+      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(input) : ""}`,
     );
     const hit = getCachedOutcome(store, key, generation, ttlMs, Date.now());
-    return { slot: { key, generation, ttlMs }, hit };
+    return {
+      slot: { key, generation, ttlMs },
+      hit: hit?.outcome ?? null,
+      rankedInstants: hit?.rankedInstants,
+    };
   } catch {
     return { slot: null, hit: null };
   }
 }
 
 /** Write the computed outcome back. Best-effort: never fails a search. */
-export function persistCachedOutcome(store: Store, slot: CacheSlot, outcome: SearchOutcome): void {
+export function persistCachedOutcome(
+  store: Store,
+  slot: CacheSlot,
+  outcome: SearchOutcome,
+  rankedInstants: () => string | undefined,
+): void {
   try {
     store.queryCacheSweep(slot.generation, Date.now() - slot.ttlMs);
-    putCachedOutcome(store, slot.key, slot.generation, outcome, Date.now());
+    putCachedOutcome(
+      store,
+      slot.key,
+      slot.generation,
+      { outcome, rankedInstants: rankedInstants() },
+      Date.now(),
+    );
   } catch {
     // Cache persistence is best-effort; never fail a search on it.
   }

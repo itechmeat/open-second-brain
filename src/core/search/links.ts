@@ -22,7 +22,7 @@
  */
 
 import { hasUriScheme } from "../path-safety.ts";
-import { WIKILINK_ALIAS_RE } from "../brain/wikilink.ts";
+import { WIKILINK_ALIAS_SCAN_RE } from "../brain/wikilink.ts";
 import { extractTagValues, stripCode } from "../text/index.ts";
 
 export type LinkType = "wikilink" | "markdown_link" | "tag";
@@ -33,9 +33,14 @@ export interface ExtractedLink {
   readonly linkType: LinkType;
 }
 
+// The patterns below also match an opening that starts no link, without a
+// target, so that the time grows with the length of the text: whatever opens
+// between it and the place where it failed would fail there too, and is not
+// tried again. A long line of unclosed openings took minutes before.
+
 // Negative lookbehind so `![alt](url)` image embeds are NOT captured as
 // markdown_link. CodeRabbit caught this regression on PR #15.
-const MD_LINK_RE = /(?<!!)\[([^\]\n]*)\]\(([^)\n\s]+)(?:\s+"[^"\n]*")?\)/g;
+const MD_LINK_RE = /(?<!!)\[([^\]\n]*)(?:\]\((?:([^)\n\s]+)(?:\s+"[^"\n]*")?\)|[^)\n\s]*\])?)?/g;
 // Reference-link definition: `[label]: target` with up to 3 leading spaces
 // (4+ would be an indented code block in CommonMark). The target is a bare
 // token or an `<...>` form; an optional title (quoted or parenthesised)
@@ -47,8 +52,15 @@ const REF_DEF_RE =
 // leading `!` is captured (not a lookbehind) so a `![text][label]` image embed
 // is consumed as one unit and skipped, rather than leaving its `[label]` to be
 // re-read as a shortcut reference. The link text / label may not contain
-// unescaped brackets or newlines.
-const REF_LINK_RE = /(!?)\[([^\]\n]+)\](?:\[([^\]\n]*)\])?/g;
+// unescaped brackets or newlines. Without a text it is no reference.
+const REF_LINK_RE = /(!?)\[(?:([^\]\n]+)\](?:\[([^\]\n]*)\])?|[^\]\n]+)/g;
+
+/**
+ * A line end other than a line feed, before what may define a reference link.
+ * A definition may start there and run on to the next line feed, so the search
+ * for them reads a text without line feeds once for each.
+ */
+const DEFINITION_LINE_RE = /[\r\u2028\u2029](?= {0,3}\[)/g;
 
 /** An external address rather than a note path - see {@link hasUriScheme}. */
 const isUrl = hasUriScheme;
@@ -114,8 +126,8 @@ function extractReferenceLinks(cleaned: string, out: ExtractedLink[]): void {
   const body = cleaned.replace(REF_DEF_RE, "");
 
   for (const m of body.matchAll(REF_LINK_RE)) {
-    if (m[1] === "!") continue; // image embed — consumed but not an edge
-    const text = (m[2] ?? "").trim();
+    if (m[1] === "!" || m[2] === undefined) continue; // image embed, or no reference
+    const text = m[2].trim();
     const second = m[3];
     let label: string;
     let linkText: string;
@@ -147,11 +159,16 @@ function extractReferenceLinks(cleaned: string, out: ExtractedLink[]): void {
   }
 }
 
-export function extractLinks(content: string): ExtractedLink[] {
+/**
+ * The links and tags of `content`. With `linesEndAnywhere` the definitions of
+ * reference links are read as if a line feed stood at every line end, in a
+ * time that grows with the length of the text; the index is built without it.
+ */
+export function extractLinks(content: string, linesEndAnywhere = false): ExtractedLink[] {
   const cleaned = stripCode(content);
   const out: ExtractedLink[] = [];
 
-  for (const m of cleaned.matchAll(WIKILINK_ALIAS_RE)) {
+  for (const m of cleaned.matchAll(WIKILINK_ALIAS_SCAN_RE)) {
     const target = (m[1] ?? "").trim();
     const alt = m[2] ? m[2].trim() : null;
     if (target === "") continue;
@@ -173,7 +190,10 @@ export function extractLinks(content: string): ExtractedLink[] {
     });
   }
 
-  extractReferenceLinks(cleaned, out);
+  extractReferenceLinks(
+    linesEndAnywhere ? cleaned.replace(DEFINITION_LINE_RE, "\n") : cleaned,
+    out,
+  );
 
   for (const tag of extractTagValues(cleaned)) {
     out.push({

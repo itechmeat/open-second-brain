@@ -9,25 +9,36 @@
  * (`process.execPath`) running the repo's entry points by absolute path:
  *
  *   - MCP servers go into `~/.grok/config.toml` `[mcp_servers.*]` (grok's
- *     primary, highest-priority source): `bun run <repo>/src/cli/main.ts mcp …`.
+ *     primary, highest-priority source): `bun run <repo>/src/cli/deps-bootstrap.ts mcp …`.
  *   - Lifecycle hooks go into `~/.grok/hooks/open-second-brain.json` (grok's
  *     native, always-trusted hooks dir; plugin-provided hooks are NOT
- *     discovered in-session): `bun run <repo>/hooks/<name>.ts`.
+ *     discovered in-session): `bun run <repo>/hooks/<name>.ts`, with
+ *     the same entry loaded first, which waits for the packages of a
+ *     checkout without them.
  *
- * Both are grok-native sources, not Claude-compat impersonation.
+ * Both are grok-native sources, not Claude-compat impersonation. grok starts
+ * them in the project it opened, so both commands carry `bunStartFlags`
+ * after `run`: the files of that folder do not steer Bun.
  */
 
 import { join } from "node:path";
 
-import { INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../paths/index.ts";
-import { payloadWithRuntimeIdentity, runtimeAgentNameFromPayload } from "./payload-host.ts";
-import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
+import { bunStartFlags, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../paths/index.ts";
+import {
+  payloadWithRuntimeIdentity,
+  runtimeAgentNameFromPayload,
+  serversOf,
+} from "./payload-host.ts";
 import type { GrokMcpEntry } from "./grok-config.ts";
 import { cliArgs } from "./payload.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
-const MAIN_TS = join(REPO_ROOT, "src", "cli", "main.ts");
+/**
+ * The CLI entry that installs the packages of a checkout without them
+ * first, as the launcher does. Before a hook Bun loads it for the wait.
+ */
+const CLI_TS = join(REPO_ROOT, "src", "cli", "deps-bootstrap.ts");
 
 /** The bun binary currently running this process - an absolute path. */
 function bunBin(): string {
@@ -41,9 +52,9 @@ export const GROK_HOOKS_FILENAME = "open-second-brain.json";
 export const GROK_RUNTIME_ID = "grok";
 
 /**
- * The two MCP server tables to write into `config.toml`, derived from the
+ * The MCP server tables to write into `config.toml`, derived from the
  * canonical payload: same `args`, but the command becomes
- * `bun run <repo>/src/cli/main.ts` (absolute) instead of the PATH-resolved
+ * `bun run <repo>/src/cli/deps-bootstrap.ts` (absolute) instead of the PATH-resolved
  * `o2b` (so grok can spawn it in a session), and `VAULT_AGENT_NAME` is set to
  * grok's own host-qualified id (e.g. `grok-vps-agent`) so the server's identity
  * instruction and any Brain write say it was grok, not the shared operator name.
@@ -52,18 +63,16 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
   const identified = payloadWithRuntimeIdentity(payload, GROK_RUNTIME_ID);
   const toEntry = (entry: McpServerEntry) => ({
     command: bunBin(),
-    args: ["run", MAIN_TS, ...cliArgs(entry)],
+    args: ["run", ...bunStartFlags(REPO_ROOT, process.platform), CLI_TS, ...cliArgs(entry)],
     env: { ...entry.env },
   });
-  return {
-    [O2B_KEY_FULL]: toEntry(identified.full),
-    [O2B_KEY_WRITER]: toEntry(identified.writer),
-  };
+  return Object.fromEntries(serversOf(identified).map(([name, entry]) => [name, toEntry(entry)]));
 }
 
 /** Build the absolute hook command for a hooks/<name>.ts entry point. */
 function hookCommand(name: string): string {
-  return `${bunBin()} run ${join(REPO_ROOT, "hooks", `${name}.ts`)}`;
+  const flags = [...bunStartFlags(REPO_ROOT, process.platform), `--preload=${CLI_TS}`].join(" ");
+  return `${bunBin()} run ${flags} ${join(REPO_ROOT, "hooks", `${name}.ts`)}`;
 }
 
 interface HookGroupSpec {
@@ -111,6 +120,11 @@ const HOOK_SPEC: ReadonlyArray<{ event: string; groups: ReadonlyArray<HookGroupS
           // own order: a no-op off the view writer, hourly on it, fail-open.
           "view-render",
           "session-capture",
+          // Where the project of the folder stands (session-start-context):
+          // the plugin narrows it to new and resumed sessions, and the hook
+          // itself says nothing after a compaction. Fail-open; it writes
+          // only where the owner asks for the reports of settled writes.
+          "session-resume",
         ],
       },
     ],
@@ -188,21 +202,8 @@ const HOOK_SPEC: ReadonlyArray<{ event: string; groups: ReadonlyArray<HookGroupS
   // parent's turns and drops every sub-agent's, and a sub-agent transcript
   // reuses the PARENT's session id - so the loss is invisible in the data.
   { event: "SubagentStop", groups: [{ hooks: ["session-capture"] }] },
-  {
-    event: "SessionEnd",
-    groups: [
-      {
-        hooks: [
-          "session-capture",
-          // The end of the session's block of pulse work lines (design
-          // D11.2): it appends only where the session has an identity
-          // (`OPEN_SECOND_BRAIN_SESSION_ID`), and nothing for a subagent.
-          "pulse-session-end",
-          "gap-promote",
-        ],
-      },
-    ],
-  },
+  // The worker of the capture runs `pulse-session-end` and `gap-promote` after it.
+  { event: "SessionEnd", groups: [{ hooks: ["session-capture"] }] },
   { event: "PostCompact", groups: [{ hooks: ["active-inject", "session-capture"] }] },
 ];
 
@@ -242,4 +243,43 @@ export function grokHooksJson(payload: McpPayload, hookTimeoutSeconds: number): 
     }));
   }
   return JSON.stringify({ hooks }, null, 2) + "\n";
+}
+
+/**
+ * Bun, by its name or its full path, and the file it runs. The path may
+ * hold spaces; a word that begins another path or sets a variable means
+ * that a program stands in front.
+ */
+const HOOK_COMMAND_RE =
+  /^(?:(?:[A-Za-z]:)?[\\/](?:(?!\s(?:[\\/~$%"']|[A-Za-z]:|\S*=)).)*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
+const HOOK_FILE_RE = /[\\/]hooks[\\/]([a-z-]+)\.ts$/;
+
+/** The hooks without the way their commands start, null when one of them is none of ours. */
+function plainHooks(text: string): string | null {
+  let foreign = false;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text, (key, value: unknown) => {
+      if (key !== "command") return value;
+      const words = HOOK_COMMAND_RE.exec(String(value))?.[1] ?? "";
+      const name = HOOK_FILE_RE.exec(words)?.[1];
+      foreign ||= name === undefined;
+      return name;
+    });
+  } catch {
+    return null;
+  }
+  return foreign ? null : JSON.stringify(parsed);
+}
+
+/**
+ * Whether a version that kept no hash wrote the hooks file `text`. The
+ * releases differ in the hooks they list, so one the user took out does not
+ * show in the text; `changedLater` says whether the file, which nobody but
+ * us and the user writes, was changed after the install.
+ */
+export function ownHooks(text: string, next: string, changedLater: () => boolean): boolean {
+  const plain = plainHooks(text);
+  if (plain === null || / run --/.test(text)) return false;
+  return plain === plainHooks(next) || !changedLater();
 }

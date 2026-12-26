@@ -78,6 +78,7 @@ const PORTS: Loose = { ...VIEW_PORTS, boardPage: STEP };
 const PAGE_TEXT = [
   "orderPulseGroups",
   "pulseDetailsBlocks",
+  "pulseDetailsSpans",
   "pulseReplaces",
   "pulseSections",
   "pulseShownDeadline",

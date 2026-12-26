@@ -67,7 +67,7 @@ import {
   standingHost,
   type GivenMachine,
 } from "./fixtures/given-machine.ts";
-import { digestVaultTree } from "../../helpers/vault-digest.ts";
+import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import {
   dropUnparseable,
   makeMigrationBench,
@@ -82,7 +82,7 @@ const NOW = new Date();
 
 let bench: MigrationBench;
 let decoy: string;
-let before: string;
+let before: string[];
 let at: MigrationSite;
 let given: GivenMachine;
 
@@ -128,7 +128,7 @@ beforeEach(() => {
   expect(isStoreOnly({ vault: bench.vault })).toBe(false);
   mkdirSync(join(theirs.deviceStateDir, "index"), { recursive: true });
   writeFileSync(join(theirs.deviceStateDir, "index", "store-root"), theirs.root);
-  before = digestVaultTree(decoy, { mtime: true });
+  before = treeSnapshot(decoy, { mtime: true });
 });
 
 afterEach(() => {
@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 function expectDecoyUntouched(): void {
-  expect(digestVaultTree(decoy, { mtime: true })).toBe(before);
+  expect(treeSnapshot(decoy, { mtime: true })).toEqual(before);
   expect(readMigrationGate()?.run_id).toBe(DECOY_RUN);
 }
 
@@ -206,7 +206,7 @@ describe("the machine the caller names, not the one of the environment", () => {
     // A gate for this very vault, held on the machine of the environment only.
     rmSync(migrationGatePath());
     holdMigrationGate(bench.vault, DECOY_RUN, null);
-    before = digestVaultTree(decoy, { mtime: true });
+    before = treeSnapshot(decoy, { mtime: true });
     const plan = planStateMigration({
       writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       vault: bench.vault,
@@ -225,6 +225,6 @@ describe("the machine the caller names, not the one of the environment", () => {
 
 test("a write into the decoy is seen", () => {
   clearSwitchMarker(given.storeRoot, DEVICE);
-  expect(digestVaultTree(decoy, { mtime: true })).not.toBe(before);
+  expect(treeSnapshot(decoy, { mtime: true })).not.toEqual(before);
   rmSync(decoy, { recursive: true, force: true });
 });

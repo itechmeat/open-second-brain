@@ -12,6 +12,7 @@
 import "./rollup-work.ts";
 import type { ClosedUse, ResolvedDecisionModelConfig } from "../../decision-model/index.ts";
 import {
+  DREAM_AGENT_MIN_MS,
   DREAM_QUEUE_COMMAND,
   RELEASE_COST_GATE,
   RELEASE_EGRESS_REFUSED,
@@ -32,6 +33,7 @@ import {
 } from "./agent-verified.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
+import { OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
 import { requireDreamPlace } from "../owner/gate.ts";
 import type { DreamDecisionReads, DreamPlace } from "../place.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -102,7 +104,9 @@ export function queueStatus(
  *    not receive it;
  *  - `retry-at`: a failed attempt, retried at its time;
  *  - `cost-gate`: the daily model cost gate has been reached;
- *  - `not-reached`: ready and answerable, not taken within a pass's budget;
+ *  - `not-reached`: ready and answerable, and no pass has got to it yet
+ *    ({@link DreamWaitingGroup.not_reached} says why where the dream agent
+ *    answers it);
  *  - `no-executor`: an operation nothing in this version answers.
  */
 export type DreamWaitingReason =
@@ -123,6 +127,8 @@ export interface DreamWaitingGroup {
   readonly count: number;
   readonly oldest_age_ms: number;
   readonly reasons: Readonly<Partial<Record<DreamWaitingReason, number>>>;
+  /** Why the dream agent did not reach its items, and the setting to change where one is the cause. */
+  readonly not_reached?: string;
 }
 
 /** This machine's dream agent: whether one is verified, and whether it may take private work. */
@@ -145,12 +151,25 @@ function agentReach(
   };
 }
 
+/** The mode of the decision model for `operation`; `off` where it answers nothing of it. */
+function modelMode(
+  operation: string,
+  cfg: ResolvedDecisionModelConfig,
+  decisions: DreamDecisionReads,
+): ReturnType<DreamDecisionReads["decisionModelModeFor"]> {
+  const use = dreamWorkAsk(operation)?.use;
+  return use !== undefined && cfg.status === "active"
+    ? decisions.decisionModelModeFor(cfg, use)
+    : "off";
+}
+
 function waitingReason(
   item: DreamQueueListing,
   cfg: ResolvedDecisionModelConfig,
   now: number,
   agent: AgentReach,
   decisions: DreamDecisionReads,
+  env: Readonly<Record<string, string | undefined>>,
 ): DreamWaitingReason {
   // The agent never takes private work it is not allowed (agent-executor).
   const agentReady = agent.ready && (agent.privateAllowed || item.partition !== "private");
@@ -163,7 +182,7 @@ function waitingReason(
     if (item.retry_at !== null && Date.parse(item.retry_at) > now) return "retry-at";
     return "not-reached";
   }
-  const mode = cfg.status === "active" ? decisions.decisionModelModeFor(cfg, use) : "off";
+  const mode = modelMode(item.operation, cfg, decisions);
   if (mode === "off") {
     // Closed questions nobody else answers go to the launched agent.
     if (!agentReady) return "no-model";
@@ -171,7 +190,7 @@ function waitingReason(
     return "not-reached";
   }
   if (item.release === RELEASE_SHADOW && mode === "shadow") return "shadow";
-  if (item.release === RELEASE_EGRESS_REFUSED && !decisions.mayShareRecord(cfg, use, true)) {
+  if (item.release === RELEASE_EGRESS_REFUSED && !decisions.mayShareRecord(cfg, use, true, env)) {
     return "needs-local-executor";
   }
   if (item.release === RELEASE_COST_GATE) return "cost-gate";
@@ -188,8 +207,13 @@ type WaitingOptions = {
   readonly now?: number;
 };
 
-/** The reason of one waiting item under this machine's settings, resolved once. */
-function waitingReasons(options: WaitingOptions): (item: DreamQueueListing) => DreamWaitingReason {
+/**
+ * The reason of one waiting item under this machine's settings, resolved
+ * once, and whether the dream agent is the one that answers it.
+ */
+function waitingReasons(
+  options: WaitingOptions,
+): (item: DreamQueueListing) => { readonly reason: DreamWaitingReason; readonly agent: boolean } {
   const place = requireDreamPlace(options.place, "waitingReasons");
   const decisions = requireDecisionReads(options.decisions, "waitingReasons");
   const now = options.now ?? Date.now();
@@ -207,7 +231,38 @@ function waitingReasons(options: WaitingOptions): (item: DreamQueueListing) => D
     place.configPath,
   );
   const agent = agentReach(place, env);
-  return (item) => waitingReason(item, cfg, now, agent, decisions);
+  return (item) => ({
+    reason: waitingReason(item, cfg, now, agent, decisions, env),
+    agent: modelMode(item.operation, cfg, decisions) === "off",
+  });
+}
+
+/** What kept the dream agent from the items it answers, from its last run on this machine. */
+function agentNotReached(last: DreamAgentLastRun | null): string {
+  if (last?.status === "no-time") {
+    return (
+      "the last pass had no time left to start the dream agent: raise " +
+      "`safeguard_timeout_dream_seconds`, or `dream_agent_budget_ms` when it is set below " +
+      `${DREAM_AGENT_MIN_MS}`
+    );
+  }
+  if (last?.status !== "ran") {
+    return "the dream agent has not been started for it yet; the next pass hands it out";
+  }
+  const answered = `${last.answered} answered`;
+  if (last.ended === "timed-out") {
+    return (
+      `the dream agent's last session used all its time, ${answered}: a later pass goes on; raise ` +
+      "`dream_agent_budget_ms`, and `safeguard_timeout_dream_seconds` when the pass leaves it less"
+    );
+  }
+  if (last.failed) {
+    return (
+      `the dream agent's last session ended early and not for lack of time, ${answered}: ` +
+      "`o2b dream owner` shows how it ended, `o2b dream agent check` tests it"
+    );
+  }
+  return `the dream agent's last session ended before it, ${answered}; a later pass answers it`;
 }
 
 /**
@@ -240,7 +295,7 @@ export function readyByAnswerability(
   const reasonOf = waitingReasons(options);
   for (const item of status.items) {
     if (!item.ready) continue;
-    const into = ANSWERABLE_REASONS.has(reasonOf(item)) ? answerable : unanswerable;
+    const into = ANSWERABLE_REASONS.has(reasonOf(item).reason) ? answerable : unanswerable;
     into[item.operation] = (into[item.operation] ?? 0) + 1;
   }
   return { answerable, unanswerable };
@@ -256,15 +311,23 @@ export function waitingByOperation(
 ): DreamWaitingGroup[] {
   if (!status.available) return [];
   const reasonOf = waitingReasons(options);
+  const lastRun = (): DreamAgentLastRun | null =>
+    readDreamAgentLastRun(dreamAgentStateDir(options.place.dirs()));
   const groups = new Map<
     string,
-    { count: number; oldest: number; reasons: Partial<Record<DreamWaitingReason, number>> }
+    {
+      count: number;
+      oldest: number;
+      /** The dream agent answers it: no decision model is in force for its use. */
+      agent: boolean;
+      reasons: Partial<Record<DreamWaitingReason, number>>;
+    }
   >();
   for (const item of status.items) {
     // Another device's item is left to it (a device-bound operation): never this device's wait.
     if (item.state !== "waiting" || item.elsewhere === true) continue;
-    const reason = reasonOf(item);
-    const group = groups.get(item.operation) ?? { count: 0, oldest: 0, reasons: {} };
+    const { reason, agent } = reasonOf(item);
+    const group = groups.get(item.operation) ?? { count: 0, oldest: 0, agent, reasons: {} };
     group.count += 1;
     group.oldest = Math.max(group.oldest, item.age_ms);
     group.reasons[reason] = (group.reasons[reason] ?? 0) + 1;
@@ -278,11 +341,18 @@ export function waitingByOperation(
       count: g.count,
       oldest_age_ms: g.oldest,
       reasons: g.reasons,
+      ...(g.agent && g.reasons["not-reached"] !== undefined
+        ? { not_reached: agentNotReached(lastRun()) }
+        : {}),
     }));
 }
 
-/** What changes a reason, for a person. */
-export function waitingAction(reason: DreamWaitingReason, use: ClosedUse | null): string {
+/** What changes a reason, for a person; `notReached` is the group's own cause where it has one. */
+export function waitingAction(
+  reason: DreamWaitingReason,
+  use: ClosedUse | null,
+  notReached?: string,
+): string {
   switch (reason) {
     case "no-model":
       return (
@@ -300,7 +370,10 @@ export function waitingAction(reason: DreamWaitingReason, use: ClosedUse | null)
     case "cost-gate":
       return "the daily decision model cost gate has been reached; raise or disable `decision_model_cost_gate_usd`";
     case "not-reached":
-      return "not reached within the pass's budget; a later pass answers it (`dream.model_budget_ms`)";
+      return (
+        notReached ??
+        "not reached within the decision model's budget; a later pass answers it (`dream.model_budget_ms`)"
+      );
     case "no-executor":
       return "nothing in this version answers this work; it is kept";
   }
@@ -310,7 +383,8 @@ export function waitingAction(reason: DreamWaitingReason, use: ClosedUse | null)
 export function describeWaitingGroup(group: DreamWaitingGroup): string {
   const reasons = Object.entries(group.reasons)
     .map(
-      ([reason, n]) => `${n} ${reason} (${waitingAction(reason as DreamWaitingReason, group.use)})`,
+      ([reason, n]) =>
+        `${n} ${reason} (${waitingAction(reason as DreamWaitingReason, group.use, group.not_reached)})`,
     )
     .join("; ");
   return `${group.count} ${group.operation} item(s) wait, the oldest ${hours(group.oldest_age_ms)}: ${reasons}`;
@@ -368,7 +442,8 @@ export function describeQueueStatus(
   if (c["awaiting-review"] > 0) {
     lines.push(
       `  ${c["awaiting-review"]} text answer(s) await review: \`${DREAM_QUEUE_COMMAND} --state awaiting-review\`, ` +
-        `then \`${DREAM_QUEUE_COMMAND} approve <id>\` or \`reject <id> --reason <text>\`.`,
+        `then the owner decides: \`${DREAM_QUEUE_COMMAND} approve <id> ${OWNER_STATEMENT_FLAG}\` or ` +
+        `\`${DREAM_QUEUE_COMMAND} reject <id> --reason <text> ${OWNER_STATEMENT_FLAG}\`.`,
     );
   }
   if (status.oldest_ready !== null) {

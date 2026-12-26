@@ -30,6 +30,7 @@
  * before anything is read. The store keeps the title as it was written.
  */
 
+import { declaredListSource } from "../../../core/config.ts";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
@@ -55,12 +56,14 @@ import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
 import { brainVerbContext, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import { refuseBlankValue, type FlagSpec } from "../../argparse.ts";
 import { fail, ok } from "../../output.ts";
 
 /** The line of every board action below local reach (design L3). */
@@ -187,6 +190,33 @@ const FLAG_SUBCOMMANDS: Readonly<Record<string, ReadonlyArray<string>>> = {
   id: [...ITEM_ACTIONS],
 };
 
+/**
+ * The subcommands where a blank value of a flag means "none": an edit
+ * empties the field, a capture belongs to no project. The parser lets a
+ * blank of these flags through; any other subcommand refuses it.
+ */
+const BLANK_MEANS_NONE: Readonly<Record<string, ReadonlyArray<string>>> = {
+  project: ["edit", "capture", "add"],
+  due: ["edit"],
+  topic: ["edit"],
+  parent: ["edit"],
+  "waiting-for": ["edit"],
+};
+
+/** The parser's entry of one string flag. */
+function stringFlag(flag: string): readonly [string, FlagSpec] {
+  const blank = Object.hasOwn(BLANK_MEANS_NONE, flag);
+  return [flag, { type: "string", ...(blank ? { blank: true as const } : {}) }];
+}
+
+/** Refuse a blank the parser let through to a subcommand that has no meaning for it. */
+function refuseUselessBlank(subcommand: string, flags: Readonly<Record<string, unknown>>): void {
+  for (const [flag, readers] of Object.entries(BLANK_MEANS_NONE)) {
+    const value = flags[flag];
+    if (typeof value === "string" && !readers.includes(subcommand)) refuseBlankValue(flag, value);
+  }
+}
+
 /** The subcommands that take no positional argument (lead ruling on the report of WP8; `capture`, WP9). */
 const NO_ARGUMENT: ReadonlySet<string> = new Set(["show", "open", "export", "check", "capture"]);
 
@@ -253,12 +283,14 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
     new: { type: "boolean" },
     out: { type: "string" },
     force: { type: "boolean" },
-    ...Object.fromEntries(STRING_FLAGS.map(([flag]) => [flag, { type: "string" as const }])),
-    ...Object.fromEntries(ITEM_FLAGS.map(([flag]) => [flag, { type: "string" as const }])),
+    ...Object.fromEntries([...STRING_FLAGS, ...ITEM_FLAGS].map(([flag]) => stringFlag(flag))),
   });
   const action: BoardAction = subcommand === "add" ? "capture" : (subcommand as BoardAction);
-  const unread = unreadFlag(subcommand, flags) ?? droppedArgument(subcommand, flags, positional);
+  const unread = unreadFlag(subcommand, flags);
   if (unread !== null) return usageError(unread);
+  refuseUselessBlank(subcommand, flags);
+  const dropped = droppedArgument(subcommand, flags, positional);
+  if (dropped !== null) return usageError(dropped);
   const outPath = typeof flags["out"] === "string" ? flags["out"] : undefined;
   const format = flags["format"];
   if (
@@ -273,7 +305,8 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
   for (const [flag, property] of STRING_FLAGS) {
     const value = flags[flag];
     if (typeof value === "string" && !(capture && ITEM_FLAGS.some(([f]) => f === flag))) {
-      request[property] = value;
+      // A blank that came this far means "none", however it is written.
+      request[property] = value.trim() === "" ? "" : value;
     }
   }
   if (capture) {
@@ -406,6 +439,33 @@ function refusedRun(answer: BoardActionAnswer, json: boolean): number {
   return fail(answer.refusal?.message ?? "brain board: refused");
 }
 
+/** The fields of an item whose words are the program's own, and which the renderers compare. */
+const ITEM_WORDS = ["column", "kind", "state", "reasons", "change"] as const;
+
+/**
+ * `shown` with the time, columns and states of `scanned`, whatever words are
+ * declared. The level stays hidden: it holds the name of a project or topic.
+ */
+function withBoardWords<T extends Readonly<Record<string, unknown>>>(scanned: T, shown: T): T {
+  const items = scanned["items"];
+  const hidden = shown["items"];
+  return {
+    ...shown,
+    ...("slice" in scanned ? { slice: scanned["slice"] } : {}),
+    ...("computedAt" in scanned ? { computedAt: scanned["computedAt"] } : {}),
+    ...(Array.isArray(items) && Array.isArray(hidden)
+      ? {
+          items: hidden.map((item: object, k) => ({
+            ...item,
+            ...Object.fromEntries(
+              ITEM_WORDS.filter((name) => name in items[k]).map((name) => [name, items[k][name]]),
+            ),
+          })),
+        }
+      : {}),
+  };
+}
+
 /**
  * `export`: the slice of the one projection `show` computes (as the
  * `export` action renders it), redacted as a tree by the shared egress
@@ -425,7 +485,11 @@ async function deliverExport(
   if (shown.refusal !== null || shown.answer === null) {
     return refusedRun({ ...shown, action: request.action }, json);
   }
-  const verdict = redactForEgress(EGRESS_SITE, shown.answer);
+  const declared = declaredForExport(declaredListSource());
+  const verdict = redactForEgress(EGRESS_SITE, shown.answer, {
+    declared: declared.hide,
+    programWords: withBoardWords,
+  });
   if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
   const exported = exportSlice(verdict.payload, request.format ?? "text");
   const answer = { ...exported, computedAt: verdict.payload["computedAt"] ?? null };
@@ -448,5 +512,6 @@ async function deliverExport(
     ok(`${exported.note}\n${body}`);
   }
   if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  process.stderr.write(declared.notice());
   return 0;
 }

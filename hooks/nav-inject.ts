@@ -23,6 +23,7 @@
 import { MissingOperationError, requirePolicyOperations } from "../src/core/paths/index.ts";
 import {
   defaultConfigPath,
+  promptMemoryDeferred,
   resolveNavTierCadenceMinutes,
   resolveNavTierEnabled,
 } from "../src/core/config.ts";
@@ -74,7 +75,7 @@ async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
-  if (!resolveNavTierEnabled()) return;
+  if (!resolveNavTierEnabled() || promptMemoryDeferred()) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {

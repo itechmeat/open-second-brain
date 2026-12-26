@@ -89,7 +89,7 @@ import {
 } from "../brain/path-constants.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { WATCHDOG_FALLBACK_AUDIT_DIR } from "../brain/audit-dirs.ts";
-import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
+import { INSTALL_MANIFEST_FILE, JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
 import { jsonlLedgerGrammar, parseShardedName } from "../brain/ledger-shards.ts";
 import {
   CAPTURE_DECISION_LEDGER_STEM,
@@ -335,7 +335,6 @@ const DEAD_LETTER_DIR = "dead-letters";
 const SESSION_LEDGER_FILE = "session-import-ledger.json";
 const SESSION_MINING_LEDGER_FILE = "session-mining-ledger.json";
 const SESSION_MINING_SURVEYS_FILE = "session-mining-surveys.json";
-const INSTALL_MANIFEST_FILE = "install.lock.json";
 const PROTECT_MANIFEST_FILE = "protect.lock.json";
 const INSTRUCTION_BLOCK_LOCK_FILE = "instruction-block.lock.json";
 const LESSONS_APPROVALS_LEDGER_FILE = "lessons-approvals.json";

@@ -9,7 +9,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
@@ -27,9 +27,18 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   repository: {
     "./git/reader.ts": [
       "GIT_PROBE_TIMEOUT_MS",
+      "GitUnansweredError",
+      "checkoutStateOf",
+      "commitsSince",
       "derivedStoreGitState",
+      "holdsCommit",
+      "readCheckoutState",
       "readGitRepositoryLayout",
       "readGitWorkspaceIdentity",
+      "readLocalBranches",
+      "readNewestCommitSubjects",
+      "readWorkCheckout",
+      "uncommittedPaths",
     ],
   },
   history: {
@@ -41,11 +50,18 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./architect/generate.ts": ["generateArchDocs"],
     "./architect/manifests.ts": ["MANIFEST_STATUS"],
   },
-  noteHistory: { "./note-history.ts": ["decomposeNoteHistory"] },
+  noteHistory: {
+    "./note-history.ts": ["decomposeNoteHistory", "decomposeNoteHistoryAwaited"],
+  },
   codegraph: {
     "./partner/codegraph.ts": ["CODEGRAPH_CLI", "checkCodegraph", "findCodeProjects"],
     "./partner/codegraph-health.ts": ["GRAPH_HEALTH_CODES", "summarizeGraphHealth"],
     "./partner/codegraph-report.ts": ["buildCodegraphReport"],
+    "./partner/codegraph-awaited.ts": ["buildCodegraphReportAwaited", "checkCodegraphAwaited"],
+  },
+  resume: {
+    "./resume/block.ts": ["resumeBlock"],
+    "./resume/records.ts": ["digestRecord", "handoffRecord"],
   },
 };
 
@@ -61,11 +77,19 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ProjectHistoryHistoryGroup",
     "ProjectHistoryNoteHistoryGroup",
     "ProjectHistoryRepositoryGroup",
+    "ProjectHistoryResumeGroup",
   ],
   "./architect/manifests.ts": ["ManifestReading"],
-  "./git/reader.ts": ["GitRepositoryLayout"],
+  "./git/reader.ts": [
+    "CheckoutState",
+    "GitRepositoryLayout",
+    "GitUnansweredCode",
+    "WorkCheckout",
+    "WorkCommit",
+  ],
   "./git/store.ts": ["GitCommitFilter", "GitCommitRecord"],
   "./partner/codegraph-report.ts": ["CodegraphReport"],
+  "./resume/facts.ts": ["ResumeCheckout", "ResumeEvent", "ResumeFacts", "ResumeRecord"],
 };
 
 /** The tool files that reach the project history through the door alone. */

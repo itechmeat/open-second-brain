@@ -18,9 +18,11 @@
  *  7. Unchanged project AND unchanged vault regenerate byte-identically;
  *     a new candidate moves the decisions note and nothing else. That is
  *     the declared byte-identity exception, scoped.
+ *  8. A note that is open leaves private candidates out. A repo whose digest
+ *     is private gets a private note, which lists them all.
  */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,6 +46,8 @@ interface CandidateSeed {
   readonly sha?: string;
   readonly signals?: ReadonlyArray<string>;
   readonly title: string;
+  /** A line of its head that says who may read it. */
+  readonly mark?: string;
 }
 
 function seedCandidate(seedInput: CandidateSeed): void {
@@ -51,6 +55,7 @@ function seedCandidate(seedInput: CandidateSeed): void {
   const lines = [
     "---",
     "kind: adr-candidate",
+    ...(seedInput.mark === undefined ? [] : [seedInput.mark]),
     "status: candidate",
     `repo_key: ${seedInput.repoKey}`,
     ...(seedInput.sha === undefined ? [] : [`sha: ${seedInput.sha}`]),
@@ -234,4 +239,48 @@ test("operator prose in the decisions note survives regeneration", () => {
 
   expect(after).toContain("Operator: ADR-1 supersedes the second entry.");
   expect(after).toContain("first");
+});
+
+describe("private candidates", () => {
+  const seedHeld = (repoKey: string, mark: string): void =>
+    seedCandidate({ file: "adr-000000000009-held.md", repoKey, title: "held", mark });
+
+  for (const mark of ["visibility: private", "access: secret", '"visibility": private']) {
+    test(`an open note leaves out one with ${mark}`, () => {
+      const { repoKey } = generateArchDocs(vault, project);
+      seedHeld(repoKey, mark);
+      const region = (): string =>
+        regionBody(
+          readFileSync(generateArchDocs(vault, project).decisionsPath, "utf8"),
+          "decisions",
+        );
+      expect(region()).toBe("No open decision candidates recorded for this repository.");
+      seedCandidate({ file: "adr-000000000008-plain.md", repoKey, title: "plain" });
+      expect(region()).toContain("plain");
+      expect(region()).not.toContain("held");
+    });
+
+    test(`a note the owner gave ${mark} lists them`, () => {
+      const { decisionsPath, repoKey } = generateArchDocs(vault, project);
+      seedHeld(repoKey, "visibility: private");
+      const text = readFileSync(decisionsPath, "utf8");
+      writeFileSync(decisionsPath, text.replace("---\n", `---\n${mark}\n`));
+      generateArchDocs(vault, project);
+      expect(readFileSync(decisionsPath, "utf8")).toContain("held");
+      expect(readFileSync(decisionsPath, "utf8")).toContain(mark);
+    });
+  }
+
+  test("the first note of a repo whose digest is private is private", () => {
+    const { decisionsPath, repoKey } = generateArchDocs(vault, project);
+    rmSync(decisionsPath);
+    seedHeld(repoKey, "visibility: private");
+    const digest = join(vault, "Brain", "projects", "git", repoKey);
+    mkdirSync(digest, { recursive: true });
+    writeFileSync(join(digest, "digest.md"), "---\nvisibility: private\n---\ndigest\n");
+    generateArchDocs(vault, project);
+    const note = readFileSync(decisionsPath, "utf8");
+    expect(note).toContain("\nvisibility: private\n");
+    expect(note).toContain("held");
+  });
 });

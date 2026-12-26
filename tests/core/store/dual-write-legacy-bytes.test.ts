@@ -32,6 +32,7 @@ import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/co
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { markerOperation } from "../../helpers/store-migration-site.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -175,7 +176,7 @@ function runInFreshVault(name: string, flag: boolean): Map<string, string> {
   // One vault name in both runs: the manual records it.
   const vault = join(parent, name, "vault");
   mkdirSync(vault, { recursive: true });
-  bootstrapBrain(vault);
+  bootstrapBrain(vault, markerOperation());
   runWriters(vault);
   return brainFiles(vault);
 }

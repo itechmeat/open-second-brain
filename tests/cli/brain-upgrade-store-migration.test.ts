@@ -5,7 +5,7 @@
  * the opt-out it says the migration is offered and never run.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
@@ -30,6 +30,7 @@ let env: Record<string, string>;
 
 beforeEach(() => {
   fx = makeLegacyVault("o2b-cli-upgrade-migrate-");
+  fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
   const configPath = join(fx.parent, "config.yaml");
   writeFileSync(configPath, `vault: ${fx.vault}\n`);
   env = {
@@ -66,6 +67,16 @@ describe("o2b brain upgrade --dry-run and a pending store migration", () => {
     expect(res.stdout + res.stderr).toContain(
       "store migration: pending; the next start runs the migration in the background",
     );
+  });
+
+  test("without Brain/_brain.yaml no start is promised", async () => {
+    rmSync(join(fx.vault, "Brain", "_brain.yaml"));
+    const res = await upgrade("--json");
+    const field = (JSON.parse(res.stdout) as { store_migration: StoreMigrationField })
+      .store_migration;
+    expect(field.state).toBe("pending");
+    expect(field.automatic).toBe(false);
+    expect(field.next_start).toContain("Brain/_brain.yaml is missing");
   });
 
   test("with the opt-out it is offered and never run", async () => {

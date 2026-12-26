@@ -221,6 +221,26 @@ describe("promise 3: a merge copies each evidence record once", () => {
       }),
     ).toThrow(rules.BrainMergeError);
   });
+
+  test("a merge that would leave a number out is refused until the caller accepts it", () => {
+    const e = switched("o2b-rules-promise-3-details-");
+    write(e, "keep", "Keep these words");
+    write(e, "drop", "Keep these 25 words");
+    const merge = (dropDetails: boolean) =>
+      rules.mergePreferences(e.vault, "pref-keep", "pref-drop", {
+        policy: testRulePolicy,
+        configPath: e.configPath,
+        platformDirsEnv: processDirsEnv(),
+        now: T2,
+        agentName: "merge-agent",
+        dropDetails,
+      });
+    const before = treeBytes([e.vault, e.storeRoot]);
+    expect(() => merge(false)).toThrow(rules.BrainMergeError);
+    expect(treeBytes([e.vault, e.storeRoot])).toEqual(before);
+    expect(merge(true).dropped_details).toEqual(["25"]);
+    expect(rules.preferencePresence(e.vault, "drop", e.configPath)).toBe("retired");
+  });
 });
 
 describe("promise 4: a chain walk names a live tip only when it is one", () => {

@@ -11,11 +11,12 @@
  * exits. When one of them ran the watch module, the watch service is
  * started again for the new version at once (detached, as a session start
  * starts it), so the board is watched again within a second, not at the
- * next session.
+ * next session. A process that handed over by itself, because a call hung,
+ * may have kept the module: it is asked for it at its own address.
  *
  * Both steps also clear what no process holds any more in the socket
- * folder: a socket nothing answers on and the lock, start lock and log of
- * a key no process holds. A process that handed over and still serves its
+ * folder: a socket nothing answers on and the lock, start lock, log and
+ * unplaced address of a key no process holds. A process that handed over and still serves its
  * sessions answers on a socket of its own (`handedOverSocketPath`): its
  * key's files stay while it runs. `o2b uninstall --apply-local` drains
  * every shared process of this code root instead, those that handed over
@@ -32,7 +33,7 @@ import {
   SOCKET_PATH_MAX_BYTES,
 } from "../core/serving/index.ts";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { compareVersions } from "../core/text/index.ts";
 export interface SharedMcpOps {
@@ -93,23 +94,31 @@ export interface SharedUpdateInput {
 /**
  * Hold the lock and the start lock of a key no process holds, without
  * creating either: `null` when a process holds one (a shared process that
- * runs, or a forwarder starting one). The files are removed while held, so
- * no process takes a lock that is then removed under it.
+ * runs, or a forwarder starting one) or when it cannot be told.
  */
 async function holdIdleKey(lockPath: string, startPath: string): Promise<(() => void) | null> {
   const { takeExistingSharedLock } = await loadSharedLock();
   const lock = await takeExistingSharedLock(lockPath);
-  if (lock === "held" || lock === "unavailable") return null;
+  if (lock.kind === "held" || lock.kind === "unavailable") return null;
+  const letGo = (): void => {
+    if (lock.kind === "taken") lock.release();
+  };
   const start = await takeExistingSharedLock(startPath);
-  if (start === "held" || start === "unavailable") {
-    if (lock !== "absent") lock.release();
+  if (start.kind === "held" || start.kind === "unavailable") {
+    letGo();
     return null;
   }
   return () => {
-    if (start !== "absent") start.release();
-    if (lock !== "absent") lock.release();
+    if (start.kind === "taken") start.release();
+    letGo();
   };
 }
+
+/**
+ * An address on its way to its name (`../core/serving/shared/address.ts`),
+ * left by a process that ended before it was there.
+ */
+const UNPLACED_ADDRESS = /^s-[0-9a-f]{16}\.sock\.\d+\.tmp$/;
 
 /** The longest process id a system gives: macOS stops at 99999, Linux at 4194304. */
 const longestPid = (platform: NodeJS.Platform): number =>
@@ -122,8 +131,33 @@ const longestPid = (platform: NodeJS.Platform): number =>
  * say that it is gone.
  */
 function mayServeUnseen(socket: string, platform: NodeJS.Platform): boolean {
+  if (platform === "win32") return false; // a file there, never too long to move aside
   const longest = handedOverSocketPath(socket, longestPid(platform));
   return Buffer.byteLength(longest) > SOCKET_PATH_MAX_BYTES;
+}
+
+/**
+ * Remove the files of a key held by {@link holdIdleKey}, its locks last: while
+ * they are held, so no process takes a lock that is then removed under it. On
+ * Windows a held lock file cannot be removed, and neither can one that
+ * another process took meanwhile, so there the locks go first.
+ */
+function removeKey(
+  paths: { readonly socket: string; readonly lock: string; readonly log: string },
+  start: string,
+  release: () => void,
+  removed: string[],
+): void {
+  const dir = dirname(paths.socket);
+  for (const name of readdirSync(dir).toSorted()) {
+    if (UNPLACED_ADDRESS.test(name) && name.startsWith(`${basename(paths.socket)}.`)) {
+      remove(join(dir, name), removed);
+    }
+  }
+  remove(paths.log, removed);
+  if (process.platform === "win32") release();
+  remove(paths.lock, removed);
+  remove(start, removed);
 }
 
 function remove(path: string, removed: string[]): void {
@@ -172,26 +206,44 @@ export async function sharedUpdateStep(
   // The keys of this install's processes an uninstall drained: only their
   // files are waited for and removed at its end.
   const drained = new Set<string>();
+  let watchStopped = false;
   for (const found of await findHandedOverProcesses(dir, 5000)) {
     serving.add(found.stem);
     answered.add(found.socket);
     const { status } = found;
     const mine = status.root === root && resolve(status.config) === resolve(input.configPath);
-    if (!mine || input.uninstall !== true) continue;
+    if (!mine) continue;
+    const watchOn = status.watch?.state === "on";
     const base = {
       socket: found.socket,
       pid: status.pid,
       version: status.version,
       connections: status.connections.length,
+      watch: watchOn ? ("stopped" as const) : ("off" as const),
     };
+    if (input.uninstall !== true) {
+      // It has handed over: only the watch module it kept is asked for.
+      const order = compareVersions(status.version, input.running);
+      if (!watchOn || order === null || order >= 0) continue;
+      if (input.dryRun) {
+        processes.push({ ...base, action: "would-hand-over" });
+        continue;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- one process at a time
+      const answer = await control(found.socket, { o2b_control: "handover" });
+      const stopped = answer?.["watch"] === "stopped";
+      watchStopped ||= stopped;
+      processes.push({ ...base, action: "handed-over", watch: stopped ? "stopped" : "off" });
+      continue;
+    }
     if (input.dryRun) {
-      processes.push({ ...base, action: "would-drain", watch: "off" });
+      processes.push({ ...base, action: "would-drain" });
       continue;
     }
     // oxlint-disable-next-line no-await-in-loop -- one process at a time
     await control(found.socket, { o2b_control: "drain" });
     drained.add(found.stem);
-    processes.push({ ...base, action: "drained", watch: "off" });
+    processes.push({ ...base, action: "drained" });
   }
   if (!input.dryRun) {
     for (const name of names.filter((n) => HANDED_OVER_SOCKET_NAME.test(n)).toSorted()) {
@@ -200,10 +252,9 @@ export async function sharedUpdateStep(
   }
   const stems = new Set(
     names
-      .filter((n) => /^s-[0-9a-f]{16}\.(sock|lock|start|log)$/.test(n))
-      .map((n) => n.slice(0, n.lastIndexOf("."))),
+      .filter((n) => /^s-[0-9a-f]{16}\.(sock|lock|start|log)$/.test(n) || UNPLACED_ADDRESS.test(n))
+      .map((n) => n.slice(0, n.indexOf("."))),
   );
-  let watchStopped = false;
   // Keys whose lock and log stay because a process may still serve from them.
   let unseen = 0;
   for (const stem of [...stems].toSorted()) {
@@ -236,9 +287,7 @@ export async function sharedUpdateStep(
           unseen += 1;
           continue;
         }
-        remove(paths.lock, removed);
-        remove(start, removed);
-        remove(paths.log, removed);
+        removeKey(paths, start, release, removed);
       } finally {
         release();
       }
@@ -310,9 +359,7 @@ export async function sharedUpdateStep(
       if (release === null) continue;
       try {
         if (existsSync(paths.socket)) remove(paths.socket, removed);
-        remove(paths.lock, removed);
-        remove(start, removed);
-        remove(paths.log, removed);
+        removeKey(paths, start, release, removed);
       } finally {
         release();
       }

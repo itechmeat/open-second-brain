@@ -154,6 +154,18 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "byte-identical at local reach.",
   },
   {
+    surface: "brain_search_fields",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "listProperties() and listComments() (core/search/annotations.ts) ask the search pipeline's " +
+      "own pool filters (admitIndexRefs) which notes the caller may see before one property or " +
+      "comment is counted, with the visibility, agent_scope, session_scope and project_scope " +
+      "arguments brain_search takes, so a withheld note changes no key, value, count or total. " +
+      "Below local reach a private region of an open note lends no property value and no comment " +
+      "text, and the text of a comment is fenced through the same shaper as a hit.",
+  },
+  {
     surface: "second_brain_query",
     kind: K.mcpTool,
     category: C.covered,
@@ -166,29 +178,30 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
   {
     surface: "brain_context_pack",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
       "packContext() (core/delivery/context-pack.ts) draws candidates only from Brain/preferences " +
       "and Brain/retired via collectPreferencePages, and the MCP tool hands packContext a " +
       "reachView predicate that drops a reserved candidate before ranking and budgeting - so a " +
       "page tagged visibility: private contributes nothing to items, lanes, skipped, warnings, " +
-      "deduped_from or the receipt at remote reach (t_sec_pack_reach). It stays " +
-      "EXCLUDED because the slice also injects the bodies of pages that ARE readable, and a " +
-      "readable hub page's body can name a reserved page in a wikilink - second-hand text no " +
-      "per-page gate can rewrite, which is true of every content-returning surface and is why " +
-      "`search check` still reports this surface to operators.",
+      "deduped_from or the receipt at remote reach (t_sec_pack_reach). Below local reach a link " +
+      "or an evidence reference on a kept page to one the caller may not read, or to one that " +
+      "is gone, is replaced or dropped before a query is matched and a token is counted " +
+      "(shownLinks). A name written as plain prose, outside a link, stays as its author wrote it.",
   },
   {
     surface: "brain_query",
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "queryByPreference / queryByRuleTopic (core/search/query.ts) return Brain records by id, so this " +
+      "queryByPreference / queryByIds / queryByRuleTopic (core/search/query.ts) return Brain records by id, so this " +
       "is root C over reference-shaped rows. The topic mode carries the reach into the SELECTION, " +
       "because a topic resolves to exactly one preference and filtering afterwards would report a " +
       "topic as having no rule whenever a reserved one sorted first; the signals, the log events " +
       "and the preference-mode lookup are filtered through reachView, and a reserved preference " +
-      "answers with the message an absent one produces. Delivery shaping (delivery-trust, lane " +
+      "answers with the message an absent one produces, a reserved id with the row of an absent one. " +
+      "What an open record says of a withheld page (its references, the links in its texts, the uses in " +
+      "its counts) is judged by the record delivery of the request (mcp/brain/record-at-reach.ts). Delivery shaping (delivery-trust, lane " +
       "A): the preference and topic payload bodies are fenced at remote reach through the " +
       "shared delivery binding (one reach resolution and one frontmatter cache per request), " +
       "byte-identical at local reach; the log-entry serializers are the stated boundary and " +
@@ -204,6 +217,18 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "target. A withheld target answers as an absent one (the empty backlink document) rather " +
       "than refusing, because an unknown target is a legitimate zero here and a refusal would be " +
       "the one response shape that proves the page exists.",
+  },
+  {
+    surface: "brain_note_links",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "openNoteGraph() (core/brain/link-graph/note-links.ts) builds rows, totals and chains from " +
+      "the written links of the index and asks the caller's reach and owner rule about every note " +
+      "an answer depends on, the notes a written name can mean included. Below local reach a link " +
+      "or an alias counts only while its page shows it outside its private regions. A withheld " +
+      "note is refused in the words for an unknown one, and a chain that needs it answers as " +
+      "no chain.",
   },
   {
     surface: "brain_unlinked_mentions",
@@ -317,7 +342,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "exclude); it now drops a proposal WHOLE when either end is withheld. Detection stays " +
       "vault-wide and the shared artifact is still written unfiltered - a bridge proposed from " +
       "the visible half of a link graph would differ per caller - so the rule is applied to what " +
-      "the caller is told, which is the same shape brain_clusters run uses.",
+      "the caller is told, which is the same shape brain_clusters run uses. The artifact names " +
+      "pages without a visibility of its own, so every general reader withholds it below local " +
+      "reach (isGeneratedListRel), and the list mode, which has the pages at hand, judges it by " +
+      "its own visibility and drops each proposal that names a withheld page.",
   },
   {
     surface: "brain_clusters",
@@ -326,7 +354,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     reason:
       "the list mode readdirSyncs Brain/clusters/*.md by path rather than through a read root, so " +
       "it asks reachView at the site of the read: a withheld cluster is dropped and nothing " +
-      "counts it, which is the row the root-closure sweep in " +
+      "counts it. A cluster page lists its members without a visibility of its own, so a cluster " +
+      "with a member the caller may not read is dropped whole, and the general readers withhold " +
+      "the folder below local reach (isGeneratedListRel). This is the row the root-closure sweep in " +
       "tests/core/architecture/visibility-surface-census.test.ts registers as guarded.",
   },
   {
@@ -561,13 +591,15 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     reason:
       "queryAgentSources (core/audit/agent-source/query.ts) takes the handler's " +
       "reachView(ctx.vault, contextReach(ctx)) as its view option and drops, before the roster " +
-      "is folded, every contribution whose named page or event-body string the caller may not " +
+      "is folded, every contribution whose own page, named page or event-body string the caller may not " +
       "read at its reach, so a note-write row for a withheld page is answered as one for an " +
       "absent page; agent_scope still gates ownership. Delivery shaping (delivery-trust, lane " +
       "A): note-write contribution bodies (and the principle their data block echoes) are " +
       "fenced at remote reach through the shared delivery binding, byte-identical at local " +
       "reach; log rows are the stated boundary and stay untouched. " +
-      "Residual: a reserved record whose id equals a public one shares its answers.",
+      "The references, topic and figures of an open record are judged as it is read " +
+      "(recordParsers in mcp/brain/query-serialize.ts), so the roster and the text filter see " +
+      "only what the caller is shown.",
   },
   {
     surface: "brain_writes",
@@ -579,6 +611,20 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "every row's target before counting: at remote reach a write to a reserved page - or to " +
       "a file that can no longer be read, which fails closed - is dropped from both `list` and " +
       "`plan_revert`, and `total_matched` counts only what the caller may see.",
+  },
+  {
+    surface: "brain_read_note",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "toolBrainReadNote (notes-tools.ts) asks readableAtContextReach over the one page " +
+      "it is given before it says anything of it, so a page the caller may not read answers " +
+      "like a page that is not there. Below local reach the text the caller may see " +
+      "(pageFromAfar: private regions, key blocks and credentials masked, every line in its " +
+      "place) is made first and everything of the answer is computed from that text: the " +
+      "sections, the line numbers, the counts of a refusal and the checksum. Delivery shaping " +
+      "(delivery-trust, lane A): the lines are fenced at remote reach through the shared " +
+      "delivery binding, byte-identical at local reach.",
   },
   {
     surface: "brain_write_destinations",
@@ -602,13 +648,13 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "naming a page the caller may not read at its reach is dropped before any count or topic " +
       "map is built; ownership is gated by the GATED server identity. Delivery shaping " +
       "(delivery-trust, lane A): contribution bodies are fenced at remote reach through the " +
-      "same shared delivery binding, byte-identical at local reach. " +
-      "The residual of brain_agent_query holds here too.",
+      "same shared delivery binding, byte-identical at local reach. Its records are judged as " +
+      "those of brain_agent_query are.",
   },
   {
     surface: "brain_anticipatory_context",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
       "below local reach the handler builds the bundle for the caller with the same reachView " +
       "candidate filter brain_context_pack hands packContext, asked before ranking and " +
@@ -616,17 +662,17 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "cached for the operator is never served to a remote caller and a filtered bundle never " +
       "replaces the operator's, and it answers cache_state miss. Session hits follow the " +
       "session tools' <private> region model, a stated residual. Local reach is byte-identical. " +
-      "It stays EXCLUDED for the reason brain_context_pack does: the bundle carries the bodies " +
-      "of readable pages, and a readable page's body can name a reserved page in a wikilink.",
+      "Links on the kept pages are treated as brain_context_pack treats them, with the same limit.",
   },
   {
     surface: "brain_context_receipts",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
-      "show returns a stored receipt's payload - the same content a prior brain_context_pack " +
-      "call recorded - with no visibility re-check at read time; only a receipt-level " +
-      "private/redacted flag applies, which is a different axis. Below local reach a " +
+      "below local reach every item and source reference of a stored receipt is judged when it is " +
+      "read, by its path and by its id: one that names a page the caller may not read, or one " +
+      "that is gone, leaves list, show and summary, and the hash, length, budget and skip count " +
+      "of the whole pack leave with it. A " +
       "SessionStart injection receipt (pack-tools.ts receiptAtReach) drops the standing-rules " +
       "and scoped-rules items and source references and every figure that counts or measures " +
       "them (item_count, final_text_hash, final_text_chars, total_bytes, total_tokens, " +
@@ -712,7 +758,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     reason:
       "dispatchSubmit / listWriteSessions / readWriteSession (core/brain/notes/write-session/*) read " +
       "and mutate staged write-session records - Brain's own queue, not general vault notes - " +
-      "with no visibility check.",
+      "with no visibility check of their own. The handler opens no session on a page the caller " +
+      "may not read, and treats one whose target became such a page as an unknown session.",
   },
   {
     surface: "brain_brief",
@@ -837,6 +884,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "several pages in one finding or quote claims (dedup, conflicts, tags, frontmatter-tags, " +
       "slug-collisions) are handed the same two views, so a reserved member is left out before " +
       "the finding is built instead of taking the finding with it. " +
+      "The pages a kept finding names in its evidence are asked one by one. " +
       "At local reach the detectors walk the whole brain, also with the owner gate on.",
   },
   {
@@ -991,8 +1039,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "A pledge quotes its source, so one whose source page was reserved after it was written " +
       "or whose source page cannot be found is withheld (on a server with no vault every one " +
       "that names a note), and an entity the caller may not read is not named as a " +
-      "counterparty. Residual: the pledge page keeps its own visibility for readers of pages, " +
-      "such as search.",
+      "counterparty. The pledge page keeps the visibility it was written with, so the readers of " +
+      "pages, such as search, judge it by its source page as well (quotedNotesReadable, " +
+      "listVaultPages), and a model outside this machine is sent it by the same rule.",
   },
   {
     surface: "brain_intake_pledges",
@@ -1015,9 +1064,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "retention sources read only the records the caller may read, and its collision source only " +
       "the claims whose source passes the row view below: the candidates total counts " +
       "none it may not, and a scan from a remote caller writes no trigger about a withheld " +
-      "record. Every trigger row - created, skipped, list, history - is kept only when each " +
+      "record. The folder of the trigger pages is one of BRAIN_GENERATED_LISTS_REL, so no other " +
+      "reader opens a page there for it. " +
+      "Every trigger row - created, skipped, list, history - is kept only when each " +
       "artifact it names (source_artifacts, the wikilinks in its reason, the cooldown key " +
-      "segments) passes the gated owner view ANDed with reachView, and a transition on a trigger " +
+      "segments) passes the gated owner view ANDed with reachView, and below local reach also resolves by the id " +
+      "the page writes about itself; a transition on a trigger " +
       "the caller may not see is refused with the 'unknown trigger' error an absent id gets.",
   },
   {
@@ -1097,8 +1149,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "tension page keeps the visibility it was written with, so the readers of pages judge it " +
       "by its two notes as well: root A and root C in isPathReadableAtReach " +
       "(quotedNotesReadable), root B in listVaultPages; a decision model outside this machine is " +
-      "sent it by the same rule (sendableVisibility). Residual: a page that is no tension " +
-      "and quotes another one is judged by its own fields alone.",
+      "sent it by the same rule (sendableVisibility). Pledges, distillations and " +
+      "ingest summaries are judged the same way (quotedNotes, restatedNote). Digests, logs and " +
+      "the lists the product writes over the vault are withheld below local reach as a kind " +
+      "(isCompiledDigestRel, isBrainLogRel, isGeneratedListRel); signals, rules and skill drafts " +
+      "carry the visibility of the text they were made of. Residual: a page that an agent or " +
+      "the owner wrote about a note in other words is judged by its own fields alone.",
   },
   {
     surface: "brain_lifecycle",
@@ -1149,7 +1205,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.covered,
     reason:
       "list drops sources the caller may not read (the owner scope ANDed with " +
-      "readableAtContextReach(ctx)) and a target left with no readable source; write refuses an " +
+      "readableAtContextReach(ctx)) a target left with no readable source and a target that is itself a page they may not read; write refuses an " +
       "unreadable source as unknown_source; the target_resolves and target_ambiguous refusals " +
       "name no unreadable path. An occupied withheld target still refuses, the inherent " +
       "create-collision residual.",
@@ -1314,6 +1370,23 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "hydration brain_search_expand uses - and passes CLI_TRANSPORT_REACH, so the operator's own " +
       "shell is answered in full by decision rather than by omission. Its --visibility and " +
       "--agent-scope flags reach the same pool filters `search query` runs.",
+  },
+  {
+    surface: "search properties",
+    kind: K.cliVerb,
+    category: C.covered,
+    reason:
+      "src/cli/search/verbs/annotations.ts calls listProperties(), the listing of " +
+      "brain_search_fields, at CLI_TRANSPORT_REACH, and its --visibility, --agent-scope, " +
+      "--session-scope and --project-scope flags reach the same pool filters `search query` runs.",
+  },
+  {
+    surface: "search comments",
+    kind: K.cliVerb,
+    category: C.covered,
+    reason:
+      "src/cli/search/verbs/annotations.ts calls listComments(), the listing of " +
+      "brain_search_fields, at CLI_TRANSPORT_REACH, with the scope flags `search properties` takes.",
   },
   {
     surface: "brain backlinks",

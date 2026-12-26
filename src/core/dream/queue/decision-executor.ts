@@ -117,6 +117,7 @@ function takeable(
   cfg: ResolvedDecisionModelConfig,
   item: DreamWorkItem,
   releasedThisRun: ReadonlySet<string>,
+  env: Readonly<Record<string, string | undefined>>,
 ): boolean {
   // Only an operation whose ask names a decision model use (design D8 "The executor contract"),
   // and that this executor builds a request for (review of WP13, finding 5).
@@ -128,7 +129,7 @@ function takeable(
   const release = item.last_release;
   if (release !== null && release.input_hash === item.body.input_hash) {
     if (release.reason === RELEASE_SHADOW && mode === "shadow") return false;
-    if (release.reason === RELEASE_EGRESS_REFUSED && !model.mayShareRecord(cfg, use, true)) {
+    if (release.reason === RELEASE_EGRESS_REFUSED && !model.mayShareRecord(cfg, use, true, env)) {
       return false;
     }
   }
@@ -367,7 +368,7 @@ export async function runDecisionExecutor(
       // Another device's item of a device-bound operation is never taken here (design L7).
       filter: (item) =>
         !dreamWorkElsewhere(item, queue.store.device) &&
-        takeable(model, cfg, item, releasedThisRun),
+        takeable(model, cfg, item, releasedThisRun, env),
     });
     if (taken.item === null) return done(taken.reason === "busy" ? "busy" : "empty");
     const item = taken.item;
@@ -378,7 +379,7 @@ export async function runDecisionExecutor(
       generation: item.generation,
       lease_token: item.lease_token,
     };
-    if (item.partition === "private" && !model.mayShareRecord(cfg, use, true)) {
+    if (item.partition === "private" && !model.mayShareRecord(cfg, use, true, env)) {
       const released = releaseWork(queue, { ...lease, reason: RELEASE_EGRESS_REFUSED }).released;
       releasedThisRun.add(item.id);
       if (released) counts.refused += 1;

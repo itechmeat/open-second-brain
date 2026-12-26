@@ -189,6 +189,106 @@ export function noVaultRootFrom(source: PlatformDirsEnv): string {
   return join(stateRootDir(source), "no-vault");
 }
 
+/**
+ * The flags every start of our own code hands Bun, right after `run`. Bun
+ * reads `.env*`, `bunfig.toml`, `tsconfig.json` and, for a package it would
+ * install by itself, `.npmrc` from the folder it starts in, before any code
+ * of ours. An agent host starts us in the project it opened, so those files
+ * are not the user's settings: an empty file stands in for each, and nothing
+ * is installed on the way. Exported variables, `BUN_OPTIONS` among them,
+ * reach the process as before. `root` is the checkout or package the code
+ * runs from: Windows has no `/dev/null`, so there the empty file is the one
+ * that ships in `scripts/`. The launchers carry the same list
+ * (`scripts/_bun-precheck.sh`).
+ */
+export function bunStartFlags(root: string, platform: string): string[] {
+  const none = platform === "win32" ? win32.join(root, "scripts", "_empty-settings") : "/dev/null";
+  return ["--no-install", `--config=${none}`, `--env-file=${none}`, `--tsconfig-override=${none}`];
+}
+
+/** One run of git: what follows `git`, and the environment of the child. */
+export interface GitCall {
+  readonly args: string[];
+  readonly env: NodeJS.ProcessEnv;
+}
+
+/**
+ * The run of `git <args>` on `folder`, which a project somebody else wrote
+ * may be: the `.git/config` of that folder can name programs git starts by
+ * itself, and every reading of a repository goes through here so that none
+ * runs. Left out are the file system monitor, the check of signatures, the
+ * hooks and the pager; no protocol is allowed, so a partial clone is not
+ * completed from its remote, whose address and transport are in the same
+ * file. Nor does a reading write the index again for the sake of speed, an
+ * event the folder may tie a program to under a name of its own choice.
+ * `git status` also runs the filters of the folder, whose names only
+ * its caller can read ({@link repositoryFiltersOff}).
+ */
+export function gitFolderCall(
+  folder: string,
+  args: ReadonlyArray<string>,
+  env: NodeJS.ProcessEnv,
+): GitCall {
+  const off = [
+    "core.fsmonitor=false",
+    "core.hooksPath=/dev/null",
+    "log.showSignature=false",
+    "gpg.program=",
+  ].flatMap((setting) => ["-c", setting]);
+  return {
+    args: ["-C", folder, "--no-pager", ...off, ...args],
+    env: { ...env, GIT_ALLOW_PROTOCOL: "none", GIT_OPTIONAL_LOCKS: "0" },
+  };
+}
+
+/** What git calls the files of the repository's own configuration, those they include with them. */
+const REPOSITORY_SCOPES: ReadonlySet<string> = new Set(["local", "worktree"]);
+
+/** A key of a named content filter: anything between the first dot and the last names it. */
+const FILTER_KEY_RE = /^filter\.[^]*\./i;
+
+/**
+ * Such a key whose name an option repeats byte for byte. `-c` ends the key
+ * at the first `=`, a byte that is no text does not come back as it was,
+ * and a line break or an empty name is easily lost on the way, so only
+ * plain characters count.
+ */
+const PLAIN_FILTER_KEY_RE = /^filter\.([\w @+/:.-]+)\.[a-z][a-z0-9-]*$/i;
+
+/** The options that turn the content filters of a repository off. */
+export interface RepositoryFiltersOff {
+  readonly options: ReadonlyArray<string>;
+  /** The key of a filter no option can turn off: with one, nothing that runs filters may be started. */
+  readonly refused: string | null;
+}
+
+/**
+ * The options that take the programs out of every content filter the
+ * repository's own configuration declares, from `settings`: the scope and the
+ * key of each entry `git config --show-scope --list` gives. `git status` runs
+ * a filter on each changed file, and a file of the repository says which. A
+ * filter the user set for the machine, as Git LFS is, stays.
+ */
+export function repositoryFiltersOff(
+  settings: ReadonlyArray<readonly [scope: string, key: string]>,
+): RepositoryFiltersOff {
+  const names = new Set<string>();
+  let refused: string | null = null;
+  for (const [scope, key] of settings) {
+    if (!REPOSITORY_SCOPES.has(scope) || !FILTER_KEY_RE.test(key)) continue;
+    const name = PLAIN_FILTER_KEY_RE.exec(key)?.[1];
+    if (name === undefined) refused ??= key;
+    else names.add(name);
+  }
+  const options = [...names].flatMap((name) =>
+    ["clean=", "smudge=", "process=", "required=false"].flatMap((setting) => [
+      "-c",
+      `filter.${name}.${setting}`,
+    ]),
+  );
+  return { options, refused };
+}
+
 /** Restrict `path` to the current user: the Windows ACL, a no-op elsewhere. */
 export type OwnerRestriction = (
   path: string,

@@ -6,6 +6,7 @@
  * environment; every background child is detached.
  */
 import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
 
 import {
   CLI_ENTRY,
@@ -15,10 +16,15 @@ import {
   selfCommandFor,
   selfSpawnEnv,
 } from "../../../src/core/maintenance/o2b-command.ts";
+import { bunStartFlags } from "../../../src/core/paths/index.ts";
 
 const ENTRY = "/checkout/src/cli/main.ts";
 const LAUNCHER = "/checkout/scripts/o2b";
 const BOOTSTRAP = "/checkout/src/cli/deps-bootstrap.ts";
+
+/** The flags that keep the files of the caller's folder away from Bun. */
+const flags = (platform: string) =>
+  bunStartFlags(resolve(import.meta.dir, "..", "..", ".."), platform);
 
 describe("selfCommandFor", () => {
   const rows: ReadonlyArray<{
@@ -36,7 +42,7 @@ describe("selfCommandFor", () => {
       execPath: "/opt/bun/bin/bun",
       platform: "darwin",
       launcher: LAUNCHER,
-      argv: ["/opt/bun/bin/bun", "run", ENTRY],
+      argv: ["/opt/bun/bin/bun", "run", ...flags("darwin"), ENTRY],
     },
     {
       name: "Bun on Windows",
@@ -44,7 +50,7 @@ describe("selfCommandFor", () => {
       execPath: "C:\\bun\\bun.exe",
       platform: "win32",
       launcher: LAUNCHER,
-      argv: ["C:\\bun\\bun.exe", "run", ENTRY],
+      argv: ["C:\\bun\\bun.exe", "run", ...flags("win32"), ENTRY],
     },
     {
       name: "Bun with a relative executable path: the fallback",
@@ -68,7 +74,7 @@ describe("selfCommandFor", () => {
       execPath: "C:\\node\\node.exe",
       platform: "win32",
       launcher: LAUNCHER,
-      argv: ["bun", "run", ENTRY],
+      argv: ["bun", "run", ...flags("win32"), ENTRY],
     },
     {
       name: "Bun, the checkout's dependency tree missing: the bootstrap entry",
@@ -77,7 +83,7 @@ describe("selfCommandFor", () => {
       platform: "linux",
       launcher: LAUNCHER,
       depsMissing: true,
-      argv: ["/opt/bun/bin/bun", "run", BOOTSTRAP],
+      argv: ["/opt/bun/bin/bun", "run", ...flags("linux"), BOOTSTRAP],
     },
     {
       name: "Bun on Windows, the dependency tree missing: the bootstrap entry",
@@ -86,7 +92,7 @@ describe("selfCommandFor", () => {
       platform: "win32",
       launcher: LAUNCHER,
       depsMissing: true,
-      argv: ["C:\\bun\\bun.exe", "run", BOOTSTRAP],
+      argv: ["C:\\bun\\bun.exe", "run", ...flags("win32"), BOOTSTRAP],
     },
     {
       name: "Node, another entry script: Bun from PATH",
@@ -94,7 +100,7 @@ describe("selfCommandFor", () => {
       execPath: "/usr/bin/node",
       platform: "linux",
       launcher: null,
-      argv: ["bun", "run", ENTRY],
+      argv: ["bun", "run", ...flags("linux"), ENTRY],
     },
   ];
   for (const row of rows) {
@@ -112,7 +118,7 @@ describe("selfCommandFor", () => {
   }
 
   test("this process (Bun) runs the CLI under its own runtime", () => {
-    expect(o2bCommand()).toEqual([process.execPath, "run", CLI_ENTRY]);
+    expect(o2bCommand()).toEqual([process.execPath, "run", ...flags(process.platform), CLI_ENTRY]);
   });
 });
 

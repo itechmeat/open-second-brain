@@ -200,9 +200,72 @@ It is a plain `key: value` file. `o2b setup` and `o2b init` write the
 first keys; `store_root` and `view_target` are optional (the store has a
 per-user default, and with no `view_target` no page is rendered). Machine
 settings of dream, such as `dream_agent_command`, live here too and are
-never shared between machines.
+never shared between machines. `scratch_brain: true` says that the brain
+this file names is one for trying things out: there the owner's commands
+run without a terminal
+([cli-reference.md](cli-reference.md#the-owners-commands)). It counts for
+nothing when the file names the brain of the account's own config file or
+lies beside that file.
 
 Machine-local config may contain absolute paths. It must not contain secrets.
+
+A setting comes from the environment of the process or from this file, never
+from the settings files of the folder a command, a hook or a tool server
+starts in. An agent host starts them in the project it has open, and Bun by
+itself would read that folder's `.env` files, `bunfig.toml`, `tsconfig.json`
+and `.npmrc`. Every start of our own code therefore hands Bun an empty file
+in place of each and turns its automatic install off:
+
+```text
+bun run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <entry>
+```
+
+On Windows the empty file is `scripts\_empty-settings`. To load variables
+from a file on purpose, export them in the shell, or set
+`BUN_OPTIONS="--env-file=<file>"` for the command (Bun 1.2.15 or newer).
+
+Two gaps remain, and each has a step that closes it:
+
+- Bun up to 1.2.18 accepts the `tsconfig.json` flag without effect; from
+  1.2.19 on it works. Update Bun.
+- Bun itself starts `o2b`, `o2b-mcp` and `o2b-hook` of an install from the
+  npm registry (`bin/*.js`): that first process still reads the folder's
+  files before it starts the real one with the flags. `o2b install-cli`
+  links launchers that carry the flags into `~/.local/bin`
+  (`%USERPROFILE%\.local\bin` on Windows). They are used when that folder
+  stands before the one of npm or Bun on `PATH`.
+
+Host registrations written by `o2b install` carry the flags from the start.
+One of an earlier release, written for Grok Build or by an install from
+the npm registry, gets them with `o2b update`, and `o2b doctor` names it
+until then (`host_registrations`). For every host our server entries are told
+from an edit by their content and not by the time of the file, and a switch
+the host keeps in an entry stays. The exception is a registration that Copilot
+CLI holds itself: its command line does not say what an entry holds, so an
+update registers both servers anew for the brain it runs for, and leaves them
+alone only where one of the two, or both, were taken out there. The hooks of Grok Build
+are told from an edit by the time of their file where an earlier release
+recorded none of their text. An entry the user changed by hand is kept;
+while its commands lack the flags, or while it names a program that is gone,
+`o2b doctor` counts it as a fault and names the `--force` command that writes
+it again. A host that was registered for another brain since, one with a
+record of its own, stays with that brain, except in such a registration of
+Copilot CLI: `o2b update` names the brain and the `o2b install` command that
+updates the host there, and so does `o2b doctor` while its commands lack the flags.
+
+On Linux and macOS, Bun 1.2.19 to 1.4.2 prints one line on standard error
+at every start with these flags, `Internal error: directory mismatch for
+directory "/dev/null"`. It changes nothing; Bun 1.4.3 no longer prints it.
+
+The folder can still choose among the brains of this machine, but only when
+its user linked it here: a `.o2b-vault.json` is followed when the
+`projects.json` beside the configuration file holds the same link, which
+`o2b brain project link` records. Any other pointer counts as absent, also
+for the name of the project. That includes one that git carried into a
+second clone or into a worktree outside the linked folder. The person is
+told once, with the command that links it, on a terminal or
+through the message Claude Code and Codex show to their user and not to the
+model.
 
 ### Vault-portable config
 
@@ -227,7 +290,9 @@ with backup/sync. It describes:
   an allowlist narrows, it never re-includes an exclusion. An empty
   `include_paths` is refused at parse time (it would be an off switch on
   indexing, not a boundary); an empty `ignore_paths` keeps its meaning of
-  "exclude nothing". Both keys share one grammar: no slash is a bare name
+  "exclude nothing" but a fixed core: the folders of the brain store and of
+  version control, and those that keep keys, such as `.ssh`, are never
+  indexed or listed, also through a link. Both keys share one grammar: no slash is a bare name
   matched at any depth, a slash is a vault-relative path matched exactly;
 - an optional `install:` block with the two settings that parameterise
   GENERATED install output: `tool_profile` (the MCP tool surface a
@@ -301,6 +366,9 @@ being redacted, because redacting an identifier does not hide it, it
 renames it: two notes whose names both redact to the same placeholder
 collapse onto one path and one of the bodies is lost. A placeholder in a
 payload is a redaction; a placeholder in an identifier is a lost identity.
+A word the owner declared is no such case: each spelling gets a number of its
+own for the whole export, so two names stay two and a link meets its page, and
+no export is refused for one.
 
 ```text
 Brain/
@@ -380,6 +448,73 @@ Open Second Brain must not store:
 - connection strings containing secrets.
 
 If secret-like content appears in input, tools should redact it as `***REDACTED***` before writing.
+
+The redactor (`src/core/redactor.ts`) reads in two levels. Always: a value
+under a name that declares a credential, a Bearer token, a JWT and a login
+cookie. A cookie is read by its place: a `Cookie:` or `Set-Cookie:` header in
+raw text, in JSON or in an HTTP archive, an archive's `cookies` list, and what
+follows `--cookie`, or `-b` behind `curl`. A value with no `name=` in it stays,
+so the name of a cookie file does. A cookie is also read under a name that
+contains the word (`SESSION_COOKIE`, `cookieHeader`, a `cookieJar` list), where a
+random value is hidden without a `name=` too, in a header set in bold or in a table, folded over several lines, or copied with the
+name on one line and the value on the next. A tree of values, such as an
+activity row or an export, is read like the text. The `--json` envelope of a
+command without a JSON form of its own also hides tokens of a known vendor
+shape, but no other long run, so ids and file names stay. With token redaction on
+(exports to a file, the audit trail and the output of `o2b brain secret run`, custom maintenance
+tasks) also a bare token: a long run of mixed letters and digits, or one of a
+known shape of OpenAI, Stripe, GitHub, Slack, AWS, Google, GitLab, Doppler,
+Supabase, Cloudflare or a Telegram bot. It is a safety net, not a proof: a
+map of cookie names to values, the lines of a cookie file and a token without a
+known shape can pass, and so can a cookie in XML, in url-encoded text or in the
+printed form of a program's object.
+
+The owner can add words of their own, such as a client's name, with
+`o2b brain redaction add`. The list is the key `secret_patterns` of the machine
+configuration. It is applied after the built-in rules, to their result, so it
+can hide more and never less. Exports and calls of a decision model hide such a
+word with a number for each spelling; continuity rows, the details of audit
+rows, parked tool results and stored payloads hide it as `(redacted)`. Fields
+that hold an id, a path or a name stay, and in a running text the targets of
+links and the paths of notes do. Notes, rules, signals and sources are not changed, and
+the network paths below that are not scanned do not use the list. A damaged
+entry is skipped and stops no write and no export. What it covers in full:
+[words you declare to be hidden](cli-reference.md#words-you-declare-to-be-hidden).
+
+Three more readings hold for all text the redactor sees:
+
+1. A terminal colour code in front of a credential changes nothing.
+2. The fragment of a password share link (1Password, Bitwarden Send, Proton
+   Pass, Keeper, Yopass) is replaced; its address stays.
+3. Token redaction comes on top of the other readings. It is no strict
+   superset of them: where several credentials run together without a break, the
+   two can divide the text differently.
+
+A table that lists settings (CSV or TSV) has the value of a setting named as a
+credential replaced, in the note and in the archived copy. Under a name that only
+ends in `key`, a long value with letters and digits is replaced, and an id stays.
+A stored activity row has the whole value of a field named as a credential
+replaced, whatever its type; under a flag such as `has_password` only a text is
+replaced, and a number, a switch or a list stays.
+
+A cookie or a login value that begins like a hexadecimal number (`0x`) is
+hidden like any other random value; in a link a whole hexadecimal number
+stays.
+
+A tool server can be started to read only (`o2b mcp --read-only`, or the
+variable `OPEN_SECOND_BRAIN_MCP_READ_ONLY`). Every call then passes the check
+of a token that may only read, whoever makes it and over whichever transport.
+The commands of the owner, among them the one that gives a host its writer
+back, are refused to an agent's shell. Both keep a well-meant agent from
+writing; neither holds a hostile process of the same user that has a shell.
+
+Text that comes from outside also loses its one-time codes and login links
+before it is stored: a captured message, a session transcript with the notes,
+facts and recall made from it, and an ingested source with its page and its
+archived copy. A code is recognised by an English sentence that binds it to a
+sign-in, or by the line that binds it to a site; a link by a path that names the
+action and a random value after it, or a shorter one in a field such as `token`
+or `code`. The source file itself is never changed.
 
 Every path that writes vault content to a destination OUTSIDE the vault - the
 export verbs and `o2b export-config` - goes through `src/core/egress/guard.ts`
@@ -500,13 +635,13 @@ not enter through the correction door. The predicate
 surfaces differ in what they serve, never in what the rule says.
 
 The enforcement lives in `tests/mcp/agent-scope-matrix.test.ts`, and its shape
-is the point rather than its size. One hundred and fourteen classified tools
-carry 257 call recipes - one per mode, view or operation, because one executed
+is the point rather than its size. One hundred and seventeen classified tools
+carry 261 call recipes - one per mode, view or operation, because one executed
 view is not an executed classification. Every recipe runs TWICE against the same
 two-owner fixture, once with the gate closed and once with it open, and the
-classification decides what the open run must show: the 32 recipes classified
+classification decides what the open run must show: the 35 recipes classified
 as reaching owner-taggable content must surface the marker with the gate off,
-which is what stops the closed run from passing vacuously. The other 225 carry
+which is what stops the closed run from passing vacuously. The other 226 carry
 a claim of unreachability, and that claim is executed directly - the marker
 must be absent even where nothing is hidden. The first version of this probe
 asserted only the closed half, and 81 of its entries were driven against

@@ -90,10 +90,13 @@ function normalize(json: string): string {
     .split(jsonEscaped(REPO_ROOT))
     .join("<REPO>");
   if (sep === "/") return replaced;
-  return replaced.replace(
-    /<REPO>((?:\\\\[\w.-]+)+)/g,
-    (_, rest: string) => `<REPO>${rest.split("\\\\").join("/")}`,
-  );
+  // Windows has no /dev/null: a shipped empty file stands in for it there.
+  return replaced
+    .replace(
+      /<REPO>((?:\\\\[\w.-]+)+)/g,
+      (_, rest: string) => `<REPO>${rest.split("\\\\").join("/")}`,
+    )
+    .replaceAll("=<REPO>/scripts/_empty-settings", "=/dev/null");
 }
 
 function hookEntries(json: string): ReadonlyArray<HookEntry> {

@@ -75,7 +75,9 @@ function unswitched(visibility: ReadonlyArray<string>): Vault {
   );
   expect(judgesFromStore(vault, configPath)).toBe(false);
   expect(readStoreEntities(configPath)).toBeNull();
-  expect(isPrivatePageFile(preferencePathOf(vault, SLUG))).toBe(visibility.includes("private"));
+  expect(isPrivatePageFile(preferencePathOf(vault, SLUG), vault)).toBe(
+    visibility.includes("private"),
+  );
   return { vault, configPath };
 }
 

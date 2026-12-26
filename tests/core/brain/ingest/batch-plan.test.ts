@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -260,6 +260,27 @@ describe("planBatches — determinism + empty", () => {
 
   test("a non-existent source dir is a hard error, not an empty plan", () => {
     expect(() => planBatches(vault, "Nope", { maxBatchBytes: 100, maxBatchFiles: 10 })).toThrow();
+  });
+
+  test("a version control or key folder is refused by name, as a subpath and through a link", () => {
+    writeSized(".ssh/hosts.md", 10);
+    writeSized("deep/.AWS/more.md", 10);
+    writeSized("Sources/a.md", 10);
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    // The name alone refuses, wherever the folder leads.
+    symlinkSync(join(vault, "Sources"), join(vault, ".kube"), "junction");
+    for (const [dir, srcSubpath] of [
+      [".ssh"],
+      ["deep/.AWS"],
+      ["deep", ".AWS"],
+      ["keys"],
+      [".kube"],
+    ] as const) {
+      expect(() =>
+        planBatches(vault, dir, { ...CAPS, ...(srcSubpath === undefined ? {} : { srcSubpath }) }),
+      ).toThrow("a version control or key folder holds no sources");
+    }
+    expect(allPlannedPaths(planBatches(vault, "Sources", CAPS))).toEqual(["Sources/a.md"]);
   });
 });
 

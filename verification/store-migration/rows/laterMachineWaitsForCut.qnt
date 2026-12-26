@@ -8,14 +8,16 @@ module laterMachineWaitsForCutRow {
   pure val WEAK_CUT_CHECK = "weakCutCheck"
 
   pure val LATER_MACHINE_WAITS_FOR_CUT: Spec = {
-    initial: Set("missing", "short"),
+    initial: Set("missing", "short", "unfinished"),
     attemptChoices: Set("laterMigrate"),
-    deliveryChoices: Set("other", "last", "duplicate"),
+    deliveryChoices: Set("other", "last", "duplicate", "completion"),
     crashChoices: Set("none"),
     resumeChoices: Set("none"),
   }
 
   type State = {
+    marks: bool,
+    completion: bool,
     cutCount: int,
     cutLast: str,
     shard: Set[str],
@@ -24,13 +26,20 @@ module laterMachineWaitsForCutRow {
     switched: bool,
   }
 
+  /** The first machine's completion record is here, and every record its cut names. */
   pure def cutSatisfied(s: State): bool =
-    s.shard.contains(s.cutLast) and s.shard.size() >= s.cutCount
+    s.completion and s.shard.contains(s.cutLast) and s.shard.size() >= s.cutCount
+
+  /** What the machine decides on: the cut once the completion is here, the import marks before. */
+  pure def mayGoOn(s: State): bool =
+    if (s.completion) cutSatisfied(s) else not(s.marks)
 
   pure def laterMachineWaitsForCutInit(picked: str, rule: str): State =
     {
-      cutCount: 2, cutLast: "last",
-      shard: if (picked == "short") Set("last") else Set(),
+      marks: picked == "unfinished", completion: picked != "unfinished",
+      cutCount: if (picked == "unfinished") 0 else 2,
+      cutLast: if (picked == "unfinished") "" else "last",
+      shard: if (picked == "missing") Set() else Set("last"),
       waiting: false, laterWrote: 0, switched: false,
     }
 
@@ -41,15 +50,16 @@ module laterMachineWaitsForCutRow {
       (choice == "other" and not(s.shard.contains("other")))
       or (choice == "last" and not(s.shard.contains("last")))
       or (choice == "duplicate" and s.shard.size() > 0)
+      or (choice == "completion" and not(s.completion))
     else false
 
   pure def laterMachineWaitsForCutStep(s: State, kind: str, choice: str, rule: str): State =
     if (kind == "deliver")
       if (choice == "duplicate") s
+      else if (choice == "completion") { ...s, completion: true, cutCount: 2, cutLast: "last" }
       else { ...s, shard: s.shard.union(Set(if (choice == "last") "last" else "other")) }
     else if (kind == "attempt") {
-      val satisfied = cutSatisfied(s)
-      val write = satisfied or rule == WEAK_CUT_CHECK
+      val write = mayGoOn(s) or rule == WEAK_CUT_CHECK
       if (write)
         {
           ...s, waiting: false,
@@ -64,7 +74,7 @@ module laterMachineWaitsForCutRow {
   pure def laterMachineWaitsForCutHolds(s: State): bool =
     s.laterWrote > 0 implies cutSatisfied(s)
 
-  /** The cut was short and the later machine waited without writing. */
+  /** The cut was short or not known yet, and the later machine waited without writing. */
   pure def laterMachineWaitsForCutReached(s: State): bool =
     not(cutSatisfied(s)) and s.waiting and s.laterWrote == 0 and not(s.switched)
 }

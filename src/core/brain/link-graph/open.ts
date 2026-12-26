@@ -130,6 +130,12 @@ export interface LinkGraphSnapshotGroup extends Pick<
   "degreeForPath" | "getGraphSnapshot"
 > {}
 
+/** The noteLinks operation group. */
+export interface LinkGraphNoteLinksGroup extends Pick<
+  typeof import("./note-links.ts"),
+  "NOTE_CHAIN_MAX_HOPS" | "openNoteGraph"
+> {}
+
 /** The groups of the handle by name. */
 export interface LinkGraphGroups {
   readonly backlinks: LinkGraphBacklinksGroup;
@@ -148,6 +154,7 @@ export interface LinkGraphGroups {
   readonly sessionRefs: LinkGraphSessionRefsGroup;
   readonly unlinked: LinkGraphUnlinkedGroup;
   readonly snapshot: LinkGraphSnapshotGroup;
+  readonly noteLinks: LinkGraphNoteLinksGroup;
 }
 
 /** The name of a group of the handle. */
@@ -178,6 +185,7 @@ export interface LinkGraphHandle {
   sessionRefs(): Promise<LinkGraphSessionRefsGroup>;
   unlinked(): Promise<LinkGraphUnlinkedGroup>;
   snapshot(): Promise<LinkGraphSnapshotGroup>;
+  noteLinks(): Promise<LinkGraphNoteLinksGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends LinkGraphGroupName>(...names: ReadonlyArray<K>): Promise<LinkGraphGroupsOf<K>>;
 }
@@ -313,6 +321,13 @@ export function openLinkGraph(): LinkGraphHandle {
       return {
         degreeForPath: graphIndex.degreeForPath,
         getGraphSnapshot: graphIndex.getGraphSnapshot,
+      };
+    },
+    async noteLinks(): Promise<LinkGraphNoteLinksGroup> {
+      const noteLinks = await import("./note-links.ts");
+      return {
+        NOTE_CHAIN_MAX_HOPS: noteLinks.NOTE_CHAIN_MAX_HOPS,
+        openNoteGraph: noteLinks.openNoteGraph,
       };
     },
     async groups<K extends LinkGraphGroupName>(

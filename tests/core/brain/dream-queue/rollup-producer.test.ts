@@ -670,8 +670,15 @@ describe("produceRollupWork", () => {
       });
       const id = acceptNext();
       if (visibility !== undefined) seed("a", visibility);
-      retire("a");
       expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+      retire("a");
+      // A retirement that lands behind the reread of the input: the write still knows the fact.
+      const item = items()[0]!;
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(
+        { ...item, id: "a-later-item" },
+        item.answer!,
+        workContext(),
+      );
       expect(noteVisibility() ?? "shared").toContain(partition);
       const taken = takeWork(queue(), { run: "r2" }).item!;
       expect(taken.partition).toBe(partition);

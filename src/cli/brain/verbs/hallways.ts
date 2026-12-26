@@ -26,7 +26,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { LinkGraphHallwaysGroup } from "../../../core/brain/link-graph/index.ts";
-import { getEntity, relateEntities, upsertEntity } from "../../../core/claims/entities/registry.ts";
+import {
+  getEntity,
+  mayNameEntity,
+  relateEntities,
+  upsertEntity,
+} from "../../../core/claims/entities/registry.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import {
   createSafeguard,
@@ -335,6 +340,7 @@ function promote(
     // relates back. `relateEntities` resolves and refuses on its own, so
     // a partner that is not (yet) an entity simply contributes nothing.
     const related: string[] = [];
+    const leftOut: string[] = [];
     for (const pair of derivation.pairs) {
       const other =
         pair.left === hallwaysKeyId(args.family, args.key)
@@ -345,6 +351,10 @@ function promote(
       if (other === null) continue;
       const partner = getEntity(vault, { category: other.family, query: other.key });
       if (partner === null) continue;
+      if (!mayNameEntity(vault, out.entity, partner)) {
+        leftOut.push(partner.id);
+        continue;
+      }
       relateEntities(vault, {
         from: { category: args.family, query: args.key },
         relation: "related",
@@ -361,11 +371,13 @@ function promote(
         entity: out.entity.id,
         sessions: stat.sessionCount,
         related,
+        ...(leftOut.length > 0 ? { left_out_private: leftOut } : {}),
       });
     } else {
       ok(
         `${out.created ? "created" : "updated"}: ${out.entity.id} ` +
-          `(${stat.sessionCount} sessions${related.length > 0 ? `; related to ${related.join(", ")}` : ""})`,
+          `(${stat.sessionCount} sessions${related.length > 0 ? `; related to ${related.join(", ")}` : ""}` +
+          `${leftOut.length > 0 ? `; left out, because private: ${leftOut.join(", ")}` : ""})`,
       );
     }
     return 0;

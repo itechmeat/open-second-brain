@@ -209,7 +209,7 @@ afterwards and edit no generated file by hand:
 <plan.json>`, `bun run boundaries:check -- --base origin/main --plan
 <plan.json>`, `bun run boundaries:catalogue`, `bun run catalog:build`,
 `bun run scripts/pack-manifest.ts --write`, and
-`bunx bun@1.4.4 run build:openclaw` when an endpoint is reachable from
+`bunx bun@1.5.0 run build:openclaw` when an endpoint is reachable from
 `src/openclaw/index.ts`. The gate and the load comparison take the
 same plan: `bun run boundaries:measure -- --compare <dir> --plan
 <plan.json> --exact` holds a relocation to equality of load sets. The
@@ -371,7 +371,7 @@ re-vendored for Hermes as well (the section above).
 
 The Windows CI job splits the suite into ten shards and the Linux job
 (`validate-tests`, with `validate` the one check over them and the
-static job) into four. Both cut by the staged map of their platform:
+static job) into six. Both cut by the staged map of their platform:
 `bun scripts/test-timings.ts stage --platform <windows|linux> --out <file>`
 replays the run files under `.github/test-timings/<platform>/` in
 increasing run ID order over the starting map

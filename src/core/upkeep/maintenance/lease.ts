@@ -11,6 +11,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { synchronousWaitLimitMs } from "../../lock-wait-allowance.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
 import { DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
 import {
@@ -52,7 +53,7 @@ function openLeaseDb(vault: string): Database {
   mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA busy_timeout = 5000");
+  db.exec(`PRAGMA busy_timeout = ${synchronousWaitLimitMs(5_000)}`);
   db.exec(
     "CREATE TABLE IF NOT EXISTS leases (" +
       "  name       TEXT PRIMARY KEY," +

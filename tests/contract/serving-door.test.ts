@@ -6,7 +6,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import * as serving from "../../src/core/serving/index.ts";
@@ -32,6 +32,7 @@ const VALUES: Names = {
   "./load-transports.ts": [
     "loadDiagnosticHost",
     "loadHttpTransport",
+    "loadNetworkServer",
     "loadStdioTransport",
     "mcpTokenMinted",
   ],
@@ -45,10 +46,14 @@ const VALUES: Names = {
     "configArgOf",
     "configForKey",
     "fnv1a64Hex",
+    "forwarderBinaryOf",
     "handedOverSocketPath",
+    "networkServerKnown",
     "pathsBeside",
     "privateFolder",
+    "serverAddress",
     "sharedPaths",
+    "sharedServerWanted",
     "sharedSocketDir",
     "sharedSocketKey",
   ],
@@ -56,9 +61,10 @@ const VALUES: Names = {
     "findHandedOverProcesses",
     "loadSharedListener",
     "loadSharedLock",
+    "loadSharedProtocol",
     "loadSharedWatchModule",
+    "prepareSharedFolder",
     "sharedControlRequest",
-    "sharedLibcAvailable",
   ],
   "./tool-profiles.ts": ["TOOL_PROFILES", "resolveToolProfile", "toolProfileNames"],
   "./transport-contract.ts": ["TRANSPORT_NAME", "TransportAssemblyMissingError", "requireAssembly"],
@@ -66,6 +72,7 @@ const VALUES: Names = {
 
 const TYPES: Names = {
   "./drain-state.ts": ["DrainOutcome", "DrainState", "InFlightRequest"],
+  "./http.ts": ["HttpServerHandle"],
   "./json-rpc.ts": [
     "JsonRpcErrorBody",
     "JsonRpcErrorCode",
@@ -75,9 +82,16 @@ const TYPES: Names = {
     "JsonRpcResponse",
   ],
   "./load-transports.ts": ["HttpTransport"],
+  "./network-server.ts": [
+    "NetworkServerReadout",
+    "NetworkServerRecord",
+    "NetworkServiceNames",
+    "NetworkServiceStart",
+    "NetworkServiceState",
+  ],
   "./scopes.ts": ["ToolScope"],
   "./serving-types.ts": ["McpFaultCounts", "RuntimeCapabilityWindow"],
-  "./shared-socket.ts": ["SharedPaths"],
+  "./shared-socket.ts": ["ServerAddress", "SharedPaths"],
   "./shared/launch.ts": ["McpLaunch"],
   "./token-source.ts": ["TokenSourceContext"],
   "./tool-profiles.ts": ["ResolveToolProfileOptions", "ResolvedToolProfile", "ToolProfile"],
@@ -93,7 +107,9 @@ const TYPES: Names = {
 };
 
 /** The files of the module that load only at their point of use. */
-const HEAVY = ["drain.ts", "http.ts", "stdio.ts", "token-source.ts"].map((f) => `${UNIT}/${f}`);
+const HEAVY = ["drain.ts", "http.ts", "network-server.ts", "stdio.ts", "token-source.ts"].map(
+  (f) => `${UNIT}/${f}`,
+);
 const LIGHT_SHARED = `${UNIT}/shared/load-shared.ts`;
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();

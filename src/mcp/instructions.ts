@@ -65,6 +65,8 @@ export interface BuildInstructionsOpts {
    * `TRANSPORT_REACH.local` (change task-board, design L4.3).
    */
   readonly reach?: TransportReach;
+  /** What the vault is for, one line as the caller may see it (`purposeLine`); absent: nothing is said. */
+  readonly purpose?: string | null;
 }
 
 /**
@@ -121,7 +123,11 @@ export function buildInstructions(opts: BuildInstructionsOpts): string {
   const announcement = digest
     ? "A dream digest is available: read o2b://digest/latest or call brain_brief with view=digest."
     : "";
-  return [identityLine(opts.agent), renderScopeBody(scope, opts.capabilities), announcement]
+  return [
+    identityLine(opts.agent),
+    renderScopeBody(scope, opts.capabilities, opts.purpose ?? null),
+    announcement,
+  ]
     .filter(Boolean)
     .join(PARAGRAPH_BREAK);
 }

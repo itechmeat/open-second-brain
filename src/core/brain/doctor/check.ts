@@ -143,6 +143,8 @@ export interface DoctorCheckContext {
   readonly vault: string;
   /** The store whose capture health the board check reads; absent, it skips that part. */
   readonly board?: BoardStoreSource;
+  /** Counts the rules a restore would bring back; absent, the check of them says nothing. */
+  readonly restorableRules?: () => number;
   /** Wall clock for the age-based lints, so tests can pin it. */
   readonly now: Date;
   /** Resolved `_brain.yaml`, or absent when it could not be loaded. */
@@ -260,6 +262,7 @@ export interface StoreSideCheckContext extends Pick<
   | "dbPath"
   | "configPath"
   | "board"
+  | "restorableRules"
   | "readable"
   | "reach"
   | "withholdsPrivate"

@@ -60,15 +60,42 @@ function standIn(answer: (call: CheckerCall, index: number) => Behaviour) {
   return { calls, checker };
 }
 
+/** The control modules of the settlement report, each named by its fault. */
+const SETTLEMENT_CONTROLS: ReadonlySet<string> = new Set([
+  "askNobody",
+  "dropFirst",
+  "markAfter",
+  "skipVerdict",
+]);
+
+/** The control modules of the two models of the shared process, each named by its fault. */
+const SHARED_CONTROLS: ReadonlySet<string> = new Set([
+  "anyFile",
+  "asksOnce",
+  "blindIdle",
+  "drainHoldsLock",
+  "endClears",
+  "handOverEnds",
+  "lateTurn",
+  "noQuestion",
+  "oneStart",
+  "sentAgain",
+  "startLeaves",
+]);
+
 /**
  * The behaviour a correct sample, a correct pulse protocol and a correct
- * store append, store migration, rule lifecycle, dream owner and secret
- * custody model have. The store's out-of-assumption control
- * `concurrentStampsStale` is named apart from its single-rule controls.
+ * store append, store migration, rule lifecycle, dream owner, secret
+ * custody, settlement report and shared process model have. The store's out-of-assumption
+ * control `concurrentStampsStale` is named apart from its single-rule
+ * controls; the settlement report and the shared process name their controls by
+ * their fault and their witnesses, like the sample, by what never happens.
  */
 const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
-  call.name === "neverHeld" ||
+  call.name.startsWith("never") ||
   call.main === "unguardedClaim" ||
+  SETTLEMENT_CONTROLS.has(call.main) ||
+  SHARED_CONTROLS.has(call.main) ||
   call.main === "concurrentStampsStale" ||
   call.main.endsWith(CONTROL_MODULE_SUFFIX) ||
   call.name.endsWith(WITNESS_NAME_SUFFIX)
@@ -83,6 +110,7 @@ interface Entry {
   name: string;
   maxSteps: number;
   guards?: string;
+  part?: number;
 }
 
 const SAMPLE: Entry[] = [
@@ -185,6 +213,18 @@ describe("lists and selections refused before any check", () => {
     [
       "a guard that names no invariant",
       { a: { checks: [SAMPLE[0], { ...SAMPLE[1], guards: "wit" }, SAMPLE[2]] } },
+    ],
+    [
+      "a part on some checks only",
+      { a: { checks: [{ ...SAMPLE[0], part: 1 }, ...SAMPLE.slice(1)] } },
+    ],
+    ["a part that is no number", { a: { checks: SAMPLE.map((e) => ({ ...e, part: "1" })) } }],
+    ["a part of null", { a: { checks: SAMPLE.map((e) => ({ ...e, part: null })) } }],
+    ["a part of zero", { a: { checks: SAMPLE.map((e) => ({ ...e, part: 0 })) } }],
+    ["parts that do not begin at 1", { a: { checks: SAMPLE.map((e) => ({ ...e, part: 2 })) } }],
+    [
+      "a control in another part than its invariant",
+      { a: { checks: SAMPLE.map((e, index) => ({ ...e, part: index === 1 ? 2 : 1 })) } },
     ],
     ["an invalid later list", { a: { checks: SAMPLE }, b: { checks: [SAMPLE[0]] } }],
     ["a control alone with a null guard", { a: { checks: [{ ...SAMPLE[1], guards: null }] } }],
@@ -289,6 +329,26 @@ describe("runs with a stand-in checker", () => {
       "controls.qnt",
       "model.qnt",
     ]);
+  });
+
+  test("a list in parts: each part alone, all of them without a part, and no part that is not there", async () => {
+    const second = SAMPLE.map((entry) => ({
+      ...entry,
+      id: `${entry.id}-2`,
+      ...(entry.guards === undefined ? {} : { guards: `${entry.guards}-2` }),
+      part: 2,
+    }));
+    const first = SAMPLE.map((entry) => ({ ...entry, part: 1 }));
+    const root = rootWith({ a: { checks: [...first, ...second] }, b: { checks: SAMPLE } });
+    const ids = async (only: string) => {
+      const result = await run(["--only", only], root);
+      return [result.exitCode, result.json.checks.map((check) => check.id)];
+    };
+    expect(await ids("a.1")).toEqual([0, ["inv", "ctl", "wit"]]);
+    expect(await ids("a.2")).toEqual([0, ["inv-2", "ctl-2", "wit-2"]]);
+    expect(await ids("a")).toEqual([0, ["inv", "ctl", "wit", "inv-2", "ctl-2", "wit-2"]]);
+    for (const only of ["a.3", "a.0", "b.1", "c.1", "../a.1", `${"a".repeat(5000)}.1`])
+      expect(await ids(only)).toEqual([2, []]);
   });
 
   test("every check runs under the one declared limit of six minutes", async () => {
@@ -673,7 +733,7 @@ const STORE_MIGRATION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
 /** The protocol of the rule lifecycle model. */
 const RULE_LIFECYCLE_PROTOCOL = "rule-lifecycle";
 
-/** The 26 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
+/** The 32 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
 const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "retireKeeps", "invariant", "retireKeeps", 3, "PASS", "PASS"],
   ["rule-lifecycle", "retireKeeps-control", "control", "retireKeeps", 3, "FAIL", "FAIL"],
@@ -696,11 +756,199 @@ const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "strikeGate", "invariant", "strikeGate", 3, "PASS", "PASS"],
   ["rule-lifecycle", "strikeGate-control", "control", "strikeGate", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "strikeGate-witness", "witness", "strikeGateUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "stateAsOne", "invariant", "stateAsOne", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "stateAsOne-control", "control", "stateAsOne", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "stateAsOne-witness", "witness", "stateAsOneUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "restoreMatches", "invariant", "restoreMatches", 5, "PASS", "PASS"],
+  ["rule-lifecycle", "restoreMatches-control", "control", "restoreMatches", 5, "FAIL", "FAIL"],
+  [
+    "rule-lifecycle",
+    "restoreMatches-witness",
+    "witness",
+    "restoreMatchesUnreached",
+    5,
+    "FAIL",
+    "FAIL",
+  ],
   ["rule-lifecycle", "retiredStays-create", "witness", "createUnreached", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitA", "witness", "limitAUnreached", 4, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitB", "witness", "limitBUnreached", 4, "FAIL", "FAIL"],
   ["rule-lifecycle", "retiredStays-limitC", "witness", "limitCUnreached", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitD", "witness", "limitDUnreached", 4, "FAIL", "FAIL"],
+];
+
+/** The protocol of the capture outbox model. */
+const CAPTURE_OUTBOX_PROTOCOL = "capture-outbox";
+
+/** The 31 capture outbox checks (`verification/capture-outbox/checks.json`) as the runner reports them. */
+const CAPTURE_OUTBOX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["capture-outbox", "noEventLost-first-end", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  ["capture-outbox", "noEventLost-control-removal", "control", "noEventLost", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "noEventLost-first-end-witness",
+    "witness",
+    "neverLeftAfterRefusal",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-interrupted", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "noEventLost-control-refused-fact",
+    "control",
+    "noEventLost",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "noEventLost-interrupted-witness",
+    "witness",
+    "neverLeftAfterRefusal",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-parked-start", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "noEventLost-control-parked-start",
+    "control",
+    "noEventLost",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "noEventLost-parked-start-witness",
+    "witness",
+    "neverLaterEndLeft",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-two-ends", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  ["capture-outbox", "noEventLost-control-lost-start", "control", "noEventLost", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "noEventLost-two-ends-witness",
+    "witness",
+    "neverLaterEndLeft",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "oneLinePerEvent", "invariant", "oneLinePerEvent", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-no-look",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-second-attempt",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-worker-lock",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-event-lock",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-late-end",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "oneLinePerEvent-witness", "witness", "neverFoundLine", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-witness-second-firing",
+    "witness",
+    "neverSecondFiring",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "refusalParksNothing", "invariant", "refusalParksNothing", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "refusalParksNothing-control-refusal",
+    "control",
+    "refusalParksNothing",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "refusalParksNothing-witness",
+    "witness",
+    "neverRefusedToTheLimit",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "endPartsRun", "invariant", "endPartsRun", 8, "PASS", "PASS"],
+  ["capture-outbox", "endPartsRun-control-found-line", "control", "endPartsRun", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "endPartsRun-control-later-firing",
+    "control",
+    "endPartsRun",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "endPartsRun-witness", "witness", "neverEndLeftAfterCrash", 8, "FAIL", "FAIL"],
+  ["capture-outbox", "runningSessionKept", "invariant", "runningSessionKept", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "runningSessionKept-control-resume",
+    "control",
+    "runningSessionKept",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "runningSessionKept-control-early-look",
+    "control",
+    "runningSessionKept",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "runningSessionKept-witness", "witness", "neverOmitted", 8, "FAIL", "FAIL"],
 ];
 
 /** The protocol of the dream owner model. */
@@ -782,10 +1030,79 @@ const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["dream-owner", "releaseSound-unread", "witness", "releaseUnreadUnreached", 10, "FAIL", "FAIL"],
 ];
 
+const DREAM_QUEUE_PROTOCOL = "dream-queue";
+
+/** The 10 late answer checks (`verification/dream-queue/checks.json`) as the runner reports them. */
+const DREAM_QUEUE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["dream-queue", "applyFresh", "invariant", "applyFresh", 10, "PASS", "PASS"],
+  ["dream-queue", "applyFresh-control", "control", "applyFresh", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyFresh-witness", "witness", "goneAtApplyUnreached", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyFresh-between", "witness", "removedBetweenUnreached", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyOnce", "invariant", "applyOnce", 10, "PASS", "PASS"],
+  ["dream-queue", "applyOnce-control", "control", "applyOnce", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyOnce-witness", "witness", "finishedAgainUnreached", 10, "FAIL", "FAIL"],
+  ["dream-queue", "privateNote", "invariant", "privateNote", 10, "PASS", "PASS"],
+  ["dream-queue", "privateNote-control", "control", "privateNote", 10, "FAIL", "FAIL"],
+  ["dream-queue", "privateNote-witness", "witness", "sharedBeforeUnreached", 10, "FAIL", "FAIL"],
+];
+
+/** The protocol of the note revision model. */
+const NOTE_REVISION_PROTOCOL = "note-revision";
+
+/** The 13 note revision checks (`verification/note-revision/checks.json`) as the runner reports them. */
+const NOTE_REVISION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["note-revision", "namedRevision", "invariant", "namedRevision", 10, "PASS", "PASS"],
+  ["note-revision", "namedRevision-control", "control", "namedRevision", 10, "FAIL", "FAIL"],
+  [
+    "note-revision",
+    "namedRevision-witness",
+    "witness",
+    "namedAppliedUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["note-revision", "namedRevision-gap", "witness", "saveReplacedUnreached", 10, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner", "invariant", "oneWinner", 12, "PASS", "PASS"],
+  ["note-revision", "oneWinner-control", "control", "oneWinner", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-witness", "witness", "oneRefusedUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-back", "witness", "cameBackUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-overtaken", "witness", "overtakenUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "oneWinner-early", "witness", "overtakenEarlyUnreached", 12, "FAIL", "FAIL"],
+  ["note-revision", "refusalKeeps", "invariant", "refusalKeeps", 12, "PASS", "PASS"],
+  ["note-revision", "refusalKeeps-control", "control", "refusalKeeps", 12, "FAIL", "FAIL"],
+  ["note-revision", "refusalKeeps-witness", "witness", "refusedLastUnreached", 12, "FAIL", "FAIL"],
+];
+
+/** The protocol of the observed work model. */
+const OBSERVED_WORK_PROTOCOL = "observed-work";
+
+/** The 10 observed work checks (`verification/observed-work/checks.json`) as the runner reports them. */
+const OBSERVED_WORK_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["observed-work", "oneOpenCard", "invariant", "oneOpenCard", 8, "PASS", "PASS"],
+  ["observed-work", "oneOpenCard-control", "control", "oneOpenCard", 8, "FAIL", "FAIL"],
+  ["observed-work", "oneOpenCard-witness", "witness", "neverJoined", 8, "FAIL", "FAIL"],
+  ["observed-work", "doneIsCommitted", "invariant", "doneIsCommitted", 8, "PASS", "PASS"],
+  ["observed-work", "doneIsCommitted-control", "control", "doneIsCommitted", 8, "FAIL", "FAIL"],
+  [
+    "observed-work",
+    "doneIsCommitted-unread-control",
+    "control",
+    "doneIsCommitted",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["observed-work", "doneIsCommitted-witness", "witness", "neverClosed", 8, "FAIL", "FAIL"],
+  ["observed-work", "handsOff", "invariant", "handsOff", 8, "PASS", "PASS"],
+  ["observed-work", "handsOff-control", "control", "handsOff", 8, "FAIL", "FAIL"],
+  ["observed-work", "handsOff-witness", "witness", "neverHeldBack", 8, "FAIL", "FAIL"],
+];
+
 /** The protocol of the secret custody model. */
 const SECRET_CUSTODY_PROTOCOL = "secret-custody";
 
-/** The 9 secret custody checks (`verification/secret-custody/checks.json`) as the runner reports them. */
+/** The 13 secret custody checks (`verification/secret-custody/checks.json`) as the runner reports them. */
 const SECRET_CUSTODY_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["secret-custody", "invocationAuthority", "invariant", "invocationAuthority", 8, "PASS", "PASS"],
   [
@@ -836,6 +1153,10 @@ const SECRET_CUSTODY_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
     "FAIL",
     "FAIL",
   ],
+  ["secret-custody", "credentialAuthority-end", "witness", "tokenEndUnreached", 8, "FAIL", "FAIL"],
+  ["secret-custody", "credentialScope", "invariant", "credentialScope", 8, "PASS", "PASS"],
+  ["secret-custody", "credentialScope-control", "control", "credentialScope", 8, "FAIL", "FAIL"],
+  ["secret-custody", "credentialScope-witness", "witness", "scopeUnreached", 8, "FAIL", "FAIL"],
 ];
 
 /** The pulse matrix (`tests/verification/pulse/matrix.ts`) as the runner reports it when every word is expected. */
@@ -856,6 +1177,207 @@ const rowsOf = (
 ): Array<Array<string | number>> =>
   checks.map((c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.actual]);
 
+/** The protocol of the settlement report model. */
+const SETTLEMENT_REPORT_PROTOCOL = "settlement-report";
+
+/** The settlement report checks (`verification/settlement-report/checks.json`) as the runner reports them. */
+const SETTLEMENT_REPORT_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["settlement-report", "after-settled", "invariant", "reportAfterSettled", 10, "PASS", "PASS"],
+  [
+    "settlement-report",
+    "after-settled-control",
+    "control",
+    "reportAfterSettled",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["settlement-report", "after-settled-witness", "witness", "neverReported", 10, "FAIL", "FAIL"],
+  ["settlement-report", "once", "invariant", "reportOnce", 10, "PASS", "PASS"],
+  ["settlement-report", "once-control", "control", "reportOnce", 10, "FAIL", "FAIL"],
+  ["settlement-report", "once-witness", "witness", "neverTwoLooked", 10, "FAIL", "FAIL"],
+  ["settlement-report", "not-lost", "invariant", "reportNotLost", 10, "PASS", "PASS"],
+  ["settlement-report", "not-lost-control", "control", "reportNotLost", 10, "FAIL", "FAIL"],
+  [
+    "settlement-report",
+    "not-lost-witness",
+    "witness",
+    "neverReportedAfterCrash",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["settlement-report", "only-asked", "invariant", "reportOnlyAsked", 10, "PASS", "PASS"],
+  ["settlement-report", "only-asked-control", "control", "reportOnlyAsked", 10, "FAIL", "FAIL"],
+  ["settlement-report", "only-asked-witness", "witness", "neverSettledUnasked", 10, "FAIL", "FAIL"],
+];
+
+/** The protocol of the shared process's session model. */
+const SHARED_SESSION_PROTOCOL = "shared-process-session";
+
+/** The shared process's session checks (`verification/shared-process-session/checks.json`) as the runner reports them. */
+const SHARED_SESSION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["shared-process-session", "lost-once", "invariant", "lostOnce", 9, "PASS", "PASS"],
+  ["shared-process-session", "lost-once-control", "control", "lostOnce", 9, "FAIL", "FAIL"],
+  [
+    "shared-process-session",
+    "lost-once-witness",
+    "witness",
+    "neverLostAfterRun",
+    9,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "not-run-is-not-run",
+    "invariant",
+    "notRunIsNotRun",
+    8,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "shared-process-session",
+    "not-run-is-not-run-control",
+    "control",
+    "notRunIsNotRun",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "not-run-is-not-run-witness",
+    "witness",
+    "neverToldNotRun",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-session", "idle-keeps", "invariant", "idleKeeps", 8, "PASS", "PASS"],
+  ["shared-process-session", "idle-keeps-control", "control", "idleKeeps", 8, "FAIL", "FAIL"],
+  [
+    "shared-process-session",
+    "idle-keeps-witness",
+    "witness",
+    "neverAskedWhileFree",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "kept-until-its-end",
+    "invariant",
+    "keptUntilItsEnd",
+    8,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "shared-process-session",
+    "kept-until-its-end-control",
+    "control",
+    "keptUntilItsEnd",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "kept-until-its-end-witness",
+    "witness",
+    "neverTwoServe",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+];
+
+/** The protocol of the shared process's start model. */
+const SHARED_START_PROTOCOL = "shared-process-start";
+
+/** The shared process's start checks (`verification/shared-process-start/checks.json`) as the runner reports them. */
+const SHARED_START_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["shared-process-start", "one-accepting", "invariant", "oneAccepting", 7, "PASS", "PASS"],
+  ["shared-process-start", "one-accepting-control-1", "control", "oneAccepting", 7, "FAIL", "FAIL"],
+  ["shared-process-start", "one-accepting-control-2", "control", "oneAccepting", 7, "FAIL", "FAIL"],
+  [
+    "shared-process-start",
+    "one-accepting-witness",
+    "witness",
+    "neverSecondLockFile",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-start", "serves-at-address", "invariant", "servesAtAddress", 7, "PASS", "PASS"],
+  [
+    "shared-process-start",
+    "serves-at-address-control",
+    "control",
+    "servesAtAddress",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-start",
+    "serves-at-address-witness",
+    "witness",
+    "neverServesAfterEnd",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-start", "no-own-server", "invariant", "noOwnServer", 8, "PASS", "PASS"],
+  ["shared-process-start", "no-own-server-control-1", "control", "noOwnServer", 8, "FAIL", "FAIL"],
+  ["shared-process-start", "no-own-server-control-2", "control", "noOwnServer", 8, "FAIL", "FAIL"],
+  [
+    "shared-process-start",
+    "no-own-server-witness-1",
+    "witness",
+    "neverChildGone",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-start",
+    "no-own-server-witness-2",
+    "witness",
+    "neverBesideDraining",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-start", "watch-kept", "invariant", "watchKept", 8, "PASS", "PASS"],
+  ["shared-process-start", "watch-kept-control-1", "control", "watchKept", 8, "FAIL", "FAIL"],
+  ["shared-process-start", "watch-kept-control-2", "control", "watchKept", 8, "FAIL", "FAIL"],
+  ["shared-process-start", "watch-kept-witness", "witness", "neverAskedTwice", 8, "FAIL", "FAIL"],
+];
+
+/** The protocol of the folder forget model. */
+const SOURCE_PURGE_PROTOCOL = "source-purge";
+
+/** The 5 folder forget checks (`verification/source-purge/checks.json`) as the runner reports them. */
+const SOURCE_PURGE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["source-purge", "purgeMatches", "invariant", "purgeMatches", 11, "PASS", "PASS"],
+  ["source-purge", "purgeMatches-control", "control", "purgeMatches", 11, "FAIL", "FAIL"],
+  ["source-purge", "purgeMatches-witness", "witness", "refusedUnreached", 11, "FAIL", "FAIL"],
+  ["source-purge", "purgeMatches-again", "witness", "finishedAgainUnreached", 11, "FAIL", "FAIL"],
+  [
+    "source-purge",
+    "purgeMatches-behind",
+    "witness",
+    "replacedBehindTraceUnreached",
+    11,
+    "FAIL",
+    "FAIL",
+  ],
+];
+
 /**
  * `null` when a run's checks are exactly the discovery expected for its
  * selection (every protocol in name order, or the sample alone), else a
@@ -869,11 +1391,19 @@ function discoveryMismatch(
     only === SAMPLE_PROTOCOL
       ? SAMPLE_ROWS
       : [
+          ...CAPTURE_OUTBOX_ROWS,
           ...DREAM_OWNER_ROWS,
+          ...DREAM_QUEUE_ROWS,
+          ...NOTE_REVISION_ROWS,
+          ...OBSERVED_WORK_ROWS,
           ...PULSE_MATRIX_ROWS,
           ...RULE_LIFECYCLE_ROWS,
           ...SAMPLE_ROWS,
           ...SECRET_CUSTODY_ROWS,
+          ...SETTLEMENT_REPORT_ROWS,
+          ...SHARED_SESSION_ROWS,
+          ...SHARED_START_ROWS,
+          ...SOURCE_PURGE_ROWS,
           ...STORE_APPEND_ROWS,
           ...STORE_MIGRATION_ROWS,
         ];
@@ -890,7 +1420,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the dream owner, pulse, rule lifecycle, sample, secret custody, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the capture outbox, dream owner, dream queue, note revision, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, shared process session and start, source purge, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -911,8 +1441,16 @@ describe("the real sample", () => {
     expect(discoveryMismatch(null, withoutMigration)).toContain("expected");
     for (const protocol of [
       RULE_LIFECYCLE_PROTOCOL,
+      CAPTURE_OUTBOX_PROTOCOL,
       DREAM_OWNER_PROTOCOL,
+      DREAM_QUEUE_PROTOCOL,
+      NOTE_REVISION_PROTOCOL,
+      OBSERVED_WORK_PROTOCOL,
       SECRET_CUSTODY_PROTOCOL,
+      SETTLEMENT_REPORT_PROTOCOL,
+      SHARED_SESSION_PROTOCOL,
+      SHARED_START_PROTOCOL,
+      SOURCE_PURGE_PROTOCOL,
     ]) {
       const withoutProtocol = all.filter((row) => row[0] !== protocol);
       expect(discoveryMismatch(null, withoutProtocol)).toContain("expected");
@@ -960,7 +1498,7 @@ describe("the real sample", () => {
 describe("pins of the tools", () => {
   const EXACT = /^\d+\.\d+\.\d+$/;
   function pinProblems(manifest: { devDependencies?: Record<string, string> }): string[] {
-    const wanted = { "@informalsystems/quint": "0.35.0", "fast-check": "4.11.1" };
+    const wanted = { "@informalsystems/quint": "0.35.0", "fast-check": "5.0.1" };
     return Object.entries(wanted).flatMap(([name, version]) => {
       const pin = manifest.devDependencies?.[name];
       return pin !== undefined && EXACT.test(pin) && pin === version ? [] : [name];
@@ -994,7 +1532,7 @@ describe("pins of the tools", () => {
       devDependencies: { ...manifest.devDependencies, "@informalsystems/quint": "^0.35.0" },
     };
     expect(pinProblems(ranged)).toEqual(["@informalsystems/quint"]);
-    const stale = { devDependencies: { ...manifest.devDependencies, "fast-check": "4.10.0" } };
+    const stale = { devDependencies: { ...manifest.devDependencies, "fast-check": "4.11.1" } };
     expect(pinProblems(stale)).toEqual(["fast-check"]);
   });
 

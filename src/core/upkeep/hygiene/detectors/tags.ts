@@ -42,12 +42,9 @@
  * findings). Read-only; never mutates anything.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
 import { extractTagValues, stripCode } from "../../../text/index.ts";
-import { hygieneFindingId, walkedPageShown } from "./id.ts";
+import { hygieneFindingId, walkedPageShown, walkedPageText } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /**
@@ -82,8 +79,10 @@ interface DocumentTags {
   readonly malformed: ReadonlySet<string>;
 }
 
-function collectDocumentTags(vault: string, path: string): DocumentTags {
-  const content = readFileSync(join(vault, path), "utf8");
+/** The tags of the page at `path`, or none for a page whose text the caller is not shown. */
+function collectDocumentTags(vault: string, path: string): ReadonlyArray<DocumentTags> {
+  const content = walkedPageText(vault, path);
+  if (content === null) return [];
   const [, body] = parseFrontmatterText(content);
   const cleaned = stripCode(body);
   const values = new Set(extractTagValues(cleaned));
@@ -93,7 +92,7 @@ function collectDocumentTags(vault: string, path: string): DocumentTags {
     if (value === "" || PURE_NUMERIC_RE.test(value)) continue;
     if (!values.has(value)) malformed.add(value);
   }
-  return { path, values, malformed };
+  return [{ path, values, malformed }];
 }
 
 /** Case-insensitive tag key: the lowercased value without its `#`. */
@@ -137,7 +136,7 @@ export function detectTags(
   // A finding names every page of its group, so one the caller may not read
   // is left out before the pages are grouped.
   const notes = listVaultNotePaths(vault).filter((path) => walkedPageShown(ctx, path));
-  const documents = notes.map((path) => collectDocumentTags(vault, path));
+  const documents = notes.flatMap((path) => collectDocumentTags(vault, path));
 
   // Vault-wide aggregates, keyed for the three finding classes.
   const malformedDocs = new Map<string, string[]>();

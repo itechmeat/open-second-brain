@@ -10,6 +10,7 @@ import { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../../../text/index.ts";
 import {
   ENTITY_QUOTE_VARIANT_COLLISION_CODE,
   GIT_TRACKED_DERIVED_STATE_CODE,
+  STORE_SET_ASIDE_CODE,
   STORE_SHARD_CORRUPT_LINE_CODE,
   LINT_CONSOLIDATE_KIND,
 } from "../../../paths/index.ts";
@@ -24,6 +25,38 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     code: "brain-root-absent",
     issueClass: "resolved root carries no Brain layer",
     nextCommand: "o2b brain init",
+    autoRepairable: false,
+  },
+  {
+    // No Brain layer either, but a store beside it. With records or another
+    // machine's switch in it `o2b brain init` would hide them, and refuses.
+    code: "store-not-connected",
+    issueClass: "this machine is not connected to the vault's brain store",
+    nextCommand: "o2b init --vault <path>",
+    autoRepairable: false,
+  },
+  {
+    // Another folder than the one the store is bound to: every write for it
+    // is refused until this machine binds it.
+    code: "store-vault-mismatch",
+    issueClass: "the vault is not the one bound to its brain store on this machine",
+    nextCommand: "o2b init --vault <path>",
+    autoRepairable: false,
+  },
+  {
+    // The same with old brain files in the folder: `o2b init` leaves it
+    // unbound, and the migration imports the files and binds it.
+    code: "store-vault-unimported",
+    issueClass: "the vault is not the bound one and holds old brain files",
+    nextCommand: "o2b brain migrate-store --vault <path>",
+    autoRepairable: false,
+  },
+  {
+    // The vault has a `Brain/` folder with no memory of its own beside a
+    // store that has some: the migration makes this machine read the store.
+    code: STORE_SET_ASIDE_CODE,
+    issueClass: "this machine does not read the records in the vault's brain store",
+    nextCommand: "o2b brain migrate-store",
     autoRepairable: false,
   },
   {
@@ -62,6 +95,14 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     code: "freshen-failing",
     issueClass: "background index refresh keeps failing",
     nextCommand: "o2b search status",
+    autoRepairable: false,
+  },
+  {
+    // A rotation replaces the material and keeps the end, so new material of
+    // an ended token opens nothing until the owner sets another end.
+    code: "mcp-token-ended",
+    issueClass: "rotated agent token has ended",
+    nextCommand: "o2b mcp token limit --name <name> --expires <value> --as-owner",
     autoRepairable: false,
   },
   {
@@ -171,7 +212,7 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
   // check`, and deliberately resolves to the same command: two
   // emitters, two code vocabularies, one exit. Only the codes with a
   // genuine single exit are listed - `vault_read_only`,
-  // `vault_marker_absent`, `brain_config_unreadable` and
+  // `vault_marker_absent`, `vault_not_bound`, `brain_config_unreadable` and
   // `reindex_in_progress` have none, each for a reason written down
   // beside the notice that raises it.
   {
@@ -184,6 +225,14 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     code: "semantic_degraded",
     issueClass: "semantic search fell back to lexical",
     nextCommand: "o2b search check",
+    autoRepairable: false,
+  },
+  {
+    // The notice is one line with a number; the finding of the doctor
+    // names the folder, the age and what becomes of the events.
+    code: "capture_events_parked",
+    issueClass: "session events whose capture was given up",
+    nextCommand: "o2b brain doctor",
     autoRepairable: false,
   },
   // --- Capture-routing states (signals-that-survive, unit 4) ---

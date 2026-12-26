@@ -20,6 +20,8 @@ import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
+import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
+import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
 import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
@@ -72,6 +74,7 @@ Brain verbs (observing memory):
   unpin            Clear the pinned flag (idempotent)
   state            Overwrite-only exact-state lane (set/get/list/clear --aspect)
   standing-rules   The operator's standing rules: show, set, clear (--project|--harness|--host)
+  redaction        Words you declare to be hidden in exports and stored rows: list, add, remove, check
   set-primary      Declare or clear primary_agent in the brain settings (--clear)
   settings         Shared brain settings: get, set, unset, list (<block>.<field>)
   repair           Content repairs: status, run (--dry-run), undo (--run|--rule) as the owner
@@ -137,7 +140,7 @@ Brain verbs (observing memory):
   scan-inline         Capture @o2b markers from folders listed under the notes.read_paths brain setting
   scan-citations      Promote inline [Source: <name>, YYYY-MM-DD] markers to dated provenance events
   import-session      Replay signals from a registered agent session .jsonl (or directory)
-  entity              Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge
+  entity              Canonical entity registry: set, get, list, relate, archive, distinct, prune, lexicon, merge
   session-hook        Capture one runtime hook payload from stdin (internal hook bridge)
   import-claude-memory  Import metadata.type:feedback MEMORY entries as confirmed preferences
   page-dedup          Detect (and optionally merge) near-duplicate vault pages
@@ -278,16 +281,34 @@ export const SECRET_VERB_USAGE =
 
 export const VERB_HELP: Record<string, string> = {
   "forget-source":
-    "usage: o2b brain forget-source <source> [--confirm] [--include-originals] [--vault <path>] [--json]\n" +
+    "usage: o2b brain forget-source <source> [--confirm] [--include-originals] [--expect N] [--strict]\n" +
+    "         [--vault <path>] [--json]\n" +
+    "       o2b brain forget-source <folder> --folder [--confirm --expect-hash <hash>]\n" +
+    "         [--include-originals] [--expect N] [--strict] [--vault <path>] [--json]\n" +
     "Find and delete every Brain entry derived from an EXACT source file. Dry-run by\n" +
     "default: reports the blast radius and deletes nothing. --confirm deletes the\n" +
     "single-purpose derived entries + ingest index artifacts (summary page + manifest\n" +
     "entry); shared/aggregate pages are reported, never deleted. --include-originals\n" +
     "also removes the original source file outside Brain/. Confirmed runs write an\n" +
-    "auditable source_invalidation continuity record.\n",
+    "auditable source_invalidation continuity record. Retired rules and archived texts\n" +
+    "that rest on what goes alone go too.\n" +
+    "With --folder everything made from the files of one folder of the vault alone is\n" +
+    "forgotten, in two steps: the preview lists what goes, what stays with the reason, and\n" +
+    "a hash; --confirm needs that hash and is refused when the plan is another one by then.\n" +
+    "The files of the folder stay; --include-originals also removes those a removed entry was\n" +
+    "made from and those the ingest manifest lists, but no source that is a link: that one\n" +
+    "and its file are named to remove by hand.\n" +
+    "The words of a removed entry stay in the files of the store until it is compacted.\n" +
+    "--expect refuses a run that matches another number of files than N, the reported ones\n" +
+    "included, and --strict a --confirm without --expect; neither stands for --expect-hash.\n" +
+    "Of --folder with --confirm:\n" +
+    OWNER_CALL_HELP,
   init:
     "usage: o2b brain init [--vault <path>] [--force] [--primary-agent <name>] [--json]\n" +
     "Bootstrap <vault>/Brain/. Requires `o2b init` to have run first.\n" +
+    "Refuses where the vault has no Brain/ and its brain store holds records or is used\n" +
+    "by another machine: there `o2b init --vault <path>` connects this machine to it.\n" +
+    "A missing vault-id.json is written again with the id the store in the vault records.\n" +
     "--primary-agent <name> writes the value into _brain.yaml on first init;\n" +
     "on re-run against an existing _brain.yaml use `o2b brain set-primary` instead.\n",
   feedback:
@@ -306,13 +327,20 @@ export const VERB_HELP: Record<string, string> = {
     "       o2b brain rules classify <pref-id>... --about person|project|environment\n" +
     "         [--facet identity|tone|working-style|personal-project] [--project <name>] [--json]\n" +
     "       o2b brain rules check [--dry-run] [--json]\n" +
+    "       o2b brain rules restore [<pref-id>...] [--apply --expect-hash <hash>] [--json]\n" +
     "Whom the confirmed rules are about. unclassified lists the rules no subject classifies\n" +
     "yet; classify sets the subject of up to 100 rules as the owner (human authority, which\n" +
     "wins over an agent's and is never checked). Nothing is deleted or retired. An agent\n" +
-    "classifies with the brain_rules tool; the pulse gate denies classify to an agent. check\n" +
+    "classifies with the brain_rules tool; classify is refused to an agent. check\n" +
     "holds back from About me the person rules an agent classified that name a project the\n" +
     "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
-    "pass runs it too).\n",
+    "pass runs it too). restore lists the rules the nightly pass retired although they were\n" +
+    "used before, because the use arrived later, and those that need your decision; it writes\n" +
+    "nothing. With --apply and the hash of that preview it brings back the listed rules, and\n" +
+    "it is refused when the plan has changed since. To bring back only some, name them in the\n" +
+    "preview and again with --apply: the hash holds for the same names alone. A rule the owner\n" +
+    "or another rule ended never comes back. Of classify, and of restore with --apply:\n" +
+    OWNER_CALL_HELP,
   repair:
     "usage: o2b brain repair status [--json]\n" +
     "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
@@ -322,11 +350,12 @@ export const VERB_HELP: Record<string, string> = {
     "what correct content is. A session start runs them by itself in a detached worker. status\n" +
     "lists the rules, the kill switch and the last runs; run runs them now, and --dry-run\n" +
     "writes nothing and names every target a run would change; undo is the owner's: what the\n" +
-    "named repairs wrote no longer counts and their targets are exempt from then on (the pulse\n" +
-    "gate denies it to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
+    "named repairs wrote no longer counts and their targets are exempt from then on (it is\n" +
+    "refused to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
     "a rule (a newer release's reservation of record kinds), and the release never publishes\n" +
     "it again; status lists the requirements. A repair never deletes. Off: repairs.off or\n" +
-    "O2B_REPAIRS_OFF.\n",
+    "O2B_REPAIRS_OFF. Of undo and withdraw:\n" +
+    OWNER_CALL_HELP,
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +
@@ -407,7 +436,8 @@ export const VERB_HELP: Record<string, string> = {
     "refuses with nothing moved and the source untouched; the move set's inbound\n" +
     "path-spelled links are rewritten in one pass over the successfully moved set,\n" +
     "and a mid-set failure is named per file (the move_failures response keys, with\n" +
-    "left_behind naming what stayed in the source) with no rollback.\n" +
+    "left_behind naming what stayed in the source) with no rollback; the command then\n" +
+    'exits 1, and --json says "ok": false.\n' +
     "Inbound [[wikilinks]] are rewritten across the vault, minus what vault scope\n" +
     "excludes, minus code fences, and minus Brain/log, which is append-only. The\n" +
     "receipt names how stale the search index now is and the command that fixes it.\n" +
@@ -525,7 +555,8 @@ export const VERB_HELP: Record<string, string> = {
     "comes off the log shard, so a legacy un-sharded log prints '-' rather than a guess.\n" +
     "revert plans what undoing the selected writes would do: each target resolves to\n" +
     "restore, delete or a named refusal (drift, interleaved, image-missing, unrecorded,\n" +
-    "already-reverted), and the plan is sealed by a digest printed with the exact --apply\n" +
+    "already-reverted, PAGE_LOCKED for a note its owner locked with the front matter line\n" +
+    "locked: true), and the plan is sealed by a digest printed with the exact --apply\n" +
     "line that runs it. A selector naming no agent, device or path is refused - a time\n" +
     "window alone is a vault rollback, which is o2b brain rollback. --apply re-plans,\n" +
     "refuses a digest that no longer describes the vault before any byte moves, takes a\n" +
@@ -597,7 +628,24 @@ export const VERB_HELP: Record<string, string> = {
     "show prints them as stored, set replaces them with the text of --file or stdin byte for byte, clear removes them.\n" +
     "On a machine switched to the brain store the rules live in the store, and the vault may have no Brain/ folder:\n" +
     "this verb is how to change them there. Elsewhere it writes Brain/standing-rules.md or the scoped file.\n" +
-    "No agent tool writes the standing rules.\n",
+    "No agent tool writes the standing rules. Of set and clear:\n" +
+    OWNER_CALL_HELP,
+  redaction:
+    "usage: o2b brain redaction list [--config <path>] [--json]\n" +
+    "       o2b brain redaction add <pattern> [--except <pattern>]... [--config <path>] [--json]\n" +
+    "       o2b brain redaction remove <number> [--config <path>] [--json]\n" +
+    "       o2b brain redaction check <text> [--config <path>] [--json]\n" +
+    "Words you declare, a client's name for example, are hidden beside the credentials the built-in\n" +
+    "rules find: in every export, in questions to a decision model, in new activity rows, session\n" +
+    "records and parked tool results. Notes, rules and sources keep them, and what is stored already is\n" +
+    "not rewritten. An export with a list is no backup: its pages have other names.\n" +
+    "A pattern is a word or up to four words, found in any case of its letters. # stands for one digit,\n" +
+    "* for the rest of a word: acme*, *.corp.example, inv-####. A space is also found as - or _.\n" +
+    "--except names words that stay visible although the pattern finds them; it shows nothing a\n" +
+    "built-in rule hides. check shows a text as an export would hold it, and writes nothing.\n" +
+    "The list is kept in the machine configuration, for this machine alone. No agent tool reads or\n" +
+    "changes it. Of add and remove:\n" +
+    OWNER_CALL_HELP,
   rollback:
     "usage: o2b brain rollback <run_id> [--vault <path>] [--yes]\n" +
     "                          [--force-rollback] [--json]\n" +
@@ -897,7 +945,9 @@ export const VERB_HELP: Record<string, string> = {
     "report names the pack's integrity: ok, modified, or unverified with the reason.\n" +
     "apply --adopt-unattested (store-only machines, the operator only; alone or with\n" +
     "--mutation): adopt the records deciding the pack that no audited apply wrote.\n" +
-    "sync is not implemented and refuses; it never reported real work.\n",
+    "sync is not implemented and refuses; it never reported real work.\n" +
+    "Of apply with --adopt-unattested:\n" +
+    OWNER_CALL_HELP,
   "session-hook":
     "usage: o2b brain session-hook [--vault <path>] [--agent <name>] [--dry-run] [--json]\n" +
     "Read one runtime hook JSON payload from stdin, capture inline @o2b markers / brain_feedback tool calls,\n" +
@@ -915,15 +965,29 @@ export const VERB_HELP: Record<string, string> = {
     "Serialise a whole-vault bank bundle (preferences + page graph + page\n" +
     "contracts + sources dashboard) to a schema-versioned JSON. Read-only.\n",
   "bank-import":
-    "usage: o2b brain bank-import <file> [--mode skip|overwrite|merge] [--agent <name>]\n" +
+    "usage: o2b brain bank-import <file> [--mode skip|overwrite|merge]\n" +
+    "                             [--trusted-restore] [--agent <name>]\n" +
     "                             [--vault <path>] [--json]\n" +
     "Reconstruct the page graph and the preferences from a bank bundle.\n" +
     "--mode governs the page graph; preferences restore through the audited\n" +
     "preference transaction and are governed by their revision, so a bundle\n" +
-    "behind the vault is refused per-row and named. Exits non-zero when any\n" +
-    "carried preference could not be restored. Page contracts and the sources\n" +
-    "dashboard are reported as carried-not-restored; an unsupported bundle\n" +
-    "schema fails loudly.\n",
+    "behind the vault is refused per-row and named.\n" +
+    "Without --trusted-restore a rule lands unconfirmed, unpinned, at low\n" +
+    "confidence, with a new trial period. A rule this brain holds as\n" +
+    "confirmed, in quarantine or pinned is not changed: with the same words\n" +
+    "it is listed as kept, with other words as failed. A rule you retired\n" +
+    "or that was tombstoned stays so and is listed as failed.\n" +
+    "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
+    "own decision, for a backup you vouch for. A field that stays although\n" +
+    "the bundle gives no value for it is named. A rule you forgot in a brain\n" +
+    "on the store stays forgotten and is listed as failed.\n" +
+    "Let the sync finish first: an import does not know of a decision this\n" +
+    "machine has not received.\n" +
+    "Exits 1 when a carried preference failed; a kept one does not count.\n" +
+    "Page contracts and the sources dashboard are reported as\n" +
+    "carried-not-restored; an unsupported bundle schema fails loudly.\n" +
+    "Of an import with --trusted-restore:\n" +
+    OWNER_CALL_HELP,
   "okf-export":
     "usage: o2b brain okf-export --out <dir> [--vault <path>] [--force]\n" +
     "Write a portable Open Knowledge Format bundle: concepts/, queries/,\n" +
@@ -986,7 +1050,11 @@ export const VERB_HELP: Record<string, string> = {
     "A setting of one machine (snapshots, storage, embeddings, decision-model endpoints)\n" +
     "is refused with the machine-config key to set instead. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
-    "authority, which an agent cannot override; before that it edits the settings file.\n",
+    "authority, which an agent cannot override; before that it edits the settings file.\n" +
+    "Some settings are the owner's alone, each a safety or privacy boundary:\n" +
+    `${[...OPERATOR_ONLY_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
+    "Of set and unset of these:\n" +
+    OWNER_CALL_HELP,
   "migrate-store":
     "usage: o2b brain migrate-store [--wait <seconds>] [--vault <path>] [--json]\n" +
     "       o2b brain migrate-store --dry-run [--vault <path>] [--json]\n" +
@@ -1045,12 +1113,16 @@ export const VERB_HELP: Record<string, string> = {
     "Default is --dry-run; --apply requires --yes and --approval-digest in\n" +
     "non-interactive mode.\n",
   entity:
-    "usage: o2b brain entity <set|get|list|relate|archive|prune|lexicon|merge> [args]\n" +
+    "usage: o2b brain entity <set|get|list|relate|archive|distinct|prune|lexicon|merge> [args]\n" +
     "  set <category> <name> [--alias <a>]... [--body <md>] [--confidence <c>] [--json]\n" +
     "  get <name-or-alias> [--category <c>] [--json]      exit 2 when not found\n" +
     "  list [--category <c>] [--status active|archived] [--json]\n" +
     "  relate <from> <relation> <to> [--from-category <c>] [--to-category <c>] [--json]\n" +
     "  archive <name-or-alias> [--restore] [--category <c>] [--json]\n" +
+    "  distinct <a> <b> [--undo] [--json]                 record that two entities (ids, names or\n" +
+    "                                                     aliases) are not the same: no scan names\n" +
+    "                                                     the pair again and no merge folds it, not\n" +
+    "                                                     with --force either; --undo takes it back\n" +
     "  prune [--confirm] [--include-advisory] [--json]    dry-run default; snapshot before removal;\n" +
     "                                                     advisory verdicts need the opt-in\n" +
     "  lexicon rebuild [--apply] [--json]                 dry-run default; writes only the\n" +
@@ -1144,8 +1216,8 @@ export const VERB_HELP: Record<string, string> = {
     "name; --all on its own does the same.\n",
   merge:
     "usage: o2b brain merge <keep-pref-id> <drop-pref-id>\n" +
-    "                       [--dry-run] [--force] [--vault <path>] [--json]\n" +
-    "                       [--agent <name>]\n" +
+    "                       [--dry-run] [--force] [--drop-details]\n" +
+    "                       [--vault <path>] [--json] [--agent <name>]\n" +
     "Merge two near-duplicate preferences. <keep> retains identity and\n" +
     "principle; <drop> retires with reason 'merged-into' and a\n" +
     "superseded_by wikilink to <keep>. <keep> picks up the sorted-dedup\n" +
@@ -1154,7 +1226,11 @@ export const VERB_HELP: Record<string, string> = {
     "dream pass — not by merge itself.\n" +
     "--dry-run prints the plan and writes nothing.\n" +
     "--force skips the interactive prompt but does NOT bypass invariant\n" +
-    "guards (topic/scope mismatch, pin parity).\n",
+    "guards (topic/scope mismatch, pin parity).\n" +
+    "A merge is refused, and names what is missing, when <drop> holds a\n" +
+    "number, a date in digits or a name of two or more capitalised words\n" +
+    "that <keep> does not. Put it into <keep> first, or pass\n" +
+    "--drop-details to leave it out; --force alone does not.\n",
   export:
     "usage: o2b brain export --format json|llms-txt|transcripts-jsonl\n" +
     "                         [--vault <path>] [--out <path>] [--force]\n" +
@@ -1345,6 +1421,8 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]\n" +
     "The pulse board: what the agents of every project report to the owner and need from the owner.\n" +
     "Every write here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    "Of every subcommand but list, show, trigger, watch and open:\n" +
+    OWNER_CALL_HELP +
     "Open notices hold one current item per subject, newest change first; an agent replaces older open notices with replaces on raise or edit.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
     "A token is a project's letters and a number (o2b4; q3 outside projects), a number of an\n" +
@@ -1670,8 +1748,9 @@ export const VERB_HELP: Record<string, string> = {
   project:
     "usage: o2b brain project <link|list|remove|status> [path] [--vault <path>] [--json]\n" +
     "Link a project directory to its owning vault via a .o2b-vault.json pointer.\n" +
-    "resolveVault honours the nearest pointer above the working directory\n" +
-    "(VAULT_DIR still wins). status reports resolution mode and registry health.\n",
+    "The nearest pointer at or above the working directory names the vault, and\n" +
+    "only one linked on this machine counts (VAULT_DIR still wins). status\n" +
+    "reports resolution mode, a pointer that is not used, and registry health.\n",
   source:
     "usage: o2b brain source <add|list|remove> [path|alias] [--alias <name>] [--vault <path>] [--json]\n" +
     "Read-only recall sources of the active vault. add validates self-links,\n" +

@@ -49,8 +49,12 @@ export function setKey(on: boolean): void {
   else delete process.env[ADVISORY_KEY_VAR];
 }
 
-export async function mcpServer(vault: string, configPath: string): Promise<MCPServer> {
-  const server = new MCPServer({ vault, configPath });
+export async function mcpServer(
+  vault: string,
+  configPath: string,
+  runtime?: ConstructorParameters<typeof MCPServer>[1],
+): Promise<MCPServer> {
+  const server = new MCPServer({ vault, configPath }, runtime);
   await server.handleRequest({
     jsonrpc: JSONRPC_VERSION,
     id: 1,

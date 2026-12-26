@@ -36,6 +36,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { pulseWrite } from "../../../src/core/pulse/handler.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { markerOperation } from "../../helpers/store-migration-site.ts";
 
 const DEVICE = "dev-a";
 const WORKER = join(import.meta.dir, "fixtures", "name-worker.ts");
@@ -190,7 +191,7 @@ describe("a name is one entry record of the owner", () => {
     raise("my-app", "first of my-app");
     const vault = join(mkTemp("o2b-pulse-names-vault-"), "vault");
     mkdirSync(join(vault, "Notes"), { recursive: true });
-    bootstrapBrain(vault);
+    bootstrapBrain(vault, markerOperation());
     writeFileSync(join(vault, "Notes", "secret.md"), "---\nvisibility: [private]\n---\n\nbody\n");
     const written = asDevice(() =>
       writePulseProjectName(handle, "my-app", "See [[Notes/secret]]", {

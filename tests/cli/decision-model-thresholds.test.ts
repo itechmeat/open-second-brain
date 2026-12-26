@@ -637,6 +637,7 @@ describe("shadow messaging", () => {
         keyRequired: true,
         allowInsecureHttp: false,
         timeoutMs: 3000,
+        declaredList: undefined,
         hookBudgetMs: 700,
         maxStateTokens: 32000,
         uses: { dedup: "shadow" } as never,

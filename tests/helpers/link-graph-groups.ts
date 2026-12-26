@@ -19,6 +19,7 @@ export const LINK_GRAPH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<strin
   sessionRefs: ["./session-refs.ts"],
   unlinked: ["./unlinked-mentions.ts"],
   snapshot: ["./graph-index.ts"],
+  noteLinks: ["./note-links.ts"],
 };
 
 /** The values each group takes of a file that two groups share; every other group takes all of its files. */

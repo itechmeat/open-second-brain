@@ -7,7 +7,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
@@ -161,7 +161,13 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./request-floor.ts": { values: ["mayStartRequest"], types: [] },
   "./run.ts": { values: ["runDecision"], types: ["BuiltDecisionState", "DecisionRunResult"] },
   "./state.ts": {
-    values: ["buildCandidateState", "clip", "estimateTokens", "mayLeaveMachine"],
+    values: [
+      "buildCandidateState",
+      "clip",
+      "decisionTextLeavesMachine",
+      "estimateTokens",
+      "mayLeaveMachine",
+    ],
     types: ["CandidateStateResult", "StateCandidate"],
   },
   "./thresholds-fit.ts": { values: ["runThresholdFit"], types: [] },
@@ -219,7 +225,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const VALUE_COUNT = 90;
+const VALUE_COUNT = 91;
 const TYPE_COUNT = 33;
 const PRIVATE_NAME = "resetThresholdsStoreCache";
 

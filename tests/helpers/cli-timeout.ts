@@ -37,6 +37,11 @@ import { OS_PROBE_LIMIT_MS } from "./windows-process-probe.ts";
  *     (.github/workflows/ci.yml, "TypeScript test suite"), as does anyone
  *     running one file, so a flag on a wrapper script would not reach them.
  *
+ * The call covers the hooks of its file as well, but only those registered
+ * after it: a hook keeps the default of the moment it was registered
+ * (probed on bun 1.4.4 and 1.5.0). So it stands above the first hook and
+ * above the first helper that registers one (`tempDirs`, `pinHome`).
+ *
  * Calling it in the test file itself is the one form that behaves the same
  * under `bun test`, `bun test <file>`, and `bun run test`.
  */

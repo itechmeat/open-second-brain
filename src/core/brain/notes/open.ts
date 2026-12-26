@@ -24,6 +24,15 @@ export interface NotesBatchGroup extends Pick<
   "applyWriteBatch"
 > {}
 
+/** The operation group of an edit of a part of a note. */
+export interface NotesPartEditGroup extends Pick<
+  typeof import("./section-edit.ts"),
+  "editedText"
+> {}
+
+/** The operation group of a read of a part of a note. */
+export interface NotesReadGroup extends Pick<typeof import("./read-note.ts"), "readNotePart"> {}
+
 /** The scaffold operation group. */
 export interface NotesScaffoldGroup extends Pick<
   typeof import("./scaffold-stub.ts"),
@@ -44,8 +53,11 @@ export interface NotesSessionGroup
       | "WriteSessionRequestError"
       | "abandonSession"
       | "approveSession"
+      | "noSourcePageNamed"
       | "openArtifactSession"
       | "sessionEnvelope"
+      | "sessionNamesSourcePage"
+      | "sessionTargetWithheld"
     >,
     Pick<
       typeof import("./write-session/panel.ts"),
@@ -78,7 +90,14 @@ export interface NotesPendingGroup extends Pick<
   | "listPendingLane"
   | "listPendingPages"
   | "rejectPendingLane"
+  | "settledEntryIsPrivate"
   | "stageForReview"
+> {}
+
+/** The settlement operation group. */
+export interface NotesSettlementGroup extends Pick<
+  typeof import("./pending/settlement.ts"),
+  "interestFolder" | "recordPendingInterest" | "settledWriteReport"
 > {}
 
 /** The history operation group. */
@@ -122,6 +141,7 @@ export interface NotesWritebackContractGroup extends Pick<
   typeof import("./writeback-contract.ts"),
   | "WRITEBACK_CONTRACT_FINDING"
   | "WRITEBACK_CONTRACT_RECOVERY"
+  | "auditClaudeCodeInstructions"
   | "auditWorkspaceWritebackContract"
   | "resolveShadowedInstructionContracts"
 > {}
@@ -161,11 +181,14 @@ export interface NotesGroups {
   readonly log: NotesLogGroup;
   readonly create: NotesCreateGroup;
   readonly batch: NotesBatchGroup;
+  readonly read: NotesReadGroup;
+  readonly partEdit: NotesPartEditGroup;
   readonly scaffold: NotesScaffoldGroup;
   readonly lifecycle: NotesLifecycleGroup;
   readonly session: NotesSessionGroup;
   readonly artifacts: NotesArtifactsGroup;
   readonly pending: NotesPendingGroup;
+  readonly settlement: NotesSettlementGroup;
   readonly history: NotesHistoryGroup;
   readonly advisories: NotesAdvisoriesGroup;
   readonly markers: NotesMarkersGroup;
@@ -194,11 +217,14 @@ export interface NotesHandle {
   log(): Promise<NotesLogGroup>;
   create(): Promise<NotesCreateGroup>;
   batch(): Promise<NotesBatchGroup>;
+  read(): Promise<NotesReadGroup>;
+  partEdit(): Promise<NotesPartEditGroup>;
   scaffold(): Promise<NotesScaffoldGroup>;
   lifecycle(): Promise<NotesLifecycleGroup>;
   session(): Promise<NotesSessionGroup>;
   artifacts(): Promise<NotesArtifactsGroup>;
   pending(): Promise<NotesPendingGroup>;
+  settlement(): Promise<NotesSettlementGroup>;
   history(): Promise<NotesHistoryGroup>;
   advisories(): Promise<NotesAdvisoriesGroup>;
   markers(): Promise<NotesMarkersGroup>;
@@ -234,6 +260,18 @@ export function openNotes(): NotesHandle {
         applyWriteBatch: writeBatch.applyWriteBatch,
       };
     },
+    async read(): Promise<NotesReadGroup> {
+      const readNote = await import("./read-note.ts");
+      return {
+        readNotePart: readNote.readNotePart,
+      };
+    },
+    async partEdit(): Promise<NotesPartEditGroup> {
+      const sectionEdit = await import("./section-edit.ts");
+      return {
+        editedText: sectionEdit.editedText,
+      };
+    },
     async scaffold(): Promise<NotesScaffoldGroup> {
       const scaffoldStub = await import("./scaffold-stub.ts");
       return {
@@ -263,8 +301,11 @@ export function openNotes(): NotesHandle {
         WriteSessionRequestError: engine.WriteSessionRequestError,
         abandonSession: engine.abandonSession,
         approveSession: engine.approveSession,
+        noSourcePageNamed: engine.noSourcePageNamed,
         openArtifactSession: engine.openArtifactSession,
         sessionEnvelope: engine.sessionEnvelope,
+        sessionNamesSourcePage: engine.sessionNamesSourcePage,
+        sessionTargetWithheld: engine.sessionTargetWithheld,
         dispatchSubmit: panel.dispatchSubmit,
         openPanelSession: panel.openPanelSession,
         submitToPanelSession: panel.submitToPanelSession,
@@ -294,7 +335,16 @@ export function openNotes(): NotesHandle {
         listPendingLane: pendingLanes.listPendingLane,
         listPendingPages: pendingLanes.listPendingPages,
         rejectPendingLane: pendingLanes.rejectPendingLane,
+        settledEntryIsPrivate: pendingLanes.settledEntryIsPrivate,
         stageForReview: pendingLanes.stageForReview,
+      };
+    },
+    async settlement(): Promise<NotesSettlementGroup> {
+      const settlement = await import("./pending/settlement.ts");
+      return {
+        interestFolder: settlement.interestFolder,
+        recordPendingInterest: settlement.recordPendingInterest,
+        settledWriteReport: settlement.settledWriteReport,
       };
     },
     async history(): Promise<NotesHistoryGroup> {
@@ -353,6 +403,7 @@ export function openNotes(): NotesHandle {
       return {
         WRITEBACK_CONTRACT_FINDING: writebackContract.WRITEBACK_CONTRACT_FINDING,
         WRITEBACK_CONTRACT_RECOVERY: writebackContract.WRITEBACK_CONTRACT_RECOVERY,
+        auditClaudeCodeInstructions: writebackContract.auditClaudeCodeInstructions,
         auditWorkspaceWritebackContract: writebackContract.auditWorkspaceWritebackContract,
         resolveShadowedInstructionContracts: writebackContract.resolveShadowedInstructionContracts,
       };

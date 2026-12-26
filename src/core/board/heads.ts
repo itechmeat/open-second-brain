@@ -7,7 +7,9 @@
  * no later applied record of the same group names in `seen`. Two heads
  * with different outcomes are a conflict (`fold.ts`). Claims, notes,
  * evidence, proposals and acknowledgements are additive: they belong to
- * no group and never conflict.
+ * no group and never conflict. An undo names the lifecycle its writer read,
+ * also where it takes back one of these: the fold counts it among the heads
+ * only when it changed the lifecycle.
  */
 
 import type { RecordBody } from "../store-engine/index.ts";
@@ -59,7 +61,7 @@ const EDIT_GROUPS: ReadonlyArray<readonly [string, FieldGroup]> = Object.freeze(
  * The groups a record changes, from its kind and body alone. A create is
  * the first head of the lifecycle only: the other fields it sets have no
  * head until an edit changes them. An undo belongs to the groups its
- * `seen` names, the heads of the group whose change it reverses.
+ * `seen` names: whether it changed the lifecycle, only the fold knows.
  */
 export function groupOfRecord(kind: string, body: RecordBody): FieldGroup[] {
   if (LIFECYCLE_KINDS.has(kind)) return [GROUP_LIFECYCLE];
@@ -96,9 +98,14 @@ export interface HeadsRecord {
 /**
  * The heads of `group` among applied `records` given in fold order: the
  * records of the group that no later record of the group names in its
- * `seen`, in fold order.
+ * `seen`, in fold order. A record `changes` denies is no head, and what it
+ * names counts as named only by a later record that names it.
  */
-export function groupHeads(records: ReadonlyArray<HeadsRecord>, group: FieldGroup): string[] {
+export function groupHeads(
+  records: ReadonlyArray<HeadsRecord>,
+  group: FieldGroup,
+  changes: (record: HeadsRecord) => boolean = () => true,
+): string[] {
   const inGroup = records.filter((record) =>
     groupOfRecord(record.kind, record.body).includes(group),
   );
@@ -107,7 +114,10 @@ export function groupHeads(records: ReadonlyArray<HeadsRecord>, group: FieldGrou
   const heads: string[] = [];
   for (let index = inGroup.length - 1; index >= 0; index--) {
     const record = inGroup[index]!;
-    if (!namedLater.has(record.id)) heads.push(record.id);
+    const isNamed = namedLater.has(record.id);
+    const isChange = changes(record);
+    if (isChange && !isNamed) heads.push(record.id);
+    if (!isChange && !isNamed) continue;
     for (const id of seenOf(record.body, group) ?? []) namedLater.add(id);
   }
   return heads.toReversed();

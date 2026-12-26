@@ -12,7 +12,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { answerClosedQuestions, dreamAnswered } from "../../helpers/closed-answers.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { runTopicAction, TopicActionError } from "../../../src/core/topics/actions.ts";
 import { removeStoreSignal } from "../../../src/core/rules/signal-state.ts";
@@ -48,7 +48,7 @@ async function machineWithRecords(): Promise<Machine> {
   lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   const one = serverIn(a, dir);
   const two = serverIn(a, dir);
   await Promise.all(
@@ -134,7 +134,7 @@ test("the held listing never shows a signal the product forgot", async () => {
   lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   const one = serverIn(a, dir);
   const two = serverIn(a, dir);
   await Promise.all([
@@ -224,7 +224,7 @@ async function topicWithSignals(): Promise<{
   lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   const one = serverIn(a, dir);
   const two = serverIn(a, dir);
   await Promise.all([

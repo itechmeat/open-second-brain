@@ -310,4 +310,58 @@ describe("createNote refuses a target it cannot resolve on disk", () => {
     expect(err.code).toBe("invalid_path");
     expect(existsSync(join(vault, "loop-a", "x.md"))).toBe(false);
   });
+
+  test("a folder of the fixed core is refused by the name of its rule, whatever the settings say", () => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      "schema_version: 1\nvault:\n  ignore_paths:\n",
+    );
+    for (const path of [".ssh/new.md", "deep/.git/new.md"]) {
+      const err = refusal(path);
+      expect(err.code).toBe("excluded");
+      const rule = path.split("/").at(-2);
+      expect(err.message).toBe(`path is excluded by vault.ignore_paths (${rule}): ${path}`);
+    }
+    expect(readdirSync(vault)).toEqual(["Brain"]);
+  });
+
+  test("another case of a core folder is refused too, and no folder is made", () => {
+    const err = refusal(".SSH/new.md");
+    expect(err.code).toBe("excluded");
+    expect(err.message).toBe(
+      "path is in a folder no setting opens to the note tools (fixed-core): .SSH/new.md",
+    );
+    expect(readdirSync(vault)).toEqual([]);
+  });
+
+  test("a target in the core through a link is refused where it lands", () => {
+    mkdirSync(join(vault, ".ssh"));
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    symlinkSync(join(vault, "keys"), join(vault, "again"), "junction");
+    for (const [path, lands] of [
+      ["keys/new.md", ".ssh/new.md"],
+      ["again/deep/new.md", ".ssh/deep/new.md"],
+    ] as const) {
+      const err = refusal(path);
+      expect(err.code).toBe("excluded");
+      expect(err.message).toBe(
+        `path is in a folder no setting opens to the note tools (fixed-core): ${path} resolves to ${lands}`,
+      );
+    }
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
+  test("a target through a link to any other folder is written as before", () => {
+    mkdirSync(join(vault, "Projects", "2027"), { recursive: true });
+    symlinkSync(join(vault, "Projects", "2027"), join(vault, "Current"), "junction");
+    createNote(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      path: "Current/new.md",
+      content: "x",
+      configPath: defaultConfigPath(),
+    });
+    expect(existsSync(join(vault, "Projects", "2027", "new.md"))).toBe(true);
+  });
 });

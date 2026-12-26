@@ -25,13 +25,16 @@ import type {
   NoteTargetPolicy,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
+  SessionBindingPolicy,
   SessionSubmitPolicy,
+  SourcePageLookup,
   NotesLogGroup,
   NotesMarkersGroup,
   NotesPageIdsGroup,
   NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesWalkGroup,
+  StagedWritePort,
 } from "../core/brain/notes/index.ts";
 import type { DigestTopicReview } from "../core/delivery/digest-types.ts";
 import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
@@ -54,7 +57,9 @@ import {
   machinePlace,
   resolveMaintenanceCustomTasksSwitch,
   resolveMaintenanceEmbeddings,
+  resolveAgentName,
   resolveVault,
+  resolveWriteApprovalReportSettled,
 } from "../core/config.ts";
 import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
@@ -120,11 +125,33 @@ export async function loadTransitionImport(): Promise<DreamPassMigration> {
   return { importLateWrites, repairLaneEntryIds };
 }
 
-/** The schema pack read and the write binding check the submit of a write session reads. */
-export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
+/**
+ * The lookup of the page a source already has, bound to what the caller may
+ * read. It loads the ingest, so only a session whose text calls itself a source
+ * page asks for it (`sessionNamesSourcePage`).
+ */
+export async function sourcePageLookup(
+  readable: ((rel: string) => boolean) | undefined,
+): Promise<SourcePageLookup> {
+  const { primarySourcePage } = await import("../core/sources/ingest/ingest.ts");
+  return (vault, claim) => primarySourcePage(vault, claim, readable);
+}
+
+/** The write binding check and the source page lookup the approval of a write session reads. */
+export async function sessionBindingOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionBindingPolicy> {
   const { checkWriteBinding } = await policyGroups("binding");
+  return { checkWriteBinding, primarySourcePage };
+}
+
+/** What the submit of a write session reads: the operations of its commit and the schema pack read. */
+export async function sessionSubmitOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionSubmitPolicy> {
+  const binding = await sessionBindingOperations(primarySourcePage);
   const claims = await (await import("../core/claims/index.ts")).openClaims().groups("schemaPack");
-  return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+  return { ...binding, loadSchemaPack: claims.loadSchemaPack };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */
@@ -141,6 +168,25 @@ async function noteGateOperations() {
 /** The vault scope, write binding and gate operations a note write reads. */
 export async function noteWriteOperations() {
   return { ...(await policyGroups("scope", "binding")), ...(await noteGateOperations()) };
+}
+
+/**
+ * What a tool that may stage a write hands over so that its agent hears of
+ * the verdict at a later session start: the port that notes the interest, or
+ * nothing while the owner has not asked (`write_approval.report_settled`).
+ */
+export async function stagedWriteInterest(ctx: {
+  readonly vault: string;
+  readonly configPath?: string | null;
+  readonly requestIdentity?: { readonly agent: string };
+}): Promise<{ readonly onStaged?: StagedWritePort }> {
+  const configPath = ctx.configPath ?? undefined;
+  if (!resolveWriteApprovalReportSettled(configPath)) return {};
+  const { storesStateDir } = await import("../core/store/store-paths.ts");
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().settlement();
+  const agent = ctx.requestIdentity?.agent ?? resolveAgentName(configPath);
+  const folder = notes.interestFolder(storesStateDir(), ctx.vault, agent);
+  return { onStaged: (write) => notes.recordPendingInterest(folder, write) };
 }
 
 /** The vault map readers a walk over the note roots reads. */
@@ -245,11 +291,13 @@ async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
     describeBytes: migration.describeBytes,
     interruptedSwitch: migration.interruptedSwitch,
     legacyDeviceEvidence: migration.legacyDeviceEvidence,
+    knownVaultId: migration.knownVaultId,
     legacyTreeRemovedRecords: migration.legacyTreeRemovedRecords,
     migrationDir: migration.migrationDir,
     migrationStoreHere: migration.migrationStoreHere,
     misfiledLaneIds: migration.misfiledLaneIds,
     ownMigrationRunRead: migration.ownMigrationRunRead,
+    readLeftFiles: migration.readLeftFiles,
     readSelfHealUpgradeLock: migration.readSelfHealUpgradeLock,
     readSyncCopiesArchive: migration.readSyncCopiesArchive,
     relocationSurface: migration.relocationSurface,
@@ -408,6 +456,7 @@ export async function doctorReadOperations(): Promise<
     computeActiveBudgetPressure: rules.computeActiveBudgetPressure,
     computeTrustVerdict: rules.computeTrustVerdict,
     computeVerificationDelta: rules.computeVerificationDelta,
+    holdsRuleRetiredUnused: rules.holdsRuleRetiredUnused,
     INBOX_FOLDER_STATES: rules.INBOX_FOLDER_STATES,
     lessonIdsInBlockBody: rules.lessonIdsInBlockBody,
     LESSONS_APPROVALS_FILE: rules.LESSONS_APPROVALS_FILE,
@@ -433,6 +482,7 @@ export async function doctorReadOperations(): Promise<
     buildEntityIndex: claims.buildEntityIndex,
     conflictClaimants: claims.conflictClaimants,
     entityIndexOver: claims.entityIndexOver,
+    heldApart: claims.heldApart,
     ENTITY_CONFLICT_KIND: claims.ENTITY_CONFLICT_KIND,
     ENTITY_QUOTE_VARIANT_CAUSE: claims.ENTITY_QUOTE_VARIANT_CAUSE,
     ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
@@ -729,9 +779,11 @@ export async function hygieneScanOperations(): Promise<HygieneScanPort> {
   };
 }
 
-/** The hygiene scan of an operator snapshot, bound to its operations. */
-export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
-  const operations = await hygieneScanOperations();
+/** The hygiene scan of an operator snapshot, bound to its operations as `forReader` gives them. */
+export async function snapshotHygieneScan(
+  forReader: (operations: HygieneScanPort) => Promise<HygieneScanPort>,
+): Promise<SnapshotHygieneScan> {
+  const operations = await forReader(await hygieneScanOperations());
   const { runHygieneScan } = await (
     await import("../core/upkeep/index.ts")
   )

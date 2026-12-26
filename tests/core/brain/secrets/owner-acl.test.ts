@@ -18,12 +18,14 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  accountHome,
   currentWindowsIdentity,
   ownerOnlyAclArgv,
+  parseProfileFolder,
   parseWhoamiUser,
   restrictToOwner,
   system32Tool,
@@ -62,6 +64,40 @@ describe("ownerOnlyAclArgv", () => {
       "/grant:r",
       `*${SID}:(OI)(CI)F`,
     ]);
+  });
+});
+
+describe("accountHome", () => {
+  test("no variable of a process changes it", () => {
+    const file = join(import.meta.dir, "../../../../src/core/runtime/owner-acl.ts");
+    const code = `console.log((await import(${JSON.stringify(file)})).accountHome())`;
+    const home = mkdtempSync(join(tmpdir(), "o2b-account-home-"));
+    try {
+      const child = Bun.spawnSync([process.execPath, "-e", code], {
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+      });
+      expect(child.stdout.toString().trim()).toBe(accountHome());
+    } finally {
+      rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+
+  test("on Windows it is the recorded profile folder, else the home the environment names", () => {
+    expect(accountHome("win32", () => "C:\\Users\\ada")).toBe("C:\\Users\\ada");
+    expect(accountHome("win32", () => null)).toBe(homedir());
+  });
+
+  test("the folder is read from what the registry tool prints", () => {
+    const printed = (value: string): string =>
+      `\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\x\\ProfileList\\${SID}\r\n` +
+      `    ProfileImagePath    REG_EXPAND_SZ    ${value}\r\n\r\n`;
+    expect(parseProfileFolder(printed("C:\\Users\\ada"))).toBe("C:\\Users\\ada");
+    expect(parseProfileFolder(printed("D:\\People\\Ada Smith"))).toBe("D:\\People\\Ada Smith");
+    // Not certain in the code page of a console, or not a folder as it stands.
+    for (const value of ["C:\\Users\\ren\uFFFD", "C:\\Users\\ren?", "%systemroot%\\x", "ada"]) {
+      expect(parseProfileFolder(printed(value)), value).toBeNull();
+    }
+    expect(parseProfileFolder("ERROR: The system was unable to find the key.")).toBeNull();
   });
 });
 

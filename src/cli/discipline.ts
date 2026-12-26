@@ -6,6 +6,7 @@
 
 import { defaultConfigPath, resolveVault } from "../core/config.ts";
 import { runDisciplineReport } from "../core/discipline/report.ts";
+import { CliError, refuseBlankValue, vaultFolder } from "./argparse.ts";
 
 const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -21,14 +22,7 @@ function resolveDisciplineVault(flagVal: string | undefined, configPath: string 
   return vault;
 }
 
-export async function disciplineReportVerb(args: string[], defaultVault: string): Promise<number> {
-  let vault = defaultVault;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--vault" && args[i + 1]) {
-      vault = args[i + 1]!;
-      i++;
-    }
-  }
+export async function disciplineReportVerb(vault: string): Promise<number> {
   const res = runDisciplineReport({ configPath: defaultConfigPath(), vault });
   if (res.status === "disabled") {
     process.stderr.write(
@@ -40,26 +34,36 @@ export async function disciplineReportVerb(args: string[], defaultVault: string)
   return 0;
 }
 
+/** `--vault` and `--config`, in either spelling. */
+const VALUE_FLAG_RE = /^--(vault|config)(?:=(.*))?$/s;
+
+/**
+ * The `--vault` of the command line, the last one when it is given twice.
+ * `--config` is read by the router and only checked here: a blank value of
+ * either is refused, as the flag parser of the other commands refuses it.
+ */
+function givenVault(argv: ReadonlyArray<string>): string | undefined {
+  let vault: string | undefined;
+  for (let i = 0; i < argv.length && argv[i] !== "--"; i++) {
+    const match = VALUE_FLAG_RE.exec(argv[i]!);
+    if (match === null) continue;
+    const name = match[1]!;
+    const value = match[2] ?? argv[++i];
+    if (value === undefined) throw new CliError(`flag --${name} requires a value`);
+    refuseBlankValue(name, value);
+    if (name === "vault") vault = vaultFolder(value);
+  }
+  return vault;
+}
+
 export async function handleDisciplineSubcommand(argv: ReadonlyArray<string>): Promise<number> {
   const verb = argv[0];
-  const rest = argv.slice(1) as string[];
-
-  // Extract --vault from the full argv (before or after the verb) so we can
-  // resolve the default vault once for all subcommands.
-  let vaultFlag: string | undefined;
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--vault" && argv[i + 1]) {
-      vaultFlag = argv[i + 1];
-      break;
-    }
-  }
 
   switch (verb) {
-    case "report": {
-      const config = defaultConfigPath();
-      const vault = resolveDisciplineVault(vaultFlag, config);
-      return await disciplineReportVerb(rest, vault);
-    }
+    case "report":
+      return await disciplineReportVerb(
+        resolveDisciplineVault(givenVault(argv), defaultConfigPath()),
+      );
     default:
       process.stderr.write(`error: unknown discipline subcommand: ${verb ?? "(none)"}\n`);
       return 2;

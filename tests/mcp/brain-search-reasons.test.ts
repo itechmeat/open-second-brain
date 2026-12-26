@@ -106,6 +106,7 @@ describe("brain_search iterative cache keys", () => {
         sessionFocus: null,
         tuned: null,
         planHash,
+        semanticLaneQuery: null,
       });
       if (probe.slot === null) throw new Error("cache probe returned no slot");
       return probe.slot.key;

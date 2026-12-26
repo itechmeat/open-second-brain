@@ -71,10 +71,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/vault-seed.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/yaml-parse.ts",
       "until": "core/text claims this file and the import uses its door"
     },
@@ -105,10 +101,6 @@
     {
       "imports": "core/reliability/audit.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/shell-quote.ts",
-      "until": "core/text claims this file and the import uses its door"
     },
     {
       "imports": "core/snapshots/snapshot-gate.ts",
@@ -247,6 +239,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/reader.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/reference-privacy.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -271,6 +267,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/store-inspect.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/store-only.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -292,6 +292,10 @@
     },
     {
       "imports": "core/store/switch-facts.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/ulid.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

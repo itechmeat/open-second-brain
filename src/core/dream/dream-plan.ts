@@ -312,6 +312,8 @@ export interface NotedRedundantPlan {
 }
 
 export interface RetainPinnedPlan {
+  /** Not in a plan that an earlier release froze. */
+  readonly slug?: string;
   /** Pre-rendered `[[pref-id|principle]]` wikilink for the pinned pref. */
   readonly preference: string;
   readonly reason: BrainRetiredReason;

@@ -9,7 +9,8 @@
 
 import type { DegradationNotice } from "../../integrity/index.ts";
 import { listVaultBasenames } from "../../vault.ts";
-import { withoutPrivateEntries } from "../log-events-at-reach.ts";
+import { readerRefView } from "../artifact-ref-view.ts";
+import { logEntriesAtReach } from "../log-events-at-reach.ts";
 import { listLogMarkdownFiles } from "../log-jsonl.ts";
 import { parseLogDayFile, type BrainLogEntry } from "../log.ts";
 import { brainDirs } from "../paths.ts";
@@ -17,6 +18,7 @@ import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { parseArtifactRef } from "../wikilink.ts";
 import type { DoctorCheck, DoctorCheckContext } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
+import { readableBelowLocal, withholdsPrivate } from "./store-check.ts";
 import { forwardSweepNotices, reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 
 /** Subsystem name the shard discovery reports an unreadable path under. */
@@ -92,25 +94,29 @@ function evidencePreferenceSources(e: BrainLogEntry): { readonly sources?: Reado
 
 /**
  * The `apply-evidence` events an evidence lint may quote: every one for
- * the operator's own shell, and none of the store's `private` partition
- * for a caller that withholds it. Both lints below put the event's
- * timestamp and artifact name into their message, so a private event
- * quoted to a remote caller would disclose private activity. Neither
- * lint has a fixer, so leaving a private event out hides a finding from
- * that caller only and changes no repair.
+ * the operator's own shell, and for a caller below local reach only the
+ * rows of the log that caller may see. Both lints below put the event's
+ * timestamp and artifact name into their message, so any other row
+ * quoted there would disclose private activity. Neither lint has a
+ * fixer, so leaving an event out hides a finding from that caller only
+ * and changes no repair.
  */
-function quotableEvidence(
-  logs: DoctorCheckContext["logs"],
-  withholdsPrivate: boolean | undefined,
-): BrainLogEntry[] {
-  const out: BrainLogEntry[] = [];
-  for (const { entries } of logs) {
-    for (const e of withoutPrivateEntries(entries, withholdsPrivate === true)) {
-      if (e.eventType === BRAIN_LOG_EVENT_KIND.applyEvidence) out.push(e);
-    }
-  }
-  return out;
+function quotableEvidence(ctx: DoctorCheckContext): ReadonlyArray<BrainLogEntry> {
+  const judged = QUOTABLE.get(ctx);
+  if (judged !== undefined) return judged;
+  const refs = readerRefView(ctx.vault, readableBelowLocal(ctx), withholdsPrivate(ctx));
+  const quotable = ctx.logs.flatMap(({ entries }) =>
+    logEntriesAtReach(
+      refs,
+      entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.applyEvidence),
+    ),
+  );
+  QUOTABLE.set(ctx, quotable);
+  return quotable;
 }
+
+/** The answer of {@link quotableEvidence} for one pass: two checks ask, and each row is judged on disk. */
+const QUOTABLE = new WeakMap<DoctorCheckContext, ReadonlyArray<BrainLogEntry>>();
 
 /**
  * `malformed-evidence-range`: walks every `apply-evidence` event,
@@ -120,8 +126,8 @@ function quotableEvidence(
  */
 export const evidenceRangeCheck: DoctorCheck = {
   failSoft: true,
-  run({ logs, withholdsPrivate }, { issues }) {
-    for (const e of quotableEvidence(logs, withholdsPrivate)) {
+  run(ctx, { issues }) {
+    for (const e of quotableEvidence(ctx)) {
       const artifact = e.body["artifact"];
       if (typeof artifact !== "string") continue;
       const parsed = parseArtifactRef(artifact);
@@ -160,9 +166,9 @@ const ORPHAN_EVIDENCE_SITE = "brain.doctor.orphanEvidence";
  */
 export const orphanEvidenceCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, logs, withholdsPrivate }, { issues, uncertain }) {
+  run(ctx, { issues, uncertain }) {
     const notices: DegradationNotice[] = [];
-    const basenames: ReadonlySet<string> = listVaultBasenames(vault, {
+    const basenames: ReadonlySet<string> = listVaultBasenames(ctx.vault, {
       notices,
       site: ORPHAN_EVIDENCE_SITE,
     });
@@ -173,7 +179,7 @@ export const orphanEvidenceCheck: DoctorCheck = {
         "references against, so a reference that resolves under it reads as orphaned here",
       uncertain,
     });
-    for (const e of quotableEvidence(logs, withholdsPrivate)) {
+    for (const e of quotableEvidence(ctx)) {
       const artifact = e.body["artifact"];
       if (typeof artifact !== "string") continue;
       const target = parseArtifactRef(artifact).target;

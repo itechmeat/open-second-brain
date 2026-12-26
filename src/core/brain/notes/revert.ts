@@ -56,16 +56,19 @@ import {
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift, isLockedPage } from "../../fs-atomic.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
+import { leadsIntoCore } from "../../vault.ts";
 import { writeImagePath } from "../../state/machine-state-paths.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import type { NoteViewGuardPolicy } from "./note-walk.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
+import { isPrivatePageFile } from "../../store/dual-write-records.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { listNoteWrites, type NoteWriteRecord } from "./write-log.ts";
 import {
@@ -132,13 +135,21 @@ export const NOTE_REVERT_REFUSAL = Object.freeze({
    */
   alreadyReverted: "already-reverted",
   /**
-   * The recorded target is not a path inside this vault: a corrupt log
-   * line, a hand-appended one, a crafted one. Distinct from
+   * The recorded target is not a path inside this vault, or it lies in a
+   * version control or key folder, where no note is written: a corrupt log
+   * line, a hand-appended one, a crafted one, or a folder that became a
+   * link after the write. Distinct from
    * `unrecorded`, which is a fact about BYTES that could not be read at
    * a path this vault owns; this is a fact about the log, and no revert
    * of such a target could ever be safe.
    */
   targetInvalid: "target-invalid",
+  /**
+   * The owner locked the note by the line `locked: true` in its front matter.
+   * The revert is possible once that line is taken out in an editor. Spelled
+   * as every tool and command spells this refusal.
+   */
+  pageLocked: "PAGE_LOCKED",
 } as const);
 
 export type NoteRevertRefusal = (typeof NOTE_REVERT_REFUSAL)[keyof typeof NOTE_REVERT_REFUSAL];
@@ -322,6 +333,16 @@ function readCurrent(abs: string): CurrentBytes {
   }
 }
 
+/** What the apply did to one target: the bytes before and after it, or why it left it. */
+type RevertOutcome =
+  | {
+      readonly before: string | null;
+      readonly after: string | null;
+      /** Whether the note was private before the revert: nothing tells it once the note is gone. */
+      readonly wasPrivate: boolean;
+    }
+  | { readonly refusal: NoteRevertRefusal };
+
 /** The digest of what is on disk now, in the entry's vocabulary. */
 function hashOf(current: CurrentBytes): string {
   if (current.kind === "bytes") return sha256Hex(current.bytes);
@@ -448,10 +469,21 @@ function interleaves(
   });
 }
 
+/** The file a revert of `target` would touch; throws where no note may be written. */
+function revertTargetPath(vault: string, target: string): string {
+  const abs = ensureInsideVault(join(vault, target), vault);
+  // The path opened, not the text of the log: a leading slash names a file
+  // of the vault here.
+  if (leadsIntoCore(vault, abs)) {
+    throw new Error(`${target} lies in a version control or key folder: no note is written there`);
+  }
+  return abs;
+}
+
 /**
  * Resolve one target, applying the design's rules in the order they are
- * stated: what cannot be judged, then what would destroy unrecorded
- * work, then what would undo somebody else's write, then what is already
+ * stated: what cannot be judged, then what the owner locked, then what
+ * would destroy unrecorded work, then what would undo somebody else's write, then what is already
  * done, and only then the two actions.
  */
 function planTarget(
@@ -469,7 +501,7 @@ function planTarget(
   // every other note with it.
   let abs: string;
   try {
-    abs = ensureInsideVault(join(vault, target), vault);
+    abs = revertTargetPath(vault, target);
   } catch {
     return refuse(
       target,
@@ -484,6 +516,9 @@ function planTarget(
 
   if (current.kind === "unreadable") {
     return refuse(target, writes, NOTE_REVERT_REFUSAL.unrecorded, hashNow, oldest.hash_before);
+  }
+  if (current.kind === "bytes" && isLockedPage(abs, current.bytes)) {
+    return refuse(target, writes, NOTE_REVERT_REFUSAL.pageLocked, hashNow, oldest.hash_before);
   }
   if (hashNow !== newest.hash_after) {
     return refuse(target, writes, NOTE_REVERT_REFUSAL.drift, hashNow, oldest.hash_before);
@@ -669,7 +704,10 @@ export function applyNoteRevert(
     (e) => e.action === NOTE_REVERT_ACTION.refuse,
   );
   const recorded: NoteRevertRecorded[] = [];
-  const record = (entry: NoteRevertEntry, before: string | null, after: string | null): void => {
+  const record = (
+    entry: NoteRevertEntry,
+    { before, after, wasPrivate }: Exclude<RevertOutcome, { readonly refusal: unknown }>,
+  ): void => {
     applied.push(entry);
     recorded.push(
       recordedRow(
@@ -680,6 +718,7 @@ export function applyNoteRevert(
           before: before === null ? null : { bytes: before },
           after: after === null ? null : { bytes: after },
           timestamp,
+          storePrivate: wasPrivate,
           platformDirsEnv: opts.platformDirsEnv,
           ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
           ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
@@ -705,43 +744,51 @@ export function applyNoteRevert(
         // below has to stay lexically inside this gate's argument list,
         // which is what the destructive-site census reads.
         try {
-          const abs = ensureInsideVault(join(vault, entry.target), vault);
-          const current = readCurrent(abs);
-          if (entry.action === NOTE_REVERT_ACTION.delete) {
-            // The plan proved the bytes are the ones the newest selected
-            // write left, so `current` is those bytes; keeping an image
-            // of them is what makes this delete itself revertible.
-            if (current.kind !== "bytes") {
-              refused.push({
-                ...entry,
-                action: NOTE_REVERT_ACTION.refuse,
-                reason: NOTE_REVERT_REFUSAL.unrecorded,
-              });
-              continue;
+          const abs = revertTargetPath(vault, entry.target);
+          // Read, judge and write under the note's lock: a write that lands
+          // after the plan read the note is drift, never overwritten.
+          const outcome = withNoteLock(abs, (): RevertOutcome => {
+            const current = readCurrent(abs);
+            if (current.kind === "bytes" && isLockedPage(abs, current.bytes)) {
+              return { refusal: NOTE_REVERT_REFUSAL.pageLocked };
             }
-            storeBeforeImage(vault, current.bytes);
-            unlinkSync(abs);
-            record(entry, current.bytes, null);
-            continue;
+            if (entry.action === NOTE_REVERT_ACTION.delete && current.kind !== "bytes") {
+              return { refusal: NOTE_REVERT_REFUSAL.unrecorded };
+            }
+            if (hashOf(current) !== entry.hash_now) return { refusal: NOTE_REVERT_REFUSAL.drift };
+            const before = current.kind === "bytes" ? current.bytes : null;
+            const wasPrivate = before !== null && isPrivatePageFile(abs, vault);
+            if (entry.action === NOTE_REVERT_ACTION.delete) {
+              // The plan proved the bytes are the ones the newest selected
+              // write left, so `current` is those bytes; keeping an image
+              // of them is what makes this delete itself revertible.
+              if (before !== null) storeBeforeImage(vault, before);
+              unlinkSync(abs);
+              return { before, after: null, wasPrivate };
+            }
+            // A restore verifies the image against the digest the plan
+            // sealed BEFORE it writes: restoring bytes that are not the
+            // ones recorded is the one failure a revert must never have,
+            // and a corrupt or vanished image is the same answer the plan
+            // gives.
+            const bytes = readImage(vault, entry.hash_to);
+            if (bytes === null) return { refusal: NOTE_REVERT_REFUSAL.imageMissing };
+            if (before !== null) storeBeforeImage(vault, before);
+            mkdirSync(dirname(abs), { recursive: true });
+            try {
+              atomicWriteFileSync(abs, bytes, { expectBefore: before });
+            } catch (err) {
+              if (!isFileDrift(err)) throw err;
+              return { refusal: NOTE_REVERT_REFUSAL.drift };
+            }
+            return { before, after: bytes, wasPrivate };
+          });
+          if ("refusal" in outcome) {
+            const { refusal: reason } = outcome;
+            refused.push({ ...entry, action: NOTE_REVERT_ACTION.refuse, reason });
+          } else {
+            record(entry, outcome);
           }
-          // A restore verifies the image against the digest the plan
-          // sealed BEFORE it writes: restoring bytes that are not the
-          // ones recorded is the one failure a revert must never have,
-          // and a corrupt or vanished image is the same answer the plan
-          // gives.
-          const bytes = readImage(vault, entry.hash_to);
-          if (bytes === null) {
-            refused.push({
-              ...entry,
-              action: NOTE_REVERT_ACTION.refuse,
-              reason: NOTE_REVERT_REFUSAL.imageMissing,
-            });
-            continue;
-          }
-          if (current.kind === "bytes") storeBeforeImage(vault, current.bytes);
-          mkdirSync(dirname(abs), { recursive: true });
-          atomicWriteFileSync(abs, bytes);
-          record(entry, current.kind === "bytes" ? current.bytes : null, bytes);
         } catch (err) {
           failed.push({
             target: entry.target,

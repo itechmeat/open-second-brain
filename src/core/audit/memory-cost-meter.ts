@@ -37,6 +37,8 @@ import {
 } from "./continuity/telemetry-facts.ts";
 import { logDayReader } from "./log-days.ts";
 import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
+import type { BrainLogEntry } from "../brain/log.ts";
+import type { ContinuityRecord } from "./continuity/types.ts";
 
 /** Countable memory-write categories the meter folds against reads. */
 export type MemoryWriteKind = "feedback" | "apply_evidence" | "note" | "host_memory_write";
@@ -63,6 +65,10 @@ export interface MemoryWriteFilter {
    * store's `private` partition is not counted. Default false.
    */
   readonly withholdsPrivate?: boolean;
+  /** Whether the caller may see a log entry; one it may not see is not counted. */
+  readonly entryShown?: ((entry: BrainLogEntry) => boolean) | undefined;
+  /** The same for a continuity record. */
+  readonly recordShown?: ((record: ContinuityRecord) => boolean) | undefined;
 }
 
 export interface MemoryWriteSummary {
@@ -103,6 +109,7 @@ export function summarizeMemoryWrites(
       const kind = LOG_EVENT_TO_WRITE_KIND[entry.eventType];
       if (kind === undefined) continue;
       if (!withinBounds(entry.timestamp, filter)) continue;
+      if (filter.entryShown?.(entry) === false) continue;
       bump(kind);
     }
   }
@@ -114,7 +121,9 @@ export function summarizeMemoryWrites(
     ...(filter.since !== undefined ? { since: filter.since } : {}),
     ...(filter.until !== undefined ? { until: filter.until } : {}),
   });
-  for (let i = 0; i < hostWrites.length; i += 1) bump("host_memory_write");
+  for (const record of hostWrites) {
+    if (filter.recordShown?.(record) !== false) bump("host_memory_write");
+  }
 
   return Object.freeze({ total, by_kind: Object.freeze(byKind) });
 }
@@ -135,7 +144,10 @@ export const DEFAULT_MEMORY_COST_WEIGHTS: MemoryCostWeights = Object.freeze({ wr
  */
 export const DEFAULT_WRITE_HEAVY_RATIO = 1;
 
-export interface MemoryCostMeterOptions {
+export interface MemoryCostMeterOptions extends Pick<
+  MemoryWriteFilter,
+  "entryShown" | "recordShown"
+> {
   readonly since?: string;
   readonly until?: string;
   /** Override per-operation weights; missing fields fall back to unit weights. */
@@ -185,8 +197,12 @@ export function computeMemoryCostMeter(
   const writes = summarizeMemoryWrites(vault, {
     ...filter,
     withholdsPrivate: options.withholdsPrivate === true,
+    entryShown: options.entryShown,
+    recordShown: options.recordShown,
   });
-  const readSummary = summarizeRecallTelemetryRecords(listRecallTelemetry(vault, filter));
+  const readSummary = summarizeRecallTelemetryRecords(
+    listRecallTelemetry(vault, filter).filter((record) => options.recordShown?.(record) !== false),
+  );
   const reads = { total: readSummary.total, by_mode: readSummary.by_mode };
 
   const weights = resolveWeights(options.weights);

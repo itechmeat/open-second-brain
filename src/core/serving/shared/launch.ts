@@ -28,6 +28,8 @@ export type McpLaunch =
   | {
       readonly kind: "serve";
       readonly scope: ToolScope;
+      /** Whether the server only reads (`--read-only`, or the variable of the caller). */
+      readonly readOnly: boolean;
       readonly serverName: string;
       readonly capabilityWindow: RuntimeCapabilityWindow | undefined;
       readonly hostTarget: InstallTargetId | undefined;

@@ -23,14 +23,14 @@ import { assertLaneWrite, readLanePage, rewriteLaneText } from "../../store/lane
 import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 import { storeLogDays } from "../../audit/log-days.ts";
 import { storeRecordPages } from "../../rules/memory-pages.ts";
-import { brainDirs } from "../paths.ts";
+import { BRAIN_PROFILE_FILE, BRAIN_ROOT_REL, brainDirs } from "../paths.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 
 /** Milliseconds in one second, for the `maxAgeSeconds` conversion. */
 const MS_PER_SECOND = 1000;
 
-export const PROFILE_DOC_REL = join("Brain", "profile.md");
+export const PROFILE_DOC_REL = join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE);
 export const O2BFS_MARKER_FILE = ".o2bfs";
 
 export interface ProfileDoc {

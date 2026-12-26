@@ -36,11 +36,21 @@ import { convertPass, dualWritePool, type ConvertHooks } from "./convert.ts";
 import { closeRunRecords, loadJournalAndUnmarked, migrationDir } from "./journal.ts";
 import { MigrationScratch, SCRATCH_DIR, sweepDeadScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
-import { journalScopeFor } from "./backup.ts";
+import { loggedMigrationRuns } from "./auto-probe.ts";
+import { journalScopeFor, knownVaultId, markerWait, readMigrationBackup } from "./backup.ts";
+import {
+  firstMachineWait,
+  MigrationWaitingError,
+  mustWait,
+  type CutWait,
+} from "./migration-records.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { sameVaultPath } from "../state/layout.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
-import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { settleEarly, type MissingText } from "./import-batch.ts";
+import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 
@@ -67,6 +77,17 @@ export interface TransitionImportOptions {
    * from an archive, or under a rollback, does not.
    */
   readonly recordWatermark?: boolean;
+  /**
+   * A person reads the result: the older files it names are not named again.
+   * Any other import keeps them for the next result a person reads, and for
+   * the doctor.
+   */
+  readonly named?: true;
+  /**
+   * The caller knows that this machine may import the tree, and asks for no
+   * {@link lateImportWait}: a rollback, of the vault its backup names.
+   */
+  readonly ownTree?: boolean;
   /** For the preference pages it imports. */
   readonly preferenceText: PreferenceBodies;
   /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
@@ -84,17 +105,69 @@ export interface TransitionResult {
   readonly unparseable: number;
   /** Of `unparseable`, the items of a partition this machine does not hold (retried later). */
   readonly held_back: number;
+  /**
+   * The files whose page has a later text in the store, or was removed
+   * there: imported as an earlier version, which wins over neither. Among
+   * them the rules of which the store holds a later state, which stays
+   * beside the words of the file. By vault-relative path; absent when there
+   * are none.
+   */
+  readonly older_than_store?: ReadonlyArray<string>;
+  /**
+   * The files that are open and were imported as private, because the store
+   * holds their page as private. By vault-relative path; absent when there
+   * are none.
+   */
+  readonly kept_private?: ReadonlyArray<string>;
+  /**
+   * The files left for a later import, because the store has a record whose
+   * text has not arrived and may be a later one of the same page. By
+   * vault-relative path; absent when there are none.
+   */
+  readonly waiting_for_store?: ReadonlyArray<string>;
+  /** The lines of the store those files wait for; with `waiting_for_store` only. */
+  readonly missing_texts?: ReadonlyArray<MissingText>;
   /** Devices still writing the legacy layout. */
   readonly legacy_devices: ReadonlyArray<string>;
 }
 
-/** Import late legacy writes into the store of a switched machine. */
+/**
+ * What the import of late legacy writes of `vault` waits for, or null: the
+ * same two questions a migration asks before it writes, for a switched
+ * machine whose tree came or came back after the switch. Which vault is
+ * this, and, where this machine did not migrate it itself, is everything
+ * the other machines imported of it here. An import without the answers
+ * records items a second time.
+ */
+export function lateImportWait(vault: string, store: StoreHandle): CutWait | null {
+  // Only the tree travels between machines: what else a vault holds of the
+  // legacy layout is this device's alone, and no other machine imported it.
+  if (!Object.keys(legacyFileStamps(vault)).some((rel) => rel.startsWith(`${BRAIN_ROOT_REL}/`))) {
+    return null;
+  }
+  const marker = markerWait(vault, store);
+  if (marker !== null && marker.markerKnown !== true) return marker;
+  // Its own migration of this vault waited for the first machine already.
+  const own = readMigrationBackup(migrationDir(store))?.vault ?? null;
+  const id = knownVaultId(vault, store);
+  if (own !== null && (sameVaultPath(own.path, vault) || (id !== null && own.vault_id === id))) {
+    return null;
+  }
+  // The log of the tree tells of a migration whose records are still on their way.
+  const wait = firstMachineWait(store, loggedMigrationRuns(vault));
+  return mustWait(wait) ? wait : null;
+}
+
+/**
+ * Import late legacy writes into the store of a switched machine. Throws
+ * {@link MigrationWaitingError} while {@link lateImportWait} names a wait.
+ */
 export function importLateLegacyWrites(
   vault: string,
   at: ImportPlace,
   store: StoreHandle,
   agent: string,
-  vaultId: string | null,
+  given: string | null,
   options: TransitionImportOptions,
 ): TransitionResult {
   // Before the lock, and past every catch that counts an item it cannot read.
@@ -104,9 +177,15 @@ export function importLateLegacyWrites(
   const release = acquireTransitionImportLock(dir, at, options.waitMs);
   try {
     closeRunRecords(dir);
-    // `vaultId` is the vault's marker id, read by the caller before the
-    // removal moved the marker into its archive with the rest of the tree.
-    const scope = journalScopeFor(options.identityOf ?? vault, store.device, dir, vaultId);
+    // `given` is the vault's id as the caller read it, before the removal
+    // moved the marker into its archive with the rest of the tree.
+    const source = options.identityOf ?? vault;
+    if (options.identityOf === undefined && options.ownTree !== true) {
+      const wait = lateImportWait(vault, store);
+      if (wait !== null) throw new MigrationWaitingError(wait, store.storeId);
+    }
+    const vaultId = given ?? knownVaultId(source, store);
+    const scope = journalScopeFor(source, store.device, dir, vaultId);
     // The journal and the items a pass saw have an entry per legacy item:
     // they move to a temporary file in the migration folder once they grow
     // (`spill-map.ts`), so one late write costs no memory per item.
@@ -181,6 +260,7 @@ function importUnderLock(
     pool: dualWritePool(store, journal, scope, unmarked),
     preferenceText: options.preferenceText,
     scratch,
+    left: new LeftFileNotes(dir, options.identityOf ?? vault, vault),
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),
   };
@@ -188,6 +268,8 @@ function importUnderLock(
   let passes = 0;
   let unparseable = 0;
   let heldBack = 0;
+  let waits: ReadonlyArray<string> = [];
+  let missing: ReadonlyArray<MissingText> = [];
   let converged = false;
   // Every pass's devices: a shard renamed or removed between passes, or a
   // stop at the cap, must not drop a device from the removal gate.
@@ -203,6 +285,8 @@ function importUnderLock(
     imported += pass.imported;
     unparseable = pass.problems.length;
     heldBack = pass.heldBack;
+    waits = pass.waits;
+    missing = pass.missing;
     for (const device of pass.devices) seen.add(device);
     if (pass.imported === 0) {
       converged = true;
@@ -212,15 +296,27 @@ function importUnderLock(
   // Only a converged import says what it read is in the store.
   if (incremental !== undefined && converged) saveIncrementalReads(dir, vault, incremental);
   const legacy = legacyDevices(store, [...seen]);
+  const early = settleEarly(store, ctx.left);
   if (options.recordWatermark === true) {
-    recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack });
+    recordImportWatermark(store, vault, {
+      stamps,
+      devices: legacy,
+      converged,
+      heldBack,
+      waits: [...waits, ...early],
+    });
   }
+  ctx.left.setWaiting(waits);
+  const left = ctx.left.report();
+  if (options.named === true) ctx.left.named();
   return {
     imported,
     passes: Math.min(passes, TRANSITION_MAX_PASSES),
     converged,
     unparseable,
     held_back: heldBack,
+    ...left,
+    ...(waits.length > 0 ? { waiting_for_store: waits.toSorted(), missing_texts: missing } : {}),
     legacy_devices: legacy,
   };
 }

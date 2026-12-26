@@ -267,7 +267,7 @@ test("brain_search evidence_pack returns missing terms and why_retrieved", async
     evidence_pack: true,
     limit: 5,
   });
-  const body = extractToolResult(resp);
+  const body = extractFullBody(resp);
   const evidencePack = body["evidence_pack"] as { missing_terms: string[] };
   const results = body["results"] as Array<{ why_retrieved: string[] }>;
 
@@ -655,4 +655,19 @@ test("brain_search with the knob on but the flag omitted is byte-identical to th
         savedEnv["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"];
     }
   }
+});
+
+test("brain_search with a start date gives the notes from before it under before_window", async () => {
+  writeMd("notes/old.md", "# Old price\n\nThe zeppelin cost nine on 2026-03-15.");
+  await indexVault(resolveSearchConfig({ searchOperations, ...host(), vault, configPath }));
+  const server = makeServer();
+  await initialize(server);
+  const ask = async (more: Record<string, unknown>) =>
+    extractFullBody(await call(server, "brain_search", { query: "zeppelin", ...more }));
+  const dated = await ask({ since: "2026-04-01", until: "2026-04-30" });
+  expect(dated["results"]).toEqual([]);
+  expect(dated["before_window"]).toEqual([
+    { path: "notes/old.md", title: "Old price", date: "2026-03-15", source: "body" },
+  ]);
+  expect("before_window" in (await ask({}))).toBe(false);
 });

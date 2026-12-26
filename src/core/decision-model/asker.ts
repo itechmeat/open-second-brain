@@ -183,7 +183,7 @@ export function openDecisionAsker(context: DecisionModelContext): DecisionAsker 
     if (current.status !== "active" || current.uses[request.use] === "off") {
       return { status: "off", requests: 0 };
     }
-    if (!mayShareRecord(current, request.use, request.privateRecord)) {
+    if (!mayShareRecord(current, request.use, request.privateRecord, context.env)) {
       return { status: "degraded", reason: "egress_refused", requests: 0 };
     }
     let requests = 0;
@@ -260,7 +260,7 @@ export function openDecisionAsker(context: DecisionModelContext): DecisionAsker 
       return decisionModelModeFor(open(), use);
     },
     mayShare(use, privateRecord) {
-      return mayShareRecord(open(), use, privateRecord);
+      return mayShareRecord(open(), use, privateRecord, context.env);
     },
     mayStart(nowMs, untilMs) {
       return mayStartRequest(nowMs, untilMs, open().timeoutMs);

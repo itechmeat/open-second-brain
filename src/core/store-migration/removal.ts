@@ -89,6 +89,7 @@ import {
   entriesOf,
   entryAt,
   filesCutShort,
+  knownVaultId,
   prepareCopiesFolder,
   readMigrationBackup,
   sameEntry,
@@ -249,6 +250,11 @@ export type RemovalResult =
       /** Devices still on the legacy layout that a forced removal leaves behind. */
       readonly stopped: ReadonlyArray<string>;
       readonly imported: number;
+      /** As the import of late writes names them (`TransitionResult`); they are in the archive now. */
+      readonly older_than_store?: ReadonlyArray<string>;
+      readonly kept_private?: ReadonlyArray<string>;
+      /** Files a forced removal archived although a text of the store they wait for is missing. */
+      readonly waiting_for_store?: ReadonlyArray<string>;
     } & SilenceReport);
 
 /**
@@ -439,7 +445,10 @@ function replacedFolderClause(replaced: string | undefined): string {
   return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
 }
 
-/** A removal that stopped after a move, with the folder of the versions the move replaced. */
+/**
+ * A removal that stopped with the tree in the vault or partly moved, and the
+ * folder of the versions a move replaced.
+ */
 export class RemovalStoppedError extends Error {
   override readonly name = "RemovalStoppedError";
   private readonly reason: string;
@@ -449,6 +458,8 @@ export class RemovalStoppedError extends Error {
     summary: string,
     readonly replaced: string | undefined,
     cause?: unknown,
+    /** The files that wait for a text of the store: never in the message, which others read too. */
+    readonly waiting: ReadonlyArray<string> = [],
   ) {
     super(summary + replacedFolderClause(replaced), cause === undefined ? undefined : { cause });
     this.reason = summary;
@@ -555,7 +566,7 @@ function refuseLostRoots(vault: string, store: StoreHandle, resumed: RemovalInPr
   );
   if (missing.length === 0) return;
   // Taken out by another machine's removal, which holds an archive of its own.
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  const vaultId = knownVaultId(vault, store);
   if (removedByAnotherMachine(store, vaultId)) return;
   throw new Error(
     `an interrupted removal moved ${missing.join(", ")} into ${resumed.archive}, and it is no ` +
@@ -880,6 +891,14 @@ export function removeLegacyTree(
   }
 }
 
+/** Why the tree stays while files of it wait; `state` says what became of the tree. */
+function waitingRefusal(state: string): string {
+  return (
+    `files of the legacy tree wait for a text of the brain store that has not arrived; ${state}. ` +
+    "Let sync finish and run the removal again, or remove the tree anyway with --force"
+  );
+}
+
 function removeUnderGate(
   vault: string,
   store: StoreHandle,
@@ -908,9 +927,7 @@ function removeUnderGate(
       rmSync(staging, { force: true });
     }
   }
-  // The tree's marker, or, once the tree left with it, the id this
-  // machine's migration backup recorded of this same vault.
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  const vaultId = knownVaultId(vault, store);
   const transition = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
     preferenceText: options.preferenceText,
     waitMs: GATED_IMPORT_WAIT_MS,
@@ -957,11 +974,18 @@ function removeUnderGate(
       ...silence,
     };
   }
+  // A resumed removal has moved a part of the tree in an earlier run.
+  const left = resumed === null ? "nothing was moved" : "nothing more was moved";
   if (!transition.converged) {
     throw new Error(
-      `the legacy tree kept changing through ${transition.passes} import passes; nothing was ` +
-        "moved. Run the removal again once the machines on the old release are quiet",
+      `the legacy tree kept changing through ${transition.passes} import passes; ${left}. ` +
+        "Run the removal again once the machines on the old release are quiet",
     );
+  }
+  const waiting = transition.waiting_for_store ?? [];
+  if (waiting.length > 0 && !forced) {
+    const replaced = resumed === null ? undefined : replacedKept(vault, resumed.archive, catalogue);
+    throw new RemovalStoppedError(waitingRefusal(left), replaced, undefined, waiting);
   }
   // No check refuses a resumed removal from here on: the folder of versions
   // an earlier run displaced is named without its rebuildable files.
@@ -1029,22 +1053,33 @@ function removeUnderGate(
       replacedKept(vault, archive, catalogue),
     );
   }
+  /** Refuse once the tree is back; what became of the archive is told with the reason. */
+  const stopAndPutBack = (reason: string, files?: ReadonlyArray<string>): never => {
+    let archiveLeft: unknown;
+    putBack(vault, archive, journal, catalogue, options, (error) => {
+      archiveLeft = error;
+    });
+    throw new RemovalStoppedError(
+      reason + (archiveLeft === undefined ? "" : `\n${errorMessage(archiveLeft)}`),
+      replacedKept(vault, archive, catalogue),
+      archiveLeft,
+      files,
+    );
+  };
   // A legacy writer that opened a file before the move keeps appending to
   // it in the archive (POSIX moves an open file with its handle). Recording
   // the removal now would leave what it wrote after the last pass only in
   // this machine's archive: the tree goes back, and the next run retries.
   if (!final.converged) {
-    let left: unknown;
-    putBack(vault, archive, journal, catalogue, options, (error) => {
-      left = error;
-    });
-    throw new RemovalStoppedError(
+    stopAndPutBack(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
-        "back. Run the removal again once the machines on the old release are quiet" +
-        (left === undefined ? "" : `\n${errorMessage(left)}`),
-      replacedKept(vault, archive, catalogue),
-      left,
+        "back. Run the removal again once the machines on the old release are quiet",
     );
+  }
+  // A line of the store can have arrived without its text while the tree moved.
+  const waitingNow = final.waiting_for_store ?? [];
+  if (waitingNow.length > 0 && !forced) {
+    stopAndPutBack(waitingRefusal("the tree was put back"), waitingNow);
   }
   const skipped = dropRebuildable(vault, archive, catalogue);
   const replaced = replacedKept(vault, archive, catalogue);
@@ -1098,21 +1133,12 @@ function removeUnderGate(
     stopped,
     tree_already_left: treeLeft,
     imported: transition.imported + final.imported,
+    // The second import names what the first one, and a stopped run, noted as well.
+    ...(final.older_than_store === undefined ? {} : { older_than_store: final.older_than_store }),
+    ...(final.kept_private === undefined ? {} : { kept_private: final.kept_private }),
+    ...(waitingNow.length === 0 ? {} : { waiting_for_store: waitingNow }),
     ...silence,
   };
-}
-
-/**
- * The id of `vault` as this machine's migration backup recorded it, when
- * the backup was taken of this same vault (its real path), or null. Never
- * another vault's: one store serves every vault on a machine, so this
- * device's own `device-switched` record can name a vault other than the
- * one being cleaned up.
- */
-function backedUpVaultId(store: StoreHandle, vault: string): string | null {
-  const backed = readMigrationBackup(migrationDir(store))?.vault ?? null;
-  if (backed === null || backed.vault_id === null) return null;
-  return sameVaultPath(backed.path, vault) ? backed.vault_id : null;
 }
 
 /**
@@ -1189,7 +1215,7 @@ function cohortWithoutTree(
   store: StoreHandle,
   options: RemovalOptions,
 ): SilenceReport {
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  const vaultId = knownVaultId(vault, store);
   // The devices still on the legacy layout as the store records them, as
   // the import of the tree-already-left branch reports them: a device a
   // forced removal left behind is still pending, never "retired by hand".

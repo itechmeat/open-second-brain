@@ -58,10 +58,15 @@ import {
   NOTE_WRITE_OP,
   CreateNoteError,
   type CreateNoteIfExists,
+  normToken,
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { normalizeAgentArgument } from "../../paths/index.ts";
+import {
+  misspelledVisibilityKey,
+  type MisspelledVisibilityKey,
+  normalizeAgentArgument,
+} from "../../paths/index.ts";
 import { normalizeAgentScope } from "../../paths/index.ts";
 import { GATE_MODE } from "../../integrity/index.ts";
 import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
@@ -75,7 +80,12 @@ import {
 } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
-import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
+import {
+  formatFrontmatter,
+  misspelledKeyOfBody,
+  pageChecksum,
+  writeFrontmatterAtomic,
+} from "../../vault.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import { BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
@@ -92,6 +102,7 @@ import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
 import { substrateSubject } from "../../audit/receipts/types.ts";
 import type { WriteSubject } from "../../rules/index.ts";
+import type { StagedWritePort } from "./pending/settlement.ts";
 
 export { CreateNoteError } from "../../paths/index.ts";
 
@@ -140,6 +151,10 @@ export interface CreateNoteInput {
    * (a write batch), which the note-write event's store record inherits.
    */
   readonly storePrivate?: PrivacyVerdict;
+  /** Hears of a create the review gate staged (`pending/settlement.ts`). */
+  readonly onStaged?: StagedWritePort | undefined;
+  /** What the caller is shown of a page, for its checksum; absent where it is shown everything. */
+  readonly shown?: ((page: string) => string) | undefined;
 }
 
 /** What a {@link createNote} call actually did. `staged` means the review gate parked the bytes in the queue. */
@@ -163,6 +178,8 @@ export interface CreatedNoteResult {
   readonly write_id: string | null;
   /** Why {@link write_id} is null. Absent when it is not. */
   readonly audit_reason?: string;
+  /** The checksum of the note as the caller is shown it. */
+  readonly checksum: string;
 }
 
 /**
@@ -329,6 +346,21 @@ function scopeRefusal(scope: VaultScope, inspected: InspectResult): string {
 }
 
 /**
+ * The refusal of a target no setting opens to the note tools, or `null`: a
+ * path the index never admits, as it is spelled (in any case) or where its
+ * links lead. `Brain/` is refused before, so this is the fixed core of the
+ * vault scope. The rule is named by the verdict's own reason.
+ */
+export function heldBackRefusal(inspected: InspectResult, landsAt: string): string | null {
+  if (inspected.indexAdmitted) return null;
+  const { relPath, admissionReason } = inspected;
+  return (
+    `path is in a folder no setting opens to the note tools (${admissionReason ?? "rule"}): ` +
+    (landsAt === relPath ? relPath : `${relPath} resolves to ${landsAt}`)
+  );
+}
+
+/**
  * Run `read`, translating a Brain config failure into {@link configFault}.
  * Shared by the two config-backed checks in the envelope — the vault
  * scope and the write binding — so a malformed config reads the same on
@@ -368,6 +400,24 @@ export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
   "loadSchemaPack",
 ] as const satisfies ReadonlyArray<keyof NoteWritePolicy>);
 
+/** The operations a note read needs to say whether its path is one the note tools may touch. */
+export const NOTE_READ_POLICY_MEMBERS = Object.freeze([
+  "resolveVaultScopeAt",
+  "inspectPathAt",
+  "viewFolderRefusalWith",
+] as const satisfies ReadonlyArray<keyof NoteTargetPolicy>);
+
+/** What {@link locateNote} reads from its policy value. */
+export type NoteReadPolicy = Pick<NoteTargetPolicy, (typeof NOTE_READ_POLICY_MEMBERS)[number]>;
+
+/** Where a note path of a caller leads. */
+export interface LocatedNote {
+  readonly relPath: string;
+  /** Where the bytes are, past every link; vault-relative. */
+  readonly landsAt: string;
+  readonly abs: string;
+}
+
 /**
  * Resolve and safety-check a vault-relative note path - the exact
  * envelope enforced by {@link createNote}: `.md` suffix, vault-relative
@@ -393,6 +443,56 @@ export function resolveNoteTarget(
   memo?: PolicyReadMemo,
 ): ResolvedNoteTarget {
   requirePolicyOperations(policy, NOTE_TARGET_POLICY_MEMBERS, "resolveNoteTarget");
+  const { relPath, abs } = locateNote(vault, path, platformDirsEnv, configPath, policy, {
+    memo,
+    // The Brain machinery root is owned by the brain's own writers; a
+    // free-form note tool must never author into it (default vault-scope
+    // rules ignore Brain/.snapshots only, not the whole Brain root). The
+    // segment is compared case-insensitively: `brain/standing-rules.md`
+    // opens the same file on the case-insensitive macOS and Windows
+    // defaults, so a case-sensitive compare let an update rewrite it there.
+    refuse: (rel, landsAt) =>
+      isUnderBrainRoot(landsAt)
+        ? "the Brain machinery root is not writable via create_note: " +
+          (rel === landsAt ? rel : `${rel} resolves to ${landsAt}`)
+        : null,
+  });
+
+  // The operator's declared write binding (provenance-at-the-boundary,
+  // unit B). This function is the ONE envelope every caller-named NOTE
+  // write shares - `createNote` and the batch core's create / update / append
+  // arms all resolve their target here - so the boundary is checked
+  // exactly once, before any directory is created or byte written. The
+  // refusal is composed in the binding module, never here; absent
+  // declaration returns null and this whole branch is inert.
+  const refusal = withConfigFault(() => policy.checkWriteBinding(vault, relPath, configPath, memo));
+  if (refusal !== null) {
+    throw new CreateNoteError("write_binding", refusal.message);
+  }
+  return { relPath, abs, originChannel: originChannelStamp() };
+}
+
+/**
+ * The part of the envelope a note READ shares with every write: is this
+ * path a note of this vault that the note tools may touch at all. A write
+ * adds what only limits writes: `refuse`, asked for the path as it is
+ * spelled before its links are followed and again for where it leads, and
+ * the write binding.
+ */
+export function locateNote(
+  vault: string,
+  path: string,
+  platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
+  policy: NoteReadPolicy,
+  {
+    memo,
+    refuse = () => null,
+  }: {
+    readonly memo?: PolicyReadMemo | undefined;
+    readonly refuse?: (relPath: string, landsAt: string) => string | null;
+  } = {},
+): LocatedNote {
   if (!path.toLowerCase().endsWith(".md")) {
     throw new CreateNoteError("invalid_path", `note path must end in .md: ${path}`);
   }
@@ -427,18 +527,8 @@ export function resolveNoteTarget(
     throw new CreateNoteError("invalid_path", `empty note path: ${path}`);
   }
 
-  // The Brain machinery root is owned by the brain's own writers; a
-  // free-form note tool must never author into it (default vault-scope
-  // rules ignore Brain/.snapshots only, not the whole Brain root). The
-  // segment is compared case-insensitively: `brain/standing-rules.md`
-  // opens the same file on the case-insensitive macOS and Windows
-  // defaults, so a case-sensitive compare let an update rewrite it there.
-  if (isUnderBrainRoot(relPath)) {
-    throw new CreateNoteError(
-      "excluded",
-      `the Brain machinery root is not writable via create_note: ${relPath}`,
-    );
-  }
+  const spelled = refuse(relPath, relPath);
+  if (spelled !== null) throw new CreateNoteError("excluded", spelled);
   // The lexical check reads the path as spelled; a vault folder or note
   // that is a symbolic link into `Brain/` carries the bytes there anyway.
   // Re-read where they land. A path that cannot be resolved (a file used
@@ -454,12 +544,8 @@ export function resolveNoteTarget(
   if (landsAt === null) {
     throw new CreateNoteError("outside_vault", `note path resolves outside the vault: ${relPath}`);
   }
-  if (isUnderBrainRoot(landsAt)) {
-    throw new CreateNoteError(
-      "excluded",
-      `the Brain machinery root is not writable via create_note: ${relPath} resolves to ${landsAt}`,
-    );
-  }
+  const landed = refuse(relPath, landsAt);
+  if (landed !== null) throw new CreateNoteError("excluded", landed);
   // The human view folder, when it sits in the vault, is the view
   // writer's: a page edited there is read back with human authority
   // (`core/rules/gates/view-guard.ts`), so a note tool must not write it.
@@ -487,18 +573,10 @@ export function resolveNoteTarget(
   if (inspected.excluded) {
     throw new CreateNoteError("excluded", `${scopeRefusal(scope, inspected)}: ${relPath}`);
   }
-
-  // The operator's declared write binding (provenance-at-the-boundary,
-  // unit B). This function is the ONE envelope every caller-named NOTE
-  // write shares - `createNote` and the batch core's create / update / append
-  // arms all resolve their target here - so the boundary is checked
-  // exactly once, before any directory is created or byte written. The
-  // refusal is composed in the binding module, never here; absent
-  // declaration returns null and this whole branch is inert.
-  const refusal = withConfigFault(() => policy.checkWriteBinding(vault, relPath, configPath, memo));
-  if (refusal !== null) {
-    throw new CreateNoteError("write_binding", refusal.message);
-  }
+  // The folders no list of the operator reaches, under another case or
+  // behind a link, which the exact rules above do not see.
+  const heldBack = heldBackRefusal(inspected, landsAt);
+  if (heldBack !== null) throw new CreateNoteError("excluded", heldBack);
 
   let abs: string;
   try {
@@ -506,7 +584,7 @@ export function resolveNoteTarget(
   } catch (err) {
     throw new CreateNoteError("outside_vault", err instanceof Error ? err.message : String(err));
   }
-  return { relPath, abs, originChannel: originChannelStamp() };
+  return { relPath, landsAt, abs };
 }
 
 /**
@@ -525,6 +603,14 @@ export function resolveNoteTarget(
  */
 function skippedResult(relPath: string): SkippedNoteResult {
   return { path: relPath, outcome: "skipped", created: false };
+}
+
+function refuseMisspelledKey(relPath: string, found: MisspelledVisibilityKey | null): void {
+  if (found === null) return;
+  throw new CreateNoteError(
+    "misspelled_visibility_key",
+    `note create at ${relPath}: ${found.message}`,
+  );
 }
 
 /**
@@ -599,6 +685,17 @@ function assertValidDocument(
  * key.
  */
 export const NOTE_OWNER_FRONTMATTER_KEY = "owner";
+
+/** The field an owner writes into a page to keep every writer away from it. */
+export const LOCKED_FIELD = "locked";
+
+/** Why no writer makes a page with these fields, or `null`: one of them is the owner's lock. */
+export function lockFieldRefusal(frontmatter: FrontmatterMap): string | null {
+  const key = Object.keys(frontmatter).find((name) => normToken(name) === LOCKED_FIELD);
+  return key === undefined
+    ? null
+    : `frontmatter key "${key}" is reserved: only the owner locks a page, by writing the line in the file`;
+}
 
 /** The outcome of the note-lane owner gate. `refused` carries `reason`. */
 export interface NoteOwnerGateResult {
@@ -687,45 +784,6 @@ export function noteOwnerGateVerdict(
 }
 
 /**
- * The note-lane owner gate for a single writer: consult, refuse, and -
- * under `warn` - log the one decision-ledger row with the gate key as
- * its source, so the operator can watch what `fail` would refuse. The
- * write this call guards proceeds only when the result says so.
- */
-export function gateNoteOwnerFrontmatter(
-  vault: string,
-  relPath: string,
-  frontmatter: FrontmatterMap | undefined,
-  configPath: string,
-  platformDirsEnv: PlatformDirsEnv,
-  policy: NoteOwnerGatePolicy,
-  subject?: WriteSubject,
-  warn?: ((path: string, field: string, message: string) => void) | undefined,
-): NoteOwnerGateResult {
-  const outcome = noteOwnerGateVerdict(
-    vault,
-    frontmatter,
-    configPath,
-    platformDirsEnv,
-    policy,
-    subject,
-    warn,
-  );
-  if (outcome.refused) return { refused: true, reason: outcome.reason };
-  if (outcome.watch) {
-    logWatchedNoteOwnerWrite(
-      vault,
-      relPath,
-      outcome.named,
-      outcome.resolvedIdentity,
-      policy,
-      subject?.via ?? "config",
-    );
-  }
-  return { refused: false };
-}
-
-/**
  * The one `warn` ledger row for an owner-carrying note write, or nothing
  * when the named owner agrees with the resolved identity (the one case
  * `fail` would not refuse is the one case there is nothing to watch).
@@ -802,6 +860,7 @@ function createNoteInScope(
     memo,
   );
   const callerFrontmatter = input.frontmatter ?? {};
+  refuseMisspelledKey(relPath, misspelledVisibilityKey(callerFrontmatter));
   // The owner-write gate runs BEFORE the body resolves, before validation,
   // and before any existence or staging decision: a refused claim must
   // cost no bytes anywhere - the publish target, the pending queue, and
@@ -809,9 +868,8 @@ function createNoteInScope(
   // same whether the target is free, occupied or already staged-for-
   // review, so a caller probing foreign owners learns nothing about which
   // paths are real.
-  const ownerGate = gateNoteOwnerFrontmatter(
+  const ownerGate = noteOwnerGateVerdict(
     vault,
-    relPath,
     callerFrontmatter,
     input.configPath,
     input.platformDirsEnv,
@@ -825,7 +883,25 @@ function createNoteInScope(
       `note create at ${relPath}: ${ownerGate.reason}`,
     );
   }
+  const lockRefusal = lockFieldRefusal(callerFrontmatter);
+  if (lockRefusal !== null) {
+    throw new CreateNoteError(
+      "reserved_frontmatter_key",
+      `note create at ${relPath}: ${lockRefusal}`,
+    );
+  }
   const body = resolveBody(input);
+  refuseMisspelledKey(relPath, misspelledKeyOfBody(body));
+  if (ownerGate.watch) {
+    logWatchedNoteOwnerWrite(
+      vault,
+      relPath,
+      ownerGate.named,
+      ownerGate.resolvedIdentity,
+      input.policy,
+      input.subject?.via ?? "config",
+    );
+  }
   // Validation judges the INPUT, so it runs before the target is
   // consulted: a caller must not learn that its document is invalid
   // only on the runs where the path happened to be free.
@@ -906,8 +982,8 @@ function createNoteInScope(
     if (existsSync(abs)) {
       throw new CreateNoteError("exists", `note already exists: ${relPath}`);
     }
-    const bytes = formatFrontmatter(frontmatter, body);
-    const staged = stageForReview(vault, REVIEW_LANE.notes, relPath, () => bytes);
+    const bytes = formatFrontmatter(frontmatter, body, true);
+    const staged = stageForReview(vault, REVIEW_LANE.notes, relPath, () => bytes, input.onStaged);
     return {
       path: relPath,
       outcome: "staged",
@@ -924,6 +1000,7 @@ function createNoteInScope(
         overwrite: false,
         existsErrorKind: "note",
         vaultForRelativePath: vault,
+        asNote: true,
       }),
     );
   } catch (err) {
@@ -945,16 +1022,18 @@ function createNoteInScope(
   // throwing, and the reason rides out on the result rather than being
   // swallowed here (who-wrote-what, Task A). A create replaces nothing,
   // so there is no before-image to store and `hash_before` is `absent`.
+  const written = formatFrontmatter(frontmatter, body, true);
   const receipt = timeStageSync(ROUTE_STAGE.writeReceipt, () =>
     recordNoteWrite(vault, {
       op: NOTE_WRITE_OP.create,
       target: relPath,
       before: null,
-      after: { bytes: formatFrontmatter(frontmatter, body) },
+      after: { bytes: written },
       platformDirsEnv: input.platformDirsEnv,
       ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
       ...(input.storePrivate !== undefined ? { storePrivate: input.storePrivate } : {}),
     }),
   );
-  return { path: relPath, outcome: "created", created: true, ...receipt };
+  const checksum = pageChecksum(input.shown === undefined ? written : input.shown(written));
+  return { path: relPath, outcome: "created", created: true, checksum, ...receipt };
 }

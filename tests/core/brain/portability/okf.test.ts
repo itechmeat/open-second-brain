@@ -13,9 +13,18 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import {
   OKF_PRODUCER,
@@ -29,6 +38,7 @@ import {
   writeOkfBundle,
   type OkfPage,
 } from "../../../../src/core/brain/portability/okf.ts";
+import { isLockedPageFile } from "../../../../src/core/fs-atomic.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import type { FrontmatterValue } from "../../../../src/core/text/index.ts";
 import {
@@ -1216,6 +1226,7 @@ describe("v0.2 import acceptance", () => {
       foreign_type: null,
       producer_meta: {},
       frontmatter: { title: id, status },
+      locked: false,
       body: "body.",
     });
     const bundle = buildOkfSubsetBundle(vault, [page("Num", 42), page("Ws", "  ")]);
@@ -1641,6 +1652,70 @@ describe("import path lanes (t_sec_okf_lane)", () => {
     }
   });
 
+  test.each([
+    [".ssh/planted.md", true],
+    ["deep/.AWS/planted.md", true],
+    ["keys/planted.md", true],
+    [".git/planted.md", false],
+  ])("%s, trusted %p: an import writes no page into a key folder", (path, trusted) => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-okf-lane-"));
+    try {
+      mkdirSync(join(vault, ".ssh"));
+      symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+      singlePageBundle(dir, OKF_PRODUCER, path, "title: S\n");
+      const result = importOkfBundle(vault, readOkfBundle(dir), { trusted });
+      expect(result.written).toEqual([]);
+      expect(result.errors.map((error) => error.message)).toEqual([
+        `an import writes no page into a version control or key folder: ${path}`,
+      ]);
+      expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+      for (const rel of [path, `${OKF_REVIEW_REL}/${path}`]) {
+        expect(existsSync(join(vault, rel))).toBe(false);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a folder that is a link into Brain opens its two page lanes and nothing else", () => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-okf-lane-"));
+    try {
+      mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
+      writeFileSync(join(vault, "Brain", "standing-rules.md"), "kept\n");
+      symlinkSync(join(vault, "Brain"), join(vault, "Shortcut"), "junction");
+      const imported = (path: string) => {
+        singlePageBundle(dir, OKF_PRODUCER, path, "title: S\n");
+        return importOkfBundle(vault, readOkfBundle(dir), { trusted: true });
+      };
+      for (const path of ["Shortcut/standing-rules.md", "Shortcut/preferences/pref-x.md"]) {
+        const refused = imported(path);
+        expect(refused.written).toEqual([]);
+        expect(refused.errors.map((error) => error.message)).toEqual([
+          `the path leads into Brain machinery through a link: ${path}`,
+        ]);
+      }
+      expect(readFileSync(join(vault, "Brain", "standing-rules.md"), "utf8")).toBe("kept\n");
+      expect(existsSync(join(vault, "Brain", "preferences", "pref-x.md"))).toBe(false);
+      expect(imported("Shortcut/sources/src-paper.md").written).toEqual([
+        "Shortcut/sources/src-paper.md",
+      ]);
+      // The review lane has no page of Brain, so a link there opens none either.
+      for (const lane of ["Brain", "Brain/sources"]) {
+        rmSync(join(vault, OKF_REVIEW_REL), { force: true });
+        symlinkSync(join(vault, lane), join(vault, OKF_REVIEW_REL), "junction");
+        singlePageBundle(dir, OKF_PRODUCER, "planted.md", "title: S\n");
+        const staged = importOkfBundle(vault, readOkfBundle(dir));
+        expect(staged.written).toEqual([]);
+        expect(staged.errors.map((error) => error.message)).toEqual([
+          `the path leads into Brain machinery through a link: ${OKF_REVIEW_REL}/planted.md`,
+        ]);
+        expect(existsSync(join(vault, lane, "planted.md"))).toBe(false);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("trusted import of a foreign bundle refuses Brain machinery paths", () => {
     const dir = mkdtempSync(join(tmpdir(), "o2b-okf-lane-"));
     try {
@@ -1913,5 +1988,91 @@ describe("log_private_omitted on the legacy layout", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a page its owner locked", () => {
+  const LOCKED = "---\ntitle: M\nLocked: true\n---\n\nkept\n";
+  const bundleDir = (): string => join(vault, "..", `${basename(vault)}-bundle`);
+  afterEach(() => rmSync(bundleDir(), { recursive: true, force: true }));
+
+  function exported(force = false): string {
+    writeOkfBundle(bundleDir(), buildOkfBundle(vault), {
+      force,
+    });
+    return bundleDir();
+  }
+
+  test("does not lock its copy in a bundle, which is written again as a whole", () => {
+    note("Notes/a.md", "# A\n\none\n");
+    note("Notes/m.md", LOCKED);
+    note("Notes/z.md", "# Z\n\none\n");
+    exported();
+    note("Notes/a.md", "# A\n\ntwo\n");
+    note("Notes/z.md", "# Z\n\ntwo\n");
+    const dir = exported(true);
+    expect(readFileSync(join(dir, "concepts/a.md"), "utf8")).toContain("two");
+    expect(readFileSync(join(dir, "concepts/z.md"), "utf8")).toContain("two");
+  });
+
+  test("a page of the bundle that someone locked keeps the whole bundle as it is", () => {
+    note("Notes/a.md", "# A\n\none\n");
+    note("Notes/m.md", "# M\n\none\n");
+    const dir = exported();
+    writeFileSync(join(dir, "concepts/m.md"), LOCKED);
+    note("Notes/a.md", "# A\n\ntwo\n");
+    expect(() => exported(true)).toThrow("PAGE_LOCKED");
+    expect(readFileSync(join(dir, "concepts/a.md"), "utf8")).toContain("one");
+    expect(readFileSync(join(dir, "concepts/m.md"), "utf8")).toBe(LOCKED);
+  });
+
+  test("comes back locked however its mark is written, and a nested field locks nothing", () => {
+    const pages: ReadonlyArray<readonly [string, boolean]> = [
+      ["locked: true # by me", true],
+      ['"locked": true', true],
+      ["locked: true\nLocked: false", true],
+      ["locked: false", false],
+      ["box:\n  locked: true", false],
+    ];
+    for (const [i, [line]] of pages.entries()) note(`Notes/p${i}.md`, `---\n${line}\n---\n\nx\n`);
+    const dest = legacyVaultDir("o2b-okf-locked-");
+    try {
+      const { errors } = importOkfBundle(dest, readOkfBundle(exported()), { trusted: true });
+      expect(errors).toEqual([]);
+      for (const [i, [line, locked]] of pages.entries()) {
+        expect(isLockedPageFile(join(bundleDir(), `concepts/p${i}.md`)), line).toBe(false);
+        expect(isLockedPageFile(join(dest, `Notes/p${i}.md`)), line).toBe(locked);
+      }
+    } finally {
+      rmSync(dest, { recursive: true, force: true });
+    }
+  });
+
+  test("comes back locked from the owner's own bundle, and from no other", () => {
+    note("Notes/m.md", LOCKED);
+    const dir = exported();
+    const fieldsAfter = (trusted: boolean, change: (text: string) => string = (t) => t) => {
+      const dest = legacyVaultDir("o2b-okf-locked-");
+      try {
+        for (const file of ["okf.json", "concepts/m.md"]) {
+          writeFileSync(join(dir, file), change(readFileSync(join(dir, file), "utf8")));
+        }
+        const { written, errors } = importOkfBundle(dest, readOkfBundle(dir), { trusted });
+        expect(errors).toEqual([]);
+        return parseFrontmatter(join(dest, written[0]!))[0];
+      } finally {
+        rmSync(dest, { recursive: true, force: true });
+      }
+    };
+    const own = fieldsAfter(true);
+    expect(own["locked"]).toBe("true");
+    expect(Object.keys(own).filter((key) => /lock/i.test(key))).toEqual(["locked"]);
+    const marksOf = (fields: object) => Object.keys(fields).filter((key) => /lock/i.test(key));
+    expect(marksOf(fieldsAfter(false))).toEqual([]);
+    // Someone else's bundle, whichever of the two names its page uses.
+    const foreign = (text: string) =>
+      text.replaceAll(OKF_PRODUCER, "other-tool").replace("title: M", "title: M\nLOCKED: true");
+    expect(marksOf(fieldsAfter(false, foreign))).toEqual([]);
+    expect(marksOf(fieldsAfter(true))).toEqual([]);
   });
 });

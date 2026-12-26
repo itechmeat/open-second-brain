@@ -164,7 +164,7 @@ export function ownerQuoteTurns(
     return {
       problem:
         "the log of this session cannot be read on this host, so the owner's words cannot be " +
-        "found; only the owner's command o2b brain pulse rename renames here",
+        "found; only the owner's own command makes this change here",
     };
   }
   const { locateQuote, checkTurnsQuote } = requirePulseQuoteOperations(

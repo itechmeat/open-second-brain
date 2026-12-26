@@ -237,9 +237,14 @@ decides it in its place:
 items wait, the age of the oldest and why: `no-model` (no decision model
 for the question), `shadow` (the decision model is asked and recorded,
 but its use is in shadow mode), `needs-local-executor`, `retry-at`,
-`not-reached` (the pass ran out of time) or `no-executor`, each with the
-action that changes it. Doctor adds `dream-questions-waiting`,
-`dream-queue-no-executor` and `dream-work-unanswerable`.
+`not-reached` (the pass ended before it) or `no-executor`, each with the
+action that changes it. For work of the dream agent `not-reached` says what
+the agent's last run on this machine met: no time left in the pass
+(`safeguard_timeout_dream_seconds`), a session that used all its time
+(`dream_agent_budget_ms`), or a session that ended early for another reason.
+Only work of the decision model names `dream.model_budget_ms`. Doctor adds
+`dream-questions-waiting`, `dream-queue-no-executor` and
+`dream-work-unanswerable`.
 
 ### The order of fallbacks
 
@@ -284,6 +289,33 @@ waits. A brain whose records still live in the legacy `Brain/` tree runs
 its single pass as before; its first live pass after the move to the
 store starts the replay.
 
+## A rule retired before its use arrived
+
+A use another machine recorded can arrive after the pass has retired the
+rule for want of it. `o2b brain rules restore` lists such rules on a brain
+served from the brain store: the pass takes its decision again for the time
+of the retirement with the uses that are here now, and a rule it would have
+kept is listed with the use that decides. The command writes nothing.
+The owner restores exactly what was listed with `--apply --expect-hash
+<hash>` ([an owner's command](cli-reference.md#the-owners-commands)).
+
+1. The rule returns with its words, their author, its uses and its history.
+   A confirmed rule and a trial used in time return confirmed; a rule in
+   quarantine returns to quarantine. A trial whose deadline the owner moved
+   returns to the trial, which then runs for at least one whole trial from
+   the restore.
+2. Its window without use starts at the restore, so the next pass does not
+   retire it for the same reason. Later passes judge it as any other rule.
+3. A rule retired for violations or as outdated, and a trial used only after
+   its deadline, are listed as needing a decision and are not restored:
+   state such a rule again when it still holds. A rule the owner retired or
+   rejected, a merged one and a removed one are never listed.
+4. `o2b brain doctor` counts the rules that can be restored.
+
+A machine that has not received the restore, or runs an older release, can
+retire the rule once more; the list then shows it again when it was used
+since.
+
 ## A backlog of questions
 
 A brain that has just moved to the store can hold hundreds or thousands of
@@ -321,7 +353,9 @@ The command is a machine setting, never shared between machines:
    still taken, rechecked, leased, validated and recorded on its own. `1`
    is the one-item protocol (one take and one answer per item, the task
    text and tools of earlier releases); set it when you want the session to
-   see one item at a time.
+   see one item at a time. The number is a ceiling: a take ends earlier when
+   its answer is full, see
+   [How much one take hands out](#how-much-one-take-hands-out).
 6. `dream_agent_private` (default on): off keeps items built from private
    records away from the session.
 
@@ -371,6 +405,41 @@ the session's server. The agent recorded on every answer is the worker's
 name for the command it started; the model is what the session says it
 is, and cannot be checked.
 
+### How much one take hands out
+
+An agent host does not show its model a tool answer of any length: Claude
+Code moves one above 50,000 characters into a file, which a dream session
+cannot open, and other hosts cut it. So the answer of a take is at most
+38,000 bytes, measured as it is sent, with every escaped character counted:
+
+1. A batch ends where the next item no longer fits. That item is not leased
+   and comes with a later take.
+2. An item larger than one answer is handed out in parts, one per take. Each
+   part says which part it is and of how many, and that a cut text goes on in
+   the next; the pieces in order are the whole text. The session answers the
+   item once, after its last part; an answer before that is refused and
+   nothing is recorded. The parts count as one item of `dream_agent_items`.
+3. An item that would need more than eight parts has its longest texts
+   shortened in the middle, with the number of characters left out written at
+   that place. One that still does not fit, by the number of its entries, fails
+   with that reason and is parked after five attempts, as any failed item.
+4. A large item that came back without an answer gives way to everything else
+   that is ready. A session hands out one of them all the same, once half of
+   its time or of its items is used, so they are reached also where small work
+   fills every session. The one handed out longest ago comes first, so each
+   gets its turn. A session that ends before that half, and one of a single
+   item (`dream_agent_items` of 1), hands one out only when nothing else is
+   ready.
+5. When the lease of an item ends between two of its parts, the session goes
+   on with other work, and the item is handed out again from its first part.
+   The same holds when the session's server is started again between them.
+
+The three tools also declare `anthropic/maxResultSizeChars`, which Claude Code
+reads. Nothing depends on it: a host that does not know it gets the same
+answers.
+
+### What ends a session
+
 The worker ends the session when its time or item budget is spent, and
 releases what it still holds; whether the pass is complete is the
 worker's decision, not the session's. The session's process carries a
@@ -391,7 +460,8 @@ the session.
 ## Drafts
 
 Every text answer is kept with its author. The shared setting
-`dream.apply_drafts` decides when it is applied:
+`dream.apply_drafts` decides when it is applied, and is
+[yours alone](cli-reference.md#the-owners-commands) to set:
 
 1. `auto` (default): the next pass applies it. A rollup summary is written
    to its note under `Brain/rollups/` with `written_by`, `written_by_model`
@@ -399,9 +469,35 @@ Every text answer is kept with its author. The shared setting
    whose record names the agent and the model.
 2. `review`: the answer waits in the state `awaiting-review`. List the
    waiting text with `o2b dream queue --state awaiting-review`, then
-   `o2b dream queue approve <id>` (the next pass applies it) or
-   `o2b dream queue reject <id> --reason <text>` (nothing is written and
-   the item is closed with the reason).
+   `o2b dream queue approve <id> --as-owner` (the next pass applies it) or
+   `o2b dream queue reject <id> --reason <text> --as-owner` (nothing is written and
+   the item is closed with the reason). Both are your judgment and
+   [yours alone](cli-reference.md#the-owners-commands); at your own
+   terminal they run without `--as-owner` too.
+
+Right before an accepted rollup summary is written, the pass reads again
+what it was written from. Answers about the board and the topics are checked
+by their own steps, which are not part of the count below.
+
+1. A source that was removed or retired since is gone from the input. The
+   answer is not written, its item is closed, and an item over the sources
+   that are left waits instead. With no source left the item is cancelled.
+2. A source that became private makes the note private. A machine that does
+   not hold the private part of the store cancels the item and writes nothing.
+3. While a part of the store cannot be read, or has not arrived, the
+   answer waits for the next pass.
+
+A summary over summaries leaves out a lower one that was closed without a
+result. The pass reports how many answers it left out: `left out` on its
+`model_work` line, `model_work.skipped` in its JSON. Three limits stand:
+
+1. The input is the set of the sources, so a rule whose words changed does
+   not ask for its summary again.
+2. A source removed between the reading and the write is not seen by that
+   pass.
+3. When a pass was stopped after it wrote a note and before it recorded
+   that, and the source is removed before the next pass, the item is closed
+   and the note stays.
 
 ## The board
 
@@ -456,6 +552,36 @@ rest of the pass still run.
    summary's board part says how many logs of this machine were admitted
    for this machine's board and how many were withheld, and never names a
    path.
+
+   The logs are read before the pass, in at most half of the time the pass
+   has left (`safeguard_timeout_dream_seconds`; ten minutes when that limit is
+   off). What the agent's accepted answers point to is read first, so an
+   answer is applied however long the history is. The rest of that time goes
+   to finding new logs. When it ends early, what was read is used, the board
+   part says that only a part of the logs was read, and the next pass goes on
+   from there.
+
+   One new log takes at most half of the time that is left when its turn
+   comes, so a long one keeps none of the logs after it waiting. The first
+   log of a pass that is too long for its time is offered as far as it was
+   read, and the following passes offer the rest. When a pass does not reach
+   the next turn of that log at all, it says so in the warning
+   `board-log-not-reached`, and the next pass reads another long log before
+   it. The warning may come once in a while, when a pass spent more of its
+   time on the agent's answers, and the log goes on in a later pass; when it
+   comes in every pass, raise `safeguard_timeout_dream_seconds`.
+
+   Logs never offered before are read first. So when a new log too long for
+   its time comes every day, older long logs can wait without a warning. A log
+   that gives no turn at all takes half of the search time in each pass and is
+   named by the same warning. In both cases raise the limit; move away a log
+   that cannot be read at all.
+
+   A relayed quote is checked only by a pass that looked at every log of the
+   machine, because a log not looked at could hold the quote. On a machine
+   with so many logs that every pass ends its search early, relayed quotes
+   stay unchecked, and no card gets a `quote-missing` mark, until
+   `safeguard_timeout_dream_seconds` leaves time for all of them.
 
    Which logs of Claude Code are looked at: a log's format is decided
    from its head, the first twenty complete lines of the file within one
@@ -568,7 +694,7 @@ for that machine's own board. Only the dream agent answers them.
    joins it to the card it was captured as); an answer with one quote
    that is not in its turn writes nothing at all. Under
    `dream.apply_drafts: review` the answer waits for
-   `o2b dream queue approve <id>` like any other text answer.
+   `o2b dream queue approve <id> --as-owner` like any other text answer.
 2. **Two cards that may be one** (`board-same`). Two open cards (Inbox
    included) of one project, or both without one, whose titles hold at
    least half of the longer title's words in common. `same` adds a merge

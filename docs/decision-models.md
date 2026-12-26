@@ -433,7 +433,8 @@ failed attempt with backoff. `o2b dream queue`, `o2b dream owner` and doctor
 (`dream-questions-waiting`, `dream-queue-no-executor`) show per question
 how many items wait, the age of the oldest, and why: `no-model`,
 `shadow`, `needs-local-executor`, `retry-at` or `not-reached`, each with
-the action that changes it. With no decision model in force, the
+the action that changes it (`dream.model_budget_ms` for a question the
+decision model did not reach). With no decision model in force, the
 dream agent answers these questions when a verified command is set on the
 owner's machine; with neither, no record is routed and no topic is created
 until one of them answers. A brain with no dream owner bound decides no
@@ -459,7 +460,11 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
 
 - **Private pages never leave.** A candidate whose page carries the reserved
   `visibility: private` token, or whose visibility cannot be resolved, is not
-  put into the request.
+  put into the request. For a hosted model that includes a page whose
+  visibility cannot be told and a page that repeats a private one, as listed
+  under [Private text and
+  embeddings](cli-reference.md#private-text-and-embeddings). A skill whose
+  own file is marked that way is not offered to a hosted model.
 - **`<private>` regions never leave.** They are stripped from every text. A
   rerank candidate is a search chunk, and a long region can be split across
   chunks, so a chunk may hold private text without either tag. The page's own
@@ -474,10 +479,13 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
   sent, and these fields pass the same private-region checks as the text.
 - **Redaction.** The whole request body passes the shared egress guard
   (`redactForEgress`, registry id `decision-model-systemone`). Secret-shaped
-  strings are redacted; a body the guard refuses is not sent at all. Nothing
-  else is rewritten: e-mail addresses, home paths and names inside a
-  non-private note are sent as they are. Mark such text `<private>` or the
-  page `visibility: private` if it must stay on the machine.
+  strings are redacted, and so are the words you declared with
+  `o2b brain redaction add`, for a model on this machine too; an answer that
+  names a hidden option is read back as the option it stands for. A body the
+  guard refuses is not sent at all. Nothing else is rewritten: e-mail
+  addresses, home paths and names inside a non-private note are sent as they
+  are. Declare such a word, mark the text `<private>` or the page
+  `visibility: private` if it must stay on the machine.
 - **Retention depends on the processor.** TypeSafe states it does not train on
   requests or responses, keeps data "as long as reasonably necessary" on
   standard accounts, and offers zero retention only by enterprise
@@ -489,7 +497,9 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
   <https://openrouter.ai/docs/guides/privacy/provider-logging>; Vercel AI
   Gateway <https://vercel.com/docs/ai-gateway/security-and-compliance/zdr>;
   OpenCode Zen <https://opencode.ai/legal/privacy-policy>. A self-hosted
-  server on loopback keeps every request on the machine.
+  server on loopback keeps every request on the machine, unless a proxy
+  variable applies to it; it then counts as hosted, for the pages above and
+  for the private records below.
 - **Shadow mode sends data.** A use in `shadow` sends exactly what it would
   send in `enforce`; only the returned result differs.
 - **Non-English vaults.** Hosted decision models are strongest in English,
@@ -505,7 +515,7 @@ The nine topic and agent-context uses carry one guard more than the original
 eight: a private record - one in the `private` partition, a private topic, a
 private head field or a private item - may leave the machine only when the
 provider chain is local end to end (every entry's base URL is a loopback
-URL), or when you opted the use in through `decision_model_private_uses` on
+URL that no proxy variable applies to), or when you opted the use in through `decision_model_private_uses` on
 this machine. A chain that mixes a local and a hosted entry counts as
 hosted: a fallthrough must not carry private text to the hosted entry. A
 withheld record gets no verdict and keeps the deterministic result, and a
@@ -513,7 +523,8 @@ request whose every candidate is withheld is not sent at all. `<private>`
 regions never leave the machine, opt-in or not: they are stripped from every
 text a request carries, the topic titles, descriptions, goals, question and
 milestone texts beside the records included. A loopback provider keeps
-everything on the machine, private records included.
+everything on the machine, private records included, while no proxy variable
+applies to it: name its host in `NO_PROXY` when a proxy is set.
 
 ### Shadow first, then enforce
 

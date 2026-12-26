@@ -16,35 +16,29 @@
  * from a point whose content is in the store (`auto-transition.ts`).
  */
 
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../fs/index.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { canonicalVault } from "../migration-gate.ts";
-import { vaultKey } from "../state/layout.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import type { Locator } from "./destinations.ts";
-import { migrationDir, RUN_RECORD_MODE, WATERMARK_FILE } from "./journal.ts";
+import {
+  LEFT_FILES_FILE,
+  migrationDir,
+  readLeftFiles,
+  readVaultFile,
+  RUN_RECORD_MODE,
+  vaultFile,
+  WATERMARK_FILE,
+  type LeftFiles,
+} from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { findSyncLeftovers, SYNC_COPY_RULE } from "./sync-leftovers.ts";
 
-/**
- * The device-local file `stem` of `vault`: a store may serve several
- * vaults, and each has its own baseline and its own throttle.
- */
-export function vaultFile(stem: string, vault: string): string {
-  return `${stem}-${vaultKey(canonicalVault(vault))}.json`;
-}
-
-/**
- * `stem` as `vault` keeps it, else the one file for all vaults an earlier
- * release wrote; null when neither can be read.
- */
-export function readVaultFile<T>(dir: string, stem: string, vault: string): T | null {
-  return readJson<T>(join(dir, vaultFile(stem, vault))) ?? readJson<T>(join(dir, `${stem}.json`));
-}
+export { vaultFile };
 
 export interface Watermark {
   /** Vault-relative path to the file's `stampKey`. */
@@ -65,17 +59,103 @@ export function heldPartitions(store: StoreHandle): string[] {
   return [...store.partitions].toSorted();
 }
 
-function readJson<T>(path: string): T | null {
-  try {
-    return JSON.parse(readFileSync(path, "utf8")) as T;
-  } catch {
-    return null;
-  }
-}
-
 /** Write `value` whole, for the owner alone: a watermark names every page, the private ones too. */
 export function writeJson(dir: string, name: string, value: unknown): void {
   atomicWriteFileSync(join(dir, name), `${JSON.stringify(value)}\n`, { mode: RUN_RECORD_MODE });
+}
+
+/**
+ * The files an import or a migration leaves beside what the store holds, for
+ * its report and for the doctor. They are written down before their records
+ * are, so a run that goes on after a stopped one names the files of both. The
+ * older ones, and those kept private, stay noted until a run has named them
+ * to a person ({@link LeftFileNotes.named}): one that runs by itself does not.
+ * One that is taken in again, or is gone from `tree`, is named no more.
+ */
+export class LeftFileNotes {
+  private notes: LeftFiles;
+
+  constructor(
+    private readonly dir: string,
+    private readonly vault: string,
+    private readonly tree: string = vault,
+  ) {
+    // Whole: a stopped removal has moved some of the files out of the tree.
+    this.notes = readLeftFiles(dir, vault, null);
+  }
+
+  /** Note `files` beside those noted before; what was noted of the files `takenIn` now is over. */
+  add(
+    files: Partial<Pick<LeftFiles, "older" | "private" | "early" | "told">>,
+    takenIn: ReadonlySet<string> = new Set(),
+  ): void {
+    const noted = (of: "older" | "private" | "early" | "told"): ReadonlyArray<string> => {
+      const before = this.notes[of].filter((file) => of === "early" || !takenIn.has(file));
+      return [...new Set([...before, ...(files[of] ?? [])])].toSorted();
+    };
+    this.write({
+      ...this.notes,
+      older: noted("older"),
+      private: noted("private"),
+      early: noted("early"),
+      told: noted("told"),
+    });
+  }
+
+  /** The files this import leaves for a later one, in the place of those the last one left. */
+  setWaiting(files: ReadonlyArray<string>): void {
+    this.write({ ...this.notes, waiting: files.toSorted() });
+  }
+
+  /** The files taken in while a text of the store was missing. */
+  early(): ReadonlyArray<string> {
+    return this.notes.early;
+  }
+
+  /** Every text is here: `older` of the early files have a text of the store above theirs. */
+  settled(older: ReadonlyArray<string>): void {
+    this.add({ older });
+    this.write({ ...this.notes, early: [] });
+  }
+
+  /** The files older than what the store holds, named before or not. */
+  older(): ReadonlyArray<string> {
+    return [...this.notes.older, ...this.notes.told];
+  }
+
+  /** What a result says of them. */
+  report(): {
+    readonly older_than_store?: ReadonlyArray<string>;
+    readonly kept_private?: ReadonlyArray<string>;
+  } {
+    const there = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
+      files.filter((file) => existsSync(join(this.tree, file)));
+    const [older, kept] = [there(this.notes.older), there(this.notes.private)];
+    return {
+      ...(older.length > 0 ? { older_than_store: older } : {}),
+      ...(kept.length > 0 ? { kept_private: kept } : {}),
+    };
+  }
+
+  /**
+   * A person is told of the files of the report: the next run does not name
+   * them again. One a stopped removal has moved away was in no report.
+   */
+  named(): void {
+    const { older_than_store: older = [], kept_private: kept = [] } = this.report();
+    this.write({
+      ...this.notes,
+      older: this.notes.older.filter((file) => !older.includes(file)),
+      private: this.notes.private.filter((file) => !kept.includes(file)),
+      told: [...new Set([...this.notes.told, ...older])].toSorted(),
+    });
+  }
+
+  private write(notes: LeftFiles): void {
+    if (canonicalJson(notes) === canonicalJson(this.notes)) return;
+    this.notes = notes;
+    writeJson(this.dir, vaultFile(LEFT_FILES_FILE, this.vault), notes);
+  }
 }
 
 /**
@@ -106,13 +186,17 @@ export function recordImportWatermark(
     readonly devices: Iterable<string>;
     readonly converged: boolean;
     readonly heldBack: number;
+    /** The files left for a later import: without a stamp, so the next one reads the tree again. */
+    readonly waits?: ReadonlyArray<string>;
   },
 ): void {
   const previous = readWatermark(store, vault);
   const seen = new Set(previous?.devices ?? []);
   for (const device of input.devices) seen.add(device);
+  const files = { ...input.stamps };
+  for (const rel of input.waits ?? []) delete files[rel];
   writeWatermark(store, vault, {
-    files: input.converged ? input.stamps : (previous?.files ?? {}),
+    files: input.converged ? files : (previous?.files ?? {}),
     devices: [...seen].toSorted(),
     ...(input.heldBack > 0 ? { held_partitions: heldPartitions(store) } : {}),
   });

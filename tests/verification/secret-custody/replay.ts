@@ -25,6 +25,8 @@ export const MAPPED = [
   "tokenPrev",
   "hasPrev",
   "prevDeadline",
+  "tokenAccess",
+  "tokenEnd",
   "observations",
   "seq",
 ] as const;

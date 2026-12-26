@@ -5,7 +5,7 @@
  * top level.
  */
 import { describe, expect, test } from "bun:test";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { racesOf, startFactsOf } from "../../scripts/relocation/load-starts.ts";
 import { valueUses } from "../../scripts/relocation/value-uses.ts";

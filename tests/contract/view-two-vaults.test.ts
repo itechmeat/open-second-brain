@@ -5,7 +5,7 @@
  * while: the configuration of the pass decides, and nothing of the third is
  * read or written.
  */
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -24,6 +24,10 @@ import {
   seedBrain,
   type Brain,
 } from "./view-two-brains.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// Each case starts one process for each brain; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const mkTemp = tempDirs();
 const HOME_ENV = ["HOME", "XDG_STATE_HOME", "LOCALAPPDATA"] as const;

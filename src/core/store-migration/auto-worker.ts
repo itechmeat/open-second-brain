@@ -899,6 +899,10 @@ function attemptOnLegacy(
       return wait(a, w, {
         missing: outcome.wait.missing,
         firstMachines: outcome.wait.firstMachines,
+        // More of the store arriving is what the report says without a reason.
+        ...(outcome.wait.missing.length === 0
+          ? { reason: `${outcome.reason} ${outcome.advice}` }
+          : {}),
       });
     }
     if (outcome.mode === "migration" && outcome.ok) {

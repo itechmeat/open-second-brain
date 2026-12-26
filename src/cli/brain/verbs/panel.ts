@@ -16,8 +16,8 @@ import type { WriteSessionEnvelope } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
   parse,
-  policyGroups,
   resolveBrainAgent,
+  sessionBindingOperations,
   type BrainVerbFlags,
 } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";
@@ -80,6 +80,7 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const {
     WriteSessionRequestError,
+    noSourcePageNamed,
     openPanelSession,
     readWriteSession,
     sessionEnvelope,
@@ -124,9 +125,9 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
           fileFlag !== undefined && fileFlag !== "-"
             ? readFileSync(fileFlag, "utf8")
             : readFileSync(0, "utf8");
-        // The write binding the commit reads, loaded where the command
-        // submits a panel step.
-        const policy = await policyGroups("binding");
+        // The operations the commit reads, loaded where the command submits a
+        // panel step; a panel commits a note of its own kind, never a source page.
+        const policy = await sessionBindingOperations(noSourcePageNamed);
         const env = submitToPanelSession(
           vault,
           { sessionId: id, text, policy },

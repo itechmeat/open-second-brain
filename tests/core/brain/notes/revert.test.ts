@@ -18,7 +18,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -58,6 +60,9 @@ import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
+import { holdNote, withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
+import { makeStoreEnv } from "../../store/fixtures/store-env.ts";
+import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 
 const SEED = "agent-seed";
 const A = "agent-a";
@@ -296,6 +301,49 @@ describe("planNoteRevert refusals", () => {
     expect(entry.reason).toBe(NOTE_REVERT_REFUSAL.unrecorded);
   });
 
+  test("a page its owner locked refuses PAGE_LOCKED, and opens when the line is gone", () => {
+    const text = (mark: string): string => `---\n${mark}\n---\nv2\n`;
+    seedWrite({ bytes: "v0", agent: SEED, at: at(1) });
+    seedWrite({ bytes: text("locked: false"), agent: A, at: at(2) });
+    expect(planNoteRevert(vault, { agent: A }).entries[0]!.action).toBe(NOTE_REVERT_ACTION.restore);
+    // The mark is named, not the drift the owner's edit is as well.
+    for (const locked of [text("locked: true"), text('Locked: "TRUE" # mine')]) {
+      writeFileSync(join(vault, TARGET), locked);
+      const plan = planNoteRevert(vault, { agent: A });
+      expect(plan.entries[0]!.reason).toBe(NOTE_REVERT_REFUSAL.pageLocked);
+      expect(plan.entries[0]!.reason).toBe("PAGE_LOCKED");
+      expect(() =>
+        applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath,
+        }),
+      ).toThrow(NoteRevertError);
+      expect(noteBytes()).toBe(locked);
+    }
+  });
+
+  test("a page its owner locks after the plan is asked again under the lock", async () => {
+    seedTwoUpdatesByA();
+    const { digest } = planNoteRevert(vault, { agent: A });
+    const locked = "---\nlocked: true\n---\nmine\n";
+    const result = await withStepBeforeLock(
+      join(vault, TARGET),
+      () => writeFileSync(join(vault, TARGET), locked),
+      () =>
+        applyNoteRevert(vault, { agent: A }, digest, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          now: new Date(at(9)),
+          agent: REVERTER,
+          configPath,
+        }),
+    );
+    expect(result.applied).toEqual([]);
+    expect(JSON.stringify(result)).toContain("PAGE_LOCKED");
+    expect(noteBytes()).toBe(locked);
+  });
+
   test("a missing before-image refuses image-missing", () => {
     seedTwoUpdatesByA();
     unlinkSync(writeImagePath(vault, sha256Hex("v0")));
@@ -463,6 +511,73 @@ describe("applyNoteRevert", () => {
     expect(noteBytes()).toBe("v2");
   });
 
+  test("a note that changes after the plan was made again is left as it is", () => {
+    seedTwoUpdatesByA();
+    const plan = planNoteRevert(vault, { agent: A });
+    const editBeforeTheWrite: typeof SNAPSHOT_GATE = (root, reason, write, options) =>
+      SNAPSHOT_GATE(
+        root,
+        reason,
+        (snapshot) => {
+          writeFileSync(join(vault, TARGET), "written meanwhile");
+          return write(snapshot);
+        },
+        options,
+      );
+    const result = applyNoteRevert(vault, { agent: A }, plan.digest, editBeforeTheWrite, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(at(9)),
+      configPath,
+    });
+    expect(result.applied).toHaveLength(0);
+    expect(result.refused.map((entry) => entry.reason)).toEqual([NOTE_REVERT_REFUSAL.drift]);
+    expect(noteBytes()).toBe("written meanwhile");
+  });
+
+  test("a note another writer holds is named as failed and left as it is", () => {
+    seedTwoUpdatesByA();
+    const plan = planNoteRevert(vault, { agent: A });
+    const letGo = holdNote(join(vault, TARGET));
+    try {
+      const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        now: new Date(at(9)),
+        configPath,
+      });
+      expect(result.applied).toHaveLength(0);
+      expect(result.failed.map((entry) => entry.target)).toEqual([TARGET]);
+      expect(result.failed[0]!.reason).toContain("another writer on this machine holds it");
+    } finally {
+      letGo();
+    }
+    expect(noteBytes()).toBe("v2");
+  });
+
+  test("a deleted note another writer makes again is not replaced by the restored one", async () => {
+    seedWrite({ bytes: "v0", agent: A, at: at(1) });
+    const options = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      agent: REVERTER,
+      configPath,
+    };
+    const removal = planNoteRevert(vault, { agent: A });
+    applyNoteRevert(vault, { agent: A }, removal.digest, SNAPSHOT_GATE, options);
+    expect(existsSync(join(vault, TARGET))).toBe(false);
+
+    const plan = planNoteRevert(vault, { agent: REVERTER });
+    const result = await withStepBeforeName(
+      join(vault, TARGET),
+      () => writeFileSync(join(vault, TARGET), "made meanwhile"),
+      () => applyNoteRevert(vault, { agent: REVERTER }, plan.digest, SNAPSHOT_GATE, options),
+    );
+    expect(result.applied).toHaveLength(0);
+    expect(result.refused.map((entry) => entry.reason)).toEqual([NOTE_REVERT_REFUSAL.drift]);
+    expect(noteBytes()).toBe("made meanwhile");
+  });
+
   test("a frozen vault refuses the revert by name, before the snapshot", () => {
     seedTwoUpdatesByA();
     const plan = planNoteRevert(vault, { agent: A });
@@ -554,6 +669,41 @@ describe("a target the plan cannot resolve", () => {
     expect(escaped?.reason).toBe(NOTE_REVERT_REFUSAL.targetInvalid);
     // The other target in the same plan is still resolved.
     expect(plan.entries.find((e) => e.target === TARGET)).toBeDefined();
+  });
+
+  test("a note whose folder leads into a key folder by now is neither deleted nor restored", () => {
+    seedWrite({ target: "k2/new.md", bytes: "made", agent: A, at: at(1) });
+    seedWrite({ target: "k2/old.md", bytes: "v0", agent: SEED, at: at(2) });
+    seedWrite({ target: "k2/old.md", bytes: "v1", agent: A, at: at(3) });
+    seedWrite({ bytes: "kept apart", agent: A, at: at(4) });
+    renameSync(join(vault, "k2"), join(vault, ".ssh"));
+    symlinkSync(join(vault, ".ssh"), join(vault, "k2"), "junction");
+
+    const plan = planNoteRevert(vault, { agent: A });
+    const reasons = plan.entries.map((e) => [e.target, e.reason]);
+    expect(reasons).toContainEqual(["k2/new.md", NOTE_REVERT_REFUSAL.targetInvalid]);
+    expect(reasons).toContainEqual(["k2/old.md", NOTE_REVERT_REFUSAL.targetInvalid]);
+    const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(at(9)),
+      agent: REVERTER,
+      configPath,
+    });
+    expect(result.applied.map((e) => e.target)).toEqual([TARGET]);
+    expect(readFileSync(join(vault, ".ssh", "new.md"), "utf8")).toBe("made");
+    expect(readFileSync(join(vault, ".ssh", "old.md"), "utf8")).toBe("v1");
+  });
+
+  test("a target with a leading slash is judged as the file of the vault it opens", () => {
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(join(vault, ".ssh", "a.md"), "new");
+    storeBeforeImage(vault, "old");
+    seedRawWrite("/.ssh/a.md", A, at(1));
+    const plan = planNoteRevert(vault, { agent: A });
+    expect(plan.entries.map((e) => [e.action, e.reason])).toEqual([
+      [NOTE_REVERT_ACTION.refuse, NOTE_REVERT_REFUSAL.targetInvalid],
+    ]);
   });
 
   test("the refusal is a member of the closed vocabulary", () => {
@@ -667,5 +817,39 @@ test("a revert neither brings back nor removes a page, and carries out the rest"
   } finally {
     if (savedView === undefined) delete process.env[VIEW_TARGET_ENV];
     else process.env[VIEW_TARGET_ENV] = savedView;
+  }
+});
+
+test("the row of a private note stays private when a revert takes the note away or opens it", () => {
+  const env = makeStoreEnv("o2b-note-revert-store-");
+  const seeded = vault;
+  try {
+    switchDevice(env.storeRoot);
+    vault = env.vault;
+    const closedText = "---\nvisibility: private\n---\nv1\n";
+    seedWrite({ target: "notes/made.md", bytes: closedText, agent: A, at: at(2) });
+    seedWrite({ target: "notes/opened.md", bytes: "v0", agent: SEED, at: at(1) });
+    seedWrite({ target: "notes/opened.md", bytes: closedText, agent: A, at: at(2) });
+    seedWrite({ target: "notes/plain.md", bytes: "v1", agent: A, at: at(2) });
+
+    const selector = { agent: A };
+    const { digest } = planNoteRevert(vault, selector);
+    const { applied } = applyNoteRevert(vault, selector, digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: env.configPath,
+    });
+    expect(applied).toHaveLength(3);
+    const reverted = (partition: "shared" | "private"): unknown[] =>
+      partitionRecords(env.storeRoot, partition)
+        .map((record) => JSON.stringify(record.body))
+        .filter((body) => body.includes('"op":"revert"'))
+        .map((body) => /notes\/\w+\.md/u.exec(body)?.[0])
+        .toSorted();
+    expect(reverted("private")).toEqual(["notes/made.md", "notes/opened.md"]);
+    expect(reverted("shared")).toEqual(["notes/plain.md"]);
+  } finally {
+    vault = seeded;
+    env.cleanup();
   }
 });

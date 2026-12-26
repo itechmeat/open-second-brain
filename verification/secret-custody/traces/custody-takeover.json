@@ -10,10 +10,13 @@
       "picks": {
         "a": null,
         "c": null,
+        "e": null,
         "k": null,
         "picked": "fresh",
+        "q": null,
         "r": null,
-        "v": null
+        "v": null,
+        "w": null
       },
       "vars": {
         "#meta": {
@@ -62,9 +65,17 @@
           "v2": -999
         },
         "seq": 0,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
         "tokenCurrent": {
           "v1": 1,
           "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
         },
         "tokenPrev": {
           "v1": 0,
@@ -81,10 +92,13 @@
       "picks": {
         "a": null,
         "c": "c1",
+        "e": null,
         "k": null,
         "picked": null,
+        "q": null,
         "r": null,
-        "v": "v1"
+        "v": "v1",
+        "w": null
       },
       "vars": {
         "#meta": {
@@ -133,9 +147,17 @@
           "v2": -999
         },
         "seq": 0,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
         "tokenCurrent": {
           "v1": 1,
           "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
         },
         "tokenPrev": {
           "v1": 0,
@@ -152,10 +174,13 @@
       "picks": {
         "a": null,
         "c": "c2",
+        "e": null,
         "k": null,
         "picked": null,
+        "q": null,
         "r": null,
-        "v": "v1"
+        "v": "v1",
+        "w": null
       },
       "vars": {
         "#meta": {
@@ -204,9 +229,17 @@
           "v2": -999
         },
         "seq": 0,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
         "tokenCurrent": {
           "v1": 1,
           "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
         },
         "tokenPrev": {
           "v1": 0,

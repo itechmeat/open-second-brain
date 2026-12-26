@@ -16,11 +16,12 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import type { Subprocess } from "bun";
 import { Database } from "bun:sqlite";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import {
   journalModeForBacking,
+  mayPass,
   openReadDatabase,
   openWriteDatabase,
 } from "../../../src/core/search/store/lifecycle.ts";
@@ -298,4 +299,30 @@ describe("an index file another process locks for a moment", () => {
       v.cleanup();
     }
   });
+});
+
+test("a damaged index is no passing failure, one the system does not open now is", () => {
+  const { vault, dbPath, cleanup } = createTempVault("passing-failure");
+  const failure = (path: string): unknown => {
+    try {
+      openReadDatabase(makeConfig({ vault, dbPath: path }), false);
+      return null;
+    } catch (e) {
+      return e;
+    }
+  };
+  try {
+    mkdirSync(dirname(dbPath), { recursive: true });
+    writeFileSync(dbPath, "only bytes, no database. ".repeat(400));
+    expect(failure(dbPath)).toMatchObject({ code: "INDEX_UNREADABLE" });
+    expect(mayPass(failure(dbPath))).toBe(false);
+    // A folder is refused at the open, as a file without permission is.
+    expect(failure(vault)).toMatchObject({ code: "INDEX_UNREADABLE" });
+    expect(mayPass(failure(vault))).toBe(true);
+    for (const code of ["SQLITE_BUSY", "SQLITE_READONLY_DIRECTORY"]) {
+      expect(mayPass(Object.assign(new Error(code), { code }))).toBe(true);
+    }
+  } finally {
+    cleanup();
+  }
 });

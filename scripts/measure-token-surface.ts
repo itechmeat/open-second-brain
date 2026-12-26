@@ -23,7 +23,7 @@ import { buildInstructions } from "../src/mcp/instructions.ts";
 import { evaluateToolCapabilities } from "../src/mcp/capabilities.ts";
 import { SERVER_NAME } from "../src/mcp/protocol.ts";
 import { buildToolTable } from "../src/mcp/tools.ts";
-import { type ToolDefinition } from "../src/mcp/tool-contract.ts";
+import { type ToolDefinition, wireTool } from "../src/mcp/tool-contract.ts";
 
 interface ToolRow {
   readonly name: string;
@@ -33,12 +33,7 @@ interface ToolRow {
 }
 
 function wireSize(tool: ToolDefinition): number {
-  return JSON.stringify({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: tool.inputSchema,
-    ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
-  }).length;
+  return JSON.stringify(wireTool(tool)).length;
 }
 
 function sum(rows: ReadonlyArray<ToolRow>): { chars: number; tokens: number } {

@@ -12,7 +12,7 @@
  * or with an empty one always loads.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { EffectReader, type Effect } from "./load-effects.ts";
 import { startFactsOf, type StartFacts } from "./load-starts.ts";

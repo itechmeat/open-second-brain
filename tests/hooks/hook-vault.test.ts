@@ -4,16 +4,18 @@
  * the hook target: the vault, the brain store with no vault, or nothing.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
   resolveHookModelVault,
   resolveHookTarget,
   resolveHookVault,
+  targetOfWaitingEvent,
 } from "../../hooks/lib/hook-vault.ts";
 import { discoverConfig } from "../../src/core/config.ts";
 import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
+import { recordSwitchMarker } from "../../src/core/store/store-only.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;
@@ -70,6 +72,34 @@ describe("hook target", () => {
       partitions: [],
     });
     expect(resolveHookTarget()).toBeNull();
+  });
+});
+
+describe("the target of an event that can wait", () => {
+  const without = { legacyTree: false, configureVault: false } as const;
+
+  test("is the hook's own while everything can be read, and null only with neither", () => {
+    for (const options of [{}, without, { ...without, partitions: [] }]) {
+      env = makeStoreEnv("o2b-hook-waiting-", options);
+      expect(targetOfWaitingEvent()).toEqual(resolveHookTarget());
+      env.cleanup();
+    }
+    expect.assertions(3);
+  });
+
+  test("is no answer while the store is damaged", () => {
+    env = makeStoreEnv("o2b-hook-waiting-damaged-", without);
+    writeFileSync(join(env.storeRoot, "shared", "store.json"), "{");
+    expect(resolveHookTarget()).toBeNull();
+    expect(targetOfWaitingEvent).toThrow("not valid JSON");
+  });
+
+  test("is no answer while the vault is out of reach and no store stands in for it", () => {
+    env = makeStoreEnv("o2b-hook-waiting-away-", { partitions: [] });
+    recordSwitchMarker(env.storeRoot, "dev-a");
+    rmSync(env.vault, { recursive: true });
+    expect(resolveHookTarget()).toBeNull();
+    expect(targetOfWaitingEvent).toThrow("is not there (ENOENT)");
   });
 });
 

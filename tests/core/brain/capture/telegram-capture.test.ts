@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 import {
   CATCHUP_COMMAND,
+  createFetchTelegramTransport,
   MissingTelegramTokenError,
   escapeMarkdownV2,
   handleCaptureUpdate,
@@ -489,4 +490,21 @@ test("the refusal decision lands in the decision ledger like every other", () =>
   const row = JSON.parse(log[0]!) as { result: string; reason: string };
   expect(row.result).toBe("refused-contract");
   expect(row.reason).toContain("schema.page_types");
+});
+
+test("an update poll answered with an empty body is an error, not an empty list", async () => {
+  const original = globalThis.fetch;
+  // A body off the wire: the runtime parses an empty one as `null`, while an
+  // empty `Response` made here would throw.
+  const empty = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
+  globalThis.fetch = (() => original(empty.url)) as unknown as typeof fetch;
+  try {
+    const err = await createFetchTelegramTransport("token")
+      .getUpdates(0)
+      .catch((e) => e);
+    expect((err as Error).message).toBe("Telegram getUpdates returned a non-ok payload");
+  } finally {
+    globalThis.fetch = original;
+    await empty.stop(true);
+  }
 });

@@ -101,6 +101,10 @@
             }
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -110,6 +114,10 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -139,6 +147,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -228,6 +240,11 @@
           "principle"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -291,6 +308,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -340,6 +362,11 @@
           "result"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -365,6 +392,11 @@
           "text"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -421,6 +453,11 @@
           "entries"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -447,6 +484,11 @@
           "expires"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -461,6 +503,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -475,6 +521,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -489,6 +539,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -498,6 +552,10 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -592,6 +650,11 @@
           "op"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -690,6 +753,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -867,6 +935,11 @@
             "type": "string"
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -1009,6 +1082,10 @@
           ]
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1076,6 +1153,10 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1118,6 +1199,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1157,6 +1242,10 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1214,6 +1303,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1263,6 +1356,11 @@
           "text"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -1292,17 +1390,30 @@
           "session_id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
       "name": "brain_query",
-      "description": "Read-only lookup: one preference + its evidence trail, all artifacts under a topic, or every log event after a timestamp. Exactly one of `preference`, `topic`, `since` must be supplied.",
+      "description": "Read-only lookup by one selector: `preference` (with its evidence), `ids` (up to 20 memories), `topic` (all under it) or `since` (log events). Of several, the first in that order that finds something is applied; `selector` in the answer names the ignored ones.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "preference": {
             "type": "string",
             "description": "Preference id (`pref-...` or `ret-...`) to look up with its evidence trail."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "description": "Up to 20 ids (`pref-...`, `ret-...`, `sig-...`), one row each in order; a missing one is `found: false`."
           },
           "topic": {
             "type": "string",
@@ -1364,11 +1475,16 @@
             "type": "string",
             "enum": [
               "preference",
+              "ids",
               "topic",
               "since"
             ]
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1419,6 +1535,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1478,6 +1598,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1519,6 +1643,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1575,6 +1703,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1592,6 +1724,10 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1609,6 +1745,10 @@
           "pref_id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1618,6 +1758,10 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1645,6 +1789,10 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1683,6 +1831,10 @@
           "view"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1700,6 +1852,11 @@
           "name"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1730,6 +1887,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -1748,6 +1910,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -1766,6 +1932,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -1787,6 +1957,10 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1879,6 +2053,11 @@
           "view"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -1963,6 +2142,11 @@
           "view"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -1994,6 +2178,11 @@
         },
         "required": [],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -2003,6 +2192,10 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -2018,6 +2211,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2060,6 +2257,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -2091,6 +2293,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2108,6 +2315,10 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2141,6 +2352,11 @@
           "topic"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2164,6 +2380,10 @@
           "entity"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2184,6 +2404,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2306,6 +2531,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -2343,6 +2573,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -2390,6 +2625,11 @@
           "path"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2424,6 +2664,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2460,6 +2705,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -2544,6 +2794,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -2578,6 +2833,10 @@
           "dataset"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2609,6 +2868,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2696,6 +2960,10 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2742,6 +3010,10 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2768,6 +3040,10 @@
           "question"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -2867,6 +3143,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -2981,6 +3262,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -3015,6 +3301,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3082,6 +3372,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3103,6 +3397,10 @@
           "session_id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3135,6 +3433,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3170,6 +3472,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3219,6 +3526,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -3328,6 +3640,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3345,6 +3662,10 @@
           "skill_name"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3391,6 +3712,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -3427,6 +3753,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3449,6 +3780,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -3500,6 +3836,10 @@
             }
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3562,6 +3902,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -3652,11 +3997,16 @@
           "source"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
       "name": "brain_ingest_source",
-      "description": "Ingest one text-bearing source into the brain. Supply `source_path` (vault path or URL), a `summary`, the extracted `entities`, and optional `relations`. O2B creates/updates entity pages and a per-source summary page that backlinks the source and lists its connections. Idempotent; no model, no OCR.",
+      "description": "Ingest one text-bearing source: write or update its summary page, which backlinks the source and lists its connections, and the entity pages. Idempotent; no model, no OCR. Text that only has to be found goes into `brain_create_note`; a Markdown file of the vault is searchable without an ingest.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3744,6 +4094,15 @@
             "type": "string",
             "description": "Optional batch-plan id (from brain_ingest_batch_plan). When set, a successful ingest records this source into that plan's resume checkpoint."
           },
+          "lines_read": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Optional number of lines of the source file you read. Fewer than the file has refuses the ingest."
+          },
+          "event_time": {
+            "type": "string",
+            "description": "Optional date the source was written: YYYY-MM-DD, or an ISO 8601 time with Z or an offset. Kept beside the ingest date; search by time uses it."
+          },
           "pre_extract": {
             "type": "boolean",
             "description": "No-LLM code-structure pass under `pre_extract`: class/function and Terraform block seeds; import/inheritance/uses/depends_on/references edges. Off by default."
@@ -3755,6 +4114,11 @@
           "entities"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3776,6 +4140,10 @@
           "source_file"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3814,6 +4182,11 @@
           "source_file"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3860,6 +4233,11 @@
           "source_dir"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -3912,6 +4290,11 @@
           "claims"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -3985,6 +4368,11 @@
           "session"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -4057,6 +4445,11 @@
           "topic"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -4112,6 +4505,11 @@
           "findings"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -4160,6 +4558,11 @@
           "level"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -4221,11 +4624,16 @@
           "path"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
       "name": "brain_update_note",
-      "description": "Update an existing vault note: merge frontmatter keys and/or replace the body, atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
+      "description": "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically. A missing target is refused, as are the paths a creation refuses: traversal, the Brain root, excluded ones, bad write bindings. An applied update claims an index refresh.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4235,13 +4643,14 @@
           },
           "frontmatter": {
             "type": "object",
-            "description": "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays.",
+            "description": "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays; null removes a key.",
             "additionalProperties": {
               "type": [
                 "string",
                 "number",
                 "boolean",
-                "array"
+                "array",
+                "null"
               ]
             }
           },
@@ -4249,15 +4658,64 @@
             "type": "string",
             "description": "Replacement Markdown body. Omit to keep the existing body."
           },
+          "edit": {
+            "type": "object",
+            "description": "Change one part of the body, in place of content; every other byte stays.",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "replace_section",
+                  "insert_before",
+                  "insert_after",
+                  "prepend",
+                  "replace_text"
+                ],
+                "description": "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text."
+              },
+              "section": {
+                "type": "string",
+                "description": "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it."
+              },
+              "find": {
+                "type": "string",
+                "description": "replace_text: the exact text to replace, everywhere."
+              },
+              "expected_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "replace_text: how many times find stands in the body; another number is refused."
+              },
+              "text": {
+                "type": "string",
+                "description": "The new text."
+              }
+            },
+            "required": [
+              "mode",
+              "text"
+            ],
+            "additionalProperties": false
+          },
           "allow_empty": {
             "type": "boolean",
-            "description": "Allow empty or whitespace-only content to clear the note. Default false: a blank body over a note that has text is refused as an accidental clear."
+            "description": "Allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear."
+          },
+          "expected_checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
           }
         },
         "required": [
           "path"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -4273,6 +4731,11 @@
           "content": {
             "type": "string",
             "description": "Markdown text appended below the current body, separated by a blank line."
+          },
+          "expected_checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
           }
         },
         "required": [
@@ -4280,6 +4743,11 @@
           "content"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -4312,13 +4780,14 @@
                 },
                 "frontmatter": {
                   "type": "object",
-                  "description": "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array.",
+                  "description": "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array; in update_note null removes a key.",
                   "additionalProperties": {
                     "type": [
                       "string",
                       "number",
                       "boolean",
-                      "array"
+                      "array",
+                      "null"
                     ]
                   }
                 },
@@ -4326,9 +4795,53 @@
                   "type": "string",
                   "description": "Note body: create_note/update_note replacement, or append_note appended text."
                 },
+                "edit": {
+                  "type": "object",
+                  "description": "update_note only. Change one part of the body, in place of content; every other byte stays.",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "replace_section",
+                        "insert_before",
+                        "insert_after",
+                        "prepend",
+                        "replace_text"
+                      ],
+                      "description": "The part and the change: a section, whose new text starts with its heading line; a place before or after one, or on top; or an exact text."
+                    },
+                    "section": {
+                      "type": "string",
+                      "description": "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it."
+                    },
+                    "find": {
+                      "type": "string",
+                      "description": "replace_text: the exact text to replace, everywhere."
+                    },
+                    "expected_count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "replace_text: how many times find stands in the body; another number is refused."
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The new text."
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
                 "allow_empty": {
                   "type": "boolean",
-                  "description": "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused."
+                  "description": "update_note only: allow blank content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear."
+                },
+                "expected_checksum": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{16}$",
+                  "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
                 },
                 "pref_id": {
                   "type": "string",
@@ -4384,6 +4897,11 @@
           "operations"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -4450,6 +4968,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -4557,6 +5080,11 @@
           "session_id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -4579,6 +5107,10 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -4606,6 +5138,10 @@
           "path"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -4748,6 +5284,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -4805,6 +5346,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -4870,6 +5416,10 @@
           "events"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -4950,6 +5500,11 @@
           "operation"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -5016,6 +5571,11 @@
           "pledges"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5116,6 +5676,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -5198,6 +5763,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5253,6 +5823,11 @@
           "path"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5311,6 +5886,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -5488,6 +6068,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5534,6 +6119,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5552,6 +6142,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5595,6 +6189,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5616,6 +6215,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5763,6 +6366,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -5809,6 +6417,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -5833,6 +6446,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -6085,6 +6703,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -6231,14 +6854,14 @@
                 },
                 "summary": {
                   "type": "string",
-                  "description": "raise, edit: one line, at most 400; a notice leads with the result, then what it concerns."
+                  "description": "raise, edit: one line, at most 120: only the essence, result first. No quotations, addresses or lists of names: they go to details."
                 },
                 "details": {
                   "type": [
                     "string",
                     "null"
                   ],
-                  "description": "raise, edit: plain text, at most 1500; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears)."
+                  "description": "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...), **bold**, `code` (names with _ or *), quotes, headings. Number options, one a line."
                 },
                 "waiting": {
                   "type": [
@@ -6307,6 +6930,11 @@
           "op"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -6399,6 +7027,11 @@
           "action"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -6459,6 +7092,11 @@
           "result_found",
           "learned"
         ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -6711,6 +7349,10 @@
             }
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -6980,6 +7622,37 @@
                 "authoredAt": {
                   "type": "integer"
                 },
+                "headingPath": {
+                  "type": "string"
+                },
+                "dates": {
+                  "type": "object",
+                  "required": [
+                    "filed",
+                    "filed_source",
+                    "authored"
+                  ],
+                  "properties": {
+                    "filed": {
+                      "type": "string"
+                    },
+                    "filed_source": {
+                      "type": "string"
+                    },
+                    "authored": {
+                      "type": "string"
+                    },
+                    "authored_source": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_source": {
+                      "type": "string"
+                    }
+                  }
+                },
                 "score_breakdown": {
                   "type": "object",
                   "properties": {
@@ -7142,6 +7815,37 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "heading_path": {
+                  "type": "string"
+                },
+                "dates": {
+                  "type": "object",
+                  "required": [
+                    "filed",
+                    "filed_source",
+                    "authored"
+                  ],
+                  "properties": {
+                    "filed": {
+                      "type": "string"
+                    },
+                    "filed_source": {
+                      "type": "string"
+                    },
+                    "authored": {
+                      "type": "string"
+                    },
+                    "authored_source": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_source": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -7198,6 +7902,33 @@
           },
           "recall_hint": {
             "type": "string"
+          },
+          "before_window": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "title",
+                "date",
+                "source"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "title": {},
+                "date": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "evidence_pack": {
             "type": "object"
@@ -7338,6 +8069,7 @@
                         "semantic-vec-extension-unavailable",
                         "semantic-capability-blocked",
                         "semantic-cost-unpriced",
+                        "semantic-query-shortened",
                         "semantic-query-truncated",
                         "semantic-query-empty-fit",
                         "semantic-provider-unavailable",
@@ -7399,6 +8131,11 @@
             "type": "string"
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -7422,6 +8159,11 @@
             "type": "string",
             "maxLength": 32,
             "description": "Pagination cursor returned as next_cursor by a prior expand call."
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 480,
+            "description": "The heading_path of the card: return that section with its subsections, not the whole note."
           },
           "agent_scope": {
             "type": "string",
@@ -7529,6 +8271,10 @@
           },
           "next_cursor": {}
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7684,6 +8430,10 @@
             }
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7756,6 +8506,10 @@
           "query",
           "results"
         ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7770,6 +8524,10 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -7806,6 +8564,10 @@
             "type": "string"
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7836,6 +8598,10 @@
           "view"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7868,6 +8634,11 @@
           "mutations"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7898,6 +8669,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7907,6 +8683,10 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7932,6 +8712,10 @@
           "name"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -7955,6 +8739,10 @@
           "query"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -8058,6 +8846,10 @@
             }
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
       }
     },
     {
@@ -8075,6 +8867,232 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "brain_search_fields",
+      "description": "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. A value marked `cut` is only its beginning. Notes only, no store records.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "string",
+            "enum": [
+              "properties",
+              "comments"
+            ],
+            "description": "What to list."
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "properties: list every value of this key."
+          },
+          "min_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "properties: only values on at least this many pages."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "comments: only those that hold this exact text."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Entries per page (default 50)."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Pagination cursor returned as next_cursor by a prior call."
+          },
+          "visibility": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As in brain_search."
+          },
+          "agent_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          },
+          "session_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          },
+          "project_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          }
+        },
+        "required": [
+          "list"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "total",
+          "next_cursor"
+        ],
+        "properties": {
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "pages",
+                "types",
+                "values",
+                "more_values"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "pages": {
+                  "type": "integer"
+                },
+                "types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "count"
+                    ],
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "integer"
+                      },
+                      "cut": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "more_values": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "line",
+                "text"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_cursor": {}
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "brain_note_links",
+      "description": "The notes linked to a note, with directions, or with `to` the shortest chain of links between two notes, at most 6 steps, a link followed either way. Shows the links the search index resolves. Name a note by its path, or by its file name when only one note has it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The note, relative to the vault."
+          },
+          "to": {
+            "type": "string",
+            "description": "The note the chain leads to."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Most rows returned without `to` (default 50); `total` counts all."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "brain_read_note",
+      "description": "Read part of a vault note as the file stands now: lines from a start, the lines a search pointer names, or one section by its heading. Returns numbered lines, the lines before and after, and the page checksum. Needs no index. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Vault-relative path of the note, or the pointer of a search hit: `path.md:L12-L40`."
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "First line to read. Default 1."
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many lines. Default: to the end; a long answer is cut at `next_line`."
+          },
+          "section": {
+            "type": "string",
+            "description": "Heading of the section to read, with its subsections, or the end of its path: `Auth/Decisions`. Not with lines or a pointer."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     }
   ]

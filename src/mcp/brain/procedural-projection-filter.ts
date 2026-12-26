@@ -13,7 +13,10 @@
  *    names a lane entry on a machine whose lane pages live in the store,
  *    the caller's fold holds that entry (the predicate alone falls back
  *    to the vault rule for an entry the fold does not hold, which reads a
- *    missing file as readable);
+ *    missing file as readable). Of a procedure, skill or runbook the node
+ *    must also say what the caller's own row of the index says of the page
+ *    (`listProceduralMemory`): one built from a private region of it, or
+ *    from an older text, is withheld until the next rebuild;
  * 2. an `entity` node (a trigger, tag or path segment, shared between the
  *    nodes that point at it) is kept only through an edge to a kept node;
  *    an edge is kept only when both its ends are kept.
@@ -40,6 +43,7 @@ import type {
   ProceduralGraphProjection,
 } from "../../core/surface/procedural-graph.ts";
 import type { ProceduralHintsProjection } from "../../core/surface/procedural-hints.ts";
+import { listProceduralMemory } from "../../core/surface/procedural-memory.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { lanePagesInStore } from "../../core/store/lane-entry-store.ts";
 import { readLanePage } from "../../core/store/lane-pages.ts";
@@ -80,6 +84,11 @@ function sourceVisible(
   }
 }
 
+/** What a graph node repeats of the index row it was built from, as one comparable text. */
+function repeated(title: unknown, of: Readonly<Record<string, unknown>>): string {
+  return JSON.stringify([title, of["triggers"], of["tags"], of["source"], of["version"]]);
+}
+
 /** The ids of the nodes with a source the caller may see. */
 function keptSourceNodes(
   vault: string,
@@ -87,9 +96,20 @@ function keptSourceNodes(
   readable: Readable,
   configPath?: string,
 ): Set<string> {
+  const rows = new Map(
+    listProceduralMemory(vault, configPath).map((row) => [row.id, repeated(row.title, { ...row })]),
+  );
+  const asShown = (node: ProceduralGraphNode): boolean =>
+    node.kind === "proposal" ||
+    (isRow(node.metadata) && rows.get(node.id) === repeated(node.title, node.metadata));
   return new Set(
     judgeableNodes(graph)
-      .filter((node) => node.kind !== "entity" && sourceVisible(vault, node, readable, configPath))
+      .filter(
+        (node) =>
+          node.kind !== "entity" &&
+          asShown(node) &&
+          sourceVisible(vault, node, readable, configPath),
+      )
       .map((node) => node.id),
   );
 }

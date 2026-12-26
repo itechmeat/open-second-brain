@@ -2,10 +2,16 @@ import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
+import { gitFolderCall } from "../paths/index.ts";
+import { callerEnv, waitingForCommand } from "../runtime/index.ts";
+
 export interface ActivityWindow {
   readonly startUtc: Date;
   readonly endUtc: Date;
 }
+
+/** How long git may take over the commits of one window. */
+const ACTIVITY_GIT_TIMEOUT_MS = 60_000;
 
 export interface GitActivity {
   readonly commits: number;
@@ -19,21 +25,29 @@ export function gitActivity(path: string, win: ActivityWindow): GitActivity | nu
   if (!existsSync(join(path, ".git"))) return null;
   const since = win.startUtc.toISOString();
   const until = win.endUtc.toISOString();
+  const call = gitFolderCall(
+    path,
+    [
+      "log",
+      `--since=${since}`,
+      `--until=${until}`,
+      "--no-merges",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--numstat",
+      "--pretty=tformat:__COMMIT__",
+    ],
+    callerEnv(),
+  );
   let raw: string;
   try {
-    raw = execFileSync(
-      "git",
-      [
-        "-C",
-        path,
-        "log",
-        `--since=${since}`,
-        `--until=${until}`,
-        "--no-merges",
-        "--numstat",
-        "--pretty=tformat:__COMMIT__",
-      ],
-      { encoding: "utf8" },
+    raw = waitingForCommand(ACTIVITY_GIT_TIMEOUT_MS, (timeout) =>
+      execFileSync("git", call.args, {
+        encoding: "utf8",
+        env: call.env,
+        timeout,
+        killSignal: "SIGKILL",
+      }),
     );
   } catch {
     // Surface git failure as `null` so the orchestrator can fall back to

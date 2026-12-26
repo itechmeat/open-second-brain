@@ -45,6 +45,30 @@ async function bootstrap(): Promise<void> {
 }
 
 describe("o2b brain knowledge-pack", () => {
+  test("a page whose visibility cannot be read is blocked, and other words are too", async () => {
+    await bootstrap();
+    mkdirSync(join(src, "Runbooks"), { recursive: true });
+    const note = (name: string, mark: string): void =>
+      writeFileSync(join(src, "Runbooks", `${name}.md`), `---\ntags: [ops]\n${mark}---\n${name}\n`);
+    note("deploy", "");
+    note("marked", "access: secret\n");
+    note("quoted", '"visibility": private\n');
+    note("worded", "visibility: team\n");
+    const out = join(tmp, "pack");
+    const select = ["--name", "ops", "--select", "tag:ops", "--out", out, "--json"];
+    const exp = await o2b(["brain", "knowledge-pack", "export", "--vault", src, ...select]);
+    const exported = JSON.parse(exp.stdout);
+    expect(exported.pages).toBe(1);
+    expect(exported.blocked).toEqual(
+      ["marked", "quoted", "worded"].map((name) => ({
+        kind: "page",
+        id: `Runbooks/${name}.md`,
+        reason: "visibility",
+      })),
+    );
+    expect(existsSync(join(out, "concepts", "quoted.md"))).toBe(false);
+  });
+
   test("export redacts before sealing; preview, install, list, uninstall round-trip", async () => {
     await bootstrap();
     mkdirSync(join(src, "Runbooks"), { recursive: true });

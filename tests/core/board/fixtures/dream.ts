@@ -24,6 +24,8 @@ import { agentCapture } from "./capture.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { boardRecords } from "./projection.ts";
 
+/** The module of the reads before a pass, for a test of a caller that watches what it hands them. */
+export * as dreamReads from "../../../../src/core/board/dream-reads.ts";
 /** The owner role on a store handle, for tests that hold the store themselves. */
 export { assertDreamOwnerOn, lookAtDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 export {
@@ -119,7 +121,7 @@ export function claudeSession(
 
 /** The step's reads of this machine's logs, as a caller makes them before the pass. */
 export async function readsOf(d: DreamEnv) {
-  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, ...TEST_BOARD });
+  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, ...TEST_BOARD, leftMs: null });
   if (reads === null) throw new Error("no reads");
   return reads;
 }

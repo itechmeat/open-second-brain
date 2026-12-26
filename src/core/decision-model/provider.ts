@@ -39,6 +39,8 @@ import type { OwnerProtection } from "../brain/secrets/index.ts";
 export interface EntryTransportSettings {
   readonly allowInsecureHttp: boolean;
   readonly timeoutMs: number;
+  /** The text of the owner's declared patterns, hidden from every request. */
+  readonly declaredList: string | undefined;
 }
 
 /**
@@ -81,6 +83,7 @@ export function makeEntryDecisionProvider(
     envKey: entry.envKey,
     allowInsecureHttp: shared.allowInsecureHttp,
     timeoutMs: shared.timeoutMs,
+    declaredList: shared.declaredList,
     ...(entry.maxChoiceOptions !== undefined ? { maxChoiceOptions: entry.maxChoiceOptions } : {}),
   };
   try {
@@ -150,12 +153,5 @@ export function makeDecisionProvider(
   const entries = resolvedProviderEntries(cfg);
   const first = entries[0];
   if (first === undefined) return null;
-  return makeEntryDecisionProvider(
-    first,
-    { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
-    env,
-    protectToOwner,
-    resolveSecret,
-    secretsVault,
-  );
+  return makeEntryDecisionProvider(first, cfg, env, protectToOwner, resolveSecret, secretsVault);
 }

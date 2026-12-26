@@ -58,7 +58,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
     position: 95,
     node: command(
       "entity",
-      "Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge",
+      "Canonical entity registry: set, get, list, relate, archive, distinct, prune, lexicon, merge",
     ),
   },
   {

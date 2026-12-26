@@ -15,6 +15,7 @@ import { resolvedProviderEntries } from "./provider-entries.ts";
 import { isDecisionModelUse, type DecisionModelUse } from "./contract.ts";
 import type { ResolvedDecisionModelConfig, ResolvedDecisionProvider } from "./config-types.ts";
 import { TOPIC_USES } from "./questions-topics.ts";
+import { endpointLeavesMachine } from "../paths/index.ts";
 
 /**
  * Hosts where a self-hosted server runs on this machine (localhost,
@@ -57,11 +58,14 @@ export function withoutUserinfo(raw: string): {
 
 /**
  * Whether one provider-chain entry keeps the data it receives on this
- * machine: true exactly for a loopback base URL. Every other entry is a
- * hosted provider.
+ * machine: a loopback base URL that no proxy of `env` applies to, the
+ * address rule of every sender. Every other entry is a hosted provider.
  */
-export function providerKeepsDataLocal(entry: ResolvedDecisionProvider): boolean {
-  return isLoopbackUrl(entry.baseUrl);
+export function providerKeepsDataLocal(
+  entry: ResolvedDecisionProvider,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  return !endpointLeavesMachine(entry.baseUrl, env);
 }
 
 /**
@@ -99,17 +103,18 @@ export function parseDecisionModelPrivateUses(
  * may always be sent. A private record may be sent only when every
  * entry of the provider chain keeps data local, or when the operator
  * opted the use in through `decision_model_private_uses`
- * (`cfg.privateHostedUses`).
+ * (`cfg.privateHostedUses`). `env` is the environment the request is made in.
  */
 export function mayShareRecord(
   cfg: ResolvedDecisionModelConfig,
   use: DecisionModelUse,
   isPrivate: boolean,
+  env: Readonly<Record<string, string | undefined>>,
 ): boolean {
   if (!isPrivate) return true;
   const optedIn = cfg.privateHostedUses?.includes(use) ?? false;
   if (optedIn) return true;
-  return resolvedProviderEntries(cfg).every(providerKeepsDataLocal);
+  return resolvedProviderEntries(cfg).every((entry) => providerKeepsDataLocal(entry, env));
 }
 
 /**
@@ -128,8 +133,9 @@ export function shareableHeadFields(
     readonly goal: string | null;
     readonly privateFields: Readonly<Record<"title" | "description" | "goal", boolean>>;
   },
+  env: Readonly<Record<string, string | undefined>>,
 ): { readonly title: string; readonly description: string; readonly goal: string } {
   const field = (name: "title" | "description" | "goal"): string =>
-    mayShareRecord(cfg, use, head.privateFields[name]) ? (head[name] ?? "") : "";
+    mayShareRecord(cfg, use, head.privateFields[name], env) ? (head[name] ?? "") : "";
   return { title: field("title"), description: field("description"), goal: field("goal") };
 }

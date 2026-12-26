@@ -183,6 +183,58 @@
       "guards": "strikeGate"
     },
     {
+      "id": "stateAsOne",
+      "kind": "invariant",
+      "file": "rows/stateAsOne.qnt",
+      "main": "stateAsOneModel",
+      "name": "stateAsOne",
+      "maxSteps": 3
+    },
+    {
+      "id": "stateAsOne-control",
+      "kind": "control",
+      "file": "rows/stateAsOne.qnt",
+      "main": "stateAsOneControl",
+      "name": "stateAsOne",
+      "maxSteps": 3,
+      "guards": "stateAsOne"
+    },
+    {
+      "id": "stateAsOne-witness",
+      "kind": "witness",
+      "file": "rows/stateAsOne.qnt",
+      "main": "stateAsOneModel",
+      "name": "stateAsOneUnreached",
+      "maxSteps": 3,
+      "guards": "stateAsOne"
+    },
+    {
+      "id": "restoreMatches",
+      "kind": "invariant",
+      "file": "rows/restoreMatches.qnt",
+      "main": "restoreMatchesModel",
+      "name": "restoreMatches",
+      "maxSteps": 5
+    },
+    {
+      "id": "restoreMatches-control",
+      "kind": "control",
+      "file": "rows/restoreMatches.qnt",
+      "main": "restoreMatchesControl",
+      "name": "restoreMatches",
+      "maxSteps": 5,
+      "guards": "restoreMatches"
+    },
+    {
+      "id": "restoreMatches-witness",
+      "kind": "witness",
+      "file": "rows/restoreMatches.qnt",
+      "main": "restoreMatchesModel",
+      "name": "restoreMatchesUnreached",
+      "maxSteps": 5,
+      "guards": "restoreMatches"
+    },
+    {
       "id": "retiredStays-create",
       "kind": "witness",
       "file": "rows/retiredStays.qnt",

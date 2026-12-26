@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { computeDedupHash } from "../../src/core/brain/dedup-hash.ts";
+import { hideCredentials } from "../../src/core/redactor.ts";
 
 describe("computeDedupHash", () => {
   test("returns a 64-char hex sha256 digest", () => {
@@ -65,5 +66,20 @@ describe("computeDedupHash", () => {
     const a = computeDedupHash({ topic: "x", signal: "negative", principle: "p", scope: "de" });
     const b = computeDedupHash({ topic: "x", signal: "negative", principle: "p", scope: "en" });
     expect(a).not.toBe(b);
+  });
+
+  test("is the hash of the text as it is stored, with its credentials hidden", () => {
+    const of = (principle: string, scope: string) =>
+      computeDedupHash({ topic: "x", signal: "positive", principle, scope });
+    const received = "Keep token: refresh rotation switched on";
+    const stored = hideCredentials(received);
+    expect(stored).not.toBe(received);
+    expect(of(received, received)).toBe(of(stored, stored));
+  });
+
+  test("of a text without a credential stays what it was", () => {
+    expect(
+      computeDedupHash({ topic: "x", signal: "negative", principle: "Use tabs", scope: "make" }),
+    ).toBe(new Bun.CryptoHasher("sha256").update("x\0negative\0use tabs\0make").digest("hex"));
   });
 });

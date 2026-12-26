@@ -41,10 +41,10 @@ import type { StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { otherDeviceMigrationMarks, type OtherDeviceMark } from "./auto-probe.ts";
-import { migrationCutWait } from "./later.ts";
 import {
   deviceStillWaitedOn,
   devicesSwitchedWithoutCut,
+  migrationCutWait,
   newestSwitchRecords,
 } from "./migration-records.ts";
 import { MOVE_INTO_VAULT_COMMAND } from "../store/constants.ts";

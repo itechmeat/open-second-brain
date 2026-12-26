@@ -13,10 +13,12 @@
  * so re-runs are duplicate-free; an EXISTING candidate file is never
  * touched (skip-existing, variants.md orchestrator refinement 3) - once
  * an operator starts curating a draft, regeneration cannot clobber it.
+ * The drafts of a repository whose digest is private are private.
  */
 
 import { join } from "node:path";
 
+import { gitDigestIsPrivate } from "./identity.ts";
 import { listGitCommits } from "./store.ts";
 import type { GitCommitRecord } from "./store.ts";
 import {
@@ -25,6 +27,7 @@ import {
   listLaneFiles,
   writeLaneText,
 } from "../../store/lane-pages.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { hasTitleWords, titleKeySlug } from "../../text/index.ts";
 
 const CONVENTIONAL_BREAKING_RE = /^[a-z]+(\([^)]*\))?!:/;
@@ -110,10 +113,12 @@ function renderCandidate(
   repoKey: string,
   commit: GitCommitRecord,
   signals: ReadonlyArray<string>,
+  reserved: boolean,
 ): string {
   const lines: string[] = [
     "---",
     "kind: adr-candidate",
+    ...(reserved ? [`visibility: ${REMOTE_DENY_VISIBILITY_TOKEN}`] : []),
     "status: candidate",
     `repo_key: ${repoKey}`,
     `sha: ${commit.sha}`,
@@ -160,6 +165,9 @@ export function mineCommitDecisions(vault: string, repoKey: string): MineCommitD
   assertLaneWrite(vault);
   const commits = listGitCommits(vault, repoKey);
   const dir = join(vault, "Brain", "decisions", "candidates");
+  // A repository whose digest the owner marked private gives private drafts:
+  // each one carries the whole message of its commit.
+  const reserved = gitDigestIsPrivate(vault, repoKey);
   let created = 0;
   let skippedExisting = 0;
   const notes: string[] = [];
@@ -185,7 +193,7 @@ export function mineCommitDecisions(vault: string, repoKey: string): MineCommitD
       skippedExisting += 1;
       continue;
     }
-    writeLaneText(vault, path, renderCandidate(repoKey, commit, signals));
+    writeLaneText(vault, path, renderCandidate(repoKey, commit, signals, reserved));
     created += 1;
   }
   return Object.freeze({

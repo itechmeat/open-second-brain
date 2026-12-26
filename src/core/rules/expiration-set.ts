@@ -40,7 +40,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { FrontmatterMap } from "../text/index.ts";
-import { editPageFrontmatter, FrontmatterEditError, parseFrontmatter } from "../vault.ts";
+import {
+  assertEditable,
+  editPageFrontmatter,
+  FrontmatterEditError,
+  parseFrontmatter,
+} from "../vault.ts";
 import { regenerateActiveQuiet, type ActivePolicy } from "./active.ts";
 import { EXPIRATION_DATE_FIELD } from "../store/constants.ts";
 import { normalizeExpirationDate } from "./expiration.ts";
@@ -378,6 +383,7 @@ export function setExpiration(
     const change: Record<string, string | null> = {};
     change[EXPIRATION_DATE_FIELD] = normalized;
     try {
+      assertEditable(vault, target.abs);
       editPageFrontmatter(target.abs, change);
     } catch (err) {
       if (!(err instanceof FrontmatterEditError)) throw err;

@@ -46,7 +46,10 @@ On a Hermes gateway that multiplexes profiles, the Hermes plugin reads
 `VAULT_DIR`, `VAULT_AGENT_NAME`, `VAULT_TIMEZONE`,
 `OPEN_SECOND_BRAIN_CONFIG` and `OPEN_SECOND_BRAIN_MCP_TIMEOUT` from the
 turn's profile scope in place of the process environment (since 1.70.0);
-the order is otherwise the same.
+the order is otherwise the same. `OPEN_SECOND_BRAIN_MCP_URL`, which points
+the plugin at a shared server, and the `OPEN_SECOND_BRAIN_MCP_API_KEY` and
+`OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP` that go with it are read the
+same way.
 
 ### Search index schema
 
@@ -98,6 +101,13 @@ their layout and file naming are part of this contract.
 Breaking changes ship only in a major release, with tombstones or
 documented migrations, and are listed in the upgrade guide
 ([`docs/updating.md`](updating.md)).
+
+One exception: a security repair, the correction of an exit code or an
+answer that reported success where there was none, the refusal of
+input that was silently read as something else, and a lower limit on the
+length of a text that is written for display may ship in a minor
+release. Each is then listed under "After the update" in the changelog,
+and the upgrade guide points to that list.
 
 ## What is explicitly NOT frozen
 

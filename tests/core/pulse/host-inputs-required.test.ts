@@ -39,7 +39,9 @@ describe("pulse host inputs are required", () => {
 
   test("a watch start without launch operations is refused before any read or write", () => {
     expect(() =>
-      spawnPulseWatch({} as StoreHandle, undefined, undefined as unknown as PulseLaunchOperations),
+      spawnPulseWatch({} as StoreHandle, undefined, undefined as unknown as PulseLaunchOperations, {
+        shared: false,
+      }),
     ).toThrow(PulseLaunchOperationsError);
   });
 });

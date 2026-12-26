@@ -34,17 +34,10 @@
  * the receive rule.
  */
 
-import {
-  closeSync,
-  constants,
-  copyFileSync,
-  fsyncSync,
-  openSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { giveNewFile, makeFoldersForOwner } from "../fs/index.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
 import { STORE_CLOCK_DIR } from "../store-engine/index.ts";
 import {
@@ -93,6 +86,8 @@ function replaceClock(path: string, text: string): void {
   try {
     const fd = openSync(tmp, "wx", 0o600);
     try {
+      // For the owner of the state folder, whoever owns the folder of the clock.
+      giveNewFile(fd, tmp, dirname(dirname(path)));
       writeFileSync(fd, text);
       fsyncSync(fd);
     } finally {
@@ -171,6 +166,7 @@ function update(
 ): Hlc {
   const path = clockFilePath(deviceStateDir, device);
   let entry: Hlc = HLC_ZERO;
+  makeFoldersForOwner(deviceStateDir, dirname(path));
   const next = withLocalLock(path, () => {
     const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
     const out = step(local);
@@ -284,7 +280,9 @@ export function raiseLostClock(deviceStateDir: string, device: string, floor: Hl
     } catch (err) {
       if (!(err instanceof StoreClockDamagedError)) throw err;
       kept = `${path}.damaged-${Date.now()}`;
-      copyFileSync(path, kept, constants.COPYFILE_EXCL);
+      // Never given to the owner of the folder, nor open to them: the name can be a
+      // link they made to a file only the administrator reaches, whatever its mode.
+      writeFileSync(kept, readFileSync(path), { flag: "wx", mode: 0o600 });
     }
     const next = local === null ? floor : maxHlc(local, floor);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(next) })}\n`);

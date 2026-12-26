@@ -48,7 +48,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/snapshots/snapshot.ts": 5,
   "src/core/brain/sync-lockfile.ts": 1,
   "src/core/runtime/markdown-neutralize-mode.ts": 1,
-  "src/core/config.ts": 31,
+  "src/core/config.ts": 30,
   "src/core/discipline/legacy-jobs.ts": 2,
   "src/core/discipline/transcripts/claude-code.ts": 1,
   "src/core/discipline/transcripts/codex.ts": 1,
@@ -56,7 +56,9 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/install/doctor-hermes-parity.ts": 2,
   "src/core/install/doctor-readiness.ts": 8,
   "src/core/egress/consent-stamp.ts": 1,
-  "src/core/install/adapters/codex.ts": 1,
+  // Whether the Codex CLI is on the path, and the environment it starts with:
+  // both the path of the process that installs, read at the call.
+  "src/core/install/adapters/codex.ts": 2,
   "src/core/install/adapters/copilot-cli.ts": 1,
   "src/core/install/adapters/pi.ts": 1,
   "src/core/install/command-probe.ts": 1,
@@ -129,9 +131,10 @@ const BUN_SPAWN_SITES: Readonly<Record<string, number>> = {
   "src/core/install/adapters/codex.ts": 1,
   "src/core/install/adapters/copilot-cli.ts": 2,
   "src/core/install/host-probe.ts": 1,
-  "src/core/maintenance/o2b-command.ts": 2,
+  "src/core/maintenance/o2b-command.ts": 3,
   "src/core/project-history/partner/codegraph.ts": 2,
   "src/core/runtime/secret-invocation.ts": 1,
+  "src/core/serving/shared-socket.ts": 1,
 };
 
 /**
@@ -277,6 +280,19 @@ describe("shared-process context census", () => {
         "XDG_CONFIG_HOME",
         "XDG_DATA_HOME",
         "XDG_STATE_HOME",
+        "HTTP_PROXY",
+        "http_proxy",
+        "HTTPS_PROXY",
+        "https_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+        "NO_PROXY",
+        "no_proxy",
+        "NODE_EXTRA_CA_CERTS",
+        "NODE_TLS_REJECT_UNAUTHORIZED",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "TZ",
       ].toSorted(),
     );
     expect([...PROCESS_WIDE_ENV_PREFIXES]).toEqual([
@@ -290,6 +306,7 @@ describe("shared-process context census", () => {
       "OPEN_SECOND_BRAIN_SESSION_ROLE",
       "VAULT_AGENT_NAME",
       "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE",
+      "OPEN_SECOND_BRAIN_MCP_READ_ONLY",
       "OPEN_SECOND_BRAIN_LANE_ID",
       "OPEN_SECOND_BRAIN_WORK_ID",
       "PATH",

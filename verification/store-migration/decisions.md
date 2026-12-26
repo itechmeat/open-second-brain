@@ -14,8 +14,8 @@ and the decisions the protocol makes over it:
 - the backup state and whether its test restore passed;
 - the journal rows, the store records carrying `migrated` marks, and the
   import phase of a first or later machine;
-- the first machine's `migration-done` cut and whether this machine's
-  copy holds it in full;
+- the import marks of the first machine's records, its `migration-done`
+  cut and whether this machine's copy holds it in full;
 - the migration cohort, its switched, retired and in-flight device sets,
   the switch record and whether this machine holds a partition an item needs;
 - the removal journal, the vault roots (`Brain/` and
@@ -27,7 +27,8 @@ and the decisions the protocol makes over it:
 The environment is as it is: a holder may be alive or gone, a backup copy
 may differ from its manifest, the process may crash between a record and
 its journal row, between archive moves, or during replay, the first
-machine's cut may be missing or short, a cohort device may not have
+machine's cut may be missing or short, the records it imported may be here
+before its completion record is, a cohort device may not have
 switched or its records may still be in flight, a legacy page may belong
 to a partition this machine lacks, a legacy log may grow or have an edited
 prefix, and a record may arrive after the snapshot. No assumption forbids
@@ -39,11 +40,19 @@ The format of the store engine and its shard reader, the contents of the
 user's vault pages beyond their item identity, the wording of every CLI
 report, the search index, the view writer, the dream owner, the shell
 and the spawn of the automatic worker, the HTTP page of the pulse board,
-the sync transport and the Windows ACL programming interface. The model
-uses small integer counts for data that runs over many files or records:
-the number of roots, the number of legacy log lines and the number of
-items a cut names. Every comparison the properties depend on keeps its
-outcome when the counts stand for any larger finite population.
+the sync transport and the Windows ACL programming interface. The identity
+marker of the vault (`vault-id.json`) and where its id comes from when the
+marker is gone are outside too: the model has one vault, and
+`tests/core/store-migration/one-import-table.test.ts` generates the states
+of the marker. A machine that has received nothing at all of the first
+migration cannot know of it; `migration-done-twice` reports that. Which of
+two stopped first machines goes on, and the log line that says an import
+begins, are outside as well: the model has one first machine, and the tables
+of `tests/core/store-migration/stopped-pairs*.test.ts` run every pair on the
+real code. The model uses small integer counts for data that runs over many
+files or records: the number of roots, the number of legacy log lines and
+the number of items a cut names. Every comparison the properties depend on
+keeps its outcome when the counts stand for any larger finite population.
 
 ## Model layout
 
@@ -125,7 +134,7 @@ The counted situations are:
 | `oneRunnerPerVault`        | `live`, `dead`                     |
 | `backupBeforeImport`       | `valid`, `tampered`                |
 | `importOnce`               | `crash`, `clean`                   |
-| `laterMachineWaitsForCut`  | `cutPresent`, `cutShort`, `cutMissing` |
+| `laterMachineWaitsForCut`  | `cutPresent`, `cutShort`, `cutMissing`, `completionMissing` |
 | `removalAfterVerifiedCopy` | `gapBlocked`, `cleanRemoved`       |
 | `removalWaitsForCohort`    | `clean`, `pending`, `forced`, `inFlight` |
 | `nothingLeavesUnkept`      | `one`, `two`, `clean`, `collision` |
@@ -145,7 +154,7 @@ violation names the row's wrong result first (`WRONG_RESULTS` in
 | `oneRunnerPerVault`        | `second-runner-started`            | the live-holder check of `holdGateFor` in `quiesce.ts`             |
 | `backupBeforeImport`       | `unverified-backup-accepted`       | the test-restore hash comparison in `backup.ts`                    |
 | `importOnce`               | `duplicate-import`                 | the store-mark read on resume in `journal.ts`                      |
-| `laterMachineWaitsForCut`  | `later-machine-wrote-before-cut`   | the cut comparison in `later.ts`                                   |
+| `laterMachineWaitsForCut`  | `later-machine-wrote-before-cut`   | the cut comparison in `migration-records.ts`                       |
 | `removalAfterVerifiedCopy` | `removal-on-unverified-copy`       | the gap refusal before the switch in `migrate.ts`                  |
 | `removalWaitsForCohort`    | `removal-before-cohort`            | the pending-cohort refusal in `removal.ts`                         |
 | `nothingLeavesUnkept`      | `marker-before-roots-moved`        | the marker written after the root moves in `removal.ts`            |
@@ -172,7 +181,7 @@ control and its witness.
 | `oneRunnerPerVault` | 3 steps | one held migration gate, a live or dead holder, pid reuse, a rollback or removal second runner |
 | `backupBeforeImport` | 4 steps | three backup surfaces with their contents, a manifest of the copied hashes, a copy corrupted after the manifest and before its test restore or none, copy, test restore then import |
 | `importOnce` | 3 steps | two legacy items of equal content, a crash between a record and its journal row, a second runner while the user holds the gate, a resume |
-| `laterMachineWaitsForCut` | 4 steps | two devices, one first-machine cut of two records whose shards are short or whose last record is missing, late and duplicate shard delivery, one later machine |
+| `laterMachineWaitsForCut` | 4 steps | two devices, one first-machine cut of two records whose shards are short, whose last record is missing or whose completion record has not arrived, late and duplicate shard delivery, one later machine |
 | `removalAfterVerifiedCopy` | 4 steps | two legacy items, a clean store or an event shard lost after import and before verification, import, verification then removal |
 | `removalWaitsForCohort` | 4 steps | cohort, switched, retired and in-flight device sets with zero, one or two pending devices at the start, a device switching or retiring, a late device, a switched device whose records are in flight or arrive, forced or not, one removal |
 | `nothingLeavesUnkept` | 5 steps | one or two legacy roots, a destination collision stopping the move loop, a resume, the marker last |

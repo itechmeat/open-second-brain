@@ -19,4 +19,4 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd)
 # shellcheck source=./_macos-sqlite.sh
 . "$SCRIPT_DIR/_macos-sqlite.sh"
 
-exec bun run "$REPO_ROOT/src/cli/main.ts" aider wrap "$@"
+exec bun run "${O2B_BUN_FLAGS[@]}" "$REPO_ROOT/src/cli/main.ts" aider wrap "$@"

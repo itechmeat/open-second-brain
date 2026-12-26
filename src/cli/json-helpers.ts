@@ -1,7 +1,3 @@
-const SECRET_KEY_RE = /(?:api[_-]?key|token|secret|password|crypt[_-]?password)/i;
-const SECRET_ASSIGNMENT_RE =
-  /((?:api[_-]?key|token|secret|password|crypt[_-]?password)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s]+)/gi;
-
 /** The long flag every verb accepts to request machine-readable output. */
 const JSON_FLAG = "--json";
 const JSON_FLAG_ASSIGNMENT = `${JSON_FLAG}=`;
@@ -80,17 +76,76 @@ export function ownsInternalJson(command: string, rest: ReadonlyArray<string>): 
   return command === "help";
 }
 
-export function redactSecrets(value: unknown): unknown {
-  if (typeof value === "string") return redactSecretString(value);
-  if (Array.isArray(value)) return value.map((item) => redactSecrets(item));
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).map(([key, raw]) => [
-      key,
-      SECRET_KEY_RE.test(key) ? "[REDACTED]" : redactSecrets(raw),
-    ]);
-    return Object.fromEntries(entries);
-  }
-  return value;
+/**
+ * A flag with another flag after it, as help and completion scripts list
+ * them: the redactor would read the second as the value of the first.
+ */
+const FLAG_BEFORE_FLAG_RE =
+  /(?<=(?:^|[\s"'])--?[a-z][a-z0-9-]{0,64})(?=[ \t]+(?:--[a-z][a-z0-9-]*|-[a-z])(?:[\s"'\\]|$))/g;
+
+/** A pattern of the credential words of `words`, in every spelling. */
+function namesOf(words: ReadonlyArray<string>): string {
+  return words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
+}
+
+/**
+ * The redactor's credential words where they end a longer word
+ * (`authtoken=`), with their value, which ends at `end` at the latest.
+ */
+function gluedAssignment(names: string, end: string): RegExp {
+  return new RegExp(`((?:${names})\\s*[=:]\\s*)(?:"[^"]*"|'[^']*'|[^\\s${end}]+)`, "gi");
+}
+
+/**
+ * The start of a value the redactor does not read as one: under a word that
+ * ends in a credential word, or on a line after its label, as a prompt and
+ * its answer stand. A quoted value is read whole, a quoted label is none.
+ */
+function unreadValue(names: string, suffix: string): RegExp {
+  return new RegExp(
+    `((?<=[a-z0-9])(?:${names})\\s*[=:]\\s*|(?:${names})[ \\t]*[=:][ \\t]*\\r?\\n\\s*)` +
+      `(?:("[^"]*"|'[^']*')(?!(?<=(?:${names})(?:${suffix})?["'])[ \\t]*[=:])|(?=\\S))`,
+    "gi",
+  );
+}
+
+/**
+ * The output of a wrapped command with its credentials hidden by the common
+ * redactor. Ids, hashes and file names stay, since a caller reads them from
+ * here. The redactor is loaded only for such output: the thin entry imports
+ * this file for every invocation.
+ */
+export async function redactSecrets(text: string): Promise<string> {
+  const { absentMark, LABEL_SUFFIX, REDACTION_PLACEHOLDER, redactRawOutput, SECRET_KEYS } =
+    await import("../core/redactor.ts");
+  const names = namesOf(SECRET_KEYS);
+  // The word at a value's mark is hidden last: it may be a label itself, and
+  // the redactor has to read the value behind it first.
+  const value = absentMark(text);
+  // A separator behind a quoted value ends it, and the rest of the line stays.
+  const end = absentMark(text + value);
+  const marked = text.replace(
+    unreadValue(names, LABEL_SUFFIX),
+    (match: string, label: string, quoted: string | undefined, at: number) => {
+      if (quoted === undefined) return `${label}${value}`;
+      const ended = /[,;:)}\]]/u.test(text.charAt(at + match.length));
+      return `${label}${REDACTION_PLACEHOLDER}${ended ? end : ""}`;
+    },
+  );
+  const flag = absentMark(marked);
+  return redactRawOutput(marked.replace(FLAG_BEFORE_FLAG_RE, flag), {
+    maxInput: Number.POSITIVE_INFINITY,
+    redactUrlCredentials: true,
+    redactVendorTokens: true,
+  })
+    .replaceAll(flag, "")
+    .replace(
+      new RegExp(`${value}(?:"[^"\\n]*"|'[^'\\n]*'|(?:Bearer[ \\t]+)?\\S+)`, "gi"),
+      REDACTION_PLACEHOLDER,
+    )
+    .replaceAll(value, "")
+    .replace(gluedAssignment(names, end), `$1${REDACTION_PLACEHOLDER}`)
+    .replaceAll(end, "");
 }
 
 export async function withJsonFallback(
@@ -130,15 +185,15 @@ export async function withJsonFallback(
     process.stderr.write = stderrWrite;
   }
 
-  process.stdout.write(
-    JSON.stringify(redactSecrets({ ok: code === 0, command, code, stdout, stderr }), null, 2) +
-      "\n",
-  );
+  const envelope = {
+    ok: code === 0,
+    command: await redactSecrets(command),
+    code,
+    stdout: await redactSecrets(stdout),
+    stderr: await redactSecrets(stderr),
+  };
+  process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
   return code;
-}
-
-function redactSecretString(value: string): string {
-  return value.replace(SECRET_ASSIGNMENT_RE, "$1[REDACTED]");
 }
 
 function stringifyChunk(chunk: unknown): string {

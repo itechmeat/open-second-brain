@@ -17,7 +17,12 @@ import {
   setBrainSetting,
   unsetBrainSetting,
 } from "../../../src/core/brain/policy/settings-write.ts";
-import { OPERATOR_ONLY_SETTINGS } from "../../../src/core/brain/policy/settings-keys.ts";
+import {
+  isOperatorOnlySetting,
+  OPERATOR_ONLY_SETTINGS,
+  OWNER_STATEMENT_FLAG,
+  ownerVerbIn,
+} from "../../../src/core/store/constants.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 
@@ -57,7 +62,23 @@ const VALUES: Readonly<Record<string, unknown>> = {
   "guardrails.untrusted_source_delimiting": false,
   "guardrails.provenance_trust_ordering": false,
   "guardrails.owner_scoped_facts": false,
+  "guardrails.ambient_writeback": true,
   "decision_model.enabled": true,
+  "permissions.document":
+    "version: 1\ndefault_action: allow\nentries:\n  - id: freeze\n    agent: codex\n    action: ingest\n    verdict: deny\n",
+  "vault_map.document": "roles: {}",
+  "topics.new_min_records": 5,
+  "topics.new_min_sessions": 2,
+  "topics.new_min_notes": 5,
+  "topics.new_min_note_sessions": 2,
+  "topics.new_min_note_days": 2,
+  "topics.quiet_days": 30,
+  "migration.silent_device_days": 30,
+  "dream.apply_drafts": "auto",
+  "pulse.project_order": ["outside"],
+  "pulse.project_names": ["o2b Shop"],
+  "repairs.off": "none",
+  "rules.strike_limit": 3,
 };
 
 const agent = (vault: string) => ({
@@ -80,13 +101,28 @@ describe("operator-only settings", () => {
     expect([...OPERATOR_ONLY_SETTINGS].toSorted()).toEqual(Object.keys(VALUES).toSorted());
   });
 
+  test("the command that sets or unsets one is the owner's, and that of no other", () => {
+    const owners = (name: string): boolean =>
+      ["set", "unset"].every((verb) => ownerVerbIn(["brain", "settings", verb, name]) !== null);
+    for (const name of OPERATOR_ONLY_SETTINGS) {
+      expect(owners(name), name).toBe(true);
+      expect(owners(`brain.${name}`), name).toBe(true);
+    }
+    // A field a later release adds to a block that is the operator's as a whole.
+    expect(isOperatorOnlySetting("integrity.later")).toBe(true);
+    for (const name of ["guardrails.derived_fact_synthesis", "dream.auto", "primary_agent"]) {
+      expect(owners(name), name).toBe(false);
+    }
+  });
+
   test("an agent cannot set or unset one on a store-only machine; the operator can", () => {
     env = makeStoreEnv("o2b-setop-store-");
     switchDevice(env.storeRoot);
     for (const name of OPERATOR_ONLY_SETTINGS) {
       const set = codeOf(() => setBrainSetting(agent(env!.vault), name, VALUES[name]));
       expect(set).toStartWith("operator_only_setting: ");
-      expect(set).toContain(`o2b brain settings set ${name}`);
+      // The line the operator is handed runs where they type it.
+      expect(set).toContain(`o2b brain settings set ${name} <value> ${OWNER_STATEMENT_FLAG}`);
       expect(codeOf(() => unsetBrainSetting(agent(env!.vault), name))).toStartWith(
         "operator_only_setting: ",
       );

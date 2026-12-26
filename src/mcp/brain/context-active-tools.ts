@@ -34,14 +34,21 @@ import type { ScopedRuleIdentity, ScopedRules } from "../../core/rules/index.ts"
 import { projectKeyOf } from "../../core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-identity.ts";
 import { ConfigReadError } from "../../core/paths/index.ts";
-import { resolveDeviceId } from "../../core/config.ts";
+import { callerLinkConfigPaths, readDeviceId, resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
 import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
-import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
-import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
+import { GATE_MODE } from "../../core/integrity/index.ts";
+import { readerRequestRuns, TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
+import { withoutPrivateParts } from "../../core/redactor.ts";
+import {
+  purposeLine,
+  readVaultInstructionFile,
+  readVaultPurpose,
+  type VaultInstructionReach,
+} from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
 import { openPulse } from "../../core/pulse/index.ts";
@@ -55,10 +62,12 @@ import {
   type VaultUnreachable,
   openRulePolicy,
 } from "../tool-contract.ts";
+import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
+import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { deliveryView } from "./reach-events.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { toolPath } from "./device-path.ts";
+import { deliveryView, requestRefView, rulesShown } from "./reach-events.ts";
+import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { holdsDeviceRoot, pathsForCaller, toolPath } from "./device-path.ts";
 import {
   appendPinnedToContextContent,
   serializePinnedContext,
@@ -107,7 +116,9 @@ async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<s
  * writes `Brain/active.md` whenever the on-disk body is absent or
  * stale, so the tool classifies `write` (write-mode-dominant,
  * `tool-contract.ts`) and the stdio transport never runs two bootstrap
- * calls beside each other on the concurrent read path.
+ * calls beside each other on the concurrent read path. For a token that
+ * may only read it is one: the digest is rendered in memory and the file,
+ * stale or absent, is left as it is.
  *
  * Behaviour matrix:
  *   - Brain/ absent           → present:false, zero counts, and content
@@ -191,10 +202,9 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // is the always-loaded path, so the full `maintenance_debt` derivation
   // on `computeBrainStatus` never runs here.
   const reach = contextReach(ctx);
-  const maintenanceOverdue = computeMaintenanceOverdueFlag(
-    vault,
-    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) },
-  );
+  const atReach: { readonly refs?: ArtifactRefView } =
+    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) };
+  const maintenanceOverdue = computeMaintenanceOverdueFlag(vault, atReach);
 
   // The operator's standing rules, resolved before anything else this
   // surface assembles - INCLUDING the no-Brain return below. `brain_context`
@@ -237,6 +247,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   let counts: BrainContextCounts = EMPTY_CONTEXT_COUNTS;
   let error: string | undefined;
   const policy = await openRulePolicy();
+  const readOnly = readerRequestRuns();
   try {
     // The SHARED file is regenerated unscoped, always. `active.md` is one
     // file for the whole vault - injected into every agent's SessionStart
@@ -244,10 +255,12 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
     // `o2b://preferences/active` resource - so narrowing the WRITE to this
     // caller would make it thrash and could drop an agent's own memories
     // from its session start (context-integrity-gates, A3).
-    counts = regenerateActive(vault, {
-      policy,
-      configPath: ctx.configPath ?? defaultConfigPath(),
-    }).counts;
+    if (!readOnly) {
+      counts = regenerateActive(vault, {
+        policy,
+        configPath: ctx.configPath ?? defaultConfigPath(),
+      }).counts;
+    }
   } catch (err) {
     error = (err as Error)?.message ?? String(err);
   }
@@ -259,7 +272,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // slot the regenerate failure uses.
   let content = "";
   let generatedAt: string | null = null;
-  if (!error) {
+  if (!error && !readOnly) {
     try {
       content = readFileSync(activePath, "utf8");
       const [meta] = parseFrontmatter(activePath);
@@ -281,19 +294,49 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // counts and most-applied entry alike. A local caller with no enforced
   // owner scope keeps the file's own bytes; any other caller gets the
   // reader render, decided on its reach rather than on what is withheld,
-  // and stamped with the generation already on disk.
+  // and stamped with the generation already on disk. A token that may only
+  // read always gets the render: nothing above brought the file up to date.
   if (!error) {
-    const readable = readableAtContextReachOrUndefined(ctx);
-    const reader = {
-      policy,
-      ...(readable !== undefined ? { readable } : {}),
-      restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
-      ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
-    };
-    if (readerNarrowsActive(vault, reader, ctx.configPath ?? defaultConfigPath())) {
-      const narrowed = renderActiveForReader(vault, reader, ctx.configPath ?? defaultConfigPath());
-      content = narrowed.document;
-      counts = narrowed.counts;
+    let isNarrowed = true;
+    try {
+      const configPath = ctx.configPath ?? defaultConfigPath();
+      // The name of the caller may be what cannot be read below: with an
+      // enforced owner scope it could be anyone.
+      const gate = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_delivery;
+      isNarrowed = contextReach(ctx) !== TRANSPORT_REACH.local || gate === GATE_MODE.fail;
+      const readable = readableAtContextReachOrUndefined(ctx);
+      // With a vault the uses are judged by the owner gate too, as in
+      // `brain_query`; with none every page is a store record.
+      const judge = atReach.refs !== undefined && vault !== null ? requestRefView(ctx) : null;
+      const refs = judge ?? atReach.refs;
+      const reader = {
+        policy,
+        ...(readable !== undefined ? { readable } : {}),
+        restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
+        ...(refs === undefined ? {} : { refs, ...(await rulesShown(false, refs, vault)) }),
+        ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
+      };
+      isNarrowed = readerNarrowsActive(vault, reader, configPath);
+      if (readOnly) {
+        const render = renderActiveForReader(vault, { ...reader, unrefreshed: true }, configPath);
+        content = render.document;
+        counts = render.counts;
+        const stamp = parseFrontmatterText(content)[0]["generated_at"];
+        if (typeof stamp === "string" && stamp.trim().length > 0) generatedAt = stamp;
+      } else if (isNarrowed) {
+        const narrowed = renderActiveForReader(vault, reader, configPath);
+        content = narrowed.document;
+        counts = narrowed.counts;
+      }
+    } catch (err) {
+      error = (err as Error)?.message ?? String(err);
+      // What was read above is the file of every reader, which one with a digest
+      // of its own may not see. Any other keeps it beside the error.
+      if (isNarrowed) {
+        content = "";
+        counts = EMPTY_CONTEXT_COUNTS;
+        generatedAt = null;
+      }
     }
   }
 
@@ -322,13 +365,21 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // a vault that simply has no instruction file: the field vanished and
   // nothing said why. The reason now rides its own key, so the
   // enrichment stays best-effort without being silent.
+  //
+  // Below local reach the file answers as any page does: a private one is
+  // not there, and a private region gives way to its placeholder.
   let vaultInstruction: ReturnType<typeof readVaultInstructionFile> = null;
   let vaultInstructionError: string | undefined;
   try {
     vaultInstruction =
       vault === null
         ? null
-        : readVaultInstructionFile(vault, ctx.configPath ?? defaultConfigPath());
+        : readVaultInstructionFile(
+            vault,
+            ctx.configPath ?? defaultConfigPath(),
+            undefined,
+            vaultInstructionReach(ctx, vault),
+          );
   } catch (err) {
     vaultInstructionError = (err as Error)?.message ?? String(err);
   }
@@ -362,6 +413,44 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       ? { vault_instruction_error: vaultInstructionError }
       : {}),
   };
+}
+
+/** What the caller may see of the instruction file; at local reach all of it. */
+function vaultInstructionReach(
+  ctx: ServerContext,
+  vault: string,
+): VaultInstructionReach | undefined {
+  return contextReach(ctx) === TRANSPORT_REACH.local
+    ? undefined
+    : { readable: textReadableFor(ctx, vault), shown: withoutPrivateParts };
+}
+
+/**
+ * The purpose of the served vault as the handshake shows it to this caller,
+ * or `null`. Throws where the instruction file cannot be read.
+ */
+export function vaultPurposeFor(ctx: ServerContext): string | null {
+  const vault = contextVault(ctx);
+  if (vault === null) return null;
+  const configPath = ctx.configPath ?? undefined;
+  const raw = readVaultPurpose(
+    vault,
+    configPath ?? defaultConfigPath(),
+    vaultInstructionReach(ctx, vault),
+  );
+  if (raw === null) return null;
+  const reach = contextReach(ctx);
+  return purposeLine(
+    raw,
+    (line) => pathsForCaller(line, vault, reach, configPath),
+    (line) => holdsDeviceRoot(line, vault, reach, configPath),
+  );
+}
+
+/** Whether the caller may read a page whose text can be read: a mark in any other file would be missed. */
+function textReadableFor(ctx: ServerContext, vault: string): (rel: string) => boolean {
+  const readable = readableAtContextReach(ctx);
+  return (rel) => readable(rel) && pageTextAt(vault, rel, new Map()) !== null;
 }
 
 /**
@@ -513,7 +602,12 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
   try {
     const device: HostDeviceInput = (() => {
       try {
-        return { kind: "resolved", deviceId: resolveDeviceId(ctx.configPath ?? undefined) };
+        // A token that may only read mints no id into the configuration:
+        // without one no host file can match, as with the id opted out.
+        const deviceId = readerRequestRuns()
+          ? (readDeviceId(ctx.configPath) ?? "")
+          : resolveDeviceId(ctx.configPath ?? undefined);
+        return { kind: "resolved", deviceId };
       } catch (err) {
         if (err instanceof ConfigReadError) return { kind: "unreadable" };
         throw err;
@@ -528,7 +622,9 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
     host = { host: null, unreadable: true };
   }
   const identity: ScopedRuleIdentity = {
-    project: projectKeyOf(ctx.ruleScope?.workspaceDir ?? null, ctx.vault),
+    project: projectKeyOf(ctx.ruleScope?.workspaceDir ?? null, ctx.vault, {
+      configPaths: callerLinkConfigPaths(),
+    }),
     harness: ctx.ruleScope?.harness ?? null,
     host: host.host,
   };

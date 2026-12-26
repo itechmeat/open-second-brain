@@ -11,12 +11,14 @@ import { join } from "node:path";
 
 import {
   findProgram,
+  programVersion,
   programInvocation,
   runProgram,
   treeKillInvocation,
 } from "../../../src/core/runtime/run-program.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { HELD_AT_MOST_MS, heldByUnanswering } from "../../helpers/unanswering-program.ts";
 
 const mkTemp = tempDirs();
 const BUN = process.execPath;
@@ -36,7 +38,8 @@ function alive(pid: number): boolean {
   if (process.platform !== "linux") return true;
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    return !stat.slice(stat.lastIndexOf(")") + 2).startsWith("Z");
+    // Ended: a zombie (Z), and the moment in which it is being taken away (X).
+    return !/^[ZX]/i.test(stat.slice(stat.lastIndexOf(")") + 2));
   } catch {
     return false;
   }
@@ -80,7 +83,8 @@ describe("runProgram", () => {
       {
         program: batch,
         args: ["two words"],
-        env: { ...childEnv(dir), COMSPEC: "cmd.exe" },
+        // Nothing of this process: on Windows it has a `ComSpec` of its own.
+        env: { COMSPEC: "cmd.exe" },
         deadline: Date.now() + 20_000,
         platform: "win32",
       },
@@ -242,6 +246,24 @@ describe("findProgram", () => {
     expect(findProgram("absent-tool", { PATH: dir })).toBeNull();
     expect(findProgram("./tool", { PATH: dir })).toBeNull();
   });
+
+  test("on Windows a launcher wins over a script of the same name without an extension", () => {
+    // npm puts both into one folder, and Windows cannot start the script.
+    const first = mkTemp("o2b-find-program-");
+    const second = mkTemp("o2b-find-program-");
+    for (const name of ["tool", "tool.CMD", "tool.CMD.EXE", "lone"]) script(first, name, "x");
+    script(second, "lone.CMD", "x");
+    const found = (name: string, platform: NodeJS.Platform, separator: string) =>
+      findProgram(name, { PATH: [first, second].join(separator), PATHEXT: ".EXE;.CMD" }, platform);
+    if (process.platform !== "win32") {
+      expect(found("tool", "linux", ":")).toBe(join(first, "tool"));
+      expect(found("tool", "darwin", ":")).toBe(join(first, "tool"));
+    }
+    expect(found("tool", "win32", ";")).toBe(join(first, "tool.CMD"));
+    // A name with its extension is taken as it is, and the first folder that has the name decides.
+    expect(found("tool.CMD", "win32", ";")).toBe(join(first, "tool.CMD"));
+    expect(found("lone", "win32", ";")).toBe(join(first, "lone"));
+  });
 });
 
 describe("programInvocation", () => {
@@ -271,6 +293,15 @@ describe("programInvocation", () => {
     });
   });
 
+  test("the shell of a batch launcher is found in a copied environment, whose names keep their case", () => {
+    const shell = "C:\\Windows\\system32\\cmd.exe";
+    const command = (env: Readonly<Record<string, string | undefined>>) =>
+      programInvocation("C:\\agent.cmd", [], env, "win32");
+    expect(command({ Path: "C:\\tools", ComSpec: shell })).toMatchObject({ command: shell });
+    expect(command({ COMSPEC: undefined, ComSpec: shell })).toMatchObject({ command: shell });
+    expect(command({ Path: "C:\\tools" })).toMatchObject({ command: "cmd.exe" });
+  });
+
   test("tree cleanup is a Windows taskkill request and a POSIX group signal", () => {
     expect(treeKillInvocation(4312, "win32")).toEqual({
       command: "taskkill",
@@ -279,3 +310,13 @@ describe("programInvocation", () => {
     expect(treeKillInvocation(4312, "linux")).toBeNull();
   });
 });
+
+test.skipIf(process.platform === "win32")(
+  "a program that does not say its version holds a process that serves others for one stretch",
+  () => {
+    const held = heldByUnanswering(mkTemp("o2b-run-program-"), "agent", programVersion);
+    expect(held.answer).toBeNull();
+    expect(held.heldMs).toBeLessThan(HELD_AT_MOST_MS);
+  },
+  20_000,
+);

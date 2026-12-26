@@ -17,6 +17,7 @@ export type {
   RulesDiagnosticWorkGroup,
   RulesCaptureGroup,
   RulesChecksGroup,
+  RulesEvidenceFiguresGroup,
   RulesDigestsGroup,
   RulesEvidenceGroup,
   RulesExpiryGroup,
@@ -39,6 +40,8 @@ export type {
   RulesDreamPassGroup,
   RulesDreamScanGroup,
   RulesRecordReadsGroup,
+  RulesRestoreGroup,
+  RulesRestoreReadsGroup,
   RulesSignalsGroup,
   RulesStandingGroup,
   RulesSubjectsGroup,
@@ -54,6 +57,7 @@ export type {
 export type { AppendApplyEvidenceInput, AppendApplyEvidenceOptions } from "./apply-evidence.ts";
 export type { CaptureBoundary, SessionCaptureDecision } from "./capture-boundary.ts";
 export type { RuleCallerPort, RuleClaimsPort } from "./claims-port.ts";
+export type { EvidenceFigures, EvidenceRow, RuleShown } from "./confidence.ts";
 export type { DeadLetterPayload, DeadLetterRecord } from "./dead-letter.ts";
 export type { EvidenceDay } from "./evidence-read.ts";
 export type { CollectEvidenceOptions, CollectedEvidence } from "./evidence.ts";
@@ -82,6 +86,7 @@ export type { StorePreferencePage } from "./preference-page-write.ts";
 export type { SessionRefOrigin, SignalSessionRefLookup } from "./preference-provenance.ts";
 export type { PreferencePlanReads, WritePreferenceInput } from "./preference.ts";
 export type { OwnerScopeDelivery } from "./preferences-collect.ts";
+export type { RestoreOutcome, RestoreRuleOptions, RuleRestore, RuleRetirement } from "./restore.ts";
 export type { RetentionReviewReport } from "./retention.ts";
 export type { RetireSibling } from "./retire-siblings.ts";
 export type { ClassifyItem } from "./rule-classify.ts";

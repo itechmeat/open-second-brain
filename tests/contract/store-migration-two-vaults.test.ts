@@ -25,7 +25,7 @@ import {
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
 import { UNDO_OPERATIONS } from "../helpers/store-migration-operations.ts";
-import { digestVaultTree } from "../helpers/vault-digest.ts";
+import { treeSnapshot } from "../helpers/vault-digest.ts";
 
 setDefaultTimeout(60_000);
 
@@ -74,16 +74,16 @@ function nameInEnvironment(side: Side): void {
   });
 }
 
-/** The vault and the machine of `side`, every file with its bytes. */
-const state = (side: Side): string =>
-  [side.bench.vault, side.machine.root].map((path) => digestVaultTree(path)).join("\n");
+/** The vault and the machine of `side`, every file by its name with its bytes. */
+const state = (side: Side): string[][] =>
+  [side.bench.vault, side.machine.root].map((path) => treeSnapshot(path));
 
 /** Run `work` on one side while the process names `named`; `other` stays as it was. */
 function alone<T>(other: Side, work: () => T, named: Side = other): T {
   nameInEnvironment(named);
   const before = state(other);
   const result = work();
-  expect(state(other)).toBe(before);
+  expect(state(other)).toEqual(before);
   return result;
 }
 

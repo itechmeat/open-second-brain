@@ -9,7 +9,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import {
   getSessionSummary,
   listSessionSummaries,
@@ -64,7 +64,7 @@ test("a session checkpoint in a project named in any script writes its summary w
     PROJECTS.map((p, i) => {
       const dir = join(fleet!.parent, "work", p.dir);
       mkdirSync(dir, { recursive: true });
-      writeVaultPointer(dir, a.vault);
+      linkProject(dir, a.vault);
       return callTool(serverIn(a, dir), "brain_session_checkpoint", {
         session_id: `session-${i}`,
         agent: "agent-one",

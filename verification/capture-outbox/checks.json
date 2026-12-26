@@ -1,0 +1,306 @@
+{
+  "checks": [
+    {
+      "id": "noEventLost-first-end",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "modelFirstEnd",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "part": 1
+    },
+    {
+      "id": "noEventLost-control-removal",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "removalControl",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "guards": "noEventLost-first-end",
+      "part": 1
+    },
+    {
+      "id": "noEventLost-first-end-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "modelFirstEnd",
+      "name": "neverLeftAfterRefusal",
+      "maxSteps": 8,
+      "guards": "noEventLost-first-end",
+      "part": 1
+    },
+    {
+      "id": "noEventLost-interrupted",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "modelInterrupted",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "part": 1
+    },
+    {
+      "id": "noEventLost-control-refused-fact",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "refusedFactControl",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "guards": "noEventLost-interrupted",
+      "part": 1
+    },
+    {
+      "id": "noEventLost-interrupted-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "modelInterrupted",
+      "name": "neverLeftAfterRefusal",
+      "maxSteps": 8,
+      "guards": "noEventLost-interrupted",
+      "part": 1
+    },
+    {
+      "id": "noEventLost-parked-start",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "modelParkedStart",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "part": 2
+    },
+    {
+      "id": "noEventLost-control-parked-start",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "parkedStartControl",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "guards": "noEventLost-parked-start",
+      "part": 2
+    },
+    {
+      "id": "noEventLost-parked-start-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "modelParkedStart",
+      "name": "neverLaterEndLeft",
+      "maxSteps": 8,
+      "guards": "noEventLost-parked-start",
+      "part": 2
+    },
+    {
+      "id": "noEventLost-two-ends",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "modelTwoEnds",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "part": 2
+    },
+    {
+      "id": "noEventLost-control-lost-start",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "sizeControl",
+      "name": "noEventLost",
+      "maxSteps": 8,
+      "guards": "noEventLost-two-ends",
+      "part": 2
+    },
+    {
+      "id": "noEventLost-two-ends-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "modelTwoEnds",
+      "name": "neverLaterEndLeft",
+      "maxSteps": 8,
+      "guards": "noEventLost-two-ends",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "oneLinePerEvent",
+      "maxSteps": 8,
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-control-no-look",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "noLookControl",
+      "name": "oneLinePerEvent",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-control-second-attempt",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "secondAttemptControl",
+      "name": "oneLinePerEvent",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-control-worker-lock",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "workerLockControl",
+      "name": "oneLinePerEvent",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-control-event-lock",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "eventLockControl",
+      "name": "oneLinePerEvent",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-control-late-end",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "lateEndControl",
+      "name": "oneLinePerEvent",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverFoundLine",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "oneLinePerEvent-witness-second-firing",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverSecondFiring",
+      "maxSteps": 8,
+      "guards": "oneLinePerEvent",
+      "part": 2
+    },
+    {
+      "id": "refusalParksNothing",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "refusalParksNothing",
+      "maxSteps": 8,
+      "part": 3
+    },
+    {
+      "id": "refusalParksNothing-control-refusal",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "refusalControl",
+      "name": "refusalParksNothing",
+      "maxSteps": 8,
+      "guards": "refusalParksNothing",
+      "part": 3
+    },
+    {
+      "id": "refusalParksNothing-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverRefusedToTheLimit",
+      "maxSteps": 8,
+      "guards": "refusalParksNothing",
+      "part": 3
+    },
+    {
+      "id": "endPartsRun",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "endPartsRun",
+      "maxSteps": 8,
+      "part": 3
+    },
+    {
+      "id": "endPartsRun-control-found-line",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "foundLineControl",
+      "name": "endPartsRun",
+      "maxSteps": 8,
+      "guards": "endPartsRun",
+      "part": 3
+    },
+    {
+      "id": "endPartsRun-control-later-firing",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "laterFiringControl",
+      "name": "endPartsRun",
+      "maxSteps": 8,
+      "guards": "endPartsRun",
+      "part": 3
+    },
+    {
+      "id": "endPartsRun-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverEndLeftAfterCrash",
+      "maxSteps": 8,
+      "guards": "endPartsRun",
+      "part": 3
+    },
+    {
+      "id": "runningSessionKept",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "runningSessionKept",
+      "maxSteps": 8,
+      "part": 1
+    },
+    {
+      "id": "runningSessionKept-control-resume",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "resumeControl",
+      "name": "runningSessionKept",
+      "maxSteps": 8,
+      "guards": "runningSessionKept",
+      "part": 1
+    },
+    {
+      "id": "runningSessionKept-control-early-look",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "earlyResumeControl",
+      "name": "runningSessionKept",
+      "maxSteps": 8,
+      "guards": "runningSessionKept",
+      "part": 1
+    },
+    {
+      "id": "runningSessionKept-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverOmitted",
+      "maxSteps": 8,
+      "guards": "runningSessionKept",
+      "part": 1
+    }
+  ]
+}

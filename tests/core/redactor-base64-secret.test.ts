@@ -35,9 +35,13 @@ const TOKENS = { redactTokens: true } as const;
 
 describe("both halves of an AWS key pair leave redacted", () => {
   test("through the export guard", () => {
-    const verdict = redactForEgress("brain-bank-export", {
-      body: `id ${AWS_ID}\nsecret ${AWS_SECRET}\n`,
-    });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      {
+        body: `id ${AWS_ID}\nsecret ${AWS_SECRET}\n`,
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.body).not.toContain(AWS_SECRET);

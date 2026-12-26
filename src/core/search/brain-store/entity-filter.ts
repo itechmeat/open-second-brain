@@ -6,10 +6,11 @@
  * takes them out when a catch-up meets their tombstone, mark or staging,
  * but between a catch-up's commits and its end-of-pass fold, between two
  * catch-ups, and on an index built by an older binary, it can still hold
- * one. So every ranked record of a fold the forgetting reads (a signal's,
- * a preference's, a lane entry's, their tombstones included) is checked
- * against the same rule over the store as it is now
- * (`storeRecordVisibility`, cached until an `events` shard changes): it
+ * one. So every ranked record of a kind the folds read (`isFoldInput`: a
+ * signal's, a preference's, a lane entry's, a pin's, a topic's, their
+ * tombstones included) is checked against the same rule over the store as
+ * it is now (`storeRecordVisibility`, cached until a shard they read
+ * changes): it
  * stays only when the store holds it whole and the rule does not hide it.
  * Everything not known to be visible fails closed: a store that cannot be
  * read, a record row that cannot be looked up, a body still pending, a
@@ -20,9 +21,20 @@
  * link to it, never a bare word it shares with one): the record the user
  * forgot must not stay findable through the events that name it. When
  * the store cannot be read, a log event fails closed like a fold record.
+ * While a file of `events` cannot be read at all, a removal may be in it,
+ * and nothing of that stream is shown. No removal the user made is among
+ * the topics, so those stay found as the index holds them. A corrupt line
+ * takes nothing out of the answers: the other lines decide, as for every
+ * reader on this machine. (It may have marked an entity private; no store
+ * record is shown below local reach, `sources/provenance/reach-read.ts`.)
  *
- * Records of every other kind (decisions, topics, ledger rows) pass: no
- * tombstone, mark or approval applies to them.
+ * The same check holds a replaced version back (`forgotten.ts`,
+ * `replacedText`): a record of which nothing holds any more is not shown.
+ * One of which a part was replaced is shown, also while the index still
+ * holds that part: what still holds must not be lost with it.
+ *
+ * Records of a kind no fold reads (evidence, ledger rows) pass: no
+ * tombstone, mark, approval or later version applies to them.
  */
 
 import type { Store } from "../store.ts";
@@ -34,7 +46,7 @@ import {
   isStoreRecordPath,
   STORE_RECORD_PATH_PREFIX,
 } from "../../sources/provenance/store-record-path.ts";
-import { isForgettingFoldKind, namesForgottenEntity, noForgottenRefs } from "./forgotten.ts";
+import { isFoldInput, namesForgottenEntity, noForgottenRefs } from "./forgotten.ts";
 
 /** The record id of a store record path (`.brain-store/<partition>/<id>`). */
 function recordIdOf(path: string): string {
@@ -59,18 +71,21 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
     if (!isStoreRecordPath(path)) return true;
     const id = recordIdOf(path);
     let kind: string;
+    let stream: string;
     let documentId: number | null;
     try {
       const row = getRecord(db, id);
       if (row === null) return false;
       kind = row.kind;
+      stream = row.stream;
       documentId = row.documentId;
     } catch {
       return false;
     }
     if (kind === LOG_EVENT_KIND) {
       const v = visible();
-      if (v === null) return false;
+      // The entities a log event names are of the `events` stream.
+      if (v === null || v.gaps.has("events")) return false;
       if (noForgottenRefs(v.hiddenRefs) || documentId === null) return true;
       try {
         const text = index
@@ -82,9 +97,13 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
         return false;
       }
     }
-    if (!isForgettingFoldKind(kind)) return true;
+    if (!isFoldInput(stream, kind)) return true;
     const v = visible();
-    return v !== null && v.known.has(id) && !v.hidden.has(id);
+    if (v === null || (stream === "events" && v.gaps.has(stream))) return false;
+    if (v.hidden.has(id)) return false;
+    // The missing file may hold an undo: what the others replaced is not certain.
+    if (v.gaps.has(stream)) return true;
+    return v.known.has(id) && v.replaced.get(id) !== null;
   };
 }
 

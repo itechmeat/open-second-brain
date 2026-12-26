@@ -48,7 +48,15 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  isLockedPage,
+  isLockedPageFile,
+  LockedPageError,
+} from "../fs-atomic.ts";
+import { closedToWriters } from "../path-safety.ts";
+import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
+import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { formatFrontmatter, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import type { StorePreferencePage } from "../rules/index.ts";
 import type { LintPreferencesPort } from "./ports.ts";
@@ -83,14 +91,16 @@ export interface LintDemotion {
 
 /**
  * A wikilink whose merge chain could not be walked to a canonical target
- * - a cycle, or a chain past the depth cap. The link is left exactly
- * where it is, because rewriting into a chain that does not terminate
- * would be a guess. It is REPORTED rather than skipped in silence: a
+ * - a cycle, or a chain past the depth cap - or ends at a page an open one
+ * may not name. The link is left exactly where it is, because rewriting into
+ * a chain that does not terminate would be a guess, and rewriting an open page
+ * to the id of a private one would publish it. It is REPORTED rather than skipped in silence: a
  * merged-link pass that quietly drops the links it could not resolve
- * looks like a pass that found nothing wrong.
+ * looks like a pass that found nothing wrong. What a page its owner locked
+ * keeps, a link or a stale lifecycle, is named here too.
  */
 export interface LintUnresolvedLink {
-  readonly kind: typeof LINT_CONSOLIDATE_KIND.mergedLink;
+  readonly kind: LintFix["kind"] | LintDemotion["kind"];
   readonly path: string;
   readonly target: string;
   readonly reason: string;
@@ -214,13 +224,30 @@ function resolveOnce(
   }
 }
 
+/** What an open page is told of a link into a private page, without its id. */
+const PRIVATE_CANONICAL =
+  "the page it was merged into is private or gone, and this page is open, so the link was left";
+
+/** Asks once per id whether it names a private page. */
+function privatePages(vault: string): (id: string) => boolean {
+  const memo = new Map<string, boolean>();
+  return (id) => {
+    const known = memo.get(id) ?? logRefsNamePrivatePage(vault, [id]);
+    memo.set(id, known);
+    return known;
+  };
+}
+
+/** `isPrivate` says of the canonical page whether an open page may name it. */
 function scanFileForMergedLinks(
   path: string,
   raw: string,
   merge: MergedLinkResolver,
+  isPrivate: (id: string) => boolean,
 ): { fixes: LintFix[]; unresolved: LintUnresolvedLink[]; rewritten: string } {
   const fixes: LintFix[] = [];
   const unresolved: LintUnresolvedLink[] = [];
+  let open: boolean | undefined;
   const rewritten = raw.replace(
     WIKILINK_TARGET_RE,
     (match: string, target: string, suffix: string | undefined, offset: number, whole: string) => {
@@ -239,6 +266,16 @@ function scanFileForMergedLinks(
         return match;
       }
       if (resolved.canonical === null) return match;
+      open ??= !isPrivateFrontmatter(parseFrontmatterText(raw)[0]);
+      if (open && isPrivate(resolved.canonical)) {
+        unresolved.push({
+          kind: LINT_CONSOLIDATE_KIND.mergedLink,
+          path,
+          target,
+          reason: PRIVATE_CANONICAL,
+        });
+        return match;
+      }
       fixes.push({
         kind: LINT_CONSOLIDATE_KIND.mergedLink,
         path,
@@ -363,6 +400,7 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
   const now = opts.now ?? new Date();
   const staleDays = opts.staleDays ?? PAGE_STALE_DAYS_DEFAULT;
   const merge = createMergedLinkResolver(vault, opts.policy);
+  const isPrivate = privatePages(vault);
 
   // Phase 1: scan + collect fix candidates.
   const fixes: LintFix[] = [];
@@ -379,7 +417,7 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
       scanned += 1;
       // The whole page, prose included, as the legacy pass scans the file.
       const raw = formatFrontmatter(page.meta, page.body);
-      const scan = scanFileForMergedLinks(page.abs, raw, merge);
+      const scan = scanFileForMergedLinks(page.abs, raw, merge, isPrivate);
       unresolved.push(...scan.unresolved);
       if (scan.fixes.length === 0) continue;
       fixes.push(...scan.fixes);
@@ -406,11 +444,14 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
         } catch {
           continue;
         }
-        if (info.isDirectory()) {
+        const isDir = info.isDirectory();
+        if (!isDir && !name.endsWith(".md")) continue;
+        // Nothing in a version control or key folder is a page to repair.
+        if (closedToWriters(vault, full)) continue;
+        if (isDir) {
           stack.push(full);
           continue;
         }
-        if (!name.endsWith(".md")) continue;
         scanned += 1;
         let raw: string;
         try {
@@ -422,9 +463,16 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
           fixes: fileFixes,
           unresolved: fileUnresolved,
           rewritten,
-        } = scanFileForMergedLinks(full, raw, merge);
+        } = scanFileForMergedLinks(full, raw, merge, isPrivate);
         unresolved.push(...fileUnresolved);
         if (fileFixes.length === 0) continue;
+        if (isLockedPage(full, raw)) {
+          const { message: reason } = new LockedPageError(full);
+          unresolved.push(
+            ...fileFixes.map(({ kind, path, from }) => ({ kind, path, target: from, reason })),
+          );
+          continue;
+        }
         fixes.push(...fileFixes);
         if (opts.apply && rewritten !== raw) {
           atomicWriteFileSync(full, rewritten);
@@ -435,7 +483,12 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
   }
 
   // Phase 2: stale-stable demotions.
-  const demotions = detectStaleStable(vault, now, staleDays, opts.policy);
+  const demotions = detectStaleStable(vault, now, staleDays, opts.policy).filter((d) => {
+    if (storeOnly || !isLockedPageFile(d.path)) return true;
+    const { message: reason } = new LockedPageError(d.path);
+    unresolved.push({ kind: d.kind, path: d.path, target: d.id, reason });
+    return false;
+  });
   if (opts.apply) {
     // The fold's pages once, keyed by the path each demotion names.
     const byPath = storeOnly
@@ -449,7 +502,7 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
       const done =
         byPath !== null
           ? applyStoreDemotion(vault, byPath.get(d.path), opts.policy)
-          : applyDemotion(d.path);
+          : !closedToWriters(vault, d.path) && applyDemotion(d.path);
       if (done) filesWritten += 1;
     }
   }

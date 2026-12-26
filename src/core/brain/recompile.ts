@@ -23,11 +23,12 @@ import { writeHandoffNote } from "../delivery/handoff.ts";
 import { brainActivePath, brainDirsForWrite } from "./paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "../paths/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
 import { isoDate } from "../paths/index.ts";
-import { renameWithRetry } from "../fs-atomic.ts";
+import { assertPageNotLocked, renameWithRetry } from "../fs-atomic.ts";
 import { lanePagesInStore } from "../store/lane-entry-store.ts";
 import { parseLanePage, readLaneText, removeLanePage } from "../store/lane-pages.ts";
 import { lanePlaceOf } from "../store/lane-paths.ts";
@@ -167,6 +168,12 @@ export function archivePage(
   // the `mkdirSync` + `renameSync` pair rather than relying on a caller.
   assertVaultIdentityForWrite(vault);
   const dir = join(snapshotsDir(vault), `hygiene-${isoDate(now)}`);
+  // A stored lane page is no file, so its place on disk is not asked.
+  if (!isStoredLanePage(vault, page)) {
+    assertOutsideCore(vault, page);
+    assertPageNotLocked(page);
+  }
+  assertOutsideCore(vault, dir);
   mkdirSync(dir, { recursive: true });
   let target = join(dir, basename(page));
   let suffix = 1;
@@ -176,6 +183,13 @@ export function archivePage(
   }
   moveIntoArchive(vault, page, target, snapshotGate);
   return target;
+}
+
+/** Whether `page` is a `Brain/` lane page of a store-only machine: a lane record, no file. */
+function isStoredLanePage(vault: string, page: string): boolean {
+  const rel = relative(join(vault, BRAIN_ROOT_REL), page);
+  const inBrain = rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+  return inBrain && lanePlaceOf(rel.split(sep).join("/")) !== null && lanePagesInStore(vault);
 }
 
 /**
@@ -193,10 +207,7 @@ function moveIntoArchive(
   target: string,
   snapshotGate: DestructiveSnapshotGate,
 ): void {
-  const rel = relative(join(vault, BRAIN_ROOT_REL), page);
-  const inBrain = rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
-  const lanePage = inBrain && lanePlaceOf(rel.split(sep).join("/")) !== null;
-  if (lanePage && lanePagesInStore(vault)) {
+  if (isStoredLanePage(vault, page)) {
     const text = readLaneText(vault, page);
     if (text === null) {
       const error = new Error(`ENOENT: no such page, '${page}'`) as NodeJS.ErrnoException;

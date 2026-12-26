@@ -11,7 +11,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -180,6 +188,54 @@ describe("lintWrittenPages - findings", () => {
  * ISO date in the body's claim-bearing prose, or a
  * `[Source: <name>, YYYY-MM-DD]` marker.
  */
+describe("lintWrittenPages - misspelled visibility keys", () => {
+  for (const [name, end] of [
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ] as const) {
+    test(`a page written by hand with ${name} line ends is named once with its key`, () => {
+      const lines = ["---", "title: Old", "visiblity: private", "---", "", "plain prose", ""];
+      const text = lines.join(end);
+      const rel = writeNote("Notes/Old.md", text);
+      const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
+      const named = report.findings.filter((f) => f.code === "misspelled-visibility-key");
+      expect(named).toEqual([
+        {
+          severity: "error",
+          code: "misspelled-visibility-key",
+          page: rel,
+          path: "visiblity",
+          message: expect.stringContaining('did you mean "visibility"?'),
+        },
+      ]);
+      expect(readFileSync(join(vault, rel), "utf8")).toBe(text);
+    });
+  }
+
+  test("a misspelled key in a page head at the beginning of the body is named", () => {
+    const head = "---\nvisiblity: private\n---\n";
+    const rel = writeNote("Notes/Inner.md", `---\ntitle: Inner\n---\n\n${head}\nplain prose\n`);
+    const { findings } = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
+    expect(findings).toMatchObject([
+      {
+        code: "misspelled-visibility-key",
+        path: "visiblity",
+        message: expect.stringContaining("at the beginning of the body"),
+      },
+    ]);
+  });
+
+  test("the exact key and an informal near miss that closes nothing are no finding", () => {
+    const rel = writeNote(
+      "Notes/Plain.md",
+      "---\nVisibility: private\nacces: by bus\n---\n\nplain prose\n",
+    );
+    expect(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }).findings,
+    ).toEqual([]);
+  });
+});
+
 describe("lintWrittenPages - undated-quantity findings", () => {
   const BODY = "We onboarded 5,000 users.";
   const QUANTITY = "5,000 users";

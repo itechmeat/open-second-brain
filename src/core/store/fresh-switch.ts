@@ -21,6 +21,7 @@ import { readVaultIdentity } from "../brain/vault-identity.ts";
 import {
   DEVICE_SWITCHED_KIND,
   deviceSwitchedBody,
+  recordedVaultId,
   isDeviceSwitched,
   MIGRATION_STREAM,
 } from "./switch-facts.ts";
@@ -86,7 +87,9 @@ export function recordFreshInstallSwitch(input: FreshSwitchInput): FreshSwitchOu
     return "already-switched";
   }
   const vault = input.vault?.trim();
-  const vaultId = vault ? (readVaultIdentity(vault)?.vault_id ?? null) : null;
+  const vaultId = vault
+    ? (readVaultIdentity(vault)?.vault_id ?? recordedVaultId(inspection, vault))
+    : null;
   appendRecord(openStore({ root, device }), {
     partition: "shared",
     stream: MIGRATION_STREAM,

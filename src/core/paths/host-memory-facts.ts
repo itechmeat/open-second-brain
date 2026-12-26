@@ -9,6 +9,8 @@
  * downward.
  */
 
+import type { PlatformPath } from "node:path";
+
 import { requireObsidianTagValue } from "../text/index.ts";
 import { matchFrontmatterBlock } from "./frontmatter-block.ts";
 
@@ -376,7 +378,8 @@ export const AGENT_INSTRUCTION_FILES: ReadonlyArray<string> = Object.freeze([
  * Evidence, entry by entry:
  *
  *   - `claude-code` reads `CLAUDE.md` - REPO-CITED,
- *     `docs/cross-project-pointer.md:15`.
+ *     `docs/cross-project-pointer.md:15`. This is the file to write; every
+ *     file that is only read is in {@link CLAUDE_CODE_MEMORY_FILES}.
  *   - `codex`, `cursor`, `aider` read `AGENTS.md` - REPO-CITED,
  *     `docs/cross-project-pointer.md:16-17` ("Codex, Cursor, Aider, and
  *     other tools that follow the `agents.md` convention").
@@ -406,6 +409,81 @@ export const HOST_INSTRUCTION_PRECEDENCE = Object.freeze({
 
 /** Closed union over {@link HOST_INSTRUCTION_PRECEDENCE} keys. */
 export type HostInstructionName = keyof typeof HOST_INSTRUCTION_PRECEDENCE;
+
+// What Claude Code documents about its instruction files:
+// https://code.claude.com/docs/en/memory
+
+/**
+ * The files of one folder that make Claude Code read them instead of
+ * `AGENTS.md`, in the folder it works in and in every folder above it. They
+ * are only read here: what the installer writes stands in
+ * {@link HOST_INSTRUCTION_PRECEDENCE}.
+ */
+export const CLAUDE_CODE_MEMORY_FILES: ReadonlyArray<string> = Object.freeze([
+  "CLAUDE.md",
+  ".claude/CLAUDE.md",
+  "CLAUDE.local.md",
+]);
+
+/** The largest instruction file Claude Code loads, in bytes. */
+export const CLAUDE_CODE_MEMORY_MAX_BYTES = 4 * 1024 * 1024;
+
+/** How many files deep Claude Code follows an import. */
+export const CLAUDE_CODE_IMPORT_MAX_HOPS = 4;
+
+/** The first version of Claude Code that reads `AGENTS.md`. */
+export const CLAUDE_CODE_AGENTS_MIN_VERSION = "2.1.277";
+
+/** The entries of `pluginConfigs` that hold "Project instructions"; the second is the older name. */
+export const CLAUDE_CODE_INSTRUCTION_PLUGINS: ReadonlyArray<string> = Object.freeze([
+  "cc-plugin-agents-md@builtin",
+  "agents-md@builtin",
+]);
+
+/** The values of the setting "Project instructions" of Claude Code. */
+export const CLAUDE_CODE_INSTRUCTION_FILES = Object.freeze({
+  /** The default: `AGENTS.md` only where no file of {@link CLAUDE_CODE_MEMORY_FILES} exists. */
+  either: "claude-md-or-agents-md",
+  both: "claude-md-and-agents-md",
+  claudeOnly: "claude-md",
+  managedOnly: "managed-only",
+} as const);
+
+/** Closed union over {@link CLAUDE_CODE_INSTRUCTION_FILES}. */
+export type ClaudeCodeInstructionFiles =
+  (typeof CLAUDE_CODE_INSTRUCTION_FILES)[keyof typeof CLAUDE_CODE_INSTRUCTION_FILES];
+
+/** An `@` at the start of a word and the path after it, in which a backslash keeps a space. */
+const CLAUDE_CODE_IMPORT_RE = /(?<!\S)@((?:[^\s\\]|\\ )+)/g;
+
+/** Where the imports of a file lead: its folder, the home folder and the path rules of the system. */
+export interface ClaudeCodeImportBase {
+  readonly folder: string;
+  readonly home: string;
+  readonly paths: Pick<PlatformPath, "join" | "resolve">;
+}
+
+/**
+ * The absolute paths the import lines of `prose` lead to, in order and once
+ * each. `prose` is the text of a file without its code. A path that Claude
+ * Code does not load names no file: one with a backslash between its folders,
+ * the home of another user, and a network path, which is not even looked at.
+ */
+export function claudeCodeImportPaths(
+  prose: string,
+  base: ClaudeCodeImportBase,
+): ReadonlyArray<string> {
+  const found = new Set<string>();
+  for (const match of prose.matchAll(CLAUDE_CODE_IMPORT_RE)) {
+    const next = prose[match.index + match[0].length];
+    if (next !== undefined && /\S/.test(next)) continue;
+    const written = match[1]!.replaceAll("\\ ", " ");
+    if (written.startsWith("//")) continue;
+    if (written.startsWith("~/")) found.add(base.paths.join(base.home, written.slice(2)));
+    else if (!written.startsWith("~")) found.add(base.paths.resolve(base.folder, written));
+  }
+  return [...found];
+}
 
 /**
  * The canonical managed-block body the installer writes between the

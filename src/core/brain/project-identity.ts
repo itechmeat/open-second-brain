@@ -7,7 +7,8 @@
  * The first that applies:
  *
  *  1. **The pointer.** The nearest `.o2b-vault.json` up the tree that names
- *     the serving vault (`o2b brain project link`): its `project` field
+ *     the serving vault and that this machine linked (`o2b brain project
+ *     link`; one that came with the project counts for nothing): its `project` field
  *     when the operator wrote one (a monorepo package, an alias; via
  *     `named`), else the linked folder's own name (via `linked`), the key
  *     every record written under a link already carries. A pointer naming
@@ -40,14 +41,21 @@
  * project, or the next step's.
  */
 
-import { realpathSync, statSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { statSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { readOwnRegularFile } from "../fs/index.ts";
-import { isPathInside } from "../fs/index.ts";
-import { repositoryRoot } from "../fs/index.ts";
-import { findVaultPointer } from "../paths/index.ts";
+import {
+  bareRepositoryRoot,
+  isNoProjectFolder,
+  isPathInside,
+  readOwnRegularFile,
+  realOrResolved,
+  repositoryRoot,
+  type RepositoryRoot,
+  systemTempRoots,
+} from "../fs/index.ts";
+import { linkedPointersAbove } from "../paths/index.ts";
 import { scopedRuleKey } from "../text/index.ts";
 
 /** How a project was found. */
@@ -70,32 +78,16 @@ export interface ProjectPlace {
 }
 
 export interface ProjectIdentityOptions {
+  /** The config files whose registry of links counts (`linkConfigPaths` of the paths door). */
+  readonly configPaths: ReadonlyArray<string>;
   /** The home folder; the user's home when absent. */
   readonly homeDir?: string;
   /** Temp roots a repository folder must not be; the system's when absent. */
   readonly tempRoots?: ReadonlyArray<string>;
 }
 
-/** The temp roots of this process's system. */
-export const systemTempRoots = (): ReadonlyArray<string> => [tmpdir(), "/tmp", "/var/tmp"];
-
 /** The largest git `config` read, in bytes. */
 const CONFIG_MAX_BYTES = 256 * 1024;
-
-/** The real path, or the resolved path when it cannot be resolved. */
-function real(path: string): string {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return resolve(path);
-  }
-}
-
-function samePath(a: string, b: string): boolean {
-  const ra = real(a);
-  const rb = real(b);
-  return isPathInside(ra, rb, process.platform) && isPathInside(rb, ra, process.platform);
-}
 
 function isDirectory(path: string): boolean {
   try {
@@ -183,7 +175,7 @@ function remotesOfFile(
   budget: IncludeBudget = { seen: new Set(), files: 0, bytes: 0 },
 ): Array<{ name: string; url: string }> {
   if (depth > INCLUDE_DEPTH_MAX) return out;
-  const place = real(file);
+  const place = realOrResolved(file);
   if (budget.seen.has(place)) return out;
   budget.seen.add(place);
   if (budget.files >= INCLUDE_FILES_MAX) return out;
@@ -264,8 +256,9 @@ export function remoteNameOfGitDir(gitDir: string, home: string = homedir()): st
 }
 
 /**
- * The folder of the nearest pointer naming the serving vault, with the
- * name it gives. A pointer in a refused folder ({@link refusedFolder}: the
+ * The folder of the nearest pointer naming the serving vault that this
+ * machine linked, with the name it gives. One that came with the project
+ * names nothing. A pointer in a refused folder ({@link refusedFolder}: the
  * home folder, a root, a temp root, inside the vault) names no project
  * and hides none, as a pointer naming another vault: the walk goes on up,
  * then to the repository, so the account name a home folder carries never
@@ -276,25 +269,14 @@ function pointerPlace(
   vault: string,
   options: ProjectIdentityOptions,
 ): ProjectPlace | null {
-  const serving = real(vault);
-  let probe = findVaultPointer(dir);
-  while (probe !== null) {
-    if (
-      probe.pointer !== null &&
-      real(resolve(probe.dir, probe.pointer.vault)) === serving &&
-      !refusedFolder(probe.dir, vault, options)
-    ) {
-      const named = probe.pointer.project;
-      const name = named ?? basename(probe.dir);
-      const key = scopedRuleKey(name);
-      if (key === null) return null;
-      return { identity: { key, name, via: named !== null ? "named" : "linked" }, root: probe.dir };
-    }
-    const parent = dirname(probe.dir);
-    if (parent === probe.dir) return null;
-    probe = findVaultPointer(parent);
-  }
-  return null;
+  const links = linkedPointersAbove(dir, vault, options.configPaths);
+  const probe = links.find((link) => !refusedFolder(link.dir, vault, options));
+  if (probe === undefined) return null;
+  const named = probe.pointer.project;
+  const name = named ?? basename(probe.dir);
+  const key = scopedRuleKey(name);
+  if (key === null) return null;
+  return { identity: { key, name, via: named !== null ? "named" : "linked" }, root: probe.dir };
 }
 
 /**
@@ -304,14 +286,13 @@ function pointerPlace(
 export function refusedFolder(
   folder: string,
   vault: string | null,
-  options: ProjectIdentityOptions,
+  options: Omit<ProjectIdentityOptions, "configPaths">,
 ): boolean {
-  const path = real(folder);
-  if (dirname(path) === path) return true;
-  if (samePath(path, options.homeDir ?? homedir())) return true;
-  const temps = options.tempRoots ?? systemTempRoots();
-  if (temps.some((t) => samePath(path, t))) return true;
-  return vault !== null && isPathInside(path, real(vault), process.platform);
+  return isNoProjectFolder(folder, {
+    homeDir: options.homeDir ?? homedir(),
+    tempRoots: options.tempRoots ?? systemTempRoots(),
+    vault,
+  });
 }
 
 /**
@@ -321,15 +302,15 @@ export function refusedFolder(
 export function projectPlaceOf(
   dir: string | null | undefined,
   vault: string | null,
-  options: ProjectIdentityOptions = {},
+  options: ProjectIdentityOptions,
 ): ProjectPlace | null {
   if (dir === null || dir === undefined || dir.trim() === "") return null;
   try {
-    const start = real(dir);
+    const start = realOrResolved(dir);
     if (vault !== null) {
       const linked = pointerPlace(start, vault, options);
       if (linked !== null) return linked;
-      if (isPathInside(start, real(vault), process.platform)) return null;
+      if (isPathInside(start, realOrResolved(vault), process.platform)) return null;
     }
     const repository = repositoryRoot(start);
     if (repository === null || !isDirectory(repository.folder)) return null;
@@ -346,28 +327,63 @@ export function projectPlaceOf(
     ) {
       return null;
     }
-    const remote =
-      repository.gitDir === null
-        ? null
-        : remoteNameOfGitDir(repository.gitDir, options.homeDir ?? homedir());
-    const remoteKey = remote === null ? null : scopedRuleKey(remote);
-    if (remote !== null && remoteKey !== null) {
-      return { identity: { key: remoteKey, name: remote, via: "remote" }, root: repository.folder };
-    }
-    const key = scopedRuleKey(repository.name);
-    return key === null
-      ? null
-      : { identity: { key, name: repository.name, via: "repository" }, root: repository.folder };
+    return repositoryPlace(repository, options);
   } catch {
     return null;
   }
+}
+
+/** The project of a repository: its remote's name, or its own. */
+function repositoryPlace(
+  { gitDir, folder, name }: RepositoryRoot,
+  options: ProjectIdentityOptions,
+): ProjectPlace | null {
+  const remote = gitDir === null ? null : remoteNameOfGitDir(gitDir, options.homeDir ?? homedir());
+  const remoteKey = remote === null ? null : scopedRuleKey(remote);
+  if (remote !== null && remoteKey !== null) {
+    return { identity: { key: remoteKey, name: remote, via: "remote" }, root: folder };
+  }
+  const key = scopedRuleKey(name);
+  return key === null ? null : { identity: { key, name, via: "repository" }, root: folder };
+}
+
+/** A project as an event recorded it, for a working folder that is gone since. */
+export interface GoneProject {
+  /** The linked folder, or the repository's main folder. */
+  readonly folder: string;
+  readonly via: Exclude<ProjectVia, "remote">;
+  /** The name, when it does not depend on the repository's remotes. */
+  readonly name?: string;
+}
+
+/**
+ * The project of a caller whose working folder is gone: what the folder of
+ * the project comes to when that is still there (a linked worktree was
+ * removed), else what was recorded of it.
+ */
+export function goneProjectPlaceOf(
+  recorded: GoneProject,
+  vault: string | null,
+  options: ProjectIdentityOptions,
+): ProjectPlace | null {
+  const { folder, via, name } = recorded;
+  const isThere = isDirectory(folder);
+  if (isThere && via !== "repository") return projectPlaceOf(folder, vault, options);
+  if (refusedFolder(folder, vault, options)) return null;
+  // No link applied to the folder that is gone, so none above the main folder names it now.
+  const bare = isThere ? bareRepositoryRoot(folder) : null;
+  if (bare !== null) return repositoryPlace(bare, options);
+  if (isThere) return projectPlaceOf(folder, null, options);
+  if (name === undefined) return null;
+  const key = scopedRuleKey(name);
+  return key === null ? null : { identity: { key, name, via }, root: folder };
 }
 
 /** The project of a caller working in `dir` against `vault`, or `null`. */
 export function projectIdentityOf(
   dir: string | null | undefined,
   vault: string | null,
-  options: ProjectIdentityOptions = {},
+  options: ProjectIdentityOptions,
 ): ProjectIdentity | null {
   return projectPlaceOf(dir, vault, options)?.identity ?? null;
 }
@@ -376,7 +392,7 @@ export function projectIdentityOf(
 export function projectKeyOf(
   dir: string | null | undefined,
   vault: string | null,
-  options: ProjectIdentityOptions = {},
+  options: ProjectIdentityOptions,
 ): string | null {
   return projectIdentityOf(dir, vault, options)?.key ?? null;
 }

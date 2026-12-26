@@ -1,6 +1,14 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -134,6 +142,31 @@ describe("runBrainWatchdog", () => {
       }),
     );
     expect(existsSync(brainDirs(vault).processed)).toBe(true);
+  });
+
+  test("makes and replaces nothing in a key folder a link leads into", () => {
+    bootstrapBrain(vault);
+    const keys = join(vault, ".ssh");
+    mkdirSync(keys);
+    writeFileSync(join(keys, "processed"), "key");
+    rmSync(brainDirs(vault).inbox, { recursive: true });
+    symlinkSync(keys, brainDirs(vault).inbox, "junction");
+
+    const result = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
+      remediate: true,
+      now: new Date("2026-05-30T12:10:00Z"),
+    });
+
+    expect(readFileSync(join(keys, "processed"), "utf8")).toBe("key");
+    expect(result.applied_remediations).toEqual([]);
+    expect(result.report.checks).toContainEqual(
+      expect.objectContaining({
+        name: "dir:Brain/inbox/processed",
+        remediation: "let Brain/inbox/processed lie outside version control and key folders",
+      }),
+    );
   });
 
   test("refuses snapshot restore unless restore and force are explicit", () => {

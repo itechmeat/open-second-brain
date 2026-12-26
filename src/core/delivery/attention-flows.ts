@@ -21,7 +21,9 @@ import {
 import { storePreferenceRecords, storeSignalRecords } from "../rules/memory-page-records.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
+import { compareCodeUnits } from "../store/compare.ts";
 import { foldIncomplete } from "../store/lane-entry-store.ts";
+import { readerRequestRuns } from "../paths/index.ts";
 
 export type AttentionFlowAction =
   | "open_proposals"
@@ -104,6 +106,8 @@ export interface AttentionFlowEvaluationOptions {
    * the evidence of a private source.
    */
   readonly withholdsPrivate?: boolean;
+  /** `false`: the default flow is used as its page would say it, and no page is written. */
+  readonly seed?: boolean;
 }
 
 export interface AttentionFlowEvaluation {
@@ -111,6 +115,18 @@ export interface AttentionFlowEvaluation {
   readonly title: string;
   readonly sections: ReadonlyArray<AttentionFlowSection>;
 }
+
+/** The flow every vault starts with, seeded as a page on the first listing. */
+const DEFAULT_FLOW = Object.freeze({
+  file: "open-loops.md",
+  id: "open-loops",
+  title: "Open loops and learnings",
+  actions: Object.freeze<AttentionFlowAction[]>([
+    "open_proposals",
+    "high_recurrence",
+    "active_procedures",
+  ]),
+});
 
 export function ensureDefaultAttentionFlows(vault: string): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -125,16 +141,16 @@ export function ensureDefaultAttentionFlows(vault: string): void {
 
 function seedDefaultAttentionFlow(vault: string): void {
   const dir = attentionFlowsDir(vault);
-  const defaultPath = join(dir, "open-loops.md");
+  const defaultPath = join(dir, DEFAULT_FLOW.file);
   if (lanePageExists(vault, defaultPath)) return;
   writeLanePage(
     vault,
     defaultPath,
     {
       kind: "brain-attention-flow",
-      id: "open-loops",
-      title: "Open loops and learnings",
-      actions: ["open_proposals", "high_recurrence", "active_procedures"],
+      id: DEFAULT_FLOW.id,
+      title: DEFAULT_FLOW.title,
+      actions: [...DEFAULT_FLOW.actions],
       status: "active",
     },
     [
@@ -156,11 +172,23 @@ function seedDefaultAttentionFlow(vault: string): void {
 export function listAttentionFlows(
   vault: string,
   readable?: AttentionFlowEvaluationOptions["readable"],
+  seed = true,
 ): ReadonlyArray<AttentionFlowRecipe> {
-  ensureDefaultAttentionFlows(vault);
   const dir = attentionFlowsDir(vault);
-  if (!lanePageExists(vault, dir)) return Object.freeze([]);
   const out: AttentionFlowRecipe[] = [];
+  const reading = !seed || readerRequestRuns();
+  if (reading) {
+    // A read, or a request that may only read, seeds nothing: it gets the
+    // default flow as the page would say it. `readable` judges pages, and here is none.
+    const sourcePath = join(dir, DEFAULT_FLOW.file);
+    if (!lanePageExists(vault, sourcePath)) {
+      const { id, title, actions } = DEFAULT_FLOW;
+      out.push({ id, title, actions, standingQueryScopes: [], sourcePath });
+    }
+  } else {
+    ensureDefaultAttentionFlows(vault);
+  }
+  if (!lanePageExists(vault, dir)) return Object.freeze(out);
   for (const name of listLaneFiles(vault, dir)) {
     const path = join(dir, name);
     // Unit F: unreachable `catch { continue }` removed - nothing in this
@@ -182,6 +210,11 @@ export function listAttentionFlows(
       sourcePath: path,
     });
   }
+  if (reading) {
+    // The default without a page stands where its page would: the first flow of an id is the one used.
+    const name = (flow: AttentionFlowRecipe): string => basename(flow.sourcePath);
+    out.sort((a, b) => compareCodeUnits(name(a), name(b)));
+  }
   return Object.freeze(out);
 }
 
@@ -190,7 +223,9 @@ export function evaluateAttentionFlow(
   flowId: string,
   options: AttentionFlowEvaluationOptions = {},
 ): AttentionFlowEvaluation {
-  const flow = listAttentionFlows(vault, options.readable).find((item) => item.id === flowId);
+  const flow = listAttentionFlows(vault, options.readable, options.seed).find(
+    (item) => item.id === flowId,
+  );
   if (!flow) throw new Error(`attention flow not found: ${flowId}`);
 
   const sections: AttentionFlowSection[] = [];
@@ -431,6 +466,7 @@ function listConfirmedPreferencesByScope(
   return { items, facets };
 }
 
+/** The flows as one text for a context pack, which is a read and writes no page. */
 export function buildAttentionContextBlock(
   vault: string,
   flowIds: ReadonlyArray<string>,
@@ -438,7 +474,7 @@ export function buildAttentionContextBlock(
   const chunks: string[] = [];
   for (const id of flowIds) {
     try {
-      chunks.push(renderAttentionFlow(vault, id));
+      chunks.push(renderAttentionFlow(vault, id, { seed: false }));
     } catch {
       continue;
     }

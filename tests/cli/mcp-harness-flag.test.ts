@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { HARNESS_IDS } from "../../src/core/rules/scoped-rules.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
@@ -145,7 +145,7 @@ describe("o2b mcp forwards the launch scope to brain_context", () => {
       const home = join(root, "home");
       for (const dir of [join(vault, "Brain"), project, home]) mkdirSync(dir, { recursive: true });
       writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
-      writeVaultPointer(project, vault);
+      linkProject(project, vault, join(home, "config.yaml"));
       writeMarkers(vault);
       const proc = Bun.spawn([process.execPath, CLI, "mcp", "--vault", vault, ...args], {
         cwd: project,

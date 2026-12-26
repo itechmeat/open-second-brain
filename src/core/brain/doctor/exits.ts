@@ -145,6 +145,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "writing a guessed one could join the records to the wrong store",
   },
   {
+    code: "store-unreadable",
+    reason:
+      "the vault has no Brain/ folder and its brain store has not arrived in full or cannot be " +
+      "read; the cause is named in the finding, and no command brings the missing files: sync or " +
+      "a backup does",
+  },
+  {
     code: "store-digest-divergent",
     reason:
       "two machines folded identical records into different state, which is a defect in the " +
@@ -264,6 +271,26 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "partition must first be added on one; the finding names which of the two applies",
   },
   {
+    code: "capture-events-parked",
+    reason:
+      "the capture of the event failed at every attempt, and the kind of error is in the note " +
+      "beside it; nothing takes a given-up event back, so what is left is to read the note",
+  },
+  {
+    code: "capture-events-waiting",
+    reason:
+      "the events are tried again by the next event of a session; what keeps them back is a " +
+      "refusal of the store, which has a finding and an exit of its own, a failing capture, or " +
+      "that no session ran since",
+  },
+  {
+    code: "capture-events-unreadable",
+    reason:
+      "the folder of the captured events is there and could not be listed (permissions, a disk " +
+      "error, a file in its place); the cause is named in the finding, and what removes it " +
+      "differs per machine",
+  },
+  {
     code: "store-clock-unreadable",
     reason:
       "the file that holds this device's saved clock is there and could not be read (permissions, " +
@@ -339,7 +366,8 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
     reason:
       "a nomination, never a drop: the finding is that two names MIGHT denote one entity. " +
       "Confirming it means adding an alias to the surviving entity, which is a claim about the " +
-      "world the lexical detector is not entitled to make",
+      "world the lexical detector is not entitled to make. When they denote two, the " +
+      "`distinct` subcommand of the entity verb records it, and no scan names that pair again",
   },
   {
     code: "id-filename-mismatch",
@@ -389,6 +417,15 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "reviewed",
   },
   {
+    // The second finding of the privacy-marker check: pages closed to a
+    // remote reader because their visibility cannot be read.
+    code: "visibility-unclear",
+    reason:
+      "the page is closed because the product cannot tell what its author meant, so no command " +
+      "can settle it: either the line that names the visibility is written plainly or it goes, " +
+      "and which of the two is right is known only to the author",
+  },
+  {
     // The delivery-trust wave's unknown-provenance count (t_1af24938). The fence already
     // does the safe thing at every read; the warning exists so the widening stays
     // observable, and resolving it is a per-page editorial decision.
@@ -429,7 +466,8 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
   {
     code: "symlink-escape",
     reason:
-      "a link leaving the vault is removed or repointed depending on what it was for, and " +
+      "a link leaving the vault, or leading into a version control or key folder of it, is " +
+      "removed or repointed depending on what it was for, and " +
       "following it to find out is exactly what this check refuses to do - a reader that " +
       "follows it has already left the store",
   },
@@ -455,6 +493,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "the ignore rule names a path that is not in this vault. It is usually a typo, but it can " +
       "also be a path not created yet, and silently deleting a rule the operator wrote is worse " +
       "than reporting that it currently matches nothing",
+  },
+
+  {
+    code: "vault-root-broad",
+    reason:
+      "the vault is a folder that holds far more than notes. Which of its files are the notes " +
+      "that move to a folder of their own is known to the operator alone, and a command that " +
+      "moved files out of a home folder on a guess could take away what other programs need",
   },
 
   // --- Edits whose target shape the finding cannot supply ------------------
@@ -555,6 +601,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "replaced, not repaired in place, and replacing it is a decision about the derived copy " +
       "rather than about the vault it indexes. Reporting a count of zero here would read as a " +
       "fully embedded index, which is precisely the failed-read-as-healthy the check refuses",
+  },
+  {
+    code: "embedding-text-withheld",
+    reason:
+      "text stays out of embedding on purpose: the embedding provider is on another machine, and " +
+      "the pages counted are private, or do not say clearly that they are not. Nothing is broken " +
+      "and no command is owed; search finds these pages by words. Whether a page should stop being " +
+      "private, or the provider run on this machine, is the owner's choice",
   },
   {
     code: "vault-freeze-unexamined",

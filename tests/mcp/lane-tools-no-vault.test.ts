@@ -298,6 +298,18 @@ test("paths a lane tool answers with no vault name the record, never a host path
   expect(entries.map((e) => e.path)).toEqual([dead["path"] as string]);
 });
 
+test("a remote caller plans a design note and scans for triggers with no vault", async () => {
+  lane = makeLaneEnv("no-vault");
+  const server = new MCPServer(
+    { vault: null, configPath: lane.env.configPath },
+    { reach: TRANSPORT_REACH.remote },
+  );
+  const planned = payload(await server.callTool("brain_design_note", { topic: "Importer" }));
+  expect(planned["phase"]).toBe("plan");
+  const scanned = payload(await server.callTool("brain_trigger", { operation: "scan" }));
+  expect(scanned["operation"]).toBe("scan");
+});
+
 test("the dead-end reach filter does not depend on the working directory", async () => {
   lane = makeLaneEnv("no-vault");
   const server = new MCPServer(

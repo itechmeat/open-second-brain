@@ -26,7 +26,7 @@ describe("the store migration property settings", () => {
       oneRunnerPerVault: 24,
       backupBeforeImport: 24,
       importOnce: 24,
-      laterMachineWaitsForCut: 60,
+      laterMachineWaitsForCut: 80,
       removalAfterVerifiedCopy: 24,
       removalWaitsForCohort: 96,
       nothingLeavesUnkept: 48,

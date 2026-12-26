@@ -11,6 +11,20 @@ export interface LinkGraphDocument {
   readonly id: number;
 }
 
+/** One link as its note wrote it; tags are no links. */
+export interface LinkGraphWrittenLink {
+  readonly source: number;
+  readonly target: string;
+  /** A name in double brackets, which may be an alias; a Markdown link is none. */
+  readonly wikilink: boolean;
+}
+
+/** One alias a document declares, in the form the index compares it in. */
+export interface LinkGraphAlias {
+  readonly document: number;
+  readonly alias: string;
+}
+
 /** One nearest-neighbour hit as the link graph reads it. */
 export interface LinkGraphSemanticHit {
   readonly documentId: number;
@@ -22,6 +36,8 @@ export interface LinkGraphStore {
   indexRevision(): number;
   listDocuments(): ReadonlyMap<string, LinkGraphDocument>;
   resolvedDocLinkPairs(): ReadonlyArray<{ readonly source: number; readonly target: number }>;
+  writtenLinks(): ReadonlyArray<LinkGraphWrittenLink>;
+  documentAliases(): ReadonlyArray<LinkGraphAlias>;
   vecLoaded(): boolean;
   countEmbeddings(): number;
   chunksForDocument(documentId: number): ReadonlyArray<{ id: number; chunkIndex: number }>;

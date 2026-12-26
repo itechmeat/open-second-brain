@@ -7,9 +7,10 @@ import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { basename } from "node:path";
 
+import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 import { lingerGuardEnv } from "./hook-linger.ts";
 import { IS_WINDOWS, homeEnv } from "./platform.ts";
-import { PROCESS_MARK_ENV, markedProcesses } from "./process-mark.ts";
+import { PROCESS_MARK_ENV, markedProcessesEnded } from "./process-mark.ts";
 import type { CommandLoad } from "./released-start-load.ts";
 import { traceCliRoute } from "./route-load-trace.ts";
 import {
@@ -35,7 +36,8 @@ export function commandStartLoadCases(commands: ReadonlyArray<CommandLoad>): voi
     const expectedExitCode =
       IS_WINDOWS && windowsExitCode !== undefined ? windowsExitCode : exitCode;
     const label = args.join(" ");
-    test(`${label} loads no more than in release 2.6.4, or its pin with a reason`, () => {
+    test(`${label} loads no more than in release 2.6.4, or its pin with a reason`, async () => {
+      const startedAt = performance.now();
       const f = copyFixture(template);
       try {
         const mark = basename(f.root);
@@ -48,7 +50,12 @@ export function commandStartLoadCases(commands: ReadonlyArray<CommandLoad>): voi
         };
         const trace = traceCliRoute(args, env, f.root, ROUTE_NOW_ISO);
         expect(trace.exitCode).toBe(expectedExitCode);
-        expect(markedProcesses(mark)).toEqual([]);
+        // A search that finds no index starts a detached background rebuild
+        // whose tail can finish just after the command that spawned it. Wait
+        // for the mark to clear within the test's budget instead of sampling
+        // one instant: a process that never ends still fails the test, named.
+        const remainingMs = CLI_SPAWN_BUDGET_MS - (performance.now() - startedAt) - 1_000;
+        await markedProcessesEnded(mark, Math.max(0, remainingMs));
         console.log(`${label} loads ${trace.files.length} src files`);
         // The tracer saw more than the entry it was given: a blind tracer
         // would pass every upper bound.

@@ -482,9 +482,15 @@ describe("answer x surface", () => {
         row.finding,
       ]);
 
+      // Every surface puts it after "the next start".
+      expect([label, report.nextStart]).toEqual([label, expect.not.stringMatching(/^nothing/u)]);
+
       // The message and what the next start does agree: a report whose
       // next start retries nothing announces no automatic attempt.
-      if (report.nextStart.startsWith("nothing") && !report.nextStart.includes("tries again")) {
+      if (
+        report.nextStart.startsWith("does nothing") &&
+        !report.nextStart.includes("tries again")
+      ) {
         expect([label, report.message.includes("next automatic attempt")]).toEqual([label, false]);
       }
       if (row.reportSays !== undefined) {

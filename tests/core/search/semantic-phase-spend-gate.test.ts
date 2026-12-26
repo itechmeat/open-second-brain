@@ -24,8 +24,8 @@ import { COST_GATE_KEY, formatEstimatedUsd } from "../../../src/core/search/embe
 import {
   fitQueryToWindow,
   prepareQueryEmbed,
-  queryEmbedCutMessage,
   queryEmbedEmptyFitMessage,
+  queryEmbedShortenedMessage,
 } from "../../../src/core/search/embeddings/query-embed.ts";
 import { INPUT_WINDOW_TOKENS_KEY } from "../../../src/core/search/embeddings/presets.ts";
 import {
@@ -132,9 +132,10 @@ function codes(degraded: ReadonlyArray<{ code: string }>): string[] {
 
 // ── the vocabulary ───────────────────────────────────────────────────────────
 
-test("the three new codes are members of the closed list and carry a sentence", () => {
+test("the codes of the query embed are members of the closed list and carry a sentence", () => {
   for (const code of [
     RETRIEVAL_DEGRADATION.semanticCostUnpriced,
+    RETRIEVAL_DEGRADATION.semanticQueryShortened,
     RETRIEVAL_DEGRADATION.semanticQueryTruncated,
     RETRIEVAL_DEGRADATION.semanticQueryEmptyFit,
   ]) {
@@ -142,6 +143,7 @@ test("the three new codes are members of the closed list and carry a sentence", 
     expect(describeRetrievalDegradation(code).length).toBeGreaterThan(0);
   }
   expect(RETRIEVAL_DEGRADATION.semanticCostUnpriced).toBe("semantic-cost-unpriced");
+  expect(RETRIEVAL_DEGRADATION.semanticQueryShortened).toBe("semantic-query-shortened");
   expect(RETRIEVAL_DEGRADATION.semanticQueryTruncated).toBe("semantic-query-truncated");
   expect(RETRIEVAL_DEGRADATION.semanticQueryEmptyFit).toBe("semantic-query-empty-fit");
 });
@@ -209,11 +211,15 @@ test("an over-window query embeds the cut text and names the window", async () =
   expect(inputs).toEqual([[expected]]);
   expect(out.attempted).toBe(true);
   expect(out.degraded).toEqual([
+    {
+      code: RETRIEVAL_DEGRADATION.semanticQueryShortened,
+      detail: { queryChars: query.length, embeddedChars: expected.length },
+    },
     { code: RETRIEVAL_DEGRADATION.semanticQueryTruncated, detail: { windowTokens: window } },
   ]);
   const prepared = prepareQueryEmbed(config, query, TRANSPORT_REACH.remote);
   if (prepared.kind !== "ready" || !prepared.truncated) throw new Error("narrowed wrong");
-  expect(out.warnings).toEqual([queryEmbedCutMessage(prepared, query)]);
+  expect(out.warnings).toEqual([queryEmbedShortenedMessage(prepared)!]);
   expect(out.warnings[0]).toContain(INPUT_WINDOW_TOKENS_KEY);
 });
 
@@ -287,7 +293,11 @@ test("the lane forwards reach: a local lane embeds", async () => {
 test("a cut lane still ran, so the hybrid answer is not degraded", async () => {
   const config = gatedConfig({ costGateUsd: 0, inputWindowTokens: 8 });
   const out = await runSemanticLane(laneInput(config, "abcdefghij".repeat(20)));
-  expect(codes(out.degraded)).toEqual([RETRIEVAL_DEGRADATION.semanticQueryTruncated]);
+  expect(codes(out.degraded)).toEqual([
+    RETRIEVAL_DEGRADATION.semanticQueryShortened,
+    RETRIEVAL_DEGRADATION.semanticQueryTruncated,
+  ]);
+  expect(semanticLaneMissing(out.degraded.map((d) => d.code))).toBe(false);
 });
 
 test("an empty-fit lane with no keyword hit still reads as a stopped lane", async () => {

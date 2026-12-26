@@ -14,7 +14,7 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -98,6 +98,17 @@ describe("retireSignal", () => {
     expect(meta["tags"]).not.toContain("brain/signal");
     // Old-id alias present.
     expect(meta["aliases"]).toContain(id);
+  });
+
+  test("a signal held by an unclear mark stays held", () => {
+    const id = seedSignal("held");
+    const path = join(brainDirs(vault).inbox, `${id}.md`);
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace("---\n", '---\n"visibility": private\n'),
+    );
+    const res = retireSignal(vault, id, { reason: "no longer relevant", now: NOW });
+    expect(parseFrontmatter(res.path)[0]["visibility"]).toEqual(["private"]);
   });
 
   test("the retired signal is excluded from dream intake but stays readable", () => {

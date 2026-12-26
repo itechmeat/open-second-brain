@@ -329,7 +329,11 @@ export async function expandPayload(
     coercePositiveInteger("brain_session_expand", "payload_chars", args["payload_chars"]) ??
     DEFAULT_PAYLOAD_PAGE_CHARS;
   try {
-    const page = new PayloadRegistry({ vault: ctx.vault, maxInlineChars: 1 }).get(ref, {
+    const page = new PayloadRegistry({
+      vault: ctx.vault,
+      maxInlineChars: 1,
+      declared: undefined,
+    }).get(ref, {
       offset,
       limit,
     });

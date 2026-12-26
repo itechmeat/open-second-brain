@@ -23,7 +23,7 @@ import {
 } from "../../../../src/core/dream/queue/queue.ts";
 import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
-import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../../helpers/link-project.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
@@ -32,6 +32,9 @@ import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { writeSource } from "./projection.ts";
 import { testDreamExecutor, testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
+
+/** A run of the dream agent, for tests that open its session themselves. */
+export { createDreamRun };
 
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
@@ -51,7 +54,7 @@ export function opsEnv(prefix: string, options: { readonly own?: boolean } = {})
   if (options.own !== false) ownDream(d.e);
   const linked = join(d.e.parent, "linked");
   mkdirSync(linked, { recursive: true });
-  writeVaultPointer(linked, d.e.vault);
+  linkProject(linked, d.e.vault);
   return { d, linked, store: d.store };
 }
 
@@ -108,7 +111,11 @@ export function queueOf(env: OpsEnv): DreamQueue {
  * `dream()` applies them, then the board step with the same reads.
  */
 export async function boardPass(env: OpsEnv) {
-  const reads = await readsOf(env.d);
+  return boardPassWith(env, await readsOf(env.d));
+}
+
+/** {@link boardPass} with the reads the caller made. */
+export function boardPassWith(env: OpsEnv, reads: Awaited<ReturnType<typeof readsOf>> | null) {
   try {
     applyAccepted(queueOf(env), reads === null ? {} : { boardReads: reads });
   } catch {
@@ -123,7 +130,7 @@ export async function boardPass(env: OpsEnv) {
     store: env.store(),
     nowMs: Date.now(),
     owned: true,
-    reads,
+    ...(reads !== null ? { reads } : {}),
   });
 }
 
@@ -148,6 +155,11 @@ export function itemsOf(env: OpsEnv, operation: string = CANDIDATES): DreamWorkI
 /** The ledger entry of `path`. */
 export function ledgerOf(env: OpsEnv, path: string): ScanEntry | undefined {
   return readScanLedger(env.store().storeId).entries[path];
+}
+
+/** Where a scan of the logs that ended early goes on, by the ledger; `null` after a whole one. */
+export function scanPlaceOf(env: OpsEnv) {
+  return readScanLedger(env.store().storeId).scanAfter ?? null;
 }
 
 /** One quote of an answer. */

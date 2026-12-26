@@ -157,4 +157,29 @@ describe("o2b topic help and an incomplete read", () => {
     expect(gone.out).toContain("the topics stream cannot be read in full");
     expect(gone.out).not.toContain("no topic with id");
   });
+
+  test("a store that cannot be opened is no store without topics", () => {
+    const identity = join(parent, "store", "shared", "store.json");
+    const whole = readFileSync(identity);
+    writeFileSync(identity, "{ broken");
+    try {
+      for (const args of [["list"], ["show", "01KA0000000000000000000009"], ["review"]]) {
+        const read = cli(["topic", ...args]);
+        expect({ args, code: read.code }).toEqual({ args, code: 1 });
+        expect(read.out).toContain("read in full");
+        expect(read.out).not.toMatch(/no topic|nothing to review/);
+      }
+      const answer = cli(["topic", "list", "--json"]);
+      expect(answer.code).toBe(1);
+      expect(JSON.parse(answer.out)).toMatchObject({ incomplete: true, topics: [] });
+    } finally {
+      writeFileSync(identity, whole);
+    }
+    env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(parent, "nowhere");
+    try {
+      expect(cli(["topic", "list"])).toEqual({ code: 0, out: "no topics\n" });
+    } finally {
+      env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(parent, "store");
+    }
+  });
 });

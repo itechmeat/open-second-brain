@@ -22,7 +22,9 @@
  * board command, view pass or dream gate removes it, since the purge
  * removes a page wherever this machine does not hold the private partition.
  * The quiet notice's day state (`board/quiet-notice-day`, a date) goes on
- * the same clearing path; a removal that fails stops nothing. The board's
+ * the same clearing path; a removal that fails stops nothing. The records
+ * of observed work (`board/observed-work/`: session identities and changed
+ * paths) go there too, and one that stays refuses the leave. The board's
  * device-local index of transcript paths a hook was handed
  * (`board/session-paths.json`, change session-log-profiles, design D5)
  * goes too: the leave clears it on the clearing path, and the purge
@@ -57,6 +59,7 @@ import {
   BOARD_HTML_REL,
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
+  BOARD_OBSERVED_WORK_REL,
   deviceStateDirFor,
 } from "./store-paths.ts";
 import { isPathInsideResolved } from "../fs/index.ts";
@@ -156,7 +159,8 @@ export function takeBoardHtmlLock(
  * whose own reads find the loss, or the leave. When the device state lies
  * inside `vault` (where no page is ever written) no lock is taken there.
  * The same purge removes the board's index of transcript paths a hook was
- * handed (`board/session-paths.json`) whatever comes of the page.
+ * handed (`board/session-paths.json`) and the records of observed work
+ * (`board/observed-work/`) whatever comes of the page.
  * `configPath` is the machine config the view folder is resolved from, the
  * default one when absent.
  * Returns `true` when it removed the page; never throws once its view
@@ -189,6 +193,12 @@ export function purgeLostBoardHtml(
       },
       { lockWaitMs: 0 },
     );
+    // So do the records of observed work, which nothing looks at any more.
+    try {
+      removeTreeSync(join(stateDir, BOARD_OBSERVED_WORK_REL));
+    } catch {
+      // A file another process holds stays for the next pass.
+    }
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);
@@ -226,8 +236,8 @@ export interface BoardIndexHome {
  * The board's share of a partition's departure, which the board owner
  * supplies (`../board/departure.ts`, design Decision 2 of the change
  * `decouple-storage-and-diagnostics`): the removal of its index of
- * transcript paths and of the quiet notice's day state. Each is called at
- * the point the leave always called it; neither throws.
+ * transcript paths, of the quiet notice's day state and of the records of
+ * observed work. The leave says when each is called; the first two never throw.
  */
 export interface BoardDeparture {
   /** The view target resolution the board's cleanup runs with. */
@@ -239,6 +249,8 @@ export interface BoardDeparture {
   ) => boolean;
   /** Remove the quiet notice's day state of the store `storeId`. */
   readonly clearQuietNoticeDay: (storeId: string) => boolean;
+  /** Remove every record of observed work of the store `storeId`; throws when one stays. */
+  readonly clearObservedWork: (storeId: string) => void;
 }
 
 /** A leave called without one of the operations its departure takes. */
@@ -265,6 +277,9 @@ function assertDepartureOperations(options: {
   }
   if (typeof options.board.clearQuietNoticeDay !== "function") {
     throw new PartitionDepartureMissingError("board.clearQuietNoticeDay");
+  }
+  if (typeof options.board.clearObservedWork !== "function") {
+    throw new PartitionDepartureMissingError("board.clearObservedWork");
   }
   if (
     typeof options.board.viewTargets?.configuredViewTargetDir !== "function" ||
@@ -406,7 +421,10 @@ export function leavePartition(options: {
     if (boardPage && !pageBusy) removeBoardHtml(stateDir);
     // The quiet notice's day state leaves with the board
     // (quiet-notice-day.ts); never throws.
-    if (partition === "private") options.board.clearQuietNoticeDay(storeId);
+    if (partition === "private") {
+      options.board.clearQuietNoticeDay(storeId);
+      options.board.clearObservedWork(storeId);
+    }
     const cacheDir = options.digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     removeTreeSync(cacheDir);

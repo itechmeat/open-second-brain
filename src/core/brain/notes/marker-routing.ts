@@ -85,6 +85,8 @@ export interface CaptureRouteContext {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Wikilink to the source note, e.g. `[[Daily/2026-07-27]]`. */
   readonly sourceRef: string;
+  /** The visibility of the marker's text, which the artifact inherits. */
+  readonly visibility: ReadonlyArray<string>;
   readonly now: Date;
   /**
    * The pending skill proposal queue a skill marker is drafted into,
@@ -107,6 +109,8 @@ export interface SkillDeclaration {
   readonly body: string;
   /** Where the declaration was found, as wikilinks. */
   readonly sourceRefs: ReadonlyArray<string>;
+  /** The visibility of the declaration's text, which the draft inherits. */
+  readonly visibility?: ReadonlyArray<string>;
   readonly now?: Date;
 }
 
@@ -212,6 +216,7 @@ function routeFactMarker(
         writePreference: ctx.policy.writePreference,
       },
       unconfirmedWindowDays: ctx.unconfirmedWindowDays,
+      visibility: ctx.visibility,
     },
     configPath,
   );
@@ -233,6 +238,7 @@ function skillInput(marker: SkillMarker, ctx: CaptureRouteContext): SkillDeclara
     name: marker.name,
     body: marker.body,
     sourceRefs: [ctx.sourceRef],
+    visibility: ctx.visibility,
     now: ctx.now,
   };
 }

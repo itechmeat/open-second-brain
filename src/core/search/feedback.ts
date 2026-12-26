@@ -39,6 +39,7 @@ import { dirname, join } from "node:path";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { canonicalJson } from "../integrity/index.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { ledgerRowRecord } from "../store/dual-write-records.ts";
@@ -191,9 +192,12 @@ export function recordRecallFeedback(vault: string | null, event: RecallFeedback
     file = storeWrite(() => feedbackRowRecord(vault, event), { vault })[0]?.path ?? "";
   } else {
     const dir = feedbackDir(vault);
-    mkdirSync(dir, { recursive: true });
     const body = JSON.stringify(event, null, 2) + "\n";
     file = join(dir, `${event.ts}-${fnv1aHex(body)}.json`);
+    if (vault !== null) assertOutsideCore(vault, file);
+    // The weights are written after the event, and a refusal then would come too late.
+    learnedWeightsFile(vault);
+    mkdirSync(dir, { recursive: true });
     writeFileSync(file, body);
   }
   writeLearnedWeights(vault, computeLearnedWeights(loadFeedbackEvents(vault)));
@@ -450,10 +454,8 @@ export function resetLearnedWeights(vault: string | null): void {
  */
 export function learnedWeightsFingerprint(vault: string | null): string {
   refreshStoreWeights(vault);
-  const path = learnedWeightsFile(vault);
-  if (!existsSync(path)) return "off";
   try {
-    return fnv1aHex(readFileSync(path, "utf8"));
+    return fnv1aHex(readFileSync(learnedWeightsFile(vault), "utf8"));
   } catch {
     return "off";
   }

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { SESSION_ROLE_ENV } from "../../../src/core/pulse/constants.ts";
 import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import {
@@ -65,7 +65,7 @@ function folders() {
   const work = join(env.parent, "work");
   const notes = join(work, "notes");
   mkdirSync(notes, { recursive: true });
-  writeVaultPointer(notes, env.vault);
+  linkProject(notes, env.vault);
   const checkout = repository(join(work, "checkout-a"), "https://example.invalid/org/atlas.git");
   const feature = worktree(work, checkout, "feature");
   const fresh = repository(join(work, "checkout-b"), "git@example.invalid:org/zephyr.git");

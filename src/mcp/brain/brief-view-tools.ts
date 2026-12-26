@@ -65,7 +65,14 @@ import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { pledgesReadable } from "./pledge-tools.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
-import { eventsAtReach, logEntriesFor, requestRefView } from "./reach-events.ts";
+import {
+  eventsAtReach,
+  logEntriesFor,
+  recordReadable,
+  requestRefView,
+  rulesCountedFor,
+  rulesShown,
+} from "./reach-events.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
@@ -105,6 +112,7 @@ export async function toolBrainMorningBrief(
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
   const policy = await openRulePolicy();
+  const isLocal = contextReach(ctx) === TRANSPORT_REACH.local;
   const brief = buildMorningBrief(
     ctx.vault,
     {
@@ -113,7 +121,8 @@ export async function toolBrainMorningBrief(
       topK,
       ...(agentScope !== undefined ? { agentScope } : {}),
       ...(readable !== undefined ? { readable } : {}),
-      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      withholdsPrivate: !isLocal,
+      ...(await rulesShown(isLocal, requestRefView(ctx), ctx.vault)),
       // The board's quiet questions at local reach only (change task-board, design L4.4).
       privateBoard:
         contextReach(ctx) === TRANSPORT_REACH.local
@@ -253,6 +262,9 @@ export async function toolBrainDigest(
   const { digestTopicReview } = await import("../rule-claims-operations.ts");
   const topicReview = await digestTopicReview();
   const boardStore = await boardStoreSource(ctx.configPath ?? undefined);
+  // At local reach the figures stay the stored ones, also where the ownership
+  // gate withholds a page, as in every answer on the owner's own machine.
+  const figures = await rulesShown(!restricted, requestRefView(ctx), ctx.vault);
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
@@ -267,6 +279,7 @@ export async function toolBrainDigest(
         ...(agentScope !== undefined ? { agentScope } : {}),
         ...(readable !== undefined ? { readable } : {}),
         ...(restricted ? { withholdsPrivate: true } : {}),
+        ...figures,
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
         boardStore,
       },
@@ -611,7 +624,7 @@ export async function toolBrainOperatorSummary(
   const readable = readableAtContextReachOrUndefined(ctx);
   if (includeDream) {
     const { dream, loadDreamOperations } = await openDream().groups("pass", "operations");
-    const operations = await loadDreamOperations();
+    const operations = await rulesCountedFor(ctx, await loadDreamOperations());
     try {
       // The one view behind this dispatcher that runs a consolidation
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
@@ -676,7 +689,7 @@ export async function toolBrainOperatorSummary(
           // actions ask over the same collector output.
           visibleRef: view.visible,
           keepVerification: (entry: VerificationDeltaEntry) =>
-            view.row(...recordRefs(entry.id), entry.path),
+            recordReadable(view, entry.id) && view.visible(entry.path),
         }),
   });
   return {

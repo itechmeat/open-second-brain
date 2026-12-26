@@ -1,11 +1,34 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { importClaudeMemory, ConflictsError } from "../../../core/brain/import-claude-memory.ts";
+import {
+  ConflictsError,
+  type ConflictsPartialProgress,
+  importClaudeMemory,
+} from "../../../core/brain/import-claude-memory.ts";
 import {
   getMemoryBackend,
   resolveMemoryBackend,
 } from "../../../core/brain/agent-backend/registry.ts";
+import { refuseBlankValue, vaultFolder } from "../../argparse.ts";
 import { resolveBrainVault, openRulePolicy } from "../helpers.ts";
+
+/** The flags that take a value; this verb reads its arguments itself. */
+const VALUE_FLAGS: ReadonlySet<string> = new Set([
+  "--vault",
+  "--memory",
+  "--from",
+  "--backend",
+  "--approval-digest",
+]);
+
+/** What an apply wrote, left out and took a snapshot of. */
+function sayApplied(done: ConflictsPartialProgress): void {
+  process.stdout.write(
+    `applied: ${done.applied.length}; unchanged: ${done.skippedUnchanged.length}; skipped: ${done.skipped.length}\n`,
+  );
+  for (const s of done.skipped) process.stdout.write(`  SKIP  ${s.basename}: ${s.reason}\n`);
+  if (done.snapshotRunId) process.stdout.write(`snapshot: ${done.snapshotRunId}\n`);
+}
 
 export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number> {
   const config = defaultConfigPath();
@@ -20,20 +43,29 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
   let backendId: string | undefined;
   let approvalDigest: string | undefined;
 
+  // A blank is refused as the flag parser of the other verbs refuses it.
+  const refuseBlank = (flag: string, value: string): void =>
+    refuseBlankValue(flag.slice("--".length), value);
+
   const consumeValue = (flag: string, next: string | undefined): string | null => {
     if (next === undefined || next.startsWith("--")) {
       process.stderr.write(`o2b brain import-claude-memory: ${flag} requires a value\n`);
       return null;
     }
+    refuseBlank(flag, next);
     return next;
   };
 
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+    const a = argv[i]!;
+    const eq = a.indexOf("=");
+    if (eq !== -1 && VALUE_FLAGS.has(a.slice(0, eq))) {
+      refuseBlank(a.slice(0, eq), a.slice(eq + 1));
+    }
     if (a === "--vault") {
       const v = consumeValue("--vault", argv[++i]);
       if (v === null) return 2;
-      vaultFlag = v;
+      vaultFlag = vaultFolder(v);
       continue;
     }
     if (a === "--memory") {
@@ -156,10 +188,7 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
       for (const s of res.skipped) process.stdout.write(`  SKIP  ${s.basename}: ${s.reason}\n`);
       if (res.conflicts.length > 0) process.stdout.write(`conflicts: ${res.conflicts.length}\n`);
     } else {
-      process.stdout.write(
-        `applied: ${res.applied.length}; unchanged: ${res.skippedUnchanged.length}; skipped: ${res.skipped.length}\n`,
-      );
-      if (res.snapshotRunId) process.stdout.write(`snapshot: ${res.snapshotRunId}\n`);
+      sayApplied(res);
     }
     return 0;
   } catch (err) {
@@ -169,6 +198,11 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
         process.stderr.write(
           `  ${c.prefId} already exists in Brain but is not in Brain/.imports/claude-memory.json\n`,
         );
+      // What had no conflict was written before the refusal.
+      if (err.partial !== null && asJson) {
+        const partial = { mode, ...err.partial, conflicts: err.conflicts };
+        process.stdout.write(JSON.stringify(partial, null, 2) + "\n");
+      } else if (err.partial !== null) sayApplied(err.partial);
       return 2;
     }
     process.stderr.write(`o2b brain import-claude-memory: ${(err as Error).message}\n`);

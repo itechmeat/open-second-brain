@@ -74,6 +74,12 @@ export interface BrainEntity {
   readonly reserved?: true;
   /** Typed relation edges from the entity's frontmatter (relation-vocab). */
   readonly relations: ReadonlyArray<RelationEdge>;
+  /**
+   * Ids of entities a person said this one is not the same as, as the page
+   * lists them; absent when it lists none. A record stands on one page of the
+   * pair, so ask `heldApart`, which looks at both.
+   */
+  readonly not_same_as?: ReadonlyArray<string>;
   /** Absolute file path. */
   readonly path: string;
   /** Markdown body - the entity's current structured state. */

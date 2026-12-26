@@ -702,8 +702,8 @@ function transcriptLabel(turn: MinedTurn): string {
  * place the raw text survives.
  *
  * What redaction must not cost is the delivery identity: the dedup hash
- * a re-run would have been recognised by is computed over the RAW text,
- * so the raw text's hash is frozen beside each item (`dedup_hash`, the
+ * a re-run would be recognised by is computed over the item as it came,
+ * so that hash is frozen beside each item (`dedup_hash`, the
  * same field name the delivered pages carry). Recovery prefers it, and a
  * later delivery of the real content still reads as delivered.
  *

@@ -11,7 +11,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { NOTES_GROUP_FILES } from "../helpers/notes-groups.ts";
@@ -100,9 +100,14 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "listPendingLane",
       "listPendingPages",
       "rejectPendingLane",
+      "settledEntryIsPrivate",
       "stageForReview",
     ],
     types: ["PendingViewGuard"],
+  },
+  "./pending/settlement.ts": {
+    values: ["interestFolder", "recordPendingInterest", "settledWriteReport"],
+    types: ["SettledRow", "SettledWrite", "StagedWrite", "StagedWritePort"],
   },
   "./prompt-prefix.ts": {
     values: [
@@ -113,6 +118,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./read-note.ts": { values: ["readNotePart"], types: ["NotePart", "ReadNotePartInput"] },
+  "./section-edit.ts": { values: ["editedText"], types: [] },
   "./record-reads.ts": {
     values: ["collectAllBasenames", "readAllRetiredRecords", "readLogSnapshot"],
     types: ["LogRecord", "LogSnapshot", "UnreadableLogDay"],
@@ -162,10 +169,19 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "WriteSessionRequestError",
       "abandonSession",
       "approveSession",
+      "noSourcePageNamed",
       "openArtifactSession",
       "sessionEnvelope",
+      "sessionNamesSourcePage",
+      "sessionTargetWithheld",
     ],
-    types: ["SessionSubmitPolicy", "WriteSessionRequestReason"],
+    types: [
+      "SessionBindingPolicy",
+      "SessionSubmitPolicy",
+      "SourcePageClaim",
+      "SourcePageLookup",
+      "WriteSessionRequestReason",
+    ],
   },
   "./write-session/panel.ts": {
     values: ["dispatchSubmit", "openPanelSession", "submitToPanelSession"],
@@ -185,10 +201,11 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: [
       "WRITEBACK_CONTRACT_FINDING",
       "WRITEBACK_CONTRACT_RECOVERY",
+      "auditClaudeCodeInstructions",
       "auditWorkspaceWritebackContract",
       "resolveShadowedInstructionContracts",
     ],
-    types: ["WritebackContractFinding", "WritebackContractShadow"],
+    types: ["ClaudeCodeInstructionRow", "WritebackContractFinding", "WritebackContractShadow"],
   },
 };
 
@@ -216,6 +233,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "NOTE_LIFECYCLE_ACTIONS",
     "NOTE_REVERT_ERROR",
     "NOTE_WRITE_OPS",
+    "NoteEditError",
     "NoteLifecycleError",
     "NoteRevertError",
     "NoteTemplateError",
@@ -223,6 +241,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "PENDING_STAGED_DIAGNOSTIC_CODE",
     "PENDING_STAGE_CONFLICT_CODE",
     "PendingStageConflictError",
+    "ReadNoteError",
     "ScaffoldStubError",
     "WRITE_BATCH_RECEIPT_STATUS",
     "WRITE_PATH_ADVISORY_KEY",
@@ -231,8 +250,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 75;
-const TYPE_COUNT = 57;
+const MEMBER_COUNT = 85;
+const TYPE_COUNT = 67;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;
 /** The compiler codes of an import of a name a module does not export. */

@@ -301,6 +301,7 @@ describe("tool listing", () => {
         "brain_recall_gate",
         "brain_search",
         "brain_search_expand",
+        "brain_search_fields",
         "brain_eval",
         "brain_file_context",
         // Session Knowledge Synthesis Suite (v1.11.0).
@@ -309,7 +310,9 @@ describe("tool listing", () => {
         "brain_session_checkpoint",
         "brain_idea_lineage",
         "brain_note_history",
+        "brain_read_note",
         "brain_note_lifecycle",
+        "brain_note_links",
         // Schema admin + watchdog recovery probes.
         "schema_apply_mutations",
         "schema_inspect",
@@ -812,8 +815,8 @@ describe("serveStdioFromString respects scope+name", () => {
     // Wire identity (parallel-reads classification, task D1): the
     // registry now carries a required `kind` (and already carried
     // `hidden` and `previewBudget`), and none of it may reach the
-    // payload every client pays tokens for. The projection in
-    // `handleToolsList` picks its fields explicitly; this pins the exact
+    // payload every client pays tokens for. The projection
+    // `wireTool` picks its fields explicitly; this pins the exact
     // serialized key set so an added advertised field fails here even
     // if the projection is later rewritten to spread.
     for (const scope of ["full", "writer", "catalog"] as const) {
@@ -827,11 +830,12 @@ describe("serveStdioFromString respects scope+name", () => {
       const tools = r.result.tools as Array<Record<string, unknown>>;
       expect(tools.length).toBeGreaterThan(0);
       for (const tool of tools) {
-        // Exactly the wire contract: the three mandatory members, plus
-        // outputSchema for the two tools that declare one - and nothing
+        // Exactly the wire contract: the four mandatory members, plus
+        // outputSchema for the tools that declare one - and nothing
         // else, now that the definition also carries `kind`.
         expect(Object.keys(tool).toSorted()).toEqual(
           [
+            "annotations",
             "description",
             "inputSchema",
             "name",

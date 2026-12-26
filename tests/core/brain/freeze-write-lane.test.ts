@@ -389,9 +389,11 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
     name: "the collection of unused payloads",
     changes: "Brain/.payloads/",
     arrange: () => {
-      const stored = new PayloadRegistry({ vault, maxInlineChars: 10 }).externalizeOversized(
-        `b ${"QkNE".repeat(300)}`,
-      ).payloads[0]!;
+      const stored = new PayloadRegistry({
+        vault,
+        maxInlineChars: 10,
+        declared: undefined,
+      }).externalizeOversized(`b ${"QkNE".repeat(300)}`).payloads[0]!;
       const old = (Date.now() - PAYLOAD_GC_GRACE_MS - 60_000) / 1000;
       utimesSync(payloadPath(vault, stored.ref.slice("osb-payload://".length)), old, old);
     },

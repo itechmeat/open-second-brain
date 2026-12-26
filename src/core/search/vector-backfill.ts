@@ -36,10 +36,11 @@
  */
 
 import { resolveSemanticCapability, type SemanticCapability } from "./capability-tier.ts";
-import { planEmbeddingSpend, type EmbeddingGateReason } from "./embedding-spend.ts";
+import type { EmbeddingGateReason } from "./embedding-spend.ts";
 import type { EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import {
   embeddingPhaseOperations,
+  planEmbeddingSpend,
   runEmbeddingPhase,
   type EmbeddingPhaseTally,
 } from "./indexer.ts";
@@ -47,7 +48,7 @@ import { assertSafePathPrefix } from "./pipeline/request.ts";
 import { SearchError } from "./search-error.ts";
 import { Store } from "./store.ts";
 import type { PendingVectorScope } from "./store/chunks.ts";
-import type { ResolvedSearchConfig } from "./types.ts";
+import type { EmbeddingWithheld, ResolvedSearchConfig } from "./types.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import { OPERATION } from "../brain/policy/index.ts";
 import { progressCounter, withProgressAsync, type ProgressCounter } from "../answers/progress.ts";
@@ -82,8 +83,12 @@ export interface VectorBackfillResult {
   readonly capability: SemanticCapability;
   /** Chunks in the index. */
   readonly chunksTotal: number;
-  /** Chunks that had no vector when the run started. */
+  /** Chunks that had no vector when the run started, those that stay out aside. */
   readonly pending: number;
+  /** What stays out because the provider is another machine; `null` when nothing does. */
+  readonly withheld: EmbeddingWithheld | null;
+  /** Chunks this run could not judge: their page changed since the last index run. */
+  readonly changedSinceIndex: number;
   /** Vectors written by this run (0 on a dry run). */
   readonly embedded: number;
   /** Provider retries this run consumed (0 on a dry run). */
@@ -211,6 +216,8 @@ async function planVectorBackfillRun(
       capability,
       chunksTotal,
       pending: plan.pending.length,
+      withheld: plan.withheld,
+      changedSinceIndex: plan.changed,
       embedded: tally.embeddingsComputed,
       retries: tally.embeddingsRetries,
       estimatedCostUsd: plan.estimatedUsd,

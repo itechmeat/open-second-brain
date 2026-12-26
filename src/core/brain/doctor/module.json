@@ -184,6 +184,10 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
+      "imports": "core/redactor.ts",
+      "until": "core/egress claims this file and the import uses its door"
+    },
+    {
       "imports": "core/repairs/kill-switch.ts",
       "until": "core/repairs claims this file and the import uses its door"
     },

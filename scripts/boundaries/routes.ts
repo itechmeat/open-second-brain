@@ -14,7 +14,7 @@
 
 import { dirname, join } from "node:path/posix";
 
-import type ts from "typescript";
+import type ts from "typescript-api";
 
 import { callerOf } from "./callers.ts";
 import { fileDemands, type FileDemands, type OpeningFunction, type Scope } from "./demands.ts";

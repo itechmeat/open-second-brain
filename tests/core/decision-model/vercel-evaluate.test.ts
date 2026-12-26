@@ -49,6 +49,7 @@ const REQUEST: DecisionRequest = {
 
 function provider(): VercelEvaluateDecisionProvider {
   return new VercelEvaluateDecisionProvider({
+    declaredList: undefined,
     name: "vercel-evaluate",
     baseUrl: server.url,
     model: "typesafe-ai/jev",

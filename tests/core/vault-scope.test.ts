@@ -25,10 +25,12 @@ import {
 import {
   classifyVaultPathRule,
   DEFAULT_VAULT_IGNORE_PATHS,
+  VAULT_CORE_IGNORE,
   type VaultPathRule,
   type VaultScopeRules,
 } from "../../src/core/brain/policy/vault-scope/defaults.ts";
 import { normalisePathSegments, pathCovers } from "../../src/core/paths/index.ts";
+import { EXCLUDED_DIRS } from "../../src/core/vault.ts";
 
 /** Build a `VaultScope` by hand, the way a resolver would. */
 function scopeOf(ignore: ReadonlyArray<string>, include: ReadonlyArray<string> | null): VaultScope {
@@ -368,6 +370,13 @@ test("resolveVaultScope: defaults when _brain.yaml is absent", () => {
   expect(scope.rules.ignore.find((r) => r.raw === ".obsidian")?.kind).toBe("name");
 });
 
+test("the page lists of the vault leave out every name of the fixed core", () => {
+  // `core/vault.ts` repeats the names, since it may not reach the policy.
+  const defaults = [".git", ".obsidian", ".trash", ".stversions"];
+  expect(new Set(EXCLUDED_DIRS)).toEqual(new Set([...defaults, ...VAULT_CORE_IGNORE]));
+  expect(Object.isFrozen(VAULT_CORE_IGNORE)).toBe(true);
+});
+
 test("resolveVaultScope: an undeclared allowlist is null, never an empty array", () => {
   // The distinction is the whole feature: `null` is "no allowlist", and
   // an empty array would read as "admit nothing".
@@ -384,9 +393,13 @@ vault:
 `);
   const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("_brain.yaml");
-  // The brain store's reserved folder is the floor under any declared list.
-  expect(scope.ignorePaths).toEqual([".git", "my-cache", STORE_VAULT_DIR]);
-  expect(scope.rules.ignore.map((r) => r.kind)).toEqual(["name", "name", "name"]);
+  // The declared list in its order, then the names of the fixed core it lacks.
+  expect(scope.ignorePaths).toEqual([
+    ".git",
+    "my-cache",
+    ...VAULT_CORE_IGNORE.filter((name) => name !== ".git"),
+  ]);
+  expect(new Set(scope.rules.ignore.map((r) => r.kind))).toEqual(new Set(["name"]));
   expect(scope.includePaths).toBeNull();
 });
 
@@ -404,18 +417,21 @@ vault:
   // An allowlist alone does not disable the built-in exclusions: the two
   // keys are independent, and a vault that declared only include_paths
   // still skips `.git` and friends.
-  expect(scope.ignorePaths).toEqual([...DEFAULT_VAULT_IGNORE_PATHS]);
+  expect(scope.ignorePaths).toEqual([
+    ...DEFAULT_VAULT_IGNORE_PATHS,
+    ...VAULT_CORE_IGNORE.filter((name) => !DEFAULT_VAULT_IGNORE_PATHS.includes(name)),
+  ]);
 });
 
-test("resolveVaultScope: explicit empty list excludes nothing but the brain store folder", () => {
+test("resolveVaultScope: explicit empty list excludes nothing but the fixed core", () => {
   writeBrain(`schema_version: 1
 vault:
   ignore_paths:
 `);
   const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("_brain.yaml");
-  expect(scope.ignorePaths).toEqual([STORE_VAULT_DIR]);
-  expect(scope.rules.ignore).toEqual([{ raw: STORE_VAULT_DIR, kind: "name" }]);
+  expect(scope.ignorePaths).toEqual([...VAULT_CORE_IGNORE]);
+  expect(scope.rules.ignore).toEqual(VAULT_CORE_IGNORE.map((raw) => ({ raw, kind: "name" })));
 });
 
 test("resolveVaultScope: absent vault block falls back to defaults", () => {

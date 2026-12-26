@@ -107,6 +107,7 @@ import {
   filesCutShort,
   isGone,
   journalScopeFor,
+  knownVaultId,
   prepareCopiesFolder,
   readMigrationBackup,
   refuseLinkedPlaces,
@@ -178,6 +179,8 @@ import {
   importLateLegacyWrites,
   type TransitionResult,
 } from "./transition.ts";
+import { LeftFileNotes } from "./transition-watermark.ts";
+import { filesKeptAsEarlier } from "./import-batch.ts";
 import type { GatePlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 
@@ -243,11 +246,12 @@ export interface RollbackResult {
   readonly device_tokens_aside: string | null;
   /**
    * Where the legacy tree was copied before the restore because the late
-   * import left items it could not read, or because files an interrupted
-   * restore had cut short were taken out, or where a resumed run copied the
-   * pages edited since it was stopped (null when there were none): what
-   * stood there is in neither the store nor the snapshot. A copy a later
-   * run of the same rollback took is beside it, with a number added.
+   * import left items it could not read, or because the store holds a later
+   * text of a file, or because files an interrupted restore had cut short
+   * were taken out, or where a resumed run copied the pages edited since it
+   * was stopped (null when there were none): what stood there is in neither
+   * the snapshot nor the restored tree. A copy a later run of the same
+   * rollback took is beside it, with a number added.
    */
   readonly legacy_tree_kept: string | null;
 }
@@ -1066,11 +1070,7 @@ function rollbackChecks(vault: string, store: StoreHandle, dir: string): Rollbac
   const backup = readMigrationBackup(dir);
   // A restore stopped half way may have taken the marker out with the
   // tree: a backup of this vault still names it.
-  const backedUpId =
-    backup !== null && backupVaultMismatch(backup, vault) === null
-      ? (backup.vault?.vault_id ?? null)
-      : null;
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpId;
+  const vaultId = knownVaultId(vault, store);
   // Another device's removal counts too: its record may arrive before
   // sync deletes the tree here, and a tree rebuilt now would sync back to
   // every device while no switched device imports from it any more.
@@ -1235,6 +1235,7 @@ export function rollbackMigration(
         const late = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
           preferenceText: options.preferenceText,
           waitMs: GATED_IMPORT_WAIT_MS,
+          ownTree: true,
         });
         // Every held shard reads in full before anything is restored; the
         // records are read once the tree is restored, record by record.
@@ -1255,6 +1256,18 @@ export function rollbackMigration(
         // The whole tree was copied just now when it held unparseable items.
         if (late.unparseable === 0) {
           for (const path of changedOutsideImport(vault, extracted.brainRoot)) {
+            if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
+          }
+          // The restore writes what the store holds over the older ones, and the
+          // others wait for a text of the store, so no record has theirs. Of a
+          // rule only a part can be older, which no record of it tells.
+          const notRestored = [
+            ...filesKeptAsEarlier(store),
+            ...new LeftFileNotes(dir, vault).older(),
+            ...(late.waiting_for_store ?? []),
+          ];
+          for (const rel of new Set(notRestored)) {
+            const path = join(vault, rel);
             if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
           }
         }
@@ -1415,6 +1428,9 @@ export function rollbackMigration(
     unbindVaultFromStore(store.root, options.at.dirs);
     const tokensAside = options.removeDeviceTokens(dir, vaultTokens);
     dropDeviceFreeze(vault, dir);
+    // The files older than the store are in the kept folder, which the report
+    // names: a rollback that stopped before here left them for the next run.
+    new LeftFileNotes(dir, vault).named();
     writeMigrationState(dir, {
       ...migration,
       phase: "rolled-back",

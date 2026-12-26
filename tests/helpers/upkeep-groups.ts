@@ -7,7 +7,7 @@ export const UPKEEP_GROUPS: Readonly<
 > = {
   hygieneScan: {
     "./hygiene/scan.ts": ["runHygieneScan"],
-    "./hygiene/resolve-conflicts.ts": ["resolveConflictFindings"],
+    "./hygiene/resolve-conflicts.ts": ["resolveConflictFindings", "resolveConflictFindingsAwaited"],
   },
   hygieneApply: {
     "./hygiene/plan.ts": ["buildHygienePlan"],

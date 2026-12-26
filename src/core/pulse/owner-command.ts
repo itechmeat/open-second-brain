@@ -6,9 +6,12 @@
  * exact command to type in `owner_command` and at the end of `message`,
  * and a read by tokens of another project's live item carries the `move`
  * command beside the item so an agent can hand it to the owner without
- * guessing.
+ * guessing. Each carries the owner's statement, so the line works where the
+ * owner types it: at a terminal, and behind a host's own shell prefix, which
+ * gives a command no terminal.
  */
 
+import { OWNER_STATEMENT_FLAG } from "../store/constants.ts";
 import { PULSE_OUTSIDE_GROUP, PULSE_OUTSIDE_LETTERS } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
 import { pulseNameRefusal } from "./name-rule.ts";
@@ -44,14 +47,16 @@ export function callerProjectLetters(view: PulseFold, group: string | null): str
 }
 
 /** The owner's command to end a notice from a terminal. */
-export const ownerDoneCommand = (token: string): string => `o2b brain pulse done ${token}`;
+export const ownerDoneCommand = (token: string): string =>
+  `o2b brain pulse done ${token} ${OWNER_STATEMENT_FLAG}`;
 
 /** The owner's command to move one item into the project of `letters`. */
 export const ownerMoveCommand = (token: string, letters: string): string =>
-  `o2b brain pulse move ${token} ${letters}`;
+  `o2b brain pulse move ${token} ${letters} ${OWNER_STATEMENT_FLAG}`;
 
 /** The owner's command to adopt a 2.2.0 group key. */
-export const ownerAdoptCommand = (key: string): string => `o2b brain pulse adopt ${key} <project>`;
+export const ownerAdoptCommand = (key: string): string =>
+  `o2b brain pulse adopt ${key} <project> ${OWNER_STATEMENT_FLAG}`;
 
 /**
  * The owner's command to set a project's display name, or `null` when
@@ -61,20 +66,21 @@ export const ownerAdoptCommand = (key: string): string => `o2b brain pulse adopt
  * would be a plain word: an unquoted `=word` is expanded by zsh and a
  * leading `~` by every POSIX shell, so quoting is the rule, not the
  * exception. `--` stands before the name so a leading `-` is never read
- * as an option.
+ * as an option, and the owner's statement before it: after it every word is
+ * the name.
  */
 export const ownerNameCommand = (project: string, name: string): string | null =>
   pulseNameRefusal(name) !== null
     ? null
-    : `o2b brain pulse name ${project} -- '${name.replaceAll("'", "'\\''")}'`;
+    : `o2b brain pulse name ${project} ${OWNER_STATEMENT_FLAG} -- '${name.replaceAll("'", "'\\''")}'`;
 
 /** The owner's command to clear a project's display name. */
 export const ownerClearNameCommand = (project: string): string =>
-  `o2b brain pulse name ${project} --clear`;
+  `o2b brain pulse name ${project} --clear ${OWNER_STATEMENT_FLAG}`;
 
 /** The owner's command to rename a project's letters. */
 export const ownerRenameCommand = (from: string, letters: string): string =>
-  `o2b brain pulse rename ${from} ${letters}`;
+  `o2b brain pulse rename ${from} ${letters} ${OWNER_STATEMENT_FLAG}`;
 
 /**
  * Message and optional `owner_command` for an `other-project` refusal

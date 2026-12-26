@@ -10,7 +10,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openSearch } from "../../src/core/search/index.ts";
 import { SEARCH_GROUP_FILES, SEARCH_READ_GROUPS } from "../helpers/search-groups.ts";
@@ -35,6 +35,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./annotations.ts": { values: ["listComments", "listProperties"], types: [] },
   "./attestation-index-stamp.ts": { values: ["attestationIndexStampReader"], types: [] },
   "./belief-semantic-load.ts": {
     values: ["discloseSpentQuery", "loadBeliefSemanticRelevance", "spentQueryDisclosure"],
@@ -187,16 +188,21 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./indexer.ts": {
     values: [
       "embeddingSpendOf",
+      "embeddingTextGate",
       "estimatePendingEmbeddingSpend",
       "indexBehindCount",
       "indexCheck",
       "indexStatus",
       "indexVault",
+      "parkedIndexStatus",
       "reindexVault",
     ],
     types: ["EmbeddingSpendPreview", "IndexVaultOptions"],
   },
-  "./line-numbering.ts": { values: ["charSpanToLineSpan", "formatLinePointer"], types: [] },
+  "./line-numbering.ts": {
+    values: ["charSpanToLineSpan", "formatLinePointer", "parseLinePointer"],
+    types: [],
+  },
   "./link-constraints.ts": { values: ["readBlockedRelationRows"], types: [] },
   "./link-ratchet.ts": {
     values: [
@@ -220,12 +226,13 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["storedVectorSimilarities"],
     types: ["StoredVectorSimilarity", "StoredVectorStatus"],
   },
+  "./open-links.ts": { values: ["openNamesOf"], types: [] },
   "./pack-stamp.ts": {
     values: ["PACK_STAMP_READ_MEMBERS", "buildPackStamp", "packStampTokens"],
     types: ["PackStampReads"],
   },
   "./parked-index.ts": {
-    values: ["describeKeptParkedIndex", "parkedIndexStatus"],
+    values: ["describeKeptParkedIndex"],
     types: ["ParkedIndexStatus", "ParkedIndexTarget"],
   },
   "./parked-set-aside.ts": { values: ["setAsideParkedIndex"], types: [] },
@@ -254,6 +261,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./query.ts": {
     values: [
       "BrainNotFoundError",
+      "queryByIds",
       "queryByLogSince",
       "queryByPreference",
       "queryByRuleTopic",
@@ -493,7 +501,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 233;
+const MEMBER_COUNT = 239;
 const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */

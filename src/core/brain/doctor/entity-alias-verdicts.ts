@@ -51,9 +51,10 @@ function entitySide(
   entity: BrainEntity | undefined,
   name: string,
   { pageEgressFacts }: Pick<DecisionOperations, "pageEgressFacts">,
+  to: Parameters<DecisionOperations["pageEgressFacts"]>[1],
 ): VerdictPairInput["sideA"] {
   if (entity === undefined) return { text: "", visibility: null, privateRegions: null };
-  const facts = pageEgressFacts(entity.path);
+  const facts = pageEgressFacts(entity.path, to);
   return { text: name, visibility: facts.visibility, privateRegions: facts.privateRegions };
 }
 
@@ -155,6 +156,7 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
     return null;
   }
 
+  const to = { config: cfg, env: opts.env };
   const matched: Array<{ index: number; pair: VerdictPairInput }> = [];
   warnings.forEach((warning, index) => {
     if (warning.code !== ENTITY_ALIAS_CANDIDATE_CODE) return;
@@ -166,8 +168,8 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
         id: c.id,
         a: c.a,
         b: c.b,
-        sideA: entitySide(entities.get(c.a), c.name_a, decisions),
-        sideB: entitySide(entities.get(c.b), c.name_b, decisions),
+        sideA: entitySide(entities.get(c.a), c.name_a, decisions, to),
+        sideB: entitySide(entities.get(c.b), c.name_b, decisions, to),
       },
     });
   });

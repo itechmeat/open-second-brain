@@ -272,7 +272,6 @@
 {"rule":"D1","file":"tests/core/brain/fixtures/memory-twins.ts","target":"src/core/dream/dream-plan.ts"}
 {"rule":"D1","file":"tests/core/brain/link-candidate-envelopes.test.ts","target":"src/core/dream/rollup-ladder.ts"}
 {"rule":"D1","file":"tests/core/brain/llm-step.test.ts","target":"src/core/dream/rollup-ladder.ts"}
-{"rule":"D1","file":"tests/core/brain/outcome-evidence.test.ts","target":"src/core/dream/dream-refresh.ts"}
 {"rule":"D1","file":"tests/core/brain/privacy-marker-folds.test.ts","target":"src/core/dream/dream-plan-cross-topic.ts"}
 {"rule":"D1","file":"tests/core/brain/privacy-marker-folds.test.ts","target":"src/core/dream/dream-plan.ts"}
 {"rule":"D1","file":"tests/core/brain/privacy-marker-folds.test.ts","target":"src/core/dream/dream-refresh.ts"}

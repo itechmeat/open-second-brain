@@ -1,6 +1,9 @@
+import { isAbsolute, relative } from "node:path";
+
 import type { FrontmatterMap } from "../../text/index.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import { posixRel } from "../../path-safety.ts";
 import type { BrainPreference, BrainRetired, BrainSignal } from "../../brain/types.ts";
 import { normaliseWikilinkTarget } from "../../brain/wikilink.ts";
 import { deepFreeze } from "./freeze.ts";
@@ -49,11 +52,11 @@ function collectVaultContributions(
   deps: VaultProviderDeps,
 ): ReadonlyArray<AgentSourceContribution> {
   const signals = collectSignals(vault, deps, "inbox", "processed", "archived");
-  const signalAgentById = new Map(signals.map((signal) => [signal.id, signal.agent]));
+  const signalAgentById = new Map(signals.map(({ signal }) => [signal.id, signal.agent]));
 
   const contributions: AgentSourceContribution[] = [];
-  for (const signal of signals) {
-    contributions.push(signalContribution(signal));
+  for (const { signal, readFrom } of signals) {
+    contributions.push(signalContribution(signal, readFrom));
   }
   for (const owned of collectPreferences(vault, deps)) {
     contributions.push(preferenceContribution(owned, signalAgentById));
@@ -72,13 +75,24 @@ function collectVaultContributions(
   return deepFreeze(contributions);
 }
 
+/** The vault-relative spelling of a page the folder listing named. */
+function pageRel(vault: string, path: string): string {
+  return posixRel(isAbsolute(path) ? relative(vault, path) : path);
+}
+
+/** A parsed signal with the page it was read from. */
+interface ReadSignal {
+  readonly signal: BrainSignal;
+  readonly readFrom: string;
+}
+
 /** The signal pages of the folders: files when unswitched, the signal fold once switched. */
 function collectSignals(
   vault: string,
   deps: VaultProviderDeps,
   ...folders: VaultMemoryFolder[]
-): BrainSignal[] {
-  const signals: BrainSignal[] = [];
+): ReadSignal[] {
+  const signals: ReadSignal[] = [];
   for (const folder of folders) {
     const entries = deps
       .memoryFolderPages(vault, folder, { regularFilesOnly: true })
@@ -89,7 +103,10 @@ function collectSignals(
       }
       try {
         const [meta, body] = entry.read();
-        signals.push(deps.parseSignalPage(meta, body, entry.path));
+        signals.push({
+          signal: deps.parseSignalPage(meta, body, entry.path),
+          readFrom: pageRel(vault, entry.path),
+        });
       } catch {
         continue;
       }
@@ -108,6 +125,7 @@ function collectSignals(
 interface OwnedRecord {
   readonly record: BrainPreference | BrainRetired;
   readonly owner: string | null;
+  readonly readFrom: string;
 }
 
 function collectPreferences(vault: string, deps: VaultProviderDeps): OwnedRecord[] {
@@ -138,7 +156,7 @@ function collectPreferenceDir(
         prefix === "pref-"
           ? deps.parsePreferenceMeta(meta, path)
           : deps.parseRetiredMeta(meta, path);
-      out.push({ record, owner: deps.preferenceOwner(record) });
+      out.push({ record, owner: deps.preferenceOwner(record), readFrom: pageRel(vault, path) });
     } catch {
       continue;
     }
@@ -146,10 +164,11 @@ function collectPreferenceDir(
   return out;
 }
 
-function signalContribution(signal: BrainSignal): AgentSourceContribution {
+function signalContribution(signal: BrainSignal, readFrom: string): AgentSourceContribution {
   return deepFreeze({
     provider_id: PROVIDER_ID,
     kind: "signal",
+    readFrom,
     id: signal.id,
     agents: Object.freeze([signal.agent]),
     timestamp: signal.created_at,
@@ -186,6 +205,7 @@ function preferenceContribution(
   return deepFreeze({
     provider_id: PROVIDER_ID,
     kind: "preference",
+    readFrom: owned.readFrom,
     id: preference.id,
     agents: Object.freeze([...agents].toSorted()),
     timestamp: preference.kind === "brain-retired" ? preference.retired_at : preference.created_at,

@@ -35,10 +35,12 @@ import {
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
+  FakeLaunchd,
   INSTALLED_O2B,
   machineDirs,
   noManager,
   RecordingRunner,
+  SteppedClock,
   unitInput,
 } from "./fixtures/pulse-watch-unit.ts";
 
@@ -95,6 +97,8 @@ describe("the systemd user unit on Linux", () => {
     const unit = readFileSync(path, "utf8");
     expect(unit).toContain(`ExecStart="${INSTALLED_O2B}" brain pulse watch\n`);
     expect(unit).toContain("Restart=on-failure\n");
+    // Work a session started detached stays in the unit's control group and outlives the service.
+    expect(unit).toContain("KillMode=process\n");
     expect(unit).toContain("WantedBy=default.target\n");
     expect(unit).toContain(
       `Environment="OPEN_SECOND_BRAIN_CONFIG=${inUnit(join(dirs.home, "o2b config", "config.yaml"))}"\n`,
@@ -136,6 +140,23 @@ describe("the systemd user unit on Linux", () => {
       'ExecStart="/usr/local/bin/o2b" brain pulse watch\n',
     );
     expect(runner.lines()).toContain(`systemctl --user restart ${U}`);
+  });
+
+  test("a unit without KillMode, as an earlier release wrote it, gets it before the service is stopped", () => {
+    const dirs = machineDirs(mkTemp, "linux");
+    keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
+    const path = pulseWatchUnitPlace(dirs)!.path;
+    const current = readFileSync(path, "utf8");
+    writeFileSync(path, current.replace("KillMode=process\n", ""));
+    const runner = new RecordingRunner();
+    expect(keepPulseWatchUnit(unitInput(dirs, runner)).action).toBe("updated");
+    expect(readFileSync(path, "utf8")).toBe(current);
+    // systemd stops the old service by the text it read last.
+    expect(runner.lines().slice(1)).toEqual([
+      "systemctl --user daemon-reload",
+      `systemctl --user enable ${U}`,
+      `systemctl --user restart ${U}`,
+    ]);
   });
 
   test("is removed when neither reason holds", () => {
@@ -248,7 +269,7 @@ describe("the systemd user unit on Linux", () => {
 describe("the launchd agent on macOS", () => {
   test("is rendered to start at login and restart on failure, and loaded into the user's domain", () => {
     const dirs = machineDirs(mkTemp, "darwin");
-    const runner = new RecordingRunner();
+    const runner = new FakeLaunchd(new SteppedClock());
     const result = keepPulseWatchUnit(unitInput(dirs, runner));
     const path = join(dirs.home, "Library", "LaunchAgents", `${L}.plist`);
     expect(result).toMatchObject({ action: "installed", kind: "launchd", path });
@@ -266,6 +287,7 @@ describe("the launchd agent on macOS", () => {
     expect(runner.lines()).toEqual([
       "launchctl print gui/501",
       `launchctl bootout gui/501/${L}`,
+      `launchctl print gui/501/${L}`,
       `launchctl enable gui/501/${L}`,
       `launchctl bootstrap gui/501 ${path}`,
     ]);
@@ -273,31 +295,17 @@ describe("the launchd agent on macOS", () => {
 
   test("is kept loaded, and removed when neither reason holds", () => {
     const dirs = machineDirs(mkTemp, "darwin");
-    keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
-    const kept = new RecordingRunner();
+    keepPulseWatchUnit(unitInput(dirs, new FakeLaunchd(new SteppedClock())));
+    const kept = new FakeLaunchd(new SteppedClock(), { runs: 7 });
     expect(keepPulseWatchUnit(unitInput(dirs, kept)).action).toBe("kept");
     expect(kept.lines()).toEqual(["launchctl print gui/501", `launchctl print gui/501/${L}`]);
-    const runner = new RecordingRunner();
+    const runner = new FakeLaunchd(new SteppedClock(), { runs: 7 });
     const result = keepPulseWatchUnit(
       unitInput(dirs, runner, { need: { need: "no", reason: "pulse_web is off" } }),
     );
     expect(result.action).toBe("removed");
     expect(existsSync(result.path!)).toBe(false);
     expect(runner.lines()).toEqual(["launchctl print gui/501", `launchctl bootout gui/501/${L}`]);
-  });
-
-  test("a kept agent that is not loaded is loaded again", () => {
-    const dirs = machineDirs(mkTemp, "darwin");
-    keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
-    const runner = new RecordingRunner((argv) =>
-      argv[1] === "print" && argv[2] === `gui/501/${L}`
-        ? { exitCode: 113, stdout: "", stderr: "Could not find service" }
-        : { exitCode: 0, stdout: "", stderr: "" },
-    );
-    expect(keepPulseWatchUnit(unitInput(dirs, runner)).action).toBe("kept");
-    expect(runner.lines()).toContain(
-      `launchctl bootstrap gui/501 ${pulseWatchUnitPlace(dirs)!.path}`,
-    );
   });
 
   test("no launchd domain for the user: no agent and no error", () => {

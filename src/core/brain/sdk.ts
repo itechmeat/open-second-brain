@@ -121,7 +121,7 @@ export interface BrainSdk {
 
   // Open Knowledge Format bundle export/import (Unit C).
   buildOkfBundle(): OkfBundle;
-  writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): void;
+  writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): ReadonlyArray<string>;
   readOkfBundle(dir: string): ParsedOkfBundle;
   importOkf(
     bundle: ParsedOkfBundle,
@@ -166,6 +166,8 @@ async function productOperations(): Promise<BrainSdkOperations> {
     parsePreferenceMeta: rules.parsePreferenceMeta,
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
+    noForgottenReturn: rules.noForgottenReturn,
+    noUntrustedReplace: rules.noUntrustedReplace,
     writePreferenceTxn: rules.writePreferenceTxn,
     parseSignalPage: rules.parseSignalPage,
     loadVaultMap: rules.loadVaultMap,

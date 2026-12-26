@@ -20,7 +20,7 @@ import { recordDecision } from "../../../src/core/commitments/decisions/record.t
 import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
@@ -62,7 +62,7 @@ test("notes, signals and decisions written in a linked project carry it and form
   const a = machine();
   const project = join(fleet!.parent, "work", "release-tool");
   mkdirSync(project, { recursive: true });
-  writeVaultPointer(project, a.vault);
+  linkProject(project, a.vault);
   const elsewhere = join(fleet!.parent, "work", "scratch");
   mkdirSync(elsewhere, { recursive: true });
 

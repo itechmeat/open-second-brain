@@ -10,7 +10,7 @@
  * makes something of an imported name declares a name of its own.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { WHOLE_FILE } from "./imported-names.ts";
 import { declarationSpecifier, memberAccess, specifierImportedName } from "./imports.ts";

@@ -31,6 +31,8 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
         flag("config", "string"),
         flag("apply", "boolean"),
         flag("yes", "boolean"),
+        flag("read-only", "boolean"),
+        flag("allow-writes", "boolean"),
         flag("json", "boolean"),
       ],
     ),
@@ -46,6 +48,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
         flag("config", "string"),
         flag("repo", "string"),
         flag("readiness", "boolean"),
+        flag("json", "boolean"),
       ],
       [
         command(
@@ -83,6 +86,8 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
       // --json/non-TTY apply refuses, so help and completions must offer
       // the remedy.
       flag("yes", "boolean"),
+      flag("read-only", "boolean"),
+      flag("allow-writes", "boolean"),
       // Declaring `json` here (the refusal above names it) stops
       // addInheritedFlagsToCommand appending the inherited stand-in, so
       // the verb models the flag its own parser takes.

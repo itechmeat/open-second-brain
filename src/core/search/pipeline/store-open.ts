@@ -16,6 +16,7 @@ import {
   type IndexBuildProgress,
   type StagingReadTicket,
 } from "../build-progress.ts";
+import { lockWaitAllowanceLeft } from "../../lock-wait-allowance.ts";
 import { MissingOperationError } from "../../paths/index.ts";
 import { Store } from "../store.ts";
 import { SearchError, type SearchErrorCode } from "../search-error.ts";
@@ -374,6 +375,21 @@ function requireBackgroundBuildInput(input: ReindexStartInput | undefined): Rein
   return input;
 }
 
+/** Whether `e` was raised because another connection holds the index. */
+function heldByAnother(e: unknown): boolean {
+  const { code, cause } = (e ?? {}) as { code?: unknown; cause?: unknown };
+  if (typeof code === "string" && /^SQLITE_(BUSY|LOCKED)/.test(code)) return true;
+  return cause !== undefined && heldByAnother(cause);
+}
+
+/**
+ * Whether this process only gave up waiting for whoever holds the index. One
+ * that bounds its synchronous waits does so early: a rebuild would then
+ * replace a whole index another process is using, and leave its stored vectors
+ * behind.
+ */
+const gaveUpWaiting = (e: unknown): boolean => lockWaitAllowanceLeft() !== null && heldByAnother(e);
+
 /**
  * Open the index for reading, self-healing a stale, absent, or unreadable
  * index. After a plugin upgrade the on-disk index can be a different schema
@@ -401,6 +417,7 @@ export async function openReadOrSelfHeal(
     return await Store.open(config, { mode: "read" });
   } catch (e) {
     if (!(e instanceof SearchError) || !SELF_HEALABLE_CODES.has(e.code)) throw e;
+    if (gaveUpWaiting(e)) throw e;
     openFailure = e;
   }
 
@@ -501,7 +518,7 @@ export async function openReadOrSelfHeal(
       } catch (e) {
         if (e instanceof MissingOperationError) throw e;
         upgraded = false;
-        if (!heal.rebuildRepairsUpgradeFailure(e)) {
+        if (gaveUpWaiting(e) || !heal.rebuildRepairsUpgradeFailure(e)) {
           // Another writer holds the index; a rebuild would only queue behind
           // it to discard its work. Reported with the symptom if the final
           // retry fails.
@@ -515,6 +532,7 @@ export async function openReadOrSelfHeal(
           return await Store.open(config, { mode: "read" });
         } catch (e) {
           if (!(e instanceof SearchError) || !SELF_HEALABLE_CODES.has(e.code)) throw e;
+          if (gaveUpWaiting(e)) throw e;
           openFailure = e;
         }
       }

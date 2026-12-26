@@ -232,12 +232,20 @@ describe("a partially-scanned payload is refused, not written", () => {
   });
 
   test("the guard itself names the refusal rather than returning text", () => {
-    const verdict = redactForEgress("brain-bank-export", { note: "x".repeat(1024 * 1024 + 1) });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { note: "x".repeat(1024 * 1024 + 1) },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedScanTruncated);
   });
 
   test("a payload inside the window is released", () => {
-    const verdict = redactForEgress("brain-bank-export", { note: "hello" });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { note: "hello" },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload).toEqual({ note: "hello" });

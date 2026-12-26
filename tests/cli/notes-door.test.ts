@@ -32,6 +32,8 @@ import {
   makeFixture,
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
+import { buildRouteIndex } from "../helpers/search-route-fixture.ts";
+import { startedReindexRuns } from "../helpers/self-heal-children.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -44,6 +46,13 @@ interface Route {
   readonly args: ReadonlyArray<string>;
   /** What the JSON answer holds when the command reached its notes operation. */
   readonly answer: Record<string, unknown>;
+  /**
+   * The command reads the search index. A first search builds a missing one
+   * in a detached process and answers once the file is there, while that
+   * process still ends, in the folder of the command: Windows refuses to
+   * remove a folder a process works in. So the index is built before.
+   */
+  readonly searches?: true;
   /** Whether the route opens the notes door. */
   readonly opens: boolean;
   /** The files the route loads in a fresh process on this head, and on the base. */
@@ -194,6 +203,7 @@ const ROUTES: ReadonlyArray<Route> = [
     label: "search without a hit, of the search module",
     args: ["search", "zzzqqq", "--json"],
     answer: { results: [], total: 0 },
+    searches: true,
     opens: true,
     pin: 601,
     base: 894,
@@ -230,12 +240,15 @@ describe("the command routes of the notes door", () => {
       const saved = new Map(Object.entries(process.env));
       try {
         Object.assign(process.env, envFor(f));
+        if (route.searches === true) buildRouteIndex(f.vault, f.configPath, envFor(f), f.root);
         const result = await runInProcess(main, [...route.args], {
           env: { ...(process.env as Record<string, string>) },
           cwd: f.root,
         });
         expect([route.label, result.returncode]).toEqual([route.label, 0]);
         expect(JSON.parse(result.stdout)).toMatchObject(route.answer);
+        // No background build works in the folder this test removes.
+        expect(startedReindexRuns(f.vault)).toEqual([]);
       } finally {
         for (const key of Object.keys(process.env)) {
           if (!saved.has(key)) delete process.env[key];
@@ -251,6 +264,7 @@ describe("the command routes of the notes door", () => {
       const trace = traceCliRoute(route.args, envFor(f), f.root, ROUTE_NOW_ISO);
       console.log(`${route.label} loads ${trace.files.length} src files (before ${route.base})`);
       expect(trace.exitCode).toBe(0);
+      expect(startedReindexRuns(f.vault)).toEqual([]);
       expect([trace.files.includes(DOOR), trace.files.includes(OPENER)]).toEqual([
         route.opens,
         route.opens,

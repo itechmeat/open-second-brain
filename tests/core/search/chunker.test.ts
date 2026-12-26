@@ -1,5 +1,5 @@
-import { test, expect } from "bun:test";
-import { chunkMarkdown } from "../../../src/core/search/chunker.ts";
+import { describe, expect, test } from "bun:test";
+import { chunkMarkdown, findHtmlComments } from "../../../src/core/search/chunker.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 test("empty file yields no chunks but a title from filename", () => {
@@ -175,3 +175,125 @@ line E`;
   const r = chunkMarkdown(text, "doc", { maxTokens: 4, minTokens: 1, overlapTokens: 0 });
   expect(r.chunks[0]?.startLine).toBe(1);
 });
+
+/** What a reader sees of each comment: its line and its whole text. */
+function found(text: string): Array<[number, string]> {
+  return findHtmlComments(text).map((c) => [c.line, text.slice(c.start, c.end)]);
+}
+
+describe("findHtmlComments", () => {
+  test("names offsets, end excluded, and the line of the opening mark", () => {
+    expect(findHtmlComments("one\ntwo <!-- mark --> end")).toEqual([
+      { start: 8, end: 21, line: 2 },
+    ]);
+    expect(findHtmlComments("no mark --> here")).toEqual([]);
+    expect(findHtmlComments("")).toEqual([]);
+  });
+
+  test("a comment over several lines is one, with the line it opens on", () => {
+    const text = "a\nb\nc\n<!-- 4\n5\n6\n7\n8\n9 -->\nafter";
+    expect(found(text)).toEqual([[4, "<!-- 4\n5\n6\n7\n8\n9 -->"]]);
+  });
+
+  test("two comments on one line and one on the next, with either line end", () => {
+    for (const eol of ["\n", "\r\n"]) {
+      expect(found(`x${eol}<!--a--> y <!-- b -->${eol}<!-- c -->`)).toEqual([
+        [2, "<!--a-->"],
+        [2, "<!-- b -->"],
+        [3, "<!-- c -->"],
+      ]);
+    }
+  });
+
+  test("the shortest comments are closed and take nothing after them", () => {
+    expect(found("<!--> a --> <!---> b --> <!----> c")).toEqual([
+      [1, "<!-->"],
+      [1, "<!--->"],
+      [1, "<!---->"],
+    ]);
+  });
+
+  test("an unclosed mark is no comment, whatever follows it", () => {
+    expect(found("<!-- a -->\n<!-- open\ntext\n```\n-->\n```\n")).toEqual([[1, "<!-- a -->"]]);
+    // An opening mark inside a comment belongs to its text.
+    expect(found("<!-- a <!-- b --> c -->")).toEqual([[1, "<!-- a <!-- b -->"]]);
+  });
+
+  test.each(["```", "~~~"])("a comment inside a %s fence is none", (mark) => {
+    const other = mark === "```" ? "~~~" : "```";
+    const text = [
+      "<!-- before -->",
+      `${mark}html <!-- info -->`,
+      "<!-- inside -->",
+      other,
+      "<!-- still inside -->",
+      mark,
+      "<!-- after -->",
+      mark,
+      "<!-- a fence that is never closed runs to the end -->",
+    ].join("\n");
+    expect(found(text)).toEqual([
+      [1, "<!-- before -->"],
+      [7, "<!-- after -->"],
+    ]);
+  });
+
+  test("a comment may hold a whole fence", () => {
+    const text = "<!-- draft\n```\ncode --> <!-- x\n```\nend --> tail";
+    expect(found(text)).toEqual([[1, text.slice(0, -" tail".length)]]);
+  });
+
+  test("a fence mark in the front matter opens no fence, as for the chunker", () => {
+    const text = "---\nnote: |\n```\n---\n<!-- body -->\n";
+    expect(found(text)).toEqual([[5, "<!-- body -->"]]);
+  });
+
+  test("agrees with a reading line by line over generated notes", () => {
+    const pieces = [
+      "```",
+      "~~~",
+      "text",
+      "<!-- a -->",
+      "x <!-- b",
+      "c --> y",
+      "",
+      "<!--d--><!--e-->",
+    ];
+    let seed = 7;
+    const next = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return Math.floor((seed / 2147483648) * n);
+    };
+    for (let round = 0; round < 2000; round++) {
+      const lines = Array.from({ length: 1 + next(12) }, () => pieces[next(pieces.length)]!);
+      expect({ lines, found: found(lines.join("\n")) }).toEqual({ lines, found: byLines(lines) });
+    }
+  });
+});
+
+/** The same rule read one character after the other, with every fenced line kept apart. */
+function byLines(lines: ReadonlyArray<string>): Array<[number, string]> {
+  const out: Array<[number, string]> = [];
+  let fence: string | null = null;
+  let open: { line: number; text: string } | null = null;
+  lines.forEach((text, index) => {
+    const mark = text.slice(0, 3);
+    const isMark = mark === "```" || mark === "~~~";
+    const fenced = fence !== null || isMark;
+    if (fence === null) fence = isMark ? mark : null;
+    else if (mark === fence) fence = null;
+    for (let at = 0; at < text.length; at++) {
+      if (open === null && !fenced && text.startsWith("<!--", at)) {
+        open = { line: index + 1, text: "" };
+      }
+      if (open === null) continue;
+      open.text += text[at]!;
+      if (!fenced && open.text.length > 4 && open.text.endsWith("-->")) {
+        out.push([open.line, open.text]);
+        open = null;
+      }
+    }
+    if (open !== null) (open as { line: number; text: string }).text += "\n";
+  });
+  return out;
+}

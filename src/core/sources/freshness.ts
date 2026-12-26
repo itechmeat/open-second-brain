@@ -96,7 +96,7 @@ type Readable = ((rel: string) => boolean) | undefined;
  * vault is judged by `readable`, as it is spelled and where its links land;
  * a source outside the vault holds no page.
  */
-function sourceShown(vault: string, source: string, readable: Readable): boolean {
+export function sourceShown(vault: string, source: string, readable: Readable): boolean {
   if (readable === undefined) return true;
   const root = resolve(vault);
   const path = resolveSourcePath(vault, source);

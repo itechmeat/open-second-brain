@@ -11,7 +11,7 @@ import { resolve } from "node:path";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
-import { parse, resolveBrainVault } from "../helpers.ts";
+import { parse, refuseBroadFolder, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainSource(argv: string[]): Promise<number> {
   const action = argv[0];
@@ -40,6 +40,7 @@ export async function cmdBrainSource(argv: string[]): Promise<number> {
       if (!target) return fail("brain source add requires a vault path");
       const alias = normalizeFlagString(flags["alias"]);
       if (alias === null) return fail("brain source add requires --alias");
+      refuseBroadFolder(resolve(target), config, "source");
       addRecallSource(config, owner, alias, resolve(target));
       if (json) okJson({ ok: true, alias, vault: resolve(target), read_only: true });
       else ok(`source ${alias} -> ${resolve(target)} (read-only)`);

@@ -7,7 +7,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { dirname as posixDirname, join as posixJoin } from "node:path/posix";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { PERMITTED } from "../boundaries/allow.ts";
 import { isFlatRootFile, type Catalogue } from "../boundaries/catalogue.ts";

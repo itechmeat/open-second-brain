@@ -6,7 +6,7 @@
  * model, so the keys it holds are that caller's held keys, and a crash of the
  * model ends every process.
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -74,7 +74,8 @@ function observed(ctx: Context) {
               status: token.status,
               prefix: token.token_prefix,
               rotated: token.rotated_from_hash !== undefined,
-              rotatedAt: token.rotated_at ?? null,
+              access: token.access ?? null,
+              expiresAt: token.expires_at ?? null,
             },
     };
   }
@@ -133,6 +134,32 @@ async function invoke(ctx: Context, vaultName: string, argv: string[], raw: stri
     if (refusal === null) throw error;
     return { calls, result: null, refusal };
   }
+}
+
+/**
+ * Run `act` while this process's clock stands at `nowMs`: the module stamps
+ * a rotation with the clock of the process that rotates, and the model says
+ * when that is.
+ */
+function atClock<T>(nowMs: number, act: () => T): T {
+  const real = Date.now;
+  Date.now = () => nowMs;
+  try {
+    return act();
+  } finally {
+    Date.now = real;
+  }
+}
+
+/** A change of the stored record by another program than the module: any member, any value. */
+function editRecord(vault: string, member: string, value: unknown): void {
+  const path = door.tokenStorePath(vault, PROTECT);
+  const map = JSON.parse(readFileSync(path, "utf8")) as {
+    tokens: Record<string, Record<string, unknown>>;
+  };
+  map.tokens[TOKEN_NAME]![member] = value;
+  writeFileSync(`${path}.edited`, JSON.stringify(map), { mode: 0o600 });
+  renameSync(`${path}.edited`, path);
 }
 
 async function handle(command: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -203,16 +230,28 @@ async function handle(command: Record<string, unknown>): Promise<Record<string, 
       return { before, outcome, observation: observed(ctx) };
     }
     case "rotate": {
-      const rotated = door.rotateAgentToken(
-        vaultOf(ctx, vaultName),
-        TOKEN_NAME,
-        ctx.configPath,
-        PROTECT,
+      const rotated = atClock(Number(command["nowMs"]), () =>
+        door.rotateAgentToken(vaultOf(ctx, vaultName), TOKEN_NAME, ctx.configPath, PROTECT),
       );
       return { material: rotated.tokenMaterial, observation: observed(ctx) };
     }
     case "revoke":
       door.revokeAgentToken(vaultOf(ctx, vaultName), TOKEN_NAME, ctx.configPath, PROTECT);
+      return { observation: observed(ctx) };
+    case "limit":
+      door.limitAgentToken(
+        vaultOf(ctx, vaultName),
+        TOKEN_NAME,
+        {
+          access: command["access"] as "read" | "write",
+          expiresAt: command["expiresAt"] as string | null,
+        },
+        ctx.configPath,
+        PROTECT,
+      );
+      return { observation: observed(ctx) };
+    case "edit":
+      editRecord(vaultOf(ctx, vaultName), String(command["member"]), command["value"]);
       return { observation: observed(ctx) };
     case "auth": {
       const vault = vaultOf(ctx, vaultName);

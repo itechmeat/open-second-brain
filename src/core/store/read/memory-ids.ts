@@ -18,6 +18,7 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
 } from "../../brain/path-constants.ts";
+import { isRecordRelPath } from "../../record-path.ts";
 import type { SignalLifecycle } from "../fold-signals.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { readEntitiesOf, type StoreEntities } from "./store-entities.ts";
@@ -100,6 +101,18 @@ export function signalPageRel(id: string, state: SignalLifecycle): string {
 }
 
 /**
+ * The page rel of a signal in `state` whose record names `recorded` as its
+ * page: an imported signal keeps the name of the file it came from. The name
+ * counts only from a record path: a synced peer can write any (FORMAT.md,
+ * Trust), and a Windows-style one would keep its backslashes.
+ */
+export function signalRecordRel(id: string, state: SignalLifecycle, recorded: unknown): string {
+  return isRecordRelPath(recorded) && recorded.endsWith(PAGE_EXT)
+    ? posix.join(SIGNAL_FOLDER[state], posix.basename(recorded))
+    : signalPageRel(id, state);
+}
+
+/**
  * The vault-relative path of the page the store record named by page id
  * `id` would have, or `null` when the folds hold no such record (or the
  * machine reads the legacy tree).
@@ -120,7 +133,7 @@ export function storeMemoryRel(
 export function memoryRelOf(entities: StoreEntities | null, id: string): string | null {
   if (entities === null) return null;
   const signal = entities.signals.get(id);
-  if (signal !== undefined) return signalPageRel(id, signal.state);
+  if (signal !== undefined) return signalRecordRel(id, signal.state, signal.record.body["path"]);
   const retiredAsked = id.startsWith(RETIRED_PREFIX);
   const slug = retiredAsked
     ? id.slice(RETIRED_PREFIX.length)

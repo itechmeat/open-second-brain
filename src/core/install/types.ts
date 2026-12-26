@@ -11,7 +11,7 @@
  */
 
 import type { ResolvedSessionRoot, SessionRuntimeId } from "../runtime/index.ts";
-import type { InstallTargetId } from "../paths/index.ts";
+import { MissingOperationError, type InstallTargetId } from "../paths/index.ts";
 import type { BrainInstallConfig } from "../brain/types.ts";
 import type { InstallOrigin } from "./origin.ts";
 
@@ -55,8 +55,17 @@ export interface McpServerEntry {
 
 export interface McpPayload {
   readonly full: McpServerEntry;
+  /** Null where the program only reads: one entry is registered then. */
+  readonly writer: McpServerEntry | null;
+}
+
+/** The two entries of a program that reads and writes, before anything of the program is known. */
+export interface WritingPayload extends McpPayload {
   readonly writer: McpServerEntry;
 }
+
+/** What a program is registered to do: only read, or write as well. */
+export type Seat = "read-only" | "writing";
 
 // ---------- Adapter call surface ----------
 
@@ -74,6 +83,20 @@ export interface InstallEnv {
    * name without it (`./settings.ts`).
    */
   readonly loadInstallBlockSafe?: InstallBlockReader;
+  /**
+   * Work on the file the record of a host names, where the file depends on
+   * the folder a command runs in. An update sets it; an install chooses the
+   * file anew.
+   */
+  readonly recordedFiles?: boolean;
+  /** The seat this run chooses. A run that names none keeps the choice of before. */
+  readonly seat?: Seat;
+}
+
+/** Where the files of the hosts are: the home folder, and the variables that move them. */
+export interface HostPlace {
+  readonly home: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 /** The read of the `install:` block, supplied by the caller of a run. */
@@ -136,6 +159,10 @@ export interface ManifestEntry {
   readonly fallback_file?: string | null;
   /** SHA-256 of the last applied MCP payload (update orchestrator). */
   readonly payload_hash?: string;
+  /** SHA-256 of each text the adapter wrote, by its name there (`editedByHand` in `manifest.ts`). */
+  readonly written?: Readonly<Record<string, string>>;
+  /** Set when the program was registered to read only; every later run keeps to it. */
+  readonly read_only?: true;
   readonly origin?: InstallOrigin;
 }
 
@@ -143,6 +170,8 @@ export interface ApplyResult {
   readonly target: string;
   readonly manifest: ManifestEntry;
   readonly steps_executed: number;
+  /** The copies of the host's files as they were before, absolute; absent when no file changed. */
+  readonly copies?: ReadonlyArray<string>;
 }
 
 export interface UninstallResult {
@@ -150,6 +179,8 @@ export interface UninstallResult {
   readonly removed_keys: ReadonlyArray<string>;
   readonly removed_paths: ReadonlyArray<string>;
   readonly skipped: ReadonlyArray<readonly [string, string]>;
+  /** The copies of the host's files as they were before, absolute; absent when no file changed. */
+  readonly copies?: ReadonlyArray<string>;
 }
 
 export interface VerifyResult {
@@ -180,6 +211,15 @@ export interface SessionPathsResult {
   readonly roots: ReadonlyArray<ResolvedSessionRoot>;
 }
 
+/** A program the entry of a host starts. */
+export type RegisteredCommand = Pick<McpServerEntry, "command" | "args">;
+
+/** Another brain than the one asked about, and what its own record says of the host. */
+export interface OtherBrain {
+  readonly vault: string;
+  readonly entry: ManifestEntry;
+}
+
 export interface InstallAdapter {
   /**
    * Which runtime this adapter installs into.
@@ -200,6 +240,33 @@ export interface InstallAdapter {
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult;
   verify(env: InstallEnv): VerifyResult;
   /**
+   * The other brain the host works with now, when that brain has a record
+   * of the host too: an update leaves the host to it. A host without this
+   * member is not asked.
+   */
+  otherBrain?(env: InstallEnv): OtherBrain | undefined;
+  /**
+   * Whether an install or an update of this run registers the host to read
+   * only. A host without this member has no server entry a seat could be of.
+   */
+  readsOnly?(env: InstallEnv): boolean;
+  /**
+   * The programs our entries in the file of the host start, as they stand
+   * there now. A host without this member starts none from a file.
+   */
+  registeredCommands?(env: InstallEnv): ReadonlyArray<RegisteredCommand>;
+  /**
+   * The file the host reads our entries from, by its home and environment
+   * alone and never by what the install record says. A host without this
+   * member has no such file.
+   */
+  entriesFile?(place: HostPlace): string;
+  /**
+   * The keys the host keeps in an entry of ours itself, the switch that
+   * turns the entry off among them. A host without one has none in a file.
+   */
+  readonly hostKeys?: ReadonlyArray<string>;
+  /**
    * Where this runtime keeps its session logs, or `null` when it keeps
    * none.
    *
@@ -215,6 +282,9 @@ export interface InstallAdapter {
 
 // ---------- Errors ----------
 
+/** The install record is damaged or of an unknown version: whoever reads it says so and does nothing. */
+export class InstallRecordError extends Error {}
+
 export class InstallError extends Error {
   constructor(
     message: string,
@@ -228,8 +298,54 @@ export class InstallError extends Error {
       | "platform-unsupported"
       | "other",
     public readonly hint?: string,
+    /** The copies of the files that were changed all the same, as in {@link ApplyResult}. */
+    public readonly copies?: ReadonlyArray<string>,
   ) {
     super(message);
     this.name = "InstallError";
   }
+}
+
+/**
+ * Run the steps that change the files of a host, each of which puts the copy
+ * it made into `copies`. When one fails, its error names the copies made
+ * until then.
+ */
+export function namingCopies<T>(target: string, copies: ReadonlyArray<string>, run: () => T): T {
+  try {
+    return run();
+  } catch (exc) {
+    if (copies.length === 0 || exc instanceof MissingOperationError) throw exc;
+    if (exc instanceof InstallError && exc.copies !== undefined) throw exc;
+    const [kind, hint] = exc instanceof InstallError ? [exc.kind, exc.hint] : (["other"] as const);
+    const error = new InstallError((exc as Error).message, target, kind, hint, copies);
+    error.cause = exc;
+    throw error;
+  }
+}
+
+/**
+ * The refusal of an update or an install that names the files it keeps.
+ * `recorded` says whether an install of the target is on record, and
+ * `copies` are of other files it wrote.
+ */
+export function keptByUser(
+  target: InstallTargetId,
+  recorded: boolean,
+  files: ReadonlyArray<string>,
+  copies?: ReadonlyArray<string>,
+): InstallError {
+  const how = recorded
+    ? "hand-edited after the last install: our entry there was changed or removed"
+    : "hand-edited: our entry there is not as an install writes it";
+  const uninstall =
+    `o2b uninstall --target ${target} --apply` + (recorded ? "" : " --force-from-snippet");
+  return new InstallError(
+    `${target}: ${files.join(" and ")} ${files.length > 1 ? "appear" : "appears"} ${how}. ` +
+      "Refusing to overwrite.",
+    target,
+    "user-modified-block",
+    `re-run with --force to overwrite, or run \`${uninstall}\` first`,
+    copies,
+  );
 }

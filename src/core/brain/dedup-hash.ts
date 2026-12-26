@@ -10,6 +10,10 @@
  * the hash — by design: the user re-stated the rule, treat it as a
  * fresh signal.
  *
+ * It is the hash of the text as it is stored: credentials are hidden
+ * first, so a call and its replay, which only knows the hidden text, are
+ * one signal. A text without a credential is hashed as it stands.
+ *
  * `agent` is deliberately excluded. The same rule from two different
  * agents is still one rule; dream is what assigns provenance through
  * `evidenced_by`.
@@ -25,6 +29,7 @@
 import { createHash } from "node:crypto";
 
 import type { Safeguard } from "../integrity/index.ts";
+import { hideCredentials } from "../redactor.ts";
 import { normalizeForDedup } from "../text/index.ts";
 
 export interface DedupHashInput {
@@ -57,6 +62,11 @@ export interface DedupIndexOptions {
    * must measure the disk rather than a record of it (the import census).
    */
   readonly fresh?: boolean;
+  /**
+   * Count the signals that wait for approval as well (default). `false` for
+   * a caller that asks what the approved signals hold.
+   */
+  readonly staged?: boolean;
 }
 
 export interface LoadDedupIndexOptions extends DedupIndexOptions {
@@ -64,14 +74,19 @@ export interface LoadDedupIndexOptions extends DedupIndexOptions {
   readonly concurrency?: number;
 }
 
+/**
+ * The hash of a signal's stored text, so its credentials are hidden first.
+ * An earlier version hashed the text as received: a signal it stored from a
+ * text with a credential is written once more when that text is read again.
+ */
 export function computeDedupHash(input: DedupHashInput): string {
   // Use NUL as the field separator so a topic / principle containing
   // any printable character can't collide with the next field's prefix.
   const parts = [
     normalizeForDedup(input.topic.trim()),
     input.signal,
-    normalizeForDedup(input.principle.trim().replace(/\s+/g, " ")),
-    normalizeForDedup((input.scope ?? "").trim()),
+    normalizeForDedup(hideCredentials(input.principle).trim().replace(/\s+/g, " ")),
+    normalizeForDedup(hideCredentials(input.scope ?? "").trim()),
   ];
   return createHash("sha256").update(parts.join("\u0000")).digest("hex");
 }

@@ -22,6 +22,7 @@ import {
   applyMarkerWritebacks,
   MarkerWritebackGuardrailError,
 } from "../../../src/core/brain/notes/marker-writeback.ts";
+import { withStepBeforeLock } from "../../helpers/held-note.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
@@ -615,6 +616,31 @@ describe("governance refusals are per-marker verdicts", () => {
 });
 
 describe("apply mode - consumption failure surfaces applied-unconsumed", () => {
+  test("a marker another writer moved before the rewrite is not reported as consumed", async () => {
+    writeConfig({ markerWriteback: true });
+    writePaper("Notes/paper.md");
+    const marker = "@o2b set note=paper field=status value=queued";
+    writeSource("Journal/day.md", marker);
+    const source = join(vault, "Journal/day.md");
+    const report = await withStepBeforeLock(
+      source,
+      () => writeFileSync(source, `A new first line.\n${readFileSync(source, "utf8")}`),
+      () =>
+        applyMarkerWritebacks(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          files: ["Journal/day.md"],
+          apply: true,
+          agent: "a",
+          now: NOW,
+          configPath: defaultConfigPath(),
+        }),
+    );
+    expect(report.entries.map((entry) => entry.status)).toEqual(["applied-unconsumed"]);
+    expect(report.entries[0]!.error).toContain("the marker was not found for consumption");
+    expect(readSource("Journal/day.md")).toContain(marker);
+  });
+
   // Forces the post-write hazard: the attribute write and audit append
   // succeed, but the marker-consumption rewrite fails (the source lives in a
   // read-only directory, so `atomicWriteFileSync` cannot create its temp

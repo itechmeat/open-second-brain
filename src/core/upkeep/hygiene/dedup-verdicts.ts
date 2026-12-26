@@ -24,7 +24,6 @@ import { join } from "node:path";
 import type {
   AdvisoryDecisionOptions,
   AnnotatedItem,
-  PageEgressFacts,
   VerdictPairInput,
 } from "../../decision-model/index.ts";
 import {
@@ -32,9 +31,7 @@ import {
   requireOperationFacts,
   requirePolicyOperations,
 } from "../../paths/index.ts";
-import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
-import { privateRegionTexts } from "../../redactor.ts";
 import type { StoreMemoryPage } from "../../rules/index.ts";
 import type { DedupDecisionPort, DedupVerdictPort } from "../ports.ts";
 import { brainDirs } from "../../brain/paths.ts";
@@ -46,23 +43,36 @@ function preferencePagePath(vault: string, id: string): string | null {
   return join(brainDirs(vault).preferences, `${id}.md`);
 }
 
+/** What the sides of a pair are read with: the decision model's page rule and the model. */
+interface SideReads extends Pick<DedupDecisionPort, "pageEgressFacts"> {
+  readonly to: NonNullable<Parameters<DedupDecisionPort["pageEgressFacts"]>[1]>;
+}
+
 /**
  * {@link pageEgressFacts} of a preference the store holds (task 2.10): the
  * same tokens and regions read from the page the fold rebuilds, and a
  * record of the `private` partition reserved like a private page.
  */
-function storeEgressFacts(page: StoreMemoryPage): PageEgressFacts {
-  const visibility = [...remoteDenyVisibilityTokens(page.meta)];
-  if (page.private && !visibility.includes(REMOTE_DENY_VISIBILITY_TOKEN)) {
-    visibility.push(REMOTE_DENY_VISIBILITY_TOKEN);
-  }
-  return { visibility, privateRegions: privateRegionTexts(page.text) };
+function storeEgressFacts(
+  path: string,
+  page: StoreMemoryPage,
+  { pageEgressFacts, to }: SideReads,
+): Pick<VerdictPairInput["sideA"], "visibility" | "privateRegions"> {
+  const { visibility, privateRegions } = pageEgressFacts(path, to, page.text);
+  return {
+    visibility:
+      page.private && visibility !== null
+        ? [...visibility, REMOTE_DENY_VISIBILITY_TOKEN]
+        : visibility,
+    privateRegions,
+  };
 }
 
 function storePreferenceSide(
   vault: string,
   id: string,
   { parsePreferenceMeta, storePagesIn }: DedupVerdictPort,
+  reads: SideReads,
 ): VerdictPairInput["sideA"] {
   const path = preferencePagePath(vault, id);
   const page =
@@ -72,7 +82,7 @@ function storePreferenceSide(
   if (path === null || page === undefined) {
     return { text: "", visibility: null, privateRegions: null };
   }
-  const facts = storeEgressFacts(page);
+  const facts = storeEgressFacts(path, page, reads);
   try {
     return { text: parsePreferenceMeta(page.meta, path).principle, ...facts };
   } catch (error) {
@@ -85,11 +95,11 @@ function preferenceSide(
   vault: string,
   id: string,
   operations: DedupVerdictPort,
-  { pageEgressFacts }: Pick<DedupDecisionPort, "pageEgressFacts">,
+  reads: SideReads,
 ): VerdictPairInput["sideA"] {
-  if (operations.memoryFromStore(vault)) return storePreferenceSide(vault, id, operations);
+  if (operations.memoryFromStore(vault)) return storePreferenceSide(vault, id, operations, reads);
   const path = preferencePagePath(vault, id);
-  const facts = pageEgressFacts(path);
+  const facts = reads.pageEgressFacts(path, reads.to);
   let principle = "";
   if (path !== null && facts.visibility !== null) {
     try {
@@ -143,6 +153,10 @@ export async function annotateDedupFindings(
   const cfg = decisions.advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "dedup")) return null;
 
+  const reads: SideReads = {
+    pageEgressFacts: decisions.pageEgressFacts,
+    to: { config: cfg, env: opts.env },
+  };
   const candidates: Array<{ index: number; pair: VerdictPairInput }> = [];
   findings.forEach((finding, index) => {
     if (finding.detector !== "dedup" || finding.targets.length !== 2) return;
@@ -153,8 +167,8 @@ export async function annotateDedupFindings(
         id: finding.id,
         a,
         b,
-        sideA: preferenceSide(vault, a, operations, decisions),
-        sideB: preferenceSide(vault, b, operations, decisions),
+        sideA: preferenceSide(vault, a, operations, reads),
+        sideB: preferenceSide(vault, b, operations, reads),
       },
     });
   });

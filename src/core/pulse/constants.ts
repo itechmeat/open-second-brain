@@ -190,7 +190,14 @@ export const PULSE_ACTIONS = Object.freeze([
 export type PulseAction = (typeof PULSE_ACTIONS)[number];
 
 /** Text limits, in Unicode code points (spec "Item texts are bounded"). */
-export const PULSE_SUMMARY_MAX = 400;
+/**
+ * A summary is the essence alone, short enough for a notification and
+ * whole in every compact listing; the rest goes to `details` (change
+ * pulse-short-titles). The limit binds new writes only: a record an
+ * earlier release stored with up to 400 still folds, is shown whole on the
+ * pages, and is answered, closed and edited in its other fields.
+ */
+export const PULSE_SUMMARY_MAX = 120;
 export const PULSE_DETAILS_MAX = 1500;
 export const PULSE_ANSWER_MAX = 1500;
 /**

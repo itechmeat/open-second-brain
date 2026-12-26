@@ -52,18 +52,30 @@ def _report_unreadable(exc: config.ConfigReadError) -> int:
     return _EXIT_UNREADABLE_CONFIG
 
 
+def _server_label(remote: config.RemoteServer) -> str:
+    """The shared server as output may show it. The transport is loaded here,
+    since without an address nothing of it is."""
+    from .http_bridge import describe_url
+
+    return describe_url(remote.url)
+
+
 def _status() -> int:
     provider = OpenSecondBrainMemoryProvider()
     try:
         available = provider.is_available()
-        vault = config.resolve_vault()
+        remote = config.remote_server()
+        vault = None if remote else config.resolve_vault()
     except config.ConfigReadError as exc:
         print(f"provider:  {provider.name}")
         print(f"available: (unreadable configuration)")
         return _report_unreadable(exc)
     print(f"provider:  {provider.name}")
     print(f"available: {available}")
-    print(f"vault:     {vault or '(unset)'}")
+    if remote:
+        print(f"server:    {_server_label(remote)}")
+    else:
+        print(f"vault:     {vault or '(unset)'}")
     return 0 if available else 1
 
 
@@ -89,12 +101,16 @@ def _config() -> int:
         # process looked at. It is inside the try because on a multiplexed
         # gateway with no profile scope bound it cannot be resolved at all.
         print(f"config_path: {config.config_path()}")
-        vault = config.resolve_vault()
+        remote = config.remote_server()
+        vault = None if remote else config.resolve_vault()
         agent_name = config.resolve_agent_name()
         timezone = config.resolve_timezone()
     except config.ConfigReadError as exc:
         return _report_unreadable(exc)
-    print(f"vault:       {vault or '(unset)'}")
+    if remote:
+        print(f"server:      {_server_label(remote)}")
+    else:
+        print(f"vault:       {vault or '(unset)'}")
     print(f"agent_name:  {agent_name}")
     print(f"timezone:    {timezone or '(unset)'}")
     return 0

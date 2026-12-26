@@ -32,7 +32,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const SRC_ROOT = join(REPO_ROOT, "src");

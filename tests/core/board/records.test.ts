@@ -19,6 +19,14 @@ import {
 } from "../../../src/core/board/constants.ts";
 import { newCardId, shortCardId, validateBoardRecord } from "../../../src/core/board/records.ts";
 import { isUlid } from "../../../src/core/store-engine/index.ts";
+import {
+  observedCreate,
+  RULE,
+  RULE_DONE,
+  RULE_NOTE,
+  RULE_TO_DOING,
+  RULE_TO_TODO,
+} from "./fixtures/observed-rule.ts";
 import { createBody, evidenceEntry, T0, ulidAt } from "./fixtures/records.ts";
 
 const CARD = ulidAt(T0);
@@ -479,5 +487,54 @@ describe("validateBoardRecord: a claim and a note carry the session (lead ruling
       const body = { ...VALID[kind]!, seen: VALID[kind]!["seen"] ?? {}, session: "s-1" };
       expect({ kind, field: fieldOf(kind, body) }).toEqual({ kind, field: "session" });
     }
+  });
+});
+
+describe("the records of the rule for observed work", () => {
+  const SEEN = { lifecycle: [ulidAt(T0 + 1)] };
+  const problem = (kind: string, body: Record<string, unknown>) =>
+    validateBoardRecord(kind, { card: CARD, seen: SEEN, ...body }, "rule");
+
+  test("create in Doing, move, close, note and evidence carry the rule", () => {
+    expect(problem("card-create", observedCreate(CARD))).toBeNull();
+    for (const ask of [RULE_NOTE, RULE_TO_TODO, RULE_TO_DOING, RULE_DONE]) {
+      expect(problem(ask.kind, ask.body)).toBeNull();
+    }
+    expect(problem("card-evidence", { ...RULE, evidence: [evidenceEntry()] })).toBeNull();
+  });
+
+  test("no other rule is carried by create, close, note and evidence", () => {
+    for (const rule of ["expiry", "corroborated", "routed"]) {
+      const bodies: Array<[string, Record<string, unknown>]> = [
+        ["card-create", createBody(CARD, { authority: "model", rule })],
+        ["card-close", { ...RULE_DONE.body, rule }],
+        ["card-note", { ...RULE_NOTE.body, rule }],
+        ["card-evidence", { authority: "model", rule, evidence: [evidenceEntry()] }],
+      ];
+      for (const [kind, body] of bodies) {
+        expect({ kind, rule, field: problem(kind, body)?.field }).toEqual({
+          kind,
+          rule,
+          field: "rule",
+        });
+      }
+    }
+  });
+
+  test("the kinds that take no rule take this one neither", () => {
+    for (const [kind, body] of [
+      ["card-reopen", {}],
+      ["card-defer", { until: "2026-12-01" }],
+      ["card-claim", {}],
+      ["card-release", {}],
+    ] as const) {
+      expect(problem(kind, { ...RULE, ...body })?.field).toBe("rule");
+    }
+    expect(problem("card-expire", RULE)?.field).toBe("rule");
+  });
+
+  test("only this rule creates a card in Doing", () => {
+    const human = createBody(CARD, { authority: "human", column: "doing" });
+    expect(problem("card-create", human)?.field).toBe("column");
   });
 });

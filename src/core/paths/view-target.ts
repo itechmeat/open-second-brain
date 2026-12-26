@@ -14,7 +14,8 @@
  * A target inside the store root is refused: the store holds records
  * only, and a page written into a synced partition would reach every
  * machine as a file the readers do not know. The vault is a valid target,
- * except its `Brain/` tree. Paths are built with the rules of the
+ * except its `Brain/` tree and its folders of version control and keys.
+ * Paths are built with the rules of the
  * source's platform, so a resolver handed another platform's source
  * answers as that platform would.
  *
@@ -32,8 +33,13 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../fs/index.ts";
-import { isPathInsideResolved } from "../fs/index.ts";
+import {
+  BRAIN_ROOT_REL,
+  inCoreFolder,
+  inVault,
+  relativeInside,
+  isPathInsideResolved,
+} from "../fs/index.ts";
 import { VIEW_TARGET_ENV } from "./config-values.ts";
 import { discoverConfigAt, resolveDefaultConfigPath } from "./config-file.ts";
 import type { PlatformDirsEnv } from "./platform-dirs.ts";
@@ -170,11 +176,19 @@ export function configuredViewTarget(source: ViewTargetSource): ViewTarget | nul
   };
 }
 
+/** Whether `dir` lies in the fixed core of `vault`, as written or where its links lead. */
+function inCoreOf(vault: string, dir: string, platform: string): boolean {
+  if (inCoreFolder(relativeInside(dir, vault, platform) ?? "")) return true;
+  // Links of another platform's paths cannot be read here.
+  return platform === process.platform && inCoreFolder(inVault(vault, dir) ?? "");
+}
+
 /**
  * The view folder `source` names, or `null` when none is configured.
  * Throws {@link ViewTargetError} when it lies inside the store root, or
  * inside the `Brain/` tree of `vault`: a switched machine writes no byte
- * there, and the migration and the removal scan it.
+ * there, and the migration and the removal scan it. A version control or
+ * key folder of `vault` is refused too, by its name and through a link.
  */
 export function resolveViewTargetFrom(
   source: ViewTargetSource,
@@ -203,6 +217,14 @@ export function resolveViewTargetFrom(
       `the human view folder ${target.dir} (from ${settingName(target.origin)}) is inside the ` +
         `brain store ${storeRoot}; the store holds records only. Point the view at a folder ` +
         "outside the store, for example one inside the vault",
+      { path: target.dir, origin: target.origin },
+    );
+  }
+  if (vault !== null && inCoreOf(vault, target.dir, source.platform)) {
+    throw new ViewTargetError(
+      `the human view folder ${target.dir} (from ${settingName(target.origin)}) lies in a version ` +
+        "control or key folder of the vault, where no page is written. Point the view at another " +
+        "folder",
       { path: target.dir, origin: target.origin },
     );
   }

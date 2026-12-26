@@ -980,7 +980,7 @@ function takeOverStaleLock(lockPath: string, staleMs: number): void {
  * after the library made it, and a removal before the lock is made (a
  * stale lock the library clears to take it over) is the takeover of
  * {@link takeOverStaleLock} instead of the library's own. An owned lock
- * (`ownsRelease`, the launcher's) also looks before every later removal
+ * (`ownsRelease`: the launcher and the lock of a note) also looks before every later removal
  * of its directory whether the one at the path is still that one: when
  * another holder took the lock over, its directory is left in place and
  * the library only forgets the lock.

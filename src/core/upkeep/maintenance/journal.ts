@@ -12,7 +12,7 @@ import type {
   MaintenanceSpendReceipt,
   SearchGroupsOf,
 } from "../../search/index.ts";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -25,11 +25,12 @@ import { JSONL_LEDGER_EXT } from "../../brain/path-constants.ts";
 import { shardedFileName } from "../../paths/index.ts";
 import { DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
+import { assertOutsideCore } from "../../path-safety.ts";
 import type { StorageForecastTier } from "../storage/forecast.ts";
 import type { HostPressureUnmeasurableReason } from "./host-pressure.ts";
 import { isCustomLaneTask } from "./custom-task-id.ts";
 import { MAINTENANCE_JOURNAL_CAP } from "../../paths/index.ts";
-import { renameWithRetry } from "../../fs-atomic.ts";
+import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { MAINTENANCE_JOURNAL_STEM } from "../../state/layout-names.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
@@ -211,6 +212,7 @@ export function appendJournal(vault: string, entry: MaintenanceJournalEntry): vo
       // Vault-identity write guard (context-integrity-gates, Unit J).
       assertVaultIdentityForWrite(vault);
       const path = journalPath(vault);
+      assertOutsideCore(vault, path);
       mkdirSync(dirname(path), { recursive: true });
       // O_APPEND, one line per call: concurrent gate-refusal writers
       // (which run BEFORE the lease is held) interleave instead of
@@ -245,10 +247,9 @@ export function sweepJournal(vault: string, cap: number = MAINTENANCE_JOURNAL_CA
   const path = journalPath(vault);
   const lines = readLines(path);
   if (lines.length <= cap) return;
+  assertOutsideCore(vault, path);
   const kept = lines.slice(lines.length - cap);
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, kept.join("\n") + "\n");
-  renameWithRetry(tmp, path);
+  atomicWriteFileSync(path, kept.join("\n") + "\n");
 }
 
 /**

@@ -283,31 +283,34 @@ describe("the review of WP9 through the command (lead rulings 7 and 9)", () => {
     expect(created.returncode).toBe(0);
   });
 
-  test('--project "" in a subfolder of the repository app: a card with no project', async () => {
-    const e = setup("o2b-cli-board-capture-no-project-");
-    const sb = (sandbox = gitSandbox("o2b-cli-board-capture-no-project-"));
-    sb.repo("app");
-    const sub = sb.path("app/src", true);
-    const answer = await json(
-      e,
-      [
-        "capture",
-        "--kind",
-        "next-step",
-        "--title",
-        "Fix the parser",
-        "--quote",
-        "fix the parser",
-        "--project",
-        "",
-      ],
-      sub,
-    );
-    const [result] = answer["results"] as Array<Record<string, unknown>>;
-    expect([result!["result"], result!["project"], result!["projectVia"]]).toEqual([
-      "created",
-      null,
-      null,
-    ]);
-  });
+  test.each(["", "  "])(
+    "--project %j in a subfolder of a repository: a card with no project",
+    async (blank) => {
+      const e = setup("o2b-cli-board-capture-no-project-");
+      const sb = (sandbox = gitSandbox("o2b-cli-board-capture-no-project-"));
+      sb.repo("app");
+      const sub = sb.path("app/src", true);
+      const answer = await json(
+        e,
+        [
+          "capture",
+          "--kind",
+          "next-step",
+          "--title",
+          "Fix the parser",
+          "--quote",
+          "fix the parser",
+          "--project",
+          blank,
+        ],
+        sub,
+      );
+      const [result] = answer["results"] as Array<Record<string, unknown>>;
+      expect([result!["result"], result!["project"], result!["projectVia"]]).toEqual([
+        "created",
+        null,
+        null,
+      ]);
+    },
+  );
 });

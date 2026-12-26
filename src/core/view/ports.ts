@@ -57,6 +57,7 @@ export interface LateWritesInput {
   readonly store: StoreHandle;
   readonly vault: string | null;
   readonly agent: string;
+  /** The vault's marker id, or null: the import then asks what else tells which vault it is. */
   readonly vaultId: string | null;
   readonly trigger: "dream" | "session-start" | "worker";
   readonly now?: () => number;
@@ -137,6 +138,7 @@ export interface ViewDreamPorts extends ViewAutoPorts {
 const PAGE_FUNCTIONS = [
   "orderPulseGroups",
   "pulseDetailsBlocks",
+  "pulseDetailsSpans",
   "pulseReplaces",
   "pulseSections",
   "pulseShownDeadline",
@@ -280,6 +282,16 @@ export function requireBoardPageMembers(step: BoardPageStep | null, entry: strin
 export function requireViewDreamPorts(ports: Partial<ViewDreamPorts>, entry: string): void {
   requireViewAutoPorts(ports, entry);
   requirePolicyOperations(ports.rules, ["holdBackMisfiled", "writeRuleSummary"], entry);
+}
+
+/**
+ * Thrown by a read of the store in a pass whose time ran out. Where the pass
+ * reads again after it stored an edit, the edit is stored when this is thrown.
+ */
+export class ViewOutOfTimeError extends Error {
+  constructor() {
+    super("the pass ran out of its time while it read the store");
+  }
 }
 
 /**

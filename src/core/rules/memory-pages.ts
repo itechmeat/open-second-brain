@@ -41,9 +41,8 @@
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import { existsSync, readdirSync } from "node:fs";
-import { basename, isAbsolute, join, posix, relative, sep } from "node:path";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 
-import { isRecordRelPath } from "../record-path.ts";
 import { signalRawShape } from "../store/dual-write-records.ts";
 import {
   LIVE_SIGNAL_STATES,
@@ -51,11 +50,11 @@ import {
   type SignalLifecycle,
 } from "../store/fold-signals.ts";
 import { parseHlc, type StoreRecord } from "../store-engine/index.ts";
-import { memoryEntities, memorySource, SIGNAL_FOLDER } from "../store/read/memory-ids.ts";
+import { memoryEntities, memorySource, signalRecordRel } from "../store/read/memory-ids.ts";
 import type { ReadContext } from "../store/read/read-context.ts";
 import type { StorePreference, StoreSignal } from "../store/read/store-entities.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { formatFrontmatter, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
+import { formatFrontmatter, parseFrontmatterText, readPageToReplace } from "../vault.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_INBOX_REL,
@@ -185,8 +184,17 @@ export function legacyMemoryPage(vault: string, folder: MemoryFolder, name: stri
     rel,
     stored: false,
     private: false,
-    read: () => (read ??= parseFrontmatter(path)),
+    read: () => (read ??= readReserved(path)),
   };
+}
+
+/** The fields and text of a page file. One that cannot be read holds nothing. */
+function readReserved(path: string): readonly [FrontmatterMap, string] {
+  try {
+    return readPageToReplace(path);
+  } catch {
+    return [{}, ""];
+  }
 }
 
 // ----- Rebuilding pages from the folds ---------------------------------------
@@ -301,20 +309,13 @@ function signalPage(vault: string | null, id: string, signal: StoreSignal): Stor
   const { _raw_codec: codec, ...folded } = signal.frontmatter;
   const meta = signal.state === "retired" ? retiredSignalMeta(folded, id) : folded;
   const raw = signalRawText(signal.record.body["raw"], codec, signalRawShape(signal.record.body));
-  const recorded = signal.record.body["path"];
-  // The recorded path names the page only when it is a record path: a
-  // synced peer can write any (FORMAT.md, Trust), and a Windows-style one
-  // would keep its backslashes through the POSIX basename.
-  const name =
-    isRecordRelPath(recorded) && recorded.endsWith(PAGE_EXT)
-      ? basename(recorded)
-      : `${id}${PAGE_EXT}`;
+  const rel = signalRecordRel(id, signal.state, signal.record.body["path"]);
   return rebuilt(
     vault,
-    posix.join(SIGNAL_FOLDER[signal.state], name),
+    rel,
     {
       kind: "signal",
-      id: name.slice(0, -PAGE_EXT.length),
+      id: posix.basename(rel, PAGE_EXT),
       state: signal.state,
       body: raw !== null ? `${RAW_HEADING}\n\n${raw}\n` : "",
       private: signal.private,

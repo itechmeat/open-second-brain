@@ -16,6 +16,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { resolveVault, readDeviceId } from "../../src/core/config.ts";
 import {
   operationConfigPath,
+  projectsRegistryPath,
   VAULT_POINTER_FILE,
   withConfigFile,
 } from "../../src/core/paths/index.ts";
@@ -213,6 +214,12 @@ describe("settings of the environment that win over the given file", () => {
     const project = join(b.other.vault, "..", "project");
     mkdirSync(project);
     writeFileSync(join(project, VAULT_POINTER_FILE), JSON.stringify({ vault: b.other.vault }));
+    // Only a link this machine made counts (`o2b brain project link`).
+    expect(givenVault(project)).toBe(b.given.vault);
+    writeFileSync(
+      projectsRegistryPath(b.given.configPath),
+      JSON.stringify({ projects: { [project]: { vault: b.other.vault } } }),
+    );
     expect(givenVault(project)).toBe(b.other.vault);
   });
 });

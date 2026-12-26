@@ -30,6 +30,7 @@ export type {
   DreamDiagnosticsGroup,
   DreamExecutorGroup,
   DreamExecutorsGroup,
+  DreamRestoreGroup,
 } from "./open.ts";
 export type { ChainCandidate, LowRecallSupersededInput } from "./decay.ts";
 export type { PreferenceRecord } from "./dream-plan.ts";
@@ -56,6 +57,14 @@ export type { DreamOwnerStatus, DreamOwnerStatusReads } from "./owner/status.ts"
 export type { DreamStatusOperations } from "./pass-operations.ts";
 export type { DreamAgentHost, DreamDecisionReads, DreamPlace, DreamProcess } from "./place.ts";
 export type { DreamAgentCommand } from "./queue/agent-config.ts";
+export type {
+  RestorableRule,
+  RestoreFact,
+  RestoreOperations,
+  RestorePlan,
+  RestoreRefusal,
+  RestoreResult,
+} from "./restore-plan.ts";
 export type { DreamWorkStateName } from "./queue/constants.ts";
 export type { DreamWorkAnswer, DreamWorkItem, DreamWorkState } from "./queue/fold.ts";
 export type {

@@ -112,6 +112,14 @@ describe("walkMarkdownFiles", () => {
     expect(relPaths(vault, ["Brain", "Daily"])).toEqual(["Daily/keep.md"]);
   });
 
+  test("enters no folder of the fixed core, in any case of its name", () => {
+    writeMd("Daily/a.md");
+    writeMd("Daily/.SSH/key.md");
+    writeMd("Daily/deep/.Git/desc.md");
+    writeMd("Daily/.sshelf/b.md");
+    expect(relPaths(vault, ["Daily"])).toEqual(["Daily/.sshelf/b.md", "Daily/a.md"]);
+  });
+
   test("honours vault.ignore_paths exclusion", () => {
     // A single `vault:` block: DEFAULT_BRAIN_CONFIG_YAML already carries
     // one, so this test writes a self-contained config rather than

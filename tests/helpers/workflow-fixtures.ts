@@ -19,6 +19,7 @@ import {
   inventoryDigest,
   MACOS_PACKAGE_TEST,
   PLAN_SCHEMA,
+  PLATFORM_SLICES,
   SELECTOR_VERSION,
   sha256,
   type Mode,
@@ -199,7 +200,7 @@ export function passingOracle(
     const uploads: Record<string, Record<string, string>> = {};
     if (result === "success" && job.startsWith("recover-") && shard > 0) {
       const platform = job === "recover-linux" ? "linux" : "windows";
-      const n = platform === "linux" ? 4 : 10;
+      const n = PLATFORM_SLICES[platform];
       uploads[`recovery-${platform}-timings-${shard}`] = {
         [`${platform}-timings.json`]: timingsUpload(nativeShard(inventory, shard, n)),
       };

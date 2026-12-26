@@ -184,3 +184,16 @@ test("normalizeWikilinks gives equal output for the array form and the index for
     );
   }
 });
+
+test("a page that may not be named gets no folder, and may still lose one", () => {
+  const mayName = (resolved: string) => resolved !== "Projects/gamma";
+  const page = "[[gamma]] [[gamma#h|G]] [[alpha]]";
+  expect(normalizeWikilinks(page, "full", PAGES_INDEX, mayName)).toMatchObject({
+    content: "[[gamma]] [[gamma#h|G]] [[Brain/notes/alpha]]",
+    changed: 1,
+    ambiguous: [],
+  });
+  expect(normalizeWikilinks("[[Projects/gamma]]", "short", PAGES_INDEX, mayName).content).toBe(
+    "[[gamma]]",
+  );
+});

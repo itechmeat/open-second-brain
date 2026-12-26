@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 describe("ingestSource capture scope", () => {
-  test("an in-vault source is full-local and the page is the base output plus the archive stamp", () => {
+  test("an in-vault source is full-local and the page is the base output plus the digest and the archive stamp", () => {
     mkdirSync(join(vault, "Articles"), { recursive: true });
     writeFileSync(join(vault, LOCAL_SOURCE), "bytes\n", "utf8");
 
@@ -106,12 +106,13 @@ describe("ingestSource capture scope", () => {
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.fullLocal);
     // The trusted-local page changed deliberately with the archive lane: it
-    // is the base rendering with the two stamp lines inserted, and nothing
+    // is the base rendering with the digest and the two stamp lines, and nothing
     // else. The stamp is computed here, not remembered, so a redaction
     // change shows up as a digest the archive entry itself disagrees with.
     const expected = BASE_LOCAL_PAGE.replace(
       "provenance: stated\n",
       `provenance: stated\n` +
+        `source_content_hash: ${sha256Text("bytes\n")}\n` +
         `source_archive_hash: ${EXPECTED_LOCAL_STAMP}\n` +
         `source_archive_bytes: ${Buffer.byteLength("bytes\n", "utf8")}\n`,
     );

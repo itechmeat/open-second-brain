@@ -69,6 +69,7 @@ describe("MCP tokens once switched", () => {
     expect(resolveMcpToken(context, tokenMaterial)).toEqual({
       agent: "edge-agent",
       name: "mcp_token_edge",
+      mayWrite: true,
     });
     expect(revokeAgentToken(env.vault, "mcp_token_edge", explicit, restrictToOwner)).toBe(true);
     expect(resolveMcpToken(context, tokenMaterial)).toBeNull();

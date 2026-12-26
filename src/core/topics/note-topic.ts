@@ -36,7 +36,7 @@
  */
 
 import { compareCodeUnits } from "../store/compare.ts";
-import { configuredStore } from "../store/read/store-entities.ts";
+import { lookAtConfiguredStore } from "../store/read/store-entities.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { runTopicAction } from "./actions.ts";
 import type { TopicFold, TopicState } from "./fold.ts";
@@ -96,12 +96,13 @@ export function planNoteTopic(
   configPath: string | undefined,
   vault: string | null = null,
 ): NoteTopicPlan {
-  if (configuredStore(configPath) === null) {
+  const look = lookAtConfiguredStore(configPath);
+  if (look === "absent") {
     throw new NoteTopicError(
       "topic: topics live in the brain store and this machine has none; nothing was written",
     );
   }
-  if (!writesNotesToStore(vault, configPath)) {
+  if (look === "present" && !writesNotesToStore(vault, configPath)) {
     throw new NoteTopicError(
       "topic: this machine still writes notes to the vault's day log, not to the brain store, " +
         "so no topic can hold one; nothing was written, write the note without a topic",

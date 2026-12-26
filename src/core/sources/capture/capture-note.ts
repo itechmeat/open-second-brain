@@ -68,7 +68,8 @@ import {
   capturesProcessedDir,
   captureStagingPath,
 } from "../../brain/paths.ts";
-import { vaultRelative } from "../../path-safety.ts";
+import { assertOutsideCore, vaultRelative } from "../../path-safety.ts";
+import { stripSignInSecrets } from "../../redactor.ts";
 import { captureWatermarkPath } from "../../state/machine-state-paths.ts";
 import { declaredPageTypes } from "../../claims/schema-pack.ts";
 import {
@@ -293,14 +294,18 @@ export function writeCaptureNote(vault: string, input: WriteCaptureInput): Captu
   requireMarkerGrammar(input, "writeCaptureNote");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
-  const body = requireNonEmpty(input.body, "body");
+  // One-time codes and login links go before the id is computed, so the
+  // hash follows the stored text.
+  const body = stripSignInSecrets(requireNonEmpty(input.body, "body"));
   const source = requireNonEmpty(input.provenance.source, "source");
   const sender = requireNonEmpty(input.provenance.sender, "sender");
   const capturedAt = requireNonEmpty(input.provenance.capturedAt, "captured_at");
   // Absent says nothing; present-but-blank is a caller that meant to say
   // something and sent whitespace, which is the shape a silent drop hides.
   const guidance =
-    input.guidance === undefined ? null : requireNonEmpty(input.guidance, "guidance");
+    input.guidance === undefined
+      ? null
+      : stripSignInSecrets(requireNonEmpty(input.guidance, "guidance"));
 
   // Pack vocabulary gate (t_151a564c), before ANY filesystem effect: a
   // refused capture creates no directory and consumes no allocator name.
@@ -524,6 +529,8 @@ export function archiveCapture(
   if (lanePagesInStore(vault)) {
     moveLanePage(vault, staging, archive, snapshotGate);
   } else {
+    assertOutsideCore(vault, staging);
+    assertOutsideCore(vault, archive);
     mkdirSync(capturesProcessedDir(vault), { recursive: true });
     try {
       renameWithRetry(staging, archive);

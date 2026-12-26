@@ -75,9 +75,9 @@ function markerEvent(): Record<string, unknown> {
 }
 
 describe("ceilingSafeguard", () => {
-  test("is silent under budget and throws at the first checkpoint past it", () => {
+  test("is silent under budget and throws at the first checkpoint past it", async () => {
     let t = 0;
-    const guard = ceilingSafeguard(3_000, () => t);
+    const guard = await ceilingSafeguard(3_000, () => t);
     t = 2_999;
     guard.checkpoint();
     t = 3_001;
@@ -101,7 +101,7 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
         env: process.env,
         agent: "claude",
         now: NOW,
-        safeguard: ceilingSafeguard(8_000, slowClock()),
+        safeguard: await ceilingSafeguard(8_000, slowClock()),
       }),
     ).rejects.toThrow(SafeguardTimeoutError);
     expect(inboxCount()).toBe(before);
@@ -120,7 +120,7 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
       env: process.env,
       agent: "claude",
       now: NOW,
-      safeguard: ceilingSafeguard(60_000),
+      safeguard: await ceilingSafeguard(60_000),
     });
     expect(result.signals_created).toBe(1);
     expect(inboxCount()).toBe(before + 1);

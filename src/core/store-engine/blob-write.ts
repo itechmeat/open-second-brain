@@ -14,7 +14,6 @@ import {
   fstatSync,
   fsyncSync,
   linkSync,
-  mkdirSync,
   openSync,
   readFileSync,
   statSync,
@@ -23,6 +22,13 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import {
+  ensureFolderForOwner,
+  fdIdentity,
+  giveMovedFile,
+  giveNewFile,
+  type FileIdentity,
+} from "../fs/index.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { BLOB_TEMP_PREFIX } from "./layout.ts";
 import { renameOver, sleepSyncMs } from "./atomic.ts";
@@ -58,11 +64,17 @@ function writeAll(fd: number, bytes: Buffer): void {
   fsyncSync(fd);
 }
 
-/** Create `path` with `bytes`, failing with EEXIST when the name is taken. */
-function createExclusive(path: string, bytes: Buffer): void {
+/**
+ * Create `path` with `bytes`, failing with EEXIST when the name is taken. With
+ * `folder` it is given to the owner of that folder; one that will stand under
+ * another name is given there (`giveMovedFile`), by the identity returned.
+ */
+function createExclusive(path: string, bytes: Buffer, folder?: string): FileIdentity | null {
   const fd = openSync(path, "wx", STORE_FILE_MODE);
   try {
+    if (folder !== undefined) giveNewFile(fd, path, folder);
     writeAll(fd, bytes);
+    return fdIdentity(fd);
   } finally {
     closeSync(fd);
   }
@@ -73,7 +85,7 @@ function tempPathFor(target: string, tempDir: string | undefined, processId: num
   const blobDir = dirname(target);
   if (tempDir !== undefined) {
     try {
-      mkdirSync(tempDir, { recursive: true });
+      ensureFolderForOwner(tempDir);
       if (sameFilesystem(tempDir, blobDir)) return join(tempDir, `${basename(target)}.${unique}`);
     } catch {
       // An unusable device-local directory falls back to the blob directory.
@@ -115,13 +127,15 @@ function settleExisting(
   tempDir: string | undefined,
   processId: number,
   rename: (from: string, to: string) => void,
+  folder: string,
 ): void {
   if (verifies(path, sha, bytes.length, VERIFY_ATTEMPTS, VERIFY_SLEEP_MS)) return;
   const repair = tempPathFor(path, tempDir, processId);
   try {
-    createExclusive(repair, bytes);
+    const made = createExclusive(repair, bytes);
     try {
       rename(repair, path);
+      giveMovedFile(path, made, folder);
     } catch (err) {
       const code = errnoCode(err);
       if (code === undefined || !STILL_OPEN_CODES.has(code)) throw err;
@@ -145,6 +159,8 @@ function settleExisting(
 export interface WriteBlobOptions {
   readonly tempDir?: string;
   readonly processId: number;
+  /** The folder whose owner a file made by the administrator is given to (default: the file's own). */
+  readonly owner?: string;
   /** The hard-link call; a seam only so tests can stand for a filesystem without hard links. */
   readonly link?: (existingPath: string, newPath: string) => void;
   /** The repair rename; a seam only so tests can stand for a Windows sharing refusal. */
@@ -166,12 +182,14 @@ export interface WrittenBlob {
  */
 export function createFileOnce(path: string, bytes: Buffer, options: WriteBlobOptions): boolean {
   const link = options.link ?? linkSync;
-  mkdirSync(dirname(path), { recursive: true, mode: STORE_DIR_MODE });
+  ensureFolderForOwner(dirname(path), STORE_DIR_MODE);
+  const owner = options.owner ?? dirname(path);
   const temp = tempPathFor(path, options.tempDir, options.processId);
   try {
-    createExclusive(temp, bytes);
+    const made = createExclusive(temp, bytes);
     try {
       link(temp, path);
+      giveMovedFile(path, made, owner);
       return true;
     } catch (err) {
       const code = errnoCode(err);
@@ -186,7 +204,7 @@ export function createFileOnce(path: string, bytes: Buffer, options: WriteBlobOp
     }
   }
   try {
-    createExclusive(path, bytes);
+    createExclusive(path, bytes, owner);
     return true;
   } catch (err) {
     if (errnoCode(err) !== "EEXIST") throw err;
@@ -204,7 +222,8 @@ export function writeBlob(
   const path = blobPath(partitionRoot, sha);
   const bytes = Buffer.from(text, "utf8");
   ensureStoreDir(partitionRoot, dirname(path));
-  if (createFileOnce(path, bytes, options)) return { sha, path, created: true };
+  const owner = dirname(partitionRoot);
+  if (createFileOnce(path, bytes, { ...options, owner })) return { sha, path, created: true };
   settleExisting(
     path,
     sha,
@@ -212,6 +231,7 @@ export function writeBlob(
     options.tempDir,
     options.processId,
     options.rename ?? renameOver,
+    owner,
   );
   return { sha, path, created: false };
 }

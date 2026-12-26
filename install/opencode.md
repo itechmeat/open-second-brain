@@ -23,7 +23,8 @@ in one pass:
 3. **Legacy cleanup** - releases before v1.4.0 wrote
    `~/.config/opencode/mcp.json`, a file opencode never reads. Apply
    removes the two Open Second Brain keys from it (and deletes the file
-   when nothing else remains).
+   when nothing else remains), and so does an uninstall. A copy of the
+   file stays beside it.
 
 ## Install
 
@@ -80,10 +81,11 @@ fresh install never reports drift against itself.
   merges the two files or still reads the legacy top-level `mcp` key,
   so the install resolves the shape from the `.json` file alone and
   assumes that file is the one the host reads.
-- **Legacy is never shadowed.** An existing healthy top-level
-  registration is not migrated when `mcp.servers` appears: V2 hosts
-  keep reading a legacy declaration, so migration would churn every
-  install for zero benefit.
+- **The entries follow the shape of the file.** A registration under the
+  top-level `mcp` key stays there while the file has no `mcp.servers`
+  object. Once it has one, the next apply or update moves our two entries
+  into it, with what you set in them (`enabled`, `timeout`, `cwd` and the
+  like) in the form V2 reads.
 - **Uninstall is shape-aware.** The install manifest records the key
   each write actually used (`mcp.<name>` or `mcp.servers.<name>`), and
   uninstall removes exactly those keys - never user-authored entries -
@@ -91,10 +93,10 @@ fresh install never reports drift against itself.
 - **One-time drift on a shape change.** When an `mcp.servers` object
   appears in a config the adapter previously owned at the top level
   (typically the host writing its own object during an upgrade), the
-  first `o2b install --check --target opencode` reports drift once, and
-  the first re-apply is refused through the hand-edited-file guard.
-  **Fix:** `o2b install --target opencode --apply --force --yes` (or
-  `o2b update --force`). That re-apply registers the servers at the
+  first `o2b install --check --target opencode` reports drift once.
+  **Fix:** `o2b install --target opencode --apply --yes` (or
+  `o2b update`); `--force` is needed only for entries you changed by
+  hand. That re-apply registers the servers at the
   native path and cleans the shadowed legacy copies of its own two keys
   from the top-level block; user keys are never touched.
 
@@ -230,6 +232,18 @@ against the adapter's real `verify()` output by
 `tests/docs/install-verify-conformance.test.ts`, so it cannot drift
 from the code.
 
+## A host that may only read
+
+```bash
+o2b install --target opencode --read-only --apply --yes
+```
+
+This registers `open-second-brain` alone, started with `--read-only`, and takes
+the writer entry away: searches and reads are answered, a call that writes is
+refused. Later installs and updates keep the choice, and `--allow-writes
+--apply`, at your own terminal, takes it back. What it does not stop:
+[CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
+
 ## Uninstall
 
 ```bash
@@ -262,9 +276,9 @@ when a declared divergence outlives the gap it excuses.
 | `SessionStart:gap-agenda`               | opencode exposes no session-start hook to a loaded plugin; the opt-in recall-gap agenda shim has no carrier outside Claude Code / Codex                                                                                    |
 | `SessionStart:backlog-nudge`            | opencode exposes no session-start hook to a loaded plugin; the opt-in backlog nudge shim has no carrier outside Claude Code / Codex                                                                                        |
 | `SessionStart:log-catchup`              | opencode exposes no session-start hook to a loaded plugin; the opt-in log catch-up shim has no carrier outside Claude Code / Codex                                                                                         |
-| `SessionStart:view-render`              | opencode exposes no session-start hook to a loaded plugin; the human view render runs there at the end of every dream pass instead |
-| `SessionEnd:gap-promote`                | opencode exposes no session-end hook; gap promotion runs only where the Claude Code lane fires it                                                                                                                          |
-| `SessionEnd:pulse-session-end`          | opencode exposes no session-end hook; a session's block of pulse work lines leaves the board after four hours of silence instead                                                                                           |
+| `SessionStart:session-resume`           | opencode exposes no session-start hook to a loaded plugin; the project block of a session start has no carrier outside Claude Code / Codex                                                                                 |
+| `SessionStart:view-render`              | opencode exposes no session-start hook to a loaded plugin; the human view render runs there at the end of every dream pass instead                                                                                         |
+| `SessionEnd:end-parts`                  | opencode exposes no session-end hook, so the capture worker receives no end: recurring gaps are not promoted there, and a session's block of pulse work lines leaves the board after four hours of silence instead         |
 | `SubagentStop:session-capture`          | opencode has no subagent lifecycle events, so a delegated sub-agent's turns never enter a capturable session                                                                                                               |
 
 - **V1 context inject rides an experimental hook**

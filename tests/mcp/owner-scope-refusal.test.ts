@@ -96,8 +96,11 @@ const AGENT_ARG_NAME = "agent";
  */
 const AGENT_ARGUMENT_TOOL_COUNT = 30;
 
-/** Tools that accept a caller-supplied owner scope, derived the same way. */
-const AGENT_SCOPE_TOOL_COUNT = 13;
+/**
+ * Tools that accept a caller-supplied owner scope, derived the same way.
+ * 13 -> 14: `brain_search_fields` takes the scope `brain_search` takes.
+ */
+const AGENT_SCOPE_TOOL_COUNT = 14;
 
 const TOOLS = buildToolTable("full");
 const tool = (name: string): ToolDefinition => {

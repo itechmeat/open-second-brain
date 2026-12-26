@@ -15,7 +15,18 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
+import { PRIVATE_REGION_PLACEHOLDER } from "../redactor.ts";
+import { parseFrontmatterText } from "../vault.ts";
 import { loadBrainConfig, resolveLinkGraph } from "./policy/config-exports.ts";
+
+/** The longest purpose a handshake shows, in UTF-16 units. */
+export const PURPOSE_MAX = 110;
+
+/** The mark that opens a block of several lines, which the front matter reader does not follow. */
+const BLOCK_MARK_RE = /^[|>][-+\d]*$/;
+
+/** Characters that are not seen: those of no width and the controls that are no white space. */
+const UNSEEN_RE = /(?:[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]|(?![\s\u0085])\p{Cc})+/gu;
 
 /** Frozen result of {@link readVaultInstructionFile}. */
 export interface VaultInstructionEntry {
@@ -25,6 +36,14 @@ export interface VaultInstructionEntry {
   readonly content: string;
   /** Newline-delimited line count. Empty file = 0; trailing newline does not double-count. */
   readonly lines: number;
+}
+
+/** What a caller on another machine may see of the file. */
+export interface VaultInstructionReach {
+  /** Whether the caller may read the page at this vault-relative path. */
+  readonly readable: (rel: string) => boolean;
+  /** The text without its private regions. */
+  readonly shown: (text: string) => string;
 }
 
 /**
@@ -43,11 +62,15 @@ export interface VaultInstructionEntry {
  * The last one used to return `null` as well, which made an unreadable
  * instruction file indistinguishable from a vault that has none: the
  * field vanished from `brain_context` and the operator was told nothing.
+ *
+ * With `reach`, a file the caller may not read answers `null`, one that
+ * cannot be read included: the caller is not told that there is a file.
  */
 export function readVaultInstructionFile(
   vault: string,
   configPath: string,
   name?: string,
+  reach?: VaultInstructionReach,
 ): VaultInstructionEntry | null {
   const resolvedName = resolveName(vault, configPath, name);
   if (isAbsolute(resolvedName)) {
@@ -62,7 +85,9 @@ export function readVaultInstructionFile(
     throw new Error(`vault_instruction_file must not contain '..' segments: ${resolvedName}`);
   }
   const full = join(vault, resolvedName);
-  if (!existsSync(full)) return null;
+  // A pipe or a device is refused before `readable` opens it: that read would never end.
+  if (!existsSync(full) || !statSync(full).isFile()) return null;
+  if (reach !== undefined && !reach.readable(resolvedName.replaceAll("\\", "/"))) return null;
   let content: string;
   try {
     // Resolve the vault root once so the boundary check is
@@ -90,12 +115,65 @@ export function readVaultInstructionFile(
       { cause: err },
     );
   }
+  if (reach !== undefined) content = reach.shown(content);
   const lines = countLines(content);
   return Object.freeze({
     path: resolvedName,
     content,
     lines,
   });
+}
+
+/**
+ * The `purpose` the front matter of the instruction file names, as it is
+ * written there; `null` without a file or a field that is text. Throws as
+ * {@link readVaultInstructionFile} does.
+ */
+export function readVaultPurpose(
+  vault: string,
+  configPath: string,
+  reach?: VaultInstructionReach,
+): string | null {
+  const file = readVaultInstructionFile(vault, configPath, undefined, reach);
+  if (file === null) return null;
+  const purpose = parseFrontmatterText(file.content)[0]["purpose"];
+  return typeof purpose === "string" ? purpose : null;
+}
+
+/** What `line` says besides the marks that stand for private regions. */
+const saidIn = (line: string): string => line.replaceAll(PRIVATE_REGION_PLACEHOLDER, "").trim();
+
+/**
+ * `raw` as one line of at most {@link PURPOSE_MAX} characters that can stand
+ * in double quotation marks, cut at a word unless that leaves nothing said;
+ * `null` when nothing is said at all.
+ * `shown` gives a text as the caller may see it. It gets the text as written,
+ * where a folder with two spaces in its name still reads as that folder, and
+ * the whole line, because a path that is cut is not recognised. Nor is one that
+ * is joined to a word once an unseen character is gone: a text with such
+ * characters in which `tells` finds a place of the host is no purpose.
+ */
+export function purposeLine(
+  raw: string,
+  shown: (text: string) => string = (text) => text,
+  tells: (text: string) => boolean = () => false,
+): string | null {
+  const seen = raw.replace(UNSEEN_RE, "");
+  if (seen !== raw && tells(seen)) return null;
+  // Nothing unseen is left for `shown` to stumble over: with a path it was refused above.
+  // `\s` does not hold U+0085, and a path beside it would not be recognised.
+  const whole = shown(seen.replaceAll("\u0085", " "))
+    .replace(/\s+/gu, " ")
+    .replaceAll('"', "'")
+    .trim();
+  const line = shown(whole);
+  const said = saidIn(line);
+  if (said === "" || BLOCK_MARK_RE.test(said)) return null;
+  if (line.length <= PURPOSE_MAX) return line;
+  const words = line.slice(0, Math.max(line.lastIndexOf(" ", PURPOSE_MAX), 0));
+  if (saidIn(words) !== "") return words;
+  const splits = /[\uD800-\uDBFF]/.test(line.charAt(PURPOSE_MAX - 1));
+  return line.slice(0, splits ? PURPOSE_MAX - 1 : PURPOSE_MAX);
 }
 
 function resolveName(vault: string, configPath: string, override?: string): string {

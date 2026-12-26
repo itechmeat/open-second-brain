@@ -27,7 +27,7 @@ import { coerceBool, coerceFormat } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { logEntriesFor } from "./reach-events.ts";
+import { logEntriesFor, rulesCountedFor, rulesShown } from "./reach-events.ts";
 import { findingRefs } from "./hygiene-tools.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
@@ -198,10 +198,24 @@ async function toolBrainDoctor(
   )
     .openDoctor()
     .groups("exits", "pass");
+  let restorableRules: (() => number) | undefined;
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  if (
+    contextReach(ctx) === TRANSPORT_REACH.local &&
+    policy.holdsRuleRetiredUnused(vault, configPath)
+  ) {
+    const { openDream } = await import("../../core/dream/index.ts");
+    const { loadRestoreOperations, planRestore } = await openDream().groups(
+      "operations",
+      "restore",
+    );
+    const operations = await loadRestoreOperations();
+    restorableRules = () => planRestore(operations, vault, { configPath }).restorable.length;
+  }
   const result = runDoctor(
     vault,
     {
-      policy,
+      policy: await rulesCountedFor(ctx, policy),
       env: callerEnv(),
       strict,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -221,6 +235,7 @@ async function toolBrainDoctor(
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       board: await boardStoreSource(ctx.configPath ?? undefined),
+      ...(restorableRules !== undefined ? { restorableRules } : {}),
       searchOperations,
     },
     defaultConfigPath(),
@@ -449,7 +464,7 @@ async function toolBrainHealth(
     {
       configPath: defaultConfigPath(),
       board: await boardStoreSource(defaultConfigPath()),
-      policy,
+      policy: await rulesCountedFor(ctx, policy),
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),
       reach: contextReach(ctx),
@@ -571,18 +586,21 @@ async function toolBrainStatus(
   )
     .openDoctor()
     .groups("pass", "semantic");
+  const doctorPolicy = await rulesCountedFor(ctx, policy);
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
-    hygieneScan: await snapshotHygieneScan(),
+    hygieneScan: await snapshotHygieneScan((operations) => rulesCountedFor(ctx, operations)),
+    dreamOperations: (operations) => rulesCountedFor(ctx, operations),
+    ...(await rulesShown(!bounded, findingView, ctx.vault)),
     doctorPass: (target, options) => {
       const result = runDoctor(
         target,
         {
           configPath: defaultConfigPath(),
-          policy,
+          policy: doctorPolicy,
           env: callerEnv(),
           ...options,
           issuesOnly: true,

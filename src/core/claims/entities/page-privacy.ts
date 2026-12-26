@@ -15,19 +15,28 @@ import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { rowNamesPrivatePage } from "../../store/reference-privacy.ts";
 import { laneEntryInPrivate } from "../../store/lane-entry-store.ts";
 import { parseLanePage } from "../../store/lane-pages.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 
 /** Fields of an entity page that name no page: its own coordinates and stamps. */
 const ENTITY_PAGE_OPAQUE_FIELDS = opaqueFields("category", "status", "created_at", "updated_at");
 
-/** Whether any of the entity pages at `paths` is private or names a private page. */
-export function entityPagesPrivate(vault: string, paths: ReadonlyArray<string>): boolean {
+/**
+ * Whether any of the entity pages at `paths` is private or names a private
+ * page. `judged` leaves out of the fields of a page what the caller clears of
+ * private names itself before it writes the pages.
+ */
+export function entityPagesPrivate(
+  vault: string,
+  paths: ReadonlyArray<string>,
+  judged: (meta: FrontmatterMap) => FrontmatterMap = (meta) => meta,
+): boolean {
   try {
     return paths.some((path) => {
       if (laneEntryInPrivate(vault, path)) return true;
       const [meta, body] = parseLanePage(vault, path);
       return (
         isPrivateFrontmatter(meta) ||
-        rowNamesPrivatePage(vault, { fields: meta, text: body }, ENTITY_PAGE_OPAQUE_FIELDS)
+        rowNamesPrivatePage(vault, { fields: judged(meta), text: body }, ENTITY_PAGE_OPAQUE_FIELDS)
       );
     });
   } catch {

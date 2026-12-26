@@ -6,12 +6,15 @@
  * milestone do the same.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { openInstall } from "../../../src/core/install/index.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
 import { TOPIC_MILESTONE_KIND } from "../../../src/core/topics/constants.ts";
+import { openTopics } from "../../../src/core/topics/index.ts";
 import { readTopicReview, renderTopicReview } from "../../../src/core/topics/review.ts";
 import { topicReview } from "../../helpers/topic-review.ts";
 import { TopicWriteError } from "../../../src/core/topics/write.ts";
@@ -20,6 +23,7 @@ import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts"
 import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
+const { planNoteTopic } = await openTopics().note();
 const { BOARD_HOST } = await openInstall().boardHost();
 
 let f: ClosedFixture;
@@ -33,7 +37,8 @@ afterEach(() => f.cleanup());
 const SHARD = "shared/topics/dev-a/";
 const absent = newUlid(Date.UTC(2026, 10, 1));
 
-const act = (input: TopicActionInput) => runTopicAction(input, { configPath: f.configPath });
+const act = (input: TopicActionInput) =>
+  runTopicAction(input, { configPath: f.configPath, reviewOperations: topicReview });
 const show = (topic: string) =>
   runTopicShowWithPage({ action: "show", topic }, { configPath: f.configPath });
 const thrown = (run: () => unknown): Error => {
@@ -103,6 +108,54 @@ describe("a topics shard read only in part", () => {
     expect(section).toContain("could not be read in full");
     expect(section).not.toContain(SHARD);
   });
+});
+
+describe("a store that does not open", () => {
+  const folder = () => process.env["OPEN_SECOND_BRAIN_STORE_ROOT"]!;
+  beforeEach(() => writeFileSync(join(folder(), "shared", "store.json"), "{ broken"));
+
+  test("the list and the review say that nothing was read, and name the store", () => {
+    for (const action of ["list", "review"] as const) {
+      expect(act({ action })).toMatchObject({ incomplete: true, unreadable: [folder()] });
+    }
+    withPrivateWithheld(true, () => {
+      const list = act({ action: "list" });
+      expect(list["incomplete"]).toBe(true);
+      expect(list).not.toHaveProperty("unreadable");
+    });
+  });
+
+  test("a topic is refused as unreadable, not as absent, by a read and by a write", () => {
+    for (const run of [
+      () => show(known),
+      () => act({ action: "rename", topic: known, title: "New" }),
+    ]) {
+      const err = thrown(run);
+      expect(err).toBeInstanceOf(TopicWriteError);
+      expect((err as TopicWriteError).reason).toBe("unreadable");
+      expect(err.message).not.toContain("no topic");
+    }
+  });
+
+  test("a note that names a topic is told so, not that this machine has no store", () => {
+    const message = thrown(() => planNoteTopic("Shard compaction", null, f.configPath)).message;
+    expect(message).toContain("the topics could not be read whole");
+  });
+
+  test("the digest says that nothing could be asked", () => {
+    const section = renderTopicReview(readTopicReview(f.still(), f.configPath, topicReview));
+    expect(section).toContain("could not be read in full");
+  });
+});
+
+test("a store that is not there has no topics", () => {
+  process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(f.vault, "nowhere");
+  expect(act({ action: "list" })).toEqual({ action: "list", topics: [] });
+  expect(thrown(() => show(known)).message).toBe(`no topic with id ${known}`);
+  expect(readTopicReview(f.still(), f.configPath, topicReview)).toBeNull();
+  expect(thrown(() => planNoteTopic("Any", null, f.configPath)).message).toContain(
+    "this machine has none",
+  );
 });
 
 test("a milestone that may be in the unread shard is refused as such", () => {

@@ -47,7 +47,7 @@
  * instead of silently disarming the watchdog again.
  */
 
-import { createSafeguard, type Safeguard } from "../../src/core/brain/policy/index.ts";
+import type { Safeguard } from "../../src/core/brain/policy/index.ts";
 
 /**
  * The per-hook timeout every entry in `hooks/hooks.json` declares, in
@@ -98,20 +98,40 @@ export function decisionWaitMs(ceilingMs: number, elapsedMs: number): number {
 /** Operation name the cooperative ceiling reports on a timeout. */
 export const HOOK_CEILING_OPERATION = "hook";
 
+/** The shortest cooperative deadline: a budget of zero would mean none. */
+const MIN_SAFEGUARD_MS = 1;
+
 /**
  * A cooperative deadline equal to the ceiling, for synchronous work inside
- * the hook (see the module docblock). Created at the same moment as
- * {@link armProcessCeiling} so both measure from the same start.
+ * the hook (see the module docblock). Asked for at the same moment as
+ * {@link armProcessCeiling} so both measure from the same start: the time
+ * the policy module takes to load is part of it. It is loaded here, since
+ * most hooks have no such work.
  */
-export function ceilingSafeguard(ceilingMs: number, now: () => number = Date.now): Safeguard {
-  return createSafeguard({ operation: HOOK_CEILING_OPERATION, timeoutMs: ceilingMs, now });
+export async function ceilingSafeguard(
+  ceilingMs: number,
+  now: () => number = Date.now,
+): Promise<Safeguard> {
+  const askedAt = now();
+  const { createSafeguard } = await import("../../src/core/brain/policy/index.ts");
+  const timeoutMs = Math.max(MIN_SAFEGUARD_MS, ceilingMs - (now() - askedAt));
+  return createSafeguard({ operation: HOOK_CEILING_OPERATION, timeoutMs, now });
 }
+
+/**
+ * How long the exit waits for a side effect that has to load its modules
+ * first: half of {@link HOOK_CEILING_HEADROOM_MS}.
+ */
+const EXPIRE_EFFECT_MS = HOOK_CEILING_HEADROOM_MS / 2;
 
 export interface ProcessCeilingOptions {
   /** Hard deadline in milliseconds. */
   readonly ceilingMs: number;
-  /** Best-effort side effect run just before exit (e.g. an audit line). */
-  readonly onExpire?: () => void;
+  /**
+   * Best-effort side effect run just before exit (e.g. an audit line). One
+   * that answers with a promise is waited for, one second at most.
+   */
+  readonly onExpire?: () => void | Promise<void>;
   /** Exit hook; defaults to `process.exit`. Injectable for tests. */
   readonly exit?: (code: number) => void;
   /** Timer scheduler; defaults to an `unref`ed `setTimeout`. Injectable. */
@@ -131,7 +151,15 @@ export function armProcessCeiling(opts: ProcessCeilingOptions): () => void {
 
   const handle = setTimer(() => {
     try {
-      opts.onExpire?.();
+      const effect = opts.onExpire?.();
+      if (effect instanceof Promise) {
+        const waited = new Promise<void>((done) => setTimeout(done, EXPIRE_EFFECT_MS));
+        void Promise.race([effect, waited]).then(
+          () => exit(0),
+          () => exit(0),
+        );
+        return;
+      }
     } catch {
       // The audit side effect is best-effort; never let it block the exit.
     }

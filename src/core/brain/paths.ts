@@ -80,7 +80,13 @@ import {
 } from "../paths/index.ts";
 import type { ScopedRuleAxis, WriteLane } from "../paths/index.ts";
 
-export { ensureInsideVault, vaultRelative } from "../path-safety.ts";
+export {
+  assertOutsideCore,
+  closedToWriters,
+  ensureInsideVault,
+  refusalOfWriters,
+  vaultRelative,
+} from "../path-safety.ts";
 
 /** Shape of a sha256 digest as {@link writeImagePath} spells its file names. */
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;

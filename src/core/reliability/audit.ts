@@ -2,12 +2,14 @@ import { closeSync, fsyncSync, mkdirSync, openSync, writeFileSync } from "node:f
 import { basename, join } from "node:path";
 
 import {
+  REDACTION_PLACEHOLDER,
   endsWithLabel as redactorEndsWithLabel,
+  hideDeclaredInRow,
+  keyHidesValue,
   labelEnding,
   privateRegionSpans,
-  REDACTION_PLACEHOLDER,
+  readDeclaredList,
   redactRawOutput,
-  SECRET_KEYS,
 } from "../redactor.ts";
 import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
 import { resolveAppendShardId, type LedgerShardGrammar } from "../brain/ledger-shards.ts";
@@ -21,8 +23,9 @@ import { isRecordLabel } from "../store-engine/index.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { isPathInsideResolved } from "../fs/index.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { routeWrite } from "../store/store-write.ts";
-import { resolveVault } from "../config.ts";
+import { declaredListSource, resolveVault } from "../config.ts";
 // The one value this module reads at module-evaluation time is declared in
 // the leaf `path-constants.ts` and re-exported by `ledger-shards.ts` (see
 // that constant's docblock for the import cycle that motivated the move).
@@ -110,7 +113,7 @@ export function appendAuditRecord(
   if (!Number.isFinite(timestamp.getTime())) {
     throw new Error(`invalid audit timestamp: ${record.timestamp}`);
   }
-  const line = redactedAuditLine(record);
+  const line = redactedAuditLine(record, vault);
   // A trail outside the vault is device-local (the store's hook audit,
   // design D14 item 1): a store-only machine keeps writing it as a file,
   // since it is no part of the legacy tree and no other machine reads it.
@@ -124,7 +127,7 @@ export function appendAuditRecord(
     !trailInsideVault(auditRoot, effectiveVault) &&
     isStoreOnly(effectiveVault !== undefined ? { vault: effectiveVault } : {})
   ) {
-    return appendLegacyAuditLine(auditRoot, timestamp, line);
+    return appendLegacyAuditLine(auditRoot, timestamp, line, effectiveVault);
   }
   // The redacted row, exactly as written, with the trail it belongs to.
   // Every audit trail (hygiene, secret custody, hook audit, watchdog,
@@ -134,7 +137,7 @@ export function appendAuditRecord(
   // details name a private page goes to `private` only, judged by the rule
   // the Brain log events use.
   const routed = routeWrite({
-    legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line),
+    legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line, effectiveVault),
     store: () => {
       const written = JSON.parse(line) as AuditRecord;
       const row = { audit_dir: basename(auditRoot), record: written };
@@ -192,56 +195,6 @@ function keptField(top: boolean, key: string, value: unknown): boolean {
   if (key === "timestamp") return typeof value === "string";
   if (key === "ok") return typeof value === "boolean";
   return false;
-}
-
-/**
- * The words of a key, split at separators and at camel-case humps
- * (`githubToken`, `APIKey`, `x-api-key`), lower-cased.
- */
-function keyWords(key: string): string[] {
-  return key
-    .replace(/([a-z0-9])([A-Z])/gu, "$1_$2")
-    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/u)
-    .filter((word) => word !== "");
-}
-
-/** Whether `words` end with `tail`. */
-function endsWithWords(words: readonly string[], tail: readonly string[]): boolean {
-  return (
-    tail.length <= words.length &&
-    tail.every((word, k) => words[words.length - tail.length + k] === word)
-  );
-}
-
-/**
- * Whether a key's words end with a credential word ({@link SECRET_KEYS}),
- * in any case and spelling (`api_key`, `apiKey`, `APIKEY`), with any words
- * in front (`githubToken`, `db.password`) and optionally the secret half
- * of a key pair after it (`secretKey`, `secret_access_key`).
- */
-function credentialKeyWords(key: string): boolean {
-  const words = keyWords(key);
-  for (const tail of [[], ["key"], ["access", "key"]]) {
-    if (!endsWithWords(words, tail)) continue;
-    const head = words.slice(0, words.length - tail.length);
-    for (const secret of SECRET_KEYS) {
-      const parts = secret.split("_");
-      if (endsWithWords(head, parts) || head.at(-1) === parts.join("")) return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Whether a JSON entry under `key` holds a credential: the raw redactor
- * hides its value in a serialised row (`"token": …`, `"db_password": …`),
- * or the key's words end with a credential word ({@link credentialKeyWords}).
- */
-function keyHidesValue(key: string): boolean {
-  const entry = JSON.stringify({ [key]: 0 });
-  return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
 }
 
 /**
@@ -580,6 +533,30 @@ function sameShape(row: unknown, scanned: unknown): boolean {
 }
 
 /**
+ * `row` with the owner's declared words hidden in its details, the only part
+ * a caller writes in words; its other fields say who did what to which page.
+ * A text that names a private page of `vault` by such a word stays: the page
+ * decides who may read the row, now and when it is moved to a store.
+ */
+function withoutDeclaredWords(row: unknown, vault: string | undefined): unknown {
+  const list = readDeclaredList(declaredListSource().text);
+  if (list.rules.length === 0) return row;
+  const fields = row as Record<string, unknown>;
+  const names = (text: string): boolean =>
+    vault !== undefined && logRefsNamePrivatePage(vault, [text]);
+  return "details" in fields
+    ? {
+        ...fields,
+        details: hideDeclaredInRow(
+          fields["details"],
+          list,
+          (text, hidden) => names(text) && !names(hidden),
+        ),
+      }
+    : row;
+}
+
+/**
  * The audit row as written: one JSON line with every credential hidden.
  *
  * The record is first made the plain JSON tree its row is (`toJSON`
@@ -598,13 +575,13 @@ function sameShape(row: unknown, scanned: unknown): boolean {
  * included); else the line stands, every crossing reading already
  * resolved in it.
  */
-function redactedAuditLine(record: AuditRecord): string {
+function redactedAuditLine(record: AuditRecord, vault: string | undefined): string {
   const tree = JSON.parse(JSON.stringify(record)) as unknown;
   if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
     throw new Error("an audit record must be a JSON object");
   }
   const hidden = crossedTexts(rowTexts(tree));
-  const row = rebuilt(tree, hidden, { next: 0 }, true, false);
+  const row = withoutDeclaredWords(rebuilt(tree, hidden, { next: 0 }, true, false), vault);
   const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);
   if (scanned === line) return line;
@@ -641,8 +618,12 @@ function trailInsideVault(auditRoot: string, vault: string | undefined): boolean
 }
 
 /** The legacy week-shard append; returns the shard path. */
-function appendLegacyAuditLine(auditRoot: string, timestamp: Date, line: string): string {
-  mkdirSync(auditRoot, { recursive: true });
+function appendLegacyAuditLine(
+  auditRoot: string,
+  timestamp: Date,
+  line: string,
+  vault: string | undefined,
+): string {
   // Per-device week shard (t_774dea61): two synced machines appending to
   // one `<week>.jsonl` produce `*.sync-conflict-*` copies no reader
   // merges. Each device now appends to its own `<week>[.<deviceId>].jsonl`
@@ -652,6 +633,8 @@ function appendLegacyAuditLine(auditRoot: string, timestamp: Date, line: string)
     auditRoot,
     shardedFileName(isoWeekLabel(timestamp), resolveAppendShardId(), JSONL_LEDGER_EXT),
   );
+  if (vault !== undefined && vault.trim() !== "") assertOutsideCore(vault, path);
+  mkdirSync(auditRoot, { recursive: true });
   const fileDescriptor = openSync(path, "a", 0o600);
   try {
     writeFileSync(fileDescriptor, line + "\n", "utf8");

@@ -33,8 +33,10 @@
  * acceptable only because no decision authorises a write.
  */
 
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import { endpointLeavesMachine, REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import { carriesPrivateText, stripPrivateRegions } from "../redactor.ts";
+import type { ResolvedDecisionModelConfig } from "./config-types.ts";
+import { resolvedProviderEntries } from "./provider-entries.ts";
 
 /**
  * Conservative characters-per-token estimate. The hosted tokenizer yields
@@ -113,6 +115,22 @@ export type CandidateStateResult =
 /** Whether a candidate with these tokens may be sent at all. */
 export function mayLeaveMachine(visibility: ReadonlyArray<string> | null): boolean {
   return visibility !== null && !visibility.includes(REMOTE_DENY_VISIBILITY_TOKEN);
+}
+
+/** A model a text would be sent to, and the environment the request is made in. */
+export interface TextDestination {
+  readonly config: ResolvedDecisionModelConfig | null;
+  readonly env: Readonly<Record<string, string | undefined>>;
+}
+
+/**
+ * Whether a text sent to this model may reach another machine: one hosted
+ * entry in the provider chain is enough, and so is a model nobody named.
+ */
+export function decisionTextLeavesMachine(to: TextDestination | null): boolean {
+  if (to === null || to.config === null) return true;
+  const { config, env } = to;
+  return resolvedProviderEntries(config).some((entry) => endpointLeavesMachine(entry.baseUrl, env));
 }
 
 export function clip(text: string, maxChars: number): string {

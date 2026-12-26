@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "schedule": "stateAsOne-expired",
+  "row": "stateAsOne",
+  "initial": "base",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "base",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "base",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 999,
+              "deadline": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "lateStatus": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "rawDeadline": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "rawReason": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "rawStatus": {
+                "auth": "none",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "reason": "-",
+              "returned": false,
+              "status": {
+                "auth": "none",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "trial": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "trial"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "base",
+        "idx": 1,
+        "reader": 1,
+        "record": "trial",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 8,
+              "deadline": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              },
+              "lateStatus": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "unconfirmed"
+              },
+              "rawDeadline": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              },
+              "rawReason": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "rawStatus": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "unconfirmed"
+              },
+              "reason": "-",
+              "returned": false,
+              "status": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "unconfirmed"
+              },
+              "trial": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "T1"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "pass-late"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "base",
+        "idx": 2,
+        "reader": 1,
+        "record": "pass-late",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 8,
+              "deadline": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "lateStatus": {
+                "auth": "agent",
+                "rec": "RL",
+                "stamp": 11,
+                "value": "retired"
+              },
+              "rawDeadline": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              },
+              "rawReason": {
+                "auth": "agent",
+                "rec": "RL",
+                "stamp": 11,
+                "value": "expired-unconfirmed"
+              },
+              "rawStatus": {
+                "auth": "agent",
+                "rec": "RL",
+                "stamp": 11,
+                "value": "retired"
+              },
+              "reason": "expired-unconfirmed",
+              "returned": false,
+              "status": {
+                "auth": "agent",
+                "rec": "RL",
+                "stamp": 11,
+                "value": "retired"
+              },
+              "trial": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "RL", "T1"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -12,7 +12,7 @@ import { analyzeFile } from "../../scripts/test-selection/analyze.ts";
 import { prefixesOf } from "../../scripts/test-selection/sites.ts";
 import { fixtureRepo, type FixtureRepo, testFile } from "../helpers/selection-fixture.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
-import ts from "typescript";
+import ts from "typescript-api";
 
 setDefaultTimeout(60_000);
 

@@ -6,7 +6,7 @@
  * launch unbounded.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** Globals that neither load code, read files nor start a process. */
 const PLAIN_GLOBALS: ReadonlySet<string> = new Set([

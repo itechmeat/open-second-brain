@@ -14,8 +14,9 @@ import { machinePlace } from "../../core/config.ts";
  *    (`dream.apply_drafts: review`) at the next pass.
  *  - `queue reject <id> --reason <text>`: close such an item with the reason.
  *
- * Retry and cancel are a person's moves and pass the dream owner gate:
- * refused on a device that is not the owner.
+ * Approve and reject are the owner's judgment of a text: their call alone
+ * (`OWNER_VERBS`). All four pass the dream owner gate: refused on a device
+ * that is not the owner.
  */
 
 import { resolveVault } from "../../core/config.ts";
@@ -25,6 +26,7 @@ import "../../core/maintenance/board-dream-work.ts";
 import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
+import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
 import { sortedReplacer } from "../sorted-replacer.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
@@ -44,6 +46,10 @@ function writeJson(value: unknown): void {
 }
 
 export async function cmdQueue(argv: ReadonlyArray<string>): Promise<number> {
+  if (argv[0] === "-h" || argv[0] === "--help") {
+    process.stdout.write(`${DREAM_QUEUE_USAGE}\nOf approve and reject:\n${OWNER_CALL_HELP}`);
+    return EXIT.ok;
+  }
   const parsed = parseFlags(argv, {
     state: { type: "string" },
     reason: { type: "string" },

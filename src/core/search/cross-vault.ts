@@ -30,6 +30,7 @@ import { resolveIndexPath, storeIndexPath } from "../store/index-location.ts";
 import { resolveSearchConfig } from "./search-config.ts";
 import { buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
+import { newestNotes } from "./cards.ts";
 import { search } from "./search.ts";
 import { readActiveSessionFocus } from "./session-focus.ts";
 import type {
@@ -38,6 +39,7 @@ import type {
   RetrievalDegradationSink,
 } from "./retrieval-trail.ts";
 import type {
+  EarlierNote,
   SearchConfigOperations,
   ResolvedSearchConfig,
   SearchCard,
@@ -217,6 +219,7 @@ export async function searchAcrossVaults(
   // other origins are read-only sources whose index state is not the
   // question an operator asks when their own vault answers nothing.
   let activeCorpus: RetrievalCorpusStatement | null = null;
+  const beforeWindow: EarlierNote[] = [];
   let total = 0;
   // Match quality of the union, folded from the origins that answered.
   //
@@ -316,6 +319,9 @@ export async function searchAcrossVaults(
       merged.push(...outcome.results.map((result) => labelled(result, origin.label)));
       if (outcome.cards !== undefined) {
         mergedCards.push(...outcome.cards.map((card) => labelledCard(card, origin.label)));
+      }
+      for (const note of outcome.beforeWindow ?? []) {
+        beforeWindow.push(Object.freeze({ ...note, origin: origin.label }));
       }
       warnings.push(...outcome.warnings.map((warning) => `[${origin.label}] ${warning}`));
       mergeOriginDegradations(degraded, outcome.retrievalTrail?.degraded ?? []);
@@ -428,6 +434,7 @@ export async function searchAcrossVaults(
     idfWeightedCoverage: unionCoverage,
     ...(chainStop ? { chainStop } : {}),
     ...(retrievalTrail !== undefined ? { retrievalTrail } : {}),
+    ...(beforeWindow.length > 0 ? { beforeWindow: newestNotes(beforeWindow) } : {}),
   });
 }
 

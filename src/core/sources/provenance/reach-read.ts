@@ -7,20 +7,39 @@
  * by the caller and keyed by vault-relative path.
  */
 
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 import {
   declaredNoteIds,
+  insideWithheldSkill,
   listVaultNotePaths,
   parseFrontmatterWithNotices,
   quotedNotes,
   quotesReadable,
+  restatedNote,
+  rewrittenSkillOpen,
 } from "../../vault.ts";
-import { pathIsInside, posixRel } from "../../path-safety.ts";
-import { isBrainLogRel, isCompiledDigestRel } from "../../brain/path-constants.ts";
+import { resolveSkillsDir } from "../../config.ts";
+import { machineStateLocation } from "../../state/machine-state.ts";
+import { privateRegionSpans } from "../../redactor.ts";
+import { pathIsInside, posixRel, realVaultRelative } from "../../path-safety.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import {
+  isBrainLogRel,
+  isCompiledDigestRel,
+  isGeneratedListRel,
+  SWITCHED_SKILLS_DIR,
+} from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../paths/index.ts";
+import {
+  declaresVisibilityUnclearly,
+  plainVisibilityTokens,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  isRemotelyReadable,
+  visibilityIsUnclear,
+} from "../../paths/index.ts";
 import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 import { storeRecordPages } from "../../rules/memory-pages.ts";
@@ -146,6 +165,32 @@ export function storedMemoryPageText(
   return storedPageAt(cache, vault, posixRel(path))?.text ?? null;
 }
 
+/**
+ * A new cache to ask again about `paths` with: every file is read anew. The
+ * memory pages the store rebuilt for `cache` are taken over, because a build
+ * reads the whole store; only when one of `paths` is such a page, or repeats
+ * another one, are they built again as well.
+ */
+export function cacheForRecheck(
+  cache: FrontmatterCache,
+  vault: string | null,
+  paths: Iterable<string>,
+): FrontmatterCache {
+  const next: FrontmatterCache = new Map();
+  for (const path of paths) {
+    const { meta } = readCachedFrontmatterEntry(cache, vault, path);
+    if (storedPageAt(cache, vault, path) !== null || repeatsNotes(meta)) return next;
+  }
+  const built = STORED_PAGES.get(cache);
+  if (built !== undefined) STORED_PAGES.set(next, built);
+  return next;
+}
+
+/** Whether a page with this frontmatter quotes or restates another page. */
+function repeatsNotes(meta: FrontmatterMap): boolean {
+  return quotedNotes(meta).length > 0 || restatedNote(meta) !== null;
+}
+
 /** The entry of a path that names no page: unreadable, as a missing file reads. */
 const MISSING_PAGE: CachedFrontmatter = Object.freeze({ meta: {}, unreadable: true });
 
@@ -212,7 +257,8 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * `false` at remote reach whatever its frontmatter says: it compiles
  * records that may be reserved, and its own tags cannot say so. Its
  * dedicated readers render it per reader and never ask this predicate
- * about the page itself.
+ * about the page itself. The same holds of a page that lists the notes of the
+ * vault ({@link BRAIN_GENERATED_LISTS_REL}).
  *
  * A Brain log page ({@link isBrainLogRel}) answers `false` below local
  * reach for the same reason: its event bodies name reserved preference
@@ -226,9 +272,15 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * page does. Store records reach local callers only until the store has
  * per-record visibility of its own.
  *
- * A tension page is judged by the two notes it quotes as well
- * ({@link quotedNotesReadable}), unless `asksQuotes` says that the caller asks
- * about them itself.
+ * A page is judged by the notes it quotes or restates as well
+ * ({@link quotedNotesReadable}): a tension, a pledge, a distillation, an
+ * ingest summary; unless `asksQuotes` says that the caller asks
+ * about them itself. Below local reach a page of a skill, or a rewrite of one,
+ * is judged by that skill too ({@link skillKeepsPage}).
+ *
+ * Below local reach a page reached through a link inside the vault is judged
+ * at the place the link leads to as well ({@link linkedPlace}): the reader
+ * gets that file, and its path says what the spelled one does not.
  */
 export function isPathReadableAtReach(
   vault: string | null,
@@ -238,11 +290,57 @@ export function isPathReadableAtReach(
   indexedTags: ReadonlyArray<string> = [],
   asksQuotes = false,
 ): boolean {
+  if (!readableAt(vault, path, reach, frontmatterCache, indexedTags, asksQuotes)) return false;
+  if (vault === null || reach === TRANSPORT_REACH.local) return true;
+  const place = linkedPlace(vault, path);
+  return (
+    place === null ||
+    (place !== UNKNOWN_PLACE && readableAt(vault, place, reach, frontmatterCache, [], asksQuotes))
+  );
+}
+
+/** The answer of {@link linkedPlace} for a path that cannot be followed: no place judged open. */
+const UNKNOWN_PLACE = Symbol("unknown place");
+
+/**
+ * The vault-relative place the page at `path` leads to through links inside
+ * the vault, or `null` when that is the path itself or lies outside the
+ * vault, where the rules of its own path are all there is. A file of the
+ * brain has its place under `Brain/`, also where that is itself a link to
+ * another folder of the vault.
+ */
+export function linkedPlace(vault: string, path: string): string | null | typeof UNKNOWN_PLACE {
+  const rel = posixRel(path);
+  try {
+    const real = realVaultRelative(vault, rel);
+    const place = real === null ? null : underBrain(vault, real);
+    return place === rel ? null : place;
+  } catch {
+    return UNKNOWN_PLACE;
+  }
+}
+
+/** The real place `real` by its name under `Brain/` when that is a link to a folder it lies in. */
+function underBrain(vault: string, real: string): string {
+  const brain = lstatSync(join(vault, BRAIN_ROOT_REL), { throwIfNoEntry: false });
+  if (brain?.isSymbolicLink() !== true) return real;
+  const folder = realVaultRelative(vault, BRAIN_ROOT_REL);
+  return folder !== null && real.startsWith(`${folder}/`)
+    ? `${BRAIN_ROOT_REL}${real.slice(folder.length)}`
+    : real;
+}
+
+/** {@link isPathReadableAtReach} for the path as it is spelled. */
+function readableAt(
+  vault: string | null,
+  path: string,
+  reach: TransportReach,
+  frontmatterCache: FrontmatterCache,
+  indexedTags: ReadonlyArray<string>,
+  asksQuotes: boolean,
+): boolean {
   if (vault !== null && !pathIsInside(join(vault, path), vault)) return false;
-  if (
-    reach !== TRANSPORT_REACH.local &&
-    (isCompiledDigestRel(path) || isBrainLogRel(path) || isStoreRecordPath(path))
-  ) {
+  if (reach !== TRANSPORT_REACH.local && (namesNotesUnsaid(path) || isStoreRecordPath(path))) {
     return false;
   }
   const entry = readCachedFrontmatterEntry(frontmatterCache, vault, path);
@@ -250,49 +348,247 @@ export function isPathReadableAtReach(
   return (
     isRemotelyReadable(tags, reach) &&
     isRemotelyReadable(indexedTags, reach) &&
+    (reach === TRANSPORT_REACH.local ||
+      !skillKeepsPage(vault, path, entry.meta, frontmatterCache)) &&
     (asksQuotes || quotedNotesReadable(vault, entry.meta, reach, frontmatterCache))
   );
 }
 
+/** The skill folders of a vault as one call judged them (one cache), by vault. */
+const SKILL_FOLDERS = new WeakMap<FrontmatterCache, Map<string, (rel: string) => boolean>>();
+
+/**
+ * Whether a skill withheld from a reader on another machine keeps the page at
+ * `path` with it: the page lies in that skill's folder, or is a staged rewrite
+ * of it. Neither says so itself.
+ */
+function skillKeepsPage(
+  vault: string | null,
+  path: string,
+  meta: FrontmatterMap,
+  cache: FrontmatterCache,
+): boolean {
+  if (!rewriteShown(vault, meta)) return true;
+  if (vault === null) return false;
+  let byVault = SKILL_FOLDERS.get(cache);
+  if (byVault === undefined) {
+    byVault = new Map();
+    SKILL_FOLDERS.set(cache, byVault);
+  }
+  let inside = byVault.get(vault);
+  if (inside === undefined) {
+    inside = insideWithheldSkill(vault);
+    byVault.set(vault, inside);
+  }
+  return inside(join(vault, path));
+}
+
+/**
+ * {@link rewrittenSkillOpen} for the skills of this machine: those of the vault
+ * (of the device with none) and those of the configured `skills_dir`.
+ */
+export function rewriteShown(vault: string | null, meta: FrontmatterMap): boolean {
+  return rewrittenSkillOpen(vault, meta, () => {
+    const configured = resolveSkillsDir();
+    return [
+      ...(configured === null ? [] : [configured]),
+      ...(vault === null ? [join(machineStateLocation(null).root, SWITCHED_SKILLS_DIR)] : []),
+    ];
+  });
+}
+
+/**
+ * Who asks about the notes a page repeats: a reader; a sender, whose text is
+ * about to leave the machine; or a model on this machine, which gets a note
+ * whose visibility cannot be told as the owner does.
+ */
+type QuoteAsker = "reader" | "sender" | "local-model";
+
 /**
  * May a caller at `reach` read the notes a page with this frontmatter
- * quotes? {@link quotesReadable} over the notes of `vault`; a page that
- * quotes none is answered without a read.
+ * quotes or restates? {@link quotesReadable} over the notes of `vault`; a page
+ * that repeats none is answered without a read. For a sender the question is
+ * stricter: a note that holds a private region gives nothing to a page that
+ * repeats it, because the page does not say where on the note a sentence stood.
  */
 export function quotedNotesReadable(
   vault: string | null,
   meta: FrontmatterMap,
   reach: TransportReach,
   cache: FrontmatterCache,
+  asker: QuoteAsker = "reader",
+  asked: ReadonlySet<string> = new Set(),
 ): boolean {
-  if (reach === TRANSPORT_REACH.local || quotedNotes(meta).length === 0) return true;
-  if (vault === null) return false;
+  if (reach === TRANSPORT_REACH.local) return true;
+  if (!repeatsNotes(meta)) return true;
+  if (vault === null) return quotedNotes(meta).length === 0 && asker !== "sender";
   return quotesReadable(
+    vault,
     meta,
-    (rel) =>
-      quotedNotes(readCachedFrontmatterEntry(cache, vault, rel).meta).length === 0 &&
-      isPathReadableAtReach(vault, rel, reach, cache),
+    (rel) => {
+      const note = readCachedFrontmatterEntry(cache, vault, rel).meta;
+      return (
+        !asked.has(rel) &&
+        quotedNotes(note).length === 0 &&
+        (isPathReadableAtReach(vault, rel, reach, cache, [], true) ||
+          (asker === "local-model" && isOpenButUnclear(vault, rel, note))) &&
+        (asker !== "sender" || givesQuotes(vault, rel, cache)) &&
+        quotedNotesReadable(vault, note, reach, cache, asker, new Set([...asked, rel]))
+      );
+    },
     (id) => notesByDeclaredId(vault, cache).get(id) ?? [],
+    (rel) =>
+      pathIsInside(join(vault, rel), vault) &&
+      (existsSync(join(vault, rel)) || storedMemoryPageText(cache, vault, rel) !== null),
+  );
+}
+
+/**
+ * Whether the page at `path` is one the product compiles from notes and rules
+ * that may be private, without a visibility that says so: a digest, a list over
+ * the vault, a log page.
+ */
+function namesNotesUnsaid(path: string): boolean {
+  return isCompiledDigestRel(path) || isGeneratedListRel(path) || isBrainLogRel(path);
+}
+
+/** Whether only a visibility that cannot be told closes the page at `path` to a remote reader. */
+function isOpenButUnclear(vault: string, path: string, meta: FrontmatterMap): boolean {
+  return (
+    visibilityIsUnclear(meta) &&
+    pathIsInside(join(vault, path), vault) &&
+    !namesNotesUnsaid(path) &&
+    !isStoreRecordPath(path)
+  );
+}
+
+/** Whether a sentence repeated from the page at `path` may leave this machine with another page. */
+function givesQuotes(vault: string, path: string, cache: FrontmatterCache): boolean {
+  const text = pageTextAt(vault, path, cache);
+  return (
+    text !== null && !declaresVisibilityUnclearly(text) && privateRegionSpans(text).length === 0
   );
 }
 
 /**
  * The visibility tokens that say whether the page at `path` may be sent to a
- * model outside this machine, or `null` when it may not be told: the page
- * cannot be read, or it quotes a note a remote caller may not read. The tokens
- * fold in an informal privacy marker's reservation (`paths/privacy-markers.ts`),
- * so a marker-only page, which has no caller-scope token at all, is withheld
- * like a formal one.
+ * model, or `null` when it may not be told: the page cannot be read, or it
+ * repeats a note a remote caller may not read. The tokens fold in an informal
+ * privacy marker's reservation (`paths/privacy-markers.ts`), so a marker-only
+ * page, which has no caller-scope token at all, is withheld like a formal one.
+ *
+ * `leavesMachine` says that the model runs on another machine, which is what
+ * is assumed of a caller that does not say: a page whose visibility cannot be
+ * told is `null` then, the notes it repeats are held to the same, and so are a
+ * page the product compiles from notes it does not mark ({@link namesNotesUnsaid})
+ * and a page a withheld skill keeps ({@link skillKeepsPage}). A page behind a
+ * link is then judged at the place it leads to as well ({@link linkedPlace}).
  */
 export function sendableVisibility(
   vault: string | null,
   path: string,
   cache: FrontmatterCache,
+  leavesMachine = true,
 ): ReadonlyArray<string> | null {
+  const own = sendableAt(vault, path, cache, leavesMachine);
+  if (own === null || vault === null || !leavesMachine) return own;
+  const place = linkedPlace(vault, path);
+  if (place === null) return own;
+  const linked = place === UNKNOWN_PLACE ? null : sendableAt(vault, place, cache, leavesMachine);
+  return linked === null ? null : [...new Set([...own, ...linked])];
+}
+
+/** {@link sendableVisibility} for the path as it is spelled. */
+function sendableAt(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+  leavesMachine: boolean,
+): ReadonlyArray<string> | null {
+  if (leavesMachine && namesNotesUnsaid(path)) return null;
   const entry = readCachedFrontmatterEntry(cache, vault, path);
   if (entry.unreadable) return null;
-  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)) return null;
+  const asker = leavesMachine ? "sender" : "local-model";
+  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache, asker)) return null;
+  if (!leavesMachine) return plainVisibilityTokens(entry.meta);
+  const text = pageTextAt(vault, path, cache);
+  if (text === null || declaresVisibilityUnclearly(text)) return null;
+  if (skillKeepsPage(vault, path, entry.meta, cache)) return null;
   return remoteDenyVisibilityTokens(entry.meta);
+}
+
+/**
+ * Whether the page at `path` is open to a remote reader by what it says of
+ * itself, by its skill and by the notes it repeats, whatever kind of page it is. For a caller
+ * that answers for the rows of a list the product writes
+ * ({@link isPathReadableAtReach} withholds the page whole).
+ */
+export function ownWordsReadable(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): boolean {
+  const entry = readCachedFrontmatterEntry(cache, vault, path);
+  return (
+    !entry.unreadable &&
+    isRemotelyReadable(remoteDenyVisibilityTokens(entry.meta), TRANSPORT_REACH.remote) &&
+    !skillKeepsPage(vault, path, entry.meta, cache) &&
+    quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)
+  );
+}
+
+/** Why a page's text stays: the page is no page of the vault, is reserved, or its reservation is unknown. */
+export type RemoteTextRefusal = "internal" | "private" | "unreadable";
+
+/**
+ * The text of the page at `path` for a service on another machine that
+ * stores what it is sent, or why it stays here. The page rule is the one of
+ * every remote reader ({@link isPathReadableAtReach}); a page whose
+ * reservation cannot be told is refused as well. `indexed` are the tokens an
+ * index measured for text it captured earlier, `null` when it measured none.
+ * Private regions are the caller's to cut.
+ */
+export function pageTextForRemote(
+  vault: string | null,
+  path: string,
+  indexed: ReadonlyArray<string> | null,
+  cache: FrontmatterCache,
+): { readonly refusal: RemoteTextRefusal } | { readonly refusal: null; readonly text: string } {
+  if (isStoreRecordPath(path)) return { refusal: "internal" };
+  // What the index says is settled without the file: a search that finds
+  // nothing asks this of every page that waits for a vector.
+  if (indexed?.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return { refusal: "private" };
+  if (indexed === null || readCachedFrontmatterEntry(cache, vault, path).unreadable) {
+    return { refusal: "unreadable" };
+  }
+  if (!isPathReadableAtReach(vault, path, TRANSPORT_REACH.remote, cache, indexed)) {
+    const open = ownWordsReadable(vault, path, cache);
+    return { refusal: open ? "internal" : "private" };
+  }
+  const text = pageTextAt(vault, path, cache);
+  if (text === null || declaresVisibilityUnclearly(text)) return { refusal: "unreadable" };
+  const { meta } = readCachedFrontmatterEntry(cache, vault, path);
+  if (!quotedNotesReadable(vault, meta, TRANSPORT_REACH.remote, cache, "sender")) {
+    return { refusal: "private" };
+  }
+  return { refusal: null, text };
+}
+
+/** The whole text of a page, from the store or its file; `null` when it cannot be read. */
+export function pageTextAt(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): string | null {
+  const stored = storedMemoryPageText(cache, vault, path);
+  if (stored !== null) return stored;
+  if (vault === null) return null;
+  try {
+    // Strict, and without a leading byte order mark: the text as the indexer reads it.
+    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(vault, path)));
+  } catch {
+    return null;
+  }
 }
 
 /** The notes of a vault by the `id:` they declare, read once per call (one cache) and vault. */
@@ -313,7 +609,7 @@ function notesByDeclaredId(
   const known = byVault.get(vault);
   if (known !== undefined) return known;
   const notes = declaredNoteIds(
-    listVaultNotePaths(vault, { skipFiles: [] }).map((rel) => ({
+    listVaultNotePaths(vault, { skipFiles: [], judging: true }).map((rel) => ({
       rel,
       meta: readCachedFrontmatterEntry(cache, vault, rel).meta,
     })),

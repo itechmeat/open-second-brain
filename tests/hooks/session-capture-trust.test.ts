@@ -59,12 +59,13 @@ async function runHook(
   hook: string,
   payload: unknown,
   extraEnv: Record<string, string> = {},
+  args: ReadonlyArray<string> = [],
 ): Promise<Run> {
   runs += 1;
   const e = env!;
   const record = join(e.parent, `log-reads-${runs}.json`);
   const proc = Bun.spawn(
-    ["bun", "--preload", PRELOAD_SPAWNS, "--preload", PRELOAD_LOG_READS, hook],
+    ["bun", "--preload", PRELOAD_SPAWNS, "--preload", PRELOAD_LOG_READS, hook, ...args],
     {
       stdin: "pipe",
       stdout: "pipe",
@@ -126,17 +127,20 @@ function promptPayload(sessionId: string, prompt: string): Record<string, unknow
   return { hook_event_name: "UserPromptSubmit", session_id: sessionId, prompt, cwd: env!.vault };
 }
 
+/** The prompt handed over by the hook, and the worker it would have started, which reads the store. */
+async function capture(prompt: string): Promise<Run> {
+  silent(await runHook(CAPTURE, promptPayload("capture-trust", prompt)));
+  return runHook(CAPTURE, null, {}, ["--worker"]);
+}
+
 describe("session-capture trusts the verified-prefix memory", () => {
   test("the second run on a store trusts the lines the first verified, silently", async () => {
     storeEnvWithContinuityRecords("o2b-capture-trust-");
-    const first = await runHook(CAPTURE, promptPayload("capture-trust", "an ordinary prompt"));
+    const first = await capture("an ordinary prompt");
     silent(first);
     expect(first.counters.prefixes?.verifiedLines ?? 0).toBeGreaterThan(0);
 
-    const second = await runHook(
-      CAPTURE,
-      promptPayload("capture-trust", "another ordinary prompt"),
-    );
+    const second = await capture("another ordinary prompt");
     silent(second);
     expect(second.counters.prefixes?.trustedLines ?? 0).toBeGreaterThan(0);
   });

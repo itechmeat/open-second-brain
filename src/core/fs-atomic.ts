@@ -26,6 +26,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   readSync,
@@ -38,6 +39,8 @@ import {
   writeSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+
+import { BRAIN_ROOT_REL, foldSegment, isPathInside, landingPath } from "./fs/index.ts";
 
 /** Whose a file or a folder is. */
 export type FileOwner = Pick<Stats, "uid" | "gid">;
@@ -79,14 +82,19 @@ export interface AtomicWriteOptions {
   /**
    * Compare-before-write. When set, the target must still hold exactly these
    * bytes (a string) or still be absent (`null`), checked before the temp
-   * file is made and again right before the rename; otherwise the write
+   * file is made and again right before each attempt at the rename;
+   * otherwise the write
    * throws {@link FileDriftError} and the target is left untouched. An empty
    * string and an absent file are different states. `undefined` (the
    * default) keeps the unconditional overwrite.
    *
-   * The window between the final re-read and `rename(2)` stays open: it is
-   * the same advisory window `skipIfUnchanged` has, and closing it needs an
-   * OS lock that vault sync tools do not honour.
+   * With `null` the finished file is linked into place, so a file made at
+   * any moment before that is never replaced. Where no hard link can be made
+   * the rename takes its place, and a file made between the last look and
+   * that rename is replaced. For a string the window between the
+   * final re-read and `rename(2)` stays open: it is the same advisory window
+   * `skipIfUnchanged` has, and closing it needs an OS lock that vault sync
+   * tools do not honour.
    */
   readonly expectBefore?: string | null;
   /**
@@ -97,6 +105,12 @@ export interface AtomicWriteOptions {
    * steps ask here whether they still hold their lock.
    */
   readonly beforeRename?: () => void;
+  /**
+   * The target is a file only this program keeps, a cache or a page of its own
+   * at a fixed name: one that cannot be read is replaced, since no owner's note
+   * stands there.
+   */
+  readonly ownFile?: boolean;
   /**
    * The rename's retry policy ({@link renameWithRetry}): the platform whose
    * policy applies (the running one by default), and the seams its tests
@@ -526,18 +540,227 @@ export function isViewPageFile(path: string): boolean {
   }
 }
 
-/** The read errors that say no page stands at a path: nothing, a folder, or a link to itself. */
-const NO_PAGE_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ELOOP"]);
+/**
+ * The read errors that say no page stands at a path: nothing, a folder, a
+ * link to itself, or a name longer than a file can have.
+ */
+const NO_PAGE_CODES: ReadonlySet<string> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EISDIR",
+  "ELOOP",
+  "ENAMETOOLONG",
+]);
+
+/** The file that makes a folder named `Brain` the brain of a vault. */
+const BRAIN_MARK_FILE = "_brain.yaml";
+
+/** The opening line of a front matter block, and what every closing line starts with. */
+const FRONT_MATTER_OPEN_RE = /^---[^\S\n]*$/;
+const FRONT_MATTER_FENCE = "---";
 
 /**
- * Throw {@link ViewPageWriteError} when the file at `target` is a page of the
- * human view. A Windows sharing violation (a sync client that holds the page
- * for a moment) is waited out as `seams` allow, and stops the write when it
- * lasts, since the rename would wait it out too and replace the page. On
- * POSIX a note without read permission is replaced as before: a writer clears
- * its own note that way.
+ * The line by which the owner locks a page: unindented, so a field nested
+ * below another one and a line of a block text are none. Without the `u`
+ * flag, so that only the ASCII letters of the word match in either case.
  */
-function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
+const LOCK_MARK_RE = /^(["']?)locked\1\s*:\s*(["']?)true\2(?:\s+#.*)?\s*$/i;
+
+/**
+ * Whether the front matter block `text` starts with holds the mark of a
+ * locked page; undefined while the block is not closed in `text`, which for
+ * a whole page means that it has none. The block ends where
+ * `matchFrontmatterBlock` (`paths/frontmatter-block.ts`) ends it, so the
+ * mark is read from the lines the product reads the fields from.
+ */
+function lockMarkIn(text: string): boolean | undefined {
+  const start = text.startsWith("\uFEFF") ? 1 : 0;
+  const opened = text.indexOf("\n", start);
+  const first = text.slice(start, opened === -1 ? undefined : opened);
+  if (!FRONT_MATTER_OPEN_RE.test(first)) return false;
+  if (opened === -1) return undefined;
+  let marked = false;
+  for (let from = opened + 1; ;) {
+    const end = text.indexOf("\n", from);
+    if (from > opened + 1 && text.startsWith(FRONT_MATTER_FENCE, from)) return marked;
+    if (end === -1) return undefined;
+    marked ||= LOCK_MARK_RE.test(text.slice(from, end));
+    from = end + 1;
+  }
+}
+
+/** Bytes read of a page before its front matter block is known to be longer. */
+const HEAD_BYTES = 4096;
+
+/**
+ * Whether the file at `path` holds the mark, read no further than its front
+ * matter block. Each step reads four times as much, so a block that is never
+ * closed is still read in linear time.
+ */
+function fileHoldsLockMark(path: string): boolean {
+  const fd = openSync(path, "r");
+  try {
+    let head = Buffer.alloc(0);
+    for (let size = HEAD_BYTES; ; size *= 4) {
+      const chunk = Buffer.allocUnsafe(size);
+      const read = readSync(fd, chunk, 0, size, null);
+      head = Buffer.concat([head, chunk.subarray(0, read)]);
+      const marked = lockMarkIn(head.toString("utf8"));
+      if (marked !== undefined || read === 0) return marked === true;
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Whether the page at `path` is one of the product's own: it lies in a
+ * folder `Brain` that holds the file of a brain. The folder is found by the
+ * path as it is written and by the real one, and the page must really lie in
+ * it, so a link inside `Brain` to a note of the owner is no page of the
+ * product. Looked up only for a page that carries the mark or cannot be read.
+ */
+function isBrainPage(path: string): boolean {
+  const real = landingPath(path);
+  const brain = foldSegment(BRAIN_ROOT_REL);
+  for (const place of new Set([resolve(path), real])) {
+    for (let dir = dirname(place); dir !== dirname(dir); dir = dirname(dir)) {
+      if (foldSegment(basename(dir)) !== brain) continue;
+      if (!existsSync(join(dir, BRAIN_MARK_FILE))) continue;
+      if (isPathInside(real, landingPath(dir), process.platform)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A change refused because the owner locked the page: the front matter of
+ * the file says `locked: true`. The mark counts as it stands in the file and
+ * never as a caller sends it, so only an edit of the file takes it away. The
+ * product's own pages below `Brain/` and the pages of the human view are not
+ * covered.
+ */
+export class LockedPageError extends Error {
+  readonly code = "PAGE_LOCKED" as const;
+  /** Absolute path of the page, or of the folder that holds it. */
+  readonly path: string;
+
+  /** `what` says what is locked, when that is not the page at `path` itself. */
+  constructor(path: string, what = `${basename(path)} is locked by its owner`) {
+    super(
+      `${what} (PAGE_LOCKED), so it was left as it is. To allow the change, take the line \`locked: true\` ` +
+        "out of the front matter of the page in an editor, then try again",
+    );
+    this.name = "LockedPageError";
+    this.path = path;
+  }
+}
+
+/**
+ * A change refused because the page is there and cannot be read: whether its
+ * owner locked it is not known.
+ */
+export class UnreadablePageError extends Error {
+  readonly path: string;
+  /** The code of the failed read (`EACCES`). */
+  readonly code: string;
+
+  constructor(path: string, cause: unknown) {
+    const code = (cause as NodeJS.ErrnoException | null)?.code ?? "unknown error";
+    super(
+      `${basename(path)} cannot be read (${code}), so it is not known whether its owner locked ` +
+        "it, and it was left as it is. Make it readable, then try again",
+      { cause },
+    );
+    this.name = "UnreadablePageError";
+    this.path = path;
+    this.code = code;
+  }
+}
+
+/** Whether `text`, read from the page at `path`, is that of a page its owner locked. */
+export function isLockedPage(path: string, text: string): boolean {
+  return lockMarkIn(text) === true && !isViewPageText(text) && !isBrainPage(path);
+}
+
+/**
+ * {@link isLockedPage} for the page at `path`, of which only the front matter
+ * is read. No page there is none that is locked. A Windows sharing violation
+ * is waited out as `seams` allow.
+ *
+ * @throws {UnreadablePageError} when the page is there and cannot be read.
+ */
+export function isLockedPageFile(path: string, seams: RenameRetrySeams = {}): boolean {
+  if (!path.toLowerCase().endsWith(".md")) return false;
+  let locked = false;
+  try {
+    withWindowsSharingRetry(() => {
+      locked = fileHoldsLockMark(path) && isLockedPage(path, readFileSync(path, "utf8"));
+    }, seams);
+  } catch (err) {
+    if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return false;
+    if (isBrainPage(path)) return false;
+    throw new UnreadablePageError(path, err);
+  }
+  return locked;
+}
+
+/**
+ * Throw {@link LockedPageError} when the owner locked the page at `path`.
+ * For what removes or moves a file, which no writer of this module sees; a
+ * caller that holds the text of the page already hands it over.
+ *
+ * @throws {UnreadablePageError} when the page is there and cannot be read.
+ */
+export function assertPageNotLocked(path: string, text?: string): void {
+  const locked = text === undefined ? isLockedPageFile(path) : isLockedPage(path, text);
+  if (locked) throw new LockedPageError(path);
+}
+
+/**
+ * The pages below `folder` its owner locked, and what there could not be
+ * read, each as the path it has on disk, sorted; none when no folder is
+ * there. For what moves a folder whole; a link inside it is no page of it.
+ */
+export function lockedPagesUnder(folder: string): {
+  readonly locked: ReadonlyArray<string>;
+  readonly unread: ReadonlyArray<string>;
+} {
+  const locked: string[] = [];
+  const unread: string[] = [];
+  const walk = (path: string, isFolder: boolean): void => {
+    try {
+      if (!isFolder) {
+        if (isLockedPageFile(path)) locked.push(path);
+        return;
+      }
+      for (const entry of readdirSync(path, { withFileTypes: true })) {
+        if (entry.isSymbolicLink()) continue;
+        walk(join(path, entry.name), entry.isDirectory());
+      }
+    } catch (err) {
+      if (!NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) unread.push(path);
+    }
+  };
+  walk(folder, true);
+  return { locked: locked.toSorted(), unread: unread.toSorted() };
+}
+
+/**
+ * Throw when the file at `target` is a page no writer here may replace: one
+ * of the human view ({@link ViewPageWriteError}), one its owner locked
+ * ({@link LockedPageError}), or one that cannot be read, of which neither is
+ * known. A Windows sharing violation (a sync client that holds the page for a
+ * moment) is waited out as `seams` allow, and stops the write when it lasts,
+ * since the rename would wait it out too and replace the page. On POSIX a
+ * page of the product, or a file of the program (`ownFile`), is replaced
+ * without read permission: a writer clears its own page that way.
+ */
+function assertReplaceablePage(
+  target: string,
+  seams: RenameRetrySeams = {},
+  ownFile = false,
+): void {
   if (!target.toLowerCase().endsWith(".md")) return;
   let text = "";
   try {
@@ -545,11 +768,13 @@ function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
       text = readFileSync(target, "utf8");
     }, seams);
   } catch (err) {
-    if ((seams.platform ?? process.platform) !== "win32") return;
     if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return;
-    throw err;
+    if ((seams.platform ?? process.platform) === "win32") throw err;
+    if (ownFile || isBrainPage(target)) return;
+    throw new UnreadablePageError(target, err);
   }
   if (isViewPageText(text)) throw new ViewPageWriteError(target);
+  if (isLockedPage(target, text)) throw new LockedPageError(target);
 }
 
 /**
@@ -567,7 +792,7 @@ export function atomicWriteFileSync(
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
-  assertNotViewPage(target, opts.retry);
+  assertReplaceablePage(target, opts.retry, opts.ownFile);
   withTempFile(
     target,
     (fd) => {
@@ -576,15 +801,23 @@ export function atomicWriteFileSync(
       if (owner !== undefined && fstatSync(fd).uid === 0) tryChown(fd, owner.uid, owner.gid);
     },
     (tmpPath) => {
-      // Re-read right before the rename: the temp write and fsync are the
-      // slow part, and an edit that landed during them must not be lost.
-      if (expected !== undefined) assertExpectedBefore(target, expected);
+      if (expected === null) {
+        opts.beforeRename?.();
+        assertExpectedBefore(target, expected);
+        try {
+          if (linkedInto(tmpPath, target)) return;
+        } catch (err) {
+          if (!isFileDrift(err)) throw err;
+          // A name that is a link to nothing counts as absent, and is replaced.
+          assertExpectedBefore(target, expected);
+        }
+      }
       // POSIX `rename(2)` is atomic and clobbers an existing target — that's
       // exactly the "overwrite" semantic we want. No exclusivity guarantee.
       // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds
-      // the target; renameWithRetry waits that out, and asks `beforeRename`
-      // again before each attempt.
-      renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
+      // the target; the retry waits that out, and looks again before each
+      // attempt.
+      renameOverExpected(tmpPath, target, expected, opts.retry, opts.beforeRename);
     },
     opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 0o644,
     undefined,
@@ -614,6 +847,7 @@ export function atomicCopyFileSync(
 ): string {
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
+  assertPageNotLocked(target);
   const written = createHash("sha256");
   const copy = (out: number): void => {
     const from = openSync(source, "r");
@@ -635,15 +869,35 @@ export function atomicCopyFileSync(
     copy,
     (tmpPath) => {
       if (expected === null && linkedInto(tmpPath, target)) return;
-      renameWithRetry(tmpPath, target, {}, () => {
-        if (expected !== undefined) assertExpectedBefore(target, expected);
-      });
+      renameOverExpected(tmpPath, target, expected);
     },
     opts.mode ?? accessOf(target) ?? 0o644,
     undefined,
     opts.exactMode,
   );
   return written.digest("hex");
+}
+
+/**
+ * {@link renameWithRetry} over a target that still holds `expected`. It is
+ * read again right before every attempt: the temp write, the fsync and the
+ * wait of a retry are the slow part, and an edit that landed during them
+ * must not be lost. The read is a part of the attempt, so a Windows sharing
+ * violation it meets is waited out like one of the rename.
+ */
+function renameOverExpected(
+  tmpPath: string,
+  target: string,
+  expected: string | null | undefined,
+  seams: RenameRetrySeams = {},
+  beforeAttempt?: () => void,
+): void {
+  const rename = seams.rename ?? renameSync;
+  const lookAndRename = (from: string, to: string): void => {
+    if (expected !== undefined) assertExpectedBefore(to, expected);
+    rename(from, to);
+  };
+  renameWithRetry(tmpPath, target, { ...seams, rename: lookAndRename }, beforeAttempt);
 }
 
 /**
@@ -809,7 +1063,7 @@ export function atomicWriteText(
   const deadline = opts.deadline;
   // The one clock of the deadline: the page read, the rename and the directory flush.
   const clock = deadline?.now ?? Date.now;
-  assertNotViewPage(
+  assertReplaceablePage(
     targetPath,
     deadline === undefined ? {} : { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
   );
@@ -1053,6 +1307,157 @@ export interface AtomicCreateExclusiveOptions {
    * settings backups) pass `0o600` explicitly.
    */
   readonly mode?: number;
+}
+
+/** A copy of a file that is about to change could not be made, so nothing was changed. */
+export class HostCopyError extends Error {
+  constructor(file: string, why: string, options?: { readonly cause?: unknown }) {
+    super(`no copy of ${file} could be made (${why}), so it was left as it is`, options);
+    this.name = "HostCopyError";
+  }
+}
+
+/** Names tried for one copy: `<file>.bak.<ms>`, then `-2`, `-3` and so on. */
+const HOST_COPY_ATTEMPTS = 128;
+
+/**
+ * The first name beside `file` that `take` could give what is kept of it.
+ * `take` answers false for a name that is in use, and is never asked to
+ * replace one. An error names `kept`, what the name is for.
+ */
+function keptBeside(file: string, take: (name: string) => boolean, kept = file): string {
+  const base = `${file}.bak.${Date.now()}`;
+  for (let attempt = 1; attempt <= HOST_COPY_ATTEMPTS; attempt += 1) {
+    const name = attempt === 1 ? base : `${base}-${attempt}`;
+    try {
+      if (take(name)) return name;
+    } catch (err) {
+      throw new HostCopyError(kept, (err as Error).message, { cause: err });
+    }
+  }
+  throw new HostCopyError(kept, `${HOST_COPY_ATTEMPTS} names are in use`);
+}
+
+/**
+ * Write `bytes` into a new private file `copy`; false when the name is in
+ * use. Without a hard link, which some file systems lack.
+ */
+function createCopy(copy: string, bytes: Uint8Array): boolean {
+  let fd: number;
+  try {
+    fd = openSync(copy, "wx", PRIVATE_MODE);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === FILE_EXISTS_CODE) return false;
+    throw err;
+  }
+  try {
+    writeAll(fd, bytes);
+    fsyncSync(fd);
+  } catch (err) {
+    closeSync(fd);
+    unlinkWithRetry(copy);
+    throw err;
+  }
+  closeSync(fd);
+  return true;
+}
+
+/** The bytes of `file`, null when there is none. */
+function bytesOf(file: string): Buffer | null {
+  try {
+    return readFileSync(file);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+/**
+ * Run `change`, which may change the file of a host at `path`, with the
+ * bytes from before kept in a copy beside it, for a link beside the file it
+ * names. Returns the path of the copy, or null when the bytes stayed equal
+ * and the copy was taken away again. A copy that cannot be made stops the
+ * change.
+ */
+export function withHostCopy(path: string, change: () => void): string | null {
+  const file = linkedFile(path);
+  const before = bytesOf(file);
+  if (before === null) {
+    change();
+    return null;
+  }
+  const copy = keptBeside(file, (kept) => createCopy(kept, before));
+  const unchanged = (): boolean => {
+    try {
+      return bytesOf(file)?.equals(before) === true;
+    } catch {
+      // What cannot be read any more is not what stood there.
+      return false;
+    }
+  };
+  try {
+    change();
+  } catch (err) {
+    // A file another program changed meanwhile was not changed here.
+    if (isFileDrift(err) || unchanged()) {
+      unlinkWithRetry(copy);
+      throw err;
+    }
+    throw new Error(`${(err as Error).message}; ${file} as it was before is kept at ${copy}`, {
+      cause: err,
+    });
+  }
+  if (!unchanged()) return copy;
+  unlinkWithRetry(copy);
+  return null;
+}
+
+/**
+ * Give the file of a host at `path` the text `next`, or remove it for
+ * null, with the bytes from before kept beside it ({@link withHostCopy}).
+ * Returns the path of the copy; null when there was no file, or when it
+ * already holds `next` and nothing was written, or when `path` was a link
+ * and only the link was removed or replaced: the file it names stays as it is.
+ *
+ * `expectBefore` is the text the caller read, as {@link readHostFile} gives
+ * it: empty also stands for no file. Without it whatever is there now is
+ * replaced.
+ */
+export function replaceHostFile(
+  path: string,
+  next: string | null,
+  opts: AtomicWriteOptions = HOST_FILE_WRITE,
+): string | null {
+  const file = opts.followLink === true ? linkedFile(path) : path;
+  const present = bytesOf(file);
+  const read = opts.expectBefore;
+  const expectBefore = read === "" && present === null ? null : read;
+  if (expectBefore !== undefined) assertExpectedBefore(file, expectBefore);
+  if (next === null ? present === null : present?.equals(Buffer.from(next, "utf8")) === true) {
+    return null;
+  }
+  return withHostCopy(file, () => {
+    if (next !== null) {
+      atomicWriteFileSync(file, next, { ...opts, expectBefore });
+      return;
+    }
+    if (expectBefore !== undefined) assertExpectedBefore(file, expectBefore);
+    unlinkWithRetry(path);
+  });
+}
+
+/**
+ * Take what stands at `path`, a folder for one, out of the way of a file of
+ * ours: it gets a name of its own beside it, or beside `place` where a host
+ * reads everything in that folder. The name is returned.
+ */
+export function moveAside(path: string, place = path): string {
+  const take = (name: string): boolean => {
+    if (lstatSync(name, { throwIfNoEntry: false }) !== undefined) return false;
+    renameWithRetry(path, name);
+    return true;
+  };
+  return keptBeside(place, take, path);
 }
 
 /** The longest file name common file systems take, in bytes. */

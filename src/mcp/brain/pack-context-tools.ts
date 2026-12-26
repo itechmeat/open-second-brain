@@ -45,7 +45,8 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { sourceLinksShown } from "./reach-events.ts";
+import { readerRequestRuns, TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
   coerceAgentScope,
@@ -262,8 +263,9 @@ export async function toolBrainContextPack(
   // depending on which surface a caller happened to use. That argument
   // keeps its own meaning: it selects whether THIS call emits its own
   // continuity records. Fail-open as ever - a log write never breaks the
-  // pack.
-  if (adequacy !== undefined && query !== undefined) {
+  // pack. A token that may only read leaves no record, whatever the
+  // setting says.
+  if (adequacy !== undefined && query !== undefined && !readerRequestRuns()) {
     emitGatedTelemetry(resolveRecallGateTelemetry(ctx.configPath ?? undefined), () =>
       recordRecallAdequacyDemand(ctx.vault, { query, verdict: adequacy }),
     );
@@ -362,7 +364,10 @@ export async function toolBrainContextPack(
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             ...(remote
-              ? { visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)) }
+              ? {
+                  visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)),
+                  links: sourceLinksShown(ctx),
+                }
               : {}),
             maxTokens,
             ...(agentScope !== undefined ? { agentScope } : {}),
@@ -455,9 +460,12 @@ export async function toolBrainContextPack(
     })),
     skipped: report.skipped.map((s) => ({
       id: s.id,
+      path: s.path,
       tokens: s.tokens,
       reason: s.reason,
     })),
+    ...(report.truncated !== undefined ? { truncated: report.truncated } : {}),
+    ...(report.minimumBudget !== undefined ? { minimum_budget: report.minimumBudget } : {}),
     ...(report.receiptId ? { receipt_id: report.receiptId } : {}),
     ...(report.telemetryId ? { telemetry_id: report.telemetryId } : {}),
     ...(report.lanes ? { lanes: report.lanes } : {}),

@@ -6,25 +6,67 @@
  * the runtime then has to honour. When one of them is unreadable, names a
  * schema this build does not know, points at nothing, or fails to
  * compile, the declaration and the behaviour have silently diverged -
- * which is the single condition this module reports.
+ * which is the single condition this module reports. Beside it stands the
+ * folder the vault is: one that is never chosen as a vault today may hold
+ * a brain from before ({@link broadVaultIssue}).
  */
 
 import {
   BRAIN_CONFIG_SUPPORTED_VERSIONS,
   BrainConfigError,
+  broadRootOf,
+  DECLARED_PATTERNS_SETTING,
   MissingOperationError,
+  STORE_SET_ASIDE_CODE,
+  type PlatformDirsEnv,
 } from "../../paths/index.ts";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "../../fs/index.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainConfigPath } from "../paths.ts";
-import type { DoctorCheck } from "./check.ts";
+import type { DoctorCheck, StoreSideDoctorCheck } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../../store/store-only.ts";
+import { NO_LIST_ENTRY, readDeclaredList } from "../../redactor.ts";
+import { platformWord } from "../../shell-quote.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
+/**
+ * The warning for a vault that is the root of a file system, a system
+ * folder, the home folder or a folder that holds keys, or null. The brain
+ * goes on working there, so the finding names the way to a folder of its
+ * own. Below local reach nothing is said: the path tells of the machine.
+ */
+export function broadVaultIssue(
+  vault: string,
+  ctx: Parameters<typeof withholdsPrivate>[0] & { readonly platformDirsEnv: PlatformDirsEnv },
+): DoctorIssue | null {
+  if (withholdsPrivate(ctx)) return null;
+  const broad = broadRootOf(vault, ctx.platformDirsEnv);
+  if (broad === null) return null;
+  const folder = broad.example ?? "<folder>";
+  return {
+    severity: "warning",
+    code: "vault-root-broad",
+    path: vault,
+    message:
+      `the vault ${broad.what} and everything in it counts as notes. Make a folder of its own` +
+      `${broad.example === null ? "" : `, for example ${broad.example}`}; move your notes into it, ` +
+      `with the folders ${STORE_VAULT_DIR} and ${BRAIN_ROOT_REL} where they are there; then run ` +
+      `\`o2b init --vault ${platformWord(folder)}\``,
+  };
+}
+
 export const configCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, configPath, policy }, { issues }) {
+  run(ctx, { issues }) {
+    const { vault, configPath, policy } = ctx;
     // On a store-only machine the settings come from the store, so there
     // is no `_brain.yaml` to miss (design D14 item 3): the folded settings
     // are validated under the store reader's label instead.
@@ -38,6 +80,22 @@ export const configCheck: DoctorCheck = {
     // the catch arm below reports for a file that opens and does not
     // parse: the declaration could not be honoured, for a stated reason.
     const absence = fromStore ? null : configAbsence(cfgPath);
+    // A folder made beside a store: `o2b brain init` would only add files to
+    // it, and the records are in the store. Below local reach the plain finding
+    // stands: that a store holds records may rest on private ones alone.
+    const aside =
+      absence?.code === "config-missing" && !withholdsPrivate(ctx)
+        ? storeSetAside({ vault, configPath })
+        : null;
+    if (aside !== null) {
+      issues.push({
+        severity: "error",
+        code: STORE_SET_ASIDE_CODE,
+        path: aside,
+        message: `_brain.yaml is missing; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`,
+      });
+      return;
+    }
     if (absence !== null) {
       issues.push(absence);
       return;
@@ -111,6 +169,58 @@ function configAbsence(cfgPath: string): DoctorIssue | null {
     };
   }
 }
+
+/** Rising numbers in words, a run of them as its two ends: `2-4, 7`. */
+function inRanges(numbers: ReadonlyArray<number>): string {
+  const runs: Array<[first: number, last: number]> = [];
+  for (const number of numbers) {
+    const run = runs.at(-1);
+    if (run !== undefined && run[1] === number - 1) run[1] = number;
+    else runs.push([number, number]);
+  }
+  return runs.map(([first, last]) => (first === last ? `${first}` : `${first}-${last}`)).join(", ");
+}
+
+/** The code of {@link declaredPatternCheck}. */
+export const REDACTION_PATTERN_UNUSABLE_CODE = "redaction-pattern-unusable";
+
+/**
+ * The owner's list of words to hide holds an entry that is not used. The
+ * finding names entries by their number and never prints one: the list says
+ * what is sensitive. Below local reach not even the numbers are given.
+ */
+export const declaredPatternCheck: StoreSideDoctorCheck = {
+  failSoft: true,
+  run(ctx, { issues }) {
+    let text: string | undefined;
+    try {
+      text = ctx.host.discoverConfig(ctx.configPath).data[DECLARED_PATTERNS_SETTING];
+    } catch {
+      // A configuration that cannot be read is a finding of its own.
+      return;
+    }
+    const { rules, findings } = readDeclaredList(text);
+    const numbers = [...new Set(findings.map(({ entry }) => entry))];
+    if (numbers.length === 0) return;
+    let which: string;
+    if (withholdsPrivate(ctx)) which = "a declared pattern cannot be used in full. ";
+    else if (numbers.includes(NO_LIST_ENTRY)) {
+      which = "the list of declared patterns is no list, so no declared word is hidden. ";
+    } else {
+      let others = "";
+      if (rules.length === 0) others = "No declared word is hidden; ";
+      else if (rules.some(({ entry }) => !numbers.includes(entry))) {
+        others = "Every other one is in use; ";
+      }
+      which = `declared patterns that cannot be used in full: entry ${inRanges(numbers)}. ${others}`;
+    }
+    issues.push({
+      severity: "warning",
+      code: REDACTION_PATTERN_UNUSABLE_CODE,
+      message: `${which}\`o2b brain redaction list\` says why`,
+    });
+  },
+};
 
 /**
  * v0.10.9 hygiene lint, extended in v1.46.0: surface declared entries

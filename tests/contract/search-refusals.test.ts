@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { reindexStartInput } from "../../src/cli/helpers.ts";
 import { readDeviceId } from "../../src/core/config.ts";
@@ -718,10 +718,12 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/cli/brain/verbs/init.ts": 1,
   "src/cli/brain/verbs/repair.ts": 1,
   "src/cli/brain/verbs/summary.ts": 1,
-  "src/cli/dispatch.ts": 2,
+  "src/cli/dispatch.ts": 3,
+  "src/cli/install/install.ts": 1,
   "src/cli/search/helpers.ts": 1,
   "src/cli/search/verbs/query.ts": 1,
   "src/cli/setup.ts": 1,
+  "src/cli/update.ts": 1,
   "src/core/brain/doctor/active-budget-check.ts": 1,
   "src/core/board/capture.ts": 3,
   "src/core/board/dream-step.ts": 2,
@@ -766,10 +768,13 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/dream/queue/serve.ts": 3,
   "src/core/dream/trigger/check.ts": 1,
   "src/core/dream/trigger/due.ts": 1,
-  "src/core/install/doctor-readiness.ts": 4,
+  "src/core/install/adapters/copilot-cli.ts": 1,
+  "src/core/install/doctor-readiness.ts": 6,
   "src/core/install/doctor-selftest.ts": 1,
+  "src/core/install/manifest.ts": 1,
   "src/core/install/ownership-measure.ts": 1,
-  "src/core/install/update.ts": 1,
+  "src/core/install/types.ts": 1,
+  "src/core/install/update.ts": 6,
   "src/core/maintenance/ensure-current.ts": 6,
   "src/core/maintenance/pulse-operations.ts": 1,
   "src/core/maintenance/self-heal-upgrade.ts": 1,
@@ -791,7 +796,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/search/rerank-fit-check.ts": 1,
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
-  "src/core/search/self-heal.ts": 1,
+  "src/core/search/self-heal.ts": 2,
   "src/core/store-migration/auto-removal.ts": 4,
   "src/core/store-migration/auto-worker.ts": 3,
   "src/core/store-migration/backup.ts": 1,

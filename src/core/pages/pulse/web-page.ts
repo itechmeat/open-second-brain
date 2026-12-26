@@ -212,7 +212,7 @@ export interface PulseWebOutdatedServer {
   readonly installed: string;
   /** When its process started, an ISO instant. */
   readonly started: string | null;
-  /** When it was first refused, an ISO instant. */
+  /** When it was refused, an ISO instant. */
   readonly refused_at: string;
 }
 

@@ -31,6 +31,7 @@
 
 import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
 import {
+  DECLARED_PATTERNS_SETTING,
   SecretReferenceError,
   isSecretReferenceValue,
   operationConfigPath,
@@ -568,6 +569,7 @@ export function resolveDecisionModelConfig(
       allowInsecureHttp: false,
       timeoutMs: DECISION_MODEL_DEFAULTS.timeoutMs,
       hookBudgetMs: DECISION_MODEL_DEFAULTS.hookBudgetMs,
+      declaredList: config[DECLARED_PATTERNS_SETTING],
       maxStateTokens:
         preset?.defaultStateTokens ??
         preset?.maxStateTokens ??
@@ -1002,6 +1004,7 @@ export function resolveDecisionModelConfig(
     allowInsecureHttp,
     timeoutMs,
     hookBudgetMs,
+    declaredList: config[DECLARED_PATTERNS_SETTING],
     maxStateTokens,
     maxChoiceOptions: firstEntry.maxChoiceOptions,
     uses,

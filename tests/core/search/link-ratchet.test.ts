@@ -33,6 +33,7 @@ import {
 import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
+import { denyReads } from "../../helpers/deny-reads.ts";
 import { writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -265,6 +266,27 @@ describe("full-resolution precondition", () => {
     // `last_full_index_at`; the resolution state is then not provably
     // complete, so the count must be refused.
     await indexVault(config, { force: false });
+    const m = await measureFromIndex(config);
+    expect(m.measurable).toBe(false);
+    if (!m.measurable) expect(m.reason).toBe("partial-resolution");
+  });
+
+  test("a count after a forced run that could not read notes is unmeasurable", async () => {
+    const config = ratchetSearchConfig(
+      vault,
+      join(tmp, "index.sqlite"),
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+    );
+    await indexVault(config, { force: true });
+    const restore = denyReads([join(vault, "notes", "a.md")]);
+    try {
+      await indexVault(config, { force: true });
+    } finally {
+      restore();
+    }
     const m = await measureFromIndex(config);
     expect(m.measurable).toBe(false);
     if (!m.measurable) expect(m.reason).toBe("partial-resolution");

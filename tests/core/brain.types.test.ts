@@ -96,6 +96,8 @@ describe("BRAIN_* const enums", () => {
       "entity-anchor-skip",
       // today-operator-surface (t_d7be2a0c) marker write-back audit
       "attribute-write",
+      // a rule the nightly pass retired, brought back by the owner
+      "restore",
       // A2 (t_375e98fd) durability gate transient-content skip
       "durability-skip",
       // write-side-trust wave (Task 11) ambient capture withheld by consent
@@ -160,6 +162,8 @@ describe("BRAIN_* const enums", () => {
       // auto-store-migration: the automatic store migration of this
       // machine finished (written by the automatic worker only)
       "store-migration-done",
+      // the last log line of a migration before it imports anything
+      "store-migration-import",
     ]);
     const actual = new Set<string>(Object.values(BRAIN_LOG_EVENT_KIND));
     expect(actual).toEqual(expected);

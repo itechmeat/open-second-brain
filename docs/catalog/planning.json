@@ -191,17 +191,17 @@
         "Resolves the current project on each call: the linked project, else the git repository of the main worktree",
         "Shows a project's board, the common board, cards without a project or a topic, and slices of each",
         "`brain_board` acts with agent authority; the CLI twin `o2b brain board` acts with human authority",
-        "Accepts, moves, closes, defers, edits, merges, claims and notes cards; `undo` reverts the latest change",
+        "Accepts, moves, closes, defers, edits, merges, claims, notes; `add`, `check`, `open`; `undo` reverts one",
         "Closing a pledge or an obligation occurrence as done completes it through its own page",
         "`why` shows an item's project, rule, evidence, history and the grounds of a completion",
         "`export` writes a slice as text, JSON or CSV through the shared egress guard, redacting secret-shaped strings",
-        "`capture` and `add` make cards; `check` lists a task's open cards; `open` shows Obsidian, HTML or text"
+        "Edits or a commit on a request typed in Claude Code make a card, ending in Done or To do; `capture` adds more"
       ],
       "limits": [
         "Local to this machine: the board reads only this device's private shards and is shown on no other machine",
         "Needs the private partition: on a machine whose store does not hold it every action is refused",
         "Served at local reach only: `brain_board` refuses every call over a remote transport before any read",
-        "`open` opens Obsidian or a browser only on a desktop or by a set command; live quotes stay unchecked"
+        "Work outside a git checkout or in other hosts makes no card by itself; `open` needs a desktop or a set command"
       ],
       "surfaces": {
         "cli": [

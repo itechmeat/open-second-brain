@@ -14,7 +14,7 @@ import { callerEnv, loadSecretInvocation } from "../../core/runtime/index.ts";
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { reachView } from "../../core/sources/reach-view.ts";
+import { pageSendVisibility, reachView } from "../../core/sources/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { StandingRulesWriteRefusedError } from "../../core/brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
@@ -22,7 +22,15 @@ import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
-import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
+import { rpcCodeFor } from "./notes-shared.ts";
+import { refusedByBusyLock, withNoteLock } from "../../core/store/local-lock.ts";
+import { isFileDrift } from "../../core/fs-atomic.ts";
+import {
+  editablePage,
+  FrontmatterEditError,
+  editPageFrontmatter,
+  parseFrontmatter,
+} from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
 import { readLabels } from "../../core/text/index.ts";
@@ -70,6 +78,7 @@ export async function labelsSuggest(
         thresholdsPath: decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
         resolveSecret: resolveConfiguredSecret,
         pack: loadSchemaPack(ctx.vault),
+        noteVisibility: pageSendVisibility(ctx.vault),
         ...(dimensions.length > 0 ? { dimensions } : {}),
         configPath: ctx.configPath ?? defaultConfigPath(),
       },
@@ -270,19 +279,22 @@ export async function toolBrainTiers(
       throw new MCPError(INVALID_PARAMS, `brain_tiers ${op}: no open drift for ${path}`);
     }
     if (op === "restore") {
-      const absolute = vaultContainedPath(ctx.vault, path, "brain_tiers restore");
       const next: Record<string, ReturnType<typeof frontmatterValueFromSnapshot>> = {};
       for (const r of rows) {
         next[r.field] = frontmatterValueFromSnapshot(r.expected, r.field);
       }
       try {
-        editPageFrontmatter(absolute, next);
+        editPageFrontmatter(editablePage(ctx.vault, path), next, undefined, withNoteLock);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
-        throw new MCPError(
-          INVALID_PARAMS,
-          `brain_tiers restore: ${path} was left as it is: ${err.message}`,
-        );
+        const message = `brain_tiers restore: ${path} was left as it is: ${err.message}`;
+        // A note another writer holds or has just changed is no fault of the request.
+        const changed = isFileDrift(err.cause) ? "target_changed" : null;
+        const code = refusedByBusyLock(err) ? "note_busy" : changed;
+        if (code !== null) {
+          throw new MCPError(rpcCodeFor(code), message, { code, path, operations_written: 0 });
+        }
+        throw new MCPError(INVALID_PARAMS, message);
       }
       for (const r of rows) store.clearTierDrift(docId, r.field);
       return { restored: rows.map((r) => r.field), path };

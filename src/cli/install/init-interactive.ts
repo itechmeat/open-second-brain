@@ -22,7 +22,8 @@ import { defaultConfigPath, validateTimezoneName } from "../../core/config.ts";
 import { hasLegacyTree } from "../../core/store/store-only.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../../core/install/env.ts";
-import { parseFlags } from "../argparse.ts";
+import { parseFlags, vaultFolder } from "../argparse.ts";
+import { refuseBroadFolder } from "../helpers.ts";
 import "../../core/install/adapters/aider.ts";
 import "../../core/install/adapters/codex.ts";
 import "../../core/install/adapters/copilot-cli.ts";
@@ -84,6 +85,16 @@ function defaultVaultCandidates(): string[] {
     }
   }
   return Array.from(new Set(cands));
+}
+
+/** Why `path` is no folder for a vault, in the words of the refusal, or null when it may be one. */
+function broadVaultRefusal(path: string, configPath: string | undefined): string | null {
+  try {
+    refuseBroadFolder(path, configPath);
+    return null;
+  } catch (err) {
+    return (err as Error).message;
+  }
 }
 
 function hostName(): string {
@@ -177,7 +188,9 @@ export async function runWizard(opts: WizardOpts): Promise<WizardResult> {
   opts.stdout.write("=".repeat(40) + "\n\n");
 
   // 1. Vault path
-  const cands = defaultVaultCandidates();
+  const cands = defaultVaultCandidates().filter(
+    (path) => broadVaultRefusal(path, opts.configPath) === null,
+  );
   if (cands.length > 0) {
     opts.stdout.write("Detected vault candidates:\n");
     for (const [i, c] of cands.entries()) {
@@ -186,13 +199,30 @@ export async function runWizard(opts: WizardOpts): Promise<WizardResult> {
     opts.stdout.write("  N. other path\n\n");
   }
   let vault = "";
+  let ended = false;
+  const reader: WizardReader = {
+    async read() {
+      const line = await opts.reader.read();
+      ended = line === null;
+      return line;
+    },
+  };
   while (!vault) {
-    const ans = await ask(opts, "Vault path (number or path)", cands[0]);
+    const ans = await ask({ ...opts, reader }, "Vault path (number or path)", cands[0]);
     if (/^\d+$/.test(ans)) {
       const idx = parseInt(ans, 10) - 1;
       if (idx >= 0 && idx < cands.length) vault = cands[idx]!;
     } else if (ans.length > 0) {
-      vault = ans;
+      // No shell expands an answer, so its tilde is read here.
+      const named = vaultFolder(ans);
+      const refusal = broadVaultRefusal(named, opts.configPath);
+      if (refusal === null) vault = named;
+      else opts.stdout.write(`  ${refusal}\n`);
+    }
+    // Input that has ended answers no further question.
+    if (!vault && ended) {
+      opts.stdout.write("\nNo vault was named. No changes made.\n");
+      return { exitCode: 1, actions: [] };
     }
     if (!vault) opts.stdout.write("  (enter a number or a path)\n");
   }

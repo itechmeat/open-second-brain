@@ -40,9 +40,11 @@ import { dreamTriggerCheck } from "./dream-trigger-check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
 import { boardCheck, requireBoardReads } from "./board-check.ts";
-import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
+import { ruleRestoreCheck, ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
+import { privacyMarkerCheck } from "./privacy-marker-check.ts";
+import { declaredPatternCheck } from "./config-checks.ts";
 
 /** What the store-side checks call of the dream and the topics. */
 const STORE_SIDE_READ_MEMBERS = Object.freeze([
@@ -95,6 +97,8 @@ export function storeSideChecks(
 ): ReadonlyArray<StoreSideDoctorCheck> {
   const { disciplineDoctorCheck, legacyDisciplineJobsCheck } = installation;
   const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
+    // The list stands in the machine's configuration, whatever holds the brain.
+    declaredPatternCheck,
     storeCheck,
     viewWriterCheck,
     dreamOwnerCheck,
@@ -110,10 +114,13 @@ export function storeSideChecks(
     reviewObligationSharedCheck,
     boardCheck,
     ruleSubjectsCheck,
+    ruleRestoreCheck,
     repairsCheck,
     // The names of the HTTP MCP callers: the device's token map is served
     // with no vault too.
     mcpTokenAgentCheck,
+    // The notes stay files of the vault when the brain moves to the store.
+    privacyMarkerCheck,
   ]);
   return STORE_SIDE_CHECKS;
 }
@@ -138,6 +145,7 @@ export function runStoreSideDoctor(
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
+    ...(opts.restorableRules !== undefined ? { restorableRules: opts.restorableRules } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),

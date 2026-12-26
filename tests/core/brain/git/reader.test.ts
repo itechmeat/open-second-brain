@@ -20,6 +20,7 @@ import {
 } from "../../../../src/core/project-history/git/reader.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { HELD_AT_MOST_MS, heldByUnanswering } from "../../../helpers/unanswering-program.ts";
 import { runChildModule } from "./fixtures/child-module.ts";
 import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "./fixtures/layouts.ts";
 
@@ -375,3 +376,13 @@ console.log(JSON.stringify(readGitRepositoryLayout(${JSON.stringify(dir)})));`,
     expect(real(sb.root)).toBe(sb.root);
   });
 });
+
+test.skipIf(process.platform === "win32")(
+  "git that does not answer holds a process that serves others for one stretch",
+  () => {
+    const held = heldByUnanswering(tmp, "git", () => readCommits(repo, {}));
+    expect(held.answer).toBeNull();
+    expect(held.heldMs).toBeLessThan(HELD_AT_MOST_MS);
+  },
+  20_000,
+);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   checkClaudeManifest,
@@ -20,11 +20,11 @@ import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
-// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("o2b-doctor-test-home-");
-
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
+pinHome("o2b-doctor-test-home-");
 
 /**
  * Whether a real Python 3 answers on this machine, under any name the check
@@ -209,6 +209,29 @@ describe("checkHermesResolverParity", () => {
     });
     expect(r?.ok).toBe(true);
     expect(r?.message).toContain("/agreed/vault");
+  });
+
+  // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).
+  test.skipIf(!HAS_PYTHON)("a relative vault is one folder to both resolvers", () => {
+    const root = stubPluginResolver('def resolve_vault():\n    return "../agreed"\n');
+    const r = checkHermesResolverParity({
+      repoRoot: root,
+      config: writeConfig("../agreed"),
+      cwd: tmp,
+    });
+    expect(r?.message).toContain(resolve("../agreed"));
+    expect(r?.ok).toBe(true);
+  });
+
+  // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).
+  test.skipIf(!HAS_PYTHON)("a tilde the plugin leaves as it is written is a disagreement", () => {
+    const root = stubPluginResolver('def resolve_vault():\n    return "~/agreed"\n');
+    const r = checkHermesResolverParity({
+      repoRoot: root,
+      config: writeConfig("~/agreed"),
+      cwd: tmp,
+    });
+    expect(r?.ok).toBe(false);
   });
 
   // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).

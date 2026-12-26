@@ -19,6 +19,7 @@
  * all take their words from here.
  */
 
+import { OWNER_STATEMENT_FLAG } from "../store/constants.ts";
 import {
   PULSE_OUTSIDE_GROUP,
   type PulseCloseState,
@@ -518,8 +519,8 @@ const en: PulseStrings = {
   adoptionRefused: (key, open, answered) =>
     `The first write from this folder would move the 2.2.0 items of ${key} (${open} open, ` +
     `${answered} answered) into Outside projects for good. Nothing was written. Ask the owner ` +
-    `to run o2b brain pulse adopt ${key} <project> to place them, or adopt ${key} q to allow ` +
-    "the move; then write again.",
+    `to run o2b brain pulse adopt ${key} <project> ${OWNER_STATEMENT_FLAG} to place them, or ` +
+    `adopt ${key} q ${OWNER_STATEMENT_FLAG} to allow the move; then write again.`,
   adoptDone: (key, target, items) =>
     `Group ${key} now belongs to ${target} (${items} ${items === 1 ? "item" : "items"}).`,
   adoptUnknownGroup: (key) => `no group of an earlier version on the board has the key ${key}`,

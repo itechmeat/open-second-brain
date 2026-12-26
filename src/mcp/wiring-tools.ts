@@ -42,6 +42,8 @@
 
 import type { LinkedProjectStatus } from "../core/brain/portability/index.ts";
 import { defaultConfigPath } from "../core/config.ts";
+import { setImmediate as nextCallback } from "node:timers/promises";
+
 import { openInstall } from "../core/install/index.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time through this barrel, exactly as the CLI verb does.
@@ -200,13 +202,17 @@ async function viewHosts(ctx: ServerContext): Promise<Record<string, unknown>> {
     configPath: ctx.configPath ?? defaultConfigPath(),
     loadInstallBlockSafe: await openInstallBlockReader(),
   });
-  return {
-    vault_path: vaultPathField(ctx),
-    view: HOSTS_VIEW,
-    hosts: defaultRegistry
-      .list()
-      .map((adapter) => hostWiringEntry(adapter.verify(env), env.home, ctx, foldHostHome)),
-  };
+  const hosts: Record<string, unknown>[] = [];
+  for (const adapter of defaultRegistry.list()) {
+    // An adapter may wait for its host's own program: each has the whole
+    // allowance of a stretch, and other sessions are answered in between. Two
+    // callbacks, since the first may run before the loop looks at its sockets.
+    // oxlint-disable-next-line no-await-in-loop -- one host after the other
+    await nextCallback();
+    await nextCallback();
+    hosts.push(hostWiringEntry(adapter.verify(env), env.home, ctx, foldHostHome));
+  }
+  return { vault_path: vaultPathField(ctx), view: HOSTS_VIEW, hosts };
 }
 
 const WIRING_VIEW_HANDLERS: Readonly<

@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "schedule": "restoreMatches-outdated",
+  "row": "restoreMatches",
+  "initial": "late-use",
+  "maxSteps": 5,
+  "steps": ["deliver", "deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "late-use",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "late-use",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "armed": "-",
+              "asked": "-",
+              "ended": "-",
+              "endedAsked": "-",
+              "endedAuth": "none",
+              "late": true,
+              "outdated": false,
+              "result": "-",
+              "ret": "R",
+              "retAuth": "agent",
+              "shown": "-",
+              "staleAsked": false,
+              "status": "retired"
+            }
+          },
+          "seen": {
+            "1": ["R", "V"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "preview"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "late-use",
+        "idx": 1,
+        "reader": 1,
+        "record": "preview",
+        "st": {
+          "facts": {
+            "1": {
+              "armed": "-",
+              "asked": "-",
+              "ended": "-",
+              "endedAsked": "-",
+              "endedAuth": "none",
+              "late": true,
+              "outdated": false,
+              "result": "listed",
+              "ret": "R",
+              "retAuth": "agent",
+              "shown": "R",
+              "staleAsked": false,
+              "status": "retired"
+            }
+          },
+          "seen": {
+            "1": ["R", "V"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "outdated-use"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "late-use",
+        "idx": 2,
+        "reader": 1,
+        "record": "outdated-use",
+        "st": {
+          "facts": {
+            "1": {
+              "armed": "-",
+              "asked": "-",
+              "ended": "-",
+              "endedAsked": "-",
+              "endedAuth": "none",
+              "late": true,
+              "outdated": true,
+              "result": "listed",
+              "ret": "R",
+              "retAuth": "agent",
+              "shown": "R",
+              "staleAsked": false,
+              "status": "retired"
+            }
+          },
+          "seen": {
+            "1": ["R", "U", "V"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "apply"
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "deliver",
+        "choice": "late-use",
+        "idx": 3,
+        "reader": 1,
+        "record": "apply",
+        "st": {
+          "facts": {
+            "1": {
+              "armed": "-",
+              "asked": "-",
+              "ended": "-",
+              "endedAsked": "-",
+              "endedAuth": "none",
+              "late": true,
+              "outdated": true,
+              "result": "refused",
+              "ret": "R",
+              "retAuth": "agent",
+              "shown": "R",
+              "staleAsked": true,
+              "status": "retired"
+            }
+          },
+          "seen": {
+            "1": ["R", "U", "V"]
+          }
+        }
+      }
+    }
+  ]
+}

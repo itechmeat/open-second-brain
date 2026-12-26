@@ -148,7 +148,7 @@ describe("payload reach", () => {
   });
 
   test("a payload named only by a page, or by nothing, is refused remotely", async () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 10 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 10, declared: undefined });
     const reserved = registry.externalizeOversized(OTHER_BLOB).payloads[0]!.ref;
     writeFileSync(join(vault, "secret.md"), `---\nvisibility: private\n---\n\nSee ${reserved}\n`);
     const orphan = registry.externalizeOversized(BLOB).payloads[0]!.ref;
@@ -189,7 +189,7 @@ describe("payload reach", () => {
   });
 
   test("a payload chained from a remotely readable payload is readable remotely", async () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 10 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 10, declared: undefined });
     const inner = registry.externalizeOversized(OTHER_BLOB).payloads[0]!.ref;
     const outer = importTurn("s-chain", `${"word ".repeat(10)}${inner}${" pad".repeat(9000)}`);
     expect((await call(TRANSPORT_REACH.remote, { payload: outer })).error).toBeUndefined();

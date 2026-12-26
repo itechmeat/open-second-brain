@@ -3,7 +3,7 @@
  * counters: generated histories for each pair and witness, and generated
  * chains up to one hop past MAX_CHAIN_DEPTH.
  */
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
 import { openRules } from "../../../src/core/rules/index.ts";
 import { MAX_CHAIN_DEPTH, resolveChainTip } from "../../../src/core/paths/index.ts";
@@ -14,6 +14,9 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 const rules = await openRules().groups("lifecycle", "preferences", "subjects");
 
 setDefaultTimeout(120_000);
+
+// Every device sets the clock; the next test, of this file or another, reads the real one.
+afterEach(() => void setSystemTime());
 
 const SEEDS = Array.from({ length: 12 }, (_, index) => index + 1);
 
@@ -515,6 +518,103 @@ describe("rule lifecycle properties", () => {
       expect(boundaries).toBeGreaterThanOrEqual(10);
       expect(outside).toBeGreaterThanOrEqual(10);
       expect(belowLimit).toBeGreaterThanOrEqual(10);
+    } finally {
+      dev.cleanup();
+    }
+  });
+
+  test("stateAsOne: generated histories reach the owner's return, the retirement reason and the trial deadline", () => {
+    const dev = makeDevice("o2b-prop-sa-");
+    const reasons = ["user-rejected", "stale-no-evidence", "expired-unconfirmed"] as const;
+    const isoAt = (days: number): string => new Date(T1.getTime() + days * DAY).toISOString();
+    let returns = 0;
+    let reasonsReached = 0;
+    let deadlines = 0;
+    try {
+      for (const seed of SEEDS) {
+        const rand = rng(seed * 211);
+        const returned = `sa-return-${seed}`;
+        const words = `Returned rule ${seed}`;
+        dev.write(returned, `Original rule ${seed}`, { authority: "agent", topic: "property" });
+        dev.retire(returned, "user-rejected", "human");
+        dev.write(returned, words, {
+          authority: "human",
+          overwrite: true,
+          topic: "property",
+        });
+        const reads = 1 + Math.floor(rand() * 3);
+        for (let i = 0; i < reads; i += 1) {
+          dev.write(returned, `Agent reading ${seed}-${i}`, {
+            authority: "agent",
+            overwrite: true,
+            topic: "property",
+          });
+        }
+        expect(prefState(dev, returned)?.fields["status"]).toBe("confirmed");
+        returns += 1;
+
+        const reason = reasons[Math.floor(rand() * reasons.length)]!;
+        const kept = `sa-reason-${seed}`;
+        dev.write(kept, `Retired rule ${seed}`, { authority: "agent", topic: "property" });
+        dev.retire(kept, reason, reason === "user-rejected" ? "human" : "agent");
+        expect(prefState(dev, kept)?.fields).toMatchObject({
+          status: "retired",
+          retired_reason: reason,
+        });
+        reasonsReached += 1;
+
+        const trial = `sa-trial-${seed}`;
+        const trialWords = `Trial rule ${seed}`;
+        const base = 10 + Math.floor(rand() * 40);
+        const D1 = isoAt(base);
+        const D2 = isoAt(base + 5 + Math.floor(rand() * 20));
+        const D3 = isoAt(base + 50 + Math.floor(rand() * 20));
+        dev.write(trial, trialWords, {
+          authority: "agent",
+          status: "unconfirmed",
+          until: D1,
+          topic: "property",
+        });
+        dev.write(trial, trialWords, {
+          authority: "human",
+          status: "unconfirmed",
+          until: D2,
+          overwrite: true,
+          topic: "property",
+        });
+        const refreshes = 1 + Math.floor(rand() * 3);
+        for (let i = 0; i < refreshes; i += 1) {
+          dev.write(trial, trialWords, {
+            authority: "agent",
+            status: "unconfirmed",
+            until: D1,
+            overwrite: true,
+            topic: "property",
+          });
+        }
+        expect(prefState(dev, trial)?.fields["unconfirmed_until"]).toBe(D2);
+        if (rand() < 0.5) {
+          dev.write(trial, trialWords, {
+            authority: "human",
+            overwrite: true,
+            topic: "property",
+          });
+        } else {
+          dev.retire(trial, "stale-no-evidence", "agent");
+        }
+        dev.write(trial, trialWords, {
+          authority: "agent",
+          status: "unconfirmed",
+          until: D3,
+          overwrite: true,
+          topic: "property",
+        });
+        expect(prefState(dev, trial)?.fields["unconfirmed_until"]).toBe(D3);
+        deadlines += 1;
+      }
+      expect(returns).toBeGreaterThanOrEqual(10);
+      expect(reasonsReached).toBeGreaterThanOrEqual(10);
+      expect(deadlines).toBeGreaterThanOrEqual(10);
     } finally {
       dev.cleanup();
     }

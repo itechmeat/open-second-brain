@@ -29,7 +29,7 @@
  * Corrections fold like every register: authority, then the later clock.
  */
 
-import { shellWord } from "../shell-quote.ts";
+import { shellWord } from "../text/index.ts";
 import { AUTHORITY_FIELD } from "../store-engine/index.ts";
 import { PREFERENCE_SET_KIND } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";

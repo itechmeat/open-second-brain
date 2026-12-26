@@ -371,17 +371,40 @@ describe("extractHtml - parts", () => {
   test("a credential in a heading or a title is redacted before the cap", () => {
     const key = fakeCredential("sk-", "live-9f8e7d6c5b4a3210");
     const password = fakeCredential("hunter", "2pass");
+    const loginValue = fakeCredential("a1B2c3D4", "e5F6g7H8");
     const result = extracted(
       `<title>api_key=${key}</title><h1>api_key=${key}</h1>` +
         `<h2>https://admin:${password}@db.example</h2>` +
-        `<h3>${"x".repeat(HTML_HEADING_MAX_CHARS - 25)} https://admin:${password}@db.example</h3><p>x</p>`,
+        `<h3>${"x".repeat(HTML_HEADING_MAX_CHARS - 25)} https://admin:${password}@db.example</h3><p>x</p>` +
+        `<h3>${"x".repeat(HTML_HEADING_MAX_CHARS - 35)} https://x.example/login/${loginValue}</h3><p>x</p>`,
     );
     const visible = JSON.stringify({ title: result.title, parts: result.parts });
-    for (const leaked of [key, password, password.slice(0, 5)])
+    for (const leaked of [key, password, password.slice(0, 5), loginValue.slice(0, 5)])
       expect(visible).not.toContain(leaked);
     expect(result.title).toContain(REDACTION_PLACEHOLDER);
     expect(result.parts[0]?.heading).toContain(REDACTION_PLACEHOLDER);
     expect(renderPartsSection(result)).not.toContain(password);
+  });
+
+  test("a one-time code on a line of its own in a heading or a title is hidden before the fold", () => {
+    const lines = ["Verification code", "Please enter it below", "123456"];
+    const kept = `Verification code Please enter it below ${REDACTION_PLACEHOLDER}`;
+    for (const [end, tag] of [
+      ["\n", "<br>"],
+      ["\r\n   ", "<br/>\n  "],
+    ] as const) {
+      const result = extracted(
+        `<title>${lines.join(end)}</title><h1>${lines.join(tag)}</h1><p>x</p>`,
+      );
+      expect(result.title).toBe(kept);
+      expect(result.parts[0]?.heading).toBe(kept);
+    }
+    // Words a line break parts still name the code, and other lines are only folded.
+    expect(extracted("<h1>123456 is<br>your login code</h1>").parts[0]?.heading).toBe(
+      `${REDACTION_PLACEHOLDER} is your login code`,
+    );
+    const plain = extracted("<title>Invoice\n 123456</title><h1>Invoice<br>123456</h1>");
+    expect([plain.title, plain.parts[0]?.heading]).toEqual(["Invoice 123456", "Invoice 123456"]);
   });
 
   describe("a huge heading or title is redacted in a bounded window", () => {

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { hookPairs } from "../../helpers/hook-names.ts";
 import { CLI_COMMAND_MANIFEST } from "../../../src/cli/command-manifest.ts";
 import type { CliCommandManifest } from "../../../src/cli/registrations/compose.ts";
 import { runSelfHealUpgrade } from "../../helpers/upgrade.ts";
@@ -63,23 +64,6 @@ function drift(live: ReadonlyArray<string>, table: Readonly<Record<string, unkno
     unclassified: [...subjects].filter((name) => !rows.has(name)).toSorted(),
     stale: [...rows].filter((name) => !subjects.has(name)).toSorted(),
   };
-}
-
-/** Every `event:hook` pair `hooks/hooks.json` runs. */
-function hookPairs(): string[] {
-  const config = JSON.parse(readFileSync(join(REPO_ROOT, "hooks", "hooks.json"), "utf8")) as {
-    hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>;
-  };
-  const out = new Set<string>();
-  for (const [event, groups] of Object.entries(config.hooks)) {
-    for (const group of groups) {
-      for (const hook of group.hooks) {
-        const name = /o2b-hook ([\w-]+)/.exec(hook.command)?.[1];
-        if (name !== undefined) out.add(`${event}:${name}`);
-      }
-    }
-  }
-  return [...out];
 }
 
 /**
@@ -170,7 +154,7 @@ describe("the census covers every writer, in both directions", () => {
     expect(mismatched).toEqual([]);
   });
 
-  test("every hook of hooks.json has exactly one row", () => {
+  test("every hook a host or the worker of a session's end runs has exactly one row", () => {
     expect(drift(hookPairs(), HOOK_CENSUS)).toEqual({ unclassified: [], stale: [] });
   });
 

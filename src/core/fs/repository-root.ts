@@ -22,8 +22,19 @@
  * `reader.ts` is reused: every function there starts `git`.
  */
 
-import { closeSync, constants, fstatSync, openSync, readSync, statSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+
+import { isPathInside } from "./path-inside.ts";
 
 /** The largest `.git` or `commondir` file read, in bytes. */
 const POINTER_MAX_BYTES = 4096;
@@ -101,10 +112,24 @@ function rootFromGitFile(d: string): RepositoryRoot {
     const main = dirname(commonDir);
     return { name: basename(main), folder: main, checkout: d, gitDir: commonDir };
   }
-  const bare = /\.git$/i.test(name) ? name.slice(0, -".git".length) : name;
+  const bare = bareName(name);
   return bare === ""
     ? { ...own, gitDir: commonDir }
     : { name: bare, folder: commonDir, checkout: d, gitDir: commonDir };
+}
+
+function bareName(name: string): string {
+  return /\.git$/i.test(name) ? name.slice(0, -".git".length) : name;
+}
+
+/**
+ * The repository `folder` is when it is a bare one, or `null`. No walk finds
+ * it: only the `.git` file of a linked worktree leads to it.
+ */
+export function bareRepositoryRoot(folder: string): RepositoryRoot | null {
+  const name = bareName(basename(folder));
+  const isBare = name !== "" && gitEntry(folder) === null && firstLine(join(folder, "HEAD"));
+  return isBare ? { name, folder, checkout: folder, gitDir: folder } : null;
 }
 
 /** The repository root of `dir` (see the module docblock), or `null` when it is in no repository. */
@@ -156,4 +181,42 @@ function nameFromGitFileBefore(d: string): string {
   if (name === ".git") return basename(dirname(commonDir)) || basename(d);
   const bare = name.endsWith(".git") ? name.slice(0, -".git".length) : name;
   return bare === "" ? basename(d) : bare;
+}
+
+/** The temp roots of this process's system. */
+export const systemTempRoots = (): ReadonlyArray<string> => [tmpdir(), "/tmp", "/var/tmp"];
+
+/** Where a folder that is no project's lies. */
+export interface NoProjectPlaces {
+  readonly homeDir: string;
+  readonly tempRoots: ReadonlyArray<string>;
+  readonly vault: string | null;
+}
+
+/**
+ * Whether `folder` is no project's: the home folder, a file system root, a
+ * temp root, or inside the vault. Neither a link nor a repository in such a
+ * folder names a project.
+ */
+export function isNoProjectFolder(folder: string, places: NoProjectPlaces): boolean {
+  const path = realOrResolved(folder);
+  if (dirname(path) === path) return true;
+  if ([places.homeDir, ...places.tempRoots].some((place) => isSamePath(path, place))) return true;
+  const { vault } = places;
+  return vault !== null && isPathInside(path, realOrResolved(vault), process.platform);
+}
+
+/** The real path, or the resolved path when it cannot be resolved. */
+export function realOrResolved(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Whether the real path `path` is what `other` leads to. */
+function isSamePath(path: string, other: string): boolean {
+  const real = realOrResolved(other);
+  return isPathInside(path, real, process.platform) && isPathInside(real, path, process.platform);
 }

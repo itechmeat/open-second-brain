@@ -231,10 +231,13 @@ function resolveKeys(config: ResolvedEmbeddingConfig, fallbackKey: string): stri
 export interface OpenAICompatProviderOptions {
   /** Override default `[1000, 2000]` ms backoffs (used by tests). */
   readonly backoffMs?: ReadonlyArray<number>;
+  /** Whether the configured endpoint is on this machine; the factory answers it. */
+  readonly textStaysOnMachine?: boolean;
 }
 
 export class OpenAICompatProvider implements EmbeddingProvider {
   readonly name = "openai-compat";
+  readonly textStaysOnMachine: boolean;
   readonly model: string;
   private _dimension: number | null;
   private readonly config: ResolvedEmbeddingConfig;
@@ -252,6 +255,7 @@ export class OpenAICompatProvider implements EmbeddingProvider {
 
   constructor(config: ResolvedEmbeddingConfig, opts?: OpenAICompatProviderOptions) {
     this.config = config;
+    this.textStaysOnMachine = opts?.textStaysOnMachine === true;
     this.http = resolveHttp(config);
     this.model = config.model!;
     this._dimension = config.dimension;
@@ -521,18 +525,19 @@ export class OpenAICompatProvider implements EmbeddingProvider {
       );
     }
 
-    let json: OpenAiEmbeddingResponse;
+    // An empty body parses as `null` in this runtime, not as an error.
+    let json: OpenAiEmbeddingResponse | null;
     try {
-      json = (await response.json()) as OpenAiEmbeddingResponse;
+      json = (await response.json()) as OpenAiEmbeddingResponse | null;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new SearchError("EMBEDDING_PROVIDER_HTTP", `embedding response not JSON: ${msg}`);
     }
 
-    if (!Array.isArray(json.data) || json.data.length !== texts.length) {
+    if (!Array.isArray(json?.data) || json.data.length !== texts.length) {
       throw new SearchError(
         "EMBEDDING_PROVIDER_HTTP",
-        `embedding response shape: expected ${texts.length} vectors, got ${json.data?.length ?? "none"}`,
+        `embedding response shape: expected ${texts.length} vectors, got ${json?.data?.length ?? "none"}`,
       );
     }
 

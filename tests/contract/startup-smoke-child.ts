@@ -21,16 +21,11 @@ export type SmokeExclusion =
   | { readonly kind: "entry"; readonly reason: string }
   | { readonly kind: "host-sdk"; readonly reason: string; readonly package: string };
 
-/** The bootstrap entry file: it installs dependencies and runs the product when loaded. */
+/** The bootstrap entry file: it installs dependencies and runs the product when it is the entry. */
 const BOOTSTRAP_ENTRY = "src/cli/deps-bootstrap.ts";
 
 /** The modules the child never loads, keyed by path with forward slashes. */
 export const SMOKE_EXCLUSIONS: Readonly<Record<string, SmokeExclusion>> = Object.freeze({
-  [BOOTSTRAP_ENTRY]: {
-    kind: "entry",
-    reason:
-      "Entry file of a self-start: it installs dependencies and runs the command line when loaded.",
-  },
   "src/openclaw/index.ts": {
     kind: "host-sdk",
     reason: "Imports the plugin SDK of its host, which this package does not install.",

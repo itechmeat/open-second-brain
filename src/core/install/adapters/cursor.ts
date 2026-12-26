@@ -13,9 +13,9 @@ import { join } from "node:path";
 
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import { defaultRegistry } from "../registry.ts";
-import type { InstallEnv } from "../types.ts";
+import type { HostPlace } from "../types.ts";
 
-function configPath(env: InstallEnv): string {
+function configPath(env: HostPlace): string {
   return join(env.home, ".cursor", "mcp.json");
 }
 
@@ -23,6 +23,8 @@ export const cursorAdapter = createJsonMcpAdapter({
   target: "cursor",
   label: "Cursor",
   resolveConfigPath: configPath,
+  // Beside `command`, `args` and `env`: https://cursor.com/docs/mcp
+  hostKeys: ["type", "envFile"],
   postNotes: ["Restart the Cursor app to load the new MCP servers."],
   notes: ["scope: user-global (~/.cursor/mcp.json)"],
 });

@@ -351,6 +351,89 @@ describe("o2b brain entity prune - advisory classes are opt-in (recall-quality M
   });
 });
 
+describe("o2b brain entity distinct", () => {
+  const run = (...args: string[]) => runCli(["brain", "entity", ...args], { env: env() });
+
+  async function pair(): Promise<void> {
+    for (const name of ["Ada Lovelace", "Ada K. Lovelace"]) {
+      expect((await run("set", "people", name)).returncode).toBe(0);
+    }
+  }
+
+  test("records the pair once, shows it on both entities and takes it back", async () => {
+    await pair();
+    const first = await run("distinct", "Ada Lovelace", "ent-people-ada-k-lovelace");
+    expect([first.returncode, first.stdout]).toEqual([
+      0,
+      "ent-people-ada-lovelace and ent-people-ada-k-lovelace are held apart\n",
+    ]);
+    const again = await run("distinct", "Ada K. Lovelace", "Ada Lovelace", "--json");
+    expect(JSON.parse(again.stdout)).toMatchObject({ held_apart: true, changed: false });
+    for (const [name, other] of [
+      ["Ada Lovelace", "ent-people-ada-k-lovelace"],
+      ["Ada K. Lovelace", "ent-people-ada-lovelace"],
+    ] as const) {
+      const got = await run("get", name, "--json");
+      expect(JSON.parse(got.stdout)).toMatchObject({ not_same_as: [other], relations: [] });
+      expect((await run("get", name)).stdout).toContain(`not the same as: ${other}`);
+    }
+    const undo = await run("distinct", "Ada Lovelace", "Ada K. Lovelace", "--undo", "--json");
+    expect(JSON.parse(undo.stdout)).toMatchObject({ held_apart: false, changed: true });
+    expect((await run("list", "--json")).stdout).not.toContain("not_same_as");
+  });
+
+  test("an unknown name exits 2, one entity twice and a missing side are refused", async () => {
+    await pair();
+    const unknown = await run("distinct", "Ada Lovelace", "Grace Hopper");
+    expect([unknown.returncode, unknown.stderr]).toEqual([2, 'entity not found: "Grace Hopper"\n']);
+    const twice = await run("distinct", "Ada Lovelace", "ent-people-ada-lovelace");
+    expect(twice.returncode).toBe(1);
+    expect(twice.stderr).toContain("both sides are ent-people-ada-lovelace");
+    expect((await run("distinct", "Ada Lovelace")).returncode).toBe(1);
+  });
+
+  test("a merge refuses the pair under --force and carries the pairs of the dropped page", async () => {
+    await pair();
+    expect((await run("set", "people", "Countess Ada")).returncode).toBe(0);
+    await run("distinct", "Ada K. Lovelace", "Countess Ada");
+    const refs = ["merge", "Ada Lovelace", "Countess Ada", "--force"];
+    const preview = await run(...refs, "--dry-run");
+    expect(preview.stdout).toContain("and so from the survivor: ent-people-ada-k-lovelace");
+    const hash = /plan-hash: (\w+)/.exec(preview.stdout)![1]!;
+    expect((await run(...refs, "--expect-hash", hash)).returncode).toBe(0);
+    const kept = ["Ada Lovelace", "Ada K. Lovelace"];
+    const refused = await run("merge", ...kept, "--force", "--dry-run", "--json");
+    expect(refused.returncode).toBe(1);
+    expect(JSON.parse(refused.stdout)).toMatchObject({ ok: false, code: "held-apart" });
+  });
+
+  test("a rollback to the point a merge names takes the records it moved back too", async () => {
+    await pair();
+    expect((await run("set", "people", "Countess Ada")).returncode).toBe(0);
+    await run("distinct", "Ada K. Lovelace", "Countess Ada");
+    const folder = join(vault, "Brain", "entities", "people");
+    const pages = () =>
+      readdirSync(folder)
+        .toSorted()
+        .map((name) => [name, readFileSync(join(folder, name), "utf8")]);
+    const before = pages();
+    const refs = ["merge", "Ada Lovelace", "Countess Ada", "--force"];
+    const hash = /plan-hash: (\w+)/.exec((await run(...refs, "--dry-run")).stdout)![1]!;
+    const merged = await run(...refs, "--expect-hash", hash, "--json");
+    const { snapshot_run_id: point } = JSON.parse(merged.stdout) as { snapshot_run_id: string };
+    expect(pages()).not.toEqual(before);
+    const back = await runCli(["brain", "rollback", point, "--force-rollback", "--yes"], {
+      env: env(),
+    });
+    expect([back.returncode, back.stderr]).toEqual([0, ""]);
+    expect(pages()).toEqual(before);
+  });
+
+  test("the entity help names the command", () => {
+    expect(VERB_HELP["entity"]).toContain("distinct <a> <b> [--undo] [--json]");
+  });
+});
+
 describe("o2b brain entity merge", () => {
   async function seedMergePair(): Promise<{ keepId: string; dropId: string; dropPath: string }> {
     const keep = await runCli(
@@ -475,8 +558,8 @@ describe("o2b brain entity merge", () => {
     expect(auditText()).toContain('"actor":"test-agent"');
     expect(auditText()).not.toContain('"actor":"unknown"');
 
-    // A blank --agent normalizes away to the configured agent too - it is
-    // not a null actor smuggled into the audit record.
+    // A blank --agent is refused before anything is merged - it is not a
+    // null actor smuggled into the audit record.
     const second = await runCli(["brain", "entity", "set", "people", "Grace Hopper"], {
       env: env(),
     });
@@ -497,6 +580,7 @@ describe("o2b brain entity merge", () => {
       { env: env() },
     );
     const { plan_hash: secondHash } = JSON.parse(secondPreview.stdout) as { plan_hash: string };
+    const audited = auditText();
     const blankAgent = await runCli(
       [
         "brain",
@@ -513,9 +597,9 @@ describe("o2b brain entity merge", () => {
       ],
       { env: env() },
     );
-    expect(blankAgent.returncode).toBe(0);
-    expect(auditText()).not.toContain('"actor":"unknown"');
-    expect(auditText()).toContain('"actor":"test-agent"');
+    expect(blankAgent.returncode).toBe(2);
+    expect(blankAgent.stderr).toContain("--agent was given without a value");
+    expect(auditText()).toBe(audited);
   });
 
   test("--json without --force refuses as structured consent-required JSON", async () => {

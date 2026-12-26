@@ -14,11 +14,17 @@
 /** One render pass over an open store. */
 export interface ViewPassGroup extends Pick<typeof import("./render.ts"), "runViewPass"> {}
 
-/** The pass a trigger starts, and the report of it. */
-export interface ViewAutoGroup extends Pick<
-  typeof import("./auto-render.ts"),
-  "autoViewAudit" | "describeAutoView" | "requireAutoViewPass" | "runAutoViewPass"
-> {}
+/** The pass a trigger starts, the report of it, and its limits in a process of its own. */
+export interface ViewAutoGroup
+  extends
+    Pick<
+      typeof import("./auto-render.ts"),
+      "autoViewAudit" | "describeAutoView" | "requireAutoViewPass" | "runAutoViewPass"
+    >,
+    Pick<typeof import("./constants.ts"), "VIEW_WORKER_BUDGET_MS" | "VIEW_WORKER_CEILING_MS"> {}
+
+/** Whether a session start owes a pass. */
+export interface ViewStartGroup extends Pick<typeof import("./start-pass.ts"), "claimStartPass"> {}
 
 /** The step a dream pass ends with. */
 export interface ViewDreamStepGroup extends Pick<
@@ -70,6 +76,7 @@ export interface ViewPulsePageGroup extends Pick<
 export interface ViewGroups {
   readonly pass: ViewPassGroup;
   readonly auto: ViewAutoGroup;
+  readonly start: ViewStartGroup;
   readonly dreamStep: ViewDreamStepGroup;
   readonly writer: ViewWriterGroup;
   readonly writerFacts: ViewWriterFactsGroup;
@@ -111,12 +118,23 @@ export function openView(): ViewHandle {
       };
     },
     async auto(): Promise<ViewAutoGroup> {
-      const autoRender = await import("./auto-render.ts");
+      const [autoRender, constants] = await Promise.all([
+        import("./auto-render.ts"),
+        import("./constants.ts"),
+      ]);
       return {
+        VIEW_WORKER_BUDGET_MS: constants.VIEW_WORKER_BUDGET_MS,
+        VIEW_WORKER_CEILING_MS: constants.VIEW_WORKER_CEILING_MS,
         autoViewAudit: autoRender.autoViewAudit,
         describeAutoView: autoRender.describeAutoView,
         requireAutoViewPass: autoRender.requireAutoViewPass,
         runAutoViewPass: autoRender.runAutoViewPass,
+      };
+    },
+    async start(): Promise<ViewStartGroup> {
+      const startPass = await import("./start-pass.ts");
+      return {
+        claimStartPass: startPass.claimStartPass,
       };
     },
     async dreamStep(): Promise<ViewDreamStepGroup> {

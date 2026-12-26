@@ -89,6 +89,15 @@ opt-out never applies to a base URL that comes from a provider profile
 registered with `o2b search provider add`; set the URL in config or env
 instead. Every run that uses it prints one stderr warning per endpoint.
 
+**Tell the user what the provider will get.** An endpoint on another
+machine, one in the local network included, is sent the text of the pages
+that are not private. Private pages, pages whose visibility cannot be
+told, pages that repeat one of these (a tension, a pledge, a distillation),
+logs, lists of notes, store records and text inside a `private` tag are not sent; search
+finds them by words only. To have them found by meaning too, the provider
+has to be on this machine (`localhost`, `127.0.0.1`, `::1`, or
+`embedding_provider: local`). Text sent before cannot be called back.
+
 **Never invent or echo the key.** Write a placeholder, then ask the
 user to paste their key in place of it. Recheck with `o2b search
 check` after the user confirms.
@@ -121,8 +130,11 @@ until it is updated. Declaring a price never triggers a reindex.
 
 ### Declare the model's input window (uncurated models)
 
-A search query longer than the model's input window is cut to it before
-the embed and the trail names `semantic-query-truncated`. The window
+A search query of 500 characters or more, or one longer than the model's
+input window, is embedded by its last question, else its last sentence,
+else its end, and the trail names `semantic-query-shortened`. What is
+still longer than the window is cut to it before the embed, its end is
+kept, and the trail names `semantic-query-truncated`. The window
 comes from the curated model table; for a model it does not list the
 window is unknown and nothing is cut, so a serving stack that truncates
 silently or refuses long inputs does so unannounced. When the user knows

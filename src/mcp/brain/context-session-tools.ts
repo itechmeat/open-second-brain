@@ -20,6 +20,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "../tool-error-codes.ts";
 import { type ServerContext } from "../tool-contract.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceStr, coerceInt, unknownOperationError } from "../coerce.ts";
 
 export async function toolBrainWriteSession(
@@ -42,11 +43,29 @@ export async function toolBrainWriteSession(
     approveSession,
     dispatchSubmit,
     listWriteSessions,
+    noSourcePageNamed,
     openArtifactSession,
     openPanelSession,
     readWriteSession,
     sessionEnvelope,
+    sessionNamesSourcePage,
+    sessionTargetWithheld,
   } = await (await import("../../core/brain/notes/index.ts")).openNotes().session();
+  const readable = readableAtContextReachOrUndefined(ctx);
+  /** The session id, refused like an unknown one while the caller may not read its target. */
+  const requireReadableSession = (): string => {
+    const id = requireSessionId();
+    const target = readWriteSession(ctx.vault, id, new Date().toISOString()).session?.targetPath;
+    if (target !== undefined && sessionTargetWithheld(ctx.vault, target, readable)) {
+      throw unknownSession(id);
+    }
+    return id;
+  };
+  /** The source page lookup of a commit; the ingest loads only when the text is a source page. */
+  const sourcePagesFor = async (sessionId: string, artifact?: string) =>
+    sessionNamesSourcePage(ctx.vault, { sessionId, artifact })
+      ? await (await import("../rule-claims-operations.ts")).sourcePageLookup(readable)
+      : noSourcePageNamed;
   try {
     switch (op) {
       case "open": {
@@ -68,6 +87,7 @@ export async function toolBrainWriteSession(
               agent,
               topic,
               requireReview,
+              readable,
               ...(personas && personas.length > 0 ? { personas } : {}),
               ...(target ? { targetPath: target } : {}),
             }),
@@ -97,6 +117,7 @@ export async function toolBrainWriteSession(
             targetPath: target,
             intent,
             requireReview,
+            readable,
             ...(schemaType ? { schemaType } : {}),
             ...(prompt ? { prompt } : {}),
             ...(typeof retryCap === "number" ? { retryCap } : {}),
@@ -104,12 +125,12 @@ export async function toolBrainWriteSession(
         );
       }
       case "submit": {
-        const id = requireSessionId();
+        const id = requireReadableSession();
         const text = coerceStr(args, "text", true)!;
-        // The schema pack read and the write binding, loaded where the tool submits.
+        // The schema pack read and the operations of a commit, loaded where the tool submits.
         const policy = await (
           await import("../rule-claims-operations.ts")
-        ).sessionSubmitOperations();
+        ).sessionSubmitOperations(await sourcePagesFor(id, text));
         return asRecord(
           dispatchSubmit(ctx.vault, {
             configPath: ctx.configPath ?? defaultConfigPath(),
@@ -120,34 +141,37 @@ export async function toolBrainWriteSession(
         );
       }
       case "approve": {
-        // The write binding the commit reads, loaded where the tool approves
-        // a parked session.
-        const policy = await (await import("../rule-claims-operations.ts")).policyGroups("binding");
+        const id = requireReadableSession();
+        // The operations the commit reads, loaded where the tool approves a
+        // parked session.
+        const policy = await (
+          await import("../rule-claims-operations.ts")
+        ).sessionBindingOperations(await sourcePagesFor(id));
         return asRecord(
           approveSession(
             ctx.vault,
-            { sessionId: requireSessionId(), policy },
+            { sessionId: id, policy },
             ctx.configPath ?? defaultConfigPath(),
           ),
         );
       }
       case "abandon":
-        return asRecord(abandonSession(ctx.vault, { sessionId: requireSessionId() }));
+        return asRecord(abandonSession(ctx.vault, { sessionId: requireReadableSession() }));
       case "status": {
-        const id = requireSessionId();
+        const id = requireReadableSession();
         const probe = readWriteSession(ctx.vault, id, new Date().toISOString());
         if (probe.error !== null) throw new MCPError(INVALID_PARAMS, probe.error);
         if (probe.session === null) {
-          throw new MCPError(INVALID_PARAMS, `unknown write-session: ${id}`, {
-            code: WRITE_SESSION_REASON_CODE["unknown-session"],
-          });
+          throw unknownSession(id);
         }
         return asRecord(sessionEnvelope(probe.session));
       }
       case "list": {
         const limit = coerceInt(args, "limit", 100, 1, 500);
         const offset = cursorOffsetArg("brain_write_session", args);
-        const sessions = listWriteSessions(ctx.vault, new Date().toISOString());
+        const sessions = listWriteSessions(ctx.vault, new Date().toISOString()).filter(
+          ({ targetPath }) => !sessionTargetWithheld(ctx.vault, targetPath, readable),
+        );
         const page = pageSlice(sessions, offset, limit);
         return {
           // `total` counts every session in the list across pages; the
@@ -171,6 +195,13 @@ export async function toolBrainWriteSession(
     }
     throw err;
   }
+}
+
+/** The refusal of a session id that names no session the caller may see. */
+function unknownSession(id: string): MCPError {
+  return new MCPError(INVALID_PARAMS, `unknown write-session: ${id}`, {
+    code: WRITE_SESSION_REASON_CODE["unknown-session"],
+  });
 }
 
 /**

@@ -34,7 +34,12 @@ import type { DegreePredicate } from "./property-filter.ts";
 import type { TemporalIntent } from "./temporal-intent.ts";
 import type { FtsMatchMode } from "./fts-match-mode.ts";
 import type { DisclosureMode } from "./disclosure-mode.ts";
-import type { BrainSearchResult, ScoreBreakdown, TrustMetadata } from "./search-result.ts";
+import type {
+  BrainSearchResult,
+  HitDates,
+  ScoreBreakdown,
+  TrustMetadata,
+} from "./search-result.ts";
 import type { RulesRetrievalGroup } from "../rules/index.ts";
 import type { SearchTrustGateMode } from "./trust-gate-mode.ts";
 import type { RetrievalTrail } from "./retrieval-trail.ts";
@@ -304,6 +309,57 @@ export interface HeldChunkReport {
   readonly items: ReadonlyArray<HeldChunkReportItem>;
 }
 
+/** Why text stays out of a request to an embedding provider on another machine. */
+export const EMBEDDING_WITHHELD_REASON = Object.freeze({
+  /** The page is reserved: marked private, or it quotes a private note. */
+  private: "private",
+  /** The page's visibility cannot be read, or is written in a form this version does not know. */
+  unreadable: "unreadable",
+  /** A log page or a compiled digest, which readers elsewhere never get. */
+  internal: "internal",
+  /** Only the parts that carry a private region of the page stay out. */
+  region: "region",
+} as const);
+
+export type EmbeddingWithheldReason =
+  (typeof EMBEDDING_WITHHELD_REASON)[keyof typeof EMBEDDING_WITHHELD_REASON];
+
+/**
+ * What the index keeps from an embedding provider on another machine, as
+ * counts and never as names. Only chunks without a vector count: a page
+ * whose vectors were computed earlier is still found by meaning.
+ */
+export interface EmbeddingWithheld {
+  /** Pages with at least one chunk that stays out. */
+  readonly pages: number;
+  /** Records of the brain store that stay out. */
+  readonly records: number;
+  /** Chunks of those pages and records. */
+  readonly chunks: number;
+  /** The pages by reason; a reason no page has is absent. */
+  readonly reasons: Readonly<Partial<Record<EmbeddingWithheldReason, number>>>;
+  /** The counts as one sentence for a person. */
+  readonly detail: string;
+}
+
+/**
+ * A path of the vault that exists and could not be read, and what became of
+ * the indexed notes at or below it.
+ */
+export interface IndexUnreadPath {
+  /** Vault-relative path; `.` is the vault root. */
+  readonly path: string;
+  /** What the system answered. */
+  readonly message: string;
+  /** Indexed notes at or below the path that stay in the index. */
+  readonly kept: number;
+  /**
+   * Notes of the replaced index a rebuild was told to publish without.
+   * Absent when there are none.
+   */
+  readonly leftOut?: number;
+}
+
 export interface IndexStats {
   readonly added: number;
   readonly updated: number;
@@ -330,10 +386,21 @@ export interface IndexStats {
    * exactly when {@link embeddingsHeld} is.
    */
   readonly heldChunks?: ReadonlyArray<HeldChunkRecord>;
+  /** What the embedding phase kept from the provider; absent when nothing was. */
+  readonly embeddingsWithheld?: EmbeddingWithheld;
   readonly errors: ReadonlyArray<{
     readonly path: string;
     readonly message: string;
   }>;
+  /**
+   * The paths this run could not read, whether or not the index holds a
+   * note under them. A path that concerns an indexed note is among
+   * {@link errors} too; one that concerns none (a system folder at the root
+   * of a disk) is no failure of the run. A rebuild asks the index it
+   * replaces. When that one is missing or cannot be read, every unread path
+   * is an error, and so it is for a forced run without an index. Absent when every path was read.
+   */
+  readonly unread?: ReadonlyArray<IndexUnreadPath>;
   /**
    * Frontmatter lines this run's scanner could not express as a
    * `key: value` pair or a block-list item, and therefore dropped
@@ -547,6 +614,8 @@ export interface IndexStatusSnapshot {
    * they are absent too. The list is capped; `total` names the whole.
    */
   readonly heldChunks?: HeldChunkReport;
+  /** What stays out of embedding because the provider is another machine; absent when nothing does. */
+  readonly embeddingWithheld?: EmbeddingWithheld;
   readonly warnings: ReadonlyArray<string>;
 }
 
@@ -569,10 +638,12 @@ export interface IndexStatusSnapshot {
 export type PendingVectorCensus =
   | {
       readonly verdict: "measured";
-      /** Chunks with no row in `embeddings`. */
+      /** Chunks with no row in `embeddings` that the configuration owes one. */
       readonly pending: number;
       /** Chunks the index holds at all. */
       readonly chunks: number;
+      /** What stays out on purpose, and is not pending; absent when nothing does. */
+      readonly withheld?: EmbeddingWithheld;
     }
   | {
       /** No count was taken; the index was absent or would not open. */
@@ -785,6 +856,10 @@ export interface SearchCard {
    * byte-identical to pre-merge ones. Never empty when present.
    */
   readonly duplicatePointers?: ReadonlyArray<string>;
+  /** Mirrored from {@link BrainSearchResult.headingPath}, on the same terms. */
+  readonly headingPath?: string;
+  /** Mirrored from {@link BrainSearchResult.dates}, on the same terms. */
+  readonly dates?: HitDates;
 }
 
 export interface ExpandHitInput {
@@ -793,6 +868,13 @@ export interface ExpandHitInput {
   readonly rawLimit?: number;
   /** Opaque pagination cursor returned as `next_cursor` by a prior call. */
   readonly cursor?: string;
+  /**
+   * The heading path a hit gave ({@link SearchCard.headingPath}). The answer
+   * then holds that section with its subsections instead of the note, and
+   * only the chunks that hold some of it. A path the note does not have is
+   * refused.
+   */
+  readonly section?: string;
   /**
    * Owner-scope isolation (context-integrity-gates, Unit A). `chunkId`
    * is a sequential integer, so an unchecked drill-down enumerates whole
@@ -1238,6 +1320,13 @@ export interface SearchOptions {
    */
   readonly disclosure?: DisclosureMode;
   /**
+   * Give each row and card the section of its match and its dates
+   * ({@link BrainSearchResult.headingPath}, {@link BrainSearchResult.dates}).
+   * The command line and `brain_search` set it; the hooks do not, and absent
+   * leaves the outcome byte-identical.
+   */
+  readonly details?: boolean;
+  /**
    * Optional named recall profile (Recall & Working-Memory Quality Suite,
    * t_98c39dd6): `fast | balanced | thorough` expand to a fixed knob tuple
    * applied through the same machinery as the self-tuning grid. An explicit
@@ -1476,6 +1565,17 @@ export interface SearchOutcomeIterativeFinal {
   readonly evidenceIds?: ReadonlyArray<number>;
 }
 
+/** A page named by {@link SearchOutcome.beforeWindow}. */
+export interface EarlierNote {
+  readonly path: string;
+  readonly title: string | null;
+  /** A date of the page as {@link HitDates} gives it, and what states it. */
+  readonly date: string;
+  readonly source: string;
+  /** The vault of the page, in a search over several. */
+  readonly origin?: string;
+}
+
 export interface SearchOutcome {
   readonly results: ReadonlyArray<BrainSearchResult>;
   readonly warnings: ReadonlyArray<string>;
@@ -1579,6 +1679,12 @@ export interface SearchOutcome {
    * keeping the outcome byte-identical whenever the mode did nothing.
    */
   readonly iterative?: SearchOutcomeIterative;
+  /**
+   * What a search with a start date found that is dated before it: the
+   * newest three pages that name no end before the start. They are no
+   * results and change none. Absent when there is none.
+   */
+  readonly beforeWindow?: ReadonlyArray<EarlierNote>;
   /**
    * Normalized-confidence chain-stop (t_23c1b929). Present only when
    * `searchAcrossVaults` ran with `chainStopEnabled` and a completed origin's

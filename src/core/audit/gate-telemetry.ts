@@ -21,6 +21,7 @@
 
 import { createHash } from "node:crypto";
 
+import { stripSignInSecrets } from "../redactor.ts";
 import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
 import { CONTINUITY_TURN_ID_KEY, type ContinuityRecord } from "./continuity/types.ts";
 
@@ -322,7 +323,7 @@ export interface GateTelemetrySummary {
 }
 
 export function hashPrompt(prompt: string): string {
-  return createHash("sha256").update(prompt).digest("hex").slice(0, 16);
+  return createHash("sha256").update(stripSignInSecrets(prompt)).digest("hex").slice(0, 16);
 }
 
 /** Record one gate decision. Never stores the raw prompt. */

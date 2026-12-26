@@ -22,9 +22,10 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { openRules } from "../../src/core/rules/index.ts";
 import { writeSignal, type WriteSignalInput } from "../../src/core/rules/signal.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -210,6 +211,29 @@ describe("byte identity when both flags are absent", () => {
     const r = await query("--json");
     expect(r.returncode).toBe(0);
     expect(r.stdout).toBe(PINNED_JSON_STDOUT);
+  });
+
+  test("--json of one rule holds the rule and its evidence and nothing else", async () => {
+    const { writePreference } = await openRules().groups("preferences");
+    const { path } = writePreference(
+      vault,
+      {
+        slug: "deploy",
+        topic: TOPIC,
+        principle: "Principle of deploy",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath: config },
+    );
+    const r = await runCli(
+      ["brain", "query", "--vault", vault, "--preference", basename(path, ".md"), "--json"],
+      { env: { OPEN_SECOND_BRAIN_CONFIG: config } },
+    );
+    expect(r.returncode).toBe(0);
+    expect(Object.keys(JSON.parse(r.stdout))).toEqual(["preference", "evidence"]);
   });
 
   test("the human surface is byte-for-byte the pre-change output", async () => {

@@ -48,6 +48,11 @@ describe("neighbour updates before a turn", () => {
     // A neighbour decides on the same topic.
     const record = decision(REMOTE_DEVICE, topic, "pick the north bank", NEIGHBOUR_AGENT);
     await reindex();
+    // With the prompt memory deferred nothing is said, and the update waits.
+    const deferred = await runHook(hookPayload("What is the north bank plan?", "s1"), {
+      OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred",
+    });
+    expect(deferred).toMatchObject({ exit: 0, stdout: "" });
     const second = await runHook(hookPayload("What is the north bank plan?", "s1"));
     expect(second.exit).toBe(0);
     const context = injected(second.stdout);

@@ -729,6 +729,12 @@ describe("the recheck, the device rule and the apply of the board operations (14
     expect(cardsByTitle(e).has("Renew the passport")).toBe(true);
   });
 
+  test("every operation of the board checks its input itself, so a pass leaves the refusal to its apply", () => {
+    for (const operation of [CANDIDATES, SAME, ROUTE]) {
+      expect(dreamWorkOperation(operation)?.checksInputItself).toBe(true);
+    }
+  });
+
   test("a stale board-route answer ends rejected:stale with nothing written: the card retitled between the answer and the apply, or the topic closed", async () => {
     for (const change of ["retitle", "close"] as const) {
       const e = setup(`o2b-ops-stale-${change}-`);

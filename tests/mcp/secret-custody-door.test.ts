@@ -188,7 +188,7 @@ describe("brain_secrets through the tool path", () => {
       expect([operation, refused.isError, refused.text]).toEqual([
         operation,
         true,
-        "brain_secrets: operation must be list|run",
+        'brain_secrets: operation must be list|run. Send: brain_secrets {"operation":"list|run","name":"<string>"}',
       ]);
     }
     // A value or a plaintext retrieval is not an argument the tool declares at all.
@@ -196,7 +196,7 @@ describe("brain_secrets through the tool path", () => {
       const refused = await h.call("brain_secrets", { operation: "list", ...extra });
       expect([refused.isError, refused.text]).toEqual([
         true,
-        `brain_secrets: unknown argument '${Object.keys(extra)[0]}' (no close match). This tool's inputSchema declares the 4 argument names it accepts.`,
+        `brain_secrets: unknown argument '${Object.keys(extra)[0]}' (no close match). Send: brain_secrets {"operation":"list|run"}`,
       ]);
     }
     const noName = await h.call("brain_secrets", { operation: "run", command: ["echo"] });
@@ -213,11 +213,18 @@ describe("brain_secrets through the tool path", () => {
       true,
       "brain_secrets run: name must be non-empty",
     ]);
-    for (const command of [[], ["echo", 1], "echo"]) {
+    // The schema declares a list, so a call with a text there is shown the call to send.
+    const toSend =
+      '. Send: brain_secrets {"operation":"list|run","name":"<string>","command":["<string>"]}';
+    for (const [command, added] of [
+      [[], ""],
+      [["echo", 1], ""],
+      ["echo", toSend],
+    ]) {
       const bad = await h.call("brain_secrets", { operation: "run", name: "api-key", command });
       expect([bad.isError, bad.text]).toEqual([
         true,
-        "brain_secrets run: command must be a non-empty array of strings",
+        `brain_secrets run: command must be a non-empty array of strings${added}`,
       ]);
     }
     const unknown = await h.call("brain_secrets", {

@@ -96,9 +96,11 @@ describe("o2b brain payload list and gc", () => {
 
   test("list separates live, orphaned and missing; gc is a dry run until --apply", async () => {
     const live = importBlob();
-    const orphan = new PayloadRegistry({ vault, maxInlineChars: 10 }).externalizeOversized(
-      "QkNE".repeat(300),
-    ).payloads[0]!.ref;
+    const orphan = new PayloadRegistry({
+      vault,
+      maxInlineChars: 10,
+      declared: undefined,
+    }).externalizeOversized("QkNE".repeat(300)).payloads[0]!.ref;
     const missing = `osb-payload://${"e".repeat(64)}`;
     writeFileSync(join(vault, "note.md"), `See ${missing}\n`);
 

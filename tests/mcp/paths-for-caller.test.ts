@@ -8,14 +8,19 @@
  * result as it is.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { PRIVATE_REGION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
-import { pathsForCaller, REDACTED_DEVICE_PATH } from "../../src/mcp/brain/device-path.ts";
+import {
+  holdsDeviceRoot,
+  pathsForCaller,
+  REDACTED_DEVICE_PATH,
+} from "../../src/mcp/brain/device-path.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
@@ -140,6 +145,28 @@ describe("pathsForCaller in prose", () => {
     expect(remote(env, value)).toEqual(value);
   });
 
+  test("a private region leaves every string of a remote answer, a JSON body and a refusal too", () => {
+    env = makeStoreEnv("o2b-paths-region-");
+    const held = "open <private>a clinic</private> open";
+    const shown = `open ${PRIVATE_REGION_PLACEHOLDER} open`;
+    const value = { rows: [{ text: held }], body: JSON.stringify({ text: held }, null, 2) };
+    const expected = { rows: [{ text: shown }], body: JSON.stringify({ text: shown }, null, 2) };
+    expect(remote(env, value)).toEqual(expected);
+    expect(pathsForCaller(value, env.vault, TRANSPORT_REACH.local, env.configPath)).toEqual(value);
+    // The switch is about paths alone.
+    writeFileSync(env.configPath, `vault: ${env.vault}\nexpose_host_paths: true\n`);
+    expect(remote(env, value)).toEqual(expected);
+  });
+
+  test("a skill the product ships reaches a remote caller whole", () => {
+    env = makeStoreEnv("o2b-paths-skills-");
+    const skills = join(import.meta.dir, "..", "..", "skills");
+    for (const name of readdirSync(skills)) {
+      const text = readFileSync(join(skills, name, "SKILL.md"), "utf8");
+      expect(remote(env, { text }), name).toEqual({ text });
+    }
+  });
+
   test("a refusal frame and a resource answer at remote reach name no host path", async () => {
     env = makeStoreEnv("o2b-paths-frame-");
     const server = new MCPServer(
@@ -155,5 +182,45 @@ describe("pathsForCaller in prose", () => {
     })) as { error: { message: string } };
     expect(reply.error.message).toContain("notes/a.md");
     expect(reply.error.message).not.toContain(env.parent);
+  });
+});
+
+describe("holdsDeviceRoot", () => {
+  // No such folder is needed: under neither the home nor the temp folder, so the vault alone is found.
+  const vaultNamed = (name: string): string => resolve(sep, "srv-of-no-machine", name);
+  const holds = (
+    text: string,
+    vault: string,
+    reach: TransportReach = TRANSPORT_REACH.remote,
+  ): boolean => holdsDeviceRoot(text, vault, reach, env!.configPath);
+
+  test("a root is found in a line whose white space, quotes and unseen characters were changed", () => {
+    env = makeStoreEnv("o2b-holds-root-");
+    const names: ReadonlyArray<readonly [folder: string, line: string]> = [
+      ["My vault", "My vault"],
+      ["My\u00a0vault", "My vault"],
+      ["My  vault", "My vault"],
+      ["My\u200dvault", "Myvault"],
+      ["Star\ufe0f vault", "Star vault"],
+      ['My "own" vault', "My 'own' vault"],
+    ];
+    for (const [folder, inLine] of names) {
+      const root = vaultNamed(folder);
+      const line = `Trips in${root.replace(folder, inLine)} by year`;
+      expect(holds(line, root), JSON.stringify(folder)).toBe(true);
+      expect(holds("Trips and/or costs", root)).toBe(false);
+    }
+  });
+
+  test("never at local reach, nor when host paths may be shown", () => {
+    env = makeStoreEnv("o2b-holds-root-");
+    const root = vaultNamed("My vault");
+    expect(holds(root, root)).toBe(true);
+    expect(holds(root, root, TRANSPORT_REACH.local)).toBe(false);
+    writeFileSync(
+      env.configPath,
+      `${readFileSync(env.configPath, "utf8").trimEnd()}\nexpose_host_paths: "true"\n`,
+    );
+    expect(holds(root, root)).toBe(false);
   });
 });

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -197,6 +199,56 @@ describe("Streamable HTTP MCP transport", () => {
     }
   });
 
+  test("a non-loopback bind gives no claim of a private note named without its folder", async () => {
+    mkdirSync(join(vault, "Notes"));
+    mkdirSync(join(vault, "Brain", "truth"));
+    writeFileSync(join(vault, "Notes", "Lagoon.md"), "---\nvisibility: [private]\n---\n\nText.\n");
+    writeFileSync(join(vault, "Quarry.md"), "---\nvisibility: [private]\n---\n\nText.\n");
+    writeFileSync(join(vault, "Open.md"), "Text.\n");
+    writeFileSync(join(vault, "Shared.md"), "Text.\n");
+    const claims = [
+      ["trip", "july", "[[Quarry]]"],
+      ["trip", "august", "[[Lagoon]]"],
+      ["launch", "may", "[[Open]]"],
+      ["launch", "june", "[[Shared]]"],
+    ].map(([entity, value, source], index) =>
+      JSON.stringify({
+        v: 1,
+        ts: `2026-06-01T10:0${index}:00Z`,
+        agent: `agent-${index}`,
+        entity,
+        aspect: "date",
+        value,
+        valueKind: "text",
+        source,
+      }),
+    );
+    writeFileSync(join(vault, "Brain", "truth", "claims.device-a.jsonl"), `${claims.join("\n")}\n`);
+    const conflicts = async (host: string): Promise<string> => {
+      const handle = await startHttp(MCP_ASSEMBLY, { vault }, { apiKey: "secret", host, port: 0 });
+      try {
+        const call = rpc("tools/call", 1, {
+          name: "brain_truth",
+          arguments: { operation: "conflicts" },
+        });
+        const res = await rawRequest(`http://127.0.0.1:${handle.port}`, {
+          method: "POST",
+          headers: { authorization: "Bearer secret", "content-type": "application/json" },
+          body: JSON.stringify(call),
+        });
+        expect(res.status).toBe(200);
+        return res.body;
+      } finally {
+        await handle.close();
+      }
+    };
+    const remote = await conflicts("0.0.0.0");
+    expect(remote).toContain("june");
+    expect(remote).not.toMatch(/trip|july|august|Quarry|Lagoon/u);
+    const local = await conflicts("127.0.0.1");
+    for (const word of ["june", "july", "august"]) expect(local).toContain(word);
+  });
+
   test("a non-loopback bind still enforces the bearer", async () => {
     const handle = await startHttp(
       MCP_ASSEMBLY,
@@ -233,6 +285,65 @@ describe("Streamable HTTP MCP transport", () => {
         body: JSON.stringify(rpc("ping", 1)),
       });
       expect(res.status).toBe(200);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  test("a refusal reaches a client that is still sending: the connection stays until the body is in", async () => {
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
+    try {
+      const order: string[] = [];
+      handle.server.on("connection", (socket: Socket) => {
+        socket.on("close", () => order.push("server closed"));
+      });
+      const body = JSON.stringify(rpc("ping", 1));
+      const client = connect(handle.port, handle.host);
+      client.write(
+        `POST /mcp HTTP/1.1\r\nHost: ${handle.host}:${handle.port}\r\nConnection: close\r\n` +
+          `Authorization: Bearer wrong\r\nContent-Length: ${body.length}\r\n\r\n`,
+      );
+      let seen = "";
+      await new Promise<void>((resolve, reject) => {
+        client.on("error", reject);
+        client.on("close", () => {
+          order.push("client closed");
+          resolve();
+        });
+        client.on("data", (chunk) => {
+          seen += String(chunk);
+          if (!seen.endsWith("Unauthorized\n")) return;
+          order.push("answered");
+          client.write(body, () => order.push("body sent"));
+        });
+      });
+      expect(seen).toStartWith("HTTP/1.1 401 ");
+      expect(order.slice(0, 2)).toEqual(["answered", "body sent"]);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  test("a refused client that never sends its body does not keep the connection", async () => {
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
+    try {
+      const client = connect(handle.port, handle.host);
+      client.write(
+        `POST /mcp HTTP/1.1\r\nHost: ${handle.host}:${handle.port}\r\nConnection: close\r\n` +
+          "Content-Length: 40\r\n\r\n",
+      );
+      let seen = "";
+      client.on("data", (chunk) => (seen += String(chunk)));
+      await once(client, "close");
+      expect(seen).toEndWith("Unauthorized\n");
     } finally {
       await handle.close();
     }

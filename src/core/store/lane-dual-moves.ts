@@ -41,10 +41,11 @@
  *    edit the store never saw included), on a store-only one the stored
  *    value;
  *  - puts the new entry in `shared` unless the source entry lives in
- *    `private`, the moved page is private by its own content, the entry
- *    or legacy page it replaces is private (it lives in `private` or its
- *    fields reserve it: nothing lowers an entry's partition, as for a write
- *    over it) or the fold may miss a record (an unreadable shard, or a
+ *    `private` or reserves it, the page is one of a private skill at either
+ *    path (it carries no mark of its own to take along), the moved page is
+ *    private by its own content, the entry or legacy page it replaces is
+ *    private (it lives in `private` or its fields reserve it: nothing lowers
+ *    an entry's partition, as for a write over it) or the fold may miss a record (an unreadable shard, or a
  *    body blob in `private` that has not arrived: `laneFoldIncomplete`, fail closed as
  *    every lane privacy verdict); each entry is placed by itself, so one private page
  *    of a folder does not raise the others;
@@ -77,9 +78,11 @@ import { dualWrite, type DualWriteContext, type DualWriteRecord } from "./dual-w
 import {
   brainRelOf,
   entryRecord,
+  entryReservedInFold,
   holderAuthority,
   insideBrain,
   isPrivateEntry,
+  laneSkillJudge,
   storeEntries,
   tombstoneOf,
 } from "./lane-entry-store.ts";
@@ -88,7 +91,6 @@ import { laneFoldIncomplete, wholeLaneStoreFold, type LaneFolded } from "./lane-
 import { brainRelOfEntry, lanePlaceOf } from "./lane-paths.ts";
 import { laneTextParts, rawToKeep } from "./lane-raw.ts";
 import { laneEntryKey, type LaneEntryValue } from "./lane-records.ts";
-import { isPrivateFrontmatter } from "./private-page.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 
 /**
@@ -140,7 +142,8 @@ export function foldedAt(fold: LaneFolded, vault: string, path: string): FoldedE
   if (key === null) return null;
   const value = fold.entries.get(key);
   if (value === undefined) return null;
-  return { key, value, partition: fold.privateKeys.has(key) ? "private" : "shared" };
+  const inPrivate = fold.privateKeys.has(key) && !fold.privateInShared.has(key);
+  return { key, value, partition: inPrivate ? "private" : "shared" };
 }
 
 /** One move of a lane page: `destinationPrivate` when the legacy page it renamed over was private. */
@@ -191,13 +194,6 @@ export function assertFoldersApart(from: string, to: string): void {
   if (strictlyBelow(to, from)) {
     throw new Error(`cannot move a lane folder into a folder that holds it: ${from} -> ${to}`);
   }
-}
-
-/** Whether a write over `entry` keeps it private: it lives in `private`, or its fields reserve it. */
-function keepsPrivate(entry: FoldedEntry | null): boolean {
-  return (
-    entry !== null && (entry.partition === "private" || isPrivateFrontmatter(entry.value.fields))
-  );
 }
 
 /** What a move carries to its destination. */
@@ -251,9 +247,10 @@ function movedFile(vault: string, to: string): MovedContent | null {
 /**
  * The records of the write of what is now at `move.to` over the entry
  * `fold` holds there: the write of the moved page, judged as a write over
- * that entry is (see the module docblock), with `sourcePrivate` carrying
- * the moved entry's own partition; or, when nothing the store would import
- * is there, the held entry's tombstone, as a removal of it.
+ * that entry is (see the module docblock), and as the entry it came from
+ * was; or, when nothing the store would import is there, the held entry's
+ * tombstone, as a removal of it. `ofSkill` is the {@link laneSkillJudge} of
+ * the whole move.
  * `sourceAuthority` is the authority of the moved entry's record: the new
  * entry keeps the stronger of it and the destination holder's (a live
  * entry or a removal), a replaced destination's tombstone keeps that
@@ -264,7 +261,7 @@ function destinationRecords(
   fold: LaneFolded,
   move: LaneMove,
   moved: MovedContent | null,
-  sourcePrivate: boolean,
+  ofSkill: (path: string) => boolean,
   sourceAuthority: Authority | null,
 ): DualWriteRecord[] {
   const replaced = foldedAt(fold, vault, move.to);
@@ -273,10 +270,9 @@ function destinationRecords(
     return replaced === null ? [] : [tombstoneOf(replaced.value, false, replaced.partition, held)];
   }
   const isPrivate =
-    sourcePrivate ||
     laneFoldIncomplete(fold) ||
     move.destinationPrivate === true ||
-    keepsPrivate(replaced) ||
+    [move.from, move.to].some((path) => entryReservedInFold(vault, fold, path) || ofSkill(path)) ||
     (moved.judged && isPrivateEntry(vault, moved.fields, moved.text, moved.raw));
   const partition: StorePartition = isPrivate ? "private" : "shared";
   return [
@@ -313,6 +309,7 @@ export function laneMoveRecords(
   fold: LaneFolded,
   move: LaneMove,
   content: (value: LaneEntryValue) => MovedContent | null,
+  ofSkill: (path: string) => boolean,
 ): DualWriteRecord[] {
   const source = foldedAt(fold, vault, move.from);
   if (source === null) return [];
@@ -321,9 +318,8 @@ export function laneMoveRecords(
   const sourceAuthority = fold.authorities.get(source.key) ?? null;
   const gone = tombstoneOf(source.value, false, source.partition, sourceAuthority);
   if (target === null) return [gone];
-  const sourcePrivate = source.partition === "private";
   return [
-    ...destinationRecords(vault, fold, move, content(source.value), sourcePrivate, sourceAuthority),
+    ...destinationRecords(vault, fold, move, content(source.value), ofSkill, sourceAuthority),
     gone,
   ];
 }
@@ -334,12 +330,17 @@ export function laneMoveRecords(
  * saw is the write of the destination alone, and nothing at all when the
  * store holds no entry there either (the legacy-only path is unchanged).
  */
-function dualMoveRecords(vault: string, fold: LaneFolded, move: LaneMove): DualWriteRecord[] {
+function dualMoveRecords(
+  vault: string,
+  fold: LaneFolded,
+  move: LaneMove,
+  ofSkill: (path: string) => boolean,
+): DualWriteRecord[] {
   if (foldedAt(fold, vault, move.from) !== null) {
-    return laneMoveRecords(vault, fold, move, () => movedFile(vault, move.to));
+    return laneMoveRecords(vault, fold, move, () => movedFile(vault, move.to), ofSkill);
   }
   if (foldedAt(fold, vault, move.to) === null) return [];
-  return destinationRecords(vault, fold, move, movedFile(vault, move.to), false, null);
+  return destinationRecords(vault, fold, move, movedFile(vault, move.to), ofSkill, null);
 }
 
 /**
@@ -370,7 +371,10 @@ export function dualWriteLaneRemoval(
 
 /** Dual-write an unswitched rename of one lane page. */
 export function dualWriteLaneMove(vault: string, move: LaneMove, context: DualWriteContext): void {
-  dualWrite(() => dualMoveRecords(vault, wholeLaneStoreFold(), move), context);
+  dualWrite(() => {
+    const fold = wholeLaneStoreFold();
+    return dualMoveRecords(vault, fold, move, laneSkillJudge(vault, fold));
+  }, context);
 }
 
 /**
@@ -402,9 +406,12 @@ export function dualWriteLaneTreeMove(
 ): void {
   dualWrite(() => {
     const fold = wholeLaneStoreFold();
+    const ofSkill = laneSkillJudge(vault, fold);
     const below = new Set([...foldedBelow(fold, vault, from), ...foldedBelow(fold, vault, to)]);
     return [...below]
       .toSorted()
-      .flatMap((rel) => dualMoveRecords(vault, fold, { from: join(from, rel), to: join(to, rel) }));
+      .flatMap((rel) =>
+        dualMoveRecords(vault, fold, { from: join(from, rel), to: join(to, rel) }, ofSkill),
+      );
   }, context);
 }

@@ -25,6 +25,7 @@ import { extractWikilinkRichBodies, parseWikilinkRich } from "../../core/brain/w
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import {
   isTriggerStatus,
   TRIGGER_STATUSES,
@@ -45,8 +46,14 @@ import { resolveSessionScope } from "../../core/text/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE } from "../tool-error-codes.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  contextReach,
+  contextVault,
+  type ServerContext,
+  type ToolDefinition,
+} from "../tool-contract.ts";
+import { sourceRefShown } from "./reach-events.ts";
+import { readableAtContextReachOrUndefined, sourceRefView } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
@@ -131,13 +138,25 @@ function toolBrainIntention(
 
 // ----- brain_trigger (Workspace Insight Suite) ------------------------------
 
-function triggerToJson(record: TriggerRecord): Record<string, unknown> {
+/** What a trigger about how a rule was used says of times and ages. */
+const USE_TIMES_RE = / for \d+ days \(last: [^)]*\)| \(\S+ to \S+\)/u;
+
+/**
+ * One stored trigger for this caller. Its words are written once, with the
+ * figures of the owner: below local reach they tell no time a rule was used
+ * or confirmed, since that use may stand beside a withheld page. A scan goes
+ * by the figures of the owner for every caller: it writes into the owner's own
+ * queue, where a rule in use must not be called unused.
+ */
+function triggerToJson(ctx: ServerContext, record: TriggerRecord): Record<string, unknown> {
+  const tellsUses = record.kind === "stale_claim" || record.kind === "batch_inflation";
+  const isLocal = contextReach(ctx) === TRANSPORT_REACH.local;
   return {
     id: record.id,
     kind: record.kind,
     status: record.effectiveStatus,
     urgency: record.urgency,
-    reason: record.reason,
+    reason: tellsUses && !isLocal ? record.reason.replace(USE_TIMES_RE, "") : record.reason,
     suggested_action: record.suggestedAction,
     source_artifacts: record.sourceArtifacts,
     cooldown_key: record.cooldownKey,
@@ -222,6 +241,16 @@ async function toolBrainTrigger(
     gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, contextReach(ctx)),
   );
+  // A stored trigger says what it fired on, as every record with a source
+  // does: below local reach a name with the form of a page that finds none is
+  // withheld too, since the page may go by another file name than its id. With
+  // no vault there are no files, and the store names a page by its id.
+  const shown =
+    contextReach(ctx) === TRANSPORT_REACH.local || contextVault(ctx) === null
+      ? () => true
+      : sourceRefShown(ctx);
+  const named = (refs: ReadonlyArray<string>): boolean =>
+    view.row(...refs) && refs.every((ref) => shown(ref));
   if (operation === "scan") {
     // Only a scan runs the doctor pass, so only it loads what the pass reads.
     const diagnosticHost = await loadDiagnosticHost();
@@ -265,19 +294,21 @@ async function toolBrainTrigger(
           defaultConfigPath(),
         ),
       ...(readable !== undefined ? { readable } : {}),
-      ...(view.filtersNothing ? {} : { claimVisible: view.visible }),
+      ...(view.filtersNothing ? {} : { claimVisible: sourceRefView(ctx, view).visible }),
     });
     return {
       operation,
       candidates: result.candidates,
-      created: view.keep(result.created, triggerRefs).map(triggerToJson),
+      created: result.created
+        .filter((r) => named(triggerRefs(r)))
+        .map((r) => triggerToJson(ctx, r)),
       // A cooldown key is `<kind>:<artifact>:<artifact-or-action>` - it
       // is BUILT from the ids the candidate fired on, so a `skipped` row
       // names the same preferences a `created` one does. Split on the
       // key's own separator and ask about every segment; a segment that
       // is a kind or an action resolves to no artifact and passes.
-      skipped: view
-        .keep(result.skipped, (skip) => skip.cooldownKey.split(":"))
+      skipped: result.skipped
+        .filter((skip) => named(skip.cooldownKey.split(":")))
         .map((skip) => ({
           cooldown_key: skip.cooldownKey,
           reason: skip.reason,
@@ -307,7 +338,7 @@ async function toolBrainTrigger(
     // read and held nothing rather than that part of it was skipped.
     return {
       operation,
-      triggers: view.keep(records, triggerRefs).map(triggerToJson),
+      triggers: records.filter((r) => named(triggerRefs(r))).map((r) => triggerToJson(ctx, r)),
       unreadable: scan.unreadable.map(unreadableTriggerJson),
     };
   }
@@ -321,12 +352,12 @@ async function toolBrainTrigger(
       // absent id does - same message, byte for byte, from the store's
       // own error - because a distinguishable refusal confirms it exists.
       const target = readTriggers(vault, { now }).records.find((r) => r.id === id);
-      if (target !== undefined && !view.row(...triggerRefs(target))) {
+      if (target !== undefined && !named(triggerRefs(target))) {
         throw new Error(`unknown trigger: ${id}`);
       }
       return {
         operation,
-        trigger: triggerToJson(transitionTrigger(vault, id, operation, { now })),
+        trigger: triggerToJson(ctx, transitionTrigger(vault, id, operation, { now })),
       };
     } catch (err) {
       // One code for the whole transition refusal: a separate code for

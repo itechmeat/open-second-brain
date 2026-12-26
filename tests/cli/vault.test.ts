@@ -10,6 +10,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { vaultFolder } from "../../src/cli/argparse.ts";
+import { normalizeFlagString } from "../../src/cli/helpers.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -40,6 +42,15 @@ async function bootstrap(): Promise<void> {
   });
   expect(r.returncode).toBe(0);
 }
+
+describe("the folder --vault names", () => {
+  test("a command that trims the value again works in the same folder as one that does not", () => {
+    for (const given of [" notes", "notes ", "\tnotes ", " a b ", ` ${vault}`, ` ${vault} `]) {
+      const folder = vaultFolder(given);
+      expect([given, normalizeFlagString(folder)]).toEqual([given, folder]);
+    }
+  });
+});
 
 describe("o2b vault status", () => {
   test("prints counts and the active source on a fresh vault", async () => {

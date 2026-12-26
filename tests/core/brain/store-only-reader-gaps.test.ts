@@ -7,7 +7,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { retireSignal } from "../../../src/core/rules/signal-retire.ts";
@@ -107,6 +107,26 @@ describe("ledgers with no vault", () => {
     };
     expect(appendDecisionLedger(null, row).logged).toBe(true);
     expect(queryDecisionLedger(null).map((r) => r.target)).toEqual(["notes/a.md"]);
+  });
+
+  test("a decision query with a lower bound opens no shard of an earlier month", () => {
+    env = makeStoreEnv("o2b-ledger-since-", { legacyTree: false, configureVault: false });
+    const now = new Date().toISOString();
+    appendDecisionLedger(null, {
+      ts: now,
+      actor: "@t",
+      via: "operator",
+      action: "resolution",
+      target: "notes/a.md",
+      verdict: "resolved",
+      source: "review-door",
+      reason: "applied",
+    });
+    const earlier = join(env.storeRoot, "shared", "ledgers", "permissions", "dev-b");
+    mkdirSync(earlier, { recursive: true });
+    writeFileSync(join(earlier, "2026-01.jsonl"), 'not json\n{"v":1}\n');
+    expect(() => queryDecisionLedger(null)).toThrow("2026-01.jsonl");
+    expect(queryDecisionLedger(null, { since: now }).map((r) => r.target)).toEqual(["notes/a.md"]);
   });
 });
 

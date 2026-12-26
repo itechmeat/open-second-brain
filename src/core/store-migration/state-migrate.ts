@@ -91,7 +91,7 @@ import {
   sealWithDigest,
   sha256HexOfFile,
 } from "../integrity/index.ts";
-import { shellWord, windowsShellWords } from "../shell-quote.ts";
+import { shellWord, windowsShellWords } from "../text/index.ts";
 import {
   inventoryStateSurfaces,
   ledgerShards,

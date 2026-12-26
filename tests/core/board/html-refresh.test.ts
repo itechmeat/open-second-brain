@@ -248,7 +248,7 @@ describe("the session start and the dream pass", () => {
     expect(page(paths)).not.toContain("Card of the other machine");
   });
 
-  test("a throttled session start, a spent time budget, and a sync with no session start, dream pass, show or open leave it unchanged", () => {
+  test("a second session start, a spent time budget, and a sync with no session start, dream pass, show or open leave it unchanged", () => {
     const { e, paths } = withPage("o2b-html-refresh-unchanged-");
     runAutoViewPass({
       ...VIEW_PORTS,
@@ -263,10 +263,8 @@ describe("the session start and the dream pass", () => {
         ...VIEW_PORTS,
         trigger: "session-start",
         configPath: e.configPath,
-      }),
-    ).toEqual({
-      status: "throttled",
-    });
+      })?.status,
+    ).toBe("no-writer");
     runAutoViewPass({
       ...VIEW_PORTS,
       trigger: "dream",
@@ -321,7 +319,7 @@ describe("the session start and the dream pass", () => {
     }
   });
 
-  test("the pass's budget: with the lock held by another process for longer than the budget of a dream pass's view pass, its rewrite gives up within what is left of the budget, not after the default lock wait, and the pass returns within it (the hook's half-ceiling budget is checked in the hook's source text; a free lock with a slow projection is html-publish-review.test.ts)", () => {
+  test("the pass's budget: with the lock held by another process for longer than the budget of a dream pass's view pass, its rewrite gives up within what is left of the budget, not after the default lock wait, and the pass returns within it (that the hook's pass has a budget is checked in the hook's source text; a free lock with a slow projection is html-publish-review.test.ts)", () => {
     const { e, store, paths } = withPage("o2b-html-refresh-budget-");
     const before = pageState(paths);
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "20000";
@@ -342,9 +340,9 @@ describe("the session start and the dream pass", () => {
     }
     expect(Date.now() - started).toBeLessThan(budgetMs + 1_000);
     expect(pageState(paths)).toBe(before);
-    // The session-start hook, whose pass rewrites no page, passes half its ceiling as the budget.
+    // The pass of a session start, which rewrites no page, has a budget of its own.
     const hook = readFileSync(join(REPO, "hooks", "view-render.ts"), "utf8");
-    expect(hook).toContain("budgetMs: Math.floor(ceilingMs / 2)");
+    expect(hook).toContain("budgetMs: view.VIEW_WORKER_BUDGET_MS");
   });
 });
 

@@ -5,6 +5,7 @@
  */
 
 import { describeErrorChain } from "../../output.ts";
+import { LINT_CONSOLIDATE_KIND } from "../../../core/paths/index.ts";
 import type { UpkeepConsolidateGroup } from "../../../core/upkeep/index.ts";
 import { brainVerbContext, mergedLinkOperations, parse } from "../helpers.ts";
 import { fail, okJson } from "../../output.ts";
@@ -70,7 +71,11 @@ export async function cmdBrainLint(argv: string[]): Promise<number> {
   // does not exist, so the unresolved list is rendered even when it is empty.
   process.stdout.write(`unresolved: ${report.unresolved.length}\n`);
   for (const u of report.unresolved) {
-    process.stdout.write(`  ${u.path}: [[${u.target}]] (${u.reason})\n`);
+    const what =
+      u.kind === LINT_CONSOLIDATE_KIND.staleStableDemotion
+        ? `demotion of ${u.target}`
+        : `[[${u.target}]]`;
+    process.stdout.write(`  ${u.path}: ${what} (${u.reason})\n`);
   }
   if (report.applied) {
     process.stdout.write(`files written: ${report.filesWritten}\n`);

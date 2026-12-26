@@ -13,7 +13,7 @@
  * loads its own graph once it is the one asked for.
  */
 
-import { CliError } from "./argparse.ts";
+import { BlankValueError, CliError } from "./argparse.ts";
 import { BRAIN_HELP, VERB_HELP } from "./brain/help-text.ts";
 import { noticeMissingVault } from "./brain/helpers.ts";
 import type { McpSharedOps } from "./mcp-shared.ts";
@@ -150,6 +150,8 @@ export async function handleBrainSubcommand(
         return await (await import("./brain/verbs/lessons.ts")).cmdBrainLessons(rest);
       case "state":
         return await (await import("./brain/verbs/state.ts")).cmdBrainState(rest);
+      case "redaction":
+        return await (await import("./brain/verbs/redaction.ts")).cmdBrainRedaction(rest);
       case "standing-rules":
         return await (await import("./brain/verbs/standing-rules.ts")).cmdBrainStandingRules(rest);
       case "set-primary":
@@ -478,7 +480,7 @@ export async function handleBrainSubcommand(
   } catch (exc) {
     if (exc instanceof CliError) {
       process.stderr.write(`error: ${exc.message}\n`);
-      return 1;
+      return exc instanceof BlankValueError ? 2 : 1;
     }
     throw exc;
   }

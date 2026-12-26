@@ -1,5 +1,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { parseFlags } from "../../argparse.ts";
+import { rootMachine } from "../../helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";
 
 /**
@@ -46,7 +47,7 @@ export async function cmdVaultProfile(argv: ReadonlyArray<string>): Promise<numb
         return fail("usage: o2b vault profile create <name> <vault-path>");
       }
       try {
-        createProfile(configPath, name, vault);
+        createProfile(configPath, name, vault, rootMachine(configPath).dirs);
       } catch (exc) {
         return fail(`profile create failed: ${(exc as Error).message ?? exc}`);
       }

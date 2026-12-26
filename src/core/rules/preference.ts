@@ -49,15 +49,18 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { preferenceFields, preferenceSetRecord } from "../store/dual-write-records.ts";
 import {
   callerInput,
+  opaqueFields,
   operationPrivacy,
   PREFERENCE_OPAQUE_FIELDS,
   type JudgedContent,
   type OperationPrivacy,
 } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
+import { logRefsNamePrivatePage, rowPrivacyJudge } from "../store/reference-privacy.ts";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
+import { assertOutsideCore } from "../path-safety.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import {
   formatFrontmatter,
@@ -84,6 +87,7 @@ import {
   typedPreferenceFields,
 } from "./preference-store.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
+import { preferenceRecordAuthority, RETIRE_ONLY_FIELDS } from "../store/fold-preferences.ts";
 import {
   appendRetiredSection,
   preferencePageProse,
@@ -111,6 +115,7 @@ import {
   validateSlug,
 } from "../brain/paths.ts";
 
+import { extractId } from "../brain/wikilink.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../paths/index.ts";
 import { normalizeAgentArgument } from "../paths/index.ts";
@@ -143,7 +148,12 @@ import {
   type BrainCommitmentTier,
   isBrainMemoryLayer,
 } from "../brain/types.ts";
-import { BRAIN_TOMBSTONE_STATUS } from "../paths/index.ts";
+import {
+  BRAIN_TOMBSTONE_STATUS,
+  SUPERSEDED_BY_KEY,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+} from "../paths/index.ts";
 import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
 import { readMergedInto } from "../paths/index.ts";
 import type { PageLifecycle } from "../paths/index.ts";
@@ -438,6 +448,17 @@ export interface WritePreferenceOptions {
    * not change the legacy file.
    */
   readonly authority?: Authority;
+  /**
+   * The owner vouched for this write (a trusted restore): where a record of
+   * the owner in the store holds a field this input names with another
+   * value, or retired the rule, that field alone is also written with the
+   * owner's authority ({@link ownersFields}), since the write would not take
+   * effect there otherwise. Every other field keeps the authority of the
+   * write, so who a rule comes from does not change, and a field the owner
+   * set that the input does not name stays
+   * ({@link WritePreferenceResult.fieldsBeyond}).
+   */
+  readonly overOwner?: boolean;
 }
 
 export interface ParsePreferenceOptions {
@@ -453,6 +474,12 @@ export interface WritePreferenceResult {
    * normal write, so existing callers are unaffected.
    */
   readonly deduped?: boolean;
+  /**
+   * With {@link WritePreferenceOptions.overOwner}: the fields the rule still
+   * holds that the input does not name, in code-unit order, without the ones
+   * the product derives.
+   */
+  readonly fieldsBeyond?: ReadonlyArray<string>;
 }
 
 export interface MoveToRetiredOptions {
@@ -576,7 +603,7 @@ export function writePreference(
     inherit: [
       () =>
         preferencePrivacy(vault, storeFieldsOf(preferenceFrontmatter(input, id)), [
-          callerInput(input, PREFERENCE_OPAQUE_FIELDS),
+          callerInput(input, PREFERENCE_INPUT_OPAQUE),
         ])(),
       () =>
         vault !== null &&
@@ -636,9 +663,16 @@ function writeJudgedPreference(
   }
 
   let metadata = preferenceFrontmatter(owned, id);
-  const body = renderPreferenceBody(owned);
+  const named = options.overOwner === true ? namedFields(input, id) : null;
+  const heldBefore =
+    named !== null && existsSync(path) ? storeFieldsOf(parseFrontmatter(path)[0]) : {};
+  const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
+    named === null
+      ? {}
+      : { fieldsBeyond: fieldsBeyond(heldBefore, storeFieldsOf(metadata), named) };
 
-  if (options.overwrite && existsSync(path)) {
+  const rendersOver = options.overwrite === true && existsSync(path);
+  if (rendersOver) {
     // Tier guard (write-time-integrity-governance): rewrites merge
     // through the tier model so a user-tier field a human added by
     // hand survives, framework-owned legacy keys the writer no longer
@@ -651,6 +685,10 @@ function writeJudgedPreference(
       if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
       metadata = heldWithoutPack(path, metadata);
     }
+  }
+  const body = renderPreferenceBody(evidenceForPage(vault, metadata, owned));
+
+  if (rendersOver) {
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
     // must not rewrite preference files" even after v0.10.1 expanded
@@ -661,7 +699,7 @@ function writeJudgedPreference(
       const prev = readFileSync(path, "utf8");
       if (next === prev) {
         const unchanged = preferencePrivacy(vault, storeFieldsOf(metadata), [
-          callerInput(input, PREFERENCE_OPAQUE_FIELDS),
+          callerInput(input, PREFERENCE_INPUT_OPAQUE),
         ]);
         recordPreferenceKey(
           vault,
@@ -673,7 +711,7 @@ function writeJudgedPreference(
           unchanged,
           options,
         );
-        return { path, id };
+        return { path, id, ...beyond() };
       }
     } catch {
       // Fall through to the atomic write — a read failure should not
@@ -691,7 +729,7 @@ function writeJudgedPreference(
   // idempotency receipt and the preference's human and derived records,
   // judged from the fields they carry and the caller's whole input.
   const written = withGuidance(storeFieldsOf(metadata), owned, metadata, body);
-  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
+  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_INPUT_OPAQUE)]);
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
   // Brain store dual write (task 1.11): off by default, never fails this write.
   dualWrite(
@@ -703,10 +741,12 @@ function writeJudgedPreference(
         privacy(),
         [],
         options.configPath,
+        undefined,
+        named === null ? null : ownersFieldsInStore(slug, written, named, options.configPath),
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
-  return { path, id };
+  return { path, id, ...beyond() };
 }
 
 /**
@@ -730,14 +770,17 @@ function writeStorePreference(
   const slug = id.slice("pref-".length);
   const found = storePreferenceEntry(slug, options.configPath);
   const live = found !== undefined && !isRetiredEntry(found) ? found : undefined;
-  const frontmatter = preferenceFrontmatter(owned, id);
+  const whole = options.overOwner === true ? withStandingScope(owned, found) : owned;
+  const frontmatter = preferenceFrontmatter(whole, id);
   const written = withGuidance(
     storeFieldsOf(frontmatter),
-    owned,
+    whole,
     frontmatter,
-    renderPreferenceBody(owned),
+    renderPreferenceBody(whole),
   );
-  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
+  // A scope that only stays is not written: its record keeps its place.
+  if (whole !== owned) delete written["scope"];
+  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_INPUT_OPAQUE)]);
   if (live !== undefined && options.overwrite !== true) {
     // The records and the receipt of a keyed create are two writes. A
     // create whose records landed and whose receipt did not (a crash or a
@@ -767,13 +810,34 @@ function writeStorePreference(
   // metadata never rides on a live preference, and a slug brought back
   // starts with no prose of its old life, as a fresh page would.
   const cleared = clearedFields(found, written, live === undefined);
+  if (options.overOwner === true && found !== undefined) {
+    const end = endFieldsOf(found);
+    for (const name of end) if ((found.state.fields[name] ?? null) !== null) cleared[name] = null;
+    // The successor the owner gave a live rule stays, and so does a standing scope.
+    const winner = found.state.fieldWinners[SUPERSEDED_BY_KEY] ?? "";
+    if (!end.has(SUPERSEDED_BY_KEY) && ownersRecords(found).has(winner)) {
+      delete cleared[SUPERSEDED_BY_KEY];
+    }
+    if (whole !== owned) delete cleared["scope"];
+  }
+  const named = options.overOwner === true ? namedFields(input, id) : null;
+  const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
+    named === null
+      ? {}
+      : {
+          fieldsBeyond: fieldsBeyond(
+            found?.state.fields ?? {},
+            storePreferenceEntry(slug, options.configPath)?.state.fields ?? {},
+            named,
+          ),
+        };
   if (
     options.overwrite === true &&
     Object.keys(cleared).length === 0 &&
     fieldsUnchanged(preferenceFields(written), live)
   ) {
     recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
-    return { path, id };
+    return { path, id, ...beyond() };
   }
   const fields = { ...written, ...cleared };
   storeWrite(
@@ -785,11 +849,13 @@ function writeStorePreference(
         privacy(),
         [],
         options.configPath,
+        undefined,
+        named === null ? null : ownersFields(found, fields, named),
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
-  return { path, id };
+  return { path, id, ...beyond() };
 }
 
 /** The evidence list of a page about to retire: its derived `_evidenced_by`, else a plain `evidenced_by`. */
@@ -800,22 +866,15 @@ function retiredEvidence(meta: FrontmatterMap, prefPath: string): string[] {
     : [...optionalStringArray(meta, "evidenced_by", prefPath)];
 }
 
-/** Fields only a retire writes: never part of a live preference. */
-const RETIRE_ONLY_FIELDS: ReadonlyArray<string> = Object.freeze([
-  "retired_at",
-  "retired_reason",
-  "retired_by",
-  "superseded_by",
-  "user_rejected_reason",
-]);
-
 /**
  * The fields of `found` a write of `written` must clear: the retire-only
  * ones it holds, and, when the write brings a retired slug back
  * (`revive`), every field of the old life the write does not name (its
  * prose, scope, aliases, merge pointer, rejection and guidance fields),
  * so the result is the fresh page an unswitched machine writes beside the
- * retired one. The counters are derived, never fields.
+ * retired one. A revive always clears `retired_at`: that is what says the
+ * retirement is over (`store/fold-preferences.ts`), also when the retirement
+ * wrote none. The counters are derived, never fields.
  */
 function clearedFields(
   found: StorePreference | undefined,
@@ -829,7 +888,139 @@ function clearedFields(
     const held = found.state.fields[name];
     if (!(name in written) && held !== undefined && held !== null) out[name] = null;
   }
+  if (revive) out["retired_at"] = null;
   return out;
+}
+
+/** The fields a write's own input names, whatever the rule holds beside them. */
+function namedFields(input: WritePreferenceInput, id: string): ReadonlySet<string> {
+  return new Set(Object.keys(storeFieldsOf(preferenceFrontmatter(input, id))));
+}
+
+/** Fields a dream pass stamps that are no part of {@link DERIVED_FIELDS}. */
+const FRESHNESS_TREND_FIELD = "freshness_trend";
+
+/**
+ * The names whose value in `before` still stands in `after`, that neither
+ * `named` nor the product accounts for. A value the write itself brought
+ * (the owner it stamps on a new rule) did not stand before and is no such name.
+ */
+function fieldsBeyond(
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+): ReadonlyArray<string> {
+  return Object.keys(after)
+    .filter(
+      (name) =>
+        after[name] !== null &&
+        after[name] !== undefined &&
+        canonicalJson(before[name] ?? null) === canonicalJson(after[name]) &&
+        !named.has(name) &&
+        !DERIVED_FIELD_SET.has(name) &&
+        name !== FRESHNESS_TREND_FIELD,
+    )
+    .toSorted();
+}
+
+/** The fields that say how a rule ended: retired or tombstoned. */
+const END_FIELDS: ReadonlySet<string> = new Set([
+  ...RETIRE_ONLY_FIELDS,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+]);
+
+/**
+ * The fields of `entry` that belong to an end of the rule, which a write that
+ * brings it back clears. A live rule can have a successor without an end
+ * (`lifecycle/temporal-replace.ts`): there the link counts only when the
+ * record that holds it also holds another field of an end.
+ */
+function endFieldsOf(entry: StorePreference): ReadonlySet<string> {
+  const { fields, fieldWinners } = entry.state;
+  if (isRetiredEntry(entry) || fields["status"] === BRAIN_TOMBSTONE_STATUS) return END_FIELDS;
+  const others = [...END_FIELDS].filter((name) => name !== SUPERSEDED_BY_KEY);
+  const ofAnEnd = others.some(
+    (name) =>
+      (fields[name] ?? null) !== null && fieldWinners[name] === fieldWinners[SUPERSEDED_BY_KEY],
+  );
+  return ofAnEnd ? END_FIELDS : new Set(others);
+}
+
+/** The ids of the records of the owner among those of `found`. */
+function ownersRecords({ state }: StorePreference): ReadonlySet<string> {
+  return new Set(
+    state.history.filter((r) => preferenceRecordAuthority(r) === "human").map((r) => r.id),
+  );
+}
+
+/**
+ * `input` with the scope that stands beside it, where it names none: the
+ * scope of a live rule, or the one a record of the owner holds on a retired
+ * rule. The content hash and the scope tags are made of the scope, so they
+ * have to be those of the rule as it reads afterwards. For what is made of
+ * the scope only: the store keeps the record that holds it.
+ */
+export function withStandingScope(
+  input: WritePreferenceInput,
+  found: StorePreference | undefined,
+): WritePreferenceInput {
+  const scope = found?.state.fields["scope"];
+  if (found === undefined || typeof scope !== "string" || input.scope?.trim()) return input;
+  const stands =
+    !isRetiredEntry(found) || ownersRecords(found).has(found.state.fieldWinners["scope"] ?? "");
+  if (!stands) return input;
+  return {
+    ...input,
+    scope,
+    lenientScopeTags: true,
+    ...(input.content_hash ? { content_hash: computeContentHash(input.principle, scope) } : {}),
+  };
+}
+
+/**
+ * The part of a write of `fields` that only the owner's authority carries
+ * through: each field a record of the owner holds with another value, and,
+ * for a rule the owner retired, the cleared `retired_at` that ends the
+ * retirement (the status itself stays with the writer, or no later pass
+ * could change it). Only the fields the input names (`named`) and, for a
+ * rule that had ended, those of its end count: a field the owner set that the
+ * input does not name (an expiry date, a privacy mark, notes, the successor
+ * of a live rule) is no part of what was vouched for and stays. `null` when
+ * no record of the owner stands in the way.
+ */
+function ownersFields(
+  found: StorePreference | undefined,
+  fields: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+): Record<string, unknown> | null {
+  if (found === undefined) return null;
+  const { fields: held, fieldWinners } = found.state;
+  const owners = ownersRecords(found);
+  const end = endFieldsOf(found);
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(fields)) {
+    if (!named.has(name) && !end.has(name)) continue;
+    if (!owners.has(fieldWinners[name] ?? "")) continue;
+    if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
+  }
+  if (isRetiredEntry(found) && "status" in out) {
+    delete out["status"];
+    out["retired_at"] = null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** {@link ownersFields} of a page's write, for the store beside the pages. */
+function ownersFieldsInStore(
+  slug: string,
+  written: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+  configPath: string,
+): Record<string, unknown> | null {
+  const found = storePreferenceEntry(slug, configPath);
+  const revive = found !== undefined && isRetiredEntry(found);
+  return ownersFields(found, { ...written, ...clearedFields(found, written, revive) }, named);
 }
 
 export {
@@ -1285,7 +1476,6 @@ export function wouldRewritePreference(
       warn,
     );
     const rendered = preferenceFrontmatter(owned, id);
-    const body = renderPreferenceBody(owned);
     // The same tier merge the overwrite write performs, or this
     // predicate reports "would change" on every pass forever against a
     // file carrying a user-tier field the render does not emit: the
@@ -1300,6 +1490,7 @@ export function wouldRewritePreference(
       if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
       metadata = heldWithoutPack(path, rendered);
     }
+    const body = renderPreferenceBody(evidenceForPage(vault, metadata, owned));
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");
     return next !== prev;
@@ -1339,6 +1530,56 @@ function heldWithoutPack(path: string, rendered: FrontmatterMap): FrontmatterMap
     (key) => resolveFieldTier({ frontmatter_tiers: {} }, "brain-preference", key) !== "user",
   );
   return keepHeldFields(held, rendered, own);
+}
+
+/** Whether `link` names a page that is private. A rule that has no page tells nothing. */
+function linksPrivateRule(vault: string | null, link: string): boolean {
+  const id = extractId(link) ?? "";
+  if (id.startsWith("pref-") && !existsSync(join(brainDirsOf(vault).preferences, `${id}.md`))) {
+    return false;
+  }
+  return logRefsNamePrivatePage(vault, [link]);
+}
+
+/**
+ * The recent uses a caller hands over are drawn on the page alone, which leaves
+ * out the rows that name a private page ({@link evidenceForPage}); no record
+ * holds them. So the page one use names says nothing of where the rule belongs:
+ * judged with the rest, it would take an open rule from every other machine.
+ */
+const PREFERENCE_INPUT_OPAQUE: ReadonlySet<string> = new Set([
+  ...PREFERENCE_OPAQUE_FIELDS,
+  "recentApplied",
+  "recentViolated",
+]);
+
+/** What an evidence row says beside the page and the words it carries: neither names a page. */
+const EVIDENCE_ROW_OPAQUE_FIELDS = opaqueFields("timestamp", "agent", "result");
+
+/**
+ * The evidence the page of a rule shows. A row names the artifact the rule was
+ * applied to and repeats what the agent wrote about it, so the page of an open
+ * rule leaves out the rows that name a private page. The log keeps every row,
+ * and the counters count it.
+ */
+function evidenceForPage<T extends Pick<WritePreferenceInput, "recentApplied" | "recentViolated">>(
+  vault: string,
+  page: FrontmatterMap,
+  input: T,
+): T {
+  const rows = [...(input.recentApplied ?? []), ...(input.recentViolated ?? [])];
+  if (rows.length === 0 || isPrivateFrontmatter(page)) return input;
+  const judge = rowPrivacyJudge(vault);
+  const shown = new Set(rows.filter((row) => !judge(row, EVIDENCE_ROW_OPAQUE_FIELDS)));
+  return {
+    ...input,
+    ...(input.recentApplied !== undefined
+      ? { recentApplied: input.recentApplied.filter((row) => shown.has(row)) }
+      : {}),
+    ...(input.recentViolated !== undefined
+      ? { recentViolated: input.recentViolated.filter((row) => shown.has(row)) }
+      : {}),
+  };
 }
 
 function preferenceFrontmatter(input: WritePreferenceInput, id: string): FrontmatterMap {
@@ -1531,7 +1772,9 @@ export function preferencePrivacy(
  * `shared` when the write lands in `private` (`rule-state-place.ts`);
  * `configPath` names the store that decides whether `shared` shows it,
  * the store the write goes to, and `checked` is the rule's entry a caller
- * already holds from a current read of it (`sharedRuleState`).
+ * already holds from a current read of it (`sharedRuleState`). `owners` are
+ * the fields a write below the owner's authority also carries at it
+ * ({@link ownersFields}), in a record of their own before the whole one.
  */
 export function preferenceStoreRecords(
   id: string,
@@ -1541,12 +1784,21 @@ export function preferenceStoreRecords(
   decided: ReadonlyArray<string> = [],
   configPath?: string,
   checked?: CheckedRuleEntry,
+  owners: Readonly<Record<string, unknown>> | null = null,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
   // A rule the pages show gets its state where they read it, whatever
   // partition the write's words go to (`rule-state-place.ts`).
-  if (authority !== "human") return withRuleState(id, [whole], configPath, checked);
+  const placement = { scope: whole.scope ?? null };
+  if (authority !== "human") {
+    const own =
+      owners === null
+        ? null
+        : preferenceSetRecord({ id, frontmatter: owners, authority: "human", private: isPrivate });
+    const records = own === null ? [whole] : [{ ...own, ...placement }, whole];
+    return withRuleState(id, records, configPath, checked);
+  }
   const keep = new Set(decided);
   const own: Record<string, unknown> = {};
   const derived: Record<string, unknown> = {};
@@ -1554,7 +1806,6 @@ export function preferenceStoreRecords(
     if (DERIVED_FIELD_SET.has(name) && !keep.has(name)) derived[name] = value;
     else own[name] = value;
   }
-  const placement = { scope: whole.scope ?? null };
   const out: DualWriteRecord[] = [];
   for (const record of [
     preferenceSetRecord({ id, frontmatter: own, authority, private: isPrivate }),
@@ -2090,7 +2341,7 @@ export function moveToRetired(
     : undefined;
   const [meta, body] = storeOnly
     ? storeRetireSource(prefPath, storeEntry)
-    : parseFrontmatter(prefPath);
+    : readPageToReplace(prefPath);
   if (meta["kind"] !== "brain-preference") {
     throw new Error(
       `moveToRetired: expected a preference file; got kind ${JSON.stringify(meta["kind"])} (${prefPath})`,
@@ -2144,9 +2395,8 @@ export function moveToRetired(
   newMeta["retired_at"] = opts.now.toISOString();
   newMeta["retired_reason"] = reason;
   newMeta["retired_by"] = opts.retired_by;
-  if (opts.superseded_by?.trim()) {
-    newMeta["superseded_by"] = opts.superseded_by.trim();
-  }
+  const successor = opts.superseded_by?.trim();
+  if (successor) newMeta["superseded_by"] = successor;
   if (opts.user_rejected_reason?.trim()) {
     newMeta["user_rejected_reason"] = opts.user_rejected_reason.trim();
   }
@@ -2201,6 +2451,7 @@ export function moveToRetired(
   };
   routeWrite({
     legacy: () => {
+      assertOutsideCore(legacyVaultOf(vault, "moveToRetired"), prefPath);
       // Re-render the body from scratch so the retired file carries the
       // v0.10.1 shape (only sections with content), even if the source
       // pref was last written in the v0.9.x placeholder format. Evidence
@@ -2237,17 +2488,35 @@ export function moveToRetired(
           recentViolated: ev.violated,
         };
       }
-      const renderedBody = renderPreferenceBody(renderInputWithEvidence);
-      const newBody = appendRetiredSection(renderedBody, reason, opts);
+      // The link to the successor carries its principle. An open page that
+      // named a private one would publish it, so it leaves the link out: the
+      // page still says that the rule is retired, why, and in which log entry
+      // the successor stands.
+      const pageMeta: FrontmatterMap = { ...newMeta };
+      const namesPrivate =
+        successor !== undefined &&
+        !isPrivateFrontmatter(newMeta) &&
+        linksPrivateRule(vault, successor);
+      if (namesPrivate) delete pageMeta["superseded_by"];
+      const renderedBody = renderPreferenceBody(
+        vault === null
+          ? renderInputWithEvidence
+          : evidenceForPage(vault, newMeta, renderInputWithEvidence),
+      );
+      const newBody = appendRetiredSection(
+        renderedBody,
+        reason,
+        namesPrivate ? { ...opts, superseded_by: undefined } : opts,
+      );
       void body; // original source body is intentionally discarded — see above.
 
       for (let attempt = 1; ; attempt++) {
         const stem = collisionCandidateName(slug, attempt);
         newId = `ret-${stem}`;
         newPath = retiredPathOf(vault, stem);
-        newMeta["id"] = newId;
+        pageMeta["id"] = newId;
         try {
-          writeFrontmatterAtomic(newPath, newMeta, newBody, {
+          writeFrontmatterAtomic(newPath, pageMeta, newBody, {
             overwrite: false,
             existsErrorKind: "retired",
             vaultForRelativePath: legacyVaultOf(vault, "moveToRetired"),
@@ -2257,7 +2526,7 @@ export function moveToRetired(
           if (opts.keepRetired !== true || !isFileAlreadyExists(err)) throw err;
           // This very retire, written by a run that stopped before it
           // removed the active page: only that removal is left.
-          if (recordsSameRetire(newPath, newMeta)) break;
+          if (recordsSameRetire(newPath, pageMeta)) break;
           if (attempt >= RETIRED_NAME_ATTEMPTS) throw err;
         }
       }

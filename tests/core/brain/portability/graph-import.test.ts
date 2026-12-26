@@ -30,6 +30,7 @@ import {
   importVaultGraph,
 } from "../../../../src/core/brain/portability/graph.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
+import { holdNote, withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
@@ -97,6 +98,29 @@ describe("importVaultGraph", () => {
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(before);
   });
 
+  test.each([
+    ["before its lock", withStepBeforeLock],
+    ["after its last look", withStepBeforeName],
+  ])("a page another writer makes %s is left as it is and named", async (_, withStep) => {
+    const alpha = join(vault, "Notes", "Alpha.md");
+    const result = await withStep(
+      alpha,
+      () => writeFileSync(alpha, "made meanwhile\n"),
+      () =>
+        importVaultGraph(vault, GRAPH, {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "overwrite",
+          configPath: defaultConfigPath(),
+        }),
+    );
+    expect(readFileSync(alpha, "utf8")).toBe("made meanwhile\n");
+    expect(result.rejected).toEqual(["Notes/Alpha.md"]);
+    expect(result.unreadablePages.map((page) => page.path)).toEqual(["Notes/Alpha.md"]);
+    expect(result.unreadablePages[0]!.reason).toContain("already exists");
+    expect(result.created).toEqual(["Notes/Beta.md"]);
+  });
+
   test("overwrite mode replaces an existing page", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, "Notes", "Beta.md"), "---\ntitle: Old\n---\nold body\n", "utf8");
@@ -128,6 +152,27 @@ describe("importVaultGraph", () => {
     expect(once).toContain("[[Beta]]");
     merge();
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(once);
+  });
+
+  test("merge mode names a page another writer holds and says why", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "old body\n", "utf8");
+    const letGo = holdNote(page);
+    try {
+      const result = importVaultGraph(vault, GRAPH, {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      });
+      expect(result.rejected).toEqual(["Notes/Alpha.md"]);
+      expect(result.unreadablePages.map((left) => left.path)).toEqual(["Notes/Alpha.md"]);
+      expect(result.unreadablePages[0]!.reason).toContain("another writer holds the page");
+    } finally {
+      letGo();
+    }
+    expect(readFileSync(page, "utf8")).toBe("old body\n");
   });
 
   test("merge mode writes only known relations as fields, each target once, however it is spelled", () => {
@@ -473,6 +518,39 @@ describe("importVaultGraph", () => {
     expect(readdirSync(join(vault, "Brain"))).toEqual([]);
     // Nothing was created beside it either: no `brain/`, no `x/`.
     expect(readdirSync(vault).toSorted()).toEqual(["Brain", "Brainstorm"]);
+  });
+
+  test("a version control or key folder takes no page, by name, in any case or through a link", () => {
+    for (const dir of [".ssh", "deep/.git", "Shown"]) {
+      mkdirSync(join(vault, dir), { recursive: true });
+    }
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    // The name alone refuses, wherever the folder leads.
+    symlinkSync(join(vault, "Shown"), join(vault, ".AWS"), "junction");
+    const paths = [".ssh/a.md", ".AWS/b.md", "deep/.git/c.md", "keys/d.md"];
+    const res = importVaultGraph(
+      vault,
+      {
+        nodes: ["Notes/Ok.md", ...paths].map((path) => ({
+          id: path,
+          path,
+          title: "x",
+          links: [],
+          relations: {},
+        })),
+      },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "overwrite",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(res.rejected.toSorted()).toEqual(paths.toSorted());
+    expect(res.created).toEqual(["Notes/Ok.md"]);
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+    expect(readdirSync(join(vault, "deep", ".git"))).toEqual([]);
+    expect(readdirSync(join(vault, "Shown"))).toEqual([]);
   });
 
   test.skipIf(IS_WINDOWS)("a vault folder that is a symlink into Brain/ is refused", () => {

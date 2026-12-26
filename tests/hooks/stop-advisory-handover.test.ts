@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  DELIVER_WAIT_MS,
   HANDOVER_MAX_AGE_MS,
   HANDOVER_MAX_ENTRIES,
   stopAdvisoryHandoverDir,
@@ -80,6 +81,36 @@ describe("taking the advisories of one event", () => {
 });
 
 describe("the hook that delivers the advisories", () => {
+  test(
+    "waits for no hygiene digest where memory is kept out of the prompt",
+    () => {
+      writeStopAdvisoryHandover(PAYLOAD, "stop-log-guardrail", "nudge");
+      writeStopAdvisoryHandover(PAYLOAD, "answer-quote-check", null);
+      const started = Date.now();
+      const run = Bun.spawnSync(
+        [
+          process.execPath,
+          "run",
+          join(import.meta.dir, "..", "..", "hooks", "stop-advisory-deliver.ts"),
+        ],
+        {
+          stdin: Buffer.from(JSON.stringify(PAYLOAD)),
+          env: {
+            ...process.env,
+            CLAUDECODE: "1",
+            CLAUDE_PLUGIN_ROOT: join(import.meta.dir, "..", ".."),
+            OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true",
+            OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred",
+          },
+        },
+      );
+      expect(run.exitCode).toBe(0);
+      expect(run.stdout.toString()).toContain("nudge");
+      expect(Date.now() - started).toBeLessThan(DELIVER_WAIT_MS);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
   test(
     "leaves them in place when a module it needs does not load",
     () => {

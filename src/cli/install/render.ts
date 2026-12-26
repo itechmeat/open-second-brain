@@ -24,10 +24,14 @@ import type { FrictionDiff, FrictionMatrix } from "../../core/install/index.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import type {
   ApplyResult,
+  ConnectionResult,
   DetectResult,
+  InstallAdapter,
+  InstallEnv,
   InstallPlan,
   VerifyResult,
 } from "../../core/install/index.ts";
+import { copyLines } from "../output.ts";
 import type { PulseWatchUnitResult } from "./pulse-watch-unit.ts";
 
 /**
@@ -62,6 +66,21 @@ export function installJson(payload: Readonly<Record<string, unknown>>): string 
   return (
     JSON.stringify({ schema_version: INSTALL_JSON_SCHEMA_VERSION, ...payload }, null, 2) + "\n"
   );
+}
+
+/** Which seat a program has: whether its one server only reads the brain. */
+export interface Seated {
+  /** Absent where the program writes, as before there was a choice, and the run chose nothing. */
+  readonly read_only?: boolean;
+}
+export type SeatedPlan = InstallPlan & Seated;
+export type SeatedApply = ApplyResult & Seated;
+export type SeatedVerify = VerifyResult & Seated;
+
+/** The seat of the program of `adapter`, as every payload below names it. */
+export function seatField(adapter: InstallAdapter, env: InstallEnv): Seated {
+  const reading = adapter.readsOnly?.(env) === true;
+  return reading || env.seat !== undefined ? { read_only: reading } : {};
 }
 
 export interface DetectTableRow {
@@ -119,7 +138,7 @@ export function renderDetectJson(rows: ReadonlyArray<DetectResult>): string {
  * four `--json` shapes are readable in one file - the arrangement that
  * would have made the missing version on apply obvious.
  */
-export function renderPlanJson(plan: InstallPlan): string {
+export function renderPlanJson(plan: SeatedPlan): string {
   return installJson({ plan });
 }
 
@@ -133,7 +152,7 @@ export function renderPlanJson(plan: InstallPlan): string {
  * question. The consent render rides stderr beside the prompt (the
  * caller's job), where it cannot corrupt a payload on stdout.
  */
-export function renderPlan(plan: InstallPlan, opts: { readonly consent?: boolean } = {}): string {
+export function renderPlan(plan: SeatedPlan, opts: { readonly consent?: boolean } = {}): string {
   const lines: string[] = [];
   lines.push(
     opts.consent === true
@@ -141,6 +160,7 @@ export function renderPlan(plan: InstallPlan, opts: { readonly consent?: boolean
       : `o2b install --target ${plan.target} — plan (dry-run; pass --apply to execute)`,
   );
   lines.push("-".repeat(60));
+  if (plan.read_only === true) lines.push("  seat: read-only");
   for (const [i, step] of plan.steps.entries()) {
     lines.push(`  step ${i + 1}: [${step.kind}] ${step.preview}`);
     if (step.path) lines.push(`             path: ${step.path}`);
@@ -160,13 +180,14 @@ export function renderPlan(plan: InstallPlan, opts: { readonly consent?: boolean
   return lines.join("\n");
 }
 
-export function renderApplyResult(result: ApplyResult, consent: LaneConsentVerdict): string {
+export function renderApplyResult(result: SeatedApply, consent: LaneConsentVerdict): string {
   const m = result.manifest;
   const lines: string[] = [];
   lines.push(`o2b install --target ${result.target} --apply — done`);
   lines.push(`  operation:   ${m.operation}`);
   lines.push(`  config path: ${m.config_path ?? "(none)"}`);
   lines.push(`  consent:     ${consent}`);
+  if (result.read_only === true) lines.push("  seat:        read-only");
   if (m.owned_keys?.length) {
     lines.push(`  owned keys:`);
     for (const k of m.owned_keys) lines.push(`    - ${k}`);
@@ -177,6 +198,7 @@ export function renderApplyResult(result: ApplyResult, consent: LaneConsentVerdi
   }
   lines.push(`  applied at:  ${m.applied_at}`);
   lines.push(`  steps:       ${result.steps_executed}`);
+  for (const line of copyLines(result.copies)) lines.push(`  ${line}`);
   lines.push("");
   return lines.join("\n");
 }
@@ -218,14 +240,14 @@ export interface ApplyInstructionBlockOutcome {
   readonly created: boolean;
   /** True when the apply changed the file's bytes (or would, under dry-run). */
   readonly changed: boolean;
-  /** The exclusive-create backup of the prior bytes; null when none was taken. */
+  /** The copy of the file as it was before; null when none was taken. */
   readonly backup_path: string | null;
   /** Why nothing was written, or null when the step ran. */
   readonly skipped_reason: string | null;
 }
 
 export function renderApplyJson(
-  result: ApplyResult,
+  result: SeatedApply,
   ownership: DataOwnership,
   consent: LaneConsentVerdict,
   instructionBlock: ApplyInstructionBlockOutcome,
@@ -256,12 +278,50 @@ export function renderVerifyTable(rows: ReadonlyArray<VerifyResult>): string {
   return lines.join("\n");
 }
 
+/** How each outcome of a connection is told to a person who waited for it. */
+const CONNECTION_WORDS: Readonly<Record<ConnectionResult["status"], string>> = {
+  passed: "passed",
+  failed: "failed",
+  silent: "failed",
+  "not-found": "failed",
+  "not-checked": "not checked",
+};
+
+export function connectionWord({ status }: ConnectionResult): string {
+  return CONNECTION_WORDS[status];
+}
+
+/** Whether the connection was tried and does not work, a server without an answer included. */
+export function connectionFailed({ status }: ConnectionResult): boolean {
+  return status !== "passed" && status !== "not-checked";
+}
+
+/** One line per connection, or nothing. */
+export function renderConnections(connections: ReadonlyArray<ConnectionResult>): string {
+  return connections
+    .map((connection) => {
+      const { target, entry, detail } = connection;
+      const name = entry === null ? target : `${target} ${entry}`;
+      return `connection ${name}: ${connectionWord(connection)} - ${detail}\n`;
+    })
+    .join("");
+}
+
 export function renderVerifyJson(
-  rows: ReadonlyArray<VerifyResult>,
+  rows: ReadonlyArray<SeatedVerify>,
   ownership: DataOwnership | null,
+  connections: ReadonlyArray<ConnectionResult> = [],
 ): string {
   return installJson({
     targets: rows,
+    ...(connections.length === 0
+      ? {}
+      : {
+          connections: connections.map((connection) => ({
+            ...connection,
+            status: connectionWord(connection),
+          })),
+        }),
     ...(ownership === null ? {} : { [DATA_OWNERSHIP_KEY]: ownership }),
   });
 }

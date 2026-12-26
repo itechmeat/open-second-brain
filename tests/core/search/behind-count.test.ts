@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { indexBehindCount, indexVault } from "../../../src/core/search/indexer.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { denyReads } from "../../helpers/deny-reads.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { walkScope } from "../../helpers/search-ports.ts";
 
@@ -80,6 +81,70 @@ test("ignored paths and admission-lane paths are not counted", async () => {
     changed: 0,
     deleted: 0,
   });
+});
+
+const NOTHING_BEHIND = { behind: 0, unindexed: 0, changed: 0, deleted: 0 };
+
+test("notes of a folder that cannot be read are kept by the run, so they are not behind", async () => {
+  const restore = denyReads([join(vault, "notes")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual({
+      ...NOTHING_BEHIND,
+      unread: [{ path: "notes", kept: 3, message: expect.stringMatching(/^EACCES/) }],
+    });
+  } finally {
+    restore();
+  }
+});
+
+test("an edited note that cannot be read is not behind either", async () => {
+  utimesSync(writeMd(vault, "notes/heron.md", "# heron\n\nedited body.\n"), T1, T1);
+  const restore = denyReads([join(vault, "notes", "heron.md")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual({
+      ...NOTHING_BEHIND,
+      unread: [{ path: "notes/heron.md", kept: 1, message: expect.stringMatching(/^EACCES/) }],
+    });
+  } finally {
+    restore();
+  }
+});
+
+test("a note the next run reads again is named when it cannot be read, though its time and size stayed", async () => {
+  // Saved in the moment it is indexed, so its time vouches for nothing.
+  const now = new Date();
+  utimesSync(writeMd(vault, "notes/heron.md", "# heron\n\nsaved just now.\n"), now, now);
+  await indexVault(config);
+  expect(await indexBehindCount(config, walkScope)).toEqual(NOTHING_BEHIND);
+  const restore = denyReads([join(vault, "notes", "heron.md")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual({
+      ...NOTHING_BEHIND,
+      unread: [{ path: "notes/heron.md", kept: 1, message: expect.stringMatching(/^EACCES/) }],
+    });
+  } finally {
+    restore();
+  }
+});
+
+test("a new note that cannot be read is not behind: no run can take it up", async () => {
+  writeMd(vault, "notes/new.md", "# new\n\nbody.\n");
+  const restore = denyReads([join(vault, "notes", "new.md")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual(NOTHING_BEHIND);
+  } finally {
+    restore();
+  }
+});
+
+test("a folder that cannot be read and holds no indexed note is not named", async () => {
+  writeMd(vault, "lost+found/keep.txt", "x");
+  const restore = denyReads([join(vault, "lost+found")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual(NOTHING_BEHIND);
+  } finally {
+    restore();
+  }
 });
 
 test("a missing index is not measured, not zero", async () => {

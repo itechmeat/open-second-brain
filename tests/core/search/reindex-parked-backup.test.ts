@@ -15,10 +15,10 @@ import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "no
 import { dirname } from "node:path";
 import { Database } from "bun:sqlite";
 
-import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
+import { indexVault, parkedIndexStatus, reindexVault } from "../../../src/core/search/indexer.ts";
 import {
   countStoredEmbeddings,
-  parkedIndexStatus,
+  weighParkedIndexes,
   type ParkedIndexTarget,
 } from "../../../src/core/search/parked-index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
@@ -178,20 +178,53 @@ test("status says when another parked index supersedes this one", () => {
     defaultConfigPath: null,
   };
 
-  const superseded = parkedIndexStatus(dbPath, { present: true, vectors: 0 }, target).find(
-    (p) => p.path === dbPath + ".bak",
-  );
+  // These files hold a count and nothing else of an index: the scan is said to pass.
+  const superseded = weighParkedIndexes(
+    dbPath,
+    { present: true, vectors: 0 },
+    target,
+    () => true,
+  ).find((p) => p.path === dbPath + ".bak");
   expect(superseded?.kept).toBe(false);
   expect(superseded?.reason).toContain("another parked index holds more stored embeddings");
 
-  const liveCountMeetsParked = parkedIndexStatus(
+  const liveCountMeetsParked = weighParkedIndexes(
     dbPath,
     { present: true, vectors: 3 },
     target,
+    () => true,
   ).find((p) => p.path === dbPath + ".bak");
   expect(liveCountMeetsParked?.reason).toContain(
     "the live index holds at least as many stored embeddings",
   );
+});
+
+test("only a file of no bytes without a written journal counts as holding no embeddings", () => {
+  mkdirSync(dirname(dbPath), { recursive: true });
+  const path = dbPath + ".bak";
+  writeFileSync(path, "");
+  expect(countStoredEmbeddings(path)).toBe(0);
+  writeFileSync(path + "-wal", "");
+  expect(countStoredEmbeddings(path)).toBe(0);
+
+  // Everything of this index is still in its log, and none of it in the main file.
+  const source = dbPath + ".source";
+  const db = new Database(source);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("CREATE TABLE embeddings (id INTEGER); INSERT INTO embeddings VALUES (1), (2)");
+  const log = fs.readFileSync(source + "-wal");
+  const main = fs.readFileSync(source);
+  db.close(true);
+
+  // The look neither takes the file for empty nor lets SQLite delete the log.
+  writeFileSync(path + "-wal", log);
+  expect(countStoredEmbeddings(path)).toBeNull();
+  expect(fs.readFileSync(path + "-wal").equals(log)).toBe(true);
+
+  // A main file that lost its log.
+  writeFileSync(path + "-wal", "");
+  writeFileSync(path, main);
+  expect(countStoredEmbeddings(path)).toBeNull();
 });
 
 test("a stat failure does not count a parked index as empty", () => {

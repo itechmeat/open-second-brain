@@ -110,7 +110,17 @@ export interface ShardFileOptions extends ReadShardOptions {
   /** The stores state directory: quarantine marks and persistent prefix trust. */
   readonly storesStateDir?: string;
   readonly trust?: ShardFileTrust;
+  readonly passOver?: PassOverLine;
 }
+
+/**
+ * Whether a scan passes over a line without parsing it: asked only for a
+ * line of a prefix the scan trusts, with the device its shard belongs to
+ * (`null` for a path of no shard). A line passed over is not handed on
+ * and not counted, so the caller answers `true` only for a record it would
+ * drop unseen, one line, body inline, and takes its clock itself.
+ */
+export type PassOverLine = (text: string, shardDevice: string | null) => boolean;
 
 /** Options of an initialisation: the partitions to hold and where a new store id comes from. */
 export interface InitStoreOptions {

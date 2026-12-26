@@ -9,16 +9,10 @@
  */
 
 import { randomBytes } from "node:crypto";
-import {
-  closeSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  renameSync,
-  unlinkSync,
-  writeSync,
-} from "node:fs";
+import { closeSync, fsyncSync, openSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+
+import { ensureFolderForOwner, giveNewFile } from "../fs/index.ts";
 
 /** Block the thread for about `ms` (a bounded wait between retries, never a busy spin). */
 export function sleepSyncMs(ms: number): void {
@@ -75,7 +69,7 @@ export function publishText(target: string, text: string): void {
 /** {@link publishText} with the mode of the published file. */
 export function publishTextMode(target: string, text: string, mode: number): void {
   const dir = dirname(target);
-  mkdirSync(dir, { recursive: true });
+  ensureFolderForOwner(dir);
   const temp = join(
     dir,
     `.${basename(target)}.0.${Date.now()}.${randomBytes(6).toString("hex")}.tmp`,
@@ -84,6 +78,7 @@ export function publishTextMode(target: string, text: string, mode: number): voi
   let renamed = false;
   try {
     fd = openSync(temp, "wx", mode);
+    giveNewFile(fd, temp, dir);
     const bytes = Buffer.from(text, "utf8");
     let written = 0;
     while (written < bytes.byteLength) {

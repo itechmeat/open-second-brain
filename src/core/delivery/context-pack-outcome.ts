@@ -103,6 +103,8 @@ export interface ContextPackOutcomeInput {
    * says so.
    */
   readonly evidenceClaim?: ContextPackEvidenceClaim;
+  /** The receipt the sample names, as the poster may see it at its reach. */
+  readonly receiptAtReach?: (receipt: ContinuityRecord) => ContinuityRecord;
 }
 
 export interface ContextPackOutcomeFilter {
@@ -251,6 +253,7 @@ export function postContextPackOutcome<G>(
         ...(input.agentId !== undefined ? { agentId: input.agentId } : {}),
         sampleId,
         ...(input.evidenceClaim !== undefined ? { claim: input.evidenceClaim } : {}),
+        ...(input.receiptAtReach !== undefined ? { receiptAtReach: input.receiptAtReach } : {}),
       },
       openGate,
     );

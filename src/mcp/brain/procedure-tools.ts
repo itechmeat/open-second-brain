@@ -23,7 +23,8 @@ import {
   type SkillContractInput,
 } from "../../core/surface/skill-proposals.ts";
 import { commitSkillPageDraft, planSkillPageDrafts } from "../../core/surface/skill-page-drafts.ts";
-import { deriveSkillUsage } from "../../core/surface/skill-usage.ts";
+import { deriveSkillUsage, usedSkillAmong } from "../../core/surface/skill-usage.ts";
+import { discoverSkills, skillRoots, withheldSkillNames } from "../../core/surface/skills.ts";
 import { resolveSkillsDir } from "../../core/config.ts";
 import {
   listProceduralMemory,
@@ -198,7 +199,21 @@ async function toolBrainSkillProposals(
     // those invocations cited the offer they came from. The command-line
     // surface prints the same figure as `from_offer=`. The remainder are not
     // unattributed-by-error: most runtimes' skill calls follow no offer.
-    const usage = deriveSkillUsage(laneVault(ctx));
+    // Below local reach only the use of a skill the caller can see is shown,
+    // under that skill's own name: a recorded name may be the one a private
+    // skill had.
+    let nameOf: ((recorded: string) => string | null) | undefined;
+    if (contextReach(ctx) !== TRANSPORT_REACH.local) {
+      const roots = skillRoots({
+        repoRoot: ctx.repoRoot,
+        vault: laneVault(ctx),
+        skillsDir: resolveSkillsDir(ctx.configPath ?? undefined),
+      });
+      const skills = discoverSkills(roots);
+      const shown = new Set(skills.map(({ name }) => name));
+      nameOf = usedSkillAmong(shown, withheldSkillNames(roots, skills));
+    }
+    const usage = deriveSkillUsage(laneVault(ctx), nameOf === undefined ? {} : { nameOf });
     return { total: usage.length, usage };
   }
   throw unknownOperationError(
@@ -375,6 +390,7 @@ async function toolBrainSkillRewriteStatus(
     laneVault(ctx),
     skillName,
     readableAtContextReachOrUndefined(ctx),
+    resolveSkillsDir(ctx.configPath ?? undefined) ?? undefined,
   );
   return {
     skill: status.skill,

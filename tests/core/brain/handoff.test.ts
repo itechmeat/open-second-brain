@@ -41,6 +41,15 @@ const TURNS: SessionTurn[] = [
   turn("assistant", "Done: docs updated. TODO: announce in the changelog later."),
 ];
 
+test("a private region of a turn gives the note none of its lines", () => {
+  const text = "Fix the build.\n<private>\nTODO: call the harbour clinic\n</private>\nTODO: tag it";
+  const turns = [turn("user", text), turn("assistant", "Done: <private>harbour</private> build")];
+  const note = buildHandoffNote(turns, { sessionId: "s", agent: "a", now: NOW });
+  expect(note).toContain("Fix the build.");
+  expect(note).toContain("- TODO: tag it");
+  expect(note).not.toContain("harbour");
+});
+
 test("buildHandoffNote extracts the five sections deterministically", () => {
   const note = buildHandoffNote(TURNS, { sessionId: "Sess 42", agent: "test-agent", now: NOW });
   expect(note).toContain("## Request");

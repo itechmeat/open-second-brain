@@ -53,11 +53,11 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
-// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("o2b-self-heal-home-");
-
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
+pinHome("o2b-self-heal-home-");
 
 const HOUR = 60 * 60_000;
 const T0 = new Date("2026-09-28T10:00:00.000Z");

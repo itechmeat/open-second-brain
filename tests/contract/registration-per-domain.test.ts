@@ -334,6 +334,16 @@ describe("tool composition", () => {
       'tools "tool_c" and "tool_d" share position 1 in window "narrow"',
     ],
     [
+      "a writing tool that does not state whether it replaces",
+      [{ tool: "tool_w", from: [tool("tool_w", { kind: "write" })], position: 0 }],
+      'the writing tool "tool_w" does not state `replaces`',
+    ],
+    [
+      "a reading tool that states whether it replaces",
+      [{ tool: "tool_a", from: MIXED, position: 0, replaces: false }],
+      'the reading tool "tool_a" states `replaces`',
+    ],
+    [
       "a factory in the writer set",
       [{ tool: "tool_factory", build: buildFactory, position: 0, writer: 0 }],
       'the built tool "tool_factory" cannot be a writer',
@@ -364,6 +374,25 @@ describe("tool composition", () => {
       expect(() => composeTools(registrations, INLINE)).toThrow(message);
     });
   }
+
+  test("a built tool states whether it replaces as any other does", () => {
+    const table = (replaces?: boolean) =>
+      instantiateTable(
+        composeTools(
+          [
+            {
+              tool: "tool_factory",
+              build: () => tool("tool_factory", { kind: "write" }),
+              position: 0,
+              ...(replaces === undefined ? {} : { replaces }),
+            },
+          ],
+          [],
+        ),
+      );
+    expect(() => table()).toThrow('the writing tool "tool_factory" does not state `replaces`');
+    expect(table(true)[0]!.replaces).toBe(true);
+  });
 
   test("a factory that builds another name is rejected", () => {
     const entries = composeTools([{ tool: "tool_other", build: buildFactory, position: 0 }], []);

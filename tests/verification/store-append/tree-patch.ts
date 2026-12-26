@@ -29,7 +29,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** A refusal of a patch, a closure or a staged tree. */
 export class PatchError extends Error {}

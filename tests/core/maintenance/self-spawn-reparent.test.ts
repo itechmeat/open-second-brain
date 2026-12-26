@@ -92,7 +92,8 @@ function alive(pid: number): boolean {
   const stat = Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)])
     .stdout.toString()
     .trim();
-  return stat.length > 0 && !stat.startsWith("Z");
+  // Ended: a zombie (Z), and the moment in which it is being taken away (X).
+  return stat.length > 0 && !/^[ZX]/i.test(stat);
 }
 
 async function until(check: () => boolean, ms = 10_000): Promise<boolean> {

@@ -40,12 +40,14 @@ import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
+  assertPageNotLocked,
   atomicCreateFileSyncExclusive,
   atomicWriteFileSync,
   FileAlreadyExistsError,
   removeTreeSync,
   renameWithRetry,
 } from "../fs-atomic.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import {
@@ -70,8 +72,8 @@ import {
   heldInStore,
   insideBrain,
   isPrivateEntry,
+  laneSkillJudge,
   legacyPagePrivate,
-  livesInPrivate,
   lanePagesInStore,
   replacedShared,
   sameEntry,
@@ -99,6 +101,7 @@ import {
 import { rawToKeep } from "./lane-raw.ts";
 import { brainRelOfEntry, lanePlaceOf } from "./lane-paths.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
+import { assertKeepsPrivateParts } from "./lane-reach-guard.ts";
 import { assertNoteVaultForWrite } from "../vault-adapter/index.ts";
 import { withOperationPrivacy } from "./operation-scope.ts";
 import { routeWrite, storeWrite } from "./store-write.ts";
@@ -117,6 +120,7 @@ export {
   LaneWriteUnverifiedError,
 } from "./lane-authority.ts";
 export { readLaneBase } from "./lane-standing.ts";
+export { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
 
 /**
  * The vault root a lane module works under when no vault is configured.
@@ -176,6 +180,14 @@ function guardUserVaultWrite(vault: string, path: string, configPath?: string): 
     vault === laneVaultRoot(null) ? null : vault,
     "a lane write into the vault",
   );
+}
+
+/**
+ * Refuse a lane write as a file into the fixed core of the vault, before a
+ * folder or a lock file is made. A page held in the store writes no file.
+ */
+function assertLaneFileOutsideCore(vault: string, path: string, configPath?: string): void {
+  if (!heldInStore(vault, path, configPath)) assertOutsideCore(vault, path);
 }
 
 function context(vault: string, configPath?: string): DualWriteContext {
@@ -248,6 +260,7 @@ export function acquireLaneLock(
   options: { readonly budgetMs?: number } = {},
 ): { release(): void } {
   if (!heldInStore(vault, path)) {
+    assertOutsideCore(vault, path);
     return options.budgetMs === undefined
       ? acquireLockSyncWithRetry(path)
       : acquireLockSyncWithRetry(path, options.budgetMs);
@@ -271,6 +284,7 @@ export function acquireLaneLock(
  */
 export function withLaneLock<T>(vault: string, path: string, fn: () => T): T {
   if (!heldInStore(vault, path)) {
+    assertOutsideCore(vault, path);
     const handle = acquireLockSyncWithRetry(path);
     try {
       return fn();
@@ -317,6 +331,14 @@ export function readLaneText(vault: string, path: string): string | null {
     return value === null ? null : entryText(path, value);
   }
   return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+/**
+ * Refuse a text about to replace the lane file at `path` whole when that would
+ * lose a part the owner marked private (`assertKeepsPrivateParts`).
+ */
+export function assertLaneKeepsPrivateParts(vault: string, path: string, next: string): void {
+  assertKeepsPrivateParts(readLaneText(vault, path) ?? "", next);
 }
 
 /**
@@ -419,6 +441,7 @@ export function writeLanePage(
     readonly replaces?: LaneEntrySnapshot | null;
   } = {},
 ): boolean {
+  assertLaneFileOutsideCore(vault, path, opts.configPath);
   let written = true;
   // An overwrite with what the entry already holds writes nothing, as the
   // legacy writer skips a byte-identical file: a page re-rendered on every
@@ -463,6 +486,7 @@ export function writeLanePage(
                 undefined,
                 opts.authority,
                 standing.holderAuthority(vault, fold, path),
+                opts.configPath,
               ),
             ];
           },
@@ -491,6 +515,7 @@ export function writeLaneText(
     readonly replaces?: LaneEntrySnapshot | null;
   } = {},
 ): void {
+  assertLaneFileOutsideCore(vault, path);
   if (opts.exclusive !== true && heldInStore(vault, path)) {
     reach.assertLaneWriteAtReach(vault, [path]);
     standing.checkLaneBase(vault, path, opts.replaces);
@@ -649,9 +674,13 @@ export function removeLanePage(
       ).length > 0
     );
   }
+  assertOutsideCore(vault, path);
+  assertPageNotLocked(path);
   return snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
     beforeRemoval?.();
     guardUserVaultWrite(vault, path);
+    assertOutsideCore(vault, path);
+    assertPageNotLocked(path);
     let removed = true;
     try {
       rmSync(path);
@@ -671,7 +700,8 @@ export function removeLanePage(
  * staged page). One operation: on a store-only machine the old entry's
  * tombstone and the new entry are written together: the tombstone in the
  * partition the entry lives in, the new entry there too, or in `private`
- * when the rewritten page is private.
+ * when the rewritten page is private or the page is one of a private skill at
+ * either path.
  * On an unswitched machine a plain move is a rename; a rewrite writes the
  * new page (refusing one that exists) and then removes the old one.
  */
@@ -684,22 +714,35 @@ export function moveLanePage(
 ): void {
   assertLaneDestination(vault, from, to);
   if (!heldInStore(vault, from)) {
+    assertOutsideCore(vault, from);
+    assertOutsideCore(vault, to);
     if (rewrite !== undefined) {
       removeLanePage(
         vault,
         from,
         snapshotGate,
         // The new page and the removal of the old one share one recovery point.
+        // What leaves a private page or skill stays private, whatever the new
+        // words say of themselves.
         () =>
-          writeLanePage(vault, to, rewrite.frontmatter, rewrite.body, {
-            overwrite: false,
-            vaultForRelativePath: vault,
-          }),
+          withOperationPrivacy(
+            () =>
+              legacyPagePrivate(vault, from) ||
+              storedEntryPrivate(vault, from) ||
+              laneSkillJudge(vault, wholeLaneStoreFold())(from),
+            () =>
+              writeLanePage(vault, to, rewrite.frontmatter, rewrite.body, {
+                overwrite: false,
+                vaultForRelativePath: vault,
+              }),
+          ),
       );
       return;
     }
+    assertPageNotLocked(from);
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, from);
+      assertPageNotLocked(from);
       // Read before the rename replaces it, as a write over the page reads it.
       const destinationPrivate = legacyPagePrivate(vault, to);
       mkdirSync(dirname(to), { recursive: true });
@@ -721,9 +764,9 @@ export function moveLanePage(
   // whose page is private raises it to `private`, as does an entry it
   // replaces that is private (nothing lowers an entry's partition) and a
   // fold that may miss a record (the entry may have been raised in it).
+  const ofSkill = laneSkillJudge(vault, wholeLaneStoreFold());
   const isPrivate =
-    livesInPrivate(value) ||
-    storedEntryPrivate(vault, to) ||
+    [from, to].some((path) => storedEntryPrivate(vault, path) || ofSkill(path)) ||
     (rewrite !== undefined && isPrivateEntry(vault, rewrite.frontmatter, rewrite.body));
   standing.readBackAppended(
     vault,
@@ -748,7 +791,8 @@ export function moveLanePage(
               rewrite?.frontmatter ?? source.value.fields,
               rewrite?.body ?? source.value.text,
               isPrivate ||
-                source.partition === "private" ||
+                [from, to].some(laneSkillJudge(vault, fold)) ||
+                reach.entryPrivateInFold(vault, fold, from) ||
                 reach.entryPrivateInFold(vault, fold, to),
               "located",
               rewrite === undefined ? source.value.raw : undefined,
@@ -807,6 +851,8 @@ export function moveLaneTree(
   if (relative(from, to) === "") return;
   assertFoldersApart(from, to);
   if (!heldInStore(vault, from)) {
+    assertOutsideCore(vault, from);
+    assertOutsideCore(vault, to);
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, from);
       mkdirSync(dirname(to), { recursive: true });
@@ -841,7 +887,10 @@ export function moveLaneTree(
           fold,
           kept.map((path) => movedTo(path).to),
         );
-        return kept.flatMap((path) => laneMoveRecords(vault, fold, movedTo(path), storedContent));
+        const ofSkill = laneSkillJudge(vault, fold);
+        return kept.flatMap((path) =>
+          laneMoveRecords(vault, fold, movedTo(path), storedContent, ofSkill),
+        );
       }, context(vault)),
     ),
   );
@@ -854,6 +903,7 @@ export function removeLaneTree(
   snapshotGate: DestructiveSnapshotGate,
 ): void {
   if (!heldInStore(vault, dir)) {
+    assertOutsideCore(vault, dir);
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, dir);
       removeTreeSync(dir);

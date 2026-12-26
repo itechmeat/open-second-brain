@@ -16,10 +16,10 @@ const O2B = "o2b";
 
 describe("the owner's verbs of the rule pages", () => {
   test.each([
-    `${O2B} view accept about-me.md`,
+    `${O2B} view accept --apply=01ABC about-me.md`,
     `${O2B} view accept about-me.md --apply 01ABC`,
-    `cd /tmp && ${O2B} view accept rules.md`,
-    `bash -lc '${O2B} view accept about-me.md'`,
+    `cd /tmp && ${O2B} view accept rules.md --apply 01ABC`,
+    `bash -lc '${O2B} view accept about-me.md --apply 01ABC'`,
     `${O2B} brain rules classify pref-a --about person --facet tone`,
     `bun src/cli/main.ts brain rules classify pref-a --about project --project alpha`,
     `${O2B} brain repair undo --rule leaked-test-samples`,
@@ -47,6 +47,16 @@ describe("the owner's verbs of the rule pages", () => {
     `${O2B} brain rules unclassified`,
     `${O2B} brain rules check --dry-run`,
     `echo view accept`,
+    `${O2B} brain standing-rules show`,
+    `${O2B} brain schema apply --mutation '{}'`,
+    `${O2B} dream queue retry x`,
+    `${O2B} dream queue --state awaiting-review`,
+    // Forms that write nothing.
+    `${O2B} brain schema apply --adopt-unattested --dry-run`,
+    `${O2B} view accept about-me.md`,
+    `${O2B} view accept --help`,
+    `${O2B} brain repair undo --rule x --dry-run`,
+    `${O2B} brain settings set repairs.off --help`,
     `${O2B} brain repair status`,
     `${O2B} brain repair run --dry-run`,
     `${O2B} brain settings get repairs.off`,

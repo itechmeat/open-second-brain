@@ -36,6 +36,7 @@ import {
 import {
   pulseEarlierProjectOf,
   pulseFolderKeyOf,
+  pulseGoneProjectOf,
   pulseGroupOf,
   pulseProjectAt,
   pulseProjectOf,
@@ -90,6 +91,7 @@ const HOST: Shape = {
   env: "function",
   homeDir: "function",
   tempRoots: "function",
+  linkConfigPaths: "function",
   agentName: "function",
   deviceId: "function",
   config: "function",
@@ -178,7 +180,13 @@ const REFRESH = [
   "host.pulseCommandWindowMs",
   "host.pulseCommandDefaultsMs",
 ];
-const PLACE = ["homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"];
+const PLACE = [
+  "homeDir",
+  "tempRoots",
+  "linkConfigPaths",
+  "repositoryRoot",
+  "repositoryRootNameBefore",
+];
 const inHost = (members: ReadonlyArray<string>): string[] => members.map((m) => `host.${m}`);
 const COMMAND_SETTINGS = [
   "pulseCommand",
@@ -276,7 +284,7 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   spawnPulseWatch: {
     shape: VIEW["launch"] as Shape,
     members: ["o2bCommand", "spawnSelfDetached"],
-    run: (launch) => spawnPulseWatch(STORE, CONFIG, launch),
+    run: (launch) => spawnPulseWatch(STORE, CONFIG, launch, { shared: false }),
   },
   openPulseStore: {
     shape: HOST,
@@ -430,9 +438,14 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
     members: PLACE,
     run: (host) => pulseEarlierProjectOf(null, null, host),
   },
+  pulseGoneProjectOf: {
+    shape: HOST,
+    members: PLACE,
+    run: (host) => pulseGoneProjectOf({ folder: "/gone", via: "repository" }, null, host),
+  },
   pulseFolderKeyOf: {
     shape: HOST,
-    members: ["repositoryRootNameBefore"],
+    members: ["linkConfigPaths", "repositoryRootNameBefore"],
     run: (host) => pulseFolderKeyOf(null, null, host),
   },
   askVerdictRequest: {

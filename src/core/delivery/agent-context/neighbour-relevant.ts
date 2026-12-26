@@ -91,12 +91,12 @@ export async function runNeighbourRelevant(input: {
           // The title rides beside the text: blank when its winning
           // record is private and may not leave; `<private>` regions are
           // stripped from every field by the state builder.
-          const title = mayShareRecord(cfg, use, candidate.titlePrivate)
+          const title = mayShareRecord(cfg, use, candidate.titlePrivate, input.env)
             ? candidate.topicTitle
             : "";
           return {
             text,
-            visibility: mayShareRecord(cfg, use, candidate.private)
+            visibility: mayShareRecord(cfg, use, candidate.private, input.env)
               ? []
               : [REMOTE_DENY_VISIBILITY_TOKEN],
             privateRegions: [...privateRegionTexts(text), ...privateRegionTexts(title)],
@@ -142,7 +142,7 @@ export async function runNeighbourRelevant(input: {
         // the probabilities line up with it (null where not asked).
         const details: Record<string, unknown> = {
           record_ids: candidates.map((c) =>
-            mayShareRecord(cfg, use, c.private) ? c.record : "(withheld)",
+            mayShareRecord(cfg, use, c.private, input.env) ? c.record : "(withheld)",
           ),
         };
         if (response !== null && context !== null) {

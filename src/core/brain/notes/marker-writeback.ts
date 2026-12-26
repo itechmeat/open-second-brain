@@ -45,7 +45,13 @@ import {
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
-import { isViewPageFile, isViewPageText } from "../../fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  isViewPageFile,
+  isViewPageText,
+  LockedPageError,
+  UnreadablePageError,
+} from "../../fs-atomic.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
@@ -262,12 +268,25 @@ function markerRefusal(
   if (isViewPageText(content)) {
     return `${file} is a page of the human view, written by the view writer only; move the marker to a note`;
   }
+  const lockedSource = lockRefusal(resolveVaultNotePath(vault, file), content);
+  if (lockedSource !== null) return lockedSource;
   const governed = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
   if (governed !== null) return governed;
   if (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))) {
     return `${resolvedPath} is a page of the human view, written by the view writer only`;
   }
-  return null;
+  return lockRefusal(resolveVaultNotePath(vault, resolvedPath));
+}
+
+/** The refusal of a page its owner locked, or that cannot be read, or `null`. */
+function lockRefusal(path: string, text?: string): string | null {
+  try {
+    assertPageNotLocked(path, text);
+    return null;
+  } catch (err) {
+    if (err instanceof LockedPageError || err instanceof UnreadablePageError) return err.message;
+    throw err;
+  }
 }
 
 /**
@@ -433,10 +452,10 @@ export async function applyMarkerWritebacks(
       // ---- 3. Write. Report mode takes the same path short of the write. -
       // The frontmatter WRITE itself still propagates on failure - a
       // mutation that never landed is a hard error, not a partial state.
-      // Two refusals are a verdict instead: a page that cannot be changed
-      // safely, and a governance refusal. The walls ran in step 1b, but the
-      // filesystem or the binding can change between that check and this
-      // write. Either is a verdict about THIS marker, not a reason to
+      // Three refusals are a verdict instead: a page that cannot be changed
+      // safely, one its owner locked, and a governance refusal. The walls ran
+      // in step 1b, but the filesystem or the binding can change between that
+      // check and this write. Either is a verdict about THIS marker, not a reason to
       // abandon the rest of the run.
       try {
         opts.policy.assignNoteAttribute(
@@ -457,7 +476,9 @@ export async function applyMarkerWritebacks(
           !(err instanceof opts.policy.GovernedPathWriteRefusedError) &&
           !(err instanceof StandingRulesWriteRefusedError) &&
           // A page that cannot be changed safely: the other markers go on.
-          !(err instanceof FrontmatterEditError)
+          !(err instanceof FrontmatterEditError) &&
+          !(err instanceof LockedPageError) &&
+          !(err instanceof UnreadablePageError)
         ) {
           throw err;
         }
@@ -601,14 +622,13 @@ export async function applyMarkerWritebacks(
         (marker): marker is ParsedMarker => marker.kind === "set",
       );
       const queue = [...applied];
-      const ops: RewriteOp[] = [];
+      const ops = new Map<RewriteOp, number>();
       const consumedIndices = new Set<number>();
       for (const marker of fresh) {
         const idx = queue.findIndex((entry) => entry.originText === marker.originText);
         if (idx < 0) continue;
         const [match] = queue.splice(idx, 1);
-        ops.push({ marker, signalId: match!.signalId });
-        consumedIndices.add(match!.entryIndex);
+        ops.set({ marker, signalId: match!.signalId }, match!.entryIndex);
       }
       // Sequential by design: this file's markers must be consumed before a
       // later source mutates and line-shifts this note, or the rewrite would
@@ -616,15 +636,16 @@ export async function applyMarkerWritebacks(
       let rewriteError: string | null = null;
       try {
         // oxlint-disable-next-line no-await-in-loop
-        await rewriteMarkers(absSource, ops);
+        const consumed = await rewriteMarkers(absSource, [...ops.keys()]);
+        for (const op of consumed) consumedIndices.add(ops.get(op)!);
       } catch (err) {
         rewriteError = (err as Error).message ?? String(err);
       }
 
       // Downgrade any applied marker whose consumption is not confirmed:
       // the rewrite threw (nothing consumed in this file), or the marker was
-      // stale-skipped (its text no longer matched a live marker so no op was
-      // emitted). The mutation already stands, so the honest status is
+      // stale-skipped (its text no longer matched a live marker, so no op was
+      // emitted or the rewrite left it). The mutation already stands, so the honest status is
       // `applied-unconsumed` - a retry would re-apply otherwise.
       for (const entry of applied) {
         if (rewriteError === null && consumedIndices.has(entry.entryIndex)) continue;

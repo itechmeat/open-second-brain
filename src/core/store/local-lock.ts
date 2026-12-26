@@ -40,12 +40,14 @@
  * often it loses; a directory that refuses new entries fails at once.
  */
 
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
-import { lockDirSync } from "../fs-lock.ts";
+import { lockDirSync, lockDirSyncOwned } from "../fs-lock.ts";
+import { ensureFolderForOwner, landingPath } from "../fs/index.ts";
 import {
   allowedLockWaitMs,
   lockWaitAllowanceLeft,
@@ -53,6 +55,7 @@ import {
   spendLockWait,
 } from "../lock-wait-allowance.ts";
 import { LockBusyError } from "../store-engine/index.ts";
+import { storesStateDir } from "./store-paths.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */
 export { LockBusyError };
@@ -482,6 +485,13 @@ export interface DirLockOptions {
    * writes that killed writers left ({@link sweepAbandonedTemps}).
    */
   readonly sweepWriteTemps?: true;
+  /**
+   * The release removes the lock directory only while it is the one this
+   * take made ({@link lockDirSyncOwned}); one that another holder made
+   * after a takeover stays. Absent, the release removes the directory by
+   * its name.
+   */
+  readonly ownedRelease?: true;
 }
 
 /**
@@ -520,10 +530,14 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
-      release = lockDirSync(lockTarget, {
+      const attemptOptions = {
         stale: options.staleMs,
         ...(settle === undefined ? {} : { settle }),
-      });
+      };
+      release =
+        options.ownedRelease === true
+          ? lockDirSyncOwned(lockTarget, attemptOptions).release
+          : lockDirSync(lockTarget, attemptOptions);
     } catch (err) {
       if (!isLockContention(err)) {
         spendLockWait(now() - started);
@@ -606,10 +620,16 @@ function monotonicNow(): number {
  * Run `fn` while holding the device-local lock named by `lockTarget` (a
  * path inside the device-local state directory; the lock directory is
  * `<lockTarget>.lock`). Throws an `ELOCKED` error naming the target when
- * the lock stays held past the wait budget.
+ * the lock stays held past the wait budget. `options` says how the lock is
+ * given up ({@link DirLockOptions.ownedRelease}).
  */
-export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: number): T {
-  mkdirSync(dirname(lockTarget), { recursive: true });
+export function withLocalLock<T>(
+  lockTarget: string,
+  fn: () => T,
+  budgetMs?: number,
+  options: Pick<DirLockOptions, "ownedRelease"> = {},
+): T {
+  ensureFolderForOwner(dirname(lockTarget));
   const release = acquireDirLock(lockTarget, {
     staleMs: STORE_LOCK_STALE_MS,
     budgetMs: budgetMs ?? storeLockWaitMs(),
@@ -618,6 +638,7 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
       "retry once the other writer finishes, or allow a longer wait with " +
       "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
     sweepWriteTemps: true,
+    ...options,
   });
   let value: T;
   try {
@@ -633,6 +654,81 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
   // and left to the age rule, and the work stands.
   releaseReporting(lockTarget, release);
   return value;
+}
+
+/**
+ * The lock target of the vault note at `path`, in this device's state
+ * folder and never in the vault. Every name of the note gives one target:
+ * links are resolved, and letter case and the composition of accents are
+ * folded on every system, because a file system may ignore either. Two
+ * notes whose names differ in nothing else then share a lock, which costs
+ * a short wait and loses nothing. Case is folded to lower and then to
+ * upper: some letters have two lower forms and only one upper form.
+ */
+export function noteLockTarget(path: string): string {
+  const name = landingPath(path).toLowerCase().toUpperCase().normalize("NFC");
+  const key = createHash("sha256").update(name).digest("hex").slice(0, 32);
+  return join(dirname(storesStateDir()), "note-locks", key);
+}
+
+/** The note locks the synchronous call that runs now holds. */
+const heldNotes = new Set<string>();
+
+/**
+ * Run the synchronous `fn`, the last comparison of the vault note at
+ * `path` and the write over it, while holding the note's lock on this
+ * device. A writer that takes no lock between the two (an editor, a
+ * release before this lock) can still be written over.
+ *
+ * A write of the same note inside `fn` runs under the lock already held.
+ * A lock that stays busy past the wait budget throws
+ * {@link LockBusyError} and `fn` never runs, so nothing is written, and so
+ * does a state folder where no lock can be made, by its own error. A lock
+ * whose holder died is taken over at {@link STORE_LOCK_STALE_MS}. A holder
+ * that was only stopped for that long goes on and finds its lock taken: it
+ * leaves the folder and the record of the new holder, so nobody else gets in
+ * beside that one. `fn` itself does not look at the lock again. The
+ * messages can reach a caller on another machine, so they name neither the
+ * holder nor the full path of the folder; `holder` and `cause` do. Hold one
+ * note at a time: two writers that each wait for the note of the other
+ * would both end refused.
+ */
+export function withNoteLock<T>(path: string, fn: () => T): T {
+  const target = noteLockTarget(path);
+  if (heldNotes.has(target)) return fn();
+  let ran = false;
+  try {
+    return withLocalLock(
+      target,
+      () => {
+        ran = true;
+        heldNotes.add(target);
+        try {
+          return fn();
+        } finally {
+          heldNotes.delete(target);
+        }
+      },
+      undefined,
+      { ownedRelease: true },
+    );
+  } catch (err) {
+    if (ran) throw err;
+    if (!(err instanceof LockBusyError)) {
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      const message =
+        `${basename(path)} was left as it is: its lock could not be made in the state folder ` +
+        `of this machine (open-second-brain/note-locks, ${code ?? "unknown error"})`;
+      throw Object.assign(new Error(message, { cause: err }), code === undefined ? {} : { code });
+    }
+    throw new LockBusyError(
+      `${basename(path)} was left as it is: another writer on this machine holds it; ` +
+        "try again shortly",
+      target,
+      err.holder,
+      err,
+    );
+  }
 }
 
 /**

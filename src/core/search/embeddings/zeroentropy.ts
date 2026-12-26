@@ -73,10 +73,13 @@ function resolveHttp(config: ResolvedEmbeddingConfig): ResolvedHttp {
 export interface ZeroEntropyProviderOptions {
   /** Override default `[1000, 2000]` ms backoffs (used by tests). */
   readonly backoffMs?: ReadonlyArray<number>;
+  /** Whether the configured endpoint is on this machine; the factory answers it. */
+  readonly textStaysOnMachine?: boolean;
 }
 
 export class ZeroEntropyProvider implements EmbeddingProvider {
   readonly name = "zeroentropy";
+  readonly textStaysOnMachine: boolean;
   readonly model: string;
   private _dimension: number | null;
   private readonly config: ResolvedEmbeddingConfig;
@@ -92,6 +95,7 @@ export class ZeroEntropyProvider implements EmbeddingProvider {
 
   constructor(config: ResolvedEmbeddingConfig, opts?: ZeroEntropyProviderOptions) {
     this.config = config;
+    this.textStaysOnMachine = opts?.textStaysOnMachine === true;
     this.http = resolveHttp(config);
     this.model = config.model!;
     this._dimension = config.dimension;
@@ -264,18 +268,19 @@ export class ZeroEntropyProvider implements EmbeddingProvider {
       );
     }
 
-    let json: ZeroEntropyEmbeddingResponse;
+    // An empty body parses as `null` in this runtime, not as an error.
+    let json: ZeroEntropyEmbeddingResponse | null;
     try {
-      json = (await response.json()) as ZeroEntropyEmbeddingResponse;
+      json = (await response.json()) as ZeroEntropyEmbeddingResponse | null;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new SearchError("EMBEDDING_PROVIDER_HTTP", `embedding response not JSON: ${msg}`);
     }
 
-    if (!Array.isArray(json.results) || json.results.length !== texts.length) {
+    if (!Array.isArray(json?.results) || json.results.length !== texts.length) {
       throw new SearchError(
         "EMBEDDING_PROVIDER_HTTP",
-        `embedding response shape: expected ${texts.length} vectors, got ${json.results?.length ?? "none"}`,
+        `embedding response shape: expected ${texts.length} vectors, got ${json?.results?.length ?? "none"}`,
       );
     }
 

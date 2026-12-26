@@ -17,6 +17,7 @@ import { openStore } from "../../src/core/store/store-open.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { markerOperation } from "../helpers/store-migration-site.ts";
 
 const { bootstrapBrain } = await openInstall().brain();
 
@@ -29,7 +30,7 @@ beforeEach(() => {
   env = makeStoreEnv("o2b-topic-served-", { legacyTree: false });
   served = join(env.parent, "served");
   mkdirSync(served);
-  bootstrapBrain(served, { configPath: env.configPath });
+  bootstrapBrain(served, { configPath: env.configPath, ...markerOperation(env.configPath) });
 });
 afterEach(() => env.cleanup());
 

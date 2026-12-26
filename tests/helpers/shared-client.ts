@@ -6,6 +6,10 @@
 
 import { connect, type Socket } from "node:net";
 
+import { loadSharedProtocol, serverAddress } from "../../src/core/serving/index.ts";
+
+const { inheritedFacts, SHARED_PROTOCOL } = await loadSharedProtocol();
+
 export interface SharedTestClient {
   /** The process's one-line answer to the hello. */
   readonly reply: Record<string, unknown>;
@@ -21,6 +25,32 @@ export interface SharedTestClient {
 
 let nextId = 1;
 
+/** What a peer writes for the end of its input where a pipe cannot be closed in one direction. */
+export const END_LINE = "\x04\n";
+
+/** What a connection to the socket path of a key needs; throws when nobody published it. */
+function addressOf(socketPath: string): { listensOn: string; door: { o2b_door?: string } } {
+  const address = serverAddress(socketPath);
+  if (address === null) throw new Error(`nobody published an address under ${socketPath}`);
+  const { listensOn, door } = address;
+  return { listensOn, door: door === null ? {} : { o2b_door: door } };
+}
+
+/** A connection that has said nothing yet, and a way to say its first line. */
+export async function openSilent(
+  socketPath: string,
+): Promise<{ readonly socket: Socket; say(first: object): void }> {
+  const { listensOn, door } = addressOf(socketPath);
+  const socket = await new Promise<Socket>((ready, failed) => {
+    const opened: Socket = connect(listensOn, () => ready(opened));
+    opened.once("error", failed);
+  });
+  return {
+    socket,
+    say: (first) => void socket.write(`${JSON.stringify({ ...door, ...first })}\n`),
+  };
+}
+
 /** Connect, send `first` as the first line, and read the one-line reply. */
 export function openShared(
   socketPath: string,
@@ -28,7 +58,8 @@ export function openShared(
   timeoutMs = 10_000,
 ): Promise<SharedTestClient> {
   return new Promise((resolveClient, reject) => {
-    const socket: Socket = connect(socketPath);
+    const { listensOn, door } = addressOf(socketPath);
+    const socket: Socket = connect(listensOn);
     let buffer = "";
     let reply: Record<string, unknown> | null = null;
     const pending = new Map<unknown, (frame: Record<string, unknown>) => void>();
@@ -53,7 +84,7 @@ export function openShared(
       }
       for (const waiter of closedWaiters.splice(0)) waiter();
     });
-    socket.on("connect", () => socket.write(`${JSON.stringify(first)}\n`));
+    socket.on("connect", () => socket.write(`${JSON.stringify({ ...door, ...first })}\n`));
     socket.on("data", (chunk: Buffer) => {
       buffer += chunk.toString("utf8");
       let newline = buffer.indexOf("\n");
@@ -104,12 +135,18 @@ export function openShared(
             return;
           }
           closedWaiters.push(done);
-          socket.end();
+          if (door.o2b_door !== undefined) socket.write(END_LINE);
+          else socket.end();
         });
       },
     };
   });
 }
+
+/** What a server of a test and the sessions it means to serve inherited. */
+export const TEST_SURROUNDINGS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(inheritedFacts(process.platform)).map((name) => [name, "the same"]),
+);
 
 /** A hello for this code root and version, with the given argv, folder and environment. */
 export function helloFor(input: {
@@ -119,6 +156,7 @@ export function helloFor(input: {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly protocol?: number;
+  readonly surroundings?: unknown;
 }): Record<string, unknown> {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(input.env)) {
@@ -126,11 +164,12 @@ export function helloFor(input: {
   }
   return {
     o2b_hello: 1,
-    protocol: input.protocol ?? 1,
+    protocol: input.protocol ?? SHARED_PROTOCOL,
     version: input.version,
     root: input.root,
     argv: input.argv ?? [],
     cwd: input.cwd,
     env,
+    surroundings: "surroundings" in input ? input.surroundings : TEST_SURROUNDINGS,
   };
 }

@@ -17,14 +17,16 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
 import { SEARCH_CHECK_EXIT } from "../../src/cli/search/verbs/check.ts";
 import { READINESS_STATUS, type ReadinessReport } from "../../src/core/install/doctor-readiness.ts";
 import { manifestPath } from "../../src/core/install/manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -100,6 +102,7 @@ describe("o2b doctor --readiness end to end", () => {
     VAULT_DIR: "",
     OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "false",
     HOME: tmp,
+    PATH: pathWithoutClaude(),
   });
 
   test("an install manifest that will not parse exits 6, not 0 and not 1", async () => {
@@ -114,6 +117,31 @@ describe("o2b doctor --readiness end to end", () => {
     expect(r.returncode).toBe(DOCTOR_EXIT.probeIncomplete);
     expect(r.returncode).not.toBe(DOCTOR_EXIT.ok);
     expect(r.returncode).not.toBe(DOCTOR_EXIT.failed);
+  });
+
+  test("a record that cannot be read is no fault of the wiring, also with a host that plans by it", async () => {
+    mkdirSync(join(tmp, ".open-second-brain"), { recursive: true });
+    writeFileSync(manifestPath(tmp), "{ this is not json", "utf8");
+    // The plan of this host asks the record once its own command line is there.
+    const bin = join(tmp, "bin");
+    mkdirSync(bin);
+    if (!IS_WINDOWS) writeFileSync(join(bin, "copilot"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const PATH = `${bin}${delimiter}${env().PATH}`;
+
+    const r = await runCli(["doctor", "--vault", tmp, "--readiness", "--json"], {
+      env: { ...env(), PATH },
+      subprocess: true,
+    });
+    expect(r.returncode).toBe(DOCTOR_EXIT.probeIncomplete);
+    const { readiness, readiness_summary } = JSON.parse(r.stdout);
+    const probe = (name: string) =>
+      readiness.find((one: { name: string }) => one.name === name) as Record<string, string>;
+    if (!IS_WINDOWS) {
+      expect(probe("runtime_adapter_wiring")["status"]).toBe(READINESS_STATUS.unknown);
+      expect(probe("runtime_adapter_wiring")["detail"]).toEndWith("made for: copilot-cli");
+    }
+    expect(probe("installed_runtimes")["status"]).toBe(READINESS_STATUS.unknown);
+    expect(readiness_summary.failed).toBe(0);
   });
 
   test("the same vault with a readable manifest exits 0, so 6 is earned and not ambient", async () => {
@@ -138,12 +166,11 @@ describe("o2b doctor --readiness end to end", () => {
     const r = await runCli(["doctor", "--vault", tmp, "--readiness", "--json"], { env: env() });
     expect(r.returncode).toBe(DOCTOR_EXIT.probeIncomplete);
     const parsed = JSON.parse(r.stdout);
-    // All three readiness probes honestly report unknown for the same
-    // unreadable manifest: installed_runtimes, registered_commands and,
-    // since v1.95.0, client_versions - its detection source is the same
-    // install manifest, so a manifest nobody can read is a version
-    // nobody can ask (an absent manifest would read skipped instead).
-    expect(parsed.readiness_summary.unknown).toBe(3);
+    // All four probes that read the hosts from the manifest report unknown
+    // when nobody can read it: installed_runtimes, registered_commands,
+    // client_versions and connections (an absent manifest would read skipped
+    // instead).
+    expect(parsed.readiness_summary.unknown).toBe(4);
     expect(parsed.readiness_summary.failed).toBe(0);
     expect(
       parsed.readiness.some(

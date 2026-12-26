@@ -58,7 +58,7 @@ import {
   hashedOldStemsFor,
   legacySlugForms,
   locateTitledPage,
-  parseFrontmatterText,
+  parseReservedFrontmatter,
   titleIdentity,
   type TitledPageLocation,
   type TitledPageLookup,
@@ -92,6 +92,7 @@ import {
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { lanePagesInStore } from "../store/lane-entry-store.ts";
+import { inheritedVisibility } from "../store/private-page.ts";
 import { readLaneBase } from "../store/lane-standing.ts";
 import {
   pledgeCreateMatches as createMatchesOf,
@@ -857,11 +858,12 @@ export function addPledge(vault: string, input: AddPledgeInput): PledgePage {
     );
   }
   const sourceText = readFileSync(sourceAbs, "utf8");
-  const [sourceMeta] = parseFrontmatterText(sourceText);
+  const [sourceMeta] = parseReservedFrontmatter(sourceText);
   // The full union, so a source reserving itself under an informal key
   // (`access: private`) reserves the derived pledge page too - the page's
   // evidence quotes the source, so the quote inherits the reservation.
-  const visibility = strictestVisibilityOf([remoteDenyVisibilityTokens(sourceMeta)]);
+  const declared = remoteDenyVisibilityTokens(sourceMeta);
+  const visibility = strictestVisibilityOf([inheritedVisibility(sourceAbs, vault, declared)]);
   return createPledgePage(vault, {
     title,
     due,

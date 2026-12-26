@@ -237,6 +237,7 @@ describe("the flags the friction mode added are advertised", () => {
       .toSorted();
     expect(declared).toEqual(
       [
+        "allow-writes",
         "apply",
         "base",
         "check",
@@ -251,6 +252,7 @@ describe("the flags the friction mode added are advertised", () => {
         // surface the parser takes.
         "json",
         "out",
+        "read-only",
         "target",
         "vault",
         // The apply lane's consent flag (t_b6bcd984): parsed by the

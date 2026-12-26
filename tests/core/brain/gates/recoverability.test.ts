@@ -305,7 +305,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
     rmSync(vault, { recursive: true, force: true });
   });
 
-  test("deleteBySource's confirmed plan is exactly the payload it shipped with", () => {
+  test("deleteBySource's confirmed plan holds what went and nothing else", () => {
     writeFileSync(join(vault, "imports", "benchmark.md"), "benchmark rows\n", "utf8");
     ingestSource(
       vault,
@@ -359,6 +359,14 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
         '  "originals": [',
         '    "imports/benchmark.md"',
         "  ],",
+        // The archived text of the source, which no page cites once these two
+        // are gone: it goes with them and is named.
+        '  "archives": [',
+        "    {",
+        '      "hash": "946d24ce9152cc63ae15b49f180e92ccfc9c002575ef4a6ea4b58f7ac4c71a3f",',
+        '      "path": "Brain/.archives/946d24ce9152cc63ae15b49f180e92ccfc9c002575ef4a6ea4b58f7ac4c71a3f.txt"',
+        "    }",
+        "  ],",
         '  "manifestEntry": "imports/benchmark.md",',
         '  "deleted": [',
         '    "Brain/entities/concept/ent-concept-benchwidget.md",',
@@ -369,7 +377,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
         // for the same reason the recoverability block below is.
         '  "failed": [],',
         '  "manifestEntryRemoved": true,',
-        '  "auditRecordId": "ctn_20260601000000_a68bcc9d65569947",',
+        '  "auditRecordId": "ctn_20260601000000_a29b30efa239615f",',
         '  "snapshotRunId": "delete-by-source-2026-06-01-000000",',
         '  "snapshotPath": "<vault>/Brain/.snapshots/delete-by-source-2026-06-01-000000.tar.zst",',
         // The one key B1 added, and the only difference from the payload

@@ -29,10 +29,10 @@ import { tempDirs } from "../helpers/temp-dir.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const SCRIPT = join(ROOT, "scripts", "outer-test-measure.ts");
-const mkTemp = tempDirs();
-
 // The command-line cases start the script in a child; see the last block.
 setDefaultTimeout(30_000);
+
+const mkTemp = tempDirs();
 
 /** The texts the rules look for, as the synthetic files hold them. */
 const SPAWN = "Bun.spawn(";

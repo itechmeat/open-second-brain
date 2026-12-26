@@ -31,7 +31,11 @@ import type { ServerContext } from "../tool-contract.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { vaultRelativeSafe } from "./shared.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
-import { pageKeepAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  pageKeepAtContextReach,
+  readableAtContextReachOrUndefined,
+  sourceRefView,
+} from "./reach-readable.ts";
 
 // ----- brain_context_pack (v0.10.15) ---------------------------------------
 
@@ -183,7 +187,7 @@ export async function toolBrainTruth(
     const reach = contextReach(ctx);
     return claimEventsReport(
       ctx.vault,
-      everyArtifactRefView(ownerView, reachView(ctx.vault, reach)),
+      sourceRefView(ctx, everyArtifactRefView(ownerView, reachView(ctx.vault, reach))),
       reach,
       {
         entity: optionalStr("entity"),
@@ -305,9 +309,17 @@ export async function toolBrainTruth(
   // claim from a source the caller cannot read is absent from the slots,
   // the totals and the collision pairs alike, exactly as it is from the
   // event list.
-  const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
-    reachView(ctx.vault, contextReach(ctx)),
+  const view = sourceRefView(
+    ctx,
+    everyArtifactRefView(
+      gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ),
+      reachView(ctx.vault, contextReach(ctx)),
+    ),
   );
   const {
     aggregateQuantities,
@@ -430,8 +442,8 @@ export async function toolBrainCodegraphReport(
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const { openProjectHistory } = await import("../../core/project-history/index.ts");
-  const { buildCodegraphReport } = await openProjectHistory().codegraph();
-  const report = buildCodegraphReport({ cwd: callerCwd(), vault: ctx.vault });
+  const { buildCodegraphReportAwaited } = await openProjectHistory().codegraph();
+  const report = await buildCodegraphReportAwaited({ cwd: callerCwd(), vault: ctx.vault });
   // The CLI binary, the project and the Cargo manifest are host paths
   // that may sit outside every root the server's egress pass knows (a
   // package manager's bin folder, a checkout under /srv): each is named

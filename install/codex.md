@@ -35,8 +35,9 @@ O2B_SCRIPT="$(find "${CODEX_HOME:-$HOME/.codex}/.tmp/marketplaces" -path '*open-
 
 The clone arrives without `node_modules`, and the launcher heals that
 itself: the first time it runs, it notices the missing dependency tree and
-executes `bun install --frozen-lockfile` inside the clone once, announced
-by a one-line notice on stderr. Every later run finds the tree present and
+installs the packages of the lock file once, announced by a one-line
+notice on stderr. A hook or a tool server that starts meanwhile waits for
+the same installation. Every later run finds the tree present and
 boots straight into the CLI. If that install cannot run - no network, or a
 clone the launcher cannot write - the launcher exits nonzero and names the
 manual command instead of dying with a module-not-found trace. Running
@@ -44,7 +45,8 @@ manual command instead of dying with a module-not-found trace. Running
 state.
 
 Or install the CLI from the registry instead (Bun is the only
-prerequisite; do not combine it with `install-cli` on one machine):
+prerequisite; do not also publish the launcher of the plugin with
+`install-cli` on one machine):
 
 ```bash
 bun add -g open-second-brain
@@ -96,7 +98,12 @@ host-qualified identity: it keeps the host segment of your configured
 `agent_name` of `claude-vps-agent` registers as `codex-vps-agent`. That
 makes Codex's Brain writes distinguishable per runtime, and in a shared
 multi-device vault also per device - the same derivation the `grok` and
-`opencode` adapters apply.
+`opencode` adapters apply. With `write_approval.report_settled` on, the
+session-start hook looks for what became of Codex's staged writes under
+that name, so servers registered by hand need the same one. A write the
+`o2b` command stages lies under your configured `agent_name`, also when
+Codex runs the command: a start of Claude Code reports it, and one of
+Codex only when that name is already Codex's own (`codex-<host>-agent`).
 
 ## ChatGPT desktop
 
@@ -188,7 +195,8 @@ through `cmd.exe` reports every Open Second Brain hook as failed without
 blocking the session; update Codex to 0.172.0 or later. In the Codex plugin
 every hook but `SessionEnd` has a 30 s timeout, because a cold `o2b-hook`
 start took 5 to 12 s on a Windows machine; Codex caps `SessionEnd` hooks at
-3 s. [`windows.md`](windows.md) has the rest of the Windows setup.
+3 s. One hook runs there: it writes the event down and returns, and a background
+worker does the rest of the session's end after Codex has moved on. [`windows.md`](windows.md) has the rest of the Windows setup.
 
 Codex runs a hook only after you have trusted it. Its hooks documentation
 says that non-managed hooks (the plugin's, and a `hooks.json` in
@@ -263,6 +271,23 @@ once. Set it per session, in the environment both sides see. Use a value
 nobody can guess, such as a UUID: the stamp is an unsalted hash of the
 value and is synced with the record, so a short or predictable value can
 be recovered from it.
+
+A process that must get no memory text in its prompts is started with
+`OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred`. Name that variable in the same
+`env_vars` list: without it the hooks are silent and the instructions of
+the servers still arrive.
+
+## A host that may only read
+
+```bash
+o2b install --target codex --read-only --apply --yes
+```
+
+This registers `open-second-brain` alone, started with `--read-only`, and takes
+the writer entry away: searches and reads are answered, a call that writes is
+refused. Later installs and updates keep the choice, and `--allow-writes
+--apply`, at your own terminal, takes it back. What it does not stop:
+[CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
 
 ## Machine-enforce write protection (optional)
 

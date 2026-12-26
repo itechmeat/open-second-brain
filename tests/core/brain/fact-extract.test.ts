@@ -8,9 +8,11 @@
  * bare numbers never extract.
  */
 
+import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { describe, expect, test } from "bun:test";
 
 import { extractFacts, factDedupHash } from "../../../src/core/claims/fact-extract.ts";
+import { REDACTION_PLACEHOLDER } from "../../../src/core/redactor.ts";
 
 function families(text: string): string[] {
   return extractFacts(text).map((f) => f.family);
@@ -34,6 +36,19 @@ describe("extractFacts - structural families (language-neutral)", () => {
     expect(urls("mon site https://example.com tourne sur un hébergement statique")).toEqual([
       "https://example.com",
     ]);
+  });
+
+  test("url: what is left of a login link names no page", () => {
+    expect(urls(`open https://example.com/${REDACTION_PLACEHOLDER} to sign in`)).toEqual([]);
+  });
+
+  test("url: a login link on a host longer than a fact names no page, any other link there does", () => {
+    const host = `https://${["a", "b", "c"].map((label) => label.repeat(63)).join(".")}.example`;
+    const text = `open https://ann@${host.slice(8)}/${REDACTION_PLACEHOLDER} to sign in`;
+    expect(extractFacts(text)).toEqual([]);
+    const [page = ""] = urls(`${host}/${REDACTION_PLACEHOLDER} or ${host}/guide`);
+    expect(page.length).toBeGreaterThan(0);
+    expect(host.startsWith(page)).toBe(true);
   });
 
   test("email: a bare address extracts regardless of surrounding language", () => {
@@ -127,4 +142,12 @@ describe("fact dedup hashing", () => {
     const text = "site https://x.dev, mail a@b.dev, cost $5";
     expect(extractFacts(text)).toEqual(extractFacts(text));
   });
+});
+
+test("a link with a private part gives no fact: what stands behind it may be its key", () => {
+  const key = fakeCredential("a1B2c3D4", "e5F6g7H8", "i9J0k1L2");
+  const text = `see https://app.example.com/login/<private>x</private>${key} and https://docs.example.com/a`;
+  const facts = extractFacts(text);
+  expect(JSON.stringify(facts)).not.toContain(key);
+  expect(facts.map((fact) => fact.text)).toEqual(["https://docs.example.com/a"]);
 });

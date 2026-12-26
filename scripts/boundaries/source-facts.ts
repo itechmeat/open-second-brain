@@ -10,7 +10,7 @@
  * its statements, in case its unit is declared.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { SOURCE_PREFIX, unitKind, unitOf } from "./units.ts";
 

@@ -1,0 +1,11 @@
+--- a/src/core/sources/source-cleanup.ts
++++ b/src/core/sources/source-cleanup.ts
+@@ -2142,7 +2142,7 @@
+         "a folder is forgotten in two steps: give the hash its preview printed",
+       );
+     }
+-    if (opts.expectHash !== plannedPurge.purge.hash) {
++    if (plannedPurge.purge.hash === null) {
+       throw new SourceFolderError(
+         "plan-changed",
+         "what would be removed is not what that preview showed; nothing was removed. " +

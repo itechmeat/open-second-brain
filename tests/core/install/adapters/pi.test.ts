@@ -31,6 +31,7 @@ beforeEach(() => {
   skillSource = join(pluginRoot, "skills", "brain-memory");
   mkdirSync(skillSource, { recursive: true });
   writeFileSync(join(skillSource, "SKILL.md"), "# brain-memory skill\n");
+  writeFileSync(join(pluginRoot, "package.json"), '{ "name": "open-second-brain" }\n');
 });
 
 afterEach(() => {

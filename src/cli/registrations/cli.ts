@@ -13,6 +13,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
       flag("repo", "string"),
       flag("scope", "string"),
       flag("writer-only", "boolean"),
+      flag("read-only", "boolean"),
       flag("tool-profile", "string"),
       flag("host-target", "string"),
       flag("harness", "string"),

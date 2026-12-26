@@ -61,6 +61,17 @@ describe("cli_launcher", () => {
     expect(result.fix).toBeUndefined();
   });
 
+  test("ok without the o2b-mcp entry, which an earlier install did not link", () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    launcherInstalled(installed);
+    rmSync(join(machine.bin, "o2b-mcp"));
+    expect(check(installed).ok).toBe(true);
+    // The names every install linked are missed as before.
+    rmSync(join(machine.bin, "vault-log"));
+    expect(check(installed).ok).toBe(false);
+  });
+
   test("not ok, naming the entry and where it leads, when an entry leads elsewhere", () => {
     const installed = machine.folder("2.3.1");
     machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);

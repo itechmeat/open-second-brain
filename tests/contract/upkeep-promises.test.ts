@@ -333,9 +333,11 @@ describe("promise 4: a capacity decision rests on a fresh measurement", () => {
 
 describe("promise 5: nothing referenced is collected, and what could not be read is not absent", () => {
   function storedPayload(): { ref: string; file: string } {
-    const ref = new PayloadRegistry({ vault: env.vault, maxInlineChars: 10 }).externalizeOversized(
-      `text ${"QkNE".repeat(300)}`,
-    ).payloads[0]!.ref;
+    const ref = new PayloadRegistry({
+      vault: env.vault,
+      maxInlineChars: 10,
+      declared: undefined,
+    }).externalizeOversized(`text ${"QkNE".repeat(300)}`).payloads[0]!.ref;
     const file = payloadPath(env.vault, ref.slice("osb-payload://".length));
     const old = new Date(Date.now() - PAYLOAD_GC_GRACE_MS - 60_000);
     utimesSync(file, old, old);
@@ -370,9 +372,11 @@ describe("promise 5: nothing referenced is collected, and what could not be read
 
 describe("promise 6: private text stays out below local reach, and a command gets no credential", () => {
   test("a payload is readable remotely only through a turn that is not private", () => {
-    const ref = new PayloadRegistry({ vault: env.vault, maxInlineChars: 10 }).externalizeOversized(
-      `text ${"QkNE".repeat(300)}`,
-    ).payloads[0]!.ref;
+    const ref = new PayloadRegistry({
+      vault: env.vault,
+      maxInlineChars: 10,
+      declared: undefined,
+    }).externalizeOversized(`text ${"QkNE".repeat(300)}`).payloads[0]!.ref;
     const readable = () =>
       upkeep.isPayloadRemotelyReadable(env.vault, ref.slice("osb-payload://".length));
     const turn = (id: string, isPrivate: boolean) =>

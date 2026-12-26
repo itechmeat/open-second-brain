@@ -156,6 +156,11 @@ export function withoutSeenRecording<T>(fn: () => T): T {
   }
 }
 
+/** Whether a read made now records the shards it sees. */
+export function recordsSeenShards(): boolean {
+  return readOnlyDepth === 0;
+}
+
 function isPartition(value: string): value is StorePartition {
   return (STORE_PARTITIONS as ReadonlyArray<string>).includes(value);
 }

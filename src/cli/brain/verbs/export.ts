@@ -1,8 +1,13 @@
+import { declaredListSource } from "../../../core/config.ts";
 import { closeSync, existsSync, openSync, readSync, unlinkSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { atomicWriteFileSync, renameWithRetry } from "../../../core/fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  atomicWriteFileSync,
+  renameWithRetry,
+} from "../../../core/fs-atomic.ts";
 import type { ExportFormat, PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import type {
   TranscriptConversation,
@@ -16,6 +21,9 @@ import {
   contentClassOmissionNotice,
   redactForEgress,
   type EgressRefused,
+  declaredForExport,
+  type DeclaredForExport,
+  type EgressPolicy,
 } from "../../../core/egress/guard.ts";
 import { treeCarriesPromptDerived } from "../../../core/sources/provenance/content-class.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
@@ -90,7 +98,10 @@ function released(
   return { kind: "body", body, redacted, omitted };
 }
 
-async function exportJson(flags: BrainVerbFlags): Promise<FormatOutcome> {
+async function exportJson(
+  flags: BrainVerbFlags,
+  declared: DeclaredForExport,
+): Promise<FormatOutcome> {
   const { vault } = brainVerbContext(flags, { vault: "store" });
   const { exportPreferencesJson } = await (
     await import("../../../core/brain/portability/index.ts")
@@ -98,7 +109,7 @@ async function exportJson(flags: BrainVerbFlags): Promise<FormatOutcome> {
     .openPortability()
     .groups("preferences");
   const envelope = exportPreferencesJson(vault, await preferenceRowOperations());
-  const verdict = redactForEgress(EGRESS_SITE, envelope);
+  const verdict = redactForEgress(EGRESS_SITE, envelope, { declared: declared.hide });
   if (verdict.outcome !== EGRESS_OUTCOME.released) {
     return { kind: "refused", detail: verdict.detail };
   }
@@ -111,7 +122,10 @@ async function exportJson(flags: BrainVerbFlags): Promise<FormatOutcome> {
   );
 }
 
-async function exportLlmsTxt(flags: BrainVerbFlags): Promise<FormatOutcome> {
+async function exportLlmsTxt(
+  flags: BrainVerbFlags,
+  declared: DeclaredForExport,
+): Promise<FormatOutcome> {
   const { vault } = brainVerbContext(flags, { vault: "store" });
   const { exportPreferencesLlmsTxtDetailed } = await (
     await import("../../../core/brain/portability/index.ts")
@@ -119,14 +133,14 @@ async function exportLlmsTxt(flags: BrainVerbFlags): Promise<FormatOutcome> {
     .openPortability()
     .groups("preferences");
   const detail = exportPreferencesLlmsTxtDetailed(vault, await preferenceRowOperations());
-  const verdict = redactForEgress(EGRESS_SITE, detail.text);
+  const verdict = redactForEgress(EGRESS_SITE, detail.text, { declared: declared.hide });
   if (verdict.outcome !== EGRESS_OUTCOME.released) {
     return { kind: "refused", detail: verdict.detail };
   }
   // The omission list rides the same guard as the document: the notice
   // names each denied id in the scrubbed form the boundary released,
   // never the raw frontmatter value.
-  const omittedVerdict = redactForEgress(EGRESS_SITE, detail.omitted);
+  const omittedVerdict = redactForEgress(EGRESS_SITE, detail.omitted, { declared: declared.hide });
   if (omittedVerdict.outcome !== EGRESS_OUTCOME.released) {
     return { kind: "refused", detail: omittedVerdict.detail };
   }
@@ -228,7 +242,10 @@ function spoolPathFor(outPath: string | undefined): string {
  * memory is one conversation plus one chunk, and "a refusal writes
  * nothing" is still literally true of every path the operator can see.
  */
-async function exportTranscripts(flags: BrainVerbFlags): Promise<FormatOutcome> {
+async function exportTranscripts(
+  flags: BrainVerbFlags,
+  declared: DeclaredForExport,
+): Promise<FormatOutcome> {
   const source = flags["transcripts"] as string | undefined;
   if (source === undefined || source.trim() === "") {
     return {
@@ -262,7 +279,7 @@ async function exportTranscripts(flags: BrainVerbFlags): Promise<FormatOutcome> 
       (line) => {
         writeSync(handle, line);
       },
-      { includePromptDerived },
+      { declared: declared.hide, includePromptDerived },
     );
   } finally {
     closeSync(handle);
@@ -301,6 +318,8 @@ export type SpoolOutcome =
 
 /** Options the spooling loop takes from the verb's flags. */
 export interface SpoolTranscriptOptions {
+  /** The owner's declared words, as the guard takes them. */
+  readonly declared: EgressPolicy["declared"];
   /**
    * The per-verb `--include-prompt-derived` override. Default (false):
    * a conversation whose record carries the reserved `prompt-derived`
@@ -339,7 +358,7 @@ export interface SpoolTranscriptOptions {
 export async function spoolTranscriptCorpus(
   records: AsyncGenerator<TranscriptConversation, TranscriptExportSummary>,
   write: (line: string) => void,
-  opts: SpoolTranscriptOptions = {},
+  opts: SpoolTranscriptOptions,
 ): Promise<SpoolOutcome> {
   let written = 0;
   let redacted = false;
@@ -379,7 +398,10 @@ export async function spoolTranscriptCorpus(
     // named by whichever harness wrote the transcript, so the guard's
     // default "an id is a long mixed run by construction" narrowing - an
     // argument about ids this vault generates - does not hold for them.
-    const verdict = redactForEgress(EGRESS_SITE, step.value, { foreignIdentifiers: true });
+    const verdict = redactForEgress(EGRESS_SITE, step.value, {
+      declared: opts.declared,
+      foreignIdentifiers: true,
+    });
     if (verdict.outcome !== EGRESS_OUTCOME.released) {
       // Abandoning the generator here leaks nothing: a record is yielded
       // only after its own transcript has been read to the end, so the
@@ -415,7 +437,10 @@ function reportEmptyCorpus(summary: TranscriptExportSummary): void {
  * and the `--format` guard cannot disagree about what this verb supports.
  */
 const FORMAT_HANDLERS: Readonly<
-  Record<ExportFormat, (flags: BrainVerbFlags) => Promise<FormatOutcome>>
+  Record<
+    ExportFormat,
+    (flags: BrainVerbFlags, declared: DeclaredForExport) => Promise<FormatOutcome>
+  >
 > = Object.freeze({
   json: exportJson,
   "llms-txt": exportLlmsTxt,
@@ -459,9 +484,10 @@ export async function cmdBrainExport(argv: string[]): Promise<number> {
     return fail(`${outPath} exists; pass --force to overwrite`);
   }
 
+  const declared = declaredForExport(declaredListSource());
   let outcome: FormatOutcome;
   try {
-    outcome = await FORMAT_HANDLERS[format](flags);
+    outcome = await FORMAT_HANDLERS[format](flags, declared);
   } catch (exc) {
     return fail(`export failed: ${(exc as Error).message ?? exc}`);
   }
@@ -479,6 +505,7 @@ export async function cmdBrainExport(argv: string[]): Promise<number> {
     process.stderr.write(preferenceDenialNotice(outcome.omitted));
   }
   if (code === 0 && outcome.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  if (code === 0) process.stderr.write(declared.notice());
   return code;
 }
 
@@ -511,7 +538,8 @@ function deliverBody(body: string, outPath: string | undefined): number {
 function deliverSpool(spool: string, outPath: string | undefined): number {
   try {
     if (outPath !== undefined) {
-      renameWithRetry(spool, outPath);
+      // The owner may have locked the page while the export ran.
+      renameWithRetry(spool, outPath, {}, () => assertPageNotLocked(outPath));
       ok(`wrote ${outPath}`);
       return 0;
     }

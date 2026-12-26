@@ -6,7 +6,7 @@
  * in `doors.ts`.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { matchesForbidden } from "../boundaries/allow.ts";
 import { isRunTime } from "../boundaries/cycles.ts";

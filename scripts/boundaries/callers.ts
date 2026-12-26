@@ -11,7 +11,7 @@
  * files that are no source files, loading forms) is collected here.
  */
 
-import type ts from "typescript";
+import type ts from "typescript-api";
 
 import { callerLoads, type CountedForm } from "./caller-loads.ts";
 import { TargetFinder, type DeclaredName, type NameSource } from "./caller-names.ts";

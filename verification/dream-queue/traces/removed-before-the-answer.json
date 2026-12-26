@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "schedule": "removed-before-the-answer",
+  "initial": "waiting",
+  "maxSteps": 10,
+  "steps": ["remove", "accept"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "began": "none",
+        "idx": 0,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "waiting"
+      }
+    },
+    {
+      "action": "remove",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "remove",
+        "began": "none",
+        "idx": 1,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "gone",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "waiting"
+      }
+    },
+    {
+      "action": "accept",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "accept",
+        "began": "none",
+        "idx": 2,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "gone",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "closed"
+      }
+    }
+  ]
+}

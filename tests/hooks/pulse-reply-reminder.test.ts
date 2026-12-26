@@ -57,7 +57,7 @@ afterEach(async () => {
   rmSync(parent, { recursive: true, force: true });
 });
 
-async function runHook(prompt: string): Promise<string | null> {
+async function runHook(prompt: string, extra: Record<string, string> = {}): Promise<string | null> {
   const proc = Bun.spawn(["bun", "run", HOOK], {
     stdin: "pipe",
     stdout: "pipe",
@@ -70,6 +70,7 @@ async function runHook(prompt: string): Promise<string | null> {
       OPEN_SECOND_BRAIN_STORE_ROOT: storeRoot,
       O2B_DEVICE_ID: TEST_DEVICE_ID,
       ...lingerGuardEnv(),
+      ...extra,
     },
   });
   proc.stdin.write(
@@ -153,6 +154,13 @@ describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
     const context = await runHook("=12 the second one\n");
     expect(context).toContain("Pulse =12");
     expect(context).not.toContain(PULSE_NOTICE_RULE.turnReminder);
+  });
+
+  test("with the prompt memory deferred the reminder stays out, and the owner's reply is still answered", async () => {
+    raiseItem();
+    const deferred = { OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred" };
+    expect(await runHook("Check the alerts, please.\n", deferred)).toBeNull();
+    expect(await runHook("=12 the second one\n", deferred)).toContain("Pulse =12");
   });
 
   test("the setting `pulse.turn_reminder` off silences the reminder line", async () => {

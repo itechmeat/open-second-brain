@@ -10,7 +10,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import {
@@ -23,7 +23,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/store-migration/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 79;
+const MEMBER_COUNT = 83;
 
 /**
  * The members two groups hold: what a start of a worker takes with its own,

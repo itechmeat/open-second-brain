@@ -20,7 +20,7 @@ export async function cmdBrainSgrep(argv: string[]): Promise<number> {
     vault: { type: "string" },
     limit: { type: "string" },
     "keyword-only": { type: "boolean" },
-    "agent-scope": { type: "string" },
+    "agent-scope": { type: "string", blank: true },
     json: { type: "boolean" },
   });
   const config = defaultConfigPath();

@@ -9,7 +9,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { UPKEEP_GROUPS, UPKEEP_TYPES } from "../helpers/upkeep-groups.ts";
@@ -19,7 +19,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/upkeep/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 72;
+const MEMBER_COUNT = 73;
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const members = Object.values(UPKEEP_GROUPS).flatMap((files) => Object.values(files).flat());
 const openerTypes = [

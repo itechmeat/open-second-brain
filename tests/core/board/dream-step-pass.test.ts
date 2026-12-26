@@ -48,6 +48,7 @@ import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
 import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 import { DREAM_GROUPS } from "../../helpers/view-ports.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 
 const { dreamPassHost } = await openUpkeep().dreamSteps();
 
@@ -86,8 +87,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const linked = join(d.e.parent, "linked");
     const { mkdirSync } = await import("node:fs");
     mkdirSync(linked, { recursive: true });
-    const { writeVaultPointer } = await import("../../../src/core/brain/portability/pointer.ts");
-    writeVaultPointer(linked, d.e.vault);
+    linkProject(linked, d.e.vault);
     const { writeFileSync } = await import("node:fs");
     const log = (session: string, cwd: string) => {
       const path = claudeSession(d.home, session, [{ role: "user", text: "Hello there." }]);
@@ -135,8 +135,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const { mkdirSync, writeFileSync } = await import("node:fs");
     const linked = join(d.e.parent, "linked");
     mkdirSync(linked, { recursive: true });
-    const { writeVaultPointer } = await import("../../../src/core/brain/portability/pointer.ts");
-    writeVaultPointer(linked, d.e.vault);
+    linkProject(linked, d.e.vault);
     for (const [session, cwd] of [
       ["s-mine", linked],
       ["s-other", join(d.e.parent, "elsewhere")],

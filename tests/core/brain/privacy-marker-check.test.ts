@@ -20,7 +20,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
+import {
+  PRIVACY_MARKER_UNSTAMPED_CODE,
+  VISIBILITY_UNCLEAR_CODE,
+} from "../../../src/core/brain/doctor/privacy-marker-check.ts";
 import { planPrivacyMarkerRestamp } from "../../../src/core/repairs/privacy-marker-restamp.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
@@ -54,7 +57,7 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-async function findings() {
+async function findings(code = PRIVACY_MARKER_UNSTAMPED_CODE) {
   const report = await runDoctor(
     vault,
     {
@@ -70,7 +73,7 @@ async function findings() {
     },
     defaultConfigPath(),
   );
-  return report.warnings.filter((i) => i.code === PRIVACY_MARKER_UNSTAMPED_CODE);
+  return report.warnings.filter((i) => i.code === code);
 }
 
 describe("the privacy-marker check", () => {
@@ -113,5 +116,21 @@ describe("the privacy-marker check", () => {
 
     planPrivacyMarkerRestamp(vault, { apply: true });
     expect(await findings()).toEqual([]);
+  });
+
+  test("pages closed by a visibility that cannot be read are named, five and a count", async () => {
+    page("open.md", "title: Open");
+    page("formal.md", "visibility: [private]");
+    page("marker.md", "access: private");
+    expect(await findings(VISIBILITY_UNCLEAR_CODE)).toEqual([]);
+
+    for (let i = 1; i <= 7; i++) page(`closed-${i}.md`, "visibility: team # everyone");
+    const found = await findings(VISIBILITY_UNCLEAR_CODE);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.severity).toBe("warning");
+    expect(found[0]!.message).toContain("7 page(s)");
+    expect(found[0]!.message).toContain("closed-1.md, closed-2.md, closed-3.md, closed-4.md, ");
+    expect(found[0]!.message).toContain("closed-5.md and 2 more");
+    expect(found[0]!.message).not.toMatch(/closed-6|open\.md|formal\.md|marker\.md/);
   });
 });

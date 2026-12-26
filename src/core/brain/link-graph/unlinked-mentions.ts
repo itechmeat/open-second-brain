@@ -21,6 +21,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { textAtReach } from "../../store/lane-reach-guard.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock, parseFrontmatter } from "../../vault.ts";
@@ -212,7 +213,7 @@ function scanDir(
     if (!visible(source)) continue;
     let text: string;
     try {
-      text = read();
+      text = textAtReach(read());
     } catch {
       continue;
     }

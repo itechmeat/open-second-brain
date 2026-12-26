@@ -36,7 +36,7 @@
  * brief and the transitions down with it.
  */
 
-import { originFields, type RecordOrigin } from "../../brain/record-origin.ts";
+import { eventOriginFields, type RecordOrigin } from "../../brain/record-origin.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -59,8 +59,8 @@ import {
   assertLaneWrite,
   lanePageExists,
   listLaneFiles,
-  parseLanePage,
   readLaneFile,
+  readLanePageToReplace,
   readLaneText,
   rewriteLaneText,
   writeLaneText,
@@ -946,7 +946,7 @@ export function resolveOpenDecision(
         ...(input.origin !== undefined ? { origin: input.origin } : {}),
         ...(input.readable !== undefined ? { readable: input.readable } : {}),
         // The page repeats the question's title, so it repeats its reservation.
-        visibility: [...remoteDenyVisibilityTokens(parseLanePage(vault, record.path)[0])],
+        visibility: [...remoteDenyVisibilityTokens(readLanePageToReplace(vault, record.path)[0])],
       });
       decisionId = minted.record.id;
     }
@@ -973,7 +973,7 @@ export function resolveOpenDecision(
             title: record.title,
             choice,
             agent: actor,
-            ...originFields(input.origin),
+            ...eventOriginFields(input.origin),
           },
         },
         { failOpen: true },

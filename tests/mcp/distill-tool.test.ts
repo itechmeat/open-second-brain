@@ -223,6 +223,47 @@ describe("brain_distill_source - quote check and capture scope", () => {
   });
 });
 
+/** What the claims cite of the marked blocks reaches the caller, and only when there are any. */
+describe("brain_distill_source - coverage", () => {
+  test("the figure is reported under its wire names", async () => {
+    writeFileSync(
+      join(vault, "Articles", "marked.md"),
+      "One. ^b1\n\nTwo. ^b2\n\nThree. ^b3\n",
+      "utf8",
+    );
+    const res = (await handler(ctx, {
+      source_path: "Articles/marked.md",
+      claims: [
+        { text: "A claim.", block: "^b2" },
+        { text: "Another claim.", block: "nowhere" },
+      ],
+    })) as Record<string, unknown>;
+    expect(res["coverage"]).toStrictEqual({
+      blocks: 3,
+      cited: 1,
+      percent: 33,
+      uncited: ["b1", "b3"],
+      uncited_total: 2,
+      unknown: ["nowhere"],
+    });
+  });
+
+  test("a source without marked blocks is answered as before, key for key", async () => {
+    const res = (await handler(ctx, {
+      source_path: "Articles/src.md",
+      claims: [{ text: "A claim.", block: "b1" }],
+    })) as Record<string, unknown>;
+    expect(res).toStrictEqual({
+      distillation_path: res["distillation_path"],
+      created: true,
+      claim_count: 1,
+      source_hash: hashFile(join(vault, "Articles", "src.md")),
+      trust: INTAKE_TRUST.trusted,
+      capture_scope: CAPTURE_SCOPE.fullLocal,
+    });
+  });
+});
+
 /**
  * A page the caller cannot read at its reach answers the quote check exactly
  * as a source with no local bytes does: every span settles `url-only` and no

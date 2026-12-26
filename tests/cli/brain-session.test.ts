@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -169,4 +169,57 @@ test("a reserved target is refused with exit 1 and structured errors", async () 
 test("usage errors exit 2", async () => {
   const res = await runCli(["brain", "session", "open", "--vault", vault]);
   expect(res.returncode).toBe(2);
+});
+
+/** A source page under a name of its own, and an artifact that calls itself another one. */
+function secondSourcePage(): { page: string; artifact: string } {
+  const page = "Brain/sources/other-name.md";
+  const head = (path: string) =>
+    `---\nkind: brain-source\nsource_path: ${path}\n---\n\n# Summary\n`;
+  mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
+  writeFileSync(join(vault, page), head("Articles/a.md"));
+  const artifact = join(tmp, "source.md");
+  writeFileSync(artifact, head("./Articles/a.md"));
+  return { page, artifact };
+}
+
+interface Refused {
+  readonly status: string;
+  readonly errors: ReadonlyArray<{ readonly code: string; readonly message: string }>;
+}
+
+const session = (op: string, id: string, ...more: string[]) =>
+  runCli(["brain", "session", op, id, ...more, "--vault", vault, "--json"]);
+
+test("a second page of a source is refused at the submit, and the page is named", async () => {
+  const { page, artifact } = secondSourcePage();
+  const { session_id: id } = await openSession();
+  const submitted = await session("submit", id, "--file", artifact);
+  expect(submitted.returncode).toBe(1);
+  const env = JSON.parse(submitted.stdout) as Refused;
+  expect([env.status, env.errors.map((e) => e.code)]).toEqual([
+    "needs-correction",
+    ["source-has-page"],
+  ]);
+  expect(env.errors[0]!.message).toContain(page);
+  expect(existsSync(join(vault, "Brain", "notes"))).toBe(false);
+});
+
+test("a page that appeared while the session waited refuses the approval with the way on", async () => {
+  const { page, artifact } = secondSourcePage();
+  const held = readFileSync(join(vault, page), "utf8");
+  rmSync(join(vault, page));
+  const { session_id: id } = await openSession(["--require-review"]);
+  const submitted = await session("submit", id, "--file", artifact);
+  expect(JSON.parse(submitted.stdout).status).toBe("needs-review");
+  writeFileSync(join(vault, page), held);
+  const approved = await session("approve", id);
+  expect(approved.returncode).toBe(1);
+  const env = JSON.parse(approved.stdout) as Refused;
+  expect(env.errors.map((e) => e.code)).toEqual(["source-has-page"]);
+  expect(env.errors[0]!.message).toContain(page);
+  expect(env.errors[0]!.message).toContain("cite the source");
+  expect(existsSync(join(vault, "Brain", "notes"))).toBe(false);
+  const abandoned = await session("abandon", id);
+  expect(JSON.parse(abandoned.stdout).status).toBe("failed");
 });

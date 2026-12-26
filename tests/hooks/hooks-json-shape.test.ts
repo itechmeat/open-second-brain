@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { sessionEndParts } from "../helpers/hook-names.ts";
 import { runShellCase } from "../helpers/shell-case.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -58,15 +59,15 @@ describe("hooks.json command shape", () => {
     }
   });
 
-  test("SessionStart matcher covers compact - the supported post-compaction re-injection path", () => {
+  test("SessionStart covers compact - the supported post-compaction re-injection path - with every hook but the one about the project", () => {
     const parsed = JSON.parse(readFileSync(HOOKS_JSON, "utf8")) as {
       hooks: Record<string, Array<{ matcher?: string }>>;
     };
     const sessionStart = parsed.hooks["SessionStart"] ?? [];
     expect(sessionStart.length).toBeGreaterThan(0);
-    for (const group of sessionStart) {
-      expect(group.matcher).toBe("startup|resume|clear|compact");
-    }
+    const [every, ...narrowed] = sessionStart;
+    expect(every!.matcher).toBe("startup|resume|clear|compact");
+    expect(narrowed.map((group) => group.matcher)).toEqual(["startup|resume|clear"]);
   });
 
   test("reground-deliver rides the PostToolUse * and UserPromptSubmit * groups", () => {
@@ -281,8 +282,21 @@ describe("hooks.json SessionStart backlog-nudge entry", () => {
       }
     ).hooks["SessionStart"] ?? [];
 
-  test("the single SessionStart group carries exactly one backlog-nudge entry, after gap-agenda", () => {
-    expect(sessionStartGroups.length).toBe(1);
+  test("one group fires on every start, one on every start but a compaction", () => {
+    expect(sessionStartGroups.map((group) => group.matcher)).toEqual([
+      "startup|resume|clear|compact",
+      "startup|resume|clear",
+    ]);
+    const [every, narrowed] = sessionStartGroups;
+    expect(narrowed!.hooks).toHaveLength(1);
+    const [entry] = narrowed!.hooks;
+    const sibling = every!.hooks.find((h) => h.command.includes("o2b-hook log-catchup"))!;
+    expect(entry!.command).toBe(sibling.command.replaceAll("log-catchup", "session-resume"));
+    expect(entry!.timeout).toBe(10);
+    expect(existsSync(join(REPO, "hooks", "session-resume.ts"))).toBe(true);
+  });
+
+  test("the group of every start carries exactly one backlog-nudge entry, after gap-agenda", () => {
     const hooks = sessionStartGroups[0]!.hooks;
     const agenda = hooks.findIndex((h) => h.command.includes("o2b-hook gap-agenda"));
     expect(agenda).toBeGreaterThanOrEqual(0);
@@ -292,8 +306,7 @@ describe("hooks.json SessionStart backlog-nudge entry", () => {
     expect(nudgeIndices).toEqual([agenda + 1]);
   });
 
-  test("the single SessionStart group carries exactly one log-catchup entry, after backlog-nudge", () => {
-    expect(sessionStartGroups.length).toBe(1);
+  test("the group of every start carries exactly one log-catchup entry, after backlog-nudge", () => {
     const hooks = sessionStartGroups[0]!.hooks;
     const nudge = hooks.findIndex((h) => h.command.includes("o2b-hook backlog-nudge"));
     expect(nudge).toBeGreaterThanOrEqual(0);
@@ -394,31 +407,34 @@ describe("hooks.json PreToolUse host-settings backup entry (t_f4555087)", () => 
   });
 });
 
-describe("hooks.json SessionEnd pulse-session-end entry (design D11.2)", () => {
-  const groups =
-    (
-      JSON.parse(readFileSync(HOOKS_JSON, "utf8")) as {
-        hooks: Record<
-          string,
-          Array<{ matcher?: string; hooks: Array<HookEntry & { timeout?: number }> }>
-        >;
-      }
-    ).hooks["SessionEnd"] ?? [];
+describe("hooks.json at the end of a session", () => {
+  const { hooks } = JSON.parse(readFileSync(HOOKS_JSON, "utf8")) as {
+    hooks: Record<
+      string,
+      Array<{ matcher?: string; hooks: Array<HookEntry & { timeout?: number }> }>
+    >;
+  };
 
-  test("the SessionEnd group carries exactly one pulse-session-end entry, after the session capture", () => {
-    expect(groups.length).toBe(1);
-    const hooks = groups[0]!.hooks;
-    const carriers = hooks.filter((h) => h.command.includes("o2b-hook pulse-session-end"));
-    expect(carriers.length).toBe(1);
-    const entry = carriers[0]!;
-    expect(entry.type).toBe("command");
-    expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("O2B: ending this session's pulse work lines");
-    expect(entry.command.trimEnd()).toEndWith(
-      "command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-session-end; exit 0",
-    );
-    const capture = hooks.findIndex((h) => h.command.includes("o2b-hook session-capture"));
-    expect(hooks.indexOf(entry)).toBeGreaterThan(capture);
-    expect(existsSync(join(REPO, "hooks", "pulse-session-end.ts"))).toBe(true);
+  test("one command runs, the session capture, whose worker runs the other parts of the end", () => {
+    expect(hooks["SessionEnd"]).toEqual([
+      {
+        matcher: "*",
+        hooks: [
+          {
+            type: "command",
+            command: expect.stringMatching(/&& exec o2b-hook session-capture; exit 0$/),
+            timeout: 10,
+            statusMessage: "O2B: capturing session end",
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("the two parts the worker runs stay, for it and for a hooks file of an earlier version", () => {
+    expect(sessionEndParts()).toEqual(["gap-promote", "pulse-session-end"]);
+    for (const part of sessionEndParts()) {
+      expect(allCommands().filter((command) => command.includes(`o2b-hook ${part};`))).toEqual([]);
+    }
   });
 });

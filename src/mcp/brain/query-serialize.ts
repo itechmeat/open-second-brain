@@ -11,39 +11,35 @@ import {
   type BrainSignal,
 } from "../../core/brain/types.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
-import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../core/brain/path-constants.ts";
+import type {
+  AgentSourceQueryOptions,
+  queryAgentSources,
+} from "../../core/audit/agent-source/query.ts";
 import type { AgentSourceContribution } from "../../core/audit/agent-source/types.ts";
-import { deliveryView, signalDeliveryRel, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
-import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-
-/** The page a preference or retired payload was parsed from. */
-export function preferenceDeliveryRel(p: BrainPreference | BrainRetired): string {
-  return p.kind === "brain-retired"
-    ? `${BRAIN_RETIRED_REL}/${p.id}.md`
-    : `${BRAIN_PREFERENCES_REL}/${p.id}.md`;
-}
+import { preferenceOwner } from "../../core/paths/index.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { contextReach, type ServerContext } from "../tool-contract.ts";
+import { recordDelivery, type RecordDelivery, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
+import type { RulesRecordReadsGroup } from "../../core/rules/index.ts";
 
 /**
  * The page an agent contribution's provenance is probed from, or null
  * when there is none to ask: a `log` row is a log event's own text,
  * which the delivery-shaping boundary deliberately leaves untouched.
- * The signal walk is {@link signalDeliveryRel}, shared with the
- * artifact-id mapping in reach-events.ts so the two faces cannot drift.
+ * A rule or a signal is prepared for the page it was read from, which the
+ * query tells below local reach; one it does not tell is not probed.
  * A note with no page of its own probes the guaranteed-absent page -
  * null means "leave untouched" for log rows only, because a fenced
  * delivery is the fail-closed answer for note text whose provenance
  * nothing can name.
  */
-export function contributionDeliveryRel(vault: string, c: AgentSourceContribution): string | null {
+function contributionDeliveryRel(c: AgentSourceContribution): string | null {
   switch (c.kind) {
     case "note":
       return c.path ?? UNPROBED_DELIVERY_REL;
     case "preference":
-      return c.id.startsWith("ret-")
-        ? `${BRAIN_RETIRED_REL}/${c.id}.md`
-        : `${BRAIN_PREFERENCES_REL}/${c.id}.md`;
     case "signal":
-      return signalDeliveryRel(vault, c.id);
+      return c.readFrom ?? UNPROBED_DELIVERY_REL;
     default:
       return null;
   }
@@ -62,53 +58,126 @@ export function contributionDeliveryRel(vault: string, c: AgentSourceContributio
  * lands in `user_rejected_reason`, which no MCP surface delivers.
  */
 export function shapePreferencePayload(
-  delivery: ReturnType<typeof deliveryView>,
+  { shape, records }: RecordDelivery,
   p: BrainPreference | BrainRetired,
+  log: ReadonlyArray<BrainLogEntry>,
+  readFrom: string,
 ): Record<string, unknown> {
-  const payload = serializePreference(p);
-  if (delivery.reach === TRANSPORT_REACH.local) return payload;
-  return {
-    ...payload,
-    principle: delivery.shape(payload.principle as string, preferenceDeliveryRel(p)),
-  };
+  if (records === null) return serializePreference(p);
+  return records.fields({
+    ...serializePreference(records.rule(p, log)),
+    principle: shape(p.principle, readFrom),
+  });
 }
 
 /** Serialize one signal payload with its principle and raw body shaped. */
 export function shapeSignalPayload(
-  delivery: ReturnType<typeof deliveryView>,
-  vault: string,
+  { shape, records }: RecordDelivery,
   s: BrainSignal,
+  readFrom: string,
 ): Record<string, unknown> {
   const payload = serializeSignal(s);
-  if (delivery.reach === TRANSPORT_REACH.local) return payload;
-  const rel = signalDeliveryRel(vault, s.id);
-  const shaped: Record<string, unknown> = {
+  if (records === null) return payload;
+  return records.fields({
     ...payload,
-    principle: delivery.shape(payload.principle as string, rel),
+    principle: shape(s.principle, readFrom),
+    ...(s.raw !== undefined ? { raw: shape(s.raw, readFrom) } : {}),
+  });
+}
+
+/** The page parsers a contribution is made with. */
+type RecordParsers = Pick<
+  RulesRecordReadsGroup,
+  "parsePreferenceMeta" | "parseRetiredMeta" | "parseSignalPage"
+>;
+
+/**
+ * The parsers of an agent query for this caller: the references, the topic,
+ * the figures and the standing of each record are judged as it is read, so the roster and
+ * the topics put together from them are too. `log` is the whole log.
+ */
+function recordParsers(
+  { records }: RecordDelivery,
+  parsers: RecordParsers,
+  log: () => ReadonlyArray<BrainLogEntry>,
+): RecordParsers {
+  const { parsePreferenceMeta, parseRetiredMeta, parseSignalPage } = parsers;
+  if (records === null) return { parsePreferenceMeta, parseRetiredMeta, parseSignalPage };
+  // The principle and the raw text are judged in `shapeContribution`: a private
+  // region is found in them by the words of the page.
+  const judged = <T extends { readonly principle: string; readonly raw?: string }>(
+    record: T,
+  ): T => {
+    const { principle, raw, ...fields } = record;
+    return { ...records.fields(fields), principle, ...(raw === undefined ? {} : { raw }) } as T;
   };
-  if (typeof payload.raw === "string") shaped.raw = delivery.shape(payload.raw, rel);
-  return shaped;
+  const rule = <T extends BrainPreference | BrainRetired>(record: T): T =>
+    judged(records.rule(record, log()));
+  return {
+    parsePreferenceMeta: (meta, path) => rule(parsePreferenceMeta(meta, path)),
+    parseRetiredMeta: (meta, path) => rule(parseRetiredMeta(meta, path)),
+    parseSignalPage: (meta, body, path) => judged(parseSignalPage(meta, body, path)),
+  };
+}
+
+/** What the core reads the records and the log of an agent query with. */
+type AgentQueryDeps = Parameters<typeof queryAgentSources>[1];
+
+/**
+ * What both agent queries hand to the core for this caller, and the shape of
+ * a row they answer. One place for the two, since the parts protect a reader
+ * on another machine only together: the view that withholds pages and log rows,
+ * the parsers that judge each record, and the text filter over what is shown.
+ * `log` is the whole log.
+ */
+export async function agentQueryReads(
+  ctx: ServerContext,
+  reads: RecordParsers & Pick<AgentQueryDeps, "memoryFolderPages">,
+  log: ReadonlyArray<BrainLogEntry>,
+): Promise<{
+  readonly deps: AgentQueryDeps;
+  readonly atReach: Pick<AgentSourceQueryOptions, "view" | "asShown">;
+  readonly shape: (contribution: AgentSourceContribution) => AgentSourceContribution;
+}> {
+  const { vault } = ctx;
+  const view = reachView(vault, contextReach(ctx));
+  const delivery = await recordDelivery(ctx, view, vault);
+  const shape = (c: AgentSourceContribution) => shapeContribution(delivery, c);
+  return {
+    deps: {
+      readAllLogEntries: () => log,
+      memoryFolderPages: reads.memoryFolderPages,
+      ...recordParsers(delivery, reads, () => log),
+      preferenceOwner,
+    },
+    atReach: { view, ...(delivery.records === null ? {} : { asShown: shape }) },
+    shape,
+  };
 }
 
 /**
  * Shape one contribution row: its `text` body, and the principle the
  * structured `data` block echoes beside it - the same stored text, so a
- * fenced body with an unfenced copy in `data` would not be a fence.
- * Log rows pass through untouched.
+ * fenced body with an unfenced copy in `data` would not be a fence. A link to
+ * a withheld page in the text of a record goes with them. Log rows pass
+ * through untouched.
  */
-export function shapeContribution(
-  delivery: ReturnType<typeof deliveryView>,
-  vault: string,
+function shapeContribution(
+  { shape, records }: RecordDelivery,
   c: AgentSourceContribution,
 ): AgentSourceContribution {
-  if (delivery.reach === TRANSPORT_REACH.local) return c;
-  const rel = contributionDeliveryRel(vault, c);
-  if (rel === null) return c;
-  const data = { ...c.data };
-  if (typeof data["principle"] === "string") {
-    data["principle"] = delivery.shape(data["principle"] as string, rel);
-  }
-  return { ...c, text: delivery.shape(c.text, rel), data };
+  if (records === null) return c;
+  const { readFrom: _page, ...shown } = c;
+  const rel = contributionDeliveryRel(c);
+  if (rel === null) return shown;
+  if (c.kind === "note") return { ...shown, text: shape(c.text, rel) };
+  const shaped = (text: string): string => records.text(shape(text, rel));
+  const { principle } = c.data;
+  return {
+    ...shown,
+    text: shaped(c.text),
+    data: { ...c.data, ...(typeof principle === "string" ? { principle: shaped(principle) } : {}) },
+  };
 }
 
 export function serializeSignal(s: BrainSignal): Record<string, unknown> {

@@ -320,13 +320,13 @@ describe("flag on: each legacy write lands in both places with matching content"
   test("a page file decides privacy by the same markers, and an unreadable one is private", () => {
     const page = join(vault, "page.md");
     writeFileSync(page, "---\nconfidentiality: secret\n---\nbody\n");
-    expect(isPrivatePageFile(page)).toBe(true);
+    expect(isPrivatePageFile(page, null)).toBe(true);
     writeFileSync(page, "---\ntopic: x\n---\nbody\n");
-    expect(isPrivatePageFile(page)).toBe(false);
+    expect(isPrivatePageFile(page, null)).toBe(false);
     // A directory where the page should be cannot be read as a page.
     const unreadable = join(vault, "folder.md");
     mkdirSync(unreadable);
-    expect(isPrivatePageFile(unreadable)).toBe(true);
+    expect(isPrivatePageFile(unreadable, null)).toBe(true);
   });
 
   test("evidence on a private preference keeps its log event and ledger rows out of shared", () => {

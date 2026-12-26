@@ -55,7 +55,10 @@ export interface SearchPackStampGroup extends Pick<
 /** Line pointers and snippet windows. */
 export interface SearchLinesGroup
   extends
-    Pick<typeof import("./line-numbering.ts"), "charSpanToLineSpan" | "formatLinePointer">,
+    Pick<
+      typeof import("./line-numbering.ts"),
+      "charSpanToLineSpan" | "formatLinePointer" | "parseLinePointer"
+    >,
     Pick<
       typeof import("./snippet-window.ts"),
       | "ELLIPSIS"
@@ -196,6 +199,7 @@ export interface SearchRenderGroup
 export interface SearchRecordsGroup extends Pick<
   typeof import("./query.ts"),
   | "BrainNotFoundError"
+  | "queryByIds"
   | "queryByLogSince"
   | "queryByPreference"
   | "queryByRuleTopic"
@@ -208,14 +212,16 @@ export interface SearchIndexGroup
     Pick<
       typeof import("./indexer.ts"),
       | "embeddingSpendOf"
+      | "embeddingTextGate"
       | "estimatePendingEmbeddingSpend"
       | "indexBehindCount"
       | "indexCheck"
       | "indexStatus"
       | "indexVault"
+      | "parkedIndexStatus"
       | "reindexVault"
     >,
-    Pick<typeof import("./parked-index.ts"), "describeKeptParkedIndex" | "parkedIndexStatus"> {}
+    Pick<typeof import("./parked-index.ts"), "describeKeptParkedIndex"> {}
 
 /** The refresh of the index after a note write. */
 export interface SearchFreshnessGroup extends Pick<
@@ -306,6 +312,12 @@ export interface SearchLinksGroup extends Pick<
   "DANGLING_SCAN" | "DANGLING_SCAN_DEFAULT_LIMIT" | "listDanglingTargets"
 > {}
 
+/** What a page names outside its private regions. */
+export interface SearchOpenLinksGroup extends Pick<
+  typeof import("./open-links.ts"),
+  "openNamesOf"
+> {}
+
 /** The access events and the activation state. */
 export interface SearchActivationGroup extends Pick<
   typeof import("./activation/store.ts"),
@@ -375,6 +387,12 @@ export interface SearchCapabilityGroup extends Pick<
 
 /** The expansion of a hit. */
 export interface SearchExpansionGroup extends Pick<typeof import("./cards.ts"), "expandHit"> {}
+
+/** The listings of the properties and of the comments of the notes. */
+export interface SearchAnnotationsGroup extends Pick<
+  typeof import("./annotations.ts"),
+  "listComments" | "listProperties"
+> {}
 
 /** The recall for a file. */
 export interface SearchFileRecallGroup extends Pick<
@@ -535,6 +553,7 @@ export interface SearchGroups {
   memoryBench: SearchMemoryBenchGroup;
   providers: SearchProvidersGroup;
   links: SearchLinksGroup;
+  openLinks: SearchOpenLinksGroup;
   activation: SearchActivationGroup;
   stamp: SearchStampGroup;
   text: SearchTextGroup;
@@ -543,6 +562,7 @@ export interface SearchGroups {
   timeRange: SearchTimeRangeGroup;
   capability: SearchCapabilityGroup;
   expansion: SearchExpansionGroup;
+  annotations: SearchAnnotationsGroup;
   fileRecall: SearchFileRecallGroup;
   readPlan: SearchReadPlanGroup;
   gates: SearchGatesGroup;
@@ -596,6 +616,7 @@ export interface SearchHandle {
   memoryBench(): Promise<SearchMemoryBenchGroup>;
   providers(): Promise<SearchProvidersGroup>;
   links(): Promise<SearchLinksGroup>;
+  openLinks(): Promise<SearchOpenLinksGroup>;
   activation(): Promise<SearchActivationGroup>;
   stamp(): Promise<SearchStampGroup>;
   text(): Promise<SearchTextGroup>;
@@ -604,6 +625,7 @@ export interface SearchHandle {
   timeRange(): Promise<SearchTimeRangeGroup>;
   capability(): Promise<SearchCapabilityGroup>;
   expansion(): Promise<SearchExpansionGroup>;
+  annotations(): Promise<SearchAnnotationsGroup>;
   fileRecall(): Promise<SearchFileRecallGroup>;
   readPlan(): Promise<SearchReadPlanGroup>;
   gates(): Promise<SearchGatesGroup>;
@@ -683,6 +705,7 @@ export function openSearch(): SearchHandle {
       return {
         charSpanToLineSpan: lineNumbering.charSpanToLineSpan,
         formatLinePointer: lineNumbering.formatLinePointer,
+        parseLinePointer: lineNumbering.parseLinePointer,
         ELLIPSIS: snippetWindow.ELLIPSIS,
         HEAD_WINDOW_START: snippetWindow.HEAD_WINDOW_START,
         NO_MATCH_OFFSET: snippetWindow.NO_MATCH_OFFSET,
@@ -856,6 +879,7 @@ export function openSearch(): SearchHandle {
       return {
         BrainNotFoundError: query.BrainNotFoundError,
         queryByLogSince: query.queryByLogSince,
+        queryByIds: query.queryByIds,
         queryByPreference: query.queryByPreference,
         queryByRuleTopic: query.queryByRuleTopic,
         readAllLogEntries: query.readAllLogEntries,
@@ -868,6 +892,7 @@ export function openSearch(): SearchHandle {
       ]);
       return {
         embeddingSpendOf: indexer.embeddingSpendOf,
+        embeddingTextGate: indexer.embeddingTextGate,
         estimatePendingEmbeddingSpend: indexer.estimatePendingEmbeddingSpend,
         indexBehindCount: indexer.indexBehindCount,
         indexCheck: indexer.indexCheck,
@@ -875,7 +900,7 @@ export function openSearch(): SearchHandle {
         indexVault: indexer.indexVault,
         reindexVault: indexer.reindexVault,
         describeKeptParkedIndex: parkedIndex.describeKeptParkedIndex,
-        parkedIndexStatus: parkedIndex.parkedIndexStatus,
+        parkedIndexStatus: indexer.parkedIndexStatus,
       };
     },
     async freshness(): Promise<SearchFreshnessGroup> {
@@ -1005,6 +1030,12 @@ export function openSearch(): SearchHandle {
         listDanglingTargets: danglingTargets.listDanglingTargets,
       };
     },
+    async openLinks(): Promise<SearchOpenLinksGroup> {
+      const openLinks = await import("./open-links.ts");
+      return {
+        openNamesOf: openLinks.openNamesOf,
+      };
+    },
     async activation(): Promise<SearchActivationGroup> {
       const store = await import("./activation/store.ts");
       return {
@@ -1096,6 +1127,13 @@ export function openSearch(): SearchHandle {
       const cards = await import("./cards.ts");
       return {
         expandHit: cards.expandHit,
+      };
+    },
+    async annotations(): Promise<SearchAnnotationsGroup> {
+      const annotations = await import("./annotations.ts");
+      return {
+        listComments: annotations.listComments,
+        listProperties: annotations.listProperties,
       };
     },
     async fileRecall(): Promise<SearchFileRecallGroup> {

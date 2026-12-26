@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -53,6 +54,7 @@ afterEach(() => {
 function envBase() {
   return {
     HOME: home,
+    PATH: pathWithLauncher(),
     OPEN_SECOND_BRAIN_CONFIG: configPath,
     VAULT_DIR: vault,
     VAULT_AGENT_NAME: "claude-vps",

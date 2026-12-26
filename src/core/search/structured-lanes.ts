@@ -28,10 +28,12 @@ function includesFolded(haystack: string, needle: string): boolean {
   return haystack.toLocaleLowerCase().includes(needle.toLocaleLowerCase());
 }
 
-export function applyStructuredExclusions(
-  results: ReadonlyArray<BrainSearchResult>,
+export function applyStructuredExclusions<
+  T extends Pick<BrainSearchResult, "path" | "title" | "content">,
+>(
+  results: ReadonlyArray<T>,
   structured: StructuredRecallQueryDocument | undefined,
-): ReadonlyArray<BrainSearchResult> {
+): ReadonlyArray<T> {
   if (!structured || structured.lex.exclude.length === 0) return results;
   return results.filter((result) => {
     const haystack = `${result.path}\n${result.title ?? ""}\n${result.content}`;

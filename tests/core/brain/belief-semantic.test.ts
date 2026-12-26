@@ -566,12 +566,29 @@ describe("loadBeliefSemanticRelevance", () => {
         const sent = calls[0]!.texts[0]!;
         expect(sent.length).toBeGreaterThan(0);
         expect(sent.length).toBeLessThan(long.length);
-        expect(long.startsWith(sent)).toBe(true);
+        expect(long.trim().endsWith(sent)).toBe(true);
         expect(loaded.report.queryTokens).toBe(estimateTokens([E5_QUERY_PREFIX + sent]));
         expect(loaded.warnings).toHaveLength(1);
         expect(loaded.warnings[0]).toContain("8-token");
         expect(loaded.warnings[0]).toContain(INPUT_WINDOW_TOKENS_KEY);
         expect(loaded.scored).toBe(1);
+      },
+    );
+
+    test.skipIf(!VEC_LOADABLE)(
+      "embeds a long query by its question and discloses the tokens of that question",
+      async () => {
+        const config = await seed({});
+        const { provider, calls } = countingProvider(unit([1, 0, 0, 0]));
+        const question = "Which answers do we keep short?";
+        const long = "Read every rule and keep the answer brief. ".repeat(20) + question;
+
+        const loaded = await loadBeliefSemanticRelevance(config, long, { provider });
+
+        expect(calls).toEqual([{ texts: [question], kind: "query" }]);
+        expect(loaded.report.queryTokens).toBe(estimateTokens([E5_QUERY_PREFIX + question]));
+        expect(loaded.warnings).toHaveLength(1);
+        expect(loaded.warnings[0]).toContain(`${question.length} of ${long.length}`);
       },
     );
 

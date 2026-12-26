@@ -44,6 +44,7 @@ import {
   CARD_REOPEN_KIND,
   CLOSE_REASONS,
   CLOSE_REASONS_WITH_TARGET,
+  COLUMN_DOING,
   COLUMN_WAITING,
   CREATE_COLUMNS,
   EVIDENCE_ROLES,
@@ -55,6 +56,7 @@ import {
   REFUSAL_INVALID_PROJECT,
   RULE_CORROBORATED,
   RULE_EXPIRY,
+  RULE_OBSERVED,
   WAITING_ON,
   type BoardActor,
   type BoardRecordKind,
@@ -248,6 +250,17 @@ const KIND_FIELDS: Readonly<Record<BoardRecordKind, ReadonlyArray<string>>> = Ob
   [BOARD_UNDO_KIND]: ["target", "evidence"],
 });
 
+/**
+ * The kinds that carry `rule` for {@link RULE_OBSERVED} alone. Evidence is one
+ * by its form; the permission table (`permitObserved`) refuses it.
+ */
+const OBSERVED_KINDS: ReadonlySet<string> = new Set([
+  CARD_CREATE_KIND,
+  CARD_CLOSE_KIND,
+  CARD_EVIDENCE_KIND,
+  CARD_NOTE_KIND,
+]);
+
 /** The fields a `card-edit` may change. */
 const EDIT_FIELDS = Object.freeze([
   "title",
@@ -422,8 +435,10 @@ const TITLE_REASON = `a card needs a one-line title of at most ${BOARD_TITLE_MAX
 
 function createProblem(body: RecordBody): BoardRecordProblem | null {
   if (!isTitle(body["title"])) return problem("title", TITLE_REASON);
-  if (!(CREATE_COLUMNS as ReadonlyArray<unknown>).includes(body["column"])) {
-    return problem("column", `a card is created in one of ${CREATE_COLUMNS.join(", ")}`);
+  const columns =
+    body["rule"] === RULE_OBSERVED ? [...CREATE_COLUMNS, COLUMN_DOING] : CREATE_COLUMNS;
+  if (!(columns as ReadonlyArray<unknown>).includes(body["column"])) {
+    return problem("column", `a card is created in one of ${columns.join(", ")}`);
   }
   if (!(ORIGIN_KINDS as ReadonlyArray<unknown>).includes(body["origin"])) {
     return problem("origin", `origin must be one of ${ORIGIN_KINDS.join(", ")}`);
@@ -654,6 +669,7 @@ export function validateBoardRecord(
   const allowed = KIND_FIELDS[kind as BoardRecordKind];
   for (const field of Object.keys(body)) {
     if (body[field] === undefined) continue;
+    if (field === "rule" && body[field] === RULE_OBSERVED && OBSERVED_KINDS.has(kind)) continue;
     if (!COMMON_FIELDS.includes(field) && !allowed.includes(field)) {
       return problem(field, `a ${kind} record does not carry ${field}`);
     }

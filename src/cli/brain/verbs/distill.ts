@@ -19,9 +19,11 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/m
 import { readFileSync } from "node:fs";
 
 import {
+  coverageFields,
   distillSource,
   DistillValidationError,
   parseDistillClaims,
+  type DistillCoverage,
   type DistillSourceResult,
 } from "../../../core/sources/distill/distill-source.ts";
 import type { DistillClaim } from "../../../core/sources/distill/claim.ts";
@@ -146,11 +148,17 @@ function quotesNote(quotes: QuoteCheckReport | undefined): string {
   return ` [quotes verified:${verified} unquoted:${quotes.unquoted}]`;
 }
 
+/** What the success line adds when the source marks blocks: how many were cited. */
+function coverageNote(coverage: DistillCoverage | undefined): string {
+  return coverage === undefined ? "" : ` [blocks cited:${coverage.cited}/${coverage.blocks}]`;
+}
+
 /** The success line, suffixes in their pinned order. */
 function successLine(res: DistillSourceResult): string {
   return (
     `distilled ${res.claimCount} claim(s) -> ${res.distillationPath}${res.created ? "" : " (updated)"}` +
-    `${untrustedNote(res.trust)}${captureNote(res.captureScope)}${quotesNote(res.quotes)}`
+    `${untrustedNote(res.trust)}${captureNote(res.captureScope)}${quotesNote(res.quotes)}` +
+    coverageNote(res.coverage)
   );
 }
 
@@ -234,6 +242,7 @@ export async function cmdBrainDistill(argv: string[]): Promise<number> {
         trust: res.trust,
         capture_scope: res.captureScope,
         ...(res.quotes !== undefined ? { quotes: res.quotes } : {}),
+        ...(res.coverage !== undefined ? { coverage: coverageFields(res.coverage) } : {}),
         // Present only when a leading <think> block was stripped (t_dac8bf7e).
         ...(strip !== undefined ? { note: payloadStripNote(strip) } : {}),
       });

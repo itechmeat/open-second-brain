@@ -202,9 +202,9 @@ const SEMANTIC_LANE_STOPS: ReadonlySet<RetrievalDegradationCode> = new Set([
  * The umbrella is only noted when the keyword lane found something, so the
  * codes that always mean the lane stopped count on their own too: a hit
  * that arrived through another lane was still scored without the
- * semantic one. A cut query is not one of them - the lane ran on the cut
- * text - while an empty fit, where the instruction prefix alone fills the
- * window, is.
+ * semantic one. A shortened or cut query is not one of them - the lane ran
+ * on the text that was left - while an empty fit, where the instruction
+ * prefix alone fills the window, is.
  * An index with no embeddings or a machine without sqlite-vec is
  * keyword-only by construction: the system it measured is the one that
  * will serve.
@@ -245,8 +245,10 @@ export function describeRetrievalDegradation(code: RetrievalDegradationCode): st
       return "the configured semantic capability blocks the vector lane, so it did not run";
     case RETRIEVAL_DEGRADATION.semanticCostUnpriced:
       return "the embedding model has no known price and the cost gate is on, so a query embed for a caller that is not local was refused and the semantic lane did not run";
+    case RETRIEVAL_DEGRADATION.semanticQueryShortened:
+      return "the query was long, so the semantic lane searched for its last question, or for its last sentence or its end when it asks none, while the keyword lane used all of it";
     case RETRIEVAL_DEGRADATION.semanticQueryTruncated:
-      return "the query was longer than the embedding input window, so the semantic lane searched a cut prefix of it";
+      return "the text to embed was longer than the embedding input window, so the semantic lane searched only the end of it";
     case RETRIEVAL_DEGRADATION.semanticQueryEmptyFit:
       return "the instruction prefix alone fills the embedding input window, so no part of the query was left to embed and the semantic lane did not run";
     case RETRIEVAL_DEGRADATION.semanticProviderUnavailable:

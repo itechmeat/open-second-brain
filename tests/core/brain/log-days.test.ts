@@ -188,6 +188,40 @@ describe("a pass that reads the whole log", () => {
     expect(logReadStats().storeReads - before).toBe(2);
   });
 
+  test("a pass of named event types reads the log once for them, and a reader of another type gets a read of its own", async () => {
+    env = switchedWithEvidence();
+    const vault = env.vault;
+    appendLogEvent(vault, {
+      eventType: BRAIN_LOG_EVENT_KIND.note,
+      body: { agent: "claude", text: "a note between the evidence" },
+      timestamp: "2026-11-04T08:00:00Z",
+    });
+    const evidence = new Set<string>([BRAIN_LOG_EVENT_KIND.applyEvidence]);
+    const named = new Set<string>([BRAIN_LOG_EVENT_KIND.applyEvidence, BRAIN_LOG_EVENT_KIND.dream]);
+    const note = new Set<string>([BRAIN_LOG_EVENT_KIND.note]);
+    const typesOf = (types?: ReadonlySet<string>): string[] => {
+      const reader = logDayReader(vault, types === undefined ? {} : { eventTypes: types });
+      const all = reader.dates.flatMap((date) => reader.day(date).entries.map((e) => e.eventType));
+      return [...new Set<string>(all)].toSorted();
+    };
+    const reads = async (asked: ReadonlyArray<ReadonlySet<string> | undefined>) => {
+      const before = logReadStats().storeReads;
+      const found = await withWholeLogReadPass(
+        () => Promise.resolve(asked.map((types) => typesOf(types))),
+        named,
+      );
+      return { found, reads: logReadStats().storeReads - before };
+    };
+    expect(await reads([evidence, named, evidence])).toEqual({
+      found: [["apply-evidence"], ["apply-evidence"], ["apply-evidence"]],
+      reads: 1,
+    });
+    expect(await reads([evidence, note, undefined])).toEqual({
+      found: [["apply-evidence"], ["note"], ["apply-evidence", "note"]],
+      reads: 3,
+    });
+  });
+
   test("an event another process appends during the pass is not chased: the log is read once", async () => {
     env = switchedWithEvidence();
     const vault = env.vault;

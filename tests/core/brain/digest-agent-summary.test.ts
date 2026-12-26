@@ -163,7 +163,15 @@ describe("computeAgentSummary on both machines", () => {
         retired_by: "[[Brain/log/2026-05-16]]",
         authority: "agent",
       });
-      for (const id of ["pref-kept", "pref-gone"]) {
+      // A trial that was restored holds the time of the restore there.
+      const trial = { status: "unconfirmed", confirmed_at: "2026-05-15T00:00:00Z" } as const;
+      writePreference(env.vault, pref("trial", trial), {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      });
+      for (const id of ["pref-kept", "pref-gone", "pref-trial"]) {
         appendLogEvent(env.vault, {
           timestamp: "2026-05-14T10:00:00Z",
           eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,

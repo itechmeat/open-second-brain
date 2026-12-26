@@ -81,65 +81,6 @@ export const BRAIN_YAML_KEYS: Readonly<Record<string, BrainKeyRule>> = Object.fr
   embeddings: DEVICE("the embedding index is device-local"),
 });
 
-/**
- * Shared settings that hold a safety or privacy boundary, so only the
- * operator (human authority, `o2b brain settings`) sets or unsets them; an
- * agent-authority write (`brain_settings`) is refused whether or not the
- * operator ever set the key, in both modes. Each named field lowers a
- * boundary when an agent could change it; the other fields of these
- * blocks (`guardrails.derived_fact_synthesis`, a field a later release
- * adds) stay agent-writable unless listed here. Only the `integrity`
- * block is operator-only as a whole (`OPERATOR_ONLY_BLOCKS`), so a field
- * it gains later fails closed; its fields are still listed for the census.
- *
- *  - `integrity.*`: the owner-scope delivery and write gates, the
- *    embedding ABI gate and the pack staleness window.
- *  - `notes.read_paths`: which user folders the agent may read.
- *  - `vault.ignore_paths` / `vault.include_paths`: what is indexed and so
- *    reaches search and recall.
- *  - `write_binding.path_prefixes`: where a caller-named write may land.
- *  - `sessions.*_patterns`: which sessions and messages the capture
- *    boundary keeps out of the brain.
- *  - `guardrails.*` (the seven named): the dream pass self-approval
- *    thresholds, the instruction-file ceiling and the trust and
- *    owner-scope toggles.
- *  - `decision_model.enabled`: the operator's opt-out of decision-model
- *    calls, a safety switch an agent must not turn back on.
- *
- * The census in `tests/core/brain/settings-operator-only.test.ts` names
- * the same list.
- */
-export const OPERATOR_ONLY_SETTINGS: ReadonlySet<string> = new Set([
-  "integrity.owner_scope_delivery",
-  "integrity.owner_scope_writes",
-  "integrity.embedding_abi",
-  "integrity.pack_validity_seconds",
-  "notes.read_paths",
-  "vault.ignore_paths",
-  "vault.include_paths",
-  "write_binding.path_prefixes",
-  "sessions.ignore_patterns",
-  "sessions.stateless_patterns",
-  "sessions.ignore_message_patterns",
-  "guardrails.promotion_min_signals",
-  "guardrails.promotion_min_distinct_agents",
-  "guardrails.promotion_min_age_days",
-  "guardrails.instruction_file_max_lines",
-  "guardrails.untrusted_source_delimiting",
-  "guardrails.provenance_trust_ordering",
-  "guardrails.owner_scoped_facts",
-  "decision_model.enabled",
-]);
-
-/** Blocks every field of which is operator-only, including fields a later release adds. */
-const OPERATOR_ONLY_BLOCKS: ReadonlySet<string> = new Set(["integrity"]);
-
-/** Whether `<block>.<field>` (or the scalar `block`) is operator-only. */
-export function isOperatorOnlySetting(block: string, field?: string): boolean {
-  if (OPERATOR_ONLY_BLOCKS.has(block)) return true;
-  return OPERATOR_ONLY_SETTINGS.has(field === undefined ? block : `${block}.${field}`);
-}
-
 export { brainSettingKey } from "../../text/index.ts";
 
 /** The machine-config key a device field maps to. */

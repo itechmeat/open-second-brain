@@ -151,6 +151,12 @@ describe("recall-inject hook: per-session dedupe", () => {
     expect(details["ledger_read"]).toBeUndefined();
   });
 
+  test("with the prompt memory deferred nothing is injected, and the ledger does not count it", async () => {
+    const deferred = await runHook(SESSION, { OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred" });
+    expect(deferred).toEqual({ stdout: "", exit: 0 });
+    expect(brief(await runHook(SESSION))).toContain("notes/schedule.md");
+  });
+
   test("a ledger write that fails after stdout is named on the audit line", async () => {
     // A fresh lockfile reads as a live holder, so the post-stdout record
     // gives up after its bounded retry while the read still succeeds.

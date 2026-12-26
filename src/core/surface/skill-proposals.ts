@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, rmdirSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+} from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { assertPageNotLocked, atomicWriteFileSync, isLockedPageFile } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
 import {
@@ -10,10 +17,9 @@ import {
   strictestVisibility,
 } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { slugify } from "../vault.ts";
+import { REWRITES_SKILL_KEY, SKILL_PROPOSAL_KIND, skillFolderMark, slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
-import { SKILL_FILE_NAME } from "./skills.ts";
-import { ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { verifySkillProposalCandidate } from "./skill-proposal-verifier.ts";
 import { rebuildProceduralHints } from "./procedural-hints.ts";
@@ -40,6 +46,8 @@ import {
 import { requireNextStep } from "../answers/next-step.ts";
 import {
   clearSkillAcceptJournal,
+  keepSkillAcceptPrior,
+  KEPT_NAME_RE,
   judgeSkillAcceptRollback,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
@@ -48,7 +56,11 @@ import {
   type SkillAcceptJournalEntry,
 } from "./skill-accept-journal.ts";
 import { acquireLockSync, type LockHandle } from "../brain/sync-lockfile.ts";
-import { BRAIN_SKILL_PROPOSALS_REL } from "../brain/path-constants.ts";
+import {
+  BRAIN_SKILL_ACCEPT_JOURNAL_REL,
+  BRAIN_SKILL_PROPOSALS_REL,
+  SKILL_FILE_NAME,
+} from "../brain/path-constants.ts";
 import {
   procedurePath,
   SHA256_HEX_RE,
@@ -72,9 +84,13 @@ import type { ContinuityPayload } from "../audit/continuity/types.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
-import { withPrivateShown } from "../store/caller-reach.ts";
+import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
-import { assertLaneWriteAtReach, journalWithheldAtReach } from "../store/lane-reach-guard.ts";
+import {
+  assertLaneWriteAtReach,
+  journalWithheldAtReach,
+  LaneEntryWithheldError,
+} from "../store/lane-reach-guard.ts";
 import { discardableAcceptJournalPaths, recoverableAcceptJournals } from "./skill-accept-reach.ts";
 import { continuityPrivacyJudge, verifierRejectionIsPrivate } from "./skill-learn-reach.ts";
 import {
@@ -221,6 +237,11 @@ export interface SkillProposalReviewResult {
    * without re-deriving it from the proposal's pattern kind.
    */
   readonly skillPath?: string;
+  /**
+   * Set when this accept first resolved an earlier one that had stopped, and
+   * kept the text a locked skill had before ({@link SkillAcceptRecovery.keptCopy}).
+   */
+  readonly keptCopies?: ReadonlyArray<string>;
 }
 
 /**
@@ -264,6 +285,8 @@ export type SkillAcceptRecoveryAction = "rolled_back" | "completed";
 export interface SkillAcceptRecovery {
   readonly slug: string;
   readonly action: SkillAcceptRecoveryAction;
+  /** Where the text the skill had before is kept, when its owner locked it meanwhile. */
+  readonly keptCopy?: string;
 }
 
 /**
@@ -469,7 +492,7 @@ export function learnSkillProposals(
       pendingPath,
       {
         schema_version: 1,
-        kind: "brain-skill-proposal",
+        kind: SKILL_PROPOSAL_KIND,
         id: proposalId,
         slug,
         status: "pending",
@@ -537,7 +560,7 @@ export function listPendingSkillProposals(
     if (!name.endsWith(".md")) continue;
     const path = ensureInsideVault(join(dir, name), vault);
     const [fm] = parseLanePage(vault, path);
-    if (fm["kind"] !== "brain-skill-proposal") continue;
+    if (fm["kind"] !== SKILL_PROPOSAL_KIND) continue;
     if (typeof fm["id"] !== "string") continue;
     if (readable?.(`${BRAIN_SKILL_PROPOSALS_REL}/pending/${name}`) === false) continue;
     out.push({
@@ -565,6 +588,8 @@ export interface DeclaredSkillProposalInput {
   readonly body: string;
   /** Where the declaration was found, as wikilinks. */
   readonly sourceRefs: ReadonlyArray<string>;
+  /** The visibility of the text the declaration stands in; the draft gets it. */
+  readonly visibility?: ReadonlyArray<string>;
   readonly now?: Date;
 }
 
@@ -600,6 +625,11 @@ export type DeclaredSkillProposalResult = DeclaredSkillProposalResultBase &
     | { readonly outcome: "suppressed"; readonly reason: string }
   );
 
+/** The `visibility` a draft takes from its source, or none; accepting it hands it on. */
+function inheritedVisibility(tokens: ReadonlyArray<string> | undefined): FrontmatterMap {
+  return tokens === undefined || tokens.length === 0 ? {} : { visibility: [...tokens] };
+}
+
 /**
  * Draft a PENDING proposal from an author's `@o2b skill` declaration.
  *
@@ -631,7 +661,7 @@ export function draftDeclaredSkillProposal(
     plan.path,
     {
       schema_version: 1,
-      kind: "brain-skill-proposal",
+      kind: SKILL_PROPOSAL_KIND,
       id: plan.id,
       slug: plan.slug,
       status: "pending",
@@ -643,6 +673,7 @@ export function draftDeclaredSkillProposal(
       updated_at: now,
       evidence_count: String(sourceRefs.length),
       source_refs: sourceRefs,
+      ...inheritedVisibility(input.visibility),
     },
     renderProposalDocument({
       title: plan.name,
@@ -692,7 +723,6 @@ const SKILL_TRIGGERS_KEY = "triggers";
  * validation are the only readers, so a second spelling would put an
  * unreviewable claim on a working skill.
  */
-const SKILL_REWRITES_SKILL_KEY = "rewrites_skill";
 const SKILL_SPEC_HASH_KEY = "spec_hash";
 const SKILL_BASELINE_SCORE_KEY = "baseline_score";
 const SKILL_CANDIDATE_SCORE_KEY = "candidate_score";
@@ -736,6 +766,8 @@ export interface MaturePageSkillProposalInput {
   readonly body: string;
   /** Where the draft came from, as wikilinks - the mature page itself. */
   readonly sourceRefs: ReadonlyArray<string>;
+  /** The visibility of that page; the draft gets it. */
+  readonly visibility?: ReadonlyArray<string>;
   readonly now?: Date;
 }
 
@@ -774,7 +806,7 @@ export function draftMaturePageSkillProposal(
     plan.path,
     {
       schema_version: 1,
-      kind: "brain-skill-proposal",
+      kind: SKILL_PROPOSAL_KIND,
       id: plan.id,
       slug: plan.slug,
       status: "pending",
@@ -789,6 +821,7 @@ export function draftMaturePageSkillProposal(
       [SKILL_DRAFT_DESCRIPTION_KEY]: input.description.trim(),
       [SKILL_DRAFT_TRIGGERS_KEY]: triggers,
       source_refs: sourceRefs,
+      ...inheritedVisibility(input.visibility),
     },
     renderProposalDocument({
       title: plan.name,
@@ -836,6 +869,8 @@ export interface ScoredRewriteProposalInput {
    * the accept, because the receipt that pinned it is the gate's.
    */
   readonly incumbentVersion: number;
+  /** Where the incumbent was read from; default as in {@link readRewriteIncumbent}. */
+  readonly skillsRoot?: string;
   readonly now?: Date;
 }
 
@@ -882,6 +917,9 @@ export type ScoredRewriteStagingResult = DeclaredSkillProposalResultBase &
  * and requires the promote grade record to carry the same value, which is
  * what stops an older round's promote from blessing a different candidate
  * (review round-2, M1 residual R1).
+ *
+ * The proposal repeats the skill's description and rewrites its text, so it
+ * takes the skill's `visibility` with it.
  */
 export function stageScoredRewriteProposal(
   vault: string,
@@ -997,7 +1035,7 @@ export function stageScoredRewriteProposal(
     plan.path,
     {
       schema_version: 1,
-      kind: "brain-skill-proposal",
+      kind: SKILL_PROPOSAL_KIND,
       id: plan.id,
       slug: plan.slug,
       status: "pending",
@@ -1011,12 +1049,15 @@ export function stageScoredRewriteProposal(
       [SKILL_DRAFT_NAME_KEY]: plan.name,
       [SKILL_DRAFT_DESCRIPTION_KEY]: description,
       [SKILL_DRAFT_TRIGGERS_KEY]: triggers,
-      [SKILL_REWRITES_SKILL_KEY]: plan.name,
+      [REWRITES_SKILL_KEY]: plan.name,
       [SKILL_SPEC_HASH_KEY]: input.specHash,
       [SKILL_BASELINE_SCORE_KEY]: fmt(input.baselineScore),
       [SKILL_CANDIDATE_SCORE_KEY]: fmt(input.candidateScore),
       [SKILL_HELDOUT_SCORE_KEY]: fmt(input.heldoutScore),
       [SKILL_CANDIDATE_SHA_KEY]: documentSha256,
+      ...inheritedVisibility(
+        incumbentVisibility(vault, join(resolveSkillsRoot(vault, input.skillsRoot), plan.name)),
+      ),
     },
     document,
     {
@@ -1027,6 +1068,15 @@ export function stageScoredRewriteProposal(
   );
 
   return { id: plan.id, slug: plan.slug, path: plan.path, outcome: "created", documentSha256 };
+}
+
+/** The visibility tokens of the skill in `folder`; none when no skill is there. */
+function incumbentVisibility(vault: string, folder: string): ReadonlyArray<string> {
+  const mark = skillFolderMark(folder);
+  if (mark === null) return [];
+  const [fm] = parseLanePage(vault, join(folder, SKILL_FILE_NAME));
+  const held = mark === "withheld" ? [REMOTE_DENY_VISIBILITY_TOKEN] : [];
+  return [...new Set([...remoteDenyVisibilityTokens(fm), ...held])];
 }
 
 /**
@@ -1195,16 +1245,25 @@ export function acceptSkillProposal(
   const now = (opts.now ?? new Date()).toISOString();
 
   const lock = acquireAcceptLock(vault);
+  let keptCopies: string[] = [];
   try {
-    resolveOutstandingAccepts(vault, snapshotGate, recoverableAcceptJournals(vault));
+    keptCopies = resolveOutstandingAccepts(
+      vault,
+      snapshotGate,
+      recoverableAcceptJournals(vault),
+    ).flatMap(({ slug: resolved, keptCopy }) =>
+      keptCopy !== undefined && skillProposalShown(vault, resolved, opts.readable)
+        ? [keptCopy]
+        : [],
+    );
 
     const pendingPath = skillProposalPendingPath(vault, slug);
     if (!proposalPageShown(vault, pendingPath, opts.readable)) {
       throw new Error(`pending skill proposal not found: ${slug}`);
     }
 
-    const [fm, body] = parseLanePage(vault, pendingPath);
-    if (fm["kind"] !== "brain-skill-proposal") {
+    const [fm, body] = readLanePageToReplace(vault, pendingPath);
+    if (fm["kind"] !== SKILL_PROPOSAL_KIND) {
       throw new Error(`invalid skill proposal file: ${pendingPath}`);
     }
     // A scored rewrite is the one pattern kind whose acceptance OVERWRITES
@@ -1240,6 +1299,18 @@ export function acceptSkillProposal(
     // held in `private` is refused below local reach, and the rollback
     // flags never come from a narrowed read (lane-private-partition-reach).
     assertLaneWriteAtReach(vault, [acceptedPath, materializedPath]);
+    // A skill is a file, not a store entry: one the caller may not know of
+    // is refused with the same answer, which names nothing.
+    if (
+      skillDraft !== null &&
+      privateWithheld() &&
+      skillFolderMark(dirname(materializedPath)) === "withheld"
+    ) {
+      throw new LaneEntryWithheldError();
+    }
+    // Before the journal: a skill its owner locked is neither rewritten nor
+    // put back, so there is nothing to undo.
+    if (skillDraft !== null) assertPageNotLocked(materializedPath);
     let journal: SkillAcceptJournalEntry = {
       slug,
       id,
@@ -1406,7 +1477,16 @@ export function acceptSkillProposal(
       ...(skillDraft === null
         ? { procedurePath: materializedPath }
         : { skillPath: materializedPath }),
+      ...(keptCopies.length > 0 ? { keptCopies } : {}),
     };
+  } catch (error) {
+    // Their journal is gone: after this only a recovery on this machine lists them.
+    if (keptCopies.length > 0 && error instanceof Error) {
+      error.message +=
+        `; an earlier accept was taken back first, and the text its locked skill ` +
+        `had before is kept in ${keptCopies.join(", ")}`;
+    }
+    throw error;
   } finally {
     lock.release();
   }
@@ -1436,6 +1516,18 @@ export function recoverSkillProposalAccepts(
   } finally {
     lock.release();
   }
+}
+
+/**
+ * Every text kept of a locked skill that nobody took away. The accept that
+ * kept it may have had nobody to tell: it failed, or its caller may not read
+ * the proposal.
+ */
+export function listKeptSkillAcceptPriors(vault: string): ReadonlyArray<string> {
+  const dir = machineStatePath(vault, BRAIN_SKILL_ACCEPT_JOURNAL_REL);
+  if (!existsSync(dir)) return [];
+  const kept = readdirSync(dir).filter((name) => KEPT_NAME_RE.test(name));
+  return kept.toSorted().map((name) => join(dir, name));
 }
 
 /**
@@ -1551,7 +1643,7 @@ function resolveOutstandingAccepts(
       : [
           {
             slug: journal.slug,
-            action: withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)),
+            ...withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)),
           },
         ],
   );
@@ -1587,11 +1679,12 @@ function resolveSkillAccept(
   vault: string,
   journal: SkillAcceptJournalEntry,
   snapshotGate: DestructiveSnapshotGate,
-): SkillAcceptRecoveryAction {
+): Omit<SkillAcceptRecovery, "slug"> {
   if (!acceptCommitted(vault, journal)) {
     // Judged before anything is undone: a refusal leaves the whole sequence
     // as it is, for the machine that started it or for the operator.
     const undo = judgeSkillAcceptRollback(vault, journal);
+    let keptCopy: string | undefined;
     if (!journal.acceptedExisted) {
       removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug), snapshotGate);
     }
@@ -1599,7 +1692,8 @@ function resolveSkillAccept(
       // The recorded path, never a re-derived one: a `mature_page` accept
       // materializes under the skills root, which the slug does not name.
       const target = journal.materializedPath ?? procedurePath(vault, journal.slug);
-      removeLanePage(vault, target, snapshotGate);
+      // One the owner locked meanwhile is theirs by now and stays.
+      if (!isLockedPageFile(target)) removeLanePage(vault, target, snapshotGate);
       // A skill directory this sequence created is now empty; leaving it
       // would make `discoverSkills` report a root with a nameless hole in
       // it. `rmdirSync` refuses a non-empty directory, which is exactly the
@@ -1611,6 +1705,16 @@ function resolveSkillAccept(
           // Non-empty or already gone; either way nothing more to undo.
         }
       }
+    } else if (
+      undo.restore !== null &&
+      journal.materializedPath !== undefined &&
+      isLockedPageFile(journal.materializedPath)
+    ) {
+      // The owner locked the page, so it stays. Where the rewrite stands in it,
+      // the captured body is the only copy of what stood there.
+      if (!undo.restore.equals(readFileSync(journal.materializedPath))) {
+        keptCopy = keepSkillAcceptPrior(vault, journal);
+      }
     } else if (undo.restore !== null && journal.materializedPath !== undefined) {
       // The incumbent EXISTED and a scored rewrite may have replaced its
       // bytes mid-sequence: restore the captured incumbent body. This is
@@ -1621,12 +1725,12 @@ function resolveSkillAccept(
       writeLaneText(vault, journal.materializedPath, undo.restore.toString("utf8"));
     }
     clearSkillAcceptJournal(vault, journal.slug);
-    return "rolled_back";
+    return { action: "rolled_back", ...(keptCopy !== undefined ? { keptCopy } : {}) };
   }
 
   rebuildProceduralProjections(vault);
   clearSkillAcceptJournal(vault, journal.slug);
-  return "completed";
+  return { action: "completed" };
 }
 
 /**
@@ -1642,10 +1746,11 @@ function compensateSkillAccept(
   snapshotGate: DestructiveSnapshotGate,
 ): never {
   let repairFailure: unknown = null;
+  let keptCopy: string | undefined;
   try {
     // On the whole fold: an archive this accept wrote into `private` is
     // its own write, removed like any other (lane-private-partition-reach).
-    withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate));
+    ({ keptCopy } = withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)));
   } catch (repairError) {
     repairFailure = repairError;
   }
@@ -1655,6 +1760,13 @@ function compensateSkillAccept(
     throw new Error(
       `skill proposal accept failed and could not be resolved (${errorMessage(repairFailure)}); ` +
         `journal retained for recovery: ${skillAcceptJournalPath(vault, journal.slug)}`,
+      { cause: error },
+    );
+  }
+  if (keptCopy !== undefined) {
+    throw new Error(
+      `${errorMessage(error)}; the skill was locked meanwhile and stays as it is, and the text ` +
+        `it had before this accept is kept in ${keptCopy}`,
       { cause: error },
     );
   }
@@ -2015,17 +2127,34 @@ export const SKILL_REWRITE_STATUS_GRADE_CAP = 10;
  * in the ledger where the accept review reads them; a status surface that
  * dumped every task row on every call would be a bounded-output refusal
  * waiting to happen, and would add nothing a human accept needs.
+ *
+ * Below local reach a skill that is not open to the caller, one that is gone
+ * included, answers as a skill that never was.
  */
 export function readSkillRewriteStatus(
   vault: string,
   skillName: string,
   readable?: ProposalReadable,
+  skillsRoot?: string,
 ): SkillRewriteStatus {
   if (!SKILL_NAME_RE.test(skillName)) {
     throw new DeclaredSkillProposalError(
       `skill rewrite status requires a skill directory name ` +
         `(lowercase letters, digits and single hyphens): ${JSON.stringify(skillName)}`,
     );
+  }
+
+  if (privateWithheld()) {
+    const folder = join(resolveSkillsRoot(vault, skillsRoot), skillName);
+    if (skillFolderMark(folder) !== "open") {
+      return {
+        skill: skillName,
+        receipt: null,
+        grades: [],
+        unreadable_grades: 0,
+        pending_rewrite_slug: null,
+      };
+    }
   }
 
   let receipt: SkillRewriteStatusReceipt | null = null;
@@ -2089,7 +2218,7 @@ export function readSkillRewriteStatus(
   for (const proposal of listPendingSkillProposals(vault, readable)) {
     if (proposal.patternKind !== SCORED_REWRITE_PATTERN_KIND) continue;
     const [fm] = parseLanePage(vault, skillProposalPendingPath(vault, proposal.slug));
-    if (fm[SKILL_REWRITES_SKILL_KEY] === skillName) {
+    if (fm[REWRITES_SKILL_KEY] === skillName) {
       pendingSlug = proposal.slug;
       break;
     }
@@ -2182,7 +2311,7 @@ export function rejectSkillProposal(
   }
 
   const [fm, body] = parseLanePage(vault, pendingPath);
-  if (fm["kind"] !== "brain-skill-proposal") {
+  if (fm["kind"] !== SKILL_PROPOSAL_KIND) {
     throw new Error(`invalid skill proposal file: ${pendingPath}`);
   }
   const id = typeof fm["id"] === "string" ? fm["id"] : `prop-${slug}`;
@@ -2332,7 +2461,7 @@ function findProposalByNameKey(
     if (!name.endsWith(".md")) continue;
     const path = ensureInsideVault(join(dir, name), vault);
     const [fm, body] = parseLanePage(vault, path);
-    if (fm["kind"] !== "brain-skill-proposal") continue;
+    if (fm["kind"] !== SKILL_PROPOSAL_KIND) continue;
     const stored = fm["name_key"];
     const matches =
       stored === nameKey ||
@@ -2466,6 +2595,7 @@ function appendVerifierRejection(
   routeWrite({
     legacy: () => {
       const path = verifierRejectionLedgerPath(vault);
+      assertOutsideCore(vault, path);
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, `${JSON.stringify(entry)}\n`, { encoding: "utf8" });
     },
@@ -2749,9 +2879,9 @@ function readSkillDraft(
  * mentioned.
  */
 function validateScoredRewriteContract(fm: Readonly<Record<string, unknown>>): void {
-  const rewrites = fm[SKILL_REWRITES_SKILL_KEY];
+  const rewrites = fm[REWRITES_SKILL_KEY];
   if (typeof rewrites !== "string" || rewrites.trim().length === 0) {
-    throw new Error(`scored rewrite proposal is missing '${SKILL_REWRITES_SKILL_KEY}'`);
+    throw new Error(`scored rewrite proposal is missing '${REWRITES_SKILL_KEY}'`);
   }
   const specHash = fm[SKILL_SPEC_HASH_KEY];
   if (typeof specHash !== "string" || specHash.trim().length === 0) {

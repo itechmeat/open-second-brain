@@ -77,7 +77,7 @@ export const CLOSE_REASONS_WITH_TARGET: ReadonlyArray<CloseReason> = Object.free
   STATE_MERGED,
 ]);
 
-/** The columns a card may be created in (design D2 item 1). */
+/** The columns a card may be created in (design D2 item 1); {@link RULE_OBSERVED} adds Doing. */
 export const CREATE_COLUMNS: ReadonlyArray<BoardColumn> = Object.freeze([
   COLUMN_INBOX,
   COLUMN_TODO,
@@ -183,11 +183,13 @@ export const PROPOSAL_LOOKS_DONE: ProposalKind = "looks-done";
 export const PROPOSAL_QUIET: ProposalKind = "quiet";
 
 /** The rules a rule record may name (design D2; `clustered` does not exist in the first version). */
-export const BOARD_RULES = Object.freeze(["expiry", "corroborated", "routed"] as const);
+export const BOARD_RULES = Object.freeze(["expiry", "corroborated", "routed", "observed"] as const);
 export type BoardRule = (typeof BOARD_RULES)[number];
 export const RULE_EXPIRY: BoardRule = "expiry";
 export const RULE_CORROBORATED: BoardRule = "corroborated";
 export const RULE_ROUTED: BoardRule = "routed";
+/** A card from work a session was seen to do on a typed request, and how it follows the work. */
+export const RULE_OBSERVED: BoardRule = "observed";
 
 /**
  * Who makes a transition, the columns of the permission table (design
@@ -309,6 +311,10 @@ export const REFUSAL_EXPIRY_NOT_DUE = "expiry-not-due";
 export const REFUSAL_ROUTE_NOT_HELD = "route-not-held";
 export const REFUSAL_TARGET_CLOSED = "target-closed";
 export const REFUSAL_MALFORMED = "malformed";
+/** The rule of observed work leaves a card alone once another hand moved it. */
+export const REFUSAL_OTHER_HAND = "other-hand";
+/** The rule of observed work takes a card to To do only after its note of what is open. */
+export const REFUSAL_NEEDS_NOTE = "needs-note";
 
 /**
  * The fold's second line of the local rule (design L1): a record of

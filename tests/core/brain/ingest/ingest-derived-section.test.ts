@@ -366,7 +366,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
 });
 
 describe("a text source", () => {
-  test("is written byte-identically to before, with no parts or table on the result", () => {
+  test("has its digest and the archive stamp on the page, and no parts or table", () => {
     seed(vault, "Notes/a.md", "# A\n\nBody.\n");
     const res = ingestSource(vault, input("Notes/a.md"), SNAPSHOT_GATE, {
       policy: testRulePolicy,
@@ -384,6 +384,8 @@ describe("a text source", () => {
         "source_path: Notes/a.md",
         "source_hash: 4764013adda2ade4813ac7dddb5f4deb453cff19f705e137c07e0beddb9ef7c2",
         "provenance: stated",
+        // The digest of the whole source, by which a later change is seen.
+        `source_content_hash: ${sha256Text("# A\n\nBody.\n")}`,
         // The durable archive stamp (answer trust, Task C3): the digest of
         // the archived (redacted) source bytes and their count, computed
         // here rather than remembered.
@@ -531,21 +533,23 @@ describe("visibility on a summary page", () => {
   });
 });
 
-/** The arguments `brain_ingest_source` took before the derived section existed. */
-const PRE_DERIVATION_ARGUMENTS = Object.freeze([
+/** The arguments of `brain_ingest_source`; the derived section has none of its own. */
+const INGEST_ARGUMENTS = Object.freeze([
   "source_path",
   "summary",
   "entities",
   "relations",
   "agent",
   "plan_id",
+  "lines_read",
+  "event_time",
   "pre_extract",
 ]);
 
 describe("brain_ingest_source arguments", () => {
-  test("are unchanged: the derived section needs no new argument", () => {
+  test("hold none for the derived section", () => {
     const tool = INGEST_TOOLS.find((t) => t.name === "brain_ingest_source")!;
     const schema = tool.inputSchema as { properties: Record<string, unknown> };
-    expect(Object.keys(schema.properties)).toEqual([...PRE_DERIVATION_ARGUMENTS]);
+    expect(Object.keys(schema.properties)).toEqual([...INGEST_ARGUMENTS]);
   });
 });

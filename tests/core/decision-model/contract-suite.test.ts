@@ -270,7 +270,7 @@ beforeEach(() => {
   server.requests.length = 0;
 });
 
-function providerFor(route: Route, timeoutMs = 2000): DecisionProvider {
+function providerFor(route: Route, timeoutMs = 2000, declaredList?: string): DecisionProvider {
   const cfg = activeDecisionConfig({
     provider: `contract-${route.adapter}`,
     adapter: route.adapter,
@@ -278,6 +278,7 @@ function providerFor(route: Route, timeoutMs = 2000): DecisionProvider {
     envKey: KEY_VAR,
     calibrated: route.calibrated,
     timeoutMs,
+    declaredList,
   });
   const provider = makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret);
   if (provider === null) throw new Error(`no provider for ${route.adapter}`);
@@ -307,6 +308,47 @@ for (const route of ROUTES) {
       );
       expect(server.requests[0]!.headers["authorization"]).toBe(`Bearer ${FAKE_DECISION_KEY}`);
     });
+
+    test("no request shows a word the owner declared", async () => {
+      server.setReply(() => ({ json: route.encode(SUCCESS) }));
+      const provider = providerFor(route, 2000, JSON.stringify([{ pattern: "acme*" }]));
+      await provider.decide({ ...REQUEST, state: "a call with Acme" }, { timeoutMs: 2000 });
+      expect(server.requests[0]!.bodyText).toContain("a call with");
+      expect(server.requests[0]!.bodyText).not.toMatch(/acme/i);
+    });
+
+    test.each(["4711", "4712"])(
+      "a choice of %s, one name hidden, comes back as asked",
+      async (won) => {
+        server.setReply(({ body }) => {
+          const [hidden] = /\(redacted-\d+\)/.exec(JSON.stringify(body))!;
+          const pick = won === "4711" ? hidden : won;
+          const probabilities = { [hidden]: 0.1, "4712": 0.1, none: 0.1, [pick]: 0.8 };
+          return { json: route.encode({ pick: { kind: "choice", probabilities, pick } }) };
+        });
+        const declared = ["4711", "choice"].map((pattern) => ({ pattern }));
+        const { answers } = await providerFor(route, 2000, JSON.stringify(declared)).decide(
+          {
+            use: "labels",
+            state: "a project",
+            questions: {
+              pick: {
+                type: "choice",
+                instructions: "Which project",
+                criteria: { "4711": null, "4712": null, none: null },
+              },
+            },
+          },
+          { timeoutMs: 2000 },
+        );
+        expect(answers["pick"]).toMatchObject({
+          valid: true,
+          value: won,
+          probabilities: { "4711": 0.1, "4712": 0.1, none: 0.1, [won]: 0.8 },
+        });
+        expect(server.requests[0]!.bodyText).not.toContain("4711");
+      },
+    );
 
     for (const fixture of ANSWER_FIXTURES) {
       test(`answers: ${fixture.name}`, async () => {

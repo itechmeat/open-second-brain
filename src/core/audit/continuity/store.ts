@@ -1,6 +1,15 @@
 import { legacyVaultOf } from "../../brain/no-vault.ts";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  ftruncateSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { originChannelStamp } from "../../origin-channel.ts";
@@ -11,11 +20,18 @@ import {
   type LedgerShardGrammar,
   type ShardedRow,
 } from "../../brain/ledger-shards.ts";
-import { shardedFileName } from "../../paths/index.ts";
+import { withReferenceFold } from "../../brain/artifact-ref-resolve.ts";
+import { runAsRecorder, shardedFileName } from "../../paths/index.ts";
 import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
-import { acquireLockSync } from "../../brain/sync-lockfile.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
+import {
+  acquireLockSync,
+  acquireLockSyncWithRetry,
+  LOCK_WAIT_INTERACTIVE_MS,
+} from "../../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
+import { declaredListSource } from "../../config.ts";
+import { type DeclaredList, hideDeclaredInRow, readDeclaredList } from "../../redactor.ts";
 import { safeContinuityPayload } from "./redaction.ts";
 import { CLIP_PROTECTED_PAYLOAD_KEYS, CONTINUITY_SCHEMA_VERSION } from "./types.ts";
 import type {
@@ -26,12 +42,14 @@ import type {
   ContinuityRecordPage,
   ContinuitySourceRef,
 } from "./types.ts";
-import type { DualWriteRecord } from "../../store/dual-write.ts";
+import { dualWrite, isDualWriteEnabled, type DualWriteRecord } from "../../store/dual-write.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { routeWrite, storeWrite } from "../../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../store/dual-write-records.ts";
 import { type RowPrivacyJudge, rowPrivacyJudge } from "../../store/reference-privacy.ts";
+import { heldPartitions } from "../../store/store-inspect.ts";
+import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 
 export type {
   AppendContinuityRecordInput,
@@ -157,7 +175,7 @@ export function appendContinuityRecord(
   vault: string | null,
   input: AppendContinuityRecordInput,
 ): ContinuityRecord {
-  return appendRecord(vault, buildContinuityRecord(input));
+  return appendRecord(vault, buildRecord(input, declaredWordsOf(vault)));
 }
 
 /**
@@ -167,8 +185,19 @@ export function appendContinuityRecord(
  * trust it byte-for-byte predicts the real write. Used by the dry-run
  * extraction preview (C2 / t_2c6cf3e2).
  */
-export function buildContinuityRecord(input: AppendContinuityRecordInput): ContinuityRecord {
-  return buildRecord(input);
+export function buildContinuityRecord(
+  input: AppendContinuityRecordInput,
+  vault: string | null,
+): ContinuityRecord {
+  return continuityRecordBuilder(vault)(input);
+}
+
+/** {@link buildContinuityRecord} for many records, which reads the settings once. */
+export function continuityRecordBuilder(
+  vault: string | null,
+): (input: AppendContinuityRecordInput) => ContinuityRecord {
+  const words = declaredWordsOf(vault);
+  return (input) => buildRecord(input, words);
 }
 
 /**
@@ -198,8 +227,9 @@ export function appendContinuityRecords(
   // Phase 1 — build + validate ALL records before any disk mutation.
   // buildRecord sanitises payloads; the month prefix is checked here, so a
   // malformed createdAt aborts the batch with nothing written.
+  const build = continuityRecordBuilder(vault);
   const built = inputs.map((input) => {
-    const record = buildRecord(input);
+    const record = build(input);
     const month = record.createdAt.slice(0, 7);
     if (!MONTH_RE.test(month)) throw new Error(`invalid continuity month: ${month}`);
     return record;
@@ -256,11 +286,11 @@ export function appendContinuityRecords(
   for (const { path, records } of shards.values()) {
     routeWrite({
       legacy: () => {
+        assertOutsideCore(vault, path);
         mkdirSync(join(vault, CONTINUITY_REL), { recursive: true });
         const handle = acquireLockSync(path);
         try {
-          const payload = records.map((record) => `${JSON.stringify(record)}\n`).join("");
-          writeFileSync(path, payload, { encoding: "utf8", flag: "a" });
+          appendText(path, linesOf(records));
         } finally {
           handle.release();
         }
@@ -273,18 +303,309 @@ export function appendContinuityRecords(
   return Object.freeze(built);
 }
 
+const NEWLINE = 0x0a;
+
+/** One record of a set whose records are judged apart, with the partition it belongs in. */
+interface ApartRow {
+  readonly record: ContinuityRecord;
+  readonly partition: "private" | "shared";
+}
+
+/**
+ * Append records that {@link buildContinuityRecord} built, in order, with
+ * one write for all of them, and answer the ones that were not written,
+ * each with its reason (an empty map: every record is in the log).
+ *
+ * The outcome is the one of an {@link appendContinuityRecord} per record,
+ * where {@link appendContinuityRecords} makes one operation of its batch:
+ *
+ *  - Each record is judged by itself and goes to its own partition, so one
+ *    private record takes no other out of `shared`.
+ *  - A record that cannot be written takes no other with it: a machine
+ *    without `private` still writes the shared ones, and of a write that a
+ *    full disk stopped the whole lines stay.
+ *
+ * A month shard another writer holds is waited for briefly, since one
+ * refusal here would stand for every record. Throws only before anything
+ * is written, for a reason that holds for every record.
+ */
+export function appendContinuityRecordsApart(
+  vault: string | null,
+  records: ReadonlyArray<ContinuityRecord>,
+): ReadonlyMap<ContinuityRecord, unknown> {
+  const refused = new Map<ContinuityRecord, unknown>();
+  if (records.length === 0) return refused;
+  if (vault === null || isStoreOnly({ vault })) {
+    appendToStoreApart(vault, records, refused);
+    return refused;
+  }
+  assertVaultIdentityForWrite(vault);
+  const shards = new Map<string, ContinuityRecord[]>();
+  for (const record of records) {
+    const path = continuityLogPath(vault, record.createdAt.slice(0, 7));
+    const group = shards.get(path);
+    if (group === undefined) shards.set(path, [record]);
+    else group.push(record);
+  }
+  const switched = new Set<ContinuityRecord>();
+  for (const [path, group] of shards) {
+    try {
+      if (appendShardLines(vault, path, group)) continue;
+      for (const record of group) switched.add(record);
+      appendToStoreApart(vault, group, refused);
+    } catch (error) {
+      for (const record of notInLog(vault, group)) refused.set(record, error);
+    }
+  }
+  const written = records.filter((record) => !refused.has(record) && !switched.has(record));
+  if (written.length > 0 && isDualWriteEnabled()) {
+    try {
+      for (const rows of storeOperations(vault, written)) {
+        dualWrite(() => rows.map(apartRowRecord), { vault });
+      }
+    } catch (error) {
+      // `dualWrite` never throws, so the judge did: counted as any failed
+      // dual write, and the shard stands.
+      dualWrite(
+        () => {
+          throw error;
+        },
+        { vault },
+      );
+    }
+  }
+  return refused;
+}
+
+/**
+ * Append `records` to the shard at `path` in one write. The wait for its
+ * lock is long enough for the brain to be frozen, or for a migration to
+ * start or end, so both are looked at again once the lock is held. Answers
+ * `false`, with nothing written, when the vault writes to the store by now.
+ */
+function appendShardLines(
+  vault: string,
+  path: string,
+  records: ReadonlyArray<ContinuityRecord>,
+): boolean {
+  assertOutsideCore(vault, path);
+  const handle = waitForShard(path);
+  try {
+    try {
+      assertVaultIdentityForWrite(vault);
+    } catch (error) {
+      // A gate that stays behind on a switched machine refuses nothing there.
+      if (isStoreOnly({ vault })) return false;
+      throw error;
+    }
+    // Asked after the gate: a migration that ended in between has switched
+    // the machine, and one that still runs was refused above.
+    if (isStoreOnly({ vault })) return false;
+    appendText(path, linesOf(records));
+    return true;
+  } finally {
+    handle.release();
+  }
+}
+
+/** Append `records` to the store, adding the ones it did not take to `refused`. */
+function appendToStoreApart(
+  vault: string | null,
+  records: ReadonlyArray<ContinuityRecord>,
+  refused: Map<ContinuityRecord, unknown>,
+): void {
+  let operations: ReadonlyArray<ReadonlyArray<ApartRow>> = [];
+  // Judged inside a store write that appends nothing, so a record that
+  // cannot be judged is refused in the words of the write it would stop.
+  storeWrite(
+    () => {
+      operations = storeOperations(vault, records);
+      return [];
+    },
+    { vault },
+  );
+  for (const rows of operations) storeApart(vault, rows, refused);
+}
+
+/** The lock of the shard at `path`, waited for briefly; the refusal is the one of a single attempt. */
+function waitForShard(path: string): ReturnType<typeof acquireLockSync> {
+  try {
+    return acquireLockSyncWithRetry(path, LOCK_WAIT_INTERACTIVE_MS);
+  } catch (error) {
+    const collision = (error as { cause?: unknown }).cause;
+    throw (error as NodeJS.ErrnoException).code === "ELOCKED" && collision instanceof Error
+      ? collision
+      : error;
+  }
+}
+
+function linesOf(records: ReadonlyArray<ContinuityRecord>): string {
+  return records.map((record) => `${JSON.stringify(record)}\n`).join("");
+}
+
+/**
+ * Append `text`, whole lines, to the shard at `path`; the caller holds its
+ * lock. A last line a stopped writer left open is closed first, so the new
+ * lines are not glued to it. An append that fails part way leaves whole
+ * lines only.
+ */
+function appendText(path: string, text: string): void {
+  const fd = openSync(path, "a+");
+  try {
+    const before = fstatSync(fd).size;
+    const bytes = Buffer.from(endsOpen(fd, before) ? `\n${text}` : text, "utf8");
+    try {
+      let written = 0;
+      while (written < bytes.length) {
+        written += writeSync(fd, bytes, written, bytes.length - written);
+      }
+    } catch (error) {
+      cutTornLine(path, fd, before);
+      throw error;
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Whether the last line of the file behind `fd`, `size` bytes long, has no line break. */
+function endsOpen(fd: number, size: number): boolean {
+  if (size === 0) return false;
+  const last = Buffer.alloc(1);
+  readSync(fd, last, 0, 1, size - 1);
+  return last[0] !== NEWLINE;
+}
+
+/**
+ * Cut the part of a line a failed append left after the first `before`
+ * bytes of the file behind `appended`. Windows lets a descriptor opened for
+ * appending do nothing else, so the cut takes one of its own: it reads and
+ * cuts through that one, only when `path` still names the same file, and
+ * only to a size below the one the file has.
+ */
+function cutTornLine(path: string, appended: number, before: number): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r+");
+    const own = fstatSync(appended, { bigint: true });
+    const named = fstatSync(fd, { bigint: true });
+    if (named.dev !== own.dev || named.ino !== own.ino) return;
+    const size = Number(named.size);
+    if (size <= before) return;
+    const added = Buffer.alloc(size - before);
+    let read = 0;
+    while (read < added.length) {
+      const n = readSync(fd, added, read, added.length - read, before + read);
+      if (n === 0) return;
+      read += n;
+    }
+    const whole = added.lastIndexOf(NEWLINE) + 1;
+    if (whole < added.length && fstatSync(fd).size === size) ftruncateSync(fd, before + whole);
+  } catch {
+    // The failed write is the error to tell. A part that stays is no
+    // record to a reader, and the next append closes it.
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** The `records` the log does not hold after a failed write; all of them when it cannot be read. */
+function notInLog(
+  vault: string | null,
+  records: ReadonlyArray<ContinuityRecord>,
+): ReadonlyArray<ContinuityRecord> {
+  try {
+    const held = new Set(listContinuityRecords(vault).map((record) => record.id));
+    return records.filter((record) => !held.has(record.id));
+  } catch {
+    return records;
+  }
+}
+
+/**
+ * The store writes `records` take: one, or one per partition on a machine
+ * that does not hold `private`, where the private ones are refused and
+ * must not take the shared ones with them.
+ */
+function storeOperations(
+  vault: string | null,
+  records: ReadonlyArray<ContinuityRecord>,
+): ReadonlyArray<ReadonlyArray<ApartRow>> {
+  const judge = rowPrivacyJudge(vault);
+  // One operation, one state of the store: read again for every string of
+  // every record, it was most of the time a long capture took.
+  const rows = withReferenceFold(() =>
+    records.map((record): ApartRow => ({
+      record,
+      partition: continuityRecordIsPrivate(record, judge) ? "private" : "shared",
+    })),
+  );
+  const shared = rows.filter((row) => row.partition === "shared");
+  if (shared.length === 0 || shared.length === rows.length || holdsPrivate()) return [rows];
+  return [shared, rows.filter((row) => row.partition === "private")];
+}
+
+/** Whether this machine holds `private`; a store that cannot be told is left to the write to refuse. */
+function holdsPrivate(): boolean {
+  try {
+    return heldPartitions(resolveConfiguredStoreRoot().root).held.has("private");
+  } catch {
+    return true;
+  }
+}
+
+function apartRowRecord({ record, partition }: ApartRow): DualWriteRecord {
+  return {
+    ...ledgerRowRecord(DUAL_WRITE_LEDGERS.continuity, record, partition),
+    located: { partition, content: true },
+  };
+}
+
+/**
+ * Write `rows` to the store as one operation. The operation ends at the
+ * first partition that fails, so the rows of the other one are written
+ * after it by themselves.
+ */
+function storeApart(
+  vault: string | null,
+  rows: ReadonlyArray<ApartRow>,
+  refused: Map<ContinuityRecord, unknown>,
+): void {
+  try {
+    storeWrite(() => rows.map(apartRowRecord), { vault });
+  } catch (error) {
+    const left = new Set(
+      notInLog(
+        vault,
+        rows.map((row) => row.record),
+      ),
+    );
+    const stopped = rows.find((row) => left.has(row.record))?.partition;
+    const rest: ApartRow[] = [];
+    for (const row of rows) {
+      if (!left.has(row.record)) continue;
+      if (row.partition === stopped) refused.set(row.record, error);
+      else rest.push(row);
+    }
+    if (rest.length > 0) storeApart(vault, rest, refused);
+  }
+}
+
 export function appendContinuitySourceInvalidation(
   vault: string,
   input: AppendSourceInvalidationInput,
 ): ContinuityRecord {
   return appendRecord(
     vault,
-    buildRecord({
-      kind: "source_invalidation",
-      createdAt: input.createdAt,
-      sourceRefs: [input.source],
-      payload: { reason: input.reason },
-    }),
+    buildRecord(
+      {
+        kind: "source_invalidation",
+        createdAt: input.createdAt,
+        sourceRefs: [input.source],
+        payload: { reason: input.reason },
+      },
+      declaredWordsOf(vault),
+    ),
   );
 }
 
@@ -361,6 +682,47 @@ export function paginateContinuityRecords(
   return Object.freeze({ records: Object.freeze(records), nextCursor: next });
 }
 
+/** The owner's declared words and the judge of rows, each read at most once for one operation. */
+interface DeclaredWords {
+  readonly list: DeclaredList;
+  readonly judge: () => RowPrivacyJudge;
+}
+
+function declaredWordsOf(vault: string | null): DeclaredWords {
+  let judge: RowPrivacyJudge | undefined;
+  return {
+    list: readDeclaredList(declaredListSource().text),
+    judge: () => (judge ??= rowPrivacyJudge(vault)),
+  };
+}
+
+/**
+ * `payload` with the owner's declared words hidden, and whether a row with it
+ * would lose what kept it private: the words of a row decide who may read it.
+ * The text of a memory a host handed over stays: a rule is made from it, and a
+ * rule keeps its words.
+ */
+function withoutDeclaredWords(
+  kind: ContinuityRecordKind,
+  payload: ContinuityRecord["payload"],
+  words: DeclaredWords,
+): {
+  readonly payload: ContinuityRecord["payload"];
+  readonly hidden: boolean;
+  readonly keepPrivate: boolean;
+} {
+  let shown = hideDeclaredInRow(payload, words.list);
+  if (shown !== payload && kind === "host_memory_write") {
+    shown = Object.freeze({ ...shown, content: payload["content"] });
+  }
+  const fields = Object.keys(payload);
+  if (fields.every((field) => shown[field] === payload[field])) {
+    return { payload, hidden: false, keepPrivate: false };
+  }
+  const judge = words.judge();
+  return { payload: shown, hidden: true, keepPrivate: judge(payload) && !judge(shown) };
+}
+
 function buildRecord(
   input:
     | AppendContinuityRecordInput
@@ -370,14 +732,16 @@ function buildRecord(
         readonly sourceRefs: ReadonlyArray<ContinuitySourceRef>;
         readonly payload: Readonly<Record<string, unknown>>;
       },
+  words: DeclaredWords,
 ): ContinuityRecord {
   assertCanonicalCreatedAt(input.createdAt);
   const payloadResult = safeContinuityPayload(input.payload ?? {});
+  const declared = withoutDeclaredWords(input.kind, payloadResult.payload, words);
   const sourceRefs = Object.freeze([...(input.sourceRefs ?? [])]);
   // `schema` and `originChannel` both stay OUT of recordId(): identical
   // records must keep identical dedup ids across the version-stamp
   // transition, and across the channel that happened to append them.
-  const id = recordId(input.kind, input.createdAt, sourceRefs, payloadResult.payload);
+  const id = recordId(input.kind, input.createdAt, sourceRefs, declared.payload);
   return Object.freeze({
     schema: CONTINUITY_SCHEMA_VERSION,
     id,
@@ -389,37 +753,43 @@ function buildRecord(
     kind: input.kind,
     createdAt: input.createdAt,
     sourceRefs,
-    payload: payloadResult.payload,
-    private: payloadResult.private || ("private" in input && input.private === true),
-    redacted: payloadResult.redacted,
+    payload: declared.payload,
+    private:
+      payloadResult.private ||
+      declared.keepPrivate ||
+      ("private" in input && input.private === true),
+    redacted: payloadResult.redacted || declared.hidden,
   });
 }
 
 function appendRecord(vault: string | null, record: ContinuityRecord): ContinuityRecord {
   // One `continuity` ledger row on a store-only machine (design D14 item
   // 1), the month shard plus the dual write otherwise.
-  routeWrite({
-    legacy: () => {
-      // Vault-identity write guard (context-integrity-gates, Unit J). The
-      // single-record funnel: guarding here covers every public entry point
-      // that appends one record rather than a batch.
-      const root = legacyVaultOf(vault, "appendContinuityRecord");
-      assertVaultIdentityForWrite(root);
-      const path = continuityLogPath(root, record.createdAt.slice(0, 7));
-      mkdirSync(join(root, CONTINUITY_REL), { recursive: true });
-      const handle = acquireLockSync(path);
-      try {
-        writeFileSync(path, `${JSON.stringify(record)}\n`, {
-          encoding: "utf8",
-          flag: "a",
-        });
-      } finally {
-        handle.release();
-      }
-    },
-    store: () => continuityRowRecord(vault, record),
-    context: { vault },
-  });
+  // A request that may only read adds one record, the one the daily limit of
+  // paid model calls is counted from, and a store needs this machine's id for it.
+  const scope = record.kind === "decision_model_call" ? runAsRecorder : <T>(fn: () => T): T => fn();
+  scope(() =>
+    routeWrite({
+      legacy: () => {
+        // Vault-identity write guard (context-integrity-gates, Unit J). The
+        // single-record funnel: guarding here covers every public entry point
+        // that appends one record rather than a batch.
+        const root = legacyVaultOf(vault, "appendContinuityRecord");
+        assertVaultIdentityForWrite(root);
+        const path = continuityLogPath(root, record.createdAt.slice(0, 7));
+        assertOutsideCore(root, path);
+        mkdirSync(join(root, CONTINUITY_REL), { recursive: true });
+        const handle = acquireLockSync(path);
+        try {
+          appendText(path, linesOf([record]));
+        } finally {
+          handle.release();
+        }
+      },
+      store: () => continuityRowRecord(vault, record),
+      context: { vault },
+    }),
+  );
   return record;
 }
 
@@ -450,6 +820,23 @@ export function continuityRecordIsPrivate(
   judge: RowPrivacyJudge,
 ): boolean {
   return record.private === true || judge(record);
+}
+
+/**
+ * Whether what a machine without a store holds in its vault would belong in
+ * `private` on one with a store: the judge the writers above apply, for a
+ * reader that shows records, log events and pages of a vault. One judge
+ * serves one operation, and what it cannot judge is private.
+ */
+export function vaultContentJudge(vault: string): (content: unknown) => boolean {
+  const judge = rowPrivacyJudge(vault);
+  return (content) => {
+    try {
+      return judge(content);
+    } catch {
+      return true;
+    }
+  };
 }
 
 /**

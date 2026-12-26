@@ -6,10 +6,11 @@
  * the seed and path fast-check reports, with the row's named wrong result.
  */
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { openPulse, type PulseFold } from "../../../src/core/pulse/index.ts";
 import { isUlid } from "../../../src/core/store-engine/index.ts";
+import { checkProperty } from "../../helpers/check-property.ts";
 import { DEVICE } from "./dictionary.ts";
 import { PULSE_ROWS, WRONG_RESULTS } from "./matrix.ts";
 import { PROPERTY_RUNS, PROPERTY_SEED, historyArb, rowProperty } from "./properties.ts";
@@ -46,14 +47,15 @@ const keepsClearedDetails: Fold = (input, options): PulseFold => {
 
 describe("the generated properties of the pulse rows", () => {
   for (const row of PULSE_ROWS) {
-    test(`${row} holds on foldPulse`, () => {
-      fc.assert(rowProperty(row, foldPulse), RUNS);
+    test(`${row} holds on foldPulse`, async () => {
+      await fc.assert(rowProperty(row, foldPulse), RUNS);
     });
   }
 
-  test("every generated envelope has a lowercase device and fresh, distinct ids", () => {
+  test("every generated envelope has a lowercase device and fresh, distinct ids", async () => {
     for (const row of PULSE_ROWS) {
-      for (const h of fc.sample(historyArb(row), { seed: PROPERTY_SEED, numRuns: 20 })) {
+      // oxlint-disable-next-line no-await-in-loop -- samples are drawn one at a time.
+      for (const h of await fc.sample(historyArb(row), { seed: PROPERTY_SEED, numRuns: 20 })) {
         const inputs = Object.values(h.inputs);
         expect(inputs.every((i) => DEVICES.has(i.device) && isUlid(i.id))).toBe(true);
         expect(new Set(inputs.map((i) => i.id)).size).toBe(inputs.length);
@@ -61,11 +63,11 @@ describe("the generated properties of the pulse rows", () => {
     }
   });
 
-  test("a violation names the row's wrong result and is reproduced from the reported seed and path", () => {
-    const first = fc.check(rowProperty("fieldMerge", keepsClearedDetails), RUNS);
+  test("a violation names the row's wrong result and is reproduced from the reported seed and path", async () => {
+    const first = await checkProperty(rowProperty("fieldMerge", keepsClearedDetails), RUNS);
     expect(first.failed).toBe(true);
     expect(messageOf(first.errorInstance)).toStartWith(WRONG_RESULTS.fieldMerge);
-    const again = fc.check(rowProperty("fieldMerge", keepsClearedDetails), {
+    const again = await checkProperty(rowProperty("fieldMerge", keepsClearedDetails), {
       seed: first.seed,
       path: first.counterexamplePath!,
       endOnFailure: true,

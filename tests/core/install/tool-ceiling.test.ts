@@ -177,8 +177,8 @@ describe("the profile baked into the generated payload", () => {
 
   test("the writer entry keeps its five-tool surface and takes no profile", () => {
     const payload = payloadForHost("cursor", makePayload(), makeEnv());
-    expect(payload.writer.args).not.toContain(TOOL_PROFILE_FLAG);
-    expect(payload.writer.args).toEqual([
+    expect(payload.writer!.args).not.toContain(TOOL_PROFILE_FLAG);
+    expect(payload.writer!.args).toEqual([
       ...launcherCommand().prefix,
       "mcp",
       "--writer-only",
@@ -196,7 +196,7 @@ describe("the profile baked into the generated payload", () => {
     test(`${target}: an unchecked ceiling bakes in no profile`, () => {
       const payload = payloadForHost(target, makePayload(), makeEnv());
       expect(payload.full.args).not.toContain(TOOL_PROFILE_FLAG);
-      expect(payload.writer.args).not.toContain(TOOL_PROFILE_FLAG);
+      expect(payload.writer!.args).not.toContain(TOOL_PROFILE_FLAG);
     });
   }
 
@@ -264,7 +264,7 @@ describe("the generated registration is an argv this CLI accepts", () => {
   });
 
   test("the writer entry's args are accepted too, and name the same host", async () => {
-    const args = payloadForHost("cursor", makePayload(), makeEnv()).writer.args;
+    const args = payloadForHost("cursor", makePayload(), makeEnv()).writer!.args;
     const answered = await probe(args);
     expect(answered.server_name).toBe("open-second-brain-writer");
     expect(answered.capabilities.host_ceiling.target).toBe("cursor");
@@ -355,8 +355,10 @@ describe("the capability report states the ceiling it runs under", () => {
     // (124); topics added brain_topic (125); the dream owner added
     // brain_dream_owner (126); the task board added brain_board (127); the
     // pulse board added brain_pulse (128); the rule subjects added
-    // brain_rules (129).
-    expect(evaluated.available_tool_count).toBe(129);
+    // brain_rules (129); the listings of what notes carry added
+    // brain_search_fields (130); the links of a note added brain_note_links (131);
+    // reading a part of a note added brain_read_note (132).
+    expect(evaluated.available_tool_count).toBe(132);
     expect(evaluated.advertised_tool_count).toBe(8);
   });
 });

@@ -430,7 +430,6 @@
 {"rule":"D1","file":"tests/core/install/adapters/host-file-access.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/json-mcp-custom-shape.test.ts","target":"src/core/install/adapters/_json-mcp.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/json-mcp-custom-shape.test.ts","target":"src/core/install/manifest.ts"}
-{"rule":"D1","file":"tests/core/install/adapters/json-mcp-custom-shape.test.ts","target":"src/core/install/payload-host.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/json-mcp-custom-shape.test.ts","target":"src/core/install/payload.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/json-mcp-custom-shape.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/json-mcp-smoke.test.ts","target":"src/core/install/adapters/gemini-cli.ts"}
@@ -442,7 +441,6 @@
 {"rule":"D1","file":"tests/core/install/adapters/opencode.test.ts","target":"src/core/install/manifest.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/opencode.test.ts","target":"src/core/install/opencode-plugin-asset.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/opencode.test.ts","target":"src/core/install/payload.ts"}
-{"rule":"D1","file":"tests/core/install/adapters/opencode.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/pi.test.ts","target":"src/core/install/adapters/pi.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/pi.test.ts","target":"src/core/install/manifest.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/pi.test.ts","target":"src/core/install/payload.ts"}

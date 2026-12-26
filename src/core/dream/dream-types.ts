@@ -65,7 +65,7 @@ export interface DreamBoardOutcome {
   readonly offeredLogs: number;
   /** Logs of this machine not admitted to this store. */
   readonly withheldLogs: number;
-  /** Whether the pass was handed this machine's session logs (`DreamOptions.boardReads`). */
+  /** Whether the pass was handed a scan, whole or in part, of this machine's session logs (`DreamOptions.boardReads`). */
   readonly logsRead: boolean;
   /** A failed board part: the board's code and a message naming the part only. */
   readonly warnings: ReadonlyArray<DreamWarning>;
@@ -193,6 +193,8 @@ export interface DreamRunSummary {
     readonly applied: number;
     /** Closed-question answers applied that decided nothing (below their threshold). */
     readonly abstained: number;
+    /** Accepted answers left out right before their write because what they were written from changed or is gone; absent when none was. Topic planning closes its own and does not count them here. */
+    readonly skipped?: number;
     /** Requests the decision model was asked before the pass, per closed operation. */
     readonly asked?: Readonly<Record<string, number>>;
   };
@@ -358,6 +360,8 @@ export interface DreamQueuePass {
   readonly queue: DreamQueue;
   produced: number;
   applied: number;
+  /** Accepted answers left out because their input changed or is gone; absent until one is. */
+  skipped?: number;
   /** Closed-question answers topic planning applied that decided nothing. */
   abstained: number;
   /** What the front door produced and asked before the pass (`decide-auto.ts`). */

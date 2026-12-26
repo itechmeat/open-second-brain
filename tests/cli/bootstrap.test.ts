@@ -249,6 +249,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     ).toEqual({
       agent: CODEX_AGENT,
       name: "mcp_token_codex",
+      mayWrite: true,
     });
   }, 20000);
 
@@ -527,6 +528,7 @@ describe("o2b bootstrap --target generic (print-and-paste)", () => {
     ).toEqual({
       agent: "generic",
       name: "mcp_token_generic",
+      mayWrite: true,
     });
     // Print-and-paste wrote no harness config anywhere.
     expect(existsSync(codexConfigPath())).toBe(false);
@@ -668,14 +670,12 @@ describe("o2b bootstrap refusals", () => {
     expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(1);
   }, 20000);
 
-  test("a mint under a blank agent is the same usage refusal, and nothing is written", async () => {
-    // A blank name is one the identity layer treats as absent, like a placeholder.
+  test("a mint under a blank agent is a usage refusal too, and nothing is written", async () => {
     const blank = await runCli(bootstrapArgs(["--target", "codex", "--agent", "   ", "--token"]), {
       env: { CODEX_HOME: codexHome },
     });
     expect(blank.returncode).toBe(2);
-    expect(blank.stderr).toContain("mcp_token_codex");
-    expect(blank.stderr).toContain("--agent");
+    expect(blank.stderr).toContain("--agent was given without a value");
     expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(0);
     expect(existsSync(codexConfigPath())).toBe(false);
   }, 20000);
@@ -813,6 +813,7 @@ describe("o2b bootstrap when the adapter apply fails after a mint (opencode)", (
     ).toEqual({
       agent: OPENCODE_AGENT,
       name: "mcp_token_opencode",
+      mayWrite: true,
     });
 
     // The named retry path finishes the job: a plain re-run (no --token,
@@ -860,6 +861,7 @@ describe("o2b bootstrap when the payload build refuses after a mint (generic)", 
       ).toEqual({
         agent: OPENCODE_AGENT,
         name: "mcp_token_generic",
+        mayWrite: true,
       });
     } finally {
       failPayloadBuild = false;

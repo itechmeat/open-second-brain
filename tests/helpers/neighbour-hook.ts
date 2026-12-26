@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +32,7 @@ import {
   makeStoreIndexFixture,
   type StoreIndexFixture,
 } from "../core/search/fixtures/brain-store-index.ts";
+import { linkProject } from "./link-project.ts";
 
 export { LOCAL_DEVICE, REMOTE_DEVICE } from "../core/search/fixtures/brain-store-index.ts";
 
@@ -288,7 +289,7 @@ export function neighbourHarness(prefix: string): NeighbourHarness {
     workspace = join(mkdtempSync(join(tmpdir(), `${prefix}work-`)), "o2b");
     configHome = mkdtempSync(join(tmpdir(), `${prefix}cfg-`));
     mkdirSync(workspace, { recursive: true });
-    writeFileSync(join(workspace, ".o2b-vault.json"), JSON.stringify({ vault: fx.vault }));
+    linkProject(workspace, fx.vault, join(configHome, "config.yaml"));
     createdTopics.clear();
   });
 

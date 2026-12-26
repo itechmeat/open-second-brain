@@ -7,6 +7,8 @@
  *   o2b install --target X --apply       # execute the plan
  *   o2b install --target X --check       # verify
  *   o2b install --check                  # verify every known target
+ *   o2b install --target X --read-only           # register the one server that only reads
+ *   o2b install --target X --allow-writes        # give the writer back
  *   o2b install --target generic --out <p|->     # generic adapter only
  *   o2b install --target generic --format json|yaml
  *   o2b install --friction                       # capability matrix, every runtime
@@ -19,7 +21,8 @@
  *   2  usage error (unknown target, bad flag)
  *   3  --check found drift
  *   4  user-modified-block conflict on apply (use --force to override)
- *   5  --check found a runtime it proved unreachable
+ *   5  --check found a runtime it proved unreachable, or a registered
+ *      server that does not answer with every tool
  *   6  apply refused for want of consent in non-interactive mode (use --yes)
  *
  * An apply also keeps the machine's unit of the pulse board's watch
@@ -35,9 +38,13 @@
  * The two are not the same answer and no longer share a code.
  */
 
-import { parseFlags } from "../argparse.ts";
-import { assertDestinationOutsideView, searchConfigOperations } from "../helpers.ts";
-import { ok } from "../output.ts";
+import { parseFlags, type ParsedArgs } from "../argparse.ts";
+import {
+  assertDestinationOutsideView,
+  refuseBroadVault,
+  searchConfigOperations,
+} from "../helpers.ts";
+import { copyLines, ok, tellCopies } from "../output.ts";
 import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
@@ -48,6 +55,7 @@ import {
   openInstallBlockReader,
 } from "../../core/install/env.ts";
 import { assertNotRunnerCache } from "../../core/install/origin.ts";
+import type { ConnectionResult, ExpectedTools } from "../../core/install/index.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time via this barrel (single source of the adapter list).
 import "../../core/install/adapters/all.ts";
@@ -60,13 +68,22 @@ import {
   frictionRowFor,
 } from "../../core/install/friction.ts";
 import type { FrictionInput } from "../../core/install/index.ts";
-import { isInstallTargetId, type InstallTargetId } from "../../core/paths/index.ts";
+import {
+  MissingOperationError,
+  isInstallTargetId,
+  type InstallTargetId,
+} from "../../core/paths/index.ts";
 import { renderDataOwnership } from "../../core/install/ownership.ts";
 import type { DataOwnership } from "../../core/install/index.ts";
 import { measureDataOwnership } from "../../core/install/ownership-measure.ts";
-import { InstallError } from "../../core/install/types.ts";
+import { InstallError, InstallRecordError } from "../../core/install/types.ts";
 import type { InstallPlan, InstallStep } from "../../core/install/index.ts";
-import type { ApplyOpts, InstallEnv, VerifyResult } from "../../core/install/index.ts";
+import type {
+  ApplyOpts,
+  InstallAdapter,
+  InstallEnv,
+  VerifyResult,
+} from "../../core/install/index.ts";
 import {
   applyInstructionBlock,
   instructionBlockTargetFor,
@@ -76,9 +93,11 @@ import {
 import type { InstructionBlockPlan } from "../../core/install/index.ts";
 import { RULES_BLOCK_ERROR_KIND, RulesBlockError } from "../../core/install/rules-block.ts";
 import {
+  connectionFailed,
   renderApplyJson,
   type ApplyInstructionBlockOutcome,
   renderApplyResult,
+  renderConnections,
   renderDetectJson,
   renderDetectTable,
   renderFrictionDiff,
@@ -89,6 +108,9 @@ import {
   renderPlanJson,
   renderVerifyJson,
   renderVerifyTable,
+  seatField,
+  type SeatedPlan,
+  type SeatedVerify,
 } from "./render.ts";
 import { assertDestinationOutsideGatedVault } from "../../core/migration-gate.ts";
 import {
@@ -121,6 +143,7 @@ interface ParsedInstallArgs {
   readonly yes: boolean;
   readonly check: boolean;
   readonly friction: boolean;
+  readonly seat: SeatChoice | null;
   readonly base: string | null;
   readonly compare: string | null;
   readonly dryRun: boolean;
@@ -134,6 +157,39 @@ interface ParsedInstallArgs {
   readonly configExplicit: boolean;
 }
 
+/** The seat a run chooses for its program, with the flag that says so. */
+export interface SeatChoice {
+  readonly flag: string;
+  readonly seat: NonNullable<InstallEnv["seat"]>;
+}
+
+const SEAT_CHOICES: Readonly<Record<string, SeatChoice>> = Object.freeze({
+  "read-only": { flag: "--read-only", seat: "read-only" },
+  "allow-writes": { flag: "--allow-writes", seat: "writing" },
+});
+
+/** The seat `flags` of this verb or of `o2b setup` choose, or null. */
+export function seatChoice(flags: ParsedArgs["flags"]): SeatChoice | null {
+  const [choice = null, other] = Object.entries(SEAT_CHOICES).flatMap(([name, given]) =>
+    flags[name] === true ? [given] : [],
+  );
+  if (other !== undefined) {
+    throw new UsageError(`${choice!.flag} and ${other.flag} cannot be used together`);
+  }
+  return choice;
+}
+
+/** Why no seat can be chosen for `target`, which `adapter` serves, or null. */
+export function seatRefusal(
+  { flag }: SeatChoice,
+  target: string | null | undefined,
+  adapter: InstallAdapter | undefined,
+): string | null {
+  if (!target) return `${flag} needs --target <program>`;
+  if (adapter?.readsOnly !== undefined) return null;
+  return `${flag} cannot be used with --target ${target}: there is no server entry of ${target} it could change`;
+}
+
 function parseInstallArgs(argv: string[]): ParsedInstallArgs {
   const { flags } = parseFlags(argv, {
     target: { type: "string" },
@@ -141,6 +197,8 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
     yes: { type: "boolean" },
     check: { type: "boolean" },
     friction: { type: "boolean" },
+    "read-only": { type: "boolean" },
+    "allow-writes": { type: "boolean" },
     base: { type: "string" },
     compare: { type: "string" },
     "dry-run": { type: "boolean" },
@@ -165,6 +223,7 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
     yes: Boolean(flags["yes"]),
     check: Boolean(flags["check"]),
     friction: Boolean(flags["friction"]),
+    seat: seatChoice(flags),
     base: (flags["base"] as string | undefined) ?? null,
     compare: (flags["compare"] as string | undefined) ?? null,
     dryRun: Boolean(flags["dry-run"]),
@@ -178,7 +237,7 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
   };
 }
 
-class UsageError extends Error {}
+export class UsageError extends Error {}
 
 /**
  * The vault this verb installs FOR, resolved through the one chain the
@@ -214,11 +273,12 @@ export function resolveInstallVault(explicitVault: string | null, configPath: st
  * the whole run is parameterised by.
  */
 async function installEnvForArgs(args: ParsedInstallArgs): Promise<InstallEnv> {
-  return buildInstallEnv({
+  const env = buildInstallEnv({
     vault: resolveInstallVault(args.vault, args.config),
     configPath: args.config,
     loadInstallBlockSafe: await openInstallBlockReader(),
   });
+  return args.seat === null ? env : { ...env, seat: args.seat.seat };
 }
 
 async function buildApplyOpts(
@@ -303,7 +363,16 @@ async function ownershipMeasure(
     );
 }
 
-export async function cmdInstall(argv: string[]): Promise<number> {
+/** What the dispatcher hands to the verb. */
+export interface InstallVerbOperations {
+  /** The tools a server of this version lists for given arguments. */
+  readonly expectedTools: ExpectedTools;
+}
+
+export async function cmdInstall(
+  argv: string[],
+  operations: InstallVerbOperations,
+): Promise<number> {
   let args: ParsedInstallArgs;
   try {
     args = parseInstallArgs(argv);
@@ -315,19 +384,48 @@ export async function cmdInstall(argv: string[]): Promise<number> {
     throw e;
   }
 
+  // A seat is chosen where a program is installed, and nowhere else.
+  const elsewhere = args.friction ? "--friction" : args.check ? "--check" : null;
+  if (args.seat !== null && elsewhere !== null) {
+    process.stderr.write(`error: ${args.seat.flag} cannot be used with ${elsewhere}\n`);
+    return INSTALL_EXIT.usage;
+  }
+
   // `--friction` is a report over the registry rather than an operation
   // on one target, so it is settled before `--target` is read as "act on
   // this runtime".
-  if (args.friction) return runFriction(args);
+  if (args.friction) return await namingDamagedRecord(() => runFriction(args));
 
   // `--check` is its own mode — runs verify per target.
-  if (args.check) return runCheck(args);
+  if (args.check) return await namingDamagedRecord(() => runCheck(args, operations));
+
+  const adapter = args.target === null ? undefined : defaultRegistry.get(args.target);
+  // A name nobody registered is refused as such, in `runTarget`.
+  if (args.seat !== null && (args.target === null || adapter !== undefined)) {
+    const refusal = seatRefusal(args.seat, args.target, adapter);
+    if (refusal !== null) {
+      process.stderr.write(`error: ${refusal}\n`);
+      return INSTALL_EXIT.usage;
+    }
+  }
 
   // No --target → detect-only mode.
-  if (!args.target) return runDetect(args);
+  if (!args.target) return namingDamagedRecord(() => runDetect(args));
 
-  // --target X with or without --apply.
-  return await runTarget(args);
+  // --target X with or without --apply: the entry keeps the vault it names.
+  refuseBroadVault(args.vault, args.config);
+  return await namingDamagedRecord(() => runTarget(args));
+}
+
+/** What `run` returns; an install record it cannot read is one line and no other seat. */
+async function namingDamagedRecord(run: () => Promise<number>): Promise<number> {
+  try {
+    return await run();
+  } catch (e) {
+    if (!(e instanceof InstallRecordError)) throw e;
+    process.stderr.write(`error: ${e.message}\n`);
+    return INSTALL_EXIT.runtimeError;
+  }
 }
 
 async function runDetect(args: ParsedInstallArgs): Promise<number> {
@@ -548,8 +646,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   const unitPlan = args.configExplicit
     ? { step: null, note: `pulse watch service: ${PULSE_WATCH_UNIT_LEFT_FOR_CONFIG}` }
     : await planPulseWatchUnit(args.config);
-  const renderedPlan: InstallPlan = {
+  const renderedPlan: SeatedPlan = {
     ...withInstruction,
+    ...seatField(adapter, env),
     steps: [...withInstruction.steps, ...(unitPlan.step === null ? [] : [unitPlan.step])],
     postNotes: [...withInstruction.postNotes, ...(unitPlan.note === null ? [] : [unitPlan.note])],
   };
@@ -614,11 +713,14 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   const consent: LaneConsentVerdict = args.yes ? "yes-flag" : "interactive-yes";
 
   let instructionApply: ReturnType<typeof applyInstructionBlock> | null = null;
+  // What a failed run already replaced is named beside its error.
+  let copies: ReadonlyArray<string> | undefined;
   try {
     // Loaded before anything is written: a failed load leaves the machine
     // untouched instead of losing the receipt of a finished install.
     const measureOwnership = await ownershipMeasure(args.config);
     const result = adapter.apply(plan, payload, env, opts);
+    copies = result.copies;
     // t_ba41a78a B3: the instruction write runs after the adapter apply,
     // under the SAME consent verdict - the prompt above covered both
     // writes. A refusal here (hand-edited block, preview drift, symlink)
@@ -666,10 +768,16 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               skipped_reason: null,
             };
       process.stdout.write(
-        renderApplyJson(result, ownership, consent, instructionBlock, watchUnit),
+        renderApplyJson(
+          { ...result, ...seatField(adapter, env) },
+          ownership,
+          consent,
+          instructionBlock,
+          watchUnit,
+        ),
       );
     } else {
-      process.stdout.write(renderApplyResult(result, consent));
+      process.stdout.write(renderApplyResult({ ...result, ...seatField(adapter, env) }, consent));
       // The instruction write is invisible in the adapter's own summary
       // (its step count is the adapter's), so one line says what this
       // lane did with the operator's consent. The line is derived from
@@ -686,21 +794,27 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               ? `instruction block: ${path} now carries the write-gate block\n`
               : `instruction block: ${path} already carries the current write-gate block\n`,
         );
+        const { backupPath } = instructionApply;
+        for (const line of copyLines(backupPath === null ? [] : [backupPath])) {
+          process.stdout.write(`${line}\n`);
+        }
       }
       process.stdout.write(`${describePulseWatchUnit(watchUnit)}\n`);
       process.stdout.write(renderDataOwnership(ownership));
     }
     return INSTALL_EXIT.ok;
   } catch (e) {
-    if (e instanceof InstallError && e.kind === "user-modified-block") {
-      process.stderr.write(`error: ${e.message}\n`);
-      if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);
-      return INSTALL_EXIT.userModifiedBlock;
-    }
+    // Those of the step that failed stand in its error.
+    tellCopies(copies);
+    if (e instanceof InstallError) tellCopies(e.copies);
+    const rules = instructionApply?.backupPath ?? null;
+    if (rules !== null) tellCopies([rules]);
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);
-      return INSTALL_EXIT.runtimeError;
+      return e.kind === "user-modified-block"
+        ? INSTALL_EXIT.userModifiedBlock
+        : INSTALL_EXIT.runtimeError;
     }
     // The instruction step's refusals ride the same exit vocabulary: a
     // hand-edited block IS a user-modified-block (exit 4, --force is the
@@ -716,7 +830,10 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   }
 }
 
-async function runCheck(args: ParsedInstallArgs): Promise<number> {
+async function runCheck(
+  args: ParsedInstallArgs,
+  { expectedTools }: InstallVerbOperations,
+): Promise<number> {
   const env = await installEnvForArgs(args);
   // `verify()` reads the per-vault sidecar manifest. With an unset vault,
   // every adapter would silently report "not-installed" off a bogus path
@@ -737,8 +854,12 @@ async function runCheck(args: ParsedInstallArgs): Promise<number> {
     );
     return INSTALL_EXIT.usage;
   }
-  const results: VerifyResult[] = [];
-  for (const a of targets) results.push(a.verify(env));
+  const results: SeatedVerify[] = targets.map((a) => ({
+    ...a.verify(env),
+    ...seatField(a, env),
+  }));
+  const installed = results.filter((r) => r.status !== "not-installed").map((r) => r.target);
+  const connections = installed.length === 0 ? [] : await triedNow(env, installed, expectedTools);
   // Exit 0 is NOT the trigger. `not-installed` is also 0, deliberately -
   // the operator never asked for that runtime - so a close fired on the
   // code would be the entire output of a run where the install did
@@ -757,31 +878,68 @@ async function runCheck(args: ParsedInstallArgs): Promise<number> {
     }
   }
   if (args.json) {
-    process.stdout.write(renderVerifyJson(results, ownership));
+    process.stdout.write(renderVerifyJson(results, ownership, connections));
   } else {
     process.stdout.write(renderVerifyTable(results));
+    process.stdout.write(renderConnections(connections));
     if (ownership !== null) process.stdout.write(renderDataOwnership(ownership));
   }
-  const code = exitCodeForVerify(results);
+  const code = exitCodeForVerify(results, connections);
   return unmeasured && code === INSTALL_EXIT.ok ? INSTALL_EXIT.runtimeError : code;
 }
 
 /**
- * The exit code a `--check` run over `results` earns.
+ * Try the connections of `targets` with the time a person waits for them. A
+ * check that breaks off is a failed connection of each: what else the run has
+ * found out is still told.
+ */
+export async function triedNow(
+  env: Pick<InstallEnv, "vault" | "home">,
+  targets: ReadonlyArray<string>,
+  expectedTools: ExpectedTools,
+): Promise<ReadonlyArray<ConnectionResult>> {
+  try {
+    // Loaded by the check alone: no other form of the verb starts a program of a host.
+    const { openInstall } = await import("../../core/install/index.ts");
+    const { CONNECTION_TIMEOUT_MS, checkConnections, connectionDeadline } =
+      await openInstall().connection();
+    return await checkConnections({
+      vault: env.vault,
+      targets,
+      env: process.env,
+      home: env.home,
+      deadlineMs: connectionDeadline(CONNECTION_TIMEOUT_MS),
+      expectedTools,
+    });
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
+    const detail = `the check broke off: ${(e as Error).message}`;
+    return targets.map((target) => ({ target, entry: null, status: "failed", detail }));
+  }
+}
+
+/**
+ * The exit code a `--check` run over `results` and `connections` earns.
  *
  * Drift outranks unreachable deliberately, and the order is the operator's
  * repair order rather than a severity ranking: a runtime may be unreachable
  * BECAUSE its config drifted, so re-running `--apply` is the first move and
  * a liveness verdict taken over a wrong config means nothing. `not-installed`
  * stays 0 - the operator never asked for that runtime - which is exactly the
- * bucket `mcp-unreachable` was wrongly sharing.
+ * bucket `mcp-unreachable` was wrongly sharing. A connection that failed or
+ * stayed silent is unreachable too; one that was not tried changes nothing.
  *
  * Exported for the exit-code tests: `mcp-unreachable` is reachable only from
  * an adapter that shells out to a runtime CLI, which a CLI-level test cannot
  * stage without also staging that runtime.
  */
-export function exitCodeForVerify(results: ReadonlyArray<VerifyResult>): number {
+export function exitCodeForVerify(
+  results: ReadonlyArray<VerifyResult>,
+  connections: ReadonlyArray<ConnectionResult> = [],
+): number {
   if (results.some((r) => r.status === "drift")) return INSTALL_EXIT.drift;
-  if (results.some((r) => r.status === "mcp-unreachable")) return INSTALL_EXIT.mcpUnreachable;
+  if (results.some((r) => r.status === "mcp-unreachable") || connections.some(connectionFailed)) {
+    return INSTALL_EXIT.mcpUnreachable;
+  }
   return INSTALL_EXIT.ok;
 }

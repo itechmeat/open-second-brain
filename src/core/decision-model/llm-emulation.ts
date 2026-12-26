@@ -35,10 +35,17 @@
  */
 
 import { fenceUntrustedContent } from "../text/index.ts";
-import { redactForEgress } from "../egress/guard.ts";
+import { declaredForModelCall, redactForEgress } from "../egress/guard.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { assertHttpEgressEndpoint, resolveOpenAiCompatEndpoint } from "../egress/http-endpoint.ts";
-import { CHOICE_MAX_OPTIONS, questionLimitViolation, recomputeConfidence } from "./answers.ts";
+import {
+  answerAsAsked,
+  questionsAsSent,
+  type SentQuestions,
+  CHOICE_MAX_OPTIONS,
+  questionLimitViolation,
+  recomputeConfidence,
+} from "./answers.ts";
 import {
   DecisionProviderError,
   type DecideOptions,
@@ -79,6 +86,8 @@ const LLM_EMULATION_SYSTEM_PROMPT =
   "explanation and no other text.";
 
 export interface LlmEmulationEndpoint {
+  /** The text of the owner's declared patterns, hidden from every request. */
+  readonly declaredList: string | undefined;
   /** Environment the endpoint resolution reads, supplied by the factory. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly name: string;
@@ -283,13 +292,14 @@ export class LlmEmulationDecisionProvider implements DecisionProvider {
     // into the vault text the state is built from - a quiet string the
     // shape passes cannot see. The key is required here (no keyless
     // route), so the literal pass always has its value.
+    const hide = declaredForModelCall(this.endpoint.declaredList);
     const verdict = redactForEgress(
       LLM_EMULATION_EGRESS_SITE,
       {
         state: req.state,
         questions: req.questions,
       },
-      { resolvedLiterals: [this.endpoint.apiKey] },
+      { declared: hide, resolvedLiterals: [this.endpoint.apiKey] },
     );
     if (verdict.outcome !== "released") {
       throw new DecisionProviderError(
@@ -297,7 +307,9 @@ export class LlmEmulationDecisionProvider implements DecisionProvider {
         "decision request refused by the egress guard; nothing was sent",
       );
     }
-    const { state, questions } = verdict.payload;
+    const { state } = verdict.payload;
+    const sent = questionsAsSent(req.questions, verdict.payload.questions, hide);
+    const { questions } = sent;
     const stateText = typeof state === "string" ? state : JSON.stringify(state);
     const fenced = fenceUntrustedContent(stateText, LLM_EMULATION_STATE_ORIGIN);
     const schema = emulationAnswerSchema(questions);
@@ -319,7 +331,7 @@ export class LlmEmulationDecisionProvider implements DecisionProvider {
         timeoutMs: left,
       });
     }
-    return this.parse(json, req, stateHash);
+    return this.parse(json, req, sent, stateHash);
   }
 
   /** The chat request: structured output, or the schema in the prompt. */
@@ -385,7 +397,12 @@ export class LlmEmulationDecisionProvider implements DecisionProvider {
     return readAttempt(response, signal, timeoutMs);
   }
 
-  private parse(json: unknown, req: DecisionRequest, stateHash: string): DecisionResponse {
+  private parse(
+    json: unknown,
+    req: DecisionRequest,
+    sent: SentQuestions<DecisionRequest["questions"]>,
+    stateHash: string,
+  ): DecisionResponse {
     const reply = replyObject(json);
     if (reply === null) {
       throw new DecisionProviderError(
@@ -394,8 +411,11 @@ export class LlmEmulationDecisionProvider implements DecisionProvider {
       );
     }
     const answers: Record<string, DecisionAnswer> = {};
-    for (const [id, question] of Object.entries(req.questions)) {
-      answers[id] = normaliseEmulatedAnswer(question, reply[id]);
+    for (const id of Object.keys(req.questions)) {
+      answers[id] = answerAsAsked(
+        sent.names.get(id),
+        normaliseEmulatedAnswer(sent.questions[id]!, reply[id]),
+      );
     }
     const model = answeringModel(isRecord(json) ? json["model"] : undefined, this.model);
     return Object.freeze({

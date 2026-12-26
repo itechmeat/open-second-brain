@@ -613,7 +613,7 @@ describe("the inherited protection", () => {
         message:
           "This ask replaced a notice: only the owner ends it (mark it seen on the pulse page " +
           "after editing it into a notice, or end it from a terminal), or edit it into a notice. " +
-          `Owner command: o2b brain pulse done ${next}`,
+          `Owner command: o2b brain pulse done ${next} --as-owner`,
       },
     );
     refusalOf(
@@ -624,7 +624,7 @@ describe("the inherited protection", () => {
         message:
           "This ask replaced a notice: only the owner ends it (mark it seen on the pulse page " +
           "after editing it into a notice, or end it from a terminal), or edit it into a notice. " +
-          `Owner command: o2b brain pulse done ${next}`,
+          `Owner command: o2b brain pulse done ${next} --as-owner`,
       },
     );
     expect(item(next).state).toBe("open");
@@ -652,7 +652,7 @@ describe("the inherited protection", () => {
           `item ${next} is a notice, and only the owner ends a notice: the owner marks it seen on ` +
           `the pulse page. Correct a wrong notice with edit. ${MERGE} When the owner replied to ` +
           "it by its token, record the owner's words with an answer change naming the item's id, " +
-          `then close it. An answer is recorded only with the owner's own words. Owner command: o2b brain pulse done ${next}`,
+          `then close it. An answer is recorded only with the owner's own words. Owner command: o2b brain pulse done ${next} --as-owner`,
       },
     );
     ok(write({ changes: [{ action: "close", number: next }] }, owner));
@@ -668,13 +668,13 @@ describe("the inherited protection", () => {
         MERGE +
         " When the owner replied to it by its token, record the owner's words with an answer " +
         "change naming the item's id, then close it. An answer is recorded only with the owner's " +
-        `own words. Owner command: o2b brain pulse done ${old}`,
+        `own words. Owner command: o2b brain pulse done ${old} --as-owner`,
     );
     const withdrawn = refused(write({ changes: [{ action: "withdraw", number: old }] }));
     expect(withdrawn.refusals[0]!.message).toBe(
       `item ${old} is a notice, and no agent withdraws a notice: the owner marks it seen on the ` +
         "pulse page. Correct a wrong notice with edit, so the correction stays visible until the " +
-        `owner has read it. ${MERGE} Owner command: o2b brain pulse done ${old}`,
+        `owner has read it. ${MERGE} Owner command: o2b brain pulse done ${old} --as-owner`,
     );
   });
 });

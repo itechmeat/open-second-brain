@@ -65,6 +65,12 @@ export interface EmbeddingProvider {
   ): Promise<number[][]>;
   ping(): Promise<PingResult>;
   /**
+   * True when a text handed to `embed` stays on this machine: the provider
+   * computes here, or its endpoint is a loopback address no proxy stands
+   * before. Absent means it does not, or that nobody knows.
+   */
+  readonly textStaysOnMachine?: boolean;
+  /**
    * Optional read-and-reset of provider-internal retry tally. The
    * indexer consumes this after each `embed()` to populate
    * `IndexStats.embeddingsRetries`. Providers that never retry

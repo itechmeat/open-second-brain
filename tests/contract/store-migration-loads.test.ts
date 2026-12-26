@@ -9,7 +9,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";
@@ -30,18 +30,19 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   gate: 1,
   plan: 17,
   relocation: 12,
-  removal: 33,
-  removalWorker: 44,
+  removal: 31,
+  removalWorker: 43,
   report: 13,
-  rollback: 36,
-  run: 39,
+  rollback: 34,
+  run: 38,
   state: 3,
   transition: 21,
-  update: 44,
-  worker: 43,
-  diagnostics: 20,
+  update: 43,
+  worker: 42,
+  diagnostics: 19,
   sizes: 1,
   laneRepair: 2,
+  marker: 7,
   workerLog: 1,
   start: 13,
   upgradeRecord: 1,

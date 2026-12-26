@@ -546,6 +546,22 @@ describe("a destination that cannot be resolved is refused, not raised", () => {
   });
 });
 
+describe("a caller-named write to a note of the fixed core", () => {
+  test("is refused by name, in any case and through a link", () => {
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(join(vault, ".ssh", "a.md"), "x\n");
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    const govern = (path: string) => () =>
+      governCallerNamedWritePath(vault, path, "test surface", defaultConfigPath());
+    for (const path of [".ssh/a.md", "deep/.GIT/a.md", "keys/a.md"]) {
+      expect(govern(path)).toThrow(GovernedPathWriteRefusedError);
+      expect(govern(path)).toThrow(/in the fixed core of the vault scope/);
+    }
+    expect(govern("keys/a.md")).toThrow(/keys\/a\.md resolves to \.ssh\/a\.md/);
+    expect(govern("notes/a.md")()).toBe("notes/a.md");
+  });
+});
+
 describe("a backslash is a filename character on POSIX, not a separator", () => {
   // Defect 2 of the v1.43.0 security review. The matcher split on
   // `[\\/]`, so a binding on `Projects` admitted `Projects\evil.md` -

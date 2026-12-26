@@ -42,7 +42,7 @@ A page under `docs/` SHALL state: what a model must cover, when a property is ac
 
 #### Scenario: The checks outgrow the job
 
-- **WHEN** the warm time of one protocol's model checks and trace rederivation, or of the self-test, exceeds half of the timeout in force of the leg that runs it
+- **WHEN** the warm time of the model checks one leg runs, of a protocol or of one part of a divided list, and trace rederivation, or of the self-test, exceeds half of the timeout in force of the leg that runs it
 - **THEN** the page makes the acceptance of the change that adds or alters the checks fail, lists the three escalations of the pulse verification pilot, each stated as a contract change, and never permits a lower bound to fit the time
 
 #### Scenario: A guided run that stops early
@@ -110,3 +110,12 @@ The verification SHALL list the protocol folders of the tree at run time and che
 
 - **WHEN** two protocol legs finish
 - **THEN** each report is kept under a name that holds its protocol
+
+### Requirement: A divided list is checked part by part
+
+Where the checks of a protocol name parts, the verification SHALL check each part in a leg of its own in place of one leg for the protocol, and the parts together SHALL hold every check of the list once. A control and a witness SHALL be in the part of their invariant. An invariant that is checked in parts of its initial states SHALL keep its bound, and every initial state SHALL be in exactly one part.
+
+#### Scenario: A list divided into parts
+
+- **WHEN** the checks of a protocol name two parts
+- **THEN** the next run checks each part in a leg of its own, and no check of the list is left out

@@ -150,6 +150,8 @@ function emptyAttachment(): SkillAttachment {
 
 /**
  * The BM25 ranking with the discriminating-term floor, cut at `limit`.
+ * A retired skill is taken out before any term is counted, so the others
+ * score as if it did not exist.
  * `buildSkillAttachment` offers the first `maxSkills` of it; the optional
  * decision-model selection (`./skill-attach-decision.ts`) reads a longer
  * shortlist from the same ranking and never adds anything outside it.
@@ -159,8 +161,9 @@ export function rankSkillCandidates(
   limit: number,
   { isRareTerm }: Pick<SearchGroupsOf<"text">, "isRareTerm">,
 ): SkillAttachItem[] {
-  const byName = new Map(opts.skills.map((s) => [s.name, s]));
-  const descriptors = skillDescriptors(opts.skills, opts.includeTriggers);
+  const skills = opts.skills.filter((s) => s.deprecated === undefined);
+  const byName = new Map(skills.map((s) => [s.name, s]));
+  const descriptors = skillDescriptors(skills, opts.includeTriggers);
   const surviving = scoreDescriptors(opts.query, descriptors)
     // The floor filters, it never reorders, and no usage weight crosses it:
     // a candidate dropped here stays dropped. Without a usage map ranking

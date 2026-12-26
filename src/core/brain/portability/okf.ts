@@ -50,14 +50,20 @@
  * are writable - keys on the operator's explicit `--trusted` instead.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 
-import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  atomicWriteFileSync,
+  isLockedPage,
+  isViewPageText,
+} from "../../fs-atomic.ts";
 import {
   EXCLUDED_DIRS,
   extractWikilinks,
   formatFrontmatter,
+  insideWithheldSkill,
   parseFrontmatterText,
 } from "../../vault.ts";
 import type { FrontmatterMap, FrontmatterValue } from "../../text/index.ts";
@@ -66,9 +72,9 @@ import {
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
 import { listLogShardFiles } from "../log-jsonl.ts";
-import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../../fs/index.ts";
 import { BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, isInBrainLane, isUnderBrainRoot } from "../paths.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
 import {
   isoSecondAt,
   requirePlatformDirsEnv,
@@ -97,7 +103,11 @@ import { groupLogDays, WHOLE_LOG } from "../../audit/log-days.ts";
 import { readStoreLogEventsReport } from "../../store/read/log-events.ts";
 import { protectionStore } from "../../store/read/protection-store.ts";
 import { renderLogDayHeader, renderLogEntryBlock } from "../log.ts";
-import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
+import {
+  pageVisibility,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  visibilityIsUnclear,
+} from "../../paths/index.ts";
 
 export const OKF_SCHEMA_VERSION = "1";
 export const OKF_PRODUCER = "open-second-brain";
@@ -236,6 +246,18 @@ const RAW_CARRY_KEY = "okf_raw";
  */
 const RAW_CARRY_TRUE_NATIVES: ReadonlySet<string> = new Set(["status", "sources", "generated"]);
 
+/**
+ * The mark by which the owner locks a page, as a bundle carries it. Under its
+ * own name it would lock the copy, and the next export could not write the
+ * bundle again. Only a trusted import of an own bundle sets it back.
+ */
+const RAW_LOCKED_KEY = "okf_locked_raw";
+
+/** Whether `key` is the mark of a locked page, which counts in any case, or its carrier. */
+function isLockKey(key: string): boolean {
+  return key === RAW_LOCKED_KEY || key.toLowerCase() === "locked";
+}
+
 const FRESHNESS_FIELDS = ["updated_at", "updated"] as const;
 
 // ----- Export ---------------------------------------------------------------
@@ -288,6 +310,8 @@ export interface OkfPage {
   readonly producer_meta: Readonly<Record<string, string>>;
   /** Verbatim frontmatter of the page. */
   readonly frontmatter: FrontmatterMap;
+  /** Whether the owner locked the page, as its file says and not its fields. */
+  readonly locked: boolean;
   /** Verbatim markdown body of the page. */
   readonly body: string;
 }
@@ -450,6 +474,7 @@ export function collectOkfPages(
 ): ReadonlyArray<OkfPage> {
   const seenBundlePaths = new Set<string>();
   const out: OkfPage[] = [];
+  const ofPrivateSkill = insideWithheldSkill(vault);
 
   const consider = (abs: string, forceClass?: OkfPageClass): void => {
     let raw: string;
@@ -461,7 +486,7 @@ export function collectOkfPages(
     const viewPage = isViewPageText(raw);
     if (viewPage && onViewPage === undefined) return;
     const [parsed, body] = parseFrontmatterText(raw);
-    const meta = privateStamped(vault, abs, parsed);
+    const meta = privateStamped(vault, abs, parsed, ofPrivateSkill);
     const kind = stringField(meta, "kind") ?? DEFAULT_KIND;
     const cls = forceClass ?? classifyKind(kind);
     const path = vaultRel(vault, abs);
@@ -486,6 +511,7 @@ export function collectOkfPages(
       foreign_type: stringField(meta, FOREIGN_TYPE_KEY),
       producer_meta: producerMeta(meta),
       frontmatter: meta,
+      locked: isLockedPage(abs, raw),
       body,
     };
     if (viewPage) {
@@ -511,14 +537,24 @@ export function collectOkfPages(
  * A page read from a lane entry of the `private` partition carries the
  * remote-deny token in the bundle (review finding F333). Such an entry can
  * be private by partition alone, with no `visibility:` of its own, and
- * would otherwise land in another vault as an ordinary shared page. The
- * token is added to the tokens the page already declares, never in place
- * of them.
+ * would otherwise land in another vault as an ordinary shared page. So does
+ * a page whose own mark cannot be read ({@link visibilityIsUnclear}): the
+ * export writes the fields it could read, so the copy would hold no mark at
+ * all; and a file of a private skill, whose copy stands beside no skill. The
+ * token is added to the tokens the page already declares, never in place of
+ * them.
  */
-function privateStamped(vault: string, abs: string, meta: FrontmatterMap): FrontmatterMap {
-  if (!laneEntryInPrivate(vault, abs)) return meta;
+function privateStamped(
+  vault: string,
+  abs: string,
+  meta: FrontmatterMap,
+  ofPrivateSkill: (file: string) => boolean,
+): FrontmatterMap {
   const tokens = pageVisibility(meta);
   if (tokens.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return meta;
+  if (!laneEntryInPrivate(vault, abs) && !visibilityIsUnclear(meta) && !ofPrivateSkill(abs)) {
+    return meta;
+  }
   return { ...meta, visibility: [...tokens, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
@@ -949,9 +985,12 @@ function renderOkfPageFile(
     // below, and the raw carrier is re-stamped from the current state - the
     // pair list is the one source of what must not ride through verbatim.
     if (RAW_OKF_KEYS.some(({ raw, native }) => raw === key || native === key)) continue;
-    if (key === RAW_CARRY_KEY) continue;
+    if (key === RAW_CARRY_KEY || key === RAW_LOCKED_KEY) continue;
+    // A nested field is read as one of the page and would lock the copy.
+    if (isLockKey(key) && (page.locked || /^true$/i.test(String(value)))) continue;
     carried[key] = value;
   }
+  if (page.locked) carried[RAW_LOCKED_KEY] = true;
   // The native values ride the producer namespace beside the derived
   // block: the derived status maps onto a closed enum and the derived
   // sources are re-translated from citations, so exporting them in place
@@ -1098,16 +1137,69 @@ function assembleOkfBundle(
   return { manifest, files };
 }
 
+/** The manifest of a pack at the root of its bundle. Not itself hashed: it holds the hashes. */
+export const KNOWLEDGE_PACK_MANIFEST_FILENAME = "knowledge-pack.json";
+/** The preferences of a pack, one JSON array beside its manifest. */
+export const KNOWLEDGE_PACK_PREFERENCES_FILENAME = "preferences.json";
+
+/** The files a bundle or a knowledge pack has at its root. */
+const ROOT_FILES: ReadonlyArray<string> = Object.freeze([
+  OKF_MANIFEST_FILENAME,
+  OKF_INDEX_FILENAME,
+  "log.md",
+  KNOWLEDGE_PACK_MANIFEST_FILENAME,
+  KNOWLEDGE_PACK_PREFERENCES_FILENAME,
+]);
+
+/** What a file system knows a file by, however its name is written; null when it cannot say. */
+function fileIdentity(path: string): string | null {
+  try {
+    const stats = statSync(path, { bigint: true });
+    return `${stats.dev}:${stats.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The files in `dir` that stand where a bundle has its own and are none of
+ * `written`, as an earlier export leaves them. Links in it are not followed,
+ * and a folder that cannot be read is named itself: the export is complete.
+ */
+function leftInBundleFolder(dir: string, written: ReadonlyArray<string>): string[] {
+  const own = new Set(written.map((path) => fileIdentity(join(dir, path))));
+  const filesBelow = (folder: string): string[] => {
+    try {
+      return readdirSync(join(dir, folder), { withFileTypes: true }).flatMap((entry) => {
+        const path = posix.join(folder, entry.name);
+        if (entry.isDirectory()) return filesBelow(path);
+        return entry.isFile() ? [path] : [];
+      });
+    } catch {
+      return [folder];
+    }
+  };
+  const found = (path: string) => lstatSync(join(dir, path), { throwIfNoEntry: false });
+  const candidates = [
+    ...ROOT_FILES.filter((path) => found(path)?.isFile() === true),
+    ...OKF_PAGE_DIRS.filter((path) => found(path)?.isDirectory() === true).flatMap(filesBelow),
+  ];
+  return candidates.filter((path) => !own.has(fileIdentity(join(dir, path)))).toSorted();
+}
+
 /**
  * Write a bundle to `dir`. Refuses to clobber a non-empty existing
  * directory unless `force` is set. Creates parent subdirectories as
- * needed; each file is written atomically.
+ * needed; each file is written atomically. A page of the bundle that is
+ * locked refuses the export before anything is written. Answers the files that
+ * stay in `dir` where a bundle has its own, as an earlier export left them:
+ * nothing is deleted, and a caller can say what is still there.
  */
 export function writeOkfBundle(
   dir: string,
   bundle: OkfBundle,
   opts: { force?: boolean } = {},
-): void {
+): ReadonlyArray<string> {
   if (existsSync(dir)) {
     let existing: string[] = [];
     try {
@@ -1119,11 +1211,20 @@ export function writeOkfBundle(
       throw new OkfError(`${dir} is not empty; pass --force to overwrite`);
     }
   }
-  for (const file of bundle.files) {
-    const abs = ensureInsideVault(resolve(dir, file.path), dir);
+  const files = bundle.files.map(({ path, contents }) => ({
+    abs: ensureInsideVault(resolve(dir, path), dir),
+    contents,
+  }));
+  // Asked before the first write: a bundle is refreshed whole or not at all.
+  for (const { abs } of files) assertPageNotLocked(abs);
+  for (const { abs, contents } of files) {
     mkdirSync(dirname(abs), { recursive: true });
-    atomicWriteFileSync(abs, file.contents);
+    atomicWriteFileSync(abs, contents);
   }
+  return leftInBundleFolder(
+    dir,
+    bundle.files.map((file) => file.path),
+  );
 }
 
 // ----- Import ---------------------------------------------------------------
@@ -1529,6 +1630,8 @@ const FOREIGN_MACHINERY_KEYS: ReadonlySet<string> = new Set([
 export function stripOkfMachinery(meta: FrontmatterMap): FrontmatterMap {
   const out: FrontmatterMap = { ...meta };
   for (const key of FOREIGN_MACHINERY_KEYS) delete out[key];
+  // The word of that vault's owner, not of this one.
+  for (const key of Object.keys(out)) if (isLockKey(key)) delete out[key];
   return out;
 }
 
@@ -1542,9 +1645,19 @@ const OKF_BRAIN_PAGE_LANES: ReadonlyArray<string> = Object.freeze([
   BRAIN_REPORTS_REL,
 ]);
 
+/** Whether `rel` lies in `Brain/` outside the lanes that hold pages. */
+function isBrainMachinery(rel: string): boolean {
+  return isUnderBrainRoot(rel) && !isInBrainLane(rel, OKF_BRAIN_PAGE_LANES);
+}
+
+/** Why a page is not imported into a version control or key folder. */
+function coreRefusal(path: string): string {
+  return `an import writes no page into a version control or key folder: ${path}`;
+}
+
 /**
  * The refusal reason for a recorded page path, or `null` when the path may
- * proceed into its lane. Two walls:
+ * proceed into its lane. Three walls:
  *
  * 1. A recorded path is a vault-relative POSIX path: absolute, empty,
  *    backslash, `.`, and `..` segments are refused before any join.
@@ -1562,6 +1675,11 @@ const OKF_BRAIN_PAGE_LANES: ReadonlyArray<string> = Object.freeze([
  *    case-insensitively (`brain/` opens `Brain/` on macOS and Windows).
  *    Review mode needs no such wall - wall 1 already guarantees staging
  *    stays under `OKF Review/`, where a Brain-shaped subpath is inert.
+ * 3. A folder of the fixed core (version control, keys) takes no page in
+ *    either mode.
+ *
+ * {@link importOkfBundle} asks walls 2 and 3 again of the place the page
+ * lands in, in either mode: a folder of the vault may be a link into one.
  */
 function okfTargetRefusal(entryPath: string, trusted: boolean): string | null {
   if (
@@ -1572,7 +1690,8 @@ function okfTargetRefusal(entryPath: string, trusted: boolean): string | null {
   ) {
     return `recorded path must be a relative POSIX path with no empty, '.', '..', or backslash segments: ${entryPath}`;
   }
-  if (trusted && isUnderBrainRoot(entryPath) && !isInBrainLane(entryPath, OKF_BRAIN_PAGE_LANES)) {
+  if (inCoreFolder(entryPath)) return coreRefusal(entryPath);
+  if (trusted && isBrainMachinery(entryPath)) {
     return (
       `trusted import refuses Brain machinery paths except the ` +
       `${BRAIN_SOURCES_REL}/ and ${BRAIN_REPORTS_REL}/ page lanes: ${entryPath}`
@@ -1669,9 +1788,11 @@ function importFrontmatter(
   trusted: boolean,
   nowIso: string,
 ): FrontmatterMap {
-  const meta: FrontmatterMap = { ...page.frontmatter };
-  if (!trusted || foreign) {
-    for (const key of FOREIGN_MACHINERY_KEYS) delete meta[key];
+  const strip = !trusted || foreign;
+  const meta = strip ? stripOkfMachinery(page.frontmatter) : { ...page.frontmatter };
+  if (!strip && meta[RAW_LOCKED_KEY] !== undefined) {
+    meta["locked"] = meta[RAW_LOCKED_KEY];
+    delete meta[RAW_LOCKED_KEY];
   }
   if (!foreign) {
     // The raw keys are this system's namespace, so the restore keys on
@@ -1740,6 +1861,13 @@ export function importOkfBundle(
     let abs: string;
     try {
       abs = ensureInsideVault(join(vault, targetRel), vault);
+      const landsAt = realVaultRelative(vault, targetRel);
+      if (landsAt !== null && inCoreFolder(landsAt)) throw new Error(coreRefusal(targetRel));
+      // The page lanes of `Brain/` are open to a trusted import alone.
+      const closed = trusted ? isBrainMachinery : isUnderBrainRoot;
+      if (landsAt !== null && closed(landsAt)) {
+        throw new Error(`the path leads into Brain machinery through a link: ${targetRel}`);
+      }
     } catch (exc) {
       errors.push({ path: targetRel, message: (exc as Error).message ?? String(exc) });
       continue;

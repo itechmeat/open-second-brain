@@ -163,6 +163,17 @@ describe("backlog-nudge hook (SessionStart)", () => {
     expect(readFileSync(statePath(), "utf8")).toBe("1\n");
   });
 
+  test("with the prompt memory deferred nothing is said, and the count waits for an ordinary start", async () => {
+    await seedBacklog(1);
+    const deferred = await runHook(SESSION_START, {
+      ...flagOn(),
+      OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred",
+    });
+    expect(deferred).toMatchObject({ exit: 0, stdout: "" });
+    expect(existsSync(statePath())).toBe(false);
+    expect((await runHook(SESSION_START, flagOn())).stdout).not.toBe("");
+  });
+
   test("an unchanged count stays silent", async () => {
     await seedBacklog(1);
     expect((await runHook(SESSION_START, flagOn())).stdout).not.toBe("");

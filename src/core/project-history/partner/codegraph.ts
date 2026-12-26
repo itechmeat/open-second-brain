@@ -278,9 +278,10 @@ const HELP_FLAG = "--help";
 /**
  * How long any single partner invocation may take before it is stopped.
  *
- * Both spawns are SYNCHRONOUS and `doctor()` has three callers - the CLI,
- * the MCP `vault_health` tool and the OpenClaw extension - so an unbounded
- * one blocks whichever of them asked, for as long as the partner is stuck.
+ * The spawns of `doctor()` are SYNCHRONOUS, for the CLI and the OpenClaw
+ * extension, so an unbounded one blocks whichever of them asked, for as
+ * long as the partner is stuck. The MCP tools await theirs
+ * (`codegraph-awaited.ts`) under the same bound.
  * The bound existed nowhere: a wedged partner (a stale lock, an index
  * rebuild that never returns, a stalled network filesystem) hung the
  * doctor with no deadline, no refusal and no record.
@@ -294,11 +295,6 @@ const HELP_FLAG = "--help";
  */
 export const CODEGRAPH_PARTNER_TIMEOUT_MS = 10_000;
 
-/** Bun reports a killed-by-deadline spawn with its own flag; typed once here. */
-function timedOut(proc: { readonly exitedDueToTimeout?: boolean }): boolean {
-  return proc.exitedDueToTimeout === true;
-}
-
 /**
  * @param timeoutMs deadline for the spawn; see {@link CODEGRAPH_PARTNER_TIMEOUT_MS}.
  *   A probe that times out returns `false` for the same reason a probe
@@ -311,15 +307,13 @@ export function defaultDetectProjectPathSupport(
 ): boolean {
   try {
     const proc = Bun.spawnSync({
-      cmd: [CODEGRAPH_CLI.bin, CODEGRAPH_CLI.statusSubcommand, HELP_FLAG],
+      cmd: [CODEGRAPH_CLI.bin, ...PARTNER_ARGS.help],
       stdout: "pipe",
       stderr: "pipe",
       env: partnerEnv(),
       timeout: timeoutMs,
     });
-    if (timedOut(proc)) return false;
-    const help = new TextDecoder().decode(proc.stdout) + new TextDecoder().decode(proc.stderr);
-    return CODEGRAPH_PROJECT_PATH_USAGE_TOKEN.test(help);
+    return reportsProjectPathSupport(finished(proc));
   } catch {
     return false;
   }
@@ -331,46 +325,108 @@ export function defaultRunStatusJson(
 ): CodegraphStatusResult {
   try {
     const proc = Bun.spawnSync({
-      cmd: [
-        CODEGRAPH_CLI.bin,
-        CODEGRAPH_CLI.statusSubcommand,
-        CODEGRAPH_CLI.statusJsonFlag,
-        projectPath,
-      ],
+      cmd: [CODEGRAPH_CLI.bin, ...PARTNER_ARGS.status, projectPath],
       stdout: "pipe",
       stderr: "pipe",
       env: partnerEnv(),
       timeout: timeoutMs,
     });
-    // Checked BEFORE the output is read, because a partner killed at the
-    // deadline usually wrote nothing and would otherwise be reported as
-    // "empty status output" - a sentence about what it said, over a
-    // process that never said anything.
-    if (timedOut(proc)) return { ok: false, unanswered: true, waitedMs: timeoutMs };
-    const stdout = new TextDecoder().decode(proc.stdout).trim();
-    const stderr = new TextDecoder().decode(proc.stderr).trim();
-    if (!proc.success) {
-      if (stdout) {
-        try {
-          const parsed = JSON.parse(stdout) as CodegraphStatusData;
-          return { ok: true, data: parsed };
-        } catch {}
-      }
-      return {
-        ok: false,
-        error:
-          stderr ||
-          `${CODEGRAPH_CLI.bin} ${CODEGRAPH_CLI.statusSubcommand} exited ${proc.exitCode}`,
-      };
-    }
-    if (!stdout) {
-      return { ok: false, error: stderr || "empty status output" };
-    }
-    const parsed = JSON.parse(stdout) as CodegraphStatusData;
-    return { ok: true, data: parsed };
+    return readStatusRun(finished(proc), timeoutMs);
   } catch (exc) {
-    return { ok: false, error: (exc as Error).message ?? String(exc) };
+    return statusFault(exc);
   }
+}
+
+/** The arguments of the two questions; a status takes the project's path after them. */
+export const PARTNER_ARGS = Object.freeze({
+  help: [CODEGRAPH_CLI.statusSubcommand, HELP_FLAG],
+  status: [CODEGRAPH_CLI.statusSubcommand, CODEGRAPH_CLI.statusJsonFlag],
+} as const);
+
+/** How a run of the partner ended. */
+export interface PartnerRun {
+  readonly status: number | null;
+  readonly timedOut: boolean;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+function finished(proc: ReturnType<typeof Bun.spawnSync<"pipe", "pipe">>): PartnerRun {
+  return {
+    status: proc.exitCode,
+    timedOut: proc.exitedDueToTimeout === true,
+    stdout: new TextDecoder().decode(proc.stdout),
+    stderr: new TextDecoder().decode(proc.stderr),
+  };
+}
+
+/** Whether the usage text of `status` names a path argument. */
+export function reportsProjectPathSupport(run: PartnerRun): boolean {
+  return !run.timedOut && CODEGRAPH_PROJECT_PATH_USAGE_TOKEN.test(run.stdout + run.stderr);
+}
+
+/** What a run of `status -j` says, given that it was allowed `timeoutMs`. */
+export function readStatusRun(run: PartnerRun, timeoutMs: number): CodegraphStatusResult {
+  // Checked BEFORE the output is read, because a partner killed at the
+  // deadline usually wrote nothing and would otherwise be reported as
+  // "empty status output" - a sentence about what it said, over a
+  // process that never said anything.
+  if (run.timedOut) return { ok: false, unanswered: true, waitedMs: timeoutMs };
+  const stdout = run.stdout.trim();
+  const stderr = run.stderr.trim();
+  if (run.status !== 0) {
+    if (stdout) {
+      try {
+        const parsed = JSON.parse(stdout) as CodegraphStatusData;
+        return { ok: true, data: parsed };
+      } catch {}
+    }
+    return {
+      ok: false,
+      error:
+        stderr || `${CODEGRAPH_CLI.bin} ${CODEGRAPH_CLI.statusSubcommand} exited ${run.status}`,
+    };
+  }
+  if (!stdout) {
+    return { ok: false, error: stderr || "empty status output" };
+  }
+  const parsed = JSON.parse(stdout) as CodegraphStatusData;
+  return { ok: true, data: parsed };
+}
+
+/** A partner that could not be started, or whose answer is no JSON. */
+export function statusFault(exc: unknown): CodegraphStatusResult {
+  return { ok: false, error: (exc as Error).message ?? String(exc) };
+}
+
+/** What a check asks the partner program. */
+export type PartnerQuestion =
+  | { readonly ask: "project-path-support" }
+  | { readonly ask: "status"; readonly projectPath: string };
+
+/** The answers a check goes on with: whether the support was reported, or a status. */
+type PartnerAnswer = boolean | CodegraphStatusResult;
+
+/**
+ * The steps of a check, which stop at every question for the partner. Its
+ * callers differ only in how they answer: {@link answerPartner} waits for
+ * the program, `codegraph-awaited.ts` awaits it.
+ */
+export type PartnerSteps<T> = Generator<PartnerQuestion, T, PartnerAnswer>;
+
+/** Ask for one project's status. */
+export function* askStatus(projectPath: string): PartnerSteps<CodegraphStatusResult> {
+  return (yield { ask: "status", projectPath }) as CodegraphStatusResult;
+}
+
+/** Run the steps, answering each question before the next one. */
+export function answerPartner<T>(
+  steps: PartnerSteps<T>,
+  answer: (question: PartnerQuestion) => PartnerAnswer,
+): T {
+  let step = steps.next();
+  while (step.done !== true) step = steps.next(answer(step.value));
+  return step.value;
 }
 
 /**
@@ -396,15 +452,25 @@ export function checkCodegraph(
   opts: CodegraphCheckOptions,
   deps?: CodegraphCheckDeps,
 ): CheckResult | null {
+  const timeoutMs = deps?.timeoutMs ?? CODEGRAPH_PARTNER_TIMEOUT_MS;
+  return answerPartner(codegraphCheckSteps(opts, deps?.whichCodegraph), (question) =>
+    question.ask === "status"
+      ? (deps?.runStatusJson ?? defaultRunStatusJson)(question.projectPath, timeoutMs)
+      : (deps?.detectProjectPathSupport ?? defaultDetectProjectPathSupport)(timeoutMs),
+  );
+}
+
+/** The steps of {@link checkCodegraph}. */
+export function* codegraphCheckSteps(
+  opts: CodegraphCheckOptions,
+  whichCodegraph: () => string | null = defaultWhichCodegraph,
+): PartnerSteps<CheckResult | null> {
   if (opts.disabled) return codegraphDisabledResult();
 
   const projects = findCodeProjects(opts);
   if (projects.length === 0) return null;
 
-  const whichFn = deps?.whichCodegraph ?? defaultWhichCodegraph;
-  const cliPath = whichFn();
-
-  if (!cliPath) {
+  if (!whichCodegraph()) {
     // codegraph is an optional partner O2B never installs. If the CLI is not
     // on PATH there is nothing to check — skip silently rather than failing
     // doctor, so `o2b doctor` stays green for users (and CI) without codegraph.
@@ -415,17 +481,15 @@ export function checkCodegraph(
   // runs (there is nothing to thread across), so behavior and output are
   // exactly today's.
   if (projects.length === 1) {
-    return evaluateProjectStatus(projects[0]!, deps).result;
+    return (yield* evaluateProjectStatus(projects[0]!)).result;
   }
 
   // Multi-project workspace. Threading status per project is only sound when
   // the partner accepts a per-query project path; otherwise every query would
   // report whatever project the CLI infers from its own cwd, so we degrade to
   // the first project and say so explicitly.
-  const detectFn =
-    deps?.detectProjectPathSupport ?? (() => defaultDetectProjectPathSupport(partnerTimeout(deps)));
-  if (!detectFn()) {
-    const first = evaluateProjectStatus(projects[0]!, deps).result;
+  if ((yield { ask: "project-path-support" }) !== true) {
+    const first = (yield* evaluateProjectStatus(projects[0]!)).result;
     return {
       name: "code_graph",
       ok: first.ok,
@@ -454,7 +518,7 @@ export function checkCodegraph(
       });
       continue;
     }
-    const evaluated = evaluateProjectStatus(project, deps);
+    const evaluated = yield* evaluateProjectStatus(project);
     unanswered = evaluated.unanswered;
     results.push(evaluated.result);
   }
@@ -464,11 +528,6 @@ export function checkCodegraph(
     ok: results.every((r) => r.ok),
     message: [header, ...results.map((r) => `- ${r.message}`)].join("\n"),
   };
-}
-
-/** The deadline this call runs under. */
-function partnerTimeout(deps?: CodegraphCheckDeps): number {
-  return deps?.timeoutMs ?? CODEGRAPH_PARTNER_TIMEOUT_MS;
 }
 
 /**
@@ -514,7 +573,7 @@ interface EvaluatedProject {
  * single-project workspace stays byte-identical and a multi-project
  * aggregate reuses one implementation.
  */
-function evaluateProjectStatus(project: string, deps?: CodegraphCheckDeps): EvaluatedProject {
+function* evaluateProjectStatus(project: string): PartnerSteps<EvaluatedProject> {
   const indexDir = join(project, ".codegraph");
   // Stat'ed rather than probed with `isDir`, which answers `false` both for
   // an index that was never built and for one this process cannot look at.
@@ -540,9 +599,7 @@ function evaluateProjectStatus(project: string, deps?: CodegraphCheckDeps): Eval
     });
   }
 
-  const runFn =
-    deps?.runStatusJson ?? ((path: string) => defaultRunStatusJson(path, partnerTimeout(deps)));
-  const status = runFn(project);
+  const status = yield* askStatus(project);
   if (isCodegraphUnanswered(status)) {
     // `ok: false` is the lesser wrong of the two values this field has,
     // for the mirror of the reason `codegraphDisabledResult` chooses

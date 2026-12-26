@@ -1,3 +1,4 @@
+import { declaredListSource } from "../../../core/config.ts";
 import type { OkfBundle, OkfBundleFile } from "../../../core/brain/portability/index.ts";
 import {
   omittedPageReferenceMatcher,
@@ -10,11 +11,12 @@ import {
   contentClassOmissionNotice,
   egressContentClassSplit,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail } from "../../output.ts";
-import { viewPageOmissionNotice } from "../../helpers.ts";
+import { leftFromEarlierExportNotice, viewPageOmissionNotice } from "../../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -161,17 +163,22 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
     });
 
     const built = buildOkfBundleFromPages(vault, keptPages, log);
-    const verdict = redactForEgress("brain-okf-export", {
-      manifest: built.manifest,
-      // The two reserved files rendered FROM the manifest are re-rendered
-      // after redaction below, so only the per-page files and the log are
-      // scanned as text here. The log arrives already carrying the class
-      // policy's filter, and is scanned like any other markdown the
-      // bundle carries.
-      files: built.files.filter(
-        (file) => file.path !== OKF_MANIFEST_FILENAME && file.path !== OKF_INDEX_FILENAME,
-      ),
-    });
+    const declared = declaredForExport(declaredListSource());
+    const verdict = redactForEgress(
+      "brain-okf-export",
+      {
+        manifest: built.manifest,
+        // The two reserved files rendered FROM the manifest are re-rendered
+        // after redaction below, so only the per-page files and the log are
+        // scanned as text here. The log arrives already carrying the class
+        // policy's filter, and is scanned like any other markdown the
+        // bundle carries.
+        files: built.files.filter(
+          (file) => file.path !== OKF_MANIFEST_FILENAME && file.path !== OKF_INDEX_FILENAME,
+        ),
+      },
+      { declared: declared.hide },
+    );
     if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
 
     const files: OkfBundleFile[] = [
@@ -188,7 +195,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const bundle: OkfBundle = { manifest: verdict.payload.manifest, files };
 
-    writeOkfBundle(out, bundle, { force: flags["force"] === true });
+    const left = writeOkfBundle(out, bundle, { force: flags["force"] === true });
     process.stdout.write(
       `wrote OKF bundle to ${out} (${bundle.manifest.pages.length} page(s), ` +
         `${bundle.manifest.log_days} log day(s))\n`,
@@ -212,8 +219,10 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
         process.stderr.write(citationOmissionNotice(droppedCitations));
       }
     }
+    process.stderr.write(leftFromEarlierExportNotice(left));
     if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
     if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+    process.stderr.write(declared.notice());
   } catch (exc) {
     return fail(`okf-export failed: ${(exc as Error).message ?? exc}`);
   }

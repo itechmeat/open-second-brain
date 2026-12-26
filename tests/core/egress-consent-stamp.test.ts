@@ -51,6 +51,7 @@ describe("the egress consent stamp", () => {
     for (const grant of CONSENT_STAMP_GRANT_VALUES) {
       const verdict = stampEgressConsent({
         site: SITE,
+        policy: { declared: "not-applied" },
         payloadClass: PAYLOAD_CLASS,
         payload: { body: "a page body" },
         env: { [CONSENT_STAMP_ENV]: grant, [CONSENT_STAMP_KILL_ENV]: "1" },
@@ -62,6 +63,7 @@ describe("the egress consent stamp", () => {
   test("the kill switch refuses even when the grant is absent", () => {
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: "a page body" },
       env: { [CONSENT_STAMP_KILL_ENV]: "1" },
@@ -79,6 +81,7 @@ describe("the egress consent stamp", () => {
     for (const value of ["1", "true", "0", "false", "off", "please", " "]) {
       const verdict = stampEgressConsent({
         site: SITE,
+        policy: { declared: "not-applied" },
         payloadClass: PAYLOAD_CLASS,
         payload: { body: "a page body" },
         env: { [CONSENT_STAMP_ENV]: "true", [CONSENT_STAMP_KILL_ENV]: value },
@@ -93,6 +96,7 @@ describe("the egress consent stamp", () => {
     // untrimmed presence rule the grant check applies to its own value.
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: "a page body" },
       env: { [CONSENT_STAMP_ENV]: "true", [CONSENT_STAMP_KILL_ENV]: "  " },
@@ -105,6 +109,7 @@ describe("the egress consent stamp", () => {
   test("a refusal discloses the payload class", () => {
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: "a page body" },
       env: { [CONSENT_STAMP_KILL_ENV]: "1" },
@@ -119,6 +124,7 @@ describe("the egress consent stamp", () => {
   test("a grant with no kill switch issues a stamp", () => {
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: "a page body" },
       env: { [CONSENT_STAMP_ENV]: "true" },
@@ -132,6 +138,7 @@ describe("the egress consent stamp", () => {
   test("no grant is a refusal, not a silent stamp", () => {
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: "a page body" },
       env: {},
@@ -148,6 +155,7 @@ describe("the egress consent stamp", () => {
     // the problem and lists what grants.
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: "a page body" },
       env: { [CONSENT_STAMP_ENV]: "yes" },
@@ -164,6 +172,7 @@ describe("the egress consent stamp", () => {
   test("the stamped payload is the redacted one: what would leave, not what was meant to", () => {
     const verdict = stampEgressConsent({
       site: SITE,
+      policy: { declared: "not-applied" },
       payloadClass: PAYLOAD_CLASS,
       payload: { body: `the key is ${FAKE_VENDOR_KEY}` },
       env: { [CONSENT_STAMP_ENV]: "true" },
@@ -180,6 +189,7 @@ describe("the egress consent stamp", () => {
     for (const env of cases) {
       const verdict = stampEgressConsent({
         site: SITE,
+        policy: { declared: "not-applied" },
         payloadClass: PAYLOAD_CLASS,
         payload: { body: "a page body" },
         env,

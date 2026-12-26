@@ -276,6 +276,11 @@
       "failSoft": true
     },
     {
+      "name": "declaredPatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
+    {
       "name": "storeCheck",
       "module": "src/core/brain/doctor/store-check.ts",
       "failSoft": true
@@ -287,6 +292,11 @@
     },
     {
       "name": "ruleSubjectsCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "ruleRestoreCheck",
       "module": "src/core/brain/doctor/rule-subjects-check.ts",
       "failSoft": true
     },
@@ -443,6 +453,11 @@
       "failSoft": true
     },
     {
+      "name": "declaredPatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
+    {
       "name": "storeCheck",
       "module": "src/core/brain/doctor/store-check.ts",
       "failSoft": true
@@ -518,6 +533,11 @@
       "failSoft": true
     },
     {
+      "name": "ruleRestoreCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
       "name": "repairsCheck",
       "module": "src/core/brain/doctor/repairs-check.ts",
       "failSoft": true
@@ -525,6 +545,11 @@
     {
       "name": "mcpTokenAgentCheck",
       "module": "src/core/brain/doctor/mcp-token-agent-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "privacyMarkerCheck",
+      "module": "src/core/brain/doctor/privacy-marker-check.ts",
       "failSoft": true
     },
     {
@@ -535,6 +560,11 @@
   ],
   "storeOnly": [
     {
+      "name": "declaredPatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
+    {
       "name": "storeCheck",
       "module": "src/core/brain/doctor/store-check.ts",
       "failSoft": true
@@ -610,6 +640,11 @@
       "failSoft": true
     },
     {
+      "name": "ruleRestoreCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
       "name": "repairsCheck",
       "module": "src/core/brain/doctor/repairs-check.ts",
       "failSoft": true
@@ -617,6 +652,11 @@
     {
       "name": "mcpTokenAgentCheck",
       "module": "src/core/brain/doctor/mcp-token-agent-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "privacyMarkerCheck",
+      "module": "src/core/brain/doctor/privacy-marker-check.ts",
       "failSoft": true
     }
   ]

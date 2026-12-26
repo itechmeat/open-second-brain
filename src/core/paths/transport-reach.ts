@@ -36,6 +36,8 @@
  * named for what it measures instead.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 /** The closed vocabulary. See the module docblock for what each proves. */
 export const TRANSPORT_REACH = Object.freeze({
   /** Filesystem-equivalent access, or a request from this host. */
@@ -95,3 +97,89 @@ export function resolvedTransportReach(reach: TransportReach | undefined): Trans
  * a reader can find all of them by finding this constant.
  */
 export const MAINTENANCE_LANE_REACH: TransportReach = TRANSPORT_REACH.local;
+
+/** A host name as the lists of hosts spell it: lower case, an IPv6 address without its brackets. */
+function plainHost(hostname: string): string {
+  return hostname.toLowerCase().replace(/^\[|\]$/g, "");
+}
+
+/** Whether an endpoint host is this machine, where a provider may be reached over plain `http://`. */
+export function isLoopbackAddress(hostname: string): boolean {
+  const h = plainHost(hostname);
+  return h === "localhost" || h === "127.0.0.1" || h === "::1";
+}
+
+/** The variables that send a request to a loopback address through a proxy. */
+const PROXY_VARIABLES: ReadonlyArray<string> = Object.freeze([
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+]);
+/** The variables that name the hosts to reach directly, in the two spellings the runtime reads. */
+const NO_PROXY_VARIABLES: ReadonlyArray<string> = Object.freeze(["NO_PROXY", "no_proxy"]);
+const NO_PROXY_ALL = "*";
+
+/** Whether a proxy may stand between this process and `host`; in doubt it does. */
+function proxyMayApply(env: Readonly<Record<string, string | undefined>>, host: string): boolean {
+  const set = (name: string): string => env[name]?.trim() ?? "";
+  const proxied = Object.keys(env).some(
+    (name) => PROXY_VARIABLES.includes(name.toLowerCase()) && set(name) !== "",
+  );
+  if (!proxied) return false;
+  const exempt = NO_PROXY_VARIABLES.map(set).filter((list) => list !== "");
+  return (
+    exempt.length === 0 ||
+    !exempt.every((list) => {
+      const entries = list.split(",").map((entry) => entry.trim().toLowerCase());
+      return entries.includes(NO_PROXY_ALL) || entries.includes(host);
+    })
+  );
+}
+
+/**
+ * Whether a text sent to `baseUrl` leaves this machine. It stays only on a
+ * loopback host that no proxy variable applies to: the runtime hands a
+ * loopback request to the proxy too. Every other address is outside, one in a
+ * private network included, and so is an address that cannot be read. The
+ * providers refuse redirects, so the configured address is the one that gets
+ * the text.
+ *
+ * `env` is the environment the request is made in, which names the proxy.
+ */
+export function endpointLeavesMachine(
+  baseUrl: string | null | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (!baseUrl || !URL.canParse(baseUrl)) return true;
+  const { hostname } = new URL(baseUrl);
+  return !isLoopbackAddress(hostname) || proxyMayApply(env, plainHost(hostname));
+}
+
+/** Set while the request running now may only read (see {@link runAsReader}). */
+const readerRequest = new AsyncLocalStorage<boolean>();
+
+/**
+ * Run `fn` as the work of a request that may only read when `reading`, and
+ * as it is otherwise. What a first use keeps for later (the device id and
+ * the installation secret of the machine's configuration, a page seeded
+ * with its default, the record of a background index run) asks
+ * {@link readerRequestRuns} and keeps nothing for such a request, so no
+ * reader below it needs a parameter of its own. Holds across awaits.
+ */
+export function runAsReader<T>(reading: boolean, fn: () => T): T {
+  return reading ? readerRequest.run(true, fn) : fn();
+}
+
+/**
+ * Run `fn` outside the scope of {@link runAsReader}: for the one record a
+ * request that may only read adds all the same, the ledger of paid model
+ * calls, which a machine without a device id could not write.
+ */
+export function runAsRecorder<T>(fn: () => T): T {
+  return readerRequest.run(false, fn);
+}
+
+/** Whether the work running now belongs to a request that may only read. */
+export function readerRequestRuns(): boolean {
+  return readerRequest.getStore() === true;
+}

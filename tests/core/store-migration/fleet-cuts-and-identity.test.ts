@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
-import { legacyLogSeed } from "../../../src/core/brain/vault-seed.ts";
+import { legacyLogSeed } from "../../../src/core/brain/log-jsonl.ts";
 import { AUTO_LEGACY_REMOVAL_ENV } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { ulidFromSeed } from "../../../src/core/store/ulid.ts";

@@ -49,6 +49,7 @@
 import {
   defaultConfigPath,
   discoverConfig,
+  promptMemoryDeferred,
   resolveRecallInjectCaps,
   resolveRecallInjectDedupe,
   resolveRecallInjectEnabled,
@@ -376,7 +377,7 @@ async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
-  if (!resolveRecallInjectEnabled()) return;
+  if (!resolveRecallInjectEnabled() || promptMemoryDeferred()) return;
 
   const startedAt = Date.now();
   const ceilingMs = resolveHookCeilingMs();

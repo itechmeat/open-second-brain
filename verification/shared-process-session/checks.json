@@ -1,0 +1,108 @@
+{
+  "checks": [
+    {
+      "id": "lost-once",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "lostOnce",
+      "maxSteps": 9
+    },
+    {
+      "id": "lost-once-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "sentAgain",
+      "name": "lostOnce",
+      "maxSteps": 9,
+      "guards": "lost-once"
+    },
+    {
+      "id": "lost-once-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverLostAfterRun",
+      "maxSteps": 9,
+      "guards": "lost-once"
+    },
+    {
+      "id": "not-run-is-not-run",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "notRunIsNotRun",
+      "maxSteps": 8
+    },
+    {
+      "id": "not-run-is-not-run-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "lateTurn",
+      "name": "notRunIsNotRun",
+      "maxSteps": 8,
+      "guards": "not-run-is-not-run"
+    },
+    {
+      "id": "not-run-is-not-run-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverToldNotRun",
+      "maxSteps": 8,
+      "guards": "not-run-is-not-run"
+    },
+    {
+      "id": "idle-keeps",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "idleKeeps",
+      "maxSteps": 8
+    },
+    {
+      "id": "idle-keeps-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "blindIdle",
+      "name": "idleKeeps",
+      "maxSteps": 8,
+      "guards": "idle-keeps"
+    },
+    {
+      "id": "idle-keeps-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverAskedWhileFree",
+      "maxSteps": 8,
+      "guards": "idle-keeps"
+    },
+    {
+      "id": "kept-until-its-end",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "keptUntilItsEnd",
+      "maxSteps": 8
+    },
+    {
+      "id": "kept-until-its-end-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "handOverEnds",
+      "name": "keptUntilItsEnd",
+      "maxSteps": 8,
+      "guards": "kept-until-its-end"
+    },
+    {
+      "id": "kept-until-its-end-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverTwoServe",
+      "maxSteps": 8,
+      "guards": "kept-until-its-end"
+    }
+  ]
+}

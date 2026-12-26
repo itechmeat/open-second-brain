@@ -17,6 +17,7 @@ import { describe, expect, test } from "bun:test";
 import {
   applyCrossEncoderRerank,
   type ApplyCrossEncoderRerankOptions,
+  rerankTextLeavesMachine,
   type RerankTelemetryEvent,
 } from "../../../src/core/search/rerank/index.ts";
 import type { RerankProvider } from "../../../src/core/search/rerank/contract.ts";
@@ -320,4 +321,23 @@ describe("what the openai-compat kind sends", () => {
       expect(out).toBe(results);
     }
   });
+});
+
+test("a candidate leaves the machine when one endpoint of the reranker is another machine", () => {
+  const local = { baseUrl: "http://127.0.0.1:9/v1" };
+  const hosted = { baseUrl: "https://rerank.invalid/v1" };
+  const model = (decisionModel: unknown) => ({ kind: "decision-model", decisionModel });
+  for (const [config, leaves] of [
+    [{ kind: "local", baseUrl: null }, false],
+    [{ kind: "openai-compat", ...local }, false],
+    [{ kind: "openai-compat", ...hosted }, true],
+    [model(local), false],
+    [model(hosted), true],
+    [model({ ...hosted, providers: [local, local] }), false],
+    [model({ ...local, providers: [local, hosted] }), true],
+    [model({ ...local, providers: [hosted, local] }), true],
+    [model(null), true],
+  ] as const) {
+    expect(rerankTextLeavesMachine(config as unknown as ResolvedRerankConfig, {})).toBe(leaves);
+  }
 });

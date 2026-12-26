@@ -9,7 +9,7 @@ module retiredStaysRow {
   pure val READERS = Set(1, 2)
   pure val RECORDS = Set(
     "retire-agent", "retire-model", "owner-reject", "owner-write",
-    "merge-local", "merge-stale", "create",
+    "merge-local", "merge-stale", "create", "restore",
   )
 
   type Reg = { value: str, auth: str, stamp: int, rec: str, kind: str }
@@ -95,6 +95,9 @@ module retiredStaysRow {
     else if (x == "create")
       { id: "C", kind: "create", auth: "agent", stamp: 5,
         value: "W2", extra: "P2", target: "K" }
+    else if (x == "restore")
+      { id: "S", kind: "restore", auth: "agent", stamp: 6,
+        value: "confirmed", extra: "-", target: "K" }
     else NO_REC
 
   pure def initialRecords(choice: str): List[Stored] = {
@@ -104,6 +107,16 @@ module retiredStaysRow {
       value: "stale-no-evidence", extra: "-", target: "K" }
     if (choice == "retired") [k, r] else [k]
   }
+
+  /**
+   * A restore of the owner ends the retirements before it, one that arrives
+   * later included, so the rule reads as the restore left it.
+   */
+  pure def readRestored(sc: Scene, restored: bool): Scene =
+    if (restored and sc.st.value == "retired") {
+      val back: Reg = { value: "confirmed", auth: "agent", stamp: 6, rec: "S", kind: "restore" }
+      { ...sc, st: back, reason: { ...back, value: "-" } }
+    } else sc
 
   pure def stepFold(acc: Scene, rr: Stored, rule: str): Scene = {
     val wasRetired = acc.st.value == "retired"
@@ -159,13 +172,22 @@ module retiredStaysRow {
       else
         { ...base, st: st, reason: reason, words: words, principle: principle,
           createApplied: true }
+    } else if (rr.kind == "restore") {
+      // The command refuses a rule that is not retired and one the owner retired.
+      if (not(wasRetired) or base.retAuth.value == "human") base
+      else {
+        val st = setReg(base.st, rr.value, rr.auth, rr.stamp, rr.id, rr.kind)
+        val reason = setReg(base.reason, "-", rr.auth, rr.stamp, rr.id, rr.kind)
+        { ...base, st: st, reason: reason }
+      }
     } else base
-    val newLife = folded.createApplied and folded.everRetired
-      and folded.retAuth.value != "human"
-      and folded.st.value == "confirmed" and folded.st.kind == "create"
-      and folded.reason.value == "-" and folded.words.value == "W2"
-      and folded.principle.value == "P2"
-    { ...folded, createNewLife: newLife }
+    val out = readRestored(folded, acc.st.kind == "restore")
+    val newLife = out.createApplied and out.everRetired
+      and out.retAuth.value != "human"
+      and out.st.value == "confirmed" and out.st.kind == "create"
+      and out.reason.value == "-" and out.words.value == "W2"
+      and out.principle.value == "P2"
+    { ...out, createNewLife: newLife }
   }
 
   pure def view(sc: Scene): Obs =
@@ -213,7 +235,8 @@ module retiredStaysRow {
 
   pure def holdsOne(o: Obs): bool = {
     val ownerRejectHeld =
-      if (o.sawOwnerReject and o.statusWinnerKind != "owner-write")
+      if (o.sawOwnerReject and o.statusWinnerKind != "owner-write"
+          and o.statusWinnerKind != "restore")
         o.status == "retired" and o.statusWinnerKind == "owner-reject"
       else true
     not(o.badRevival) and not(o.badNewLife) and ownerRejectHeld

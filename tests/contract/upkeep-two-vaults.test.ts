@@ -253,9 +253,11 @@ test("a payload is collected, and an import admitted, by the vault and the confi
   for (const env of [a, b]) {
     mkdirSync(join(env.parent, "home"), { recursive: true });
     nameInEnvironment(env);
-    const ref = new PayloadRegistry({ vault: env.vault, maxInlineChars: 10 }).externalizeOversized(
-      `text ${"QkNE".repeat(300)}`,
-    ).payloads[0]!.ref;
+    const ref = new PayloadRegistry({
+      vault: env.vault,
+      maxInlineChars: 10,
+      declared: undefined,
+    }).externalizeOversized(`text ${"QkNE".repeat(300)}`).payloads[0]!.ref;
     const file = payloadPath(env.vault, ref.slice("osb-payload://".length));
     const old = new Date(Date.now() - PAYLOAD_GC_GRACE_MS - 60_000);
     utimesSync(file, old, old);

@@ -53,7 +53,7 @@ export {
   SESSION_FILE_EXTENSION,
 } from "../../paths/index.ts";
 export type { SessionAdapterId, SessionToolCall, SessionTurn } from "../../paths/index.ts";
-import type { SessionTurn } from "../../paths/index.ts";
+import type { SessionTurn, TranscriptPlace, TranscriptRead } from "../../paths/index.ts";
 
 export interface SessionAdapter {
   /**
@@ -73,6 +73,14 @@ export interface SessionAdapter {
   detect(firstLine: string): boolean;
   /** Stream normalised turns from a single .jsonl file. */
   iterate(path: string): AsyncIterable<SessionTurn>;
+  /**
+   * Read on from `place`, `null` for the first look: a part of the file, never
+   * all of a large one. A last line without its end is left for the next look.
+   * Only an adapter whose format tells typed requests and failed calls has it.
+   */
+  readOn?(path: string, place: TranscriptPlace | null): TranscriptRead;
+  /** The turn whose line begins at `offset`, or `null`. */
+  readTurnAt?(path: string, offset: number): SessionTurn | null;
 }
 
 /**

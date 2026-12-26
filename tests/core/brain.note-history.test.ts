@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
+import { openProjectHistory } from "../../src/core/project-history/index.ts";
 import { decomposeNoteHistory } from "../../src/core/project-history/note-history.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -69,6 +70,48 @@ describe("decomposeNoteHistory", () => {
     expect(result.phases[1]!.commitCount).toBe(1);
     expect(result.phases[1]!.subjects).toEqual(["revisit topic"]);
   });
+
+  test("the awaited form gives the history of the synchronous one", async () => {
+    commitFileAt("notes/topic.md", "v1", "start topic", "2026-05-01T10:00:00Z");
+    commitFileAt("notes/topic.md", "v2", "revisit topic", "2026-05-12T10:00:00Z");
+    const { decomposeNoteHistoryAwaited } = await openProjectHistory().noteHistory();
+    for (const [at, note] of [
+      [repo, "notes/topic.md"],
+      [repo, "notes/none.md"],
+      [tmp, "notes/topic.md"],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop
+      expect(await decomposeNoteHistoryAwaited(at, note, { repoPath: at })).toEqual(
+        decomposeNoteHistory(at, note, { repoPath: at }),
+      );
+    }
+  });
+
+  // POSIX only: the git that is stopped is a `sh` script.
+  test.skipIf(process.platform === "win32")(
+    "a git that is stopped while it reads the log reads as no history available, not as no commits",
+    async () => {
+      commitFileAt("notes/topic.md", "v1", "start topic", "2026-05-01T10:00:00Z");
+      const { decomposeNoteHistoryAwaited } = await openProjectHistory().noteHistory();
+      const bin = join(tmp, "bin");
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, "git"),
+        '#!/bin/sh\nfor word in "$@"; do [ "$word" = log ] && kill -9 $$; done\necho .git\n',
+        { mode: 0o755 },
+      );
+      const saved = process.env["PATH"];
+      process.env["PATH"] = `${bin}${delimiter}${saved ?? ""}`;
+      try {
+        const result = await decomposeNoteHistoryAwaited(repo, "notes/topic.md");
+        expect(result.reason).toContain("no history available");
+        expect(result.available).toBe(false);
+      } finally {
+        if (saved === undefined) delete process.env["PATH"];
+        else process.env["PATH"] = saved;
+      }
+    },
+  );
 
   test("keeps closely-spaced commits in a single phase", () => {
     commitFileAt("notes/topic.md", "v1", "a", "2026-05-01T10:00:00Z");

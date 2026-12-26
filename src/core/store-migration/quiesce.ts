@@ -139,7 +139,7 @@ export function holdGateFor(
   options: HoldGateOptions = {},
 ): void {
   requireMembers(at, GATE_MEMBERS, GATE_CONSUMER);
-  // Read before the lock: on Windows it is a PowerShell query.
+  // Read before the lock: it can cost an external query.
   const started = at.processStartIdentity(at.pid);
   withGateLock(at, () => holdUnderLock(vault, at, runId, started, options));
 }

@@ -189,26 +189,35 @@ describe("family 3 — continuity records", () => {
 
   test("keep the dedup id stable across channels — provenance must not re-identify", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    const viaCli = buildContinuityRecord({
-      kind: "context_receipt",
-      createdAt: "2026-05-01T10:00:00Z",
-      payload: { note: "checkpoint" },
-    });
+    const viaCli = buildContinuityRecord(
+      {
+        kind: "context_receipt",
+        createdAt: "2026-05-01T10:00:00Z",
+        payload: { note: "checkpoint" },
+      },
+      null,
+    );
     setOriginChannel(ORIGIN_CHANNEL.mcpTool);
-    const viaMcp = buildContinuityRecord({
-      kind: "context_receipt",
-      createdAt: "2026-05-01T10:00:00Z",
-      payload: { note: "checkpoint" },
-    });
+    const viaMcp = buildContinuityRecord(
+      {
+        kind: "context_receipt",
+        createdAt: "2026-05-01T10:00:00Z",
+        payload: { note: "checkpoint" },
+      },
+      null,
+    );
     expect(viaMcp.id).toBe(viaCli.id);
     expect(viaMcp.originChannel).not.toBe(viaCli.originChannel);
   });
 
   test("stamp `unset` when no entry point claimed the process", () => {
-    const record = buildContinuityRecord({
-      kind: "context_receipt",
-      createdAt: "2026-05-01T10:00:00Z",
-    });
+    const record = buildContinuityRecord(
+      {
+        kind: "context_receipt",
+        createdAt: "2026-05-01T10:00:00Z",
+      },
+      null,
+    );
     expect(record.originChannel).toBe(ORIGIN_CHANNEL_UNSET);
   });
 });

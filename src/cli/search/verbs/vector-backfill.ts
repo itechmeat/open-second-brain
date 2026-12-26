@@ -59,7 +59,7 @@ import { isoSecond } from "../../../core/paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { advisoryIsLegal, emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { shellQuote } from "../../cron-recipe.ts";
+import { shellQuote } from "../../../core/text/index.ts";
 import { onInterrupt, reportInterrupted } from "../../interrupt.ts";
 import { info, ok } from "../../output.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
@@ -183,6 +183,8 @@ function jsonForResult(result: VectorBackfillResult): Record<string, unknown> {
     capability_code: result.capability.code,
     chunks_total: result.chunksTotal,
     pending: result.pending,
+    ...(result.withheld === null ? {} : { withheld: result.withheld }),
+    ...(result.changedSinceIndex === 0 ? {} : { changed_since_index: result.changedSinceIndex }),
     embedded: result.embedded,
     retries: result.retries,
     // Null rather than zero when the model carries no known price: a
@@ -241,6 +243,12 @@ async function renderHuman(
   } else {
     ok(
       `vector-backfill dry-run: ${result.pending} of ${result.chunksTotal} chunk(s) have no vector`,
+    );
+  }
+  if (result.withheld !== null) info(`  not embedded: ${result.withheld.detail}`);
+  if (result.changedSinceIndex > 0) {
+    info(
+      `  waiting for the next index run: ${result.changedSinceIndex} chunk(s) of pages changed since the last one`,
     );
   }
   if (result.pathPrefixes.length > 0) info(`  scope: ${result.pathPrefixes.join(", ")}`);

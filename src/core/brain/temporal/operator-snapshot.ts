@@ -32,20 +32,26 @@ import {
 } from "../../store-migration/upgrade-state.ts";
 import type { SelfHealUpgradeFailure } from "../../store-migration/index.ts";
 import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../../store/store-only.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath } from "../paths.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
 import { brainConfigExists } from "../policy/load.ts";
-import { buildReviewCandidates } from "./review-candidates.ts";
+import { buildReviewCandidates, type BuildReviewCandidatesOptions } from "./review-candidates.ts";
 import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts";
 import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
-import { findStaleEntries } from "./stale-watch.ts";
+import { findStaleEntries, type FindStaleEntriesOptions } from "./stale-watch.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,
+  STORE_SET_ASIDE_CODE,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
 import { machineStateRoot } from "../../state/machine-state.ts";
@@ -280,6 +286,10 @@ export interface BuildOperatorSnapshotOptions {
   readonly withholdsPrivate?: boolean;
   /** The form of one log entry the caller may see, or `null` for none, for the stale scan. */
   readonly entryAtReach?: LogEntryAtReach;
+  /** Gives a rule the figures the caller may see, for the stale scan. */
+  readonly ruleShown?: FindStaleEntriesOptions["ruleShown"];
+  /** Gives the preview of a dream the uses the caller may see. */
+  readonly dreamOperations?: BuildReviewCandidatesOptions["dreamOperations"];
   /**
    * Whether the day-log file at this vault-relative path shows the caller
    * something. Read only below local reach, where a file it does not vouch
@@ -349,7 +359,17 @@ async function buildOperatorSnapshotBody(
   }
   const searchIndexPresent = searchDbPath !== null && existsSync(searchDbPath);
   if (!configPresent) {
-    problem("state-file", "Brain config `_brain.yaml` is missing");
+    // Whether a store holds records may rest on private ones alone.
+    const aside =
+      vault === null || opts.withholdsPrivate === true
+        ? null
+        : storeSetAside({ vault, configPath });
+    if (aside !== null)
+      problem(
+        STORE_SET_ASIDE_CODE,
+        `Brain config \`_brain.yaml\` is missing; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`,
+      );
+    else problem("state-file", "Brain config `_brain.yaml` is missing");
   }
 
   // --- Store ownership (t_cfe2ce5d) ---
@@ -432,7 +452,10 @@ async function buildOperatorSnapshotBody(
         withholdsPrivate: opts.withholdsPrivate === true,
         ...(opts.entryAtReach !== undefined ? { entryAtReach: opts.entryAtReach } : {}),
       });
-      const stale = findStaleEntries(index, vault, cfg, { now });
+      const stale = findStaleEntries(index, vault, cfg, {
+        now,
+        ...(opts.ruleShown !== undefined ? { ruleShown: opts.ruleShown } : {}),
+      });
       const pages = [...stale.stalePreferences, ...stale.staleSignals];
       // A day file is no page a reader may ask for, so `readable` refuses
       // it: it counts by the events it holds.
@@ -462,6 +485,7 @@ async function buildOperatorSnapshotBody(
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
         ...(readable !== undefined ? { readable } : {}),
+        ...(opts.dreamOperations !== undefined ? { dreamOperations: opts.dreamOperations } : {}),
       },
       configPath,
     );

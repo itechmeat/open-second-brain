@@ -43,6 +43,7 @@ import {
   type MigrationStateRead,
   type RollbackRecordRead,
 } from "./journal.ts";
+import { RUN_STAGE, type LoggedRun, type RunStage } from "./migration-records.ts";
 import type { RunPlace } from "./place.ts";
 
 /**
@@ -140,14 +141,14 @@ export interface OtherDeviceMark {
 
 /**
  * How many of each other device's log shards are read, newest first. A
- * device's migration writes its mark (the snapshot event) as its last
- * legacy log line before it switches, after which it writes no legacy log
- * line at all, so the mark is in its newest shard; two cover a migration
- * that ran over midnight.
+ * device's migration writes its mark (the snapshot event), then the line
+ * that says its import begins, as its last legacy log lines before it
+ * switches, after which it writes no legacy log line at all, so both are in
+ * its newest shard; two cover a migration that ran over midnight.
  */
 export const MARK_SHARDS_PER_DEVICE = 2;
 
-/** How much of the end of each shard read is read: the mark is the shard's last line. */
+/** How much of the end of each shard read is read: the mark is among the shard's last lines. */
 export const MARK_TAIL_BYTES = 256 * 1024;
 
 /**
@@ -328,26 +329,10 @@ function judgeMarkScanAll(
   if (!listing.ok) {
     return { marks: [], incomplete: `the Brain log cannot be listed (${listing.error})` };
   }
-  const byDevice = new Map<string, MarkShardFile[]>();
-  for (const f of listing.files) {
-    if (f.device === "" || f.device === device) continue;
-    const list = byDevice.get(f.device) ?? [];
-    list.push(f);
-    byDevice.set(f.device, list);
-  }
-  // Shard names begin with their date, so the name orders them; the path,
-  // then the device id, break ties, so the order of the listing never
-  // changes the answer.
-  const byName = (x: MarkShardFile, y: MarkShardFile): number =>
-    x.name !== y.name ? (x.name < y.name ? 1 : -1) : x.path < y.path ? 1 : x.path > y.path ? -1 : 0;
-  const newest = [...byDevice.entries()]
-    .map(([shardId, list]) => ({ shardId, shards: list.toSorted(byName) }))
-    .toSorted((x, y) => byName(x.shards[0]!, y.shards[0]!) || (x.shardId < y.shardId ? -1 : 1))
-    .slice(0, MARK_DEVICES);
   let incomplete: string | null = null;
   const marks: OtherDeviceMark[] = [];
-  for (const { shardId, shards } of newest) {
-    for (const file of shards.slice(0, MARK_SHARDS_PER_DEVICE)) {
+  for (const { shardId, shards } of coveredShards(listing.files, device)) {
+    for (const file of shards) {
       const tail = read(file.path);
       if (!tail.ok) {
         // A mark found elsewhere still answers; none found does not.
@@ -364,7 +349,7 @@ function judgeMarkScanAll(
       // may be the mark: the read says nothing about one.
       if (tail.cutStart) {
         incomplete ??= `the log shard ${file.name} has a line too long to read back to its start`;
-      } else if (tornLastLine(tail.text)) {
+      } else if (tornLastLine(tail.text) !== null) {
         incomplete ??= `the log shard ${file.name} ends in a line sync is still writing`;
       }
     }
@@ -372,41 +357,182 @@ function judgeMarkScanAll(
   return { marks, incomplete };
 }
 
+/** The shards the bounded look reads of each device but `device`, newest first ({@link judgeMarkScan}). */
+function coveredShards(
+  files: ReadonlyArray<MarkShardFile>,
+  device: string,
+): Array<{ readonly shardId: string; readonly shards: ReadonlyArray<MarkShardFile> }> {
+  const byDevice = new Map<string, MarkShardFile[]>();
+  for (const f of files) {
+    if (f.device === "" || f.device === device) continue;
+    const list = byDevice.get(f.device) ?? [];
+    list.push(f);
+    byDevice.set(f.device, list);
+  }
+  // Shard names begin with their date, so the name orders them; the path,
+  // then the device id, break ties, so the order of the listing never
+  // changes the answer.
+  const byName = (x: MarkShardFile, y: MarkShardFile): number =>
+    x.name !== y.name ? (x.name < y.name ? 1 : -1) : x.path < y.path ? 1 : x.path > y.path ? -1 : 0;
+  return [...byDevice.entries()]
+    .map(([shardId, list]) => ({ shardId, shards: list.toSorted(byName) }))
+    .toSorted((x, y) => byName(x.shards[0]!, y.shards[0]!) || (x.shardId < y.shardId ? -1 : 1))
+    .slice(0, MARK_DEVICES)
+    .map(({ shardId, shards }) => ({ shardId, shards: shards.slice(0, MARK_SHARDS_PER_DEVICE) }));
+}
+
 /**
- * Whether the text ends in a line that is not whole: no newline after it,
- * and it does not parse. Every log append ends its line with a newline.
+ * What the log of `vault` says of the migrations of every device, this one
+ * included: each line a migration wrote there, not the newest alone. Every
+ * machine that holds the same log reads the same, which is what the order of
+ * two runs needs (`unfinishedMigrations`). The look is as bounded as
+ * {@link judgeMarkScan}'s, and what cannot be read is left out. Never throws.
+ *
+ * A snapshot whose import line may be on its way does not count as a run
+ * that has not begun to import: the shard it is in, or a newer one of the
+ * device, ends in a line that is not whole, or the newer one cannot be read.
+ * A window that does not reach the start of its shard changes nothing, since
+ * the import line comes after the snapshot. What the writer of a shard left
+ * cut in it, it ends itself ({@link ownTornShards}).
+ *
+ * A device whose shards name no migration, and whose newest one ends in a cut
+ * line that may be such a snapshot ({@link mayBeginMark}), counts as one run
+ * of which nothing else is known (`cutLine`). Any other cut line, an empty
+ * shard and one that cannot be read tell of no run: a device that has nothing
+ * to do with a migration would hold up the others.
  */
-function tornLastLine(text: string): boolean {
-  if (text === "" || text.endsWith("\n")) return false;
+export function loggedMigrationRuns(vault: string): LoggedRun[] {
+  const listing = listMarkShards(vault, "");
+  if (!listing.ok) return [];
+  return coveredShards(listing.files, "").flatMap(({ shardId, shards }) => {
+    let more = false;
+    let cutMark = false;
+    const lines = shards.flatMap((file, age) => {
+      const tail = readMarkShard(file.path);
+      const torn = tail.ok ? tornLastLine(tail.text) : null;
+      more ||= !tail.ok || torn !== null;
+      if (age === 0 && torn !== null) cutMark = mayBeginMark(torn);
+      return tail.ok ? runLinesIn(tail.text, more) : [];
+    });
+    if (lines.length > 0) return [{ device: shardId, lines }];
+    const unsaid = { at: null, stage: RUN_STAGE.unsaid };
+    return cutMark ? [{ device: shardId, cutLine: true, lines: [unsaid] }] : [];
+  });
+}
+
+/**
+ * The log shards of `device` in this look that end in a line that is not
+ * whole. A machine asks it for its own ones: its write was cut there, so an
+ * import that line was to announce never began. Only on a machine that was set
+ * up again under its old name can sync still be bringing the rest of a shard.
+ */
+export function ownTornShards(vault: string, device: string): string[] {
+  const listing = listMarkShards(vault, "");
+  if (!listing.ok) return [];
+  const own = listing.files.filter((file) => file.device === device);
+  return coveredShards(own, "").flatMap(({ shards }) =>
+    shards.flatMap(({ path }) => {
+      const tail = readMarkShard(path);
+      return tail.ok && tornLastLine(tail.text) !== null ? [path] : [];
+    }),
+  );
+}
+
+/**
+ * The line that is not whole at the end of the text, or null: no newline
+ * after it, and it does not parse. Every log append ends its line with a
+ * newline.
+ */
+function tornLastLine(text: string): string | null {
+  if (text === "" || text.endsWith("\n")) return null;
   const last = text.slice(text.lastIndexOf("\n") + 1);
-  if (last.trim() === "") return false;
+  if (last.trim() === "") return null;
   try {
     JSON.parse(last);
-    return false;
+    return null;
   } catch {
-    return true;
+    return last;
+  }
+}
+
+/** The time a log line begins with, every digit a zero. */
+const MARK_TIME = "0000-00-00T00:00:00Z";
+
+/**
+ * How the snapshot line of a store migration begins, as far as every one of
+ * them is the same: the log writes the fields in this order, and the run id of
+ * a snapshot begins with its reason.
+ */
+const MARK_BEGIN =
+  `{"ts":"${MARK_TIME}","kind":"${BRAIN_LOG_EVENT_KIND.snapshot}",` +
+  `"payload":{"run_id":"${BRAIN_SNAPSHOT_REASON.storeMigration}-`;
+
+/**
+ * Whether the cut line `cut` can be the beginning of the snapshot line of a
+ * store migration: the two agree as far as the shorter one goes.
+ */
+function mayBeginMark(cut: string): boolean {
+  const timeEnd = MARK_BEGIN.indexOf(MARK_TIME) + MARK_TIME.length;
+  const begin = cut.slice(0, timeEnd).replace(/\d/g, "0") + cut.slice(timeEnd);
+  return begin.startsWith(MARK_BEGIN) || MARK_BEGIN.startsWith(begin);
+}
+
+/** One log line as this look reads it. */
+interface LogRow {
+  readonly ts?: unknown;
+  readonly kind?: unknown;
+  readonly payload?: Record<string, unknown>;
+}
+
+const timeOf = (row: LogRow): number | null => {
+  const at = typeof row.ts === "string" ? Date.parse(row.ts) : Number.NaN;
+  return Number.isFinite(at) ? at : null;
+};
+
+/** Whether `row` is the snapshot event of a store migration. */
+const isMark = (row: LogRow): boolean =>
+  row.kind === BRAIN_LOG_EVENT_KIND.snapshot &&
+  row.payload?.["reason"] === BRAIN_SNAPSHOT_REASON.storeMigration;
+
+/** The rows of a shard's tail that name a store migration, newest first. */
+function* migrationRowsIn(text: string): Generator<LogRow> {
+  // The word is in the reason of the snapshot and in the kind of the import.
+  if (!text.includes(BRAIN_SNAPSHOT_REASON.storeMigration)) return;
+  for (const line of text.split("\n").toReversed()) {
+    if (!line.includes(BRAIN_SNAPSHOT_REASON.storeMigration)) continue;
+    let row: unknown;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue; // a torn or foreign line: not the event
+    }
+    if (typeof row === "object" && row !== null) yield row as LogRow;
   }
 }
 
 /** The newest `store-migration` snapshot event in the tail of one shard, or null. */
 function markIn(text: string, shardId: string): OtherDeviceMark | null {
-  if (!text.includes(BRAIN_SNAPSHOT_REASON.storeMigration)) return null;
-  for (const line of text.split("\n").toReversed()) {
-    if (!line.includes(BRAIN_SNAPSHOT_REASON.storeMigration)) continue;
-    try {
-      const row = JSON.parse(line) as {
-        ts?: unknown;
-        kind?: unknown;
-        payload?: Record<string, unknown>;
-      };
-      if (row.kind !== BRAIN_LOG_EVENT_KIND.snapshot) continue;
-      if (row.payload?.["reason"] !== BRAIN_SNAPSHOT_REASON.storeMigration) continue;
-      const runId = typeof row.payload["run_id"] === "string" ? row.payload["run_id"] : "";
-      const at = typeof row.ts === "string" ? Date.parse(row.ts) : Number.NaN;
-      return { device: shardId, runId, at: Number.isFinite(at) ? at : null };
-    } catch {
-      // a torn or foreign line: not the event
-    }
+  for (const row of migrationRowsIn(text)) {
+    if (!isMark(row)) continue;
+    const runId = typeof row.payload?.["run_id"] === "string" ? row.payload["run_id"] : "";
+    return { device: shardId, runId, at: timeOf(row) };
   }
   return null;
+}
+
+/**
+ * What each line a migration wrote in the tail of one shard says of how far
+ * it was; `more`: lines written after these may not have arrived.
+ */
+function runLinesIn(text: string, more: boolean): Array<LoggedRun["lines"][number]> {
+  const stageOf = (row: LogRow): RunStage | null => {
+    if (row.kind === BRAIN_LOG_EVENT_KIND.storeMigrationImport) return RUN_STAGE.importing;
+    if (!isMark(row)) return null;
+    const says = row.payload?.["import_event"] === BRAIN_LOG_EVENT_KIND.storeMigrationImport;
+    return says && !more ? RUN_STAGE.prepared : RUN_STAGE.unsaid;
+  };
+  return [...migrationRowsIn(text)].flatMap((row) => {
+    const stage = stageOf(row);
+    return stage === null ? [] : [{ at: timeOf(row), stage }];
+  });
 }

@@ -20,6 +20,7 @@
 
 import type { DoctorPolicy, DoctorWorkPort } from "../check.ts";
 import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
+import { inCoreFolder } from "../../../fs/index.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,
@@ -33,6 +34,7 @@ import {
   FrontmatterEditError,
   editFrontmatterText,
   editPageFrontmatter,
+  assertEditable,
   readPageForEdit,
 } from "../../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../../../audit/applier-capability.ts";
@@ -237,7 +239,8 @@ export interface CollectWidePermissionsOptions {
 /**
  * Scan `Brain/` for files/dirs whose POSIX mode exposes group/other
  * permissions - the `harden-permissions` targets. Symlinks are skipped
- * (a chmod would touch the link target, not the link).
+ * (a chmod would touch the link target, not the link), and so are folders
+ * of version control and keys, whose files keep the mode their tool gave.
  *
  * On Windows the walk is skipped entirely: POSIX file modes are not
  * meaningful there. Per the no-silent-fallback rule this skip is logged
@@ -282,7 +285,7 @@ export function collectWidePermissions(
       } catch {
         return;
       }
-      for (const name of names) visit(join(abs, name));
+      for (const name of names) if (!inCoreFolder(name)) visit(join(abs, name));
     }
   };
   visit(root);
@@ -381,6 +384,8 @@ function restampContentHash(
   // device-local, and the re-stamp is one record of the field.
   const storeOnly = policy.preferencesStoreOnly(vault);
   if (!storeOnly && !existsSync(path)) return false;
+  // Before the lock: its file is made beside the page.
+  if (!storeOnly) assertEditable(vault, path);
   let handle: ReturnType<typeof acquireLockSync>;
   try {
     handle = acquireLockSync(policy.preferenceLockTarget(path, slug, storeOnly, platformDirsEnv));
@@ -421,6 +426,7 @@ function restampContentHash(
 function assertRestampable(vault: string, slug: string, policy: RestampOperations): void {
   const path = preferencePath(vault, slug);
   if (policy.preferencesStoreOnly(vault) || !existsSync(path)) return;
+  assertEditable(vault, path);
   editFrontmatterText(readPageForEdit(path), { _content_hash: "0" });
 }
 
@@ -430,7 +436,7 @@ function assertRestampable(vault: string, slug: string, policy: RestampOperation
  * canonical mode is derived at apply time, keeping the operation
  * idempotent (an already-tight entry writes nothing). Returns true when
  * a chmod happened, false when the entry is gone, reached through a
- * symlink, or already owner-only.
+ * symlink, in a version control or key folder, or already owner-only.
  */
 function hardenPermissions(vault: string, relPath: string): boolean {
   let abs: string;
@@ -450,7 +456,7 @@ function hardenPermissions(vault: string, relPath: string): boolean {
   if ((st.mode & NON_OWNER_MODE_MASK) === 0) return false; // already hardened
   // `chmod` follows links: every part of the path is looked at right before
   // it, since a folder of it may have been replaced since the plan.
-  if (linkBelow(abs, vault)) return false;
+  if (linkBelow(abs, vault) || inCoreFolder(relPath)) return false;
   chmodSync(abs, isDir ? DIR_TARGET_MODE : FILE_TARGET_MODE);
   return true;
 }

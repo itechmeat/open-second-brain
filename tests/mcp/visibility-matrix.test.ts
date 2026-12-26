@@ -211,6 +211,9 @@ function patchArtifact(rel: string, frontmatter: ReadonlyArray<string>, body: st
 /** The frontmatter line that reserves a page against remote reads. */
 const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
 
+/** One the parser does not read: such a page is held as a reserved one is. */
+const UNCLEAR_LINE = `"visibility": ${REMOTE_DENY_VISIBILITY_TOKEN}`;
+
 /**
  * The reserved-page fixture: the same artifact SHAPES the owner matrix
  * seeds, tagged with the reserved visibility token instead of an `owner:`.
@@ -223,6 +226,7 @@ const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
 async function seedReservedFixture(): Promise<void> {
   const reserved = `${RESERVED_MARKER}-r`;
   const reservedOnSharedTopic = `${RESERVED_MARKER}-r2`;
+  const unclear = `${RESERVED_MARKER}-u`;
 
   writeSignal(
     vault,
@@ -243,6 +247,7 @@ async function seedReservedFixture(): Promise<void> {
   makePref("hub");
   makePref(reserved, { evidenced_by: [`[[sig-2026-05-01-${NEUTRAL_SIGNAL_SLUG}]]`] });
   makePref(reservedOnSharedTopic, { topic: SHARED_TOPIC });
+  makePref(unclear, { topic: SHARED_TOPIC });
 
   patchArtifact(`Brain/preferences/${SHARED_ID}.md`, [`title: ${SHARED_TITLE}`], "");
   patchArtifact(
@@ -251,6 +256,11 @@ async function seedReservedFixture(): Promise<void> {
     `See [[${SHARED_ID}]]. Also ${SHARED_TITLE} ${RESERVED_MARKER} here.`,
   );
   patchArtifact(`Brain/preferences/pref-${reservedOnSharedTopic}.md`, [RESERVE_LINE], "");
+  patchArtifact(
+    `Brain/preferences/pref-${unclear}.md`,
+    [UNCLEAR_LINE],
+    `See [[${SHARED_ID}]] and ${SHARED_TITLE}.`,
+  );
   patchArtifact(
     "Brain/preferences/pref-hub.md",
     [],
@@ -284,10 +294,19 @@ async function seedReservedFixture(): Promise<void> {
   writeFileSync(join(vault, "notes", "shared.md"), `# Shared\n\n${QUERY} ${PROBE_TERMS} shared\n`);
   writeFileSync(
     join(vault, "notes", `${RESERVED_MARKER}-r.md`),
-    `---\n${RESERVE_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[missing-${RESERVED_MARKER}-target]]\n`,
+    `---\n${RESERVE_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[missing-${RESERVED_MARKER}-target]]\n` +
+      `<!-- ${RESERVED_MARKER} -->\n`,
   );
 
-  for (const slug of [reserved, reservedOnSharedTopic]) {
+  writeFileSync(
+    join(vault, "notes", `${RESERVED_MARKER}-u.md`),
+    // The default scope of a search leaves out a page that says `private`, at
+    // every reach. Only this one shows that the listings ask for the reach.
+    `---\n${UNCLEAR_LINE}\ntopic: ${RESERVED_MARKER}-u\n---\n\n` +
+      `${QUERY} ${PROBE_TERMS} [[shared]] [[missing-${RESERVED_MARKER}-u]]\n<!-- ${RESERVED_MARKER} -->\n`,
+  );
+
+  for (const slug of [reserved, reservedOnSharedTopic, unclear]) {
     appendLogEvent(
       vault,
       {
@@ -321,7 +340,7 @@ async function seedReservedFixture(): Promise<void> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The fourteen surfaces `SCOPED_SURFACES` names.
+ * The fifteen surfaces `SCOPED_SURFACES` names.
  *
  * The owner matrix drives them through bespoke behavioural tests rather
  * than through its probe list, so the shared catalogue carries no recipes
@@ -368,6 +387,21 @@ const SCOPED_CALLS: ReadonlyArray<ProbeEntry> = [
         args: reservedChunkArgs,
         label: "chunk_id=reserved",
         reason: "the key-addressed drill-down over a reserved page's own chunk",
+      },
+    ],
+  },
+  {
+    name: "brain_search_fields",
+    calls: [
+      {
+        args: { list: "properties", key: "topic" },
+        label: "list=properties",
+        reason: "every value of a key the reserved pages hold too",
+      },
+      {
+        args: { list: "comments" },
+        label: "list=comments",
+        reason: "path, line and text of the comments, one of them on a reserved page",
       },
     ],
   },
@@ -430,7 +464,7 @@ function reservedChunkId(vaultDir: string): number {
   }
 }
 
-/** Every recipe this axis drives: the shared ninety-nine plus the fourteen. */
+/** Every recipe this axis drives: the shared ninety-nine plus the fifteen. */
 const ALL_ENTRIES: ReadonlyArray<ProbeEntry> = [...PROBE_ENTRIES, ...SCOPED_CALLS];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -496,10 +530,13 @@ const RECIPES_REACHING_RESERVED_CONTENT: ReadonlyArray<{
   { name: "brain_query", args: { since: "2026-05-01" } },
   { name: "brain_backlinks", args: { id: SHARED_ID } },
   { name: "second_brain_query", args: {} },
+  { name: "brain_note_links", args: { path: SHARED_ID } },
+  { name: "brain_search_fields", args: { list: "properties", key: "topic" } },
+  { name: "brain_search_fields", args: { list: "comments" } },
 ];
 
 for (const probe of RECIPES_REACHING_RESERVED_CONTENT) {
-  test(`${probe.name}: the fixture reaches the reserved page at local reach`, async () => {
+  test(`${probe.name} ${JSON.stringify(probe.args)}: the fixture reaches the reserved page at local reach`, async () => {
     expect(await drive(TRANSPORT_REACH.local, probe.name, probe.args)).toContain(RESERVED_MARKER);
   });
 }
@@ -531,12 +568,11 @@ const COVERED_TOOLS: ReadonlySet<string> = new Set(
  * The list is per RECIPE rather than per tool because a tool need not be
  * one classification: `brain_trigger operation=scan` named the pages it
  * queued while a transition did not, until the reach view joined its
- * owner view and its sources ran over the readable records.
+ * owner view and its sources ran over the readable records. It is empty
+ * since both packs leave out the links of a readable page that lead to a
+ * reserved one.
  */
-const STILL_NAMED_AT_REMOTE: ReadonlySet<string> = new Set([
-  "brain_anticipatory_context",
-  "brain_context_pack",
-]);
+const STILL_NAMED_AT_REMOTE: ReadonlySet<string> = new Set<string>();
 
 /**
  * How many recipes the fixture actually puts the reserved page in front

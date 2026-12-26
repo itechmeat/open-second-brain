@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { searchConfigOperations as hookOperations } from "../../hooks/lib/hook-vault.ts";
 import { searchConfigOperations as commandOperations } from "../../src/cli/helpers.ts";

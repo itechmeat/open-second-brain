@@ -54,7 +54,7 @@ export function ensureFts5(db: Database): void {
     // on whether FTS5 is even compiled in. We treat any failure here as
     // FTS5-unavailable rather than guessing the build flag.
     if (!/fts5|chunk_fts/i.test(msg)) {
-      throw new SearchError("INDEX_UNREADABLE", `FTS5 probe failed: ${msg}`);
+      throw new SearchError("INDEX_UNREADABLE", `FTS5 probe failed: ${msg}`, { cause: e });
     }
   }
 }

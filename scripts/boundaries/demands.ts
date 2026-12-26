@@ -13,7 +13,7 @@
  * itself are not followed, they are the same for every caller.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isDynamicImport } from "./imports.ts";
 import type { Taken } from "./export-shape.ts";

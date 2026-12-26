@@ -31,7 +31,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";

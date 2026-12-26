@@ -29,7 +29,7 @@ export const INGEST_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Ingest one text-bearing source into the brain. Supply `source_path` (vault path or URL), a `summary`, the extracted `entities`, and optional `relations`. O2B creates/updates entity pages and a per-source summary page that backlinks the source and lists its connections. Idempotent; no model, no OCR.",
+      "Ingest one text-bearing source: write or update its summary page, which backlinks the source and lists its connections, and the entity pages. Idempotent; no model, no OCR. Text that only has to be found goes into `brain_create_note`; a Markdown file of the vault is searchable without an ingest.",
     inputSchema: {
       type: "object",
       properties: {
@@ -90,6 +90,17 @@ export const INGEST_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "string",
           description:
             "Optional batch-plan id (from brain_ingest_batch_plan). When set, a successful ingest records this source into that plan's resume checkpoint.",
+        },
+        lines_read: {
+          type: "integer",
+          minimum: 0,
+          description:
+            "Optional number of lines of the source file you read. Fewer than the file has refuses the ingest.",
+        },
+        event_time: {
+          type: "string",
+          description:
+            "Optional date the source was written: YYYY-MM-DD, or an ISO 8601 time with Z or an offset. Kept beside the ingest date; search by time uses it.",
         },
         pre_extract: {
           type: "boolean",

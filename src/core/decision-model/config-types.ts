@@ -107,6 +107,8 @@ export interface ResolvedDecisionModelConfig {
   readonly keyRequired?: boolean;
   readonly allowInsecureHttp: boolean;
   readonly timeoutMs: number;
+  /** The text of the owner's declared patterns; private, printed nowhere. */
+  readonly declaredList: string | undefined;
   readonly hookBudgetMs: number;
   readonly maxStateTokens: number;
   /**

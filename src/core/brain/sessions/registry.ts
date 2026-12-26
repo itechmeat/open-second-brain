@@ -143,3 +143,48 @@ export function getAdapter(
   }
   return adapter;
 }
+
+/** What the head of a session log says of its session; a value it does not name is `null`. */
+export interface RecordedSession {
+  readonly session: string | null;
+  readonly cwd: string | null;
+}
+
+/**
+ * The session id and the working directory the head of a log names, by the
+ * format of its adapter. The log of a subagent names its parent's session
+ * and is not that session's, so it answers no id.
+ */
+export function recordedSession(adapterId: string, lines: ReadonlyArray<string>): RecordedSession {
+  const rows = lines.flatMap((line) => {
+    try {
+      const row: unknown = JSON.parse(line);
+      return isRow(row) ? [row] : [];
+    } catch {
+      return [];
+    }
+  });
+  const text = (value: unknown): string | null =>
+    typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+  const first = (read: (row: Readonly<Record<string, unknown>>) => unknown): string | null =>
+    rows.map((row) => text(read(row))).find((value) => value !== null) ?? null;
+  const inner = (row: Readonly<Record<string, unknown>>, key: string) => {
+    const value = row[key];
+    return isRow(value) ? value : {};
+  };
+  if (adapterId === "codex") {
+    const meta = (row: Readonly<Record<string, unknown>>) =>
+      row["type"] === "session_meta" ? inner(row, "payload") : {};
+    return { session: first((row) => meta(row)["id"]), cwd: first((row) => meta(row)["cwd"]) };
+  }
+  if (adapterId === "grok") {
+    return { session: first((row) => inner(row, "params")["sessionId"]), cwd: null };
+  }
+  const cwd = first((row) => row[adapterId === "opencode" ? "directory" : "cwd"]);
+  if (rows.some((row) => row["isSidechain"] === true)) return { session: null, cwd };
+  return { session: first((row) => row["sessionId"] ?? row["session_id"]), cwd };
+}
+
+function isRow(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

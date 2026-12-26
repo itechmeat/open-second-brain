@@ -305,6 +305,39 @@ describe("keyedFetch private-address guard", () => {
 });
 
 describe("createFetchTransport", () => {
+  test("an empty body is a payload error and is not cached", async () => {
+    // Compressed and cut off after its header, or simply empty: both can
+    // arrive as an empty text, and an empty text parses as JSON `null`.
+    const cut = Bun.gzipSync(Buffer.from('{"results":[]}')).subarray(0, 10);
+    const bodies: ReadonlyArray<ResponseInit & { bytes: Uint8Array<ArrayBuffer> }> = [
+      { bytes: new Uint8Array(0) },
+      { bytes: cut, headers: { "content-encoding": "gzip" } },
+    ];
+    for (const { bytes, ...init } of bodies) {
+      const server = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        fetch: () => new Response(bytes, init),
+      });
+      try {
+        const url = `http://127.0.0.1:${server.port}/api`;
+        for (const accept of ["json", "text"] as const) {
+          const cache = createMemoryResponseCache();
+          const err = await keyedFetch(
+            { apiKey: API_KEY, transport: createFetchTransport(), cache },
+            { url, accept },
+          ).catch((e) => e);
+          expect(err).toBeInstanceOf(ExternalFetchError);
+          // Older runtimes refuse the cut body while it is read, or before.
+          expect(["payload", "network"]).toContain((err as ExternalFetchError).kind);
+          expect(cache.get(normalizeRequestKey({ url, accept }))).toBeUndefined();
+        }
+      } finally {
+        await server.stop(true);
+      }
+    }
+  });
+
   test("does not follow a redirect with the key on it", async () => {
     let stolen = 0;
     const server = Bun.serve({

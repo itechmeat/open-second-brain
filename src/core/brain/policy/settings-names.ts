@@ -18,6 +18,7 @@
 import { pulseNamesValueProblem } from "../../store/setting-grammar.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
+  isOperatorOnlySetting,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
@@ -139,14 +140,12 @@ function topicSettings(): Record<string, StoreNativeSetting> {
     out[key] = {
       invalid: (value: unknown) => (rule.valid(value) ? null : `${key} must be ${rule.expected}`),
       default: rule.fallback,
-      operatorOnly: true,
     };
   }
   return out;
 }
 
-/** The store-native settings, by name (which is also the store key). */
-export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>> = Object.freeze({
+const NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>> = {
   ...boardSettings(),
   ...topicSettings(),
   // The permissions document of a store-only machine (`_permissions.yaml`
@@ -164,7 +163,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
       }
     },
     default: null,
-    operatorOnly: true,
   },
   // The vault map of a store-only machine (`_vault-map.yaml` once
   // switched): the role tokens' folder names, as the file's text.
@@ -173,7 +171,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
   [VAULT_MAP_SETTING]: {
     invalid: invalidVaultMapValue,
     default: null,
-    operatorOnly: true,
   },
   // Days without evidence of life after which a cohort device counts as
   // retired, so the legacy tree may leave the vault (change
@@ -201,7 +198,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         ? null
         : `${SETTING_SILENT_DEVICE_DAYS} must be ${SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].expected}`,
     default: SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].fallback,
-    operatorOnly: true,
   },
   // Whether the pulse board reminds agents of the notice rule in later
   // turns (change pulse-notices, design D11): in the session block beside
@@ -224,7 +220,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         ? null
         : `${SETTING_PULSE_PROJECT_ORDER} must be ${SETTING_RULES[SETTING_PULSE_PROJECT_ORDER].expected}`,
     default: SETTING_RULES[SETTING_PULSE_PROJECT_ORDER].fallback,
-    operatorOnly: true,
   },
   // The display names of the projects on the pulse board (change
   // pulse-project-names, design D1, D4.1): entries `<key> <name>`, folded
@@ -237,7 +232,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
       return problem === null ? null : `${SETTING_PULSE_PROJECT_NAMES} must be ${problem}`;
     },
     default: SETTING_RULES[SETTING_PULSE_PROJECT_NAMES].fallback,
-    operatorOnly: true,
   },
   // How many rules about the person `about-me.md` shows (change about-me).
   [SETTING_VIEW_ABOUT_ME_LIMIT]: {
@@ -256,7 +250,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         ? null
         : `${SETTING_RULES_STRIKE_LIMIT} must be ${SETTING_RULES[SETTING_RULES_STRIKE_LIMIT].expected}`,
     default: SETTING_RULES[SETTING_RULES_STRIKE_LIMIT].fallback,
-    operatorOnly: true,
   },
   // The kill switch of the content repairs (`repairs/kill-switch.ts`).
   // Operator-only: an agent must not stop the repairs that hide what a
@@ -267,9 +260,21 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         ? null
         : `${SETTING_REPAIRS_OFF} must be ${SETTING_RULES[SETTING_REPAIRS_OFF].expected}`,
     default: SETTING_RULES[SETTING_REPAIRS_OFF].fallback,
-    operatorOnly: true,
   },
-});
+};
+
+/**
+ * The store-native settings, by name (which is also the store key), those
+ * only the operator sets marked from the one list of them.
+ */
+export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(NATIVE_SETTINGS).map(([name, setting]) => [
+      name,
+      isOperatorOnlySetting(name) ? { ...setting, operatorOnly: true as const } : setting,
+    ]),
+  ),
+);
 
 function nativeTarget(name: string): SettingTarget | undefined {
   if (!Object.hasOwn(STORE_NATIVE_SETTINGS, name)) return undefined;

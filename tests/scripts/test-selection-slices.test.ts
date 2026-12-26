@@ -77,13 +77,13 @@ describe("assignments", () => {
 
   test("heaviest first to the least loaded slice, equal weights by path, ties to the lowest slice", () => {
     const equal = weights(inventory, null);
-    // 32 of 40 equal files: ceil(32 * 4 / 40) = 4 slices, filled in path order, one at a time.
+    // 32 of 40 equal files: ceil(32 * 6 / 40) = 5 slices, filled in path order, one at a time.
     const selected = inventory.slice(0, 32);
     const slices = assignSlices("linux", selected, equal);
-    expect(slices).toHaveLength(4);
-    expect(slices).toEqual([0, 1, 2, 3].map((k) => selected.filter((_, i) => i % 4 === k)));
-    // Eight of them fit one slice: ceil(8 * 4 / 40) = 1.
-    expect(assignSlices("linux", inventory.slice(0, 8), equal)).toHaveLength(1);
+    expect(slices).toHaveLength(5);
+    expect(slices).toEqual([0, 1, 2, 3, 4].map((k) => selected.filter((_, i) => i % 5 === k)));
+    // Six of them fit one slice: ceil(6 * 6 / 40) = 1.
+    expect(assignSlices("linux", inventory.slice(0, 6), equal)).toHaveLength(1);
   });
 
   test("skewed weights balance by load and every file lands exactly once", () => {

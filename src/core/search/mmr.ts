@@ -76,18 +76,16 @@ export function mmrRerank(
   const tokens = results.map((r) => tokenize(r.content));
   const remaining = results.map((_, i) => i);
   const selected: number[] = [];
+  // The greatest similarity of each candidate to what is selected so far:
+  // a pick can only raise it, so each round compares with the newest alone.
+  const maxSims = results.map(() => 0);
 
   while (remaining.length > 0) {
     let bestPos = 0;
     let bestVal = -Infinity;
     for (let k = 0; k < remaining.length; k++) {
       const idx = remaining[k]!;
-      let maxSim = 0;
-      for (const s of selected) {
-        const sim = jaccard(tokens[idx]!, tokens[s]!);
-        if (sim > maxSim) maxSim = sim;
-      }
-      const val = lambda * results[idx]!.score - (1 - lambda) * maxSim;
+      const val = lambda * results[idx]!.score - (1 - lambda) * maxSims[idx]!;
       // Strict greater keeps the earlier (higher-relevance, since input
       // is score-sorted) candidate on ties - deterministic.
       if (val > bestVal) {
@@ -95,8 +93,12 @@ export function mmrRerank(
         bestPos = k;
       }
     }
-    selected.push(remaining[bestPos]!);
+    const picked = remaining[bestPos]!;
+    selected.push(picked);
     remaining.splice(bestPos, 1);
+    for (const idx of remaining) {
+      maxSims[idx] = Math.max(maxSims[idx]!, jaccard(tokens[idx]!, tokens[picked]!));
+    }
   }
 
   return selected.map((origIdx, finalIdx) => {

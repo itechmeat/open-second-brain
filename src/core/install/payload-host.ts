@@ -29,16 +29,34 @@
  * reports no drift.
  */
 
-import { INSTALL_TARGET_ID, type InstallTargetId, deriveRuntimeAgentName } from "../paths/index.ts";
-import { buildPayload } from "./payload.ts";
+import { basename } from "node:path";
+
+import {
+  INSTALL_TARGET_ID,
+  type InstallTargetId,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
+  bunStartFlags,
+  deriveRuntimeAgentName,
+} from "../paths/index.ts";
+import { readManifest } from "./manifest.ts";
+import { buildPayload, cliArgs } from "./payload.ts";
 import { installSettingsSource, resolveInstallToolProfile } from "./settings.ts";
-import type { InstallEnv, McpPayload, McpServerEntry } from "./types.ts";
+import type {
+  InstallEnv,
+  ManifestEntry,
+  McpPayload,
+  McpServerEntry,
+  RegisteredCommand,
+} from "./types.ts";
 import type { ResolvedInstallSetting } from "./settings.ts";
 
 /** Names the runtime the generated entry was written for. */
 export const HOST_TARGET_FLAG = "--host-target";
 /** Names the tool-surface profile the generated entry selects. */
 export const TOOL_PROFILE_FLAG = "--tool-profile";
+/** Starts the server to read only; it takes no value. */
+export const READ_ONLY_FLAG = "--read-only";
 
 /**
  * The targets whose generated registration passes through
@@ -94,8 +112,104 @@ export function writtenToolProfile(
   return resolveInstallToolProfile(installSettingsSource(env), target);
 }
 
+// ----- The seat --------------------------------------------------------------
+
+/** The programs the file of the host starts now; read only where nothing else tells of the seat. */
+type Registered = () => ReadonlyArray<RegisteredCommand>;
+
 /**
- * The canonical payload with this host's dimensions baked in.
+ * Whether `target` is registered to read only: the choice of this run, else
+ * the recorded one. Where the record tells of none, an entry of ours among
+ * `registered`, the programs the file of the host starts now, is asked: a
+ * seat narrowed for another brain, or whose record is gone, is not widened
+ * by a run that says nothing of it.
+ */
+export function readsOnly(
+  target: InstallTargetId,
+  env: InstallEnv,
+  registered: Registered = () => [],
+): boolean {
+  // A named seat needs no record: the check of the wiring plans without one.
+  if (env.seat !== undefined) return env.seat === "read-only";
+  return (
+    readManifest(env.vault).installs[target]?.read_only === true ||
+    registered().some(({ command, args }) => ownFlags(command, args)?.includes(READ_ONLY_FLAG))
+  );
+}
+
+/** The entries of `payload` that the seat of `target` holds ({@link readsOnly}). */
+export function payloadForSeat(
+  target: InstallTargetId,
+  payload: McpPayload,
+  env: InstallEnv,
+  registered?: Registered,
+): McpPayload {
+  if (!readsOnly(target, env, registered)) return payload;
+  const { full } = payload;
+  // Behind `mcp`, where the writer entry has its own flag.
+  const at = full.args.length - cliArgs(full).length + 1;
+  return {
+    full: { ...full, args: full.args.toSpliced(at, 0, READ_ONLY_FLAG) },
+    writer: null,
+  };
+}
+
+/** The entries `payload` holds, each with the name it is registered under. */
+export function serversOf({
+  full,
+  writer,
+}: McpPayload): ReadonlyArray<readonly [name: string, entry: McpServerEntry]> {
+  return [[O2B_KEY_FULL, full], ...(writer === null ? [] : [[O2B_KEY_WRITER, writer] as const])];
+}
+
+/** The names a seat holds in its host. */
+export function seatNames(reading: boolean): ReadonlyArray<string> {
+  return reading ? [O2B_KEY_FULL] : [O2B_KEY_FULL, O2B_KEY_WRITER];
+}
+
+/** What a plan tells of `payload`: the command of each entry, and the entry that goes. */
+export function previewOf(payload: McpPayload): string {
+  const written = serversOf(payload).map(
+    ([name, { command, args }]) => `${name} → ${command} ${args.join(" ")}`,
+  );
+  const removed = payload.writer === null ? [`${O2B_KEY_WRITER} → removed where it is there`] : [];
+  return [...written, ...removed].join("; ");
+}
+
+/** The field of the install record that keeps the seat of `payload`. */
+export function recordedSeat({ writer }: McpPayload): Pick<ManifestEntry, "read_only"> {
+  return writer === null ? { read_only: true } : {};
+}
+
+/** What a check says of a file that holds the entries of `payload` as they should be. */
+export function matchNote({ writer }: McpPayload, what: "key" | "table"): string {
+  return writer === null
+    ? `the one O2B ${what} of a read-only seat matches the canonical payload`
+    : `both O2B ${what}s match the canonical payload`;
+}
+
+/** Whether a JSON file that holds one of our keys at least holds those of the seat, and in words. */
+export function seatNote(
+  reading: boolean,
+  hasFull: boolean,
+  hasWriter: boolean,
+  topKey: string,
+): { readonly whole: boolean; readonly note: string } {
+  const partial = "partial O2B install:";
+  if (!hasFull) return { whole: false, note: `${partial} full-server key missing` };
+  if (!reading) {
+    return hasWriter
+      ? { whole: true, note: `both O2B keys present under ${topKey}` }
+      : { whole: false, note: `${partial} writer key missing` };
+  }
+  return hasWriter
+    ? { whole: false, note: `writer key present under ${topKey}, and the seat is read-only` }
+    : { whole: true, note: `the one O2B key of a read-only seat present under ${topKey}` };
+}
+
+/**
+ * The canonical payload with this host's dimensions baked in, for the seat
+ * the host has ({@link readsOnly}).
  *
  * The profile lands on the FULL entry only. The writer entry advertises
  * five tools on every host in the table, so no ceiling can bind it and
@@ -107,6 +221,7 @@ export function payloadForHost(
   target: InstallTargetId,
   payload: McpPayload,
   env: InstallEnv,
+  registered?: Registered,
 ): McpPayload {
   const resolved = writtenToolProfile(target, env);
   if (resolved === null) {
@@ -121,13 +236,14 @@ export function payloadForHost(
     );
   }
   const profile = resolved.value;
+  const { full, writer } = payloadForSeat(target, payload, env, registered);
   return {
-    full: withArgs(payload.full, [
+    full: withArgs(full, [
       ...(profile === null ? [] : [TOOL_PROFILE_FLAG, profile]),
       HOST_TARGET_FLAG,
       target,
     ]),
-    writer: withArgs(payload.writer, [HOST_TARGET_FLAG, target]),
+    writer: writer && withArgs(writer, [HOST_TARGET_FLAG, target]),
   };
 }
 
@@ -151,8 +267,10 @@ export function payloadAsWritten(
   target: InstallTargetId,
   payload: McpPayload,
   env: InstallEnv,
+  registered?: Registered,
 ): McpPayload {
-  return carriesHostDimensions(target) ? payloadForHost(target, payload, env) : payload;
+  const written = carriesHostDimensions(target) ? payloadForHost : payloadForSeat;
+  return written(target, payload, env, registered);
 }
 
 /** One entry with `extra` appended; argument order is the byte identity. */
@@ -197,7 +315,7 @@ function withIdentity(entry: McpServerEntry, runtimeId: string): McpServerEntry 
 export function payloadWithRuntimeIdentity(payload: McpPayload, runtimeId: string): McpPayload {
   return {
     full: withIdentity(payload.full, runtimeId),
-    writer: withIdentity(payload.writer, runtimeId),
+    writer: payload.writer && withIdentity(payload.writer, runtimeId),
   };
 }
 
@@ -220,7 +338,11 @@ export function runtimeAgentNameFromPayload(payload: McpPayload, runtimeId: stri
  * enter it: a dimension only one of the two paths can see would make a
  * freshly applied install report drift against itself.
  */
-export function expectedPayloadFromEnv(env: InstallEnv, target: InstallTargetId): McpPayload {
+export function expectedPayloadFromEnv(
+  env: InstallEnv,
+  target: InstallTargetId,
+  registered?: Registered,
+): McpPayload {
   return payloadForHost(
     target,
     buildPayload({
@@ -231,71 +353,164 @@ export function expectedPayloadFromEnv(env: InstallEnv, target: InstallTargetId)
       configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"],
     }),
     env,
+    registered,
+  );
+}
+
+/** `value` as JSON with the keys of every object in one order. */
+export function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, part: unknown) =>
+    part !== null && typeof part === "object" && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+      : part,
+  );
+}
+
+/** Names the brain a registered server works with. */
+const VAULT_FLAG = "--vault";
+/** The flag of the server with the few tools that write, which takes no value. */
+const WRITER_FLAG = "--writer-only";
+/** The flags of `o2b mcp` a registration holds without a value. */
+const SWITCHES: ReadonlySet<string> = new Set([WRITER_FLAG, READ_ONLY_FLAG]);
+/** The flags of `o2b mcp` a registration holds with a value. */
+const VALUE_FLAGS: ReadonlySet<string> = new Set([VAULT_FLAG, TOOL_PROFILE_FLAG, HOST_TARGET_FLAG]);
+
+/** The variables a version of ours writes into an entry, and no other. */
+export const OWN_VARIABLES: ReadonlyArray<string> = Object.freeze([
+  "VAULT_AGENT_NAME",
+  "VAULT_TIMEZONE",
+  "OPEN_SECOND_BRAIN_CONFIG",
+  "NoDefaultCurrentDirectoryInExePath",
+]);
+
+/** A file of ours that Bun is started on, with the folder of the package before it. */
+const ENTRY_FILE_RE =
+  /^([^-].*)[\\/](?:src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts|bin[\\/]o2b\.js)$/;
+
+/**
+ * What stands after the file of ours in the arguments of Bun; null when it
+ * is started on another file, or with a flag no version of ours gives it.
+ */
+function afterEntryFile(args: ReadonlyArray<string>): ReadonlyArray<string> | null {
+  const at = args.findIndex((arg) => ENTRY_FILE_RE.test(arg));
+  if (args[0] !== "run" || at < 1) return null;
+  const [, root = ""] = ENTRY_FILE_RE.exec(args[at]!)!;
+  // The file of another machine or an older version may lie elsewhere; its form is one of these.
+  const platform = root.includes("\\") ? "win32" : "linux";
+  const flags = args.slice(1, at).join("\n");
+  const own = flags === "" || flags === bunStartFlags(root, platform).join("\n");
+  return own ? args.slice(at + 1) : null;
+}
+
+/** The names of Bun itself. Any other, `bun-with-proxy` for one, is a program of the user. */
+const BUN_RE = /^bun(?:-debug|-profile)?(?:\.exe)?$/;
+
+/**
+ * The flags of `o2b mcp` in a command a version of ours can have written,
+ * whatever their values are; null for any other command.
+ */
+function ownFlags(command: string, args: ReadonlyArray<string>): ReadonlyArray<string> | null {
+  const bun = BUN_RE.test(basename(command.replaceAll("\\", "/")));
+  let own: ReadonlyArray<string> | null = args;
+  if (bun) own = afterEntryFile(args);
+  else if (command === "cmd" && args.slice(0, 3).join(" ") === "/d /c o2b") own = args.slice(3);
+  else if (command !== "o2b") return null;
+  if (own?.[0] !== "mcp") return null;
+  const flags: string[] = [];
+  for (let at = 1; at < own.length; at += 1) {
+    const flag = own[at]!;
+    flags.push(flag);
+    if (SWITCHES.has(flag)) continue;
+    if (!VALUE_FLAGS.has(flag) || own[at + 1] === undefined) return null;
+    at += 1;
+  }
+  return flags;
+}
+
+/** Whether a version of ours can have written this command, whatever the values of its flags are. */
+export function ownCommand(command: string, args: ReadonlyArray<string>): boolean {
+  return ownFlags(command, args) !== null;
+}
+
+/** The brain the first of `servers` that names one works with. */
+export function vaultNamedBy(servers: Iterable<{ readonly args?: unknown }>): string | undefined {
+  for (const { args } of servers) {
+    if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) continue;
+    const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
+    if (typeof vault === "string") return vault;
+  }
+  return undefined;
+}
+
+/**
+ * An entry as every host is compared: the program, its arguments and its
+ * variables, an empty list of which counts as none, and under `other`
+ * whatever else stands in it, a value that is no entry included.
+ */
+export interface PlainEntry {
+  readonly command?: unknown;
+  readonly args?: unknown;
+  readonly env?: unknown;
+  readonly other?: unknown;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isEmptyObject = (value: unknown): boolean =>
+  isObject(value) && Object.keys(value).length === 0;
+
+/** `value` as a {@link PlainEntry}, without the keys the host keeps in it itself. */
+export function plainEntry(value: unknown, hostKeys: ReadonlyArray<string> = []): PlainEntry {
+  if (!isObject(value)) return { other: value };
+  const { command, args, env, ...rest } = value;
+  const other = Object.fromEntries(Object.entries(rest).filter(([key]) => !hostKeys.includes(key)));
+  return {
+    command,
+    args,
+    ...(env === undefined || isEmptyObject(env) ? {} : { env }),
+    ...(isEmptyObject(other) ? {} : { other }),
+  };
+}
+
+/** Whether a version of ours can have written `entry`: its command and its variables, and nothing else. */
+export function ownEntry({ command, args, env = {}, other }: PlainEntry): boolean {
+  return (
+    other === undefined &&
+    typeof command === "string" &&
+    Array.isArray(args) &&
+    args.every((arg) => typeof arg === "string") &&
+    ownCommand(command, args) &&
+    isObject(env) &&
+    Object.entries(env).every(
+      ([name, value]) => OWN_VARIABLES.includes(name) && typeof value === "string",
+    )
   );
 }
 
 /**
- * Strict structural equality over JSON-shaped values. Used by adapters
- * with a custom on-disk entry shape (`serializeEntry`) to compare the
- * current entry against the re-serialized canonical payload: any added,
- * removed, or changed field counts as drift, matching the
- * "drift via payload re-construction" model.
+ * Whether a version of ours can have written `entries` together: the two of
+ * a program that writes, or the one of a program that only reads.
  */
-export function deepJsonEquals(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) {
-      if (!deepJsonEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  if (
-    a !== null &&
-    b !== null &&
-    typeof a === "object" &&
-    typeof b === "object" &&
-    !Array.isArray(a) &&
-    !Array.isArray(b)
-  ) {
-    const ka = Object.keys(a as Record<string, unknown>).toSorted();
-    const kb = Object.keys(b as Record<string, unknown>).toSorted();
-    if (ka.length !== kb.length) return false;
-    for (let i = 0; i < ka.length; i++) {
-      if (ka[i] !== kb[i]) return false;
-      const k = ka[i]!;
-      if (!deepJsonEquals((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  return false;
+export function ownEntries(entries: Readonly<Record<string, PlainEntry>>): boolean {
+  if (!Object.values(entries).every(ownEntry)) return false;
+  const reading = startedCommands(entries).some(({ command, args }) =>
+    ownFlags(command, args)?.includes(READ_ONLY_FLAG),
+  );
+  const names = seatNames(reading);
+  return (
+    Object.keys(entries).length === names.length &&
+    names.every((name) => Object.hasOwn(entries, name))
+  );
 }
 
-export function payloadKeyEquals(
-  current: Record<string, unknown> | undefined,
-  expected: McpServerEntry,
-): boolean {
-  if (!current) return false;
-  if (current["command"] !== expected.command) return false;
-  const args = current["args"];
-  if (!Array.isArray(args) || args.length !== expected.args.length) return false;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] !== expected.args[i]) return false;
-  }
-  const env = current["env"];
-  if (expected.env) {
-    if (!env || typeof env !== "object") return false;
-    const e = env as Record<string, unknown>;
-    const expectedKeys = Object.keys(expected.env).toSorted();
-    const actualKeys = Object.keys(e).toSorted();
-    if (expectedKeys.length !== actualKeys.length) return false;
-    for (const k of expectedKeys) {
-      if (e[k] !== expected.env[k]) return false;
-    }
-  } else if (env !== undefined) {
-    return false;
-  }
-  return true;
+/** The programs `entries` start, with their arguments; an entry that is no command starts none. */
+export function startedCommands(
+  entries: Readonly<Record<string, PlainEntry>>,
+): ReadonlyArray<RegisteredCommand> {
+  return Object.values(entries).flatMap(({ command, args }) =>
+    typeof command === "string" && command !== ""
+      ? [{ command, args: Array.isArray(args) ? args.map(String) : [] }]
+      : [],
+  );
 }

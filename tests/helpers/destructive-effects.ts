@@ -7,7 +7,7 @@
 
 import { withDestructiveSnapshot } from "./snapshot-gate.ts";
 import { testRulePolicy } from "./rule-policy.ts";
-import { traceNoteDerivations } from "../../src/core/sources/source-cleanup.ts";
+import { removeDerivedPage, traceNoteDerivations } from "../../src/core/sources/source-cleanup.ts";
 import { storeUnreachable } from "../../src/core/upkeep/governance/store-unreachable.ts";
 import type { DestructiveSnapshotGate } from "../../src/core/brain/types.ts";
 import type {
@@ -22,6 +22,7 @@ export const SNAPSHOT_GATE: DestructiveSnapshotGate = withDestructiveSnapshot;
 export const NOTE_LIFECYCLE_EFFECTS: NoteLifecycleEffects = Object.freeze({
   snapshotGate: withDestructiveSnapshot,
   traceNoteDerivations,
+  removeDerived: removeDerivedPage,
 });
 
 /** The source cleanup effects the entries hand over. */

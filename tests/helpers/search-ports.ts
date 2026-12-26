@@ -16,7 +16,7 @@ import type { IndexRunOperations } from "../../src/core/search/indexer.ts";
 import type { PackStampReads } from "../../src/core/search/pack-stamp.ts";
 import type { RecordReads } from "../../src/core/search/query.ts";
 import type { SearchReadOperations } from "../../src/core/search/pipeline/request.ts";
-import type { WalkScope } from "../../src/core/search/walker.ts";
+import { walkVault, type WalkScope } from "../../src/core/search/walker.ts";
 
 /** The reads of memory records of a query by preference or topic. */
 export const recordReads: RecordReads = await openRules().groups("recordReads");
@@ -38,6 +38,10 @@ export const walkScope: WalkScope = {
   matchScope: policy.matchScope,
   mayDescend: policy.mayDescend,
 };
+
+/** The pages the walk of the search index takes, sorted. */
+export const walkedPages = (config: Parameters<typeof walkVault>[0]): string[] =>
+  [...walkVault(config, walkScope)].map((file) => file.relPath).toSorted();
 
 /** The cancellation check of the embedding phase. */
 export const embeddingPhase: Pick<IndexRunOperations, "throwIfAborted"> = {

@@ -44,6 +44,15 @@ export const MIGRATION_BACKUP_DIR = "backup";
 /** The copied backup-class files, under {@link MIGRATION_BACKUP_DIR}. */
 export const MIGRATION_BACKUP_FILES_DIR = "files";
 
+/**
+ * The verified copy of every sync conflict copy the migration kept and did
+ * not import, by its vault-relative path, under {@link MIGRATION_BACKUP_DIR}.
+ */
+export const MIGRATION_SYNC_COPIES_DIR = "sync-conflict-copies";
+
+/** The list of those copies, under {@link MIGRATION_BACKUP_DIR}. */
+export const MIGRATION_SYNC_COPIES_LIST = "sync-conflict-copies.json";
+
 /** Folder of the device state holding one folder per fresh (bare) vault. */
 export const FRESH_STATE_DIR = "fresh";
 

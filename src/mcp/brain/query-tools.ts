@@ -25,20 +25,22 @@ import {
   coerceFormat,
   coerceInt,
   coerceStringOptional,
+  pickSelector,
+  type Selector,
 } from "../coerce.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { openSettingReads } from "../tool-contract.ts";
 import { normalizeAgentScope } from "../../core/paths/index.ts";
-import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
+import { isPreferenceVisible, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { logEntriesAtReach } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
-import { deliveryView } from "./reach-events.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
+import { recordDelivery } from "./reach-events.ts";
 import {
+  agentQueryReads,
   serializeLogEntry,
-  shapeContribution,
   shapePreferencePayload,
   shapeSignalPayload,
 } from "./query-serialize.ts";
@@ -75,10 +77,11 @@ const AS_OF_FORMS = "an ISO-8601 instant or YYYY-MM-DD date";
  * `queryByRuleTopic` has taken a `now` option since C5 and this handler
  * dropped it, so an agent could ask to SEE lapsed memories
  * (`show_expired`) but never to ask what the brain held at an instant.
- * Only topic mode runs that filter, so an `at` supplied beside
- * `preference` / `since` is refused rather than quietly ignored, and an
- * unparseable one is refused rather than coerced to the wall clock -
- * which would answer a different question without saying so.
+ * Only topic mode runs that filter, so an `at` supplied without a
+ * `topic` is refused, and beside one that is not applied the receipt
+ * names it, rather than quietly ignored. An unparseable one is refused
+ * rather than coerced to the wall clock - which would answer a different
+ * question without saying so.
  */
 const EXPIRY_ARG_SCOPE = "only applies to topic mode (the expiration filter runs there)";
 
@@ -109,11 +112,37 @@ function coerceAsOf(args: Record<string, unknown>, topicMode: boolean): Date | n
   return new Date(atMs);
 }
 
+/** The most ids one call reads. */
+const QUERY_IDS_MAX = 20;
+
+/** The asked ids, `null` when none is sent. An empty list counts as not sent, as an empty text does. */
+function coerceIds(args: Record<string, unknown>): ReadonlyArray<string> | null {
+  const ids = coerceStrList(args, "ids");
+  if (ids.length > QUERY_IDS_MAX) {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `brain_query: 'ids' takes at most ${QUERY_IDS_MAX} ids; got ${ids.length}`,
+    );
+  }
+  return ids.length > 0 ? ids : null;
+}
+
+/** What the read of one selector gives. */
+interface QueryOutcome {
+  /** The caller gets something out of it. */
+  readonly found: boolean;
+  /** The rows the telemetry counts. */
+  readonly count: number;
+  /** The answer, or for a preference that is not there its refusal. */
+  readonly answer: Record<string, unknown> | Error;
+}
+
 async function toolBrainQuery(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const preference = coerceStr(args, "preference", false);
+  const ids = coerceIds(args);
   const topic = coerceStr(args, "topic", false);
   const since = coerceIsoDate(args, "since");
   // `format` is accepted for forward-compat (design doc §9.2 names it),
@@ -122,26 +151,23 @@ async function toolBrainQuery(
   // typos early.
   coerceFormat(args);
 
-  const supplied = [preference, topic, since].filter((v) => v !== null).length;
-  if (supplied === 0) {
+  if (preference === null && ids === null && topic === null && since === null) {
     throw new MCPError(
       INVALID_PARAMS,
-      "brain_query requires exactly one of: preference, topic, since",
-    );
-  }
-  if (supplied > 1) {
-    throw new MCPError(
-      INVALID_PARAMS,
-      "brain_query accepts at most one of: preference, topic, since",
+      "brain_query requires one of: preference, ids, topic, since",
     );
   }
 
   assertExpiryArgScope(args, topic !== null);
   const asOf = coerceAsOf(args, topic !== null);
+  // Expiration opt-in (C5): default drops memories past their
+  // expiration_date; show_expired re-includes them for audit, and
+  // `at` moves the clock that filter compares against.
+  const showExpired = coerceBoolOptional(args, "show_expired");
 
   // Recall telemetry (t_405b8053): per-call opt-in mirroring
   // brain_search. The payload carries the query KIND only - never the
-  // supplied preference id / topic slug / timestamp value.
+  // supplied ids / topic slug / timestamp value.
   const telemetry = coerceBoolOptional(args, "telemetry") ?? false;
   const telemetrySessionId = coerceStringOptional(args, "session_id", 512);
   const telemetryTurnId = coerceStringOptional(args, "turn_id", 512);
@@ -149,6 +175,7 @@ async function toolBrainQuery(
     recallTelemetryEnvelope,
     emitRecallTelemetry,
     BrainNotFoundError,
+    queryByIds,
     queryByPreference,
     queryByRuleTopic,
     queryByLogSince,
@@ -163,8 +190,6 @@ async function toolBrainQuery(
     ...(telemetrySessionId !== undefined ? { sessionId: telemetrySessionId } : {}),
     ...(telemetryTurnId !== undefined ? { turnId: telemetryTurnId } : {}),
   });
-  const queryKind = preference !== null ? "preference" : topic !== null ? "topic" : "since";
-
   // The lookups read the brain store's folds where the machine keeps its
   // brain there, so they work with no vault and on a switched machine
   // whose vault cannot be reached (`servedVault`), from the no-vault
@@ -199,7 +224,159 @@ async function toolBrainQuery(
   const queryView = reachView(vault, contextReach(ctx));
   // The delivery binding (delivery-trust, lane A): one reach resolution
   // and one frontmatter cache for every payload body this tool returns.
-  const delivery = deliveryView(ctx);
+  const delivery = await recordDelivery(ctx, queryView, vault, served);
+
+  // Fail closed: an owner-private fact outside the requested scope is
+  // indistinguishable from absent, so it cannot leak across owners.
+  // Retirement KEEPS ownership (context-integrity-gates, A7), so a
+  // retired record is read through the same predicate as an active
+  // one - retiring a memory must not publish it.
+  const isOwnedInScope = ({ owner }: { readonly owner?: string }): boolean =>
+    ownerScope === null || isPreferenceVisible({ owner }, ownerScope);
+  /** One rule with its evidence as this caller may see it, `null` when it may not. */
+  const shapeRule = ({
+    preference: rule,
+    evidence,
+    readFrom,
+  }: ReturnType<typeof queryByPreference>) =>
+    isOwnedInScope(rule)
+      ? {
+          preference: shapePreferencePayload(delivery, rule, evidence, readFrom),
+          evidence: logEntriesAtReach(queryView, evidence).map(serializeLogEntry),
+        }
+      : null;
+
+  /**
+   * The rule `id` names. The owner of a page that cannot be read is unknown,
+   * so under an owner scope it is `null`, as a rule of another owner is.
+   */
+  const lookUpRule = (id: string, records: Parameters<typeof queryByPreference>[2]) => {
+    if (ownerScope === null) return queryByPreference(vault, id, records, queryView);
+    const memory = queryByIds(vault, [id.trim()], records, queryView)[0];
+    return typeof memory === "object" && memory !== null && "evidence" in memory ? memory : null;
+  };
+
+  const readPreference = async (id: string): Promise<QueryOutcome> => {
+    const { recordReadOperations } = await import("../rule-claims-operations.ts");
+    const records = await recordReadOperations();
+    try {
+      const memory = lookUpRule(id, records);
+      const rule = memory === null ? null : shapeRule(memory);
+      // Every refusal carries the CALLER'S OWN ARGUMENT, which is what
+      // `queryByPreference` throws for a preference that does not
+      // exist. `BrainNotFoundError` formats the sentence itself, so
+      // passing a sentence to it produced "...found for id 'preference
+      // not found: pref-x'" against the absent form's "...for id
+      // 'pref-x'" - two messages, over a `pref-<slug>` key space a
+      // caller can enumerate, which is exactly the existence oracle the
+      // comment claimed was closed.
+      if (rule === null) throw new BrainNotFoundError(id);
+      return { found: true, count: rule.evidence.length, answer: { mode: "preference", ...rule } };
+    } catch (exc) {
+      // Without an owner scope a damaged page is no absence: its error ends
+      // the call, also when another selector could be answered.
+      if (!(exc instanceof BrainNotFoundError)) throw exc;
+      return { found: false, count: 0, answer: new Error(exc.message, { cause: exc }) };
+    }
+  };
+
+  const readIds = async (asked: ReadonlyArray<string>): Promise<QueryOutcome> => {
+    const { recordReadOperations } = await import("../rule-claims-operations.ts");
+    const memories = queryByIds(
+      vault,
+      asked.map((id) => id.trim()),
+      await recordReadOperations(),
+      queryView,
+    );
+    const items = memories.map((memory, index): Record<string, unknown> => {
+      const id = asked[index]!;
+      // The owner of a damaged page is unknown, so under an owner scope
+      // its row says no more than the one of a foreign fact.
+      if (memory === "unparseable" && ownerScope === null) {
+        return { id, found: false, reason: memory };
+      }
+      if (memory === null || memory === "unparseable") return { id, found: false };
+      if ("evidence" in memory) {
+        const rule = shapeRule(memory);
+        return rule === null ? { id, found: false } : { id, found: true, ...rule };
+      }
+      return {
+        id,
+        found: true,
+        signal: shapeSignalPayload(delivery, memory.signal, memory.readFrom),
+      };
+    });
+    const count = items.filter((item) => item["found"] === true).length;
+    return { found: count > 0, count, answer: { mode: "ids", items } };
+  };
+
+  const readTopic = async (slug: string): Promise<QueryOutcome> => {
+    const { recordReadOperations } = await import("../rule-claims-operations.ts");
+    const res = queryByRuleTopic(vault, slug, await recordReadOperations(), {
+      showExpired: showExpired ?? false,
+      // The rule is selected under the owner scope, so a foreign one is
+      // absent: it neither hides a readable rule nor brings its log rows.
+      ownerScope,
+      transportReach: contextReach(ctx),
+      ...(asOf !== null ? { now: asOf } : {}),
+    });
+    // Filter BEFORE the count, as the `since` read below does. The
+    // count is written to the vault's recall-telemetry log and handed
+    // back verbatim by `brain_recall_telemetry`, so a pre-filter number
+    // tells the caller how many rows it was not shown - a count oracle
+    // reached through a second tool rather than this one.
+    // The signals and the rule come judged by their pages.
+    const { signals } = res;
+    const logEvents = logEntriesAtReach(queryView, res.all_log_events);
+    const count = signals.length + logEvents.length;
+    const rule =
+      res.preference !== null && isOwnedInScope(res.preference)
+        ? shapePreferencePayload(
+            delivery,
+            res.preference,
+            res.all_log_events,
+            res.readFrom.get(res.preference)!,
+          )
+        : null;
+    return {
+      found: count > 0 || rule !== null,
+      count,
+      answer: {
+        mode: "topic",
+        topic: slug,
+        signals: signals.map((s) => shapeSignalPayload(delivery, s, res.readFrom.get(s)!)),
+        preference: rule,
+        all_log_events: logEvents.map(serializeLogEntry),
+      },
+    };
+  };
+
+  const readSince = (from: Date): QueryOutcome => {
+    const events = logEntriesAtReach(queryView, queryByLogSince(vault, from));
+    return {
+      found: events.length > 0,
+      count: events.length,
+      answer: { mode: "since", since: from.toISOString(), events: events.map(serializeLogEntry) },
+    };
+  };
+
+  // The selector being read, which the telemetry names; a failing read
+  // leaves its own name here.
+  let queryKind = "";
+  const selector = (name: string, read: Selector<QueryOutcome>["read"]) => ({
+    name,
+    read: () => {
+      queryKind = name;
+      return read();
+    },
+  });
+  // The documented order of the selectors, narrowest first.
+  const [first, ...others] = [
+    ...(preference !== null ? [selector("preference", () => readPreference(preference))] : []),
+    ...(ids !== null ? [selector("ids", () => readIds(ids))] : []),
+    ...(topic !== null ? [selector("topic", () => readTopic(topic))] : []),
+    ...(since !== null ? [selector("since", () => readSince(since))] : []),
+  ];
 
   const startedAtMs = Date.now();
   const emitQueryTelemetry = (status: "ok" | "empty" | "error", resultCount: number): void => {
@@ -220,93 +397,26 @@ async function toolBrainQuery(
   };
 
   try {
-    if (preference !== null) {
-      try {
-        // Asked before the page is parsed: a withheld page that fails to
-        // parse would otherwise answer with the parser's error, which
-        // names the page an absent id never could.
-        if (!queryView.row(...recordRefs(preference))) {
-          throw new BrainNotFoundError(preference);
-        }
-        const { recordReadOperations } = await import("../rule-claims-operations.ts");
-        const res = queryByPreference(vault, preference, await recordReadOperations());
-        // Fail closed: an owner-private fact outside the requested scope is
-        // indistinguishable from absent, so it cannot leak across owners.
-        // Retirement KEEPS ownership (context-integrity-gates, A7), so a
-        // retired record is read through the same predicate as an active
-        // one - retiring a memory must not publish it.
-        const prefOwner = res.preference.owner;
-        // Both refusals carry the CALLER'S OWN ARGUMENT, which is what
-        // `queryByPreference` throws for a preference that does not
-        // exist. `BrainNotFoundError` formats the sentence itself, so
-        // passing a sentence to it produced "...found for id 'preference
-        // not found: pref-x'" against the absent form's "...for id
-        // 'pref-x'" - two messages, over a `pref-<slug>` key space a
-        // caller can enumerate, which is exactly the existence oracle the
-        // comment claimed was closed.
-        if (ownerScope !== null && !isPreferenceVisible({ owner: prefOwner }, ownerScope)) {
-          throw new BrainNotFoundError(preference);
-        }
-        if (!queryView.visible(res.preference.id)) {
-          throw new BrainNotFoundError(preference);
-        }
-        const evidence = logEntriesAtReach(queryView, res.evidence);
-        emitQueryTelemetry(evidence.length > 0 ? "ok" : "empty", evidence.length);
-        return {
-          mode: "preference",
-          preference: shapePreferencePayload(delivery, res.preference),
-          evidence: evidence.map(serializeLogEntry),
-        };
-      } catch (exc) {
-        if (exc instanceof BrainNotFoundError) {
-          throw new Error(exc.message, { cause: exc });
-        }
-        throw exc;
-      }
-    }
-
-    if (topic !== null) {
-      // Expiration opt-in (C5): default drops memories past their
-      // expiration_date; show_expired re-includes them for audit, and
-      // `at` moves the clock that filter compares against.
-      const showExpired = coerceBoolOptional(args, "show_expired") ?? false;
-      const { recordReadOperations } = await import("../rule-claims-operations.ts");
-      const res = queryByRuleTopic(vault, topic, await recordReadOperations(), {
-        showExpired,
-        transportReach: contextReach(ctx),
-        ...(asOf !== null ? { now: asOf } : {}),
-      });
-      // Filter BEFORE the count, as the `since` branch below does. The
-      // count is written to the vault's recall-telemetry log and handed
-      // back verbatim by `brain_recall_telemetry`, so a pre-filter number
-      // tells the caller how many rows it was not shown - a count oracle
-      // reached through a second tool rather than this one.
-      const signals = queryView.keep(res.signals, (sig) => [sig.id]);
-      const logEvents = logEntriesAtReach(queryView, res.all_log_events);
-      const resultCount = signals.length + logEvents.length;
-      emitQueryTelemetry(resultCount > 0 ? "ok" : "empty", resultCount);
-      const topicPrefOwner = res.preference?.owner;
-      const topicPrefVisible =
-        res.preference !== null &&
-        res.preference !== undefined &&
-        (ownerScope === null || isPreferenceVisible({ owner: topicPrefOwner }, ownerScope));
-      return {
-        mode: "topic",
-        topic,
-        signals: signals.map((s) => shapeSignalPayload(delivery, vault, s)),
-        preference: topicPrefVisible ? shapePreferencePayload(delivery, res.preference!) : null,
-        all_log_events: logEvents.map(serializeLogEntry),
-      };
-    }
-
-    // since
-    const res = queryByLogSince(vault, since!);
-    const events = logEntriesAtReach(queryView, res);
-    emitQueryTelemetry(events.length > 0 ? "ok" : "empty", events.length);
+    const { applied, outcome, ignored } = await pickSelector([first!, ...others]);
+    queryKind = applied;
+    if (outcome.answer instanceof Error) throw outcome.answer;
+    emitQueryTelemetry(outcome.count > 0 ? "ok" : "empty", outcome.count);
+    if (ignored.length === 0) return outcome.answer;
+    // What steers a topic alone goes unused with it, and is named with it.
+    const topicArguments = [
+      ...(asOf !== null ? ["at"] : []),
+      ...(showExpired !== undefined ? ["show_expired"] : []),
+    ];
     return {
-      mode: "since",
-      since: since!.toISOString(),
-      events: events.map(serializeLogEntry),
+      ...outcome.answer,
+      selector: {
+        applied,
+        ignored: ignored.map((entry) =>
+          entry.name === "topic" && topicArguments.length > 0
+            ? { ...entry, arguments: topicArguments }
+            : entry,
+        ),
+      },
     };
   } catch (exc) {
     emitQueryTelemetry("error", 0);
@@ -320,9 +430,8 @@ async function toolBrainAgentQuery(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { parseSignalPage } = await openRules().recordReads();
-  const { parsePreferenceMeta, parseRetiredMeta } = await openRules().recordReads();
-  const { memoryFolderPages } = await openRules().recordReads();
+  const { memoryFolderPages, parsePreferenceMeta, parseRetiredMeta, parseSignalPage } =
+    await openRules().recordReads();
   const topic = coerceStr(args, "topic", false);
   const query = coerceStr(args, "query", false);
   const kind = coerceAgentContributionKind(args, "kind");
@@ -340,34 +449,27 @@ async function toolBrainAgentQuery(
   // Cursor paging is cut at this layer: the core query slices from the
   // first match, so the full matched set is fetched (the collection pass
   // already reads every page) and one offset window is taken here.
-  const full = queryAgentSources(
-    ctx.vault,
-    {
-      readAllLogEntries,
-      memoryFolderPages,
-      parseSignalPage,
-      parsePreferenceMeta,
-      parseRetiredMeta,
-      preferenceOwner,
-    },
-    {
-      agents: coerceStrList(args, "agents"),
-      ...(topic !== null ? { topic } : {}),
-      ...(query !== null ? { query } : {}),
-      ...(kind !== null ? { kind } : {}),
-      ...(ownerScope !== undefined ? { ownerScope } : {}),
-      // A note contribution echoes the write event's body, which carries
-      // the page's digest and size: a page the caller may not read at its
-      // reach is withheld exactly as an absent one.
-      view: reachView(ctx.vault, contextReach(ctx)),
-      limit: Number.MAX_SAFE_INTEGER,
-    },
-  );
-  const page = pageSlice(full.contributions, offset, limit);
   // Delivery shaping (delivery-trust, lane A): the note-write bodies and
   // the principle echoes ride the request's one binding; log rows pass
   // through untouched.
-  const delivery = deliveryView(ctx);
+  const { deps, atReach, shape } = await agentQueryReads(
+    ctx,
+    { memoryFolderPages, parsePreferenceMeta, parseRetiredMeta, parseSignalPage },
+    readAllLogEntries(ctx.vault),
+  );
+  const full = queryAgentSources(ctx.vault, deps, {
+    agents: coerceStrList(args, "agents"),
+    ...(topic !== null ? { topic } : {}),
+    ...(query !== null ? { query } : {}),
+    ...(kind !== null ? { kind } : {}),
+    ...(ownerScope !== undefined ? { ownerScope } : {}),
+    // A note contribution echoes the write event's body, which carries
+    // the page's digest and size: a page the caller may not read at its
+    // reach is withheld exactly as an absent one.
+    ...atReach,
+    limit: Number.MAX_SAFE_INTEGER,
+  });
+  const page = pageSlice(full.contributions, offset, limit);
   return {
     mode: full.mode,
     // `filters.limit` echoes the PAGE size the caller asked for, not the
@@ -377,7 +479,7 @@ async function toolBrainAgentQuery(
     unknown_agents: full.unknown_agents,
     total_matched: full.total_matched,
     returned: page.items.length,
-    contributions: page.items.map((c) => shapeContribution(delivery, ctx.vault, c)),
+    contributions: page.items.map(shape),
     // The core already computed the summary over the WHOLE matched set
     // (the fetch-all above), so it does not move between pages - the
     // same whole-set semantics the sibling `brain_agent_diff` keeps.
@@ -390,7 +492,7 @@ const BRAIN_QUERY_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
   type: "object",
   required: ["mode"],
   properties: {
-    mode: { type: "string", enum: ["preference", "topic", "since"] },
+    mode: { type: "string", enum: ["preference", "ids", "topic", "since"] },
   },
 };
 
@@ -402,7 +504,7 @@ export const QUERY_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     kind: "read",
     previewBudget: MCP_PREVIEW_BUDGET,
     description:
-      "Read-only lookup: one preference + its evidence trail, all artifacts under a topic, or every log event after a timestamp. Exactly one of `preference`, `topic`, `since` must be supplied.",
+      "Read-only lookup by one selector: `preference` (with its evidence), `ids` (up to 20 memories), `topic` (all under it) or `since` (log events). Of several, the first in that order that finds something is applied; `selector` in the answer names the ignored ones.",
     inputSchema: {
       type: "object",
       properties: {
@@ -410,6 +512,13 @@ export const QUERY_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "string",
           description:
             "Preference id (`pref-...` or `ret-...`) to look up with its evidence trail.",
+        },
+        ids: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: QUERY_IDS_MAX,
+          description:
+            "Up to 20 ids (`pref-...`, `ret-...`, `sig-...`), one row each in order; a missing one is `found: false`.",
         },
         topic: {
           type: "string",

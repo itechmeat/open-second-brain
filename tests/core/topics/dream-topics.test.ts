@@ -2,7 +2,7 @@ import { withTopicPass } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { shellWord } from "../../../src/core/shell-quote.ts";
+import { shellWord } from "../../../src/core/text/index.ts";
 /**
  * The dream pass runs topic planning before its render (task 3.4): on the
  * view writer the summary lists the topic it created with the command

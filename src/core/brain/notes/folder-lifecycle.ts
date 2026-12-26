@@ -83,18 +83,17 @@
 import { pathIdentity, sameIdentity } from "../../fs/index.ts";
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   rmdirSync,
   statSync,
-  unlinkSync,
   type Dirent,
   type Stats,
 } from "node:fs";
-import { dirname, join, posix, sep, win32 } from "node:path";
+import { dirname, join, posix, relative, sep, win32 } from "node:path";
 
+import { LockedPageError, lockedPagesUnder } from "../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertExpectedCount } from "../../answers/count-guard.ts";
 import {
@@ -113,6 +112,7 @@ import {
   CreateNoteError,
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
+import { heldBackRefusal } from "./create-note.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import {
   VIEW_PAGE_LINKS_KEPT,
@@ -130,6 +130,7 @@ import {
   BASENAME_REWRITE,
   namesSameEntry,
   relocateFileBytes,
+  takeBackName,
   unreadAtReach,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
@@ -491,6 +492,8 @@ function resolveFolderTarget(
   if (inspected.excluded) {
     throw new CreateNoteError("excluded", `${scopeRefusal(scope, inspected)}: ${relPath}`);
   }
+  const heldBack = heldBackRefusal(inspected, landsAt);
+  if (heldBack !== null) throw new CreateNoteError("excluded", heldBack);
   const refusal = withConfigFault(() => policy.checkWriteBinding(vault, relPath, configPath));
   if (refusal !== null) {
     throw new CreateNoteError("write_binding", refusal.message);
@@ -545,20 +548,6 @@ function statOrNull(target: string): Stats | null {
 }
 
 /**
- * `lstatSync`, or `null` when the NAME is not there or cannot be read.
- * Unlike `statSync`/`existsSync` this judges the name itself, so a
- * symlink whose target is gone - a name this call created and then
- * reported as failed - still counts as present and can be dropped.
- */
-function lstatOrNull(target: string): Stats | null {
-  try {
-    return lstatSync(target);
-  } catch {
-    return null;
-  }
-}
-
-/**
  * The spelling the disk answers to: `relPath`'s real vault-relative
  * location, or the caller's spelling when that does not resolve (the
  * vault root, or a path whose deepest existing ancestor already carries
@@ -599,6 +588,34 @@ function subtreeHoldsMarkdown(vault: string, fromRel: string): boolean {
     }
   }
   return false;
+}
+
+/** How many locked pages the refusal of a folder names. */
+const LOCKED_NAMES_SHOWN = 10;
+
+/**
+ * Refuse a folder that holds a page its owner locked, one the move would
+ * leave behind included, with the names of such pages the caller may read. When
+ * they may read none of them, the folder is refused as a missing one. A page
+ * that cannot be read is named by the reference scan and by its own move.
+ */
+function assertNoLockedPage(
+  folderAbs: string,
+  folderRel: string,
+  asked: string,
+  readable: (rel: string) => boolean,
+): void {
+  const { locked } = lockedPagesUnder(folderAbs);
+  if (locked.length === 0) return;
+  const names = locked
+    .map((abs) => `${folderRel}/${relative(folderAbs, abs).split(sep).join("/")}`)
+    .filter(readable);
+  if (names.length === 0) {
+    throw new NoteLifecycleError("source_missing", `no note folder at ${asked}`);
+  }
+  const shown = names.slice(0, LOCKED_NAMES_SHOWN).join(", ");
+  const more = names.length > LOCKED_NAMES_SHOWN ? " and more" : "";
+  throw new LockedPageError(folderAbs, `${folderRel} holds what its owner locked: ${shown}${more}`);
 }
 
 /** `readdirSync`, or `null` when the directory cannot be read. */
@@ -1069,6 +1086,7 @@ export async function folderLifecycle(
     throw new NoteLifecycleError("source_missing", `no note folder at ${source.relPath}`);
   }
   const reported = (rel: string): boolean => input.readable?.(rel) ?? true;
+  assertNoLockedPage(sourceFolder.abs, sourceRel, source.relPath, reported);
   const destination = resolveFolderDestination(vault, input, sourceFolder);
   // A destination that IS the source's directory entry - the case-only
   // folder rename on a host that folds case - cannot be performed by
@@ -1261,44 +1279,25 @@ export async function folderLifecycle(
     // undoing them would unlink destination names - new destructive
     // behavior no gate covers. The report names the split instead.
     for (const move of planned) {
+      let created = false;
+      const onCreated = (): void => {
+        created = true;
+      };
       try {
-        (input.relocate ?? relocateFileBytes)(move.fromAbs, move.toAbs, move.toRel, move.sameEntry);
+        const relocate = input.relocate ?? relocateFileBytes;
+        relocate(move.fromAbs, move.toAbs, move.toRel, move.sameEntry, onCreated);
         moved.push({ from: move.fromRel, to: move.toRel });
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
         failedDestinations.push(move.toRel);
-        // A fault AFTER the destination name was created - a linked name
-        // (same inode) or a cross-device copy the fallback wrote - leaves
-        // bytes at `toRel` while the report is about to say this path
-        // "never moved". The source name still holds the original bytes
-        // whenever it exists, so the extra destination name is dropped
-        // before the failure is reported; if even that fails, the
-        // failure says so. The name is judged with LSTAT, not
-        // `existsSync`: a name that dangles - a link whose target the
-        // new depth cannot see - is still a name this call created, and
-        // following the link would see nothing and leave it standing.
-        // A source that no longer exists means the unlink SUCCEEDED and
-        // a later step threw - the file moved, and the destination name
-        // is the only copy, so it stays. And a destination this call
-        // never created is never this operation's to drop: the
-        // pre-flight cleared the name, so `destination_occupied` means a
-        // foreign file appeared there between the check and the link,
-        // and unlinking it would delete bytes this operation did not
-        // write.
-        const occupied = err instanceof NoteLifecycleError && err.code === "destination_occupied";
-        if (!move.sameEntry && !occupied && lstatOrNull(move.toAbs) !== null) {
-          if (existsSync(move.fromAbs)) {
-            try {
-              unlinkSync(move.toAbs);
-            } catch (cleanup) {
-              reason +=
-                `; the destination name ${move.toRel} was written before the fault and ` +
-                `could not be dropped either (${cleanup instanceof Error ? cleanup.message : String(cleanup)})`;
-            }
-          } else {
-            reason += `; the destination name ${move.toRel} holds the moved bytes`;
-          }
-        }
+        // A fault AFTER the destination name was created leaves bytes at
+        // `toRel` while the report is about to say this path "never moved",
+        // so the name is taken back, or the failure says why it stays. A
+        // destination this move never created is never this operation's to
+        // drop: the pre-flight cleared the name, so a file there is another
+        // writer's, whatever the move failed on (an occupied name, a source
+        // another writer holds, a state folder that takes no lock).
+        if (created) reason += takeBackName(move.fromAbs, move.toAbs, move.toRel);
         moveFailures.push({ path: move.fromRel, reason });
       }
     }

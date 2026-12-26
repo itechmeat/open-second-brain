@@ -31,7 +31,10 @@ import {
   BRAIN_RETIRED_REASON,
 } from "../../../src/core/brain/types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
+import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
+import { LaneEntryWithheldError } from "../../../src/core/store/lane-reach-guard.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { digestVaultTree } from "../../helpers/vault-digest.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -448,5 +451,99 @@ describe("mergePreferences — legacy keep scope", () => {
     expect(raw).toContain("brain/scope/front-end");
     expect(raw).not.toContain("brain/scope/front end");
     expect(parsePreference(path).scope).toBe("front end");
+  });
+});
+
+describe("mergePreferences: details only the dropped rule holds", () => {
+  const KEPT = "Keep one import batch at 5,000 rows";
+  const DROPPED = "Keep one import batch at 5000 rows; from 2027-01-15 ask Ada Lovelace above 7500";
+  const DETAILS = ["2027-01-15", "Ada Lovelace", "7500"];
+
+  function seed(kept: string, dropped: string): string {
+    const opts = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    writePreference(vault, basePref("keep", { principle: kept }), opts);
+    return writePreference(vault, basePref("drop", { principle: dropped }), opts).path;
+  }
+
+  const merge = (
+    opts: { dryRun?: boolean; bypassEntityGuard?: boolean; dropDetails?: boolean } = {},
+  ) =>
+    mergePreferences(vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+      ...opts,
+    });
+
+  function refusal(run: () => unknown): BrainMergeError {
+    try {
+      run();
+    } catch (err) {
+      expect(err).toBeInstanceOf(BrainMergeError);
+      return err as BrainMergeError;
+    }
+    throw new Error("expected the merge to be refused");
+  }
+
+  test.each([
+    ["a merge", {}],
+    ["a dry run", { dryRun: true }],
+    ["a merge past the entity guard only", { bypassEntityGuard: true }],
+  ])("%s is refused before any write and names each of them", (_name, opts) => {
+    seed(KEPT, DROPPED);
+    const before = digestVaultTree(vault);
+    const error = refusal(() => merge(opts));
+    expect(error.code).toBe("details-lost");
+    for (const detail of DETAILS) expect(error.message).toContain(`'${detail}'`);
+    expect(digestVaultTree(vault)).toBe(before);
+  });
+
+  test("the same details in another order and spelling are merged without a word", () => {
+    seed("Above 7,500 ask ada lovelace from 2027-01-15, else keep 5 000 rows", DROPPED);
+    expect(merge().dropped_details).toEqual([]);
+    const events = parseLogDay(vault, "2026-05-18").entries;
+    const merged = events.find((e) => e.eventType === BRAIN_LOG_EVENT_KIND.merge);
+    expect(merged).toBeDefined();
+    expect(merged!.body).not.toHaveProperty("dropped_details");
+  });
+
+  test("an accepted loss is named by the plan and by the log event", () => {
+    seed(KEPT, DROPPED);
+    expect(merge({ dryRun: true, dropDetails: true }).dropped_details).toEqual(DETAILS);
+    expect(merge({ dropDetails: true }).dropped_details).toEqual(DETAILS);
+    expect(existsSync(join(vault, "Brain", "retired", "ret-drop.md"))).toBe(true);
+    const events = parseLogDay(vault, "2026-05-18").entries;
+    const merged = events.find((e) => e.eventType === BRAIN_LOG_EVENT_KIND.merge);
+    expect(merged!.body["dropped_details"]).toBe(DETAILS.join("; "));
+  });
+
+  test("a caller below local reach gets no word of a private rule and cannot accept the loss", () => {
+    const path = seed(KEPT, DROPPED);
+    writeFileSync(path, readFileSync(path, "utf8").replace("---\n", "---\nvisibility: private\n"));
+    const before = digestVaultTree(vault);
+    for (const dropDetails of [false, true]) {
+      expect(() => withPrivateWithheld(true, () => merge({ dropDetails }))).toThrow(
+        LaneEntryWithheldError,
+      );
+    }
+    expect(refusal(merge).code).toBe("details-lost");
+    expect(digestVaultTree(vault)).toBe(before);
+  });
+
+  test("the words of a private region stay out of the refusal and of the log", () => {
+    seed(KEPT, `${KEPT} <private>ask Grace Hopper above 98765</private>`);
+    const error = refusal(merge);
+    expect(error.message).toContain("does not hold a private detail of");
+    expect(merge({ dropDetails: true }).dropped_details).toEqual(["a private detail"]);
+    const events = parseLogDay(vault, "2026-05-18").entries;
+    const merged = events.find((e) => e.eventType === BRAIN_LOG_EVENT_KIND.merge);
+    expect(merged!.body["dropped_details"]).toBe("a private detail");
+    expect(error.message).not.toMatch(/Hopper|98765/);
+    expect(JSON.stringify(merged)).not.toMatch(/Hopper|98765/);
   });
 });

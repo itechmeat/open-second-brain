@@ -1,6 +1,6 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import {
   resolveSkillsDir,
@@ -17,6 +17,7 @@ import {
   acceptSkillProposal,
   discardUnreadableSkillAcceptJournals,
   learnSkillProposals,
+  listKeptSkillAcceptPriors,
   listPendingSkillProposals,
   pendingSkillProposalPatternKind,
   recoverSkillProposalAccepts,
@@ -259,18 +260,28 @@ function recover(argv: string[]): number {
   });
   const vault = brainVerbContext(flags).vault;
 
+  const nameKept = (paths: ReadonlyArray<string>, out: NodeJS.WriteStream): void => {
+    for (const path of paths) {
+      out.write(`  a locked skill stays, the text it had before is kept in ${path}\n`);
+    }
+  };
+
   let discarded: ReadonlyArray<string>;
-  let recovered: ReadonlyArray<{ slug: string; action: string }>;
+  let recovered: ReturnType<typeof recoverSkillProposalAccepts>;
   try {
     discarded = flags["discard-unreadable"] ? discardUnreadableSkillAcceptJournals(vault) : [];
     recovered = recoverSkillProposalAccepts(vault, defaultConfigSnapshotGate());
   } catch (exc) {
-    return failWith("recover skill-proposal accepts", exc);
+    const code = failWith("recover skill-proposal accepts", exc);
+    // What was resolved before the refusal is not told again.
+    nameKept(listKeptSkillAcceptPriors(vault), process.stderr);
+    return code;
   }
 
+  const kept = listKeptSkillAcceptPriors(vault);
   if (flags["json"]) {
     process.stdout.write(
-      JSON.stringify({ discarded, recovered, total: recovered.length }, null, 2) + "\n",
+      JSON.stringify({ discarded, recovered, total: recovered.length, kept }, null, 2) + "\n",
     );
     return 0;
   }
@@ -280,7 +291,8 @@ function recover(argv: string[]): number {
       `${discarded.length} unreadable marker(s) discarded\n`,
   );
   for (const path of discarded) process.stdout.write(`  discarded ${path}\n`);
-  for (const item of recovered) process.stdout.write(`  ${item.action} ${item.slug}\n`);
+  for (const { action, slug } of recovered) process.stdout.write(`  ${action} ${slug}\n`);
+  nameKept(kept, process.stdout);
   return 0;
 }
 
@@ -414,6 +426,12 @@ function accept(argv: string[]): number {
   }
 
   process.stdout.write(`accepted ${result.id}\n`);
+  for (const path of result.keptCopies ?? []) {
+    process.stdout.write(
+      `  an earlier accept was taken back; the skill it changed is locked and stays, ` +
+        `the text it had before is kept in ${path}\n`,
+    );
+  }
   return 0;
 }
 
@@ -705,6 +723,7 @@ function rewriteScore(argv: string[]): number {
           candidateScore: selection.candidateRate,
           heldoutScore: heldoutScores.length > 0 ? passedRateOf(heldoutScores) : 1,
           incumbentVersion: incumbent.version,
+          skillsRoot: dirname(dirname(incumbent.path)),
         });
         if (result.outcome !== "created") {
           throw new CliError(

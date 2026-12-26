@@ -4,12 +4,22 @@
  * their owning vault, plus the linked-projects registry.
  */
 
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
-import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
-import { findVaultPointer, readVaultPointer } from "../../../core/paths/index.ts";
+import {
+  defaultConfigPath,
+  projectPointers,
+  resolveVault,
+  unlinkedPointerLine,
+} from "../../../core/config.ts";
+import {
+  findVaultPointer,
+  readVaultPointer,
+  VAULT_POINTER_FILE,
+} from "../../../core/paths/index.ts";
 import { fail, ok, okJson } from "../../output.ts";
-import { parse, resolveBrainVault } from "../helpers.ts";
+import { parse, refuseBroadVault, resolveBrainVault, rootMachine } from "../helpers.ts";
 
 export async function cmdBrainProject(argv: string[]): Promise<number> {
   const action = argv[0];
@@ -28,6 +38,7 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
     listLinkedProjects,
     registerLinkedProject,
     removeVaultPointer,
+    restoreVaultPointer,
     unregisterLinkedProject,
     writeVaultPointer,
   } = await (
@@ -41,18 +52,21 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
       const target = positional[0];
       if (!target) return fail("brain project link requires a project path");
       const projectDir = resolve(target);
+      refuseBroadVault(flags["vault"], config);
       const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
+      const machine = rootMachine(config);
       const priorPointer = readVaultPointer(projectDir);
-      const pointerPath = writeVaultPointer(projectDir, vault);
+      // Kept as it is written, a file that names no vault included.
+      const priorBytes =
+        priorPointer === null ? null : readFileSync(join(projectDir, VAULT_POINTER_FILE));
+      const pointerPath = writeVaultPointer(projectDir, vault, machine);
       try {
         registerLinkedProject(config, projectDir, vault);
       } catch (registryErr) {
         // Keep the two stores in agreement: roll the pointer back to
         // its prior state before surfacing the registry failure.
-        if (priorPointer === null) removeVaultPointer(projectDir);
-        else if (priorPointer.pointer !== null) {
-          writeVaultPointer(projectDir, priorPointer.pointer.vault);
-        }
+        if (priorBytes === null) removeVaultPointer(projectDir);
+        else restoreVaultPointer(projectDir, priorBytes);
         throw registryErr;
       }
       if (json) okJson({ ok: true, path: projectDir, vault, pointer: pointerPath });
@@ -101,10 +115,11 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
     const probeDir = resolve(positional[0] ?? process.cwd());
     const probe = findVaultPointer(probeDir);
     const resolvedVault = resolveVault(config, { cwd: probeDir });
+    const pointers = projectPointers(config, probeDir);
     const mode =
       process.env["VAULT_DIR"] !== undefined && process.env["VAULT_DIR"] !== ""
         ? "env"
-        : probe !== null && probe.pointer !== null && resolvedVault === probe.pointer.vault
+        : pointers.vault !== null
           ? "pointer"
           : resolvedVault !== null
             ? "config"
@@ -125,6 +140,8 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
                 vault: probe.pointer?.vault ?? null,
                 error: probe.error,
               },
+        // The nearest pointer nobody linked on this machine, which decides nothing.
+        unlinked: pointers.unlinked,
         projects: projects.map((p) => ({
           path: p.path,
           vault: p.vault,
@@ -139,6 +156,7 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
       if (probe.error !== null) ok(`pointer ${probe.path}: MALFORMED (${probe.error})`);
       else ok(`pointer ${probe.path} -> ${probe.pointer!.vault}`);
     }
+    if (pointers.unlinked !== null) ok(unlinkedPointerLine(pointers.unlinked));
     for (const p of projects) {
       const vaultNote = p.vaultExists ? "" : " (vault missing)";
       ok(`${p.path} -> ${p.vault} [${p.pointer}]${vaultNote}`);

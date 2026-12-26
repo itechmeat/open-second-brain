@@ -23,6 +23,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
+import { receiptAtReach, receiptRefShown } from "./pack-receipt-tools.ts";
 import { coerceNonNegativeInteger, coerceNonNegativeTokenValue } from "./recall-coerce-tools.ts";
 
 // ----- brain_context_pack_outcome (context-pack-economics-observability) ----
@@ -83,6 +84,7 @@ export async function toolBrainContextPackOutcome(
     );
     const evidenceClaim = contextPackEvidenceClaim(args["evidence_claim"]);
     const enabled = resolveContextPackOutcomeEnabled(ctx.configPath ?? undefined);
+    // The evidence answers from the receipt as this caller may see it.
     const post = postContextPackOutcome(
       ctx.vault,
       {
@@ -97,6 +99,9 @@ export async function toolBrainContextPackOutcome(
         ...(modeled !== undefined ? { modeledInferenceAvoidance: modeled } : {}),
         ...(observed !== undefined ? { observedProviderTokens: observed } : {}),
         ...(evidenceClaim !== undefined ? { evidenceClaim } : {}),
+        // Judged only once a receipt is found, so a post that names none
+        // reads no configuration.
+        receiptAtReach: (receipt) => receiptAtReach(receipt, receiptRefShown(ctx)),
       },
       enabled || undefined,
     );

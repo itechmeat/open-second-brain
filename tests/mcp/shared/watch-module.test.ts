@@ -32,7 +32,12 @@ import {
   pulseWatchModule,
   WatchModuleConfigError,
 } from "../../../src/core/serving/shared/watch-module.ts";
-import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
+import {
+  helloFor,
+  openShared,
+  type SharedTestClient,
+  TEST_SURROUNDINGS,
+} from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { deliver, machines, raiseOn, type Machine } from "../../core/pulse/fixtures/machines.ts";
@@ -77,10 +82,14 @@ function writerMachine(): Watched {
   return w;
 }
 
-/** This process's environment with the machine switch the suite sets off for every test lifted. */
+/**
+ * This process's environment as a person's session has it: the machine
+ * switch the suite sets off for every test lifted, and no automated run.
+ */
 function autoAllowed(): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...process.env };
   delete env["OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO"];
+  delete env["CI"];
   return env;
 }
 
@@ -134,6 +143,7 @@ async function startServer(
     idleExitMs: options.idleExitMs ?? 60_000,
     log: (line) => log.push(line),
     ownEnv: { ...process.env },
+    surroundings: TEST_SURROUNDINGS,
     resolveLaunch: resolveMcpLaunch,
     makeServer: () => echoServer(),
     watch,
@@ -237,6 +247,36 @@ describe("one watch per store, whichever way it started", () => {
       }
     }
     expect(runningPulseWatch(w.store)).toBeNull();
+  });
+
+  test("an auto module of a process an automated run started stays off; a held one runs", async () => {
+    const w = writerMachine();
+    const moduleOf = (mode: "held" | "auto", ci: string) =>
+      pulseWatchModule({
+        mode,
+        configPath: w.config,
+        env: { ...autoAllowed(), CI: ci },
+        log: () => {},
+        clock: new TestClock(),
+      });
+    const state = await moduleOf("auto", "true").start();
+    expect(state).toEqual({
+      state: "off",
+      mode: "auto",
+      reason: "an automated run started this process",
+    });
+    expect(runningPulseWatch(w.store)).toBeNull();
+    // `CI=false` names no automated run, and the watch command was asked for by name.
+    for (const [mode, ci] of [
+      ["auto", "false"],
+      ["held", "true"],
+    ] as const) {
+      const module = moduleOf(mode, ci);
+      // oxlint-disable-next-line no-await-in-loop -- one service at a time on the store
+      expect([mode, (await module.start()).state]).toEqual([mode, "on"]);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await module.stop();
+    }
   });
 
   test("a held module on a machine that is not on the brain store is a configuration error", async () => {

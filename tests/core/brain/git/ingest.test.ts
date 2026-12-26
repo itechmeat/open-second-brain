@@ -6,9 +6,18 @@
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { repoKey } from "../../../../src/core/project-history/git/identity.ts";
 import {
@@ -76,6 +85,32 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
+});
+
+test("a history is not ingested behind a link into a key folder", () => {
+  commitFile("a.txt", "a\n", "feat: a");
+  const folder = dirname(gitStoreDir(vault, repoKey(repo)));
+  mkdirSync(join(vault, ".ssh"));
+  mkdirSync(dirname(folder), { recursive: true });
+  symlinkSync(join(vault, ".ssh"), folder, "junction");
+  expect(() => ingestGitHistory(vault, repo)).toThrow("lies in a version control or key folder");
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+});
+
+test("no commit is appended through a shard that is a link into a key folder", () => {
+  commitFile("a.txt", "a\n", "feat: a");
+  ingestGitHistory(vault, repo);
+  const folder = gitStoreDir(vault, repoKey(repo));
+  const shard = readdirSync(folder).find((name) => name.startsWith("commits"))!;
+  const key = join(vault, ".ssh", "key");
+  mkdirSync(join(vault, ".ssh"));
+  writeFileSync(key, readFileSync(join(folder, shard), "utf8"));
+  const before = readFileSync(key, "utf8");
+  rmSync(join(folder, shard));
+  symlinkSync(key, join(folder, shard));
+  commitFile("b.txt", "b\n", "feat: b");
+  expect(() => ingestGitHistory(vault, repo)).toThrow("version control or key folder");
+  expect(readFileSync(key, "utf8")).toBe(before);
 });
 
 test("initial ingest stores commits, tags, release edges, watermark, and digest", () => {
@@ -601,4 +636,35 @@ test("the tag count of a digest written again is the new count alone", () => {
   commitFile("b.txt", "2", "two");
   ingestGitHistory(vault, repo);
   expect(readFileSync(digestPath, "utf8")).toContain("\ntags: 1\n");
+});
+
+test("a clone without file contents is ingested, a renamed and edited file under both its paths", () => {
+  const lines = (last: string) => `${"a line that stays\n".repeat(40)}${last}`;
+  commitFile("first.md", lines("one\n"), "feat: first");
+  git("mv", "first.md", "second.md");
+  const edited = commitFile("second.md", lines("two\n"), "refactor: rename and edit");
+  git("mv", "second.md", "third.md");
+  git("commit", "-q", "-m", "refactor: rename only");
+  const renamed = git("rev-parse", "HEAD");
+  git("config", "uploadpack.allowFilter", "true");
+  const partial = join(tmp, "partial");
+  const url = Bun.pathToFileURL(repo).href;
+  git("clone", "-q", "--no-checkout", "--filter=blob:none", url, partial);
+
+  /** The paths the ingest of `from` stores for the two renames. */
+  const paths = (from: string) => {
+    const { newCommits, repoKey: key } = ingestGitHistory(vault, from);
+    const files = new Map(listGitCommits(vault, key).map((c) => [c.sha, c.files.toSorted()]));
+    return { newCommits, edited: files.get(edited), renamed: files.get(renamed) };
+  };
+  expect(paths(partial)).toEqual({
+    newCommits: 3,
+    edited: ["first.md", "second.md"],
+    renamed: ["third.md"],
+  });
+  // With the contents there, a rename is one path, as before.
+  expect(paths(repo)).toEqual({ newCommits: 3, edited: ["second.md"], renamed: ["third.md"] });
+
+  // The page history reads the same log.
+  expect(reader.readCommits(partial, {})?.map((commit) => commit.files.length)).toEqual([1, 2, 1]);
 });

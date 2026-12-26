@@ -12,6 +12,8 @@
  * `$RUNNER_TEMP/junit` and write the shard's timings over that copy;
  * `affected` also copies the files it observed beside the timings, so the
  * `windows` check proves both agree.
+ * Both run every test file with its own copy of the modules
+ * (`ISOLATE`, below), as `--parallel` does on Linux.
  * The suite's exit code is appended to `$GITHUB_OUTPUT` as `exit=<code>`
  * (the signal's name when a signal ended it) and is this script's own.
  *
@@ -32,6 +34,18 @@ const WINDOWS_SHARDS = 10;
 
 /** The per-test timeout: Bun's 5 s default times out tests on these runners. */
 const WINDOWS_TEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Every test file gets a fresh global object and fresh modules. Without it
+ * all files of a shard share one module registry, and since Bun 1.5.0 that
+ * registry changes between files: a module that imported something a test
+ * file mocked (`mock.module`, `node:fs` included) is evaluated again, while
+ * the modules it imports stay. A module that registers itself on load then
+ * meets its own first registration and throws "already registered", in
+ * every later file that loads it. The Linux shards get the same from
+ * `--parallel`, which implies it.
+ */
+const ISOLATE = "--isolate";
 
 const MODES = ["full", "affected"] as const;
 type Mode = (typeof MODES)[number];
@@ -58,6 +72,7 @@ export function suiteArgs(mode: Mode, index: number, temp: string): string[] {
       `--shard=${index}/${WINDOWS_SHARDS}`,
       `--timings=${paths.timings}`,
       "--update-timings",
+      ISOLATE,
       "--timeout",
       timeout,
       "--reporter=junit",
@@ -80,6 +95,7 @@ export function suiteArgs(mode: Mode, index: number, temp: string): string[] {
     "--timings-out",
     paths.timings,
     "--",
+    ISOLATE,
     "--timeout",
     timeout,
   ];

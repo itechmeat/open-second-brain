@@ -19,7 +19,9 @@ import { BRAIN_DISTILLATIONS_REL } from "../../src/core/brain/path-constants.ts"
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { INVALID_PARAMS, JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
+import { callTool } from "./remote-reader-fixture.ts";
 
 const TOOL = "brain_distill_source";
 const SOURCE = "Articles/quoted.md";
@@ -98,5 +100,90 @@ describe("brain_distill_source strict refusal on the wire", () => {
     };
     expect(payload.quotes.unquoted).toBe(1);
     expect(distillationPages()).toHaveLength(1);
+  });
+});
+
+/** An answer about the kept words, worded as one about the lost ones. */
+const asLost = (text: string): string => text.replaceAll("Kept", "Lost").replaceAll("kept", "lost");
+
+/**
+ * A page a remote caller may read, with a part it is not shown. The check
+ * answers it from the shown text, so a sentence and a block of the part are
+ * answered word for word like ones that stand nowhere.
+ */
+describe("brain_distill_source on a page with a part marked private", () => {
+  const PARTLY = "Articles/partly.md";
+  const { local, remote } = TRANSPORT_REACH;
+
+  beforeEach(() => {
+    writeFileSync(
+      join(vault, PARTLY),
+      "Shown words settle slowly. ^open\n\n<private>\nKept words settle quickly. ^kept\n",
+      "utf8",
+    );
+  });
+
+  /** The error, or the answer without `created`, which only says who came first. */
+  async function answer(reach: TransportReach, claim: object, strict: boolean): Promise<string> {
+    const text = await callTool({ vault, configPath }, reach, TOOL, {
+      source_path: PARTLY,
+      claims: [claim],
+      strict_quotes: strict,
+    });
+    const { error, result } = JSON.parse(text) as {
+      error?: object;
+      result?: { structuredContent: Record<string, unknown> };
+    };
+    if (error !== undefined) return JSON.stringify(error);
+    const { created: _, ...rest } = result!.structuredContent;
+    return JSON.stringify(rest);
+  }
+
+  const PAIRS = [
+    [
+      { text: 'It says "Kept words settle quickly".' },
+      { text: 'It says "Lost words settle quickly".' },
+    ],
+    [
+      { text: 'It says "Kept words settle quickly".', block: "kept" },
+      { text: 'It says "Lost words settle quickly".', block: "lost" },
+    ],
+  ] as const;
+
+  test.each(PAIRS)("a remote caller is told nothing by either mode: %j", async (kept, lost) => {
+    const refused = await answer(remote, lost, true);
+    expect(refused).toContain(QUOTE_UNVERIFIED_CODE);
+    expect(asLost(await answer(remote, kept, true))).toBe(refused);
+
+    const unquoted = await answer(remote, lost, false);
+    expect(unquoted).toContain('"unquoted":1');
+    expect(asLost(await answer(remote, kept, false))).toBe(unquoted);
+  });
+
+  test("the figure of cited blocks leaves the part out for a remote caller alone", async () => {
+    const claim = { text: "A claim.", block: "kept" };
+    const coverage = async (reach: TransportReach): Promise<unknown> =>
+      (JSON.parse(await answer(reach, claim, false)) as { coverage: unknown }).coverage;
+    expect(await coverage(remote)).toEqual({
+      blocks: 1,
+      cited: 0,
+      percent: 0,
+      uncited: ["open"],
+      uncited_total: 1,
+      unknown: ["kept"],
+    });
+    expect(await coverage(local)).toEqual({
+      blocks: 2,
+      cited: 1,
+      percent: 50,
+      uncited: ["open"],
+      uncited_total: 1,
+      unknown: [],
+    });
+  });
+
+  test.each(PAIRS)("a local caller is told apart: %j", async (kept, lost) => {
+    expect(await answer(local, kept, true)).not.toContain(QUOTE_UNVERIFIED_CODE);
+    expect(await answer(local, lost, true)).toContain(QUOTE_UNVERIFIED_CODE);
   });
 });

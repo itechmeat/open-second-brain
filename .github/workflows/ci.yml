@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  NPM_VERSION: 11.14.1
+  NPM_VERSION: 11.21.3
 
 # A newer head of one pull request cancels the run of the older one. Every
 # other run (each push to main, the schedule, a dispatch) has a group of
@@ -65,7 +65,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -136,7 +136,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -183,7 +183,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         run: |
@@ -274,7 +274,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Set up Python (Hermes plugin tests)
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -313,7 +313,7 @@ jobs:
           fi
         working-directory: tests/python
 
-  # The TypeScript suite on Linux. A complete run cuts it into four shards
+  # The TypeScript suite on Linux. A complete run cuts it into six shards
   # natively: `--shard` balances by the staged Linux timings (the starting
   # map `.github/linux-test-timings.json` with the run files under
   # `.github/test-timings/linux/` replayed, the bytes the selector cut its
@@ -322,23 +322,23 @@ jobs:
   # (`linux-failed-<shard>`, always) and, when green, what it measured
   # (`linux-timings-<shard>`), from which `validate` proves the coverage.
   # A verified none skips the job; anything else that is not a verified
-  # affected plan runs the four complete shards.
+  # affected plan runs the six complete shards.
   validate-tests:
-    name: validate (${{ matrix.shard }}/4)
+    name: validate (${{ matrix.shard }}/6)
     needs: [changes, plan]
     if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'none') }}
     runs-on: ubuntu-26.04
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
       SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
-    # A shard takes about 4 minutes, twice that on a slow runner. The bound
+    # A shard takes about 8 minutes, half as much again on a slow runner. The bound
     # is there so a hung run cannot hold a runner for GitHub's six-hour
     # default; the watchdog below fires first and names what was running.
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && (needs.plan.outputs.linux_slices == '1' && '[1]' || needs.plan.outputs.linux_slices == '2' && '[1,2]' || needs.plan.outputs.linux_slices == '3' && '[1,2,3]') || '[1,2,3,4]') }}
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && (needs.plan.outputs.linux_slices == '1' && '[1]' || needs.plan.outputs.linux_slices == '2' && '[1,2]' || needs.plan.outputs.linux_slices == '3' && '[1,2,3]' || needs.plan.outputs.linux_slices == '4' && '[1,2,3,4]' || needs.plan.outputs.linux_slices == '5' && '[1,2,3,4,5]') || '[1,2,3,4,5,6]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,7 +348,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         run: |
@@ -399,10 +399,10 @@ jobs:
 
       # One worker per core (each file in a fresh global, `--parallel`
       # implies `--isolate`). The watchdog bounds a shard at 15 minutes (a
-      # healthy one is about 4) and, past it, prints which test file and
+      # healthy one is about 8) and, past it, prints which test file and
       # test every worker was still running before it stops the run. The
       # last line names the shard's file count and wall-clock.
-      - name: TypeScript test suite (shard ${{ matrix.shard }}/4)
+      - name: TypeScript test suite (shard ${{ matrix.shard }}/6)
         id: full
         if: env.SELECTION == 'full'
         timeout-minutes: 20
@@ -411,7 +411,7 @@ jobs:
           status=0
           timings="$RUNNER_TEMP/timings/linux-timings.json"
           .github/scripts/test-watchdog.sh 900 \
-            bun test --shard=${{ matrix.shard }}/4 --parallel \
+            bun test --shard=${{ matrix.shard }}/6 --parallel \
             --timings="$timings" --update-timings \
             --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
           echo "exit=$status" >> "$GITHUB_OUTPUT"
@@ -420,7 +420,7 @@ jobs:
           else
             files="$(jq '.files | length' "$timings") test files"
           fi
-          echo "::notice title=validate (${{ matrix.shard }}/4)::$files in $((SECONDS - start)) s, exit $status"
+          echo "::notice title=validate (${{ matrix.shard }}/6)::$files in $((SECONDS - start)) s, exit $status"
           exit "$status"
 
       - name: TypeScript test suite (affected slice ${{ matrix.shard }})
@@ -440,7 +440,7 @@ jobs:
             cp "$RUNNER_TEMP/junit/observed.txt" "$RUNNER_TEMP/timings/observed.txt"
           fi
           echo "exit=$status" >> "$GITHUB_OUTPUT"
-          echo "::notice title=validate (${{ matrix.shard }}/4)::affected slice in $((SECONDS - start)) s, exit $status"
+          echo "::notice title=validate (${{ matrix.shard }}/6)::affected slice in $((SECONDS - start)) s, exit $status"
           exit "$status"
 
       - name: Record what this shard ran
@@ -497,7 +497,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -529,7 +529,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         run: |
@@ -550,7 +550,7 @@ jobs:
   # the `OPEN_SECOND_BRAIN_SHARED_SERVER` switch, which is off by default.
   # Built on each platform it ships for, twice, and the two builds must be
   # byte-identical (reproducible). It needs only the planning jobs, so the
-  # four builds start beside the test jobs; the `--print-socket` smoke probe
+  # five builds start beside the test jobs; the `--print-socket` smoke probe
   # is skipped only for a verified none. The binaries are uploaded as a
   # workflow artifact for inspection only: nothing here publishes them.
   forwarder:
@@ -571,6 +571,9 @@ jobs:
             runner: macos-15-intel
           - platform: darwin-arm64
             runner: macos-15
+          - platform: win32-x64
+            runner: windows-latest
+            suffix: .exe
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -581,32 +584,40 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
 
+      # Bash on every platform: on Windows that of Git, whose path has the
+      # MinGW gcc of the runner and no shasum.
       - name: Build twice and compare
+        shell: bash
         env:
           EXPECTED: ${{ matrix.platform }}
+          BINARY: native/forward/bin/${{ matrix.platform }}/o2b-forward${{ matrix.suffix }}
         run: |
           set -euo pipefail
+          sha256() {
+            if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+          }
           test "$(bash native/forward/build.sh --print)" = "$EXPECTED"
           bash native/forward/build.sh
-          first=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
-          mv "native/forward/bin/$EXPECTED/o2b-forward" "$RUNNER_TEMP/o2b-forward.first"
+          first=$(sha256 "$BINARY")
+          mv "$BINARY" "$RUNNER_TEMP/o2b-forward.first"
           bash native/forward/build.sh
-          second=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
+          second=$(sha256 "$BINARY")
           echo "sha256 $first $second"
           test "$first" = "$second"
-          ls -l "native/forward/bin/$EXPECTED/o2b-forward"
+          ls -l "$BINARY"
 
       - name: Smoke the forwarder
         if: ${{ !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'none') }}
+        shell: bash
         env:
-          EXPECTED: ${{ matrix.platform }}
-        run: '"native/forward/bin/$EXPECTED/o2b-forward" --print-socket "$PWD" bun mcp'
+          BINARY: native/forward/bin/${{ matrix.platform }}/o2b-forward${{ matrix.suffix }}
+        run: '"$BINARY" --print-socket "$PWD" bun mcp'
 
       - name: Upload the binary (inspection only)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: o2b-forward-${{ matrix.platform }}
-          path: native/forward/bin/${{ matrix.platform }}/o2b-forward
+          path: native/forward/bin/${{ matrix.platform }}/o2b-forward${{ matrix.suffix }}
           retention-days: 7
 
   # The selector's own platform check: the same fixed-input fixtures give
@@ -634,7 +645,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -702,7 +713,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -810,7 +821,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         shell: pwsh
@@ -1128,7 +1139,7 @@ jobs:
   # Its artifacts carry names of their own, so a partial primary run and a
   # recovery run are never spliced together.
   recover-linux:
-    name: recover (linux ${{ matrix.shard }}/4)
+    name: recover (linux ${{ matrix.shard }}/6)
     needs: execution
     if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
     runs-on: ubuntu-26.04
@@ -1138,7 +1149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1148,7 +1159,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         run: |
@@ -1173,13 +1184,13 @@ jobs:
       - name: Publish o2b on PATH
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
 
-      - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/4)
+      - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/6)
         id: full
         timeout-minutes: 20
         run: |
           status=0
           .github/scripts/test-watchdog.sh 900 \
-            bun test --shard=${{ matrix.shard }}/4 --parallel \
+            bun test --shard=${{ matrix.shard }}/6 --parallel \
             --timings="$RUNNER_TEMP/timings/linux-timings.json" --update-timings \
             --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
           echo "exit=$status" >> "$GITHUB_OUTPUT"
@@ -1240,7 +1251,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         shell: pwsh
@@ -1359,7 +1370,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -1402,7 +1413,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -1427,7 +1438,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Pin npm for package manifests
         run: |
@@ -1492,7 +1503,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       # A push names the base of its range even when no verified plan does,
       # so the daily audit can chain this run to the push before it.
@@ -1603,7 +1614,7 @@ jobs:
         if: needs.validate-tests.result == 'success' || needs.execution.outputs.recover == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       # The maps the shards staged on this revision: an upload equal to its
       # platform's map is an input no execution wrote.
@@ -1728,7 +1739,7 @@ jobs:
         if: needs.windows-tests.result == 'success' || needs.execution.outputs.recover == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       # The maps the shards staged on this revision: an upload equal to its
       # platform's map is an input no execution wrote.
@@ -1930,7 +1941,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       # npm puts its launchers in `<prefix>/bin` on Linux and in `<prefix>`
       # itself on Windows, as `windows-tests` pins it.
@@ -1996,7 +2007,8 @@ jobs:
   # The model checks of `verification/` (docs/verification.md), split
   # into one leg per protocol folder (decision 9 of the change
   # relocation-rules, recorded as a contract change under rule 7 of
-  # that page): `verification-plan` lists every protocol folder at run
+  # that page), or one per part of a list that names parts (rule 13):
+  # `verification-plan` lists every protocol folder and part at run
   # time and fails on one without a checks.json, `verification-protocol`
   # checks each of them in its own matrix leg, `verify-self-test` proves the runner
   # can fail, and `verification` is the aggregate. The legs run in
@@ -2034,11 +2046,26 @@ jobs:
               echo "protocol folder $protocol holds no checks.json"
               exit 1
             fi
-            if [ "$protocols" = '[]' ]; then
-              protocols="[\"$protocol\"]"
-            else
-              protocols="${protocols%]},\"$protocol\"]"
+            # A list whose checks name their part gets one leg for each part;
+            # a part that is no positive integer would name no leg, so it fails.
+            case "$protocol" in
+              *.[1-9]*) echo "the folder name $protocol reads like a part"; exit 1 ;;
+            esac
+            parts=$(jq -r '[.checks[]? | select(has("part")) | .part
+              | if type == "number" and . >= 1 and . == floor then . else error("a part is no positive integer") end]
+              | unique[]' "${dir}checks.json")
+            legs=("$protocol")
+            if [ -n "$parts" ]; then
+              legs=()
+              for part in $parts; do legs+=("$protocol.$part"); done
             fi
+            for leg in "${legs[@]}"; do
+              if [ "$protocols" = '[]' ]; then
+                protocols="[\"$leg\"]"
+              else
+                protocols="${protocols%]},\"$leg\"]"
+              fi
+            done
           done
           if [ "$protocols" = '[]' ]; then
             echo "no protocol folder under verification/ holds a checks.json"
@@ -2064,7 +2091,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -2110,7 +2137,7 @@ jobs:
         env:
           PROTOCOL: ${{ matrix.protocol }}
         run: |
-          traces="tests/verification/$PROTOCOL/traces.ts"
+          traces="tests/verification/${PROTOCOL%.[1-9]*}/traces.ts"
           if [ -f "$traces" ]; then bun "$traces" --check; fi
 
       - name: Rule lifecycle conformance and property tests
@@ -2146,7 +2173,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

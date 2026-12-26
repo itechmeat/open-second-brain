@@ -179,6 +179,13 @@ test("a created pledge inherits an informal privacy marker from the source", () 
   expect(parseFrontmatter(page!.path)[0]["visibility"]).toEqual([REMOTE_DENY_VISIBILITY_TOKEN]);
 });
 
+test("a created pledge inherits a visibility the frontmatter reader cannot take", () => {
+  writeFileSync(join(vault, SOURCE_REL), `---\n"visibility": private\n---\n\n${SOURCE_TEXT}`);
+  intake([item()]);
+  const page = showPledge(vault, { slug: "send-ada-the-migration-recap" });
+  expect(parseFrontmatter(page!.path)[0]["visibility"]).toEqual([REMOTE_DENY_VISIBILITY_TOKEN]);
+});
+
 test("an empty intake is a no-op that reports nothing", () => {
   // The MCP tool refuses an empty array as INVALID_PARAMS in parseIntakeArgs
   // before the kernel runs, so no tool caller reaches this branch; the test

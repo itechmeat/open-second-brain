@@ -58,6 +58,12 @@ export interface AgentSourceContribution {
    * local reach and strips the field from every contribution it returns.
    */
   readonly fromPrivatePartition?: true;
+  /**
+   * The vault-relative page a signal or preference was read from. Internal,
+   * like the field above: the id a page writes about itself need not be its
+   * file name, so the page that was read is what a reader's reach is asked of.
+   */
+  readonly readFrom?: string;
 }
 
 /**

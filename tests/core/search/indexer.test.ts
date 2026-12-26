@@ -1,13 +1,23 @@
 import { test, expect, beforeEach, afterEach, setSystemTime, spyOn } from "bun:test";
 import * as fs from "node:fs";
-import { existsSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import {
+  indexRunOperations,
   indexVault,
   reindexVault,
   indexStatus,
   indexCheck,
+  runIndex,
 } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { acquireWriterLockSync } from "../../../src/core/search/store/writer-lock.ts";
@@ -306,5 +316,23 @@ test("declaring vault.include_paths and reindexing PRUNES what is now out of sco
 
   const store = await Store.open(after, { mode: "read", loadVec: false });
   expect([...store.listDocuments().keys()].toSorted()).toEqual(["Brain/preferences/pref-a.md"]);
+  await store.close();
+});
+
+test("an index from before the fixed core loses its pages at the next run, without a rebuild", async () => {
+  writeMd(vault, "Notes/idea.md", "# A\n\nkeep me.");
+  writeMd(vault, ".ssh/notes.md", "# B\n\nhostmark.");
+  symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+  // What an older version built: only the four old names were left out, and a
+  // link was judged by its name.
+  const cfg = makeConfig({ vault, dbPath, ignorePaths: [".git"] });
+  const older = { ...(await indexRunOperations()), admitToIndex: () => ({ admit: true }) };
+  expect((await runIndex(cfg, older)).added).toBe(2);
+
+  const next = await indexVault(cfg);
+
+  expect(next).toMatchObject({ added: 0, updated: 0, unchanged: 1, deleted: 1 });
+  const store = await Store.open(cfg, { mode: "read", loadVec: false });
+  expect([...store.listDocuments().keys()]).toEqual(["Notes/idea.md"]);
   await store.close();
 });

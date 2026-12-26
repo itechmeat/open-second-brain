@@ -67,6 +67,7 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import { appendContinuityRecord } from "../continuity/store.ts";
+import { assertOutsideCore } from "../../path-safety.ts";
 import { assertExpectedCount } from "../../answers/count-guard.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import { acquireLockSync } from "../../brain/sync-lockfile.ts";
@@ -661,7 +662,7 @@ export function compactReceiptLedgers(
   const gated = input.withDestructiveSnapshot(
     vault,
     BRAIN_SNAPSHOT_REASON.receiptCompaction,
-    (snapshot) => ({ runId: snapshot.runId, ...rewriteShards(plans, failures) }),
+    (snapshot) => ({ runId: snapshot.runId, ...rewriteShards(vault, plans, failures) }),
     { now: input.now },
   );
   const outcomes = gated.result.outcomes;
@@ -754,13 +755,14 @@ function fileSizeBytes(path: string): number | null {
 
 /** Rewrite every planned shard, fail-soft per shard, under one snapshot. */
 function rewriteShards(
+  vault: string,
   plans: ReadonlyArray<ShardPlan>,
   failures: ReceiptFoldFailure[],
 ): { readonly outcomes: ReadonlyArray<ReceiptFoldShardOutcome> } {
   const outcomes: ReceiptFoldShardOutcome[] = [];
   for (const plan of plans) {
     try {
-      outcomes.push(rewriteShard(plan));
+      outcomes.push(rewriteShard(vault, plan));
     } catch (err) {
       failures.push({
         shard: plan.display,
@@ -787,8 +789,9 @@ function rewriteShards(
  * promises a mixed selection's already-compacted shards. Nothing-to-do
  * is an outcome, not a failure.
  */
-function rewriteShard(plan: ShardPlan): ReceiptFoldShardOutcome {
+function rewriteShard(vault: string, plan: ShardPlan): ReceiptFoldShardOutcome {
   if (plan.foldable === 0) return outcomeFromPlan(plan);
+  assertOutsideCore(vault, plan.path);
   let handle: ReturnType<typeof acquireLockSync>;
   try {
     handle = acquireLockSync(plan.path);

@@ -47,6 +47,8 @@ export function serializeSearchCard(c: SearchCard): Record<string, unknown> {
     // surviving card was folded from. Absent, never null, when nothing
     // was merged - the card carries the key only in that case.
     ...(c.duplicatePointers !== undefined ? { duplicate_pointers: c.duplicatePointers } : {}),
+    ...(c.headingPath !== undefined ? { heading_path: c.headingPath } : {}),
+    ...(c.dates !== undefined ? { dates: c.dates } : {}),
   };
 }
 
@@ -63,7 +65,12 @@ export function serializePendingVectorCensus(census: PendingVectorCensus): Recor
   if (census.verdict === "unrecorded") {
     return { verdict: census.verdict, reason: census.reason };
   }
-  return { verdict: census.verdict, pending: census.pending, chunks: census.chunks };
+  return {
+    verdict: census.verdict,
+    pending: census.pending,
+    chunks: census.chunks,
+    ...(census.withheld === undefined ? {} : { withheld: census.withheld }),
+  };
 }
 
 /**
@@ -211,6 +218,7 @@ export function serializeIndexStatus(s: IndexStatusSnapshot): Record<string, unk
             })),
           },
         }),
+    ...(s.embeddingWithheld === undefined ? {} : { embedding_withheld: s.embeddingWithheld }),
     warnings: s.warnings,
   };
 }

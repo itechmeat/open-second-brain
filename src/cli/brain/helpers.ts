@@ -36,6 +36,7 @@ import {
   machinePlace,
   resolveMaintenanceCustomTasksSwitch,
   resolveMaintenanceEmbeddings,
+  resolveWriteApprovalReportSettled,
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
@@ -55,7 +56,9 @@ import type {
 } from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
+  SessionBindingPolicy,
   SessionSubmitPolicy,
+  SourcePageLookup,
   BasenameReadPolicy,
   MarkerScanPolicy,
   NoteAttributePolicy,
@@ -72,6 +75,7 @@ import type {
   NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesWalkGroup,
+  StagedWritePort,
 } from "../../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
 import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
@@ -107,7 +111,7 @@ import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
   NO_VAULT_ERROR,
   NoVaultConfiguredError,
-  normalizeFlagString,
+  namedVault,
   resolveOptionalVault,
   vaultRequiredMessage,
 } from "../helpers.ts";
@@ -118,7 +122,7 @@ import type { PackStampReads, RecordReads } from "../../core/search/index.ts";
 export function resolveBrainVault(flagVal: string | undefined, configPath: string | null): string {
   // Mirror `requireVault` in `../helpers.ts`: explicit `--vault ""`
   // is a user error, not an excuse to fall through to `resolveVault`.
-  const explicit = normalizeFlagString(flagVal);
+  const explicit = namedVault(flagVal, configPath);
   if (flagVal !== undefined && explicit === null) {
     throw new CliError(NO_VAULT_ERROR);
   }
@@ -294,6 +298,9 @@ export {
   assertDestinationOutsideView,
   NO_VAULT_ERROR,
   normalizeFlagString,
+  refuseBroadFolder,
+  refuseBroadVault,
+  rootMachine,
   resolveOptionalVault,
 } from "../helpers.ts";
 
@@ -330,15 +337,35 @@ export async function policyGroups<K extends PolicyGroupName>(
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
 }
 
-/** The schema pack read and the write binding check the submit of a write session reads. */
-export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
+/**
+ * The lookup of the page a source already has. It loads the ingest, so only a
+ * session whose text calls itself a source page asks for it
+ * (`sessionNamesSourcePage`).
+ */
+export async function sourcePageLookup(): Promise<SourcePageLookup> {
+  const { primarySourcePage } = await import("../../core/sources/ingest/ingest.ts");
+  return (vault, claim) => primarySourcePage(vault, claim);
+}
+
+/** The write binding check and the source page lookup the commit of a write session reads. */
+export async function sessionBindingOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionBindingPolicy> {
   const { checkWriteBinding } = await policyGroups("binding");
+  return { checkWriteBinding, primarySourcePage };
+}
+
+/** What the submit of a write session reads: the operations of its commit and the schema pack read. */
+export async function sessionSubmitOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionSubmitPolicy> {
+  const binding = await sessionBindingOperations(primarySourcePage);
   const claims = await (
     await import("../../core/claims/index.ts")
   )
     .openClaims()
     .groups("schemaPack");
-  return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+  return { ...binding, loadSchemaPack: claims.loadSchemaPack };
 }
 
 /** The view folder guard of a command that writes a path its input names. */
@@ -361,6 +388,22 @@ async function noteGateOperations() {
 /** The vault scope, write binding and gate operations a note write reads. */
 export async function noteWriteOperations() {
   return { ...(await policyGroups("scope", "binding")), ...(await noteGateOperations()) };
+}
+
+/**
+ * What a command that may stage a write hands over so that its agent hears
+ * of the verdict at a later session start: the port that notes the interest,
+ * or nothing while the owner has not asked (`write_approval.report_settled`).
+ */
+export async function stagedWriteInterest(
+  vault: string,
+  configPath: string,
+): Promise<{ readonly onStaged?: StagedWritePort }> {
+  if (!resolveWriteApprovalReportSettled(configPath)) return {};
+  const { storesStateDir } = await import("../../core/store/store-paths.ts");
+  const notes = await (await import("../../core/brain/notes/index.ts")).openNotes().settlement();
+  const folder = notes.interestFolder(storesStateDir(), vault, resolveAgentName(configPath));
+  return { onStaged: (write) => notes.recordPendingInterest(folder, write) };
 }
 
 /** The vault map readers a walk over the note roots reads. */
@@ -870,6 +913,8 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
     ...(await packReadOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
+    noForgottenReturn: rules.noForgottenReturn,
+    noUntrustedReplace: rules.noUntrustedReplace,
     writePreferenceTxn: rules.writePreferenceTxn,
     ...(await viewGuardOperations()),
   };

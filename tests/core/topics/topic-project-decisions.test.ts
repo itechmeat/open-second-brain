@@ -20,7 +20,7 @@ import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import * as storeEntities from "../../../src/core/store/read/store-entities.ts";
 import { partitionDir } from "../../../src/core/store-engine/index.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
@@ -76,7 +76,7 @@ function project(): Project {
   process.env[VIEW_TARGET_ENV] = join(fleet.parent, "view");
   const dir = join(fleet.parent, "projects", PROJECT);
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   return { a, one: serverIn(a, dir), two: serverIn(a, dir) };
 }
 
@@ -227,7 +227,7 @@ test("a decision of another project is never offered this project's topic", asyn
   // Another linked directory, named in caseless letters outside the Latin script.
   const other = join(fleet!.parent, "projects", wordsOutsideLatin(1, 6, "caseless")[0]!);
   mkdirSync(other, { recursive: true });
-  writeVaultPointer(other, p.a.vault);
+  linkProject(other, p.a.vault);
   await callTool(serverIn(p.a, other), "brain_decision", {
     action: "record",
     title: `${NAME} release page format`,

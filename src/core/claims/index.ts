@@ -25,6 +25,7 @@ export type {
   ClaimsEntityLexiconGroup,
   ClaimsEntityMergeGroup,
   ClaimsEntityNamesGroup,
+  ClaimsEntityPairsGroup,
   ClaimsEntityScopeGroup,
   ClaimsExtractionGroup,
   ClaimsGuardsGroup,

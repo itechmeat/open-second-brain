@@ -9,8 +9,9 @@
  * character of the board's one rule (`PULSE_LINE_BREAK_RE`: `\n`, `\r`, a
  * vertical tab, a form feed, U+0085, U+2028, U+2029). Details and answer texts are plain text of several lines: line
  * breaks are allowed and there is no Markdown contract and no shape check
- * beyond the length and the private-region rule (design D8); the page
- * writes every record text as literal text, which is their protection. A
+ * beyond the length and the private-region rule (design D8); the pages
+ * draw the marks of details they know (`details-blocks.ts`) and write every
+ * other record text as literal text, which is their protection. A
  * summary, a meanwhile text and a work line are one line with no Markdown
  * rule: agents mention code in them (`Promise<void>`). A summary also
  * holds a visible character: one of white space only is refused, for
@@ -87,6 +88,9 @@ const TEXT_RULES: Readonly<
   label: { max: PULSE_LABEL_MAX, shape: "one-line" },
   line: { max: PULSE_LINE_MAX, shape: "one-line" },
 };
+
+/** What a refused long summary is answered with: where the rest belongs. */
+const SUMMARY_ADVICE = ": keep only the essence in it and put the rest into details";
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -165,7 +169,9 @@ export function textProblem(
   if (length < 1 || length > rule.max) {
     return {
       field,
-      message: `${field} must hold 1 to ${rule.max} characters (it holds ${length})`,
+      message:
+        `${field} must hold 1 to ${rule.max} characters (it holds ${length})` +
+        (kind === "summary" && length > rule.max ? SUMMARY_ADVICE : ""),
     };
   }
   if (kind === "summary" && !VISIBLE_RE.test(value)) {

@@ -151,7 +151,7 @@
         "Uses a command only after agent check answered two canary items in a throwaway store within 120 s",
         "Gives the agent dream_agent_budget_ms (300 s) per pass; at the deadline it ends the session's process tree",
         "Caps a session at dream_agent_items (100); one that meets it is followed by another while work and time last",
-        "Hands a session up to dream_agent_batch (10) items per take, and as many per answer call",
+        "Takes and answer calls hold up to dream_agent_batch (10) items; a take fits 38,000 bytes, more comes in parts",
         "Tries one dream_agent_fallbacks entry when a session fails to start, exits with an error or answers nothing",
         "Marks the session process so hooks capture nothing and no dream pass starts inside it"
       ],
@@ -205,7 +205,8 @@
         "Holds text answers in awaiting-review when dream.apply_drafts is review; auto, the default, applies them",
         "Applies an approved held answer at the next pass (`dream queue approve`)",
         "Closes a rejected held answer with its reason and writes nothing (`dream queue reject`)",
-        "Skips the rollup write on a re-apply when the note's written_by_item already names that queue item"
+        "Skips the rollup write on a re-apply when the note's written_by_item already names that queue item",
+        "Reads an answer's sources again before the write: a lost source leaves it out, an unreadable one waits"
       ],
       "limits": [
         "Review covers text work only (rollup summaries, topic wording); closed-question answers apply directly",
@@ -237,16 +238,18 @@
       "capabilities": [
         "Looks up one preference with its evidence trail, everything on a topic, or log events since a time",
         "Answers a topic query as of a past instant (--at) or with lapsed memories kept (--show-expired)",
+        "Reads up to 20 rules and signals by id in one `brain_query` call; of several selectors the narrowest answers",
         "Pins a rule against stale, expiry, rebuttal and quarantine retires; an outdated event still retires it",
         "Retires a rule as user-rejected with a reason that suppresses later signals on its topic and scope",
         "Merges two same-topic, same-scope rules: unions evidence, sums counters, retires the dropped one as merged",
         "Sets, changes or clears the expiration_date of a signal or preference by id",
         "Audits each mutation (agent, reason, revision, hash) as per-device JSONL or a store row; skips no-op updates",
-        "Keeps a per-field before and after edit history beside each preference (brain history)"
+        "Keeps a per-field before and after edit history beside each preference (brain history)",
+        "Lets the owner restore a rule the pass retired before a use of it had arrived (`brain rules restore`)"
       ],
       "limits": [
         "Merge takes only confirmed or quarantined rules of one topic and scope, and takes no snapshot",
-        "Merge refuses a pinned drop into an unpinned keep; the pinned rule must be the keep",
+        "Merge refuses a pinned drop into an unpinned keep, and losing its numbers, dates or names (--drop-details)",
         "Merge leaves confidence to the next dream pass; `--force` skips only the name-aware entity guard",
         "Pin, unpin, reject, merge and history are CLI verbs; MCP has query, expire and audit"
       ],
@@ -259,7 +262,8 @@
           "brain merge",
           "brain expire",
           "brain history",
-          "brain audit"
+          "brain audit",
+          "brain rules restore"
         ],
         "mcp": ["brain_query", "brain_expire", "brain_audit"],
         "config": ["guardrails"]

@@ -15,6 +15,7 @@ export type {
   ViewPassGroup,
   ViewPulsePageGroup,
   ViewRecoverGroup,
+  ViewStartGroup,
   ViewTopicPageGroup,
   ViewWriterFactsGroup,
   ViewWriterGroup,

@@ -184,4 +184,10 @@ export interface ReadClaimEventsResult {
 export interface ClaimSweepOutcome {
   readonly removed: number;
   readonly kept: number;
+  /**
+   * Files of the vault the sweep left as they are, neither counted nor
+   * trimmed, with the reason: they lie in a version control or key folder, or
+   * cannot be resolved on disk. Absent when there are none.
+   */
+  readonly refused?: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }

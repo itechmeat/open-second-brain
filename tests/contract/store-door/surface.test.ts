@@ -111,6 +111,7 @@ const VALUES = [
   "parseHlc",
   "partitionDir",
   "prepareRecords",
+  "readRelocationMarker",
   "readSavedClock",
   "readShard",
   "readShardFile",
@@ -221,6 +222,7 @@ const SIGNATURES: Record<string, string> = {
   parseHlc: "(text: string) => Hlc | null",
   partitionDir: '(root: string, partition: "shared" | "private") => string',
   prepareRecords: "(input: Iterable<StoreRecord>) => PreparedRecords",
+  readRelocationMarker: "(root: string) => RelocationMarkerRead",
   readSavedClock: "(deviceStateDir: string, device: string) => Hlc | null",
   readShard:
     '(handle: StoreHandle | ReadOnlyStoreHandle, partition: "shared" | "private", rel: string, options?: ReadShardOptions | undefined) => ShardRead',

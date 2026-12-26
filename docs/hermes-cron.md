@@ -28,7 +28,9 @@ hermes cron create \
 
 The job runs only the digest command. It does not start dream. The digest is
 read-only, and `--silent-if-empty` exits with code `2` when the selected window
-contains no changes, so Hermes sends no message.
+contains no changes, so Hermes sends no message. A flag without its value,
+such as `--since=""`, ends with code `2` too, but prints an error on standard
+error.
 
 The default window is the trailing 24 hours. Use `--since <ISO>` and
 `--until <ISO>` to choose another interval. Use Hermes commands to list, edit,

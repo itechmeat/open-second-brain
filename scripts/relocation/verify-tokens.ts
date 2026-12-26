@@ -6,7 +6,7 @@
  * bracket is the formatter's re-wrap, not a token change.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { requireSites, untilFor } from "./direct-stage.ts";
 import {

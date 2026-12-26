@@ -12,7 +12,7 @@
  * the graph's one pass over the files.
  */
 
-import type ts from "typescript";
+import type ts from "typescript-api";
 
 import { exactFileExists } from "./graph.ts";
 import { collectImports } from "./imports.ts";

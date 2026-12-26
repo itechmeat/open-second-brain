@@ -44,6 +44,8 @@ import { closedFencedSpans, type FrontmatterMap } from "../text/index.ts";
  *   - {@link WIKILINK_ALIAS_RE}: target plus optional `|alias`
  *     capture, single-line only, `#` stays inside the target. For the
  *     search link/entity extractors.
+ *   - {@link WIKILINK_ALIAS_SCAN_RE}: the same links for a text of any
+ *     length; a match without a target is no link.
  *   - {@link RICH_WIKILINK_RE}: whole bracket body in one capture,
  *     single-line only. For the link-graph parser/formatter which
  *     decomposes the body itself.
@@ -68,6 +70,15 @@ export const WIKILINK_TARGET_RE = /\[\[([^\]|#]+)([#|][^\]]*)?\]\]/g;
  * delimiters.
  */
 export const WIKILINK_ALIAS_RE = /\[\[([^\]\n|]+?)(?:\|([^\]\n]+))?\]\]/gu;
+
+/**
+ * {@link WIKILINK_ALIAS_RE} in time that grows with the length of the text.
+ * An opening that starts no link is matched as well, up to the next `]` or
+ * the end of its line, and has no target: whatever opens in between would
+ * fail at the same place, and is not tried again.
+ */
+export const WIKILINK_ALIAS_SCAN_RE =
+  /\[\[(?:([^\]\n|]+?)(?:\|([^\]\n]+))?\]\]|[^\]\n|][^\]\n]*)?/gu;
 
 /** Whole bracket body in one capture; single-line. */
 export const RICH_WIKILINK_RE = /\[\[([^\]\n]+)\]\]/g;

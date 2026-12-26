@@ -1,3 +1,4 @@
+import { declaredListSource } from "../../../core/config.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import {
   isPromptDerivedPage,
@@ -10,6 +11,7 @@ import {
   contentClassOmissionNotice,
   egressContentClassSplit,
   redactForEgress,
+  declaredForExport,
 } from "../../../core/egress/guard.ts";
 import { assertDestinationOutsideView } from "../../helpers.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
@@ -64,6 +66,7 @@ export async function cmdBrainGraphExport(argv: string[]): Promise<number> {
   let omitted: ReadonlyArray<string> = [];
   let droppedReferences = 0;
   const viewPages: string[] = [];
+  const declared = declaredForExport(declaredListSource());
   try {
     const { exportVaultGraph } = await (
       await import("../../../core/brain/portability/index.ts")
@@ -92,7 +95,11 @@ export async function cmdBrainGraphExport(argv: string[]): Promise<number> {
       droppedReferences += dropped;
       return { ...node, links, relations };
     });
-    const verdict = redactForEgress("brain-graph-export", { ...graph, nodes: keptNodes });
+    const verdict = redactForEgress(
+      "brain-graph-export",
+      { ...graph, nodes: keptNodes },
+      { declared: declared.hide },
+    );
     if (verdict.outcome !== EGRESS_OUTCOME.released) return fail(verdict.detail);
     json = JSON.stringify(verdict.payload, null, 2) + "\n";
     redacted = verdict.redacted;
@@ -120,5 +127,6 @@ export async function cmdBrainGraphExport(argv: string[]): Promise<number> {
   }
   if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
   if (redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
+  process.stderr.write(declared.notice());
   return 0;
 }

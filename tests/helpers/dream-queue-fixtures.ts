@@ -11,6 +11,8 @@
  * `apply` writes one `fixture-effect` record per item, idempotently: a
  * second call finds the record and writes nothing.
  */
+import { spyOn } from "bun:test";
+
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import {
@@ -20,6 +22,7 @@ import {
   type DreamWorkOperation,
 } from "../../src/core/dream/queue/operations.ts";
 import { dreamWorkInputHash } from "../../src/core/dream/queue/records.ts";
+import * as foldModule from "../../src/core/dream/queue/fold.ts";
 import type { DreamWorkItem } from "../../src/core/dream/queue/fold.ts";
 
 /** The functions of the queue a hand-made context of an operation carries, as the queue fills them. */
@@ -27,6 +30,17 @@ export const TEST_WORK: DreamWorkContext["work"] = { dreamWorkInputHash };
 
 /** The registered operation of a name, for a test that calls one by hand. */
 export { dreamWorkOperation };
+
+/** How many times the queue is folded while `run` runs. */
+export function foldsDuring(run: () => void): number {
+  const folds = spyOn(foldModule, "foldDreamWork");
+  try {
+    run();
+    return folds.mock.calls.length;
+  } finally {
+    folds.mockRestore();
+  }
+}
 
 export const FIXTURE_CLOSED = "fixture-closed";
 export const FIXTURE_TEXT = "fixture-text";

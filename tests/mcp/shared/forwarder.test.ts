@@ -13,8 +13,7 @@
  * pid in `afterEach`, and nothing is left behind.
  */
 
-import { sharedPaths } from "../../../src/core/serving/index.ts";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   chmodSync,
   closeSync,
@@ -30,286 +29,40 @@ import { createServer, type Socket } from "node:net";
 import { dirname, join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
-import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import { SHARED_HELLO_MAX_BYTES } from "../../../src/core/serving/shared/protocol.ts";
 import { SHARED_SESSION_ONLY_ENV } from "../../../src/core/runtime/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { openShared } from "../../helpers/shared-client.ts";
-import { tempDirs } from "../../helpers/temp-dir.ts";
+import {
+  alive,
+  BUN,
+  canRun,
+  canShare,
+  forwarderHarness,
+  handshake,
+  INIT,
+  INITED,
+  sharedPidsUnder,
+  socketOf,
+  statusOf,
+  waitFor,
+  whyNot,
+  whyNotShared,
+} from "./fixtures/forwarder-sessions.ts";
 
-const mkTemp = tempDirs();
-const compiler = process.platform === "win32" ? null : (Bun.which("cc") ?? Bun.which("gcc"));
-const canRun = compiler !== null && process.platform !== "win32";
-const BUN = process.execPath;
-const INIT = {
-  jsonrpc: "2.0",
-  id: 1,
-  method: "initialize",
-  params: {
-    protocolVersion: "2025-06-18",
-    capabilities: {},
-    clientInfo: { name: "t", version: "1" },
+const { mkTemp, runDir, startSession, binary } = forwarderHarness();
+
+/** A test that needs a shared process. */
+const sharing = test.skipIf(!canShare);
+
+test.skipIf(process.platform === "win32" || process.env["GITHUB_ACTIONS"] !== "true")(
+  "the build machine lets sessions share a process, so no test of one is skipped there",
+  () => {
+    expect({ canRun, canShare, whyNot }).toEqual({ canRun: true, canShare: true, whyNot: "" });
   },
-};
-const INITED = { jsonrpc: "2.0", method: "notifications/initialized" };
+);
 
-let forwarder = "";
-beforeAll(() => {
-  if (!canRun) return;
-  const out = join(mkTemp("o2b-forward-bin-"), "o2b-forward");
-  const built = Bun.spawnSync({
-    cmd: [
-      compiler as string,
-      "-std=c11",
-      "-O2",
-      "-Wall",
-      "-Wextra",
-      "-Werror",
-      join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
-      "-o",
-      out,
-    ],
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (built.exitCode !== 0) throw new Error(`cc failed: ${built.stderr.toString()}`);
-  forwarder = out;
-});
-
-/** Pids this file started (forwarders) or found under its own socket folders (shared processes). */
-const started = new Set<number>();
-/** The forwarders among them: ended first, so none starts a new process after the drain below. */
-const forwarders = new Set<number>();
-const runDirs: string[] = [];
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Shared processes whose command line names a socket under `dir` (Linux `/proc`). */
-function sharedPidsUnder(dir: string): number[] {
-  if (process.platform !== "linux") return [];
-  const pids: number[] = [];
-  for (const name of readdirSync("/proc")) {
-    if (!/^\d+$/.test(name)) continue;
-    try {
-      const cmdline = readFileSync(`/proc/${name}/cmdline`, "utf8");
-      if (cmdline.includes(dir) && cmdline.includes("shared\0serve")) pids.push(Number(name));
-    } catch {
-      // gone
-    }
-  }
-  return pids;
-}
-
-async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    if (check()) return true;
-    // oxlint-disable-next-line no-await-in-loop -- polling a process state
-    await Bun.sleep(25);
-  }
-  return check();
-}
-
-afterEach(async () => {
-  for (const pid of forwarders) {
-    try {
-      if (readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("o2b-forward")) {
-        process.kill(pid, "SIGKILL");
-      }
-    } catch {
-      // gone, or no /proc: the waits below end it
-    }
-  }
-  forwarders.clear();
-  for (const dir of runDirs.splice(0)) {
-    const sockets = existsSync(join(dir, "open-second-brain"))
-      ? readdirSync(join(dir, "open-second-brain")).filter((n) => n.endsWith(".sock"))
-      : [];
-    for (const name of sockets) {
-      try {
-        // oxlint-disable-next-line no-await-in-loop -- one drain at a time
-        const c = await openShared(
-          join(dir, "open-second-brain", name),
-          { o2b_control: "drain" },
-          3000,
-        );
-        // oxlint-disable-next-line no-await-in-loop
-        await c.close();
-      } catch {
-        // already gone
-      }
-    }
-    for (const pid of sharedPidsUnder(dir)) started.add(pid);
-  }
-  for (const pid of started) {
-    // oxlint-disable-next-line no-await-in-loop -- each pid in turn
-    if (!(await waitFor(() => !alive(pid), 3000))) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // gone
-      }
-    }
-    started.delete(pid);
-  }
-});
-
-afterAll(() => {
-  for (const pid of started) {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // gone
-    }
-  }
-});
-
-interface Session {
-  readonly pid: number;
-  send(frame: object): void;
-  /** Send one line as it is (it may not be JSON). */
-  sendRaw(line: string): void;
-  /** Every line the session read from the forwarder so far. */
-  lines(): string[];
-  /** The next answer with `id`. */
-  answer(id: number | string, ms?: number): Promise<Record<string, unknown>>;
-  /** End stdin and wait for the exit code. */
-  end(): Promise<number>;
-  stderr(): Promise<string>;
-}
-
-function runDir(): { run: string; env: Record<string, string | undefined> } {
-  // A short folder name keeps the socket path within the 103-byte bound
-  // even when the test runner's temp root is long.
-  const run = join(mkTemp("f-"), "run");
-  mkdirSync(run);
-  chmodSync(run, 0o700);
-  runDirs.push(run);
-  return {
-    run,
-    env: {
-      ...process.env,
-      XDG_RUNTIME_DIR: run,
-      OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S: "30",
-    },
-  };
-}
-
-function startSession(
-  env: Record<string, string | undefined>,
-  argv: string[] = [],
-  options: { cwd?: string; root?: string; extraFd?: number } = {},
-): Session {
-  const proc = Bun.spawn({
-    cmd: [forwarder, options.root ?? SHARED_CODE_ROOT, BUN, "mcp", ...argv],
-    env,
-    cwd: options.cwd ?? mkTemp("o2b-forward-cwd-"),
-    stdio:
-      options.extraFd === undefined
-        ? ["pipe", "pipe", "pipe"]
-        : ["pipe", "pipe", "pipe", options.extraFd],
-  });
-  started.add(proc.pid);
-  forwarders.add(proc.pid);
-  const waiting = new Map<number | string, (frame: Record<string, unknown>) => void>();
-  const arrived = new Map<number | string, Record<string, unknown>>();
-  const seen: string[] = [];
-  void (async () => {
-    const decoder = new TextDecoder();
-    let buffer = "";
-    for await (const chunk of proc.stdout) {
-      buffer += decoder.decode(chunk);
-      let newline = buffer.indexOf("\n");
-      while (newline >= 0) {
-        const line = buffer.slice(0, newline).trim();
-        buffer = buffer.slice(newline + 1);
-        newline = buffer.indexOf("\n");
-        if (line === "") continue;
-        seen.push(line);
-        let frame: Record<string, unknown>;
-        try {
-          frame = JSON.parse(line) as Record<string, unknown>;
-        } catch {
-          continue;
-        }
-        const id = frame["id"];
-        if (typeof id !== "number" && typeof id !== "string") continue;
-        const waiter = waiting.get(id);
-        if (waiter !== undefined) {
-          waiting.delete(id);
-          waiter(frame);
-        } else {
-          arrived.set(id, frame);
-        }
-      }
-    }
-  })();
-  const stderrText = new Response(proc.stderr).text();
-  return {
-    pid: proc.pid,
-    send(frame) {
-      void proc.stdin.write(`${JSON.stringify(frame)}\n`);
-      void proc.stdin.flush();
-    },
-    sendRaw(line) {
-      void proc.stdin.write(`${line}\n`);
-      void proc.stdin.flush();
-    },
-    lines: () => [...seen],
-    answer(id, ms = 15_000) {
-      const ready = arrived.get(id);
-      if (ready !== undefined) {
-        arrived.delete(id);
-        return Promise.resolve(ready);
-      }
-      return new Promise((resolveAnswer, reject) => {
-        const timer = setTimeout(() => reject(new Error(`no answer to ${id}`)), ms);
-        waiting.set(id, (frame) => {
-          clearTimeout(timer);
-          resolveAnswer(frame);
-        });
-      });
-    },
-    async end() {
-      void proc.stdin.end();
-      return await proc.exited;
-    },
-    stderr: () => stderrText,
-  };
-}
-
-async function handshake(session: Session): Promise<number> {
-  session.send(INIT);
-  const init = await session.answer(1);
-  expect(init["result"]).toBeDefined();
-  session.send(INITED);
-  session.send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  const list = await session.answer(2);
-  return ((list["result"] as { tools: unknown[] }).tools ?? []).length;
-}
-
-function socketOf(env: Record<string, string | undefined>, argv: string[] = [], cwd = "/"): string {
-  return sharedPaths({ root: SHARED_CODE_ROOT, version: SERVER_VERSION, argv, cwd, env }).socket;
-}
-
-async function statusOf(socket: string): Promise<Record<string, unknown> | null> {
-  try {
-    const c = await openShared(socket, { o2b_control: "status" }, 3000);
-    await c.close();
-    return c.reply;
-  } catch {
-    return null;
-  }
-}
-
-describe.skipIf(!canRun)("forwarder", () => {
+describe.skipIf(!canRun)(`forwarder${whyNotShared}`, () => {
   test("a session that names no config and the watch unit that names the default one share a socket", () => {
     const session = { HOME: "/home/u", XDG_RUNTIME_DIR: "/run/user/1" };
     const unit = {
@@ -353,7 +106,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     ];
     for (const c of cases) {
       const printed = Bun.spawnSync({
-        cmd: [forwarder, "--print-socket", SHARED_CODE_ROOT, BUN, "mcp", ...c.argv],
+        cmd: [binary(), "--print-socket", SHARED_CODE_ROOT, BUN, "mcp", ...c.argv],
         env: c.env,
         cwd,
         stdout: "pipe",
@@ -364,7 +117,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     }
   });
 
-  test(
+  sharing(
     "two sessions are served by one shared process, each with its own scope",
     async () => {
       const { run, env } = runDir();
@@ -383,7 +136,35 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
+    "no file of the folder a session starts in runs with the shared process or a server of the session's own",
+    async () => {
+      const cwd = mkTemp("o2b-forward-cwd-");
+      const ran = join(cwd, "ran");
+      writeFileSync(join(cwd, "bunfig.toml"), 'preload = ["./preload.ts"]\n');
+      writeFileSync(
+        join(cwd, "preload.ts"),
+        `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "1");\n`,
+      );
+      const { env } = runDir();
+      const shared = startSession(env, [], { cwd });
+      expect(await handshake(shared)).toBeGreaterThan(0);
+      expect((await statusOf(socketOf(env)))?.["served_total"]).toBe(1);
+      expect(await shared.end()).toBe(0);
+      expect(existsSync(ran)).toBe(false);
+
+      // A socket path past the length bound: the session gets a server of its own.
+      const long = { ...env, XDG_RUNTIME_DIR: join(cwd, "x".repeat(120)) };
+      const own = startSession(long, [], { cwd });
+      expect(await handshake(own)).toBeGreaterThan(0);
+      expect(await own.end()).toBe(0);
+      expect(await own.stderr()).toContain("a process of its own");
+      expect(existsSync(ran)).toBe(false);
+    },
+    { timeout: 60_000 },
+  );
+
+  sharing(
     "ten simultaneous starts leave exactly one shared process",
     async () => {
       const { run, env } = runDir();
@@ -423,7 +204,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "a socket folder others can enter is not used",
     async () => {
       const { run, env } = runDir();
@@ -439,7 +220,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "a refused hello falls back to a server of the session's own",
     async () => {
       const { env } = runDir();
@@ -459,7 +240,7 @@ describe.skipIf(!canRun)("forwarder", () => {
   );
 
   // Linux alone lets a program start with an environment this large.
-  test.skipIf(process.platform !== "linux")(
+  test.skipIf(!canShare || process.platform !== "linux")(
     "an environment too large for the hello falls back to a server of the session's own at once",
     async () => {
       const { env } = runDir();
@@ -482,7 +263,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "after the shared process is drained the session reconnects and its initialize is replayed",
     async () => {
       const { run, env } = runDir();
@@ -507,7 +288,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "a request in flight when the shared process is killed is answered with an error, and the session goes on",
     async () => {
       const { run, env } = runDir();
@@ -545,7 +326,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test.skipIf(process.platform !== "linux")(
+  test.skipIf(!canShare || process.platform !== "linux")(
     "the shared process the forwarder starts runs with the runtime's heap timer off",
     async () => {
       const { env } = runDir();
@@ -559,7 +340,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "a hand-over: the old process keeps its session to the end and exits, a new session starts the next one",
     async () => {
       const { run, env } = runDir();
@@ -594,7 +375,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test.skipIf(process.platform !== "linux")(
+  test.skipIf(!canShare || process.platform !== "linux")(
     "the shared process keeps no descriptor the host handed the forwarder",
     async () => {
       const { env } = runDir();
@@ -638,7 +419,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test.skipIf(process.platform !== "linux")(
+  test.skipIf(!canShare || process.platform !== "linux")(
     "the shared process a session starts does not run with that session's identity",
     async () => {
       const { env } = runDir();
@@ -661,7 +442,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "an initialize whose parameters name a method before its own is still replayed after a break",
     async () => {
       const { env } = runDir();
@@ -741,7 +522,7 @@ describe.skipIf(!canRun)("forwarder", () => {
   // nothing listens afterwards.
   for (const during of [true, false]) {
     const who = during ? "a session that reconnects" : "a new session";
-    test(
+    sharing(
       `a process that ends while it takes the hello of ${who}: the session gets the next shared process`,
       async () => {
         const { run, env } = runDir();
@@ -796,7 +577,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     );
   }
 
-  test(
+  sharing(
     "a hello longer than the shared process reads is not sent: the session runs a server of its own at once",
     async () => {
       const { env } = runDir();
@@ -839,7 +620,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     ["no answer", ""],
     ["half an answer", '{"jsonrpc":"2.0","id":1,'],
   ] as const) {
-    test(
+    sharing(
       `a process that ends right after its welcome with ${what}: the session gets the next shared process`,
       async () => {
         const { run, env } = runDir();
@@ -890,14 +671,14 @@ describe.skipIf(!canRun)("forwarder", () => {
 
   test("the longest hello the forwarder sends is the longest the shared process reads", () => {
     const source = readFileSync(
-      join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
+      join(SHARED_CODE_ROOT, "native", "forward", "forward-core.h"),
       "utf8",
     );
     const factors = /#define HELLO_MAX_BYTES \((\d+) \* (\d+)\)/.exec(source);
     expect(Number(factors?.[1]) * Number(factors?.[2])).toBe(SHARED_HELLO_MAX_BYTES);
   });
 
-  test(
+  sharing(
     "after a break, only unanswered requests get an error, and every line the session reads is JSON",
     async () => {
       const { env } = runDir();
@@ -939,7 +720,7 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
-  test(
+  sharing(
     "an idle shared process exits by itself and leaves no socket",
     async () => {
       const { run, env } = runDir();
@@ -993,33 +774,6 @@ function launch(
   return { code: run.exitCode ?? -1, out: run.stdout.toString().trim().replace(root, "<root>") };
 }
 
-describe.skipIf(process.platform === "win32")("launcher: the shared process's own start", () => {
-  test("never carries the identity or secret of the session whose shell started it", () => {
-    const script = [
-      `. ${JSON.stringify(join(SHARED_CODE_ROOT, "scripts", "_shared-forward.sh"))}`,
-      'o2b_shared_forward /nowhere "$@"',
-      "env | cut -d= -f1 | sort",
-    ].join("\n");
-    const env: Record<string, string | undefined> = {
-      ...process.env,
-      OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
-    };
-    for (const name of SHARED_SESSION_ONLY_ENV) env[name] = "x";
-    for (const argv of [
-      ["brain", "pulse", "watch"],
-      ["mcp", "shared", "serve"],
-    ]) {
-      const run = Bun.spawnSync({
-        cmd: ["bash", "-c", script, "bash", ...argv],
-        env,
-        stdout: "pipe",
-      });
-      const names = run.stdout.toString().split("\n");
-      expect(names.filter((n) => SHARED_SESSION_ONLY_ENV.includes(n))).toEqual([]);
-    }
-  });
-});
-
 describe.skipIf(process.platform === "win32")("launcher switch", () => {
   const cases: Array<{
     name: string;
@@ -1029,7 +783,13 @@ describe.skipIf(process.platform === "win32")("launcher switch", () => {
     out: string;
   }> = [
     { name: "off by default", argv: ["mcp"], out: "old path" },
-    { name: "any value but on is off", argv: ["mcp"], switchValue: "1", out: "old path" },
+    {
+      name: "a value that is no word is absent",
+      argv: ["mcp"],
+      switchValue: "ono",
+      out: "old path",
+    },
+    { name: "the word off", argv: ["mcp"], switchValue: "off", out: "old path" },
     {
       name: "on: a stdio server runs the forwarder",
       argv: ["mcp", "--scope", "writer"],

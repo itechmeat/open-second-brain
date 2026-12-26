@@ -154,11 +154,14 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 ol,
 dl,
-dd {
+dd,
+pre,
+blockquote {
   margin: 0;
   padding: 0;
 }
@@ -1180,8 +1183,10 @@ summary.item-summary:active .summary {
 }
 
 /* The author's numbers are text: the ordered list draws no markers of its
-   own and names its own role for the screen reader. */
+   own and names its own role for the screen reader. The column of the
+   numbers is its indent, so its text stands under that of a list of dots. */
 .details ol {
+  padding-inline-start: 0;
   list-style: none;
 }
 
@@ -1208,6 +1213,129 @@ summary.item-summary:active .summary {
   text-align: end;
   font-variant-numeric: tabular-nums;
   color: var(--faint);
+}
+
+/* A list, a code block or a further paragraph inside an item stands close
+   under the item's text; the inner lists step in less, so four levels fit a
+   phone. */
+.details li > div > * {
+  margin-block-start: 0.2rem;
+}
+
+.details li ul {
+  padding-inline-start: 1.15em;
+}
+
+/* A heading of the details is a strong line, not a title of the page: it
+   stands nearer to what it heads than to what is before it. */
+.details h4 {
+  font-size: inherit;
+}
+
+.details :is(h4, strong, th) {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.details > * + h4 {
+  margin-block-start: 0.85rem;
+}
+
+.details > h4 + * {
+  margin-block-start: 0.25rem;
+}
+
+/* A link is told by its underline, not by the accent, which marks what
+   waits for the owner. */
+.details a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 0.2em;
+  border-radius: 2px;
+}
+
+.details a:hover {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+.details .link-host {
+  color: var(--faint);
+}
+
+/* A wide table and a long line of code scroll inside their own boxes, so
+   the page never does. A cell breaks between words only, or the table
+   would shrink to letters instead. */
+.details .table-box,
+.details pre {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  border-radius: var(--radius-s);
+}
+
+.details .table-box {
+  inline-size: fit-content;
+  border: 1px solid var(--border);
+}
+
+.details table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.details :is(th, td) {
+  padding: 0.3rem 0.7rem;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.details th {
+  background: var(--sunken);
+}
+
+.details td {
+  border-block-start: 1px solid var(--border);
+}
+
+.details :is(th, td) + * {
+  border-inline-start: 1px solid var(--border);
+}
+
+.details .is-left {
+  text-align: left;
+}
+
+.details .is-center {
+  text-align: center;
+}
+
+.details .is-right {
+  text-align: right;
+}
+
+.details pre {
+  padding: 0.5rem 0.7rem;
+  background: var(--code-wash);
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: normal;
+  tab-size: 4;
+}
+
+.details pre code {
+  padding: 0;
+  background: none;
+}
+
+.details blockquote {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--rule);
+}
+
+.details blockquote > * + * {
+  margin-block-start: 0.4rem;
 }
 
 .meanwhile b,
@@ -2222,6 +2350,7 @@ const state = {
   openItems: new Set(),
   openReplaced: new Set(),
   openClosed: new Set(),
+  openClosedItems: new Set(),
   openLines: new Set(),
   openNews: new Set(),
   /* The notices of the strip whose details are open, by notice; and the outdated servers' line last said. */
@@ -2422,6 +2551,16 @@ function within(target, node) {
   return false;
 }
 
+/* The node that takes the focus of `key`: its own, or the last link left to the same address. */
+function focusTargetOf(key) {
+  const link = /^(link:.*:)(\d+)$/u.exec(key);
+  for (let nth = link === null ? 1 : Number(link[2]); nth > 0; nth -= 1) {
+    const node = state.focusTargets.get(link === null ? key : link[1] + nth);
+    if (node && node.isConnected) return node;
+  }
+  return null;
+}
+
 /* Run `change`, which moves or rebuilds controls, and give the focus back to the control of the same thing while it is on the page. */
 function keepingFocus(change) {
   const key = focusedKey();
@@ -2430,8 +2569,8 @@ function keepingFocus(change) {
     return change();
   } finally {
     state.rebuilding -= 1;
-    const target = key === null ? null : state.focusTargets.get(key);
-    if (target && target.isConnected && document.activeElement !== target) target.focus({ preventScroll: true });
+    const target = key === null ? null : focusTargetOf(key);
+    if (target !== null && document.activeElement !== target) target.focus({ preventScroll: true });
   }
 }
 
@@ -2534,19 +2673,39 @@ function itemIcon(item) {
 const DETAILS_LINE_BREAKS = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/gu;
 const DETAILS_ORDERED_LINE = /^(\d{1,3}[.)])\s+(\S.*)$/u;
 const DETAILS_UNORDERED_LINE = /^([-*\u2022])\s+(\S.*)$/u;
+const DETAILS_HEADING_LINE = /^(#{1,6})\s+(\S.*)$/u;
+const DETAILS_QUOTE_LINE = /^>\s+[^\s\d]/u;
+const DETAILS_FENCE_LINE = /^(`{3,})\s*([^\s`]*)$/u;
+const DETAILS_DELIMITER_CELL = /^:?-+:?$/u;
 const DETAILS_INLINE_MARKER = /(^|\s)(\d{1,3})([.)])(?=\s)/gu;
-const DETAILS_DIGIT_BEFORE_SPACE = /\d\s+$/u;
 /* What the text before the first marker of an enumeration may end with: nothing, or one of these. */
 const DETAILS_INTRO_END = /[.:;!?…)\]}]$/u;
 const DETAILS_STARTS_WITH_DIGIT = /^\d/u;
+/* How deep lists stand in each other; a deeper line joins the last level. */
+const DETAILS_LIST_LEVELS = 4;
+/* A line of more cells starts no table. */
+const DETAILS_TABLE_COLUMNS = 30;
+/*
+ * How many cells the tables of one text hold together, the empty ones of
+ * short rows among them: more than 1500 characters can write out, so only
+ * short rows and a synced record of any length meet the limit.
+ */
+const DETAILS_TABLE_CELLS = 1000;
 
-/* The markers of `line` that count up from 1 in one spelling ("." or ")"). */
+/* Whether the white space before `at` stands behind a digit. */
+function detailsDigitBeforeSpace(line, at) {
+  let i = at;
+  while (i > 0 && /\s/u.test(line[i - 1])) i -= 1;
+  return i < at && i > 0 && /\d/u.test(line[i - 1]);
+}
+
+/* The markers of `line` that count up from 1 in one spelling (`.` or `)`). */
 function detailsInlineMarkers(line, spelling) {
   const found = [];
   for (const match of line.matchAll(DETAILS_INLINE_MARKER)) {
     const at = match.index + match[1].length;
     if (match[3] !== spelling || Number(match[2]) !== found.length + 1) continue;
-    if (spelling === "." && DETAILS_DIGIT_BEFORE_SPACE.test(line.slice(0, at))) continue;
+    if (spelling === "." && detailsDigitBeforeSpace(line, at)) continue;
     found.push({ at, end: at + match[2].length + 1, marker: match[2] + match[3] });
   }
   return found;
@@ -2559,7 +2718,7 @@ function detailsMarkerShapes(line, spelling) {
   return count;
 }
 
-/* The blocks of a one-line text that holds an inline enumeration, or null. */
+/* The blocks of a one-line text that holds an inline enumeration, or `null`. */
 function detailsInlineEnumeration(line) {
   // The rescue reads a list the author spelt out: prose that only passes
   // one or two markers stays a paragraph, so the line must hold at least
@@ -2568,20 +2727,21 @@ function detailsInlineEnumeration(line) {
     { markers: detailsInlineMarkers(line, ")"), shapes: detailsMarkerShapes(line, ")") },
     { markers: detailsInlineMarkers(line, "."), shapes: detailsMarkerShapes(line, ".") },
   ].filter((set) => set.shapes >= 3 && set.markers.length >= 2);
+  if (candidates.length === 0) return null;
   // The spelling whose enumeration starts first.
   candidates.sort((a, b) => a.markers[0].at - b.markers[0].at);
-  const markers = candidates.length === 0 ? null : candidates[0].markers;
-  if (markers === null) return null;
+  const markers = candidates[0].markers;
   const items = markers.map((marker, i) => ({
     marker: marker.marker,
     number: i + 1,
-    lines: [line.slice(marker.end, i + 1 < markers.length ? markers[i + 1].at : line.length).trim()],
+    lines: [
+      line.slice(marker.end, i + 1 < markers.length ? markers[i + 1].at : line.length).trim(),
+    ],
   }));
   if (items.some((item) => item.lines[0] === "")) return null;
   // Prose that only passes the markers stays a paragraph: the text before
   // the first marker must introduce the list, and, in the full-stop
-  // spelling, no item may start with a number ("1. 5 and 2. 10"); the
-  // line must hold at least three markers of one spelling.
+  // spelling, no item may start with a number ("1. 5 and 2. 10").
   const intro = line.slice(0, markers[0].at).trim();
   if (intro !== "" && !DETAILS_INTRO_END.test(intro)) return null;
   if (
@@ -2593,105 +2753,780 @@ function detailsInlineEnumeration(line) {
   return intro === "" ? [ordered] : [{ kind: "paragraph", lines: [intro] }, ordered];
 }
 
-/* The one line of a block of one line (with its marker, for an ordered item), or null. */
+/* The one line of a block of one line (with its marker, for an ordered item), or `null`. */
 function detailsOneLine(block) {
   if (block.kind === "paragraph") return block.lines.length === 1 ? block.lines[0] : null;
   if (block.kind !== "ordered" || block.items.length !== 1) return null;
   const item = block.items[0];
-  return item.lines.length === 1 ? item.marker + " " + item.lines[0] : null;
+  if (item.lines.length !== 1 || item.blocks.length > 0) return null;
+  return `${item.marker} ${item.lines[0]}`;
 }
 
 /*
- * A list needs two items: an ordered block of exactly one item is drawn
- * as a paragraph with its text as written, so a date like "01. 02. 2026"
- * and a lone "1) only one marker" read as the author wrote them.
+ * The lines of an item and the blocks under them. Paragraphs that follow
+ * each other are one, since no blank line parts them, and a paragraph
+ * right under the lines belongs to the lines.
  */
-function detailsAsDrawn(block) {
-  if (block.kind !== "ordered" || block.items.length !== 1) return block;
-  const item = block.items[0];
-  const first = item.written || item.marker + " " + item.lines[0];
-  return { kind: "paragraph", lines: [first].concat(item.lines.slice(1)) };
+function detailsItemContent(item) {
+  const lines = item.lines.slice();
+  const blocks = [];
+  // The lines a next paragraph goes on with.
+  let last = lines;
+  for (const block of detailsDrawnBlocks(item.blocks, false)) {
+    if (block.kind !== "paragraph") {
+      blocks.push(block);
+      last = null;
+    } else if (last === null) {
+      last = block.lines.slice();
+      blocks.push({ kind: "paragraph", lines: last });
+    } else for (const line of block.lines) last.push(line);
+  }
+  return { lines, blocks };
 }
 
-/* The details `text` as paragraphs and lists, in order; none for a text of white space. */
-function detailsBlocks(text) {
-  const blocks = [];
-  let open = null;
-  // How far the marker of the open list's last item is indented.
-  let indent = 0;
-  for (const raw of text.replace(DETAILS_LINE_BREAKS, "\n").split("\n")) {
-    const line = raw.trim();
-    if (line === "") {
-      open = null;
-      continue;
+/*
+ * The blocks of one level as the pages draw them. An ordered block of one
+ * item is a list only when its number goes on from, or into, a list of two
+ * or more. With `enumerated`, a block of one line is split at its inline
+ * enumeration first.
+ */
+function detailsDrawnBlocks(blocks, enumerated) {
+  // The ordered blocks whose numbers go on from one to the next.
+  const listed = new Set();
+  let run = [];
+  let next = 0;
+  let long = false;
+  for (const block of blocks) {
+    if (block.kind !== "ordered") continue;
+    if (block.items[0].number !== next) {
+      run = [];
+      long = false;
     }
-    const lead = raw.length - raw.trimStart().length;
-    if (
-      open !== null &&
-      open.kind !== "paragraph" &&
-      (lead > indent ||
-        (lead > 0 &&
-          lead === indent &&
-          !DETAILS_ORDERED_LINE.test(line) &&
-          !DETAILS_UNORDERED_LINE.test(line)))
-    ) {
-      open.items[open.items.length - 1].lines.push(line);
-      continue;
-    }
-    const ordered = DETAILS_ORDERED_LINE.exec(line);
-    const unordered = ordered === null ? DETAILS_UNORDERED_LINE.exec(line) : null;
-    if (ordered !== null) {
-      const number = Number.parseInt(ordered[1], 10);
-      const item = { marker: ordered[1], number, lines: [ordered[2]], written: raw.trim() };
-      if (open !== null && open.kind === "ordered") open.items.push(item);
-      else blocks.push((open = { kind: "ordered", items: [item] }));
-    } else if (unordered !== null) {
-      const item = { marker: unordered[1], lines: [unordered[2]] };
-      if (open !== null && open.kind === "unordered") open.items.push(item);
-      else blocks.push((open = { kind: "unordered", items: [item] }));
-    } else if (open !== null && open.kind === "paragraph") {
-      open.lines.push(line);
-    } else {
-      blocks.push((open = { kind: "paragraph", lines: [line] }));
-    }
-    indent = lead;
+    run.push(block);
+    next = block.items[block.items.length - 1].number + 1;
+    long = long || block.items.length > 1;
+    if (!long) continue;
+    for (const one of run) listed.add(one);
+    run = [];
   }
   return blocks.flatMap((block) => {
-    const line = detailsOneLine(block);
-    return ((line === null ? null : detailsInlineEnumeration(line)) || [block])
-      .map(detailsAsDrawn)
-      .map(detailsToBlock);
+    const line = enumerated ? detailsOneLine(block) : null;
+    return (
+      (line === null ? null : detailsInlineEnumeration(line)) ||
+      detailsAsDrawn(block, listed.has(block))
+    );
   });
 }
 
-/* The block as the drawing holds it: the written line of an item is for the drawing only. */
-function detailsToBlock(block) {
-  if (block.kind !== "ordered") return block;
-  return {
-    kind: "ordered",
-    items: block.items.map((item) => ({ marker: item.marker, number: item.number, lines: item.lines })),
+/*
+ * The block as the pages draw it. A list needs two items: an ordered block
+ * of exactly one item that is not `listed` is a paragraph with its text as
+ * written, so a date like "01. 02. 2026" and a lone "1) only one marker"
+ * read as the author wrote them; what stood inside the item follows it.
+ */
+function detailsAsDrawn(block, listed) {
+  if (block.kind === "ordered" && block.items.length === 1 && !listed) {
+    const { lines, blocks } = detailsItemContent(block.items[0]);
+    lines[0] = block.items[0].written;
+    blocks.unshift({ kind: "paragraph", lines });
+    return blocks;
+  }
+  if (block.kind === "ordered") {
+    const items = block.items.map((item) => {
+      const { marker, number } = item;
+      const { lines, blocks } = detailsItemContent(item);
+      return blocks.length === 0 ? { marker, number, lines } : { marker, number, lines, blocks };
+    });
+    return [{ kind: "ordered", items }];
+  }
+  if (block.kind === "unordered") {
+    const items = block.items.map((item) => {
+      const { marker } = item;
+      const { lines, blocks } = detailsItemContent(item);
+      return blocks.length === 0 ? { marker, lines } : { marker, lines, blocks };
+    });
+    return [{ kind: "unordered", items }];
+  }
+  return [block];
+}
+
+/* How many columns of white space `line` starts with; a tab counts four. */
+function detailsColumnsBefore(line) {
+  const lead = line.length - line.trimStart().length;
+  let columns = 0;
+  for (let i = 0; i < lead; i += 1) columns += line[i] === "\t" ? 4 : 1;
+  return columns;
+}
+
+/*
+ * For every line that opens a code block the line that ends it, `-1` for
+ * every other line. How long a fence a later line can end is known from
+ * one pass from the end, so a fence without an end costs no search.
+ */
+function detailsFenceEnds(lines) {
+  const fences = lines.map((raw) => DETAILS_FENCE_LINE.exec(raw.trim()));
+  // How many backticks line `i` can end a block with.
+  const ending = (i) => {
+    const fence = fences[i];
+    return fence !== null && fence[2] === "" ? fence[1].length : 0;
   };
+  const later = lines.map(() => 0);
+  for (let i = lines.length - 2; i >= 0; i -= 1) later[i] = Math.max(later[i + 1], ending(i + 1));
+  const ends = lines.map(() => -1);
+  for (let i = 0; i < lines.length; i += 1) {
+    const fence = fences[i];
+    if (fence === null || later[i] < fence[1].length) continue;
+    let end = i + 1;
+    while (ending(end) < fence[1].length) end += 1;
+    ends[i] = end;
+    i = end;
+  }
+  return ends;
+}
+
+/* The code block between two fences: its lines, less the indent of the fence. */
+function detailsCodeBlock(lines, from, end) {
+  const fence = lines[from];
+  const lead = fence.length - fence.trimStart().length;
+  return {
+    kind: "code",
+    language: DETAILS_FENCE_LINE.exec(fence.trim())[2],
+    lines: lines
+      .slice(from + 1, end)
+      .map((line) => line.slice(Math.min(lead, line.length - line.trimStart().length))),
+  };
+}
+
+/* The cells of a table's line, or `null` when no vertical line stands in it. */
+function detailsTableCells(line) {
+  const cells = [];
+  let cell = "";
+  for (let i = 0; i < line.length; i += 1) {
+    if (line[i] === "\\" && line[i + 1] === "|") {
+      cell += "|";
+      i += 1;
+    } else if (line[i] !== "|") cell += line[i];
+    else {
+      // The vertical line a row starts with parts nothing.
+      if (i > 0) cells.push(cell.trim());
+      cell = "";
+      if (i === line.length - 1) return cells.length === 0 ? null : cells;
+    }
+  }
+  if (cells.length === 0 && line[0] !== "|") return null;
+  cells.push(cell.trim());
+  return cells;
+}
+
+/* The alignment of a column from its cell of dashes. */
+function detailsAlignOf(cell) {
+  if (cell.endsWith(":")) return cell.startsWith(":") ? "center" : "right";
+  return cell.startsWith(":") ? "left" : null;
+}
+
+/*
+ * The table whose header is line `from`, with the line behind it, or
+ * `null`. One with more cells than there is `room` for is a paragraph of
+ * its lines as written.
+ */
+function detailsTableAt(lines, from, room) {
+  const head = lines[from].trim();
+  const header = from + 1 < lines.length ? detailsTableCells(head) : null;
+  if (header === null || header.length > DETAILS_TABLE_COLUMNS) return null;
+  const dashes = detailsTableCells(lines[from + 1].trim());
+  if (dashes === null || dashes.length !== header.length) return null;
+  if (!dashes.every((cell) => DETAILS_DELIMITER_CELL.test(cell))) return null;
+  const rows = [];
+  let next = from + 2;
+  for (; next < lines.length; next += 1) {
+    const line = lines[next].trim();
+    // A table whose rows start with a vertical line ends where one does not.
+    if (head[0] === "|" && line[0] !== "|") break;
+    const cells = detailsTableCells(line);
+    if (cells === null) break;
+    if (header.length * (next - from) > room.cells) continue;
+    const row = cells.slice(0, header.length);
+    if (cells.length > header.length)
+      row[header.length - 1] = cells.slice(header.length - 1).join(" | ");
+    while (row.length < header.length) row.push("");
+    rows.push(row);
+  }
+  const cells = header.length * (next - from - 1);
+  if (cells > room.cells) {
+    const written = lines.slice(from, next).map((line) => line.trim());
+    return { block: { kind: "paragraph", lines: written }, next };
+  }
+  room.cells -= cells;
+  return { block: { kind: "table", align: dashes.map(detailsAlignOf), header, rows }, next };
+}
+
+/* The blocks of `lines`; a quote inside a quote is text. */
+function detailsBlocksOf(lines, quotes, room) {
+  const blocks = [];
+  const ends = detailsFenceEnds(lines);
+  // What a next line may go on with: the open paragraph, or the open lists, the outermost first.
+  let paragraph = null;
+  let levels = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i];
+    const line = raw.trim();
+    if (line === "") {
+      paragraph = null;
+      levels = [];
+      continue;
+    }
+    const lead = detailsColumnsBefore(raw);
+    const ordered = DETAILS_ORDERED_LINE.exec(line);
+    const marked = ordered !== null ? ordered : DETAILS_UNORDERED_LINE.exec(line);
+    // Leave the lists this line stands outside of. A marker between two
+    // levels belongs to the inner one, other text to the outer one.
+    while (
+      levels.length > 1 &&
+      lead < levels[levels.length - 1].indent &&
+      (marked === null || lead < levels[levels.length - 2].last + 2)
+    )
+      levels.pop();
+    const level = levels.length === 0 ? null : levels[levels.length - 1];
+    if (marked !== null) {
+      paragraph = null;
+      const kind = ordered !== null ? "ordered" : "unordered";
+      const number = ordered !== null ? Number.parseInt(marked[1], 10) : 0;
+      const item = {
+        marker: marked[1],
+        number,
+        lines: [marked[2]],
+        written: line,
+        blocks: [],
+      };
+      if (level === null || (lead >= level.last + 2 && levels.length < DETAILS_LIST_LEVELS)) {
+        const into = level === null ? blocks : level.list.items[level.list.items.length - 1].blocks;
+        const list = { kind, items: [item] };
+        into.push(list);
+        levels.push({ list, into, indent: lead, last: lead });
+        continue;
+      }
+      level.indent = Math.min(level.indent, lead);
+      level.last = lead;
+      if (level.list.kind === kind) level.list.items.push(item);
+      else {
+        level.list = { kind, items: [item] };
+        level.into.push(level.list);
+      }
+      continue;
+    }
+    const code = ends[i] < 0 ? null : detailsCodeBlock(lines, i, ends[i]);
+    if (code !== null) i = ends[i];
+    if (level !== null && lead > 0 && lead >= level.indent) {
+      const item = level.list.items[level.list.items.length - 1];
+      const last = item.blocks[item.blocks.length - 1];
+      if (code !== null) item.blocks.push(code);
+      else if (last === undefined) item.lines.push(line);
+      else if (last.kind === "paragraph") last.lines.push(line);
+      else item.blocks.push({ kind: "paragraph", lines: [line] });
+      continue;
+    }
+    levels = [];
+    const heading = DETAILS_HEADING_LINE.exec(line);
+    const table = code === null && heading === null ? detailsTableAt(lines, i, room) : null;
+    if (code !== null) blocks.push(code);
+    else if (heading !== null)
+      blocks.push({ kind: "heading", marker: heading[1], text: heading[2] });
+    else if (quotes && DETAILS_QUOTE_LINE.test(line)) {
+      const inside = [];
+      for (; i < lines.length && lines[i].trim()[0] === ">"; i += 1)
+        inside.push(lines[i].trimStart().slice(1).replace(/^\s/u, ""));
+      i -= 1;
+      blocks.push({ kind: "quote", blocks: detailsBlocksOf(inside, false, room) });
+    } else if (table !== null) {
+      blocks.push(table.block);
+      i = table.next - 1;
+    } else {
+      if (paragraph === null) {
+        paragraph = [];
+        blocks.push({ kind: "paragraph", lines: paragraph });
+      }
+      paragraph.push(line);
+      continue;
+    }
+    paragraph = null;
+  }
+  return detailsDrawnBlocks(blocks, true);
+}
+
+/* The details `text` as blocks, in order; none for a text of white space. */
+function detailsBlocks(text) {
+  return detailsBlocksOf(text.replace(DETAILS_LINE_BREAKS, "\n").split("\n"), true, {
+    cells: DETAILS_TABLE_CELLS,
+  });
+}
+
+/* Where a code span, a link or a bare address may start. */
+const DETAILS_SPAN_START = /`+|\[|https?:\/{2}/giu;
+/* `[text](address)`; round brackets inside the address come in pairs. */
+const DETAILS_NAMED_LINK = /\[([^[\]]+)\]\(([^\s()<>"]*(?:\([^\s()<>"]*\)[^\s()<>"]*)*)\)/uy;
+/*
+ * A bare address up to white space, a quotation mark, an angle bracket, a
+ * backtick, or punctuation outside ASCII of a sentence, a quotation or a
+ * bracket. A control character is part of it, so that the whole is refused.
+ */
+const DETAILS_BARE_ADDRESS =
+  /(?:[!#$%&'()*+,\-./0-9:;=?@A-Z[\\\]^_a-z{|}~]|(?!\s)\p{Cc}|[^\u0000-\u007f\s\p{Z}\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026])+/uy;
+/* What a bare address does not end with: the marks of the sentence around it. */
+const DETAILS_SENTENCE_MARKS = ".,;:!?'*_~";
+const DETAILS_WORD_CHAR = /[\p{L}\p{N}_]/u;
+/* A longer address is text. */
+const DETAILS_ADDRESS_MAX = 2000;
+/* Characters no address holds: unseen ones, and those a browser reads in another way than they look. */
+const DETAILS_ADDRESS_REFUSED = /[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\\<>"`{}|^]/u;
+/* A control character, a line separator or a direction mark behind its encoding, and a percent sign that encodes nothing. */
+const DETAILS_ADDRESS_ENCODED =
+  /%(?:[01][0-9a-f]|7f|c2%[89][0-9a-f]|d8%9c|e2%80%(?:8[ef]|a[89a-e])|e2%81%a[6-9]|(?![0-9a-f]{2}))/iu;
+const DETAILS_VISIBLE = /[^\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
+const DETAILS_DIRECTION_MARK = /\p{Bidi_Control}/u;
+/* A name with a full stop in it, a number of four parts, or the machine itself; behind a full stop more may follow ("example.org\u20262026"). */
+const DETAILS_HOST_NAME =
+  /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)(?=\.|$)/u;
+/* A name without a full stop, which reads as a host before a port of two to five digits alone. */
+const DETAILS_PLAIN_NAME = /^\p{L}[\p{L}\p{N}-]*$/u;
+/* A number of four parts wherever it stands among full stops. */
+const DETAILS_NUMBER_HOST = /(?:^|\.)(\d{1,3}(?:\.\d{1,3}){3})(?=\.|$)/gu;
+/* What a reader draws nothing for, control characters other than white space among it. */
+const DETAILS_UNSEEN = /(?!\s)\p{Cc}|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
+/* White space that is no plain space: thin ones beside a full stop look like none. */
+const DETAILS_OTHER_SPACE = /[^\P{Z} ]+/gu;
+/* What looks like a full stop between two letters, with the unusual spaces beside it: the end of a sentence, and any sign outside ASCII that ends no part of one. */
+const DETAILS_FULL_STOPS =
+  /\u00a0?(?:(?:\.|(?![\u0000-\u007f])(?:\p{Sentence_Terminal}|(?!\p{Terminal_Punctuation})[\p{Po}\p{S}]))\u00a0?)+/gu;
+/* A run of letters, digits and what stands between the parts of a host and its port. */
+const DETAILS_HOST_RUN = /[\p{L}\p{N}](?:[\p{L}\p{N}.:-]*[\p{L}\p{N}])?/gu;
+/* A host of the sixth version of the protocol. */
+const DETAILS_COLON_HOST =
+  /(?:^|[^\p{L}\p{N}:])(?=[0-9a-f:]*::|(?:[0-9a-f]+:){7})([0-9a-f:]{2,39})(?![\p{L}\p{N}])/gu;
+
+/*
+ * The host a browser goes to for `address`, its name and its port, the one
+ * of the scheme included, and the host its letters say, or `null` when it
+ * is no link: another scheme than `https` or `http`, more
+ * than DETAILS_ADDRESS_MAX characters, one of DETAILS_ADDRESS_REFUSED, a
+ * user name or a percent sign before the path, or one of
+ * DETAILS_ADDRESS_ENCODED.
+ */
+function detailsAddressOf(address) {
+  if (address.length > DETAILS_ADDRESS_MAX) return null;
+  const parts = /^(https?):\/\/([^/?#]+)/iu.exec(address);
+  if (
+    parts === null ||
+    DETAILS_ADDRESS_REFUSED.test(address) ||
+    DETAILS_ADDRESS_ENCODED.test(address)
+  )
+    return null;
+  const authority = parts[2].toLowerCase();
+  if (/[@%]/u.test(authority)) return null;
+  try {
+    const { host, hostname: name, port } = new URL(address);
+    const own = parts[1].length === 5 ? "443" : "80";
+    const written = authority.endsWith(`:${own}`) ? authority.slice(0, -own.length - 1) : authority;
+    return { host, name, port: port || own, written };
+  } catch {
+    return null;
+  }
+}
+
+/* The address `text` starts with, without the punctuation of the sentence around it. */
+function detailsBareAddress(text) {
+  // How many closing brackets of each kind nothing in the address opened.
+  let round = 0;
+  let square = 0;
+  for (const c of text) {
+    if (c === ")") round += 1;
+    else if (c === "(") round -= 1;
+    else if (c === "]") square += 1;
+    else if (c === "[") square -= 1;
+  }
+  let end = text.length;
+  for (; end > 0; end -= 1) {
+    const c = text[end - 1];
+    if (c === ")" && round > 0) round -= 1;
+    else if (c === "]" && square > 0) square -= 1;
+    else if (!DETAILS_SENTENCE_MARKS.includes(c)) break;
+  }
+  return text.slice(0, end);
+}
+
+/* The text of `spans`, without their marks. */
+function detailsTextOf(spans) {
+  return spans.map((span) => ("spans" in span ? detailsTextOf(span.spans) : span.text)).join("");
+}
+
+/*
+ * `text` as a reader sees it: no unseen character and no mark over a
+ * letter, letters of another width as the plain ones, and everything that
+ * looks like a full stop as one.
+ */
+function detailsAsSeen(text) {
+  return (
+    text
+      .replace(DETAILS_UNSEEN, "")
+      .replace(DETAILS_OTHER_SPACE, "\u00a0")
+      .replace(DETAILS_FULL_STOPS, ".")
+      .normalize("NFKD")
+      // The plain form of a sign may be one more that looks like a full stop.
+      .replace(DETAILS_FULL_STOPS, ".")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+  );
+}
+
+/*
+ * Whether the words of a link hold anything that reads as a host and is
+ * not the one the link opens, with or without `www.` before it: a
+ * DETAILS_HOST_NAME, a DETAILS_NUMBER_HOST behind another word, a name
+ * before a port or behind the slashes of a scheme, or a
+ * DETAILS_COLON_HOST.
+ */
+function detailsNamesOtherHost(text, { name, port }) {
+  const seen = detailsAsSeen(text);
+  const own = name.replace(/^www\./u, "");
+  const isOwn = (word) => word.replace(/^www\./u, "") === own;
+  for (const [run] of seen.matchAll(DETAILS_HOST_RUN)) {
+    const parts = run.split(":");
+    for (let i = 0; i < parts.length; i += 1) {
+      const word = parts[i].replace(/^\.|\.$/gu, "");
+      const asked = /^\d+(?=\.|$)/u.exec(parts[i + 1] ?? "")?.[0] ?? null;
+      const named =
+        DETAILS_HOST_NAME.exec(word) ?? (/^\d{2,5}$/u.test(asked ?? "") ? DETAILS_PLAIN_NAME.exec(word) : null);
+      if (named !== null && (!isOwn(named[0]) || (asked !== null && Number(asked) !== Number(port)))) return true;
+      const rest = named === null ? word : word.slice(named[0].length);
+      for (const [, other] of rest.matchAll(DETAILS_NUMBER_HOST)) if (!isOwn(other)) return true;
+    }
+  }
+  for (const [, word] of seen.matchAll(/:\/{2}([\p{L}\p{N}.-]*[\p{L}\p{N}-])/gu))
+    if (!isOwn(word) && !word.replace(/^www\./u, "").startsWith(`${own}.`)) return true;
+  for (const [, word] of seen.matchAll(DETAILS_COLON_HOST)) if (`[${word}]` !== name) return true;
+  return false;
+}
+
+/* The named link at `at` of `line` and where it ends, or `null`. */
+function detailsNamedLinkAt(line, at) {
+  DETAILS_NAMED_LINK.lastIndex = at;
+  const match = DETAILS_NAMED_LINK.exec(line);
+  if (match === null) return null;
+  const text = match[1];
+  const target = match[2];
+  const address = detailsAddressOf(target);
+  if (address === null || !DETAILS_VISIBLE.test(text) || DETAILS_DIRECTION_MARK.test(text))
+    return null;
+  const spans = detailsSpansOf(text, false);
+  const misleads =
+    address.host !== address.written || detailsNamesOtherHost(detailsTextOf(spans), address);
+  const host = misleads ? address.host : null;
+  return {
+    span: { kind: "link", target, bare: false, host, spans },
+    end: at + match[0].length,
+  };
+}
+
+/* For every run of backticks of `line`, by its place, the place of the next run of its length. */
+function detailsCodeEnds(line) {
+  const ends = new Map();
+  const last = new Map();
+  for (const run of line.matchAll(/`+/gu)) {
+    const before = last.get(run[0].length);
+    if (before !== undefined) ends.set(before, run.index);
+    last.set(run[0].length, run.index);
+  }
+  return ends;
+}
+
+/* The code spans and the links of `line`, and the text between them. */
+function detailsPiecesOf(line, links) {
+  const pieces = [];
+  const ends = detailsCodeEnds(line);
+  // What stands before `from` is in `pieces`.
+  let from = 0;
+  const add = (at, end, span) => {
+    if (at > from) pieces.push(line.slice(from, at));
+    pieces.push(span);
+    from = end;
+  };
+  DETAILS_SPAN_START.lastIndex = 0;
+  for (
+    let start = DETAILS_SPAN_START.exec(line);
+    start !== null;
+    start = DETAILS_SPAN_START.exec(line)
+  ) {
+    const at = start.index;
+    let next = at + start[0].length;
+    // A backtick or a bracket behind a backslash is text, as a mark is.
+    const escaped = at > 0 && line[at - 1] === "\\";
+    if (start[0][0] === "`" && !escaped) {
+      const end = ends.get(at);
+      const text = end === undefined ? "" : line.slice(next, end);
+      if (end !== undefined && text.trim() !== "") {
+        next = end + start[0].length;
+        // One space on both sides belongs to the backticks, not to the code.
+        const padded = text.startsWith(" ") && text.endsWith(" ");
+        add(at, next, { kind: "code", text: padded ? text.slice(1, -1) : text });
+      }
+    } else if (links && start[0] === "[" && !escaped) {
+      const link = detailsNamedLinkAt(line, at);
+      if (link !== null) {
+        next = link.end;
+        // An image is no link: it stays text, whole.
+        if (at === 0 || line[at - 1] !== "!") add(at, next, link.span);
+      }
+    } else if (
+      links &&
+      start[0].length > 1 &&
+      start[0][0] !== "`" &&
+      !DETAILS_WORD_CHAR.test(detailsCharBefore(line, at))
+    ) {
+      DETAILS_BARE_ADDRESS.lastIndex = at;
+      const run = DETAILS_BARE_ADDRESS.exec(line)[0];
+      const target = detailsBareAddress(run);
+      const address = detailsAddressOf(target);
+      next = at + (address === null ? run : target).length;
+      if (address !== null) {
+        const host = address.host === address.written ? null : address.host;
+        const spans = [{ kind: "text", text: target }];
+        add(at, next, { kind: "link", target, bare: true, host, spans });
+      }
+    }
+    DETAILS_SPAN_START.lastIndex = next;
+  }
+  if (from < line.length) pieces.push(line.slice(from));
+  return pieces;
+}
+
+/* The character that ends at `at` of `text`, whole when it has two units; empty at its start. */
+function detailsCharBefore(text, at) {
+  return Array.from(text.slice(Math.max(0, at - 2), at)).pop() || "";
+}
+
+const DETAILS_MARK_RUN = /\*+|_+/gu;
+const DETAILS_LETTER_OR_DIGIT = /[\p{L}\p{N}\p{M}]/u;
+/* A letter without upper and lower case: words of such letters may stand without spaces. */
+const DETAILS_CASELESS_LETTER = /\p{Lo}/u;
+const DETAILS_SLASH = /[/\\]/u;
+const DETAILS_OPENING = /[\p{Ps}\p{Pi}]/u;
+/* What an italic mark stands before: a word, or what opens one. */
+const DETAILS_ITALIC_START = /^[\p{L}\p{N}\p{So}\p{Ps}\p{Pi}"'*_@#]/u;
+/* What follows the end of an italic text: punctuation, then white space or the end. */
+const DETAILS_ITALIC_END = /^[\p{P}\p{S}]{0,4}(?:\s|$)/u;
+
+/* The run `mark` between the character `before` it and the text `after` it. */
+function detailsMarkBetween(mark, before, after) {
+  const next = Array.from(after.slice(0, 2))[0] || "";
+  // A mark ends right behind what it holds, and not behind a path or an opening bracket.
+  const ends = before.trim() !== "" && !DETAILS_SLASH.test(before) && !DETAILS_OPENING.test(before);
+  if (mark === "**") {
+    // The character outside the mark ends or starts no word, or it and the one inside are letters without spaces.
+    const apart = (outside, inside) =>
+      !DETAILS_LETTER_OR_DIGIT.test(outside) ||
+      (DETAILS_CASELESS_LETTER.test(outside) && DETAILS_LETTER_OR_DIGIT.test(inside));
+    return {
+      mark,
+      opens:
+        next.trim() !== "" && !DETAILS_SLASH.test(next) && before !== "\\" && apart(before, next),
+      closes: ends && apart(next, before),
+      role: "text",
+    };
+  }
+  const italic = mark === "*" || mark === "_";
+  return {
+    mark,
+    opens:
+      italic &&
+      DETAILS_ITALIC_START.test(after) &&
+      !DETAILS_LETTER_OR_DIGIT.test(before) &&
+      !DETAILS_SLASH.test(before),
+    closes: italic && ends && DETAILS_ITALIC_END.test(after),
+    role: "text",
+  };
+}
+
+/*
+ * `pieces` with their marks paired: a mark that closes takes the open one
+ * of its spelling, and what opened between the two stays text. A spelling
+ * is open once at a time, so marks nest three deep and no deeper.
+ */
+function detailsMarkedPieces(pieces) {
+  const out = [];
+  let open = [];
+  pieces.forEach((piece, i) => {
+    if (typeof piece !== "string") {
+      out.push(piece);
+      return;
+    }
+    let from = 0;
+    for (const run of piece.matchAll(DETAILS_MARK_RUN)) {
+      const end = run.index + run[0].length;
+      // A code span or a link beside a mark counts as a quotation mark: neither white space nor a letter.
+      const before = run.index > 0 ? detailsCharBefore(piece, run.index) : i > 0 ? "'" : "";
+      const after = piece.slice(end, end + 10) || (i + 1 < pieces.length ? "'" : "");
+      const mark = detailsMarkBetween(run[0], before, after);
+      if (run.index > from) out.push(piece.slice(from, run.index));
+      out.push(mark);
+      from = end;
+      const at = open.findIndex((o) => o.mark === mark.mark);
+      if (mark.closes && at >= 0) {
+        open[at].role = "open";
+        mark.role = "close";
+        open = open.slice(0, at);
+      } else if (mark.opens) open = open.filter((o) => o.mark !== mark.mark).concat(mark);
+    }
+    if (from < piece.length) out.push(piece.slice(from));
+  });
+  return out;
+}
+
+/* `line` as spans; the text of a link holds no further link. */
+function detailsSpansOf(line, links) {
+  // The spans of the line, then those of each mark that is open, the innermost last.
+  const levels = [[]];
+  const add = (span) => {
+    const into = levels[levels.length - 1];
+    const last = into[into.length - 1];
+    if (span.kind === "text" && last !== undefined && last.kind === "text")
+      into[into.length - 1] = { kind: "text", text: last.text + span.text };
+    else into.push(span);
+  };
+  for (const piece of detailsMarkedPieces(detailsPiecesOf(line, links))) {
+    if (typeof piece === "string") add({ kind: "text", text: piece });
+    else if ("kind" in piece) add(piece);
+    else if (piece.role === "text") add({ kind: "text", text: piece.mark });
+    else if (piece.role === "open") levels.push([]);
+    else {
+      const spans = levels.pop();
+      add(
+        piece.mark === "**"
+          ? { kind: "strong", spans }
+          : { kind: "emphasis", mark: piece.mark, spans },
+      );
+    }
+  }
+  return levels[0];
+}
+
+/*
+ * One line of a block as text and marks:
+ *
+ *  - **Code** stands between two runs of as many backticks, and nothing
+ *    inside it is a mark.
+ *  - **Links** are `[text](address)` and a bare address, when
+ *    detailsAddressOf takes the address. A bare one ends before the
+ *    punctuation of the sentence, a closing bracket it did not open among
+ *    it. The text of a link has something to see and no direction mark.
+ *    When what is seen of it reads as another host than the one the
+ *    address opens (detailsNamesOtherHost), or the letters of the address
+ *    do, the link carries the host.
+ *  - **Bold** is `**x**`, **italic** `*x*` or `_x_`. A mark opens and
+ *    closes at the edge of a word only, and italic before a letter, a
+ *    digit or what opens a word, so `snake_case`, `*.ts`
+ *    and `2*3*4` are text. Longer runs and `__` are no marks.
+ *
+ * Everything else, a mark without its partner or behind a backslash
+ * included, is text.
+ */
+function detailsSpans(line) {
+  return detailsSpansOf(line, true);
 }
 /* The end of the mirror of details-blocks.ts. */
 
-/* A line of a paragraph of several as a node of its own: its direction is its own, so mixed-direction lines isolate (design D6). */
-function lineSpan(line) {
-  const span = el("span", "");
-  span.setAttribute("dir", "auto");
-  span.setAttribute("lang", "");
-  span.appendChild(document.createTextNode(line));
-  return span;
+/* A bare address longer than this is shortened to the eye. */
+const ADDRESS_SHOWN = 60;
+
+/* A bare address as its link shows it: shortened behind its host, never inside it. */
+function shownAddress(address) {
+  const points = Array.from(address);
+  const host = Array.from(/^[^/]+\/\/[^/?#]*/u.exec(address)[0]).length;
+  const room = Math.max(host, ADDRESS_SHOWN - 1);
+  return points.length <= Math.max(room, ADDRESS_SHOWN) ? address : points.slice(0, room).join("") + "\u2026";
 }
 
-/* A paragraph of record lines: each line as text, a line break between two. A paragraph of one line keeps its text alone; one of several wraps each line. */
-function paragraphNode(lines) {
+/*
+ * A link of the details (change pulse-short-titles, design D5): in a new
+ * tab, the whole address its tooltip. `links` counts the links of one
+ * text to each address, so a live update gives the focus back to a link
+ * that opens the same one, whatever stands before it now.
+ */
+function linkNode(span, links) {
+  const nth = (links.counts.get(span.target) || 0) + 1;
+  links.counts.set(span.target, nth);
+  const node = focusable(el("a", ""), "link:" + links.key + ":" + span.target + ":" + nth);
+  node.setAttribute("href", span.target);
+  node.setAttribute("target", "_blank");
+  node.setAttribute("rel", "noopener noreferrer");
+  node.setAttribute("title", span.target);
+  node.setAttribute("dir", span.bare ? "ltr" : "auto");
+  if (span.bare) node.textContent = shownAddress(span.target);
+  else {
+    node.setAttribute("lang", "");
+    appendSpans(node, span.spans, links);
+  }
+  node.appendChild(fixed("span", "spoken", " (opens in a new tab)"));
+  return node;
+}
+
+/* `node`, a box that scrolls, for the keyboard and a screen reader: a stop of its own, a role and the fixed `name`. A live update gives the focus back to the same one. */
+function scrollBox(node, name, links) {
+  node.setAttribute("role", "group");
+  node.setAttribute("tabindex", "0");
+  node.setAttribute("aria-label", name);
+  links.boxes += 1;
+  return focusable(node, "box:" + links.key + ":" + links.boxes);
+}
+
+/* The name of a table: the line right before it, without its marks, or `null` when there is none or it is a long one. */
+function tableName(before) {
+  if (!before || (before.kind !== "heading" && before.kind !== "paragraph")) return null;
+  const line = before.kind === "heading" ? before.text : before.lines[before.lines.length - 1];
+  const name = detailsTextOf(detailsSpans(line));
+  return Array.from(name).length > 120 ? null : name;
+}
+
+/* The spans of a line under `node`, every text of the record a text node; the host of a link whose words may name another stands behind it. */
+function appendSpans(node, spans, links) {
+  spans.forEach((span) => {
+    if (span.kind === "text") {
+      node.appendChild(document.createTextNode(span.text));
+      return;
+    }
+    if (span.kind === "code") {
+      node.appendChild(ltrText("code", "", span.text));
+      return;
+    }
+    if (span.kind === "link") {
+      node.appendChild(linkNode(span, links));
+      if (span.host === null) return;
+      node.appendChild(document.createTextNode(" "));
+      node.appendChild(ltrText("span", "link-host", "(" + span.host + ")"));
+      return;
+    }
+    const mark = el(span.kind === "strong" ? "strong" : "em", "");
+    appendSpans(mark, span.spans, links);
+    node.appendChild(mark);
+  });
+}
+
+/* An element whose text is one line of the record, with its marks. */
+function lineNode(tag, cls, line, links) {
+  const node = el(tag, cls);
+  node.setAttribute("dir", "auto");
+  node.setAttribute("lang", "");
+  appendSpans(node, detailsSpans(line), links);
+  return node;
+}
+
+/* A paragraph of record lines, a line break between two. One line stands in the paragraph itself; of several each is a node of its own, so mixed-direction lines isolate (change pulse-notices, design D6). */
+function paragraphNode(lines, links) {
+  if (lines.length === 1) return lineNode("p", "", lines[0], links);
   const node = el("p", "");
   node.setAttribute("dir", "auto");
   node.setAttribute("lang", "");
-  const alone = lines.length === 1;
   lines.forEach((line, i) => {
     if (i > 0) node.appendChild(el("br", ""));
-    node.appendChild(alone ? document.createTextNode(line) : lineSpan(line));
+    node.appendChild(lineNode("span", "", line, links));
   });
   return node;
 }
@@ -2703,43 +3538,91 @@ function recordNumber(number) {
   return span;
 }
 
-/* A list item: its lines as text, a line break between two, behind one node of its own; an ordered item carries its author's number before that node. */
-function listItemNode(item, ordered) {
+/* A list item: its lines, a line break between two, and the blocks inside it, behind one node of its own; an ordered item carries its author's number before that node. */
+function listItemNode(item, ordered, links) {
   const li = el("li", "");
   li.setAttribute("dir", "auto");
   li.setAttribute("lang", "");
   if (ordered) li.appendChild(recordNumber(item.number));
-  const text = el("span", "");
+  const inner = item.blocks || [];
+  const text = el(inner.length === 0 ? "span" : "div", "");
   item.lines.forEach((line, i) => {
     if (i > 0) text.appendChild(el("br", ""));
-    text.appendChild(document.createTextNode(line));
+    appendSpans(text, detailsSpans(line), links);
   });
+  appendBlocks(text, inner, links);
   li.appendChild(text);
   return li;
 }
 
+/* A table of the details in a box of its own, which scrolls when the table is wider. */
+function tableNode(block, before, links) {
+  const row = (tag, cells) => {
+    const tr = el("tr", "");
+    cells.forEach((cell, i) => {
+      const align = block.align[i];
+      tr.appendChild(lineNode(tag, align === null ? "" : "is-" + align, cell, links));
+    });
+    return tr;
+  };
+  const table = el("table", "");
+  const name = tableName(before);
+  // A name of the record is in a language the page does not know, its own word is not.
+  if (name !== null) table.setAttribute("lang", "");
+  table.setAttribute("aria-label", name === null ? "Table" : name);
+  const head = el("thead", "");
+  head.appendChild(row("th", block.header));
+  table.appendChild(head);
+  if (block.rows.length > 0) {
+    const body = el("tbody", "");
+    block.rows.forEach((cells) => body.appendChild(row("td", cells)));
+    table.appendChild(body);
+  }
+  const box = scrollBox(el("div", "table-box"), "Scrollable table", links);
+  box.appendChild(table);
+  return box;
+}
+
+/* One block of the details as an element, `before` the one before it (change pulse-short-titles, design D7). */
+function blockNode(block, before, links) {
+  if (block.kind === "paragraph") return paragraphNode(block.lines, links);
+  if (block.kind === "heading") return lineNode("h4", "", block.text, links);
+  if (block.kind === "table") return tableNode(block, before, links);
+  if (block.kind === "code") {
+    const pre = scrollBox(el("pre", ""), "Code", links);
+    pre.setAttribute("lang", "");
+    pre.appendChild(ltrText("code", "", block.lines.join("\n")));
+    return pre;
+  }
+  if (block.kind === "quote") {
+    const quote = el("blockquote", "");
+    appendBlocks(quote, block.blocks, links);
+    return quote;
+  }
+  const ordered = block.kind === "ordered";
+  const node = el(ordered ? "ol" : "ul", "");
+  // The numbers are text, so the list names its own role.
+  if (ordered) node.setAttribute("role", "list");
+  block.items.forEach((item) => node.appendChild(listItemNode(item, ordered, links)));
+  return node;
+}
+
+function appendBlocks(node, blocks, links) {
+  blocks.forEach((block, i) => node.appendChild(blockNode(block, blocks[i - 1], links)));
+}
+
 /*
- * The details of an item as real elements: a paragraph, an ordered list
- * whose items carry their author's numbers as text, an unordered list.
- * Every text of the record is a text node; null when the details hold no
+ * The details of an item as real elements, the blocks and marks of
+ * `details-blocks.ts`. Every text of the record is a text node; the one
+ * address the page takes from a record is the target of a link. `key`
+ * names the text among those of the board; null when the details hold no
  * text.
  */
-function detailsNode(text) {
+function detailsNode(text, key) {
   const blocks = detailsBlocks(str(text));
   if (blocks.length === 0) return null;
   const box = el("div", "details");
-  blocks.forEach((block) => {
-    if (block.kind === "paragraph") {
-      box.appendChild(paragraphNode(block.lines));
-      return;
-    }
-    const ordered = block.kind === "ordered";
-    const node = el(ordered ? "ol" : "ul", "");
-    // The numbers are text, so the list names its own role.
-    if (ordered) node.setAttribute("role", "list");
-    list(block.items).forEach((item) => node.appendChild(listItemNode(item, ordered)));
-    box.appendChild(node);
-  });
+  appendBlocks(box, blocks, { key, counts: new Map(), boxes: 0 });
   return box;
 }
 
@@ -2769,7 +3652,7 @@ function replacesNode(item) {
     const entry = el("div", "replaced");
     entry.appendChild(ltrText("p", "replaced-token", "=" + str(r.token)));
     entry.appendChild(recordText("p", "replaced-summary", r.summary));
-    const more = detailsNode(str(r.details));
+    const more = detailsNode(str(r.details), id + "=" + str(r.token));
     if (more) entry.appendChild(more);
     body.appendChild(entry);
   });
@@ -2919,7 +3802,7 @@ function renderItem(item) {
   const icon = itemIcon(item);
   if (icon) line.appendChild(icon);
   line.appendChild(recordText("span", "summary", item.summary));
-  const more = detailsNode(item.details);
+  const more = detailsNode(item.details, str(item.id));
   if (more || item.meanwhile) {
     const mark = el("span", "more-mark");
     mark.setAttribute("aria-hidden", "true");
@@ -2990,7 +3873,7 @@ function renderClosed(item) {
   // The row has no room for the state on a phone: the opened item says it first.
   body.appendChild(closedOutcome(item, "p", "closed-outcome"));
   if (item.answer) body.appendChild(labelled("answer", "Answer: ", item.answer));
-  const more = detailsNode(item.details);
+  const more = detailsNode(item.details, str(item.id));
   if (more) body.appendChild(more);
   const meta = el("p", "meta");
   meta.appendChild(fixed("span", "", KIND_WORDS[item.kind] || "Item"));
@@ -3000,6 +3883,7 @@ function renderClosed(item) {
   meta.appendChild(raised);
   body.appendChild(meta);
   details.appendChild(body);
+  keptOpen(details, state.openClosedItems, str(item.id));
   li.appendChild(details);
   return li;
 }
@@ -3460,9 +4344,11 @@ function renderBoard(doc) {
   else board.replaceChildren(fixed("p", "empty", "The board is empty."));
   board.setAttribute("aria-busy", "false");
   // Only the items and the projects on the board keep their open state.
-  state.openItems.forEach((id) => {
-    if (!items.has(id)) state.openItems.delete(id);
-  });
+  [state.openItems, state.openClosedItems].forEach((kept) =>
+    kept.forEach((id) => {
+      if (!items.has(id)) kept.delete(id);
+    }),
+  );
   state.seenFails.forEach((line, id) => {
     if (!items.has(id)) state.seenFails.delete(id);
   });
@@ -4293,6 +5179,21 @@ function projectName(group) {
   return group.kind === "outside" ? OUTSIDE_NAME : shownName(group);
 }
 
+/* A summary as a notification shows it: a longer one than a new write may hold is cut at a word, or inside a word that fills more than half of the room. */
+const NOTIFY_SUMMARY = 120;
+
+function notifiedSummary(summary) {
+  const points = Array.from(summary);
+  if (points.length <= NOTIFY_SUMMARY) return summary;
+  const room = NOTIFY_SUMMARY - 1;
+  let end = room;
+  if (!/\s/u.test(points[room])) {
+    while (end > 0 && !/\s/u.test(points[end - 1])) end -= 1;
+    if (end < room / 2) end = room;
+  }
+  return points.slice(0, end).join("").trimEnd() + "\u2026";
+}
+
 function notificationsFor(previous, next) {
   if (!previous) return [];
   const needsOwner = new Set();
@@ -4314,6 +5215,11 @@ function notificationsFor(previous, next) {
     const change = item.last_change;
     if (!change || typeof change.id !== "string") return;
     const id = change.id;
+    // A moved item is always notified under its new project with "moved", as the module's rule reads.
+    if (change.op === "moved") {
+      if (id !== last.get(item.id) && !raised.has(id)) raised.set(id, entry);
+      return;
+    }
     const comesToNeed = item.needs_owner === true && !needsOwner.has(item.id);
     const startsBlocking = item.blocked === true && !blocked.has(item.id);
     if (comesToNeed || startsBlocking) {
@@ -4343,7 +5249,7 @@ function notificationsFor(previous, next) {
         ? NOTIFY_HEAD + ": " + name + " needs you"
         : NOTIFY_HEAD + ": " + name + ": " + (news.has(id) ? "news" : str(item.last_change.op)),
       // A moved item is named by its summary (design D10.1), as the module's rule reads.
-      body: str(item.last_change.op) === "moved" ? str(item.summary) : str(item.last_change.text),
+      body: str(item.last_change.op) === "moved" ? notifiedSummary(str(item.summary)) : str(item.last_change.text),
       tag: id,
     };
   }).sort((a, b) => compareTokens(str(a.token), str(b.token)));

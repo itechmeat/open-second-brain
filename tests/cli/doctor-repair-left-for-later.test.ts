@@ -6,7 +6,7 @@
  * failed, the others are made, and the command fails.
  */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -27,6 +27,10 @@ import { openInstall } from "../../src/core/install/index.ts";
 import { preferencePage } from "../helpers/private-entry-pair.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// Each case runs the command several times; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const { bootstrapBrain } = await openInstall().brain();
 

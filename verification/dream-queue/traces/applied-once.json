@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "schedule": "applied-once",
+  "initial": "waiting",
+  "maxSteps": 10,
+  "steps": ["accept", "beginApply", "writeNote", "writeRecord"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "began": "none",
+        "idx": 0,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "waiting"
+      }
+    },
+    {
+      "action": "accept",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "accept",
+        "began": "none",
+        "idx": 1,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "none",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "beginApply",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "beginApply",
+        "began": "there",
+        "idx": 2,
+        "itemPrivate": false,
+        "noteAt": "none",
+        "noteFrom": "none",
+        "notePrivate": false,
+        "notes": 0,
+        "onceShared": false,
+        "pass": "begun",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "writeNote",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "writeNote",
+        "began": "there",
+        "idx": 3,
+        "itemPrivate": false,
+        "noteAt": "there",
+        "noteFrom": "there",
+        "notePrivate": false,
+        "notes": 1,
+        "onceShared": true,
+        "pass": "noted",
+        "records": 0,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "accepted"
+      }
+    },
+    {
+      "action": "writeRecord",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "writeRecord",
+        "began": "there",
+        "idx": 4,
+        "itemPrivate": false,
+        "noteAt": "there",
+        "noteFrom": "there",
+        "notePrivate": false,
+        "notes": 1,
+        "onceShared": true,
+        "pass": "done",
+        "records": 1,
+        "reserved": false,
+        "source": "there",
+        "stoppedAfterNote": false,
+        "up": true,
+        "work": "finished"
+      }
+    }
+  ]
+}

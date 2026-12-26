@@ -10,10 +10,13 @@
       "picks": {
         "a": null,
         "c": null,
+        "e": null,
         "k": null,
         "picked": "fresh",
+        "q": null,
         "r": null,
-        "v": null
+        "v": null,
+        "w": null
       },
       "vars": {
         "#meta": {
@@ -62,9 +65,17 @@
           "v2": -999
         },
         "seq": 0,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
         "tokenCurrent": {
           "v1": 1,
           "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
         },
         "tokenPrev": {
           "v1": 0,
@@ -81,10 +92,13 @@
       "picks": {
         "a": "echo",
         "c": "c1",
+        "e": null,
         "k": null,
         "picked": null,
+        "q": null,
         "r": "clean",
-        "v": "v1"
+        "v": "v1",
+        "w": null
       },
       "vars": {
         "#meta": {
@@ -119,10 +133,12 @@
         },
         "observations": [
           {
+            "acted": false,
             "argv": "echo",
             "at": -1,
             "authorized": false,
             "caller": "c1",
+            "claimedAccess": "read",
             "entryPresent": true,
             "executed": true,
             "id": 0,
@@ -133,14 +149,17 @@
             "rawKind": "clean",
             "rawSecret": false,
             "storedArgv": "echo",
+            "tokenAccess": "write",
             "tokenCurrent": 0,
             "tokenDeadline": -999,
+            "tokenEnd": 999,
             "tokenGen": 0,
             "tokenHasPrev": false,
             "tokenKind": "current",
             "tokenPrev": 0,
             "tokenStatus": "none",
-            "vault": "v1"
+            "vault": "v1",
+            "wantedAccess": "read"
           }
         ],
         "pending": {
@@ -158,9 +177,17 @@
           "v2": -999
         },
         "seq": 1,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
         "tokenCurrent": {
           "v1": 1,
           "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
         },
         "tokenPrev": {
           "v1": 0,
@@ -177,10 +204,13 @@
       "picks": {
         "a": "echo",
         "c": "c1",
+        "e": null,
         "k": null,
         "picked": null,
+        "q": null,
         "r": "clean",
-        "v": "v1"
+        "v": "v1",
+        "w": null
       },
       "vars": {
         "#meta": {
@@ -215,10 +245,12 @@
         },
         "observations": [
           {
+            "acted": false,
             "argv": "echo",
             "at": -1,
             "authorized": false,
             "caller": "c1",
+            "claimedAccess": "read",
             "entryPresent": true,
             "executed": true,
             "id": 0,
@@ -229,20 +261,25 @@
             "rawKind": "clean",
             "rawSecret": false,
             "storedArgv": "echo",
+            "tokenAccess": "write",
             "tokenCurrent": 0,
             "tokenDeadline": -999,
+            "tokenEnd": 999,
             "tokenGen": 0,
             "tokenHasPrev": false,
             "tokenKind": "current",
             "tokenPrev": 0,
             "tokenStatus": "none",
-            "vault": "v1"
+            "vault": "v1",
+            "wantedAccess": "read"
           },
           {
+            "acted": false,
             "argv": "echo",
             "at": -1,
             "authorized": false,
             "caller": "c1",
+            "claimedAccess": "read",
             "entryPresent": true,
             "executed": true,
             "id": 1,
@@ -253,14 +290,17 @@
             "rawKind": "clean",
             "rawSecret": false,
             "storedArgv": "echo",
+            "tokenAccess": "write",
             "tokenCurrent": 0,
             "tokenDeadline": -999,
+            "tokenEnd": 999,
             "tokenGen": 0,
             "tokenHasPrev": false,
             "tokenKind": "current",
             "tokenPrev": 0,
             "tokenStatus": "none",
-            "vault": "v1"
+            "vault": "v1",
+            "wantedAccess": "read"
           }
         ],
         "pending": {
@@ -278,9 +318,17 @@
           "v2": -999
         },
         "seq": 2,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
         "tokenCurrent": {
           "v1": 1,
           "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
         },
         "tokenPrev": {
           "v1": 0,

@@ -19,7 +19,8 @@
  * the CLI, which finds Bun on PATH or in `~/.bun/bin`, and `bun` on PATH
  * for any other entry script and on Windows.
  */
-import { callerCwd, callerSpawnCwd } from "../runtime/index.ts";
+import { bunStartFlags, readerRequestRuns } from "../paths/index.ts";
+import { callerCwd, callerSpawnCwd, waitingForCommand } from "../runtime/index.ts";
 import { closeSync, mkdirSync, openSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,14 +63,18 @@ export function currentRuntime(): SelfRuntime {
  * The argv prefix that runs `entry` (an absolute path to a TypeScript
  * entry script of this checkout) as a child of this process. Pure.
  *
- *  - under Bun with an absolute executable: `[execPath, "run", entry]`, or
- *    `[execPath, "run", bootstrap]` when `bootstrap` is given: the
+ *  - under Bun with an absolute executable: `[execPath, "run", ...flags,
+ *    entry]`, or the same with `bootstrap` when that is given: the
  *    checkout's dependency tree is missing (a marketplace replacement
  *    removed `node_modules` while this process ran), and the bootstrap
  *    entry installs it as the launcher would before it runs the CLI;
  *  - otherwise, for the CLI entry on POSIX: the launcher
  *    (`launcher`), which finds Bun on its own;
- *  - otherwise: `["bun", "run", entry]`, the PATH lookup as a last resort.
+ *  - otherwise: `["bun", "run", ...flags, entry]`, the PATH lookup as a last
+ *    resort.
+ *
+ * The flags are `bunStartFlags`: the child runs in the caller's folder, and
+ * the files there do not steer the runtime.
  */
 export function selfCommandFor(
   entry: string,
@@ -79,9 +84,10 @@ export function selfCommandFor(
   bootstrap: string | null = null,
 ): string[] {
   const absolute = (platform === "win32" ? win32 : posix).isAbsolute(runtime.execPath);
-  if (runtime.bun && absolute) return [runtime.execPath, "run", bootstrap ?? entry];
+  const flags = bunStartFlags(REPO_ROOT, platform);
+  if (runtime.bun && absolute) return [runtime.execPath, "run", ...flags, bootstrap ?? entry];
   if (launcher !== null && platform !== "win32") return [launcher];
-  return ["bun", "run", entry];
+  return ["bun", "run", ...flags, entry];
 }
 
 /** The argv prefix that runs the entry script `entry` of this checkout ({@link selfCommandFor}). */
@@ -186,6 +192,12 @@ export interface SelfSpawnOptions {
    * attempt's part of the log itself (`beginWorkerLogAttempt`).
    */
   readonly appendStderrLog?: boolean;
+  /**
+   * How long the start may take on POSIX, in milliseconds (default
+   * {@link REPARENT_LAUNCHER_TIMEOUT_MS}): a caller whose own host gives it
+   * less asks for less. A start past it is reported as failed.
+   */
+  readonly startLimitMs?: number;
 }
 
 /** A background process {@link spawnSelfDetached} started. */
@@ -278,30 +290,32 @@ export function spawnSelfDetached(
     return { pid: proc.pid };
   }
   const env = selfSpawnEnv(opts.env ?? process.env);
+  const limitMs = opts.startLimitMs ?? REPARENT_LAUNCHER_TIMEOUT_MS;
   const fd = openStderrLog(opts);
   try {
-    const result = Bun.spawnSync({
-      cmd: [process.execPath, "-e", REPARENT_LAUNCHER],
-      // The launcher runs in the root folder, where no project
-      // configuration of the runtime is read; the child runs in this
-      // process's folder, as a direct child would.
-      cwd: "/",
-      env: {
-        ...env,
-        [REPARENT_PAYLOAD_ENV]: JSON.stringify({ argv: [...argv], cwd: callerCwd() }),
-      },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: fd ?? "ignore",
-      timeout: REPARENT_LAUNCHER_TIMEOUT_MS,
-    });
+    const result = waitingForCommand(limitMs, (timeout) =>
+      Bun.spawnSync({
+        cmd: [process.execPath, ...bunStartFlags(REPO_ROOT, platform), "-e", REPARENT_LAUNCHER],
+        // The launcher runs in the root folder; the child runs in this
+        // process's folder, as a direct child would.
+        cwd: "/",
+        env: {
+          ...env,
+          [REPARENT_PAYLOAD_ENV]: JSON.stringify({ argv: [...argv], cwd: callerCwd() }),
+        },
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: fd ?? "ignore",
+        timeout,
+      }),
+    );
     const out = result.stdout.toString();
     const pid = /^pid:(\d+)$/.exec(out)?.[1];
     if (result.exitCode === 0 && pid !== undefined) return { pid: Number(pid) };
     const reason = out.startsWith("error:")
       ? out.slice("error:".length)
       : result.exitedDueToTimeout === true
-        ? `the launcher did not answer within ${REPARENT_LAUNCHER_TIMEOUT_MS} ms`
+        ? `the launcher did not answer within its time limit of at most ${limitMs} ms`
         : `the launcher exited with ${result.signalCode ?? `code ${result.exitCode}`}`;
     throw new Error(`could not start ${argv[0] ?? "the child"}: ${reason}`);
   } finally {
@@ -332,6 +346,54 @@ export function spawnSelfDetachedChild(
   }
 }
 
+/** What {@link runSelf} takes besides the argv. */
+export interface SelfRunOptions {
+  /** The child's environment before {@link selfSpawnEnv}. */
+  readonly env: NodeJS.ProcessEnv;
+  readonly cwd: string;
+  /** What the child reads on its standard input. */
+  readonly input: string;
+  /** The child is ended when it has not ended by itself after this, in milliseconds. */
+  readonly timeoutMs: number;
+  /** Told what the child has printed so far, each time it printed more. */
+  readonly onStdout?: (printed: string) => void;
+}
+
+/** How a child {@link runSelf} waited for ended. */
+export interface SelfRun {
+  /** `null` when it was ended by its time limit or by a signal. */
+  readonly exitCode: number | null;
+  readonly stdout: string;
+}
+
+/**
+ * Run `argv` (built from {@link o2bCommand} or {@link selfCommand}) as a
+ * child of this process and wait for its end. It is no background child:
+ * for a caller that nobody waits for and that needs the answer. Throws when
+ * it cannot be started.
+ */
+export async function runSelf(argv: ReadonlyArray<string>, opts: SelfRunOptions): Promise<SelfRun> {
+  const proc = Bun.spawn([...argv], {
+    cwd: opts.cwd,
+    env: selfSpawnEnv(opts.env),
+    stdin: Buffer.from(opts.input),
+    stdout: "pipe",
+    stderr: "ignore",
+    windowsHide: true,
+    timeout: opts.timeoutMs,
+    killSignal: "SIGKILL",
+  });
+  const decoder = new TextDecoder();
+  let stdout = "";
+  for await (const chunk of proc.stdout) {
+    stdout += decoder.decode(chunk, { stream: true });
+    opts.onStdout?.(stdout);
+  }
+  stdout += decoder.decode();
+  await proc.exited;
+  return { exitCode: proc.signalCode === null ? proc.exitCode : null, stdout };
+}
+
 /**
  * Prefix the freshen child's argv so it runs at idle I/O priority where
  * the platform has a tool for it; the child lowers its own CPU priority.
@@ -359,10 +421,22 @@ export function freshenSpawnOptions(
   return detachedSpawnOptions(env);
 }
 
+/**
+ * The flag that tells a background index run it was started for a request
+ * that may only read: it does the whole run and keeps no record of it (no
+ * metric row, no device id made for one).
+ */
+export const UNRECORDED_FLAG = "--unrecorded";
+
+/** What a background index run started by the work running now is told besides its arguments. */
+export function unrecordedArgs(): ReadonlyArray<string> {
+  return readerRequestRuns() ? [UNRECORDED_FLAG] : [];
+}
+
 /** Start the freshen child for the application arguments `args`. */
 export function spawnFreshenChild(args: ReadonlyArray<string>): void {
   const argv = freshenCommand(
-    [...o2bCommand(), ...args],
+    [...o2bCommand(), ...args, ...unrecordedArgs()],
     (tool) => Bun.which(tool) !== null,
     process.platform,
   );

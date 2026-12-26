@@ -12,7 +12,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
@@ -78,6 +78,19 @@ describe("private-partition lane entries are withheld below local reach: disk fa
     // falls back to its file.
     dropPrivateEvents(e);
     expect(readable(gone)).toBe(false);
+  });
+
+  test("nor does it through a link inside the vault that leads to it", () => {
+    const e = env();
+    const hidden = "Brain/decisions/zqdiskhidden.md";
+    const gone = "Brain/decisions/zqdiskgone.md";
+    writeLanePage(e.vault, join(e.vault, hidden), { title: "zqdisk" }, `body ${REGION}\n`);
+    for (const rel of [hidden, gone]) vaultFile(e, rel, "title: frozen");
+    symlinkSync(join(e.vault, "Brain"), join(e.vault, "own"), "junction");
+    const readable = (rel: string) =>
+      withPrivateWithheld(true, () => readableAtContextReach(context(e))(rel));
+    expect(readable("own/decisions/zqdiskhidden.md")).toBe(false);
+    expect(readable("own/decisions/zqdiskgone.md")).toBe(true);
   });
 
   test("a claim source matching a shared lane entry and a private vault page stays private", () => {

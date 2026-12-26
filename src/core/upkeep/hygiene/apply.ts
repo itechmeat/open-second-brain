@@ -96,6 +96,8 @@ export interface HygieneApplyOptions extends RecompilePort {
    * identity is silently bypassed on this route.
    */
   readonly subject?: WriteSubject;
+  /** May the caller read the page at this path? See `RetireDocumentsOptions.readable`. */
+  readonly readable?: ((rel: string) => boolean) | undefined;
   /** The configuration the store is read with (the reach check of each action). */
   readonly configPath: string;
   /**
@@ -234,6 +236,7 @@ async function executeFinding(
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
         ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
+        readable: opts.readable,
       });
       // A per-copy failure BEFORE the removal leaves the copy on disk;
       // one after it reports the page as removed in its own message.

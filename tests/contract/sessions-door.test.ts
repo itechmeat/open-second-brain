@@ -8,7 +8,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -43,7 +43,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["RuntimeCoverage", "SessionDiscovery", "SessionImportRecord"],
   },
   "./dream-transcript.ts": {
-    values: ["isDreamSessionTranscript"],
+    values: ["isDreamSessionTranscript", "minedPrompt", "minedWords", "shownLines", "shownText"],
     types: [],
   },
   "./mining-census.ts": {
@@ -63,7 +63,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./validate-feedback.ts": { values: ["validateBrainFeedbackInput"], types: [] },
 };
 
-const VALUE_COUNT = 19;
+const VALUE_COUNT = 23;
 const TYPE_COUNT = 7;
 
 /** A name that only tests use; the door keeps it private. */
@@ -157,7 +157,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/sessions", () => {
-  test("the inventory holds 19 values and 7 types", () => {
+  test("the inventory holds 23 values and 7 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 

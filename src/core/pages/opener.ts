@@ -28,7 +28,10 @@
  *    within the deadline and a grace of {@link LAUNCHER_GRACE_MS} is ended
  *    by the runtime (it is this product's own process, never the program)
  *    and answers `opener-failed`. So an opener returns within the deadline
- *    plus the grace, whatever the program does.
+ *    plus the grace, whatever the program does. In the shared MCP process
+ *    both together fit in what is left of its stretch
+ *    (`lock-wait-allowance.ts`): the deadline comes earlier there, and a
+ *    program that runs past it is `still-running` as before.
  */
 
 import { accessSync, constants, statSync } from "node:fs";
@@ -36,8 +39,13 @@ import { delimiter, extname, isAbsolute, join, resolve, win32 } from "node:path"
 
 import type { BoardOpenCommand, OpenerProgram, OpenResult } from "../board/index.ts";
 import { BOARD_OPEN_TARGET } from "../board/index.ts";
+import { spendingSynchronousCommand } from "../lock-wait-allowance.ts";
+import { bunStartFlags } from "../paths/index.ts";
 
 export type { OpenerProgram, OpenResult };
+
+/** The checkout or package this file runs from. */
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 
 /** How long the launcher waits for the program to exit (design D11.4). */
 export const OPENER_DEADLINE_MS = 10_000;
@@ -193,20 +201,29 @@ export function openTarget(
     ...args.map((arg) => arg.replaceAll(BOARD_OPEN_TARGET, () => target)),
   ];
   try {
-    const run = Bun.spawnSync({
-      cmd: [options.runtimePath, "-e", OPENER_LAUNCHER],
-      // The launcher runs in the root folder, where no project configuration
-      // of the runtime is read; the target is an absolute path or a link.
-      cwd: platform === "win32" ? resolve("\\") : "/",
-      env: {
-        ...env,
-        [OPENER_PAYLOAD_ENV]: JSON.stringify({ argv, options: PROGRAM_SPAWN_OPTIONS, deadlineMs }),
-      },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-      timeout: deadlineMs + LAUNCHER_GRACE_MS,
-    });
+    const run = spendingSynchronousCommand(deadlineMs + LAUNCHER_GRACE_MS, (allowedMs) =>
+      Bun.spawnSync({
+        cmd: [options.runtimePath, ...bunStartFlags(REPO_ROOT, platform), "-e", OPENER_LAUNCHER],
+        // The launcher runs in the root folder; the target is an absolute path or a link.
+        cwd: platform === "win32" ? resolve("\\") : "/",
+        env: {
+          ...env,
+          [OPENER_PAYLOAD_ENV]: JSON.stringify({
+            argv,
+            options: PROGRAM_SPAWN_OPTIONS,
+            // The launcher keeps its grace, or half of what is allowed where that is less.
+            deadlineMs: Math.min(
+              deadlineMs,
+              Math.max(allowedMs - LAUNCHER_GRACE_MS, Math.floor(allowedMs / 2)),
+            ),
+          }),
+        },
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "ignore",
+        timeout: allowedMs,
+      }),
+    );
     return answerOf(run.stdout.toString().trim(), resolved.path, run.exitedDueToTimeout === true);
   } catch (err) {
     return {

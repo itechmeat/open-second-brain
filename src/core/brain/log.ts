@@ -51,6 +51,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
+import { assertOutsideCore } from "../path-safety.ts";
 import { appendSeparated, scanLinesFromEnd } from "./log-append-io.ts";
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import {
@@ -621,6 +622,8 @@ function appendLegacyLogEvent(
   // assertion still runs - a log line landing in the wrong store is as
   // wrong as a note landing there.
   const logDir = brainDirsForWrite(vault, undefined, WRITE_LANE.audit).log;
+  assertOutsideCore(vault, jsonlPath);
+  assertOutsideCore(vault, path);
 
   // §23 (v0.10.8): each event lands in both `<date>.jsonl` (machine
   // surface, primary for `readLogDay`) and `<date>.md` (human-facing
@@ -669,6 +672,20 @@ function appendLegacyLogEvent(
     release();
   }
   return path;
+}
+
+/**
+ * End the last line of the log shard at `path`, which a crash left without its
+ * newline. A shard that is gone meanwhile is left alone.
+ */
+export function endTornLogLine(vault: string, path: string): void {
+  assertOutsideCore(vault, path);
+  const release = acquireLogLock(brainDirsForWrite(vault, undefined, WRITE_LANE.audit).log);
+  try {
+    if (existsSync(path)) appendSeparated(path, "", "\n", "");
+  } finally {
+    release();
+  }
 }
 
 // ----- The shared-namespace mirror -----------------------------------------

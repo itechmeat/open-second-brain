@@ -205,7 +205,12 @@ export interface ClaimsEntityScopeGroup
 /** The entityIndex operation group. */
 export interface ClaimsEntityIndexGroup extends Pick<
   typeof import("./entities/index-builder.ts"),
-  "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants" | "entityIndexOver"
+  | "ENTITY_CONFLICT_KIND"
+  | "buildEntityIndex"
+  | "conflictClaimants"
+  | "entityIndexOver"
+  | "heldApart"
+  | "heldApartIds"
 > {}
 
 /** The entityLexicon operation group. */
@@ -251,6 +256,12 @@ export interface ClaimsEntitiesGroup
 export interface ClaimsEntityMergeGroup extends Pick<
   typeof import("./entities/page-merge.ts"),
   "EntityMergeError" | "applyEntityMerge" | "entityMergePlanHash" | "planEntityMerge"
+> {}
+
+/** The entityPairs operation group: the record that two entities are not the same. */
+export interface ClaimsEntityPairsGroup extends Pick<
+  typeof import("./entities/not-same.ts"),
+  "recordNotSame" | "setEntitiesApart"
 > {}
 
 /** The extraction operation group. */
@@ -327,7 +338,11 @@ export interface ClaimsDiagnosticReadsGroup
     >,
     Pick<
       typeof import("./entities/index-builder.ts"),
-      "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants" | "entityIndexOver"
+      | "ENTITY_CONFLICT_KIND"
+      | "buildEntityIndex"
+      | "conflictClaimants"
+      | "entityIndexOver"
+      | "heldApart"
     >,
     Pick<typeof import("./entities/label-hygiene.ts"), "findMalformedEntityLabels">,
     Pick<typeof import("./entities/person-nicknames.ts"), "PERSON_NICKNAMES_ARTIFACT_REL">,
@@ -366,6 +381,7 @@ export interface ClaimsGroups {
   readonly entityLexicon: ClaimsEntityLexiconGroup;
   readonly entities: ClaimsEntitiesGroup;
   readonly entityMerge: ClaimsEntityMergeGroup;
+  readonly entityPairs: ClaimsEntityPairsGroup;
   readonly extraction: ClaimsExtractionGroup;
   readonly decomposition: ClaimsDecompositionGroup;
   readonly beliefs: ClaimsBeliefsGroup;
@@ -407,6 +423,7 @@ export interface ClaimsHandle {
   entityLexicon(): Promise<ClaimsEntityLexiconGroup>;
   entities(): Promise<ClaimsEntitiesGroup>;
   entityMerge(): Promise<ClaimsEntityMergeGroup>;
+  entityPairs(): Promise<ClaimsEntityPairsGroup>;
   extraction(): Promise<ClaimsExtractionGroup>;
   decomposition(): Promise<ClaimsDecompositionGroup>;
   beliefs(): Promise<ClaimsBeliefsGroup>;
@@ -649,6 +666,8 @@ export function openClaims(): ClaimsHandle {
         buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
         conflictClaimants: entitiesIndexBuilder.conflictClaimants,
         entityIndexOver: entitiesIndexBuilder.entityIndexOver,
+        heldApart: entitiesIndexBuilder.heldApart,
+        heldApartIds: entitiesIndexBuilder.heldApartIds,
       };
     },
     async entityLexicon(): Promise<ClaimsEntityLexiconGroup> {
@@ -695,6 +714,13 @@ export function openClaims(): ClaimsHandle {
         applyEntityMerge: entitiesPageMerge.applyEntityMerge,
         entityMergePlanHash: entitiesPageMerge.entityMergePlanHash,
         planEntityMerge: entitiesPageMerge.planEntityMerge,
+      };
+    },
+    async entityPairs(): Promise<ClaimsEntityPairsGroup> {
+      const entitiesNotSame = await import("./entities/not-same.ts");
+      return {
+        recordNotSame: entitiesNotSame.recordNotSame,
+        setEntitiesApart: entitiesNotSame.setEntitiesApart,
       };
     },
     async extraction(): Promise<ClaimsExtractionGroup> {
@@ -814,6 +840,7 @@ export function openClaims(): ClaimsHandle {
         buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
         conflictClaimants: entitiesIndexBuilder.conflictClaimants,
         entityIndexOver: entitiesIndexBuilder.entityIndexOver,
+        heldApart: entitiesIndexBuilder.heldApart,
         findMalformedEntityLabels: entitiesLabelHygiene.findMalformedEntityLabels,
         PERSON_NICKNAMES_ARTIFACT_REL: entitiesPersonNicknames.PERSON_NICKNAMES_ARTIFACT_REL,
         isPersonCategory: entitiesPersonVariants.isPersonCategory,

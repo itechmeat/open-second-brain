@@ -23,7 +23,7 @@ import { evaluateToolCapabilities } from "../src/mcp/capabilities.ts";
 import { TOOL_SURFACE_PROFILES, resolveToolSurface } from "../src/mcp/profiles.ts";
 import { SERVER_NAME } from "../src/mcp/protocol.ts";
 import { listResourceTemplates, listResources } from "../src/mcp/resources.ts";
-import { TOOL_KIND, type ToolDefinition } from "../src/mcp/tool-contract.ts";
+import { TOOL_KIND, type ToolDefinition, wireTool } from "../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../src/mcp/tools.ts";
 import {
   PROCESS_SINKS,
@@ -76,28 +76,6 @@ function requireName(subject: string, name: unknown): void {
   if (typeof name !== "string" || !NAME_PATTERN.test(name)) {
     refuse(subject, `name does not match ${NAME_PATTERN.source}`);
   }
-}
-
-export interface WireTool {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: Record<string, unknown>;
-  readonly outputSchema?: unknown;
-}
-
-/**
- * The object `tools/list` sends for one tool: `name`, `description`,
- * `inputSchema` and, only when the definition has one, `outputSchema`, in
- * that order. The registry metadata (`kind`, `previewBudget`, `hidden`,
- * `handler`) never reaches a host.
- */
-export function wireTool(definition: ToolDefinition): WireTool {
-  return {
-    name: definition.name,
-    description: definition.description,
-    inputSchema: definition.inputSchema,
-    ...(definition.outputSchema === undefined ? {} : { outputSchema: definition.outputSchema }),
-  };
 }
 
 function isPlainObject(value: object): boolean {

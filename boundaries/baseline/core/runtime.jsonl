@@ -262,9 +262,6 @@
 {"rule":"D1","file":"tests/core/brain/anticipatory-cache.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/core/brain/anticipatory-prune.test.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"tests/core/brain/anticipatory-prune.test.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"tests/core/brain/anticipatory-queue.test.ts","target":"src/core/runtime/owner-acl.ts"}
-{"rule":"D1","file":"tests/core/brain/anticipatory-queue.test.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"tests/core/brain/anticipatory-queue.test.ts","target":"src/core/runtime/process-identity.ts"}
 {"rule":"D1","file":"tests/core/brain/applier-capability.test.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"tests/core/brain/applier-capability.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/core/brain/apply-evidence-key-race.test.ts","target":"src/core/runtime/platform-dirs.ts"}

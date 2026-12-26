@@ -80,6 +80,7 @@ const EXPECTED_CURSORED: ReadonlyArray<string> = [
   "brain_rules",
   "brain_scaffold_stub",
   "brain_search_expand",
+  "brain_search_fields",
   "brain_session_expand",
   "brain_session_grep",
   "brain_unlinked_mentions",
@@ -123,6 +124,9 @@ const REPORT_CAPS: Readonly<Record<string, string>> = {
   brain_changes:
     "Watermark paging by contract: a cut page returns the watermark of its last record and " +
     "`since` continues from it (brain-store/changes.ts); a cursor would duplicate the watermark.",
+  brain_note_links:
+    "Report cap: the rows of one note in the order of their paths with the exact total beside " +
+    "them; every row is judged for that total, so a second page would read all of them again.",
   brain_search:
     "Ranking stability: results are a ranked, index-dependent answer, not a stable set - " +
     "re-running the query for a second page races the index, and offset paging would present " +
@@ -173,11 +177,12 @@ describe("list-pagination census", () => {
     // limit + cursor beside brain_writes, so the limit-bearing population
     // grows by one. 25 -> 26: brain_changes (brain store change probe)
     // pages by its watermark. 26 -> 27: brain_rules (unclassified rules)
-    // walks by cursor.
-    expect(pagingTools().filter((tool) => tool.hasLimit)).toHaveLength(27);
-    // 11 recorded caps: eight Tier-B report/window caps, the watermark
+    // walks by cursor. 27 -> 28: brain_search_fields walks its listings by
+    // cursor. 28 -> 29: brain_note_links caps the rows of one note.
+    expect(pagingTools().filter((tool) => tool.hasLimit)).toHaveLength(29);
+    // 12 recorded caps: nine Tier-B report/window caps, the watermark
     // probe and the two Tier-C ranked-retrieval non-goals.
-    expect(Object.keys(REPORT_CAPS)).toHaveLength(11);
+    expect(Object.keys(REPORT_CAPS)).toHaveLength(12);
   });
 
   test("the census can fail", () => {

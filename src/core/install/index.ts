@@ -9,7 +9,9 @@ export type {
   InstallAiderGroup,
   InstallBoardHostGroup,
   InstallBrainGroup,
+  InstallCommandProbeGroup,
   InstallConfigTemplateGroup,
+  InstallConnectionGroup,
   InstallEnvironmentGroup,
   InstallFrictionGroup,
   InstallGroupName,
@@ -29,6 +31,7 @@ export type {
   InstallVersionsGroup,
 } from "./open.ts";
 export type { AiderSpawnResult } from "./adapters/aider-wrapper.ts";
+export type { ConnectionResult, ExpectedTools } from "./connection-check.ts";
 export type { ReadinessReport, ReadinessStatus } from "./doctor-readiness.ts";
 export type { SelftestReport } from "./doctor-selftest.ts";
 export type { FrictionDiff, FrictionInput, FrictionMatrix } from "./friction.ts";
@@ -52,3 +55,4 @@ export type {
   VerifyResult,
 } from "./types.ts";
 export type { UpdateResult, UpdateTargetResult } from "./update.ts";
+export type { WireOutcome } from "./wire-probe.ts";

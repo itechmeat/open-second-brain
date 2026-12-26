@@ -14,7 +14,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { openInstall } from "../../../src/core/install/index.ts";

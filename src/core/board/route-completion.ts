@@ -409,7 +409,11 @@ function completeCard(
     [
       {
         kind: CARD_PROPOSAL_KIND,
-        body: { card: card.id, proposal: PROPOSAL_LOOKS_DONE, seen: {} },
+        body: {
+          card: card.id,
+          proposal: PROPOSAL_LOOKS_DONE,
+          seen: { [GROUP_LIFECYCLE]: heads },
+        },
       },
     ],
     writeOptions,

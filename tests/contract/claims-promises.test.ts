@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { ClaimEvent, ClaimGraph } from "../../src/core/claims/index.ts";
@@ -24,13 +24,25 @@ import {
 } from "../helpers/unicode-samples.ts";
 
 const {
+  EntityMergeError,
   computeTruthStateWithConflicts,
   currentTruth,
+  entityLexicalAliasCandidates,
   listEntities,
   normalizeEntityName,
+  planEntityMerge,
+  setEntitiesApart,
   truthAt,
   upsertEntity,
-} = await openClaims().groups("claimGraph", "entities", "entityNames", "truth");
+} = await openClaims().groups(
+  "claimGraph",
+  "entities",
+  "entityLexicon",
+  "entityMerge",
+  "entityNames",
+  "entityPairs",
+  "truth",
+);
 
 const mkTemp = tempDirs();
 const SEED = 20261220;
@@ -142,11 +154,11 @@ describe("promise 1: the truth of a slot depends only on its events", () => {
     );
   }
 
-  test("permutations of events that do not tie on the order key give equal states, thresholds met", () => {
+  test("permutations of events that do not tie on the order key give equal states, thresholds met", async () => {
     let versions = 0;
     let contested = 0;
     let successions = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(caseArb, (item) => {
         const events = eventsFor(item.mode, item.specs);
         const orders = [
@@ -306,6 +318,37 @@ describe("promise 2: truth at an instant follows validity", () => {
 });
 
 describe("promise 3: one entity per identity", () => {
+  test("two entities recorded as not the same are neither nominated nor merged until it is taken back", () => {
+    const vault = vaultWithSchema("o2b-claims-promise-3-apart-");
+    const now = new Date("2026-11-02T10:00:00Z");
+    for (const name of ["Ada Lovelace", "Ada K. Lovelace"]) {
+      upsertEntity(vault, {
+        category: "people",
+        name,
+        agent: "tester",
+        now,
+        platformDirsEnv: processDirsEnv(),
+      });
+    }
+    const apart = (undo: boolean) =>
+      setEntitiesApart(vault, { a: "Ada Lovelace", b: "Ada K. Lovelace", undo, now });
+    const nominated = () => entityLexicalAliasCandidates(vault, { threshold: 0.6 }).length;
+    const plan = () =>
+      planEntityMerge(
+        vault,
+        { keep: "Ada Lovelace", drop: "Ada K. Lovelace" },
+        { bypassEntityGuard: true },
+      );
+
+    expect(nominated()).toBe(1);
+    expect(apart(false).changed).toBe(true);
+    expect(nominated()).toBe(0);
+    expect(plan).toThrow(EntityMergeError);
+    expect(apart(true).changed).toBe(true);
+    expect(nominated()).toBe(1);
+    expect(plan).not.toThrow();
+  });
+
   const quoteSamples = [
     "'",
     "\u02BC",
@@ -330,12 +373,12 @@ describe("promise 3: one entity per identity", () => {
   );
   const nameArb = fc.array(pieceArb, { minLength: 2, maxLength: 7 }).map((parts) => parts.join(""));
 
-  test("normalisation is idempotent over names whose once-normalised form is in NFC, thresholds met", () => {
+  test("normalisation is idempotent over names whose once-normalised form is in NFC, thresholds met", async () => {
     let kept = 0;
     let quotes = 0;
     let whitespace = 0;
     let marks = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(nameArb, (name) => {
         const once = normalizeEntityName(name);
         fc.pre(once.normalize("NFC") === once);

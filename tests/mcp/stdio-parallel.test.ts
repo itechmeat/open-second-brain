@@ -21,7 +21,7 @@
 
 import type { DrainOutcome } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -34,6 +34,8 @@ import { PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { INTERNAL_ERROR, JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { wireTool } from "../../src/mcp/tool-contract.ts";
+import { buildToolTable } from "../../src/mcp/tools.ts";
 
 const temps: string[] = [];
 
@@ -385,6 +387,46 @@ describe("stdio frame integrity under concurrency", () => {
     // N+1 distinct answers for N+1 requests: an id was neither lost nor
     // answered twice.
     expect(new Set(ids).size).toBe(N + 1);
+  });
+
+  test("two tools marked as reading answer at once what they answer in a row", async () => {
+    const vault = tempVault();
+    bootstrapBrain(vault);
+    writeFileSync(join(vault, "harbour.md"), "# Harbour\n\nSee [[quay]].\n");
+    writeFileSync(join(vault, "quay.md"), "# Quay\n\nBeside the harbour.\n");
+    const calls = [
+      { name: "second_brain_query", arguments: { pattern: "quay" } },
+      { name: "brain_query", arguments: { topic: "harbour" } },
+    ];
+    for (const { name } of calls) {
+      const tool = buildToolTable("full").find((entry) => entry.name === name)!;
+      expect(wireTool(tool).annotations.readOnlyHint).toBe(true);
+    }
+    const { loop, stdin, chunks } = realLoop(vault);
+    const frame = (id: number, params: (typeof calls)[number]): string =>
+      JSON.stringify({ jsonrpc: JSONRPC_VERSION, id, method: "tools/call", params }) + "\n";
+    const answered = (): JsonRpcResponse[] =>
+      chunks()
+        .split("\n")
+        .slice(0, -1)
+        .map((line) => JSON.parse(line) as JsonRpcResponse);
+    stdin.write(frame(1, calls[0]!));
+    await until(() => answered().length === 1, "the first answer");
+    stdin.write(frame(2, calls[1]!));
+    await until(() => answered().length === 2, "the second answer");
+    stdin.write(frame(3, calls[0]!) + frame(4, calls[1]!));
+    stdin.end();
+    expect(await loop).toBe(0);
+    const results = new Map(answered().map(({ id, result }) => [id, result]));
+    expect(results.size).toBe(4);
+    for (const [inRow, atOnce] of [
+      [1, 3],
+      [2, 4],
+    ] as const) {
+      expect(results.get(inRow)).toMatchObject({ isError: false });
+      expect(results.get(atOnce)).toEqual(results.get(inRow));
+    }
+    expect(results.get(3)).not.toEqual(results.get(4));
   });
 });
 

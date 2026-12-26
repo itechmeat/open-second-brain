@@ -41,6 +41,7 @@ import {
   FrontmatterEditError,
   readPageForEdit,
 } from "../../vault.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import {
   LIFECYCLE_STATUS_KEY,
@@ -708,7 +709,7 @@ export function correct(input: CorrectInput): CorrectResult {
         patches,
         (onDisk) => {
           for (const { target: page, patch } of onDisk) {
-            editPageFrontmatter(page.abs, patch as FrontmatterChanges);
+            editPageFrontmatter(page.abs, patch as FrontmatterChanges, undefined, withNoteLock);
           }
         },
         input.configPath !== undefined ? { configPath: input.configPath } : {},

@@ -103,7 +103,7 @@ test("install-cli in a checkout copy publishes the existing scripts launchers", 
   expect(result.exitCode).toBe(0);
   const output = new TextDecoder().decode(result.stdout);
   expect(output).toContain("o2b install-cli");
-  for (const name of ["o2b", "vault-log", "o2b-hook"]) {
+  for (const name of ["o2b", "vault-log", "o2b-hook", "o2b-mcp"]) {
     if (process.platform === "win32") {
       const wrapper = join(bin, `${name}.cmd`);
       expect(existsSync(wrapper)).toBe(true);

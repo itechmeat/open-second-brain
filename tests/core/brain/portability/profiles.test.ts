@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import lockfile from "proper-lockfile";
 
@@ -24,10 +24,24 @@ import {
 import { resolveVault } from "../../../../src/core/config.ts";
 import { resolveActiveProfileVault } from "../../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+/** The module of `processDirsEnv`, for the scripts the cases run. */
+const RUNTIME_DOOR = join(
+  import.meta.dir,
+  "..",
+  "..",
+  "..",
+  "..",
+  "src",
+  "core",
+  "runtime",
+  "index.ts",
+);
 
 let home: string;
 let configPath: string;
@@ -55,17 +69,25 @@ function vaultDir(name: string): string {
 
 describe("profile registry", () => {
   test("create + list", () => {
-    createProfile(configPath, "work", vaultDir("work"));
-    createProfile(configPath, "personal", vaultDir("personal"));
+    createProfile(configPath, "work", vaultDir("work"), processDirsEnv());
+    createProfile(configPath, "personal", vaultDir("personal"), processDirsEnv());
     const { profiles, active } = listProfiles(configPath);
     expect(profiles.map((p) => p.name).toSorted()).toEqual(["personal", "work"]);
     expect(active).toBeNull();
   });
 
+  test("a path given relative to the working directory is kept in full", () => {
+    // Kept as typed it would name another folder for every directory a command runs in.
+    const typed = relative(process.cwd(), vaultDir("near"));
+    createProfile(configPath, "near", typed, processDirsEnv());
+    switchProfile(configPath, "near");
+    expect(resolveActiveProfileVault(configPath)).toBe(resolve(typed));
+  });
+
   test("switch sets the active pointer", () => {
     const workVault = join(home, "work-vault");
     mkdirSync(workVault, { recursive: true });
-    createProfile(configPath, "work", workVault);
+    createProfile(configPath, "work", workVault, processDirsEnv());
     switchProfile(configPath, "work");
     expect(listProfiles(configPath).active).toBe("work");
     expect(resolveActiveProfileVault(configPath)).toBe(workVault);
@@ -81,14 +103,14 @@ describe("profile registry", () => {
     // create-time check (Task 21) does not retire this one: a vault can be
     // removed or replaced between create and switch.
     const gone = vaultDir("removed-vault");
-    createProfile(configPath, "ghost-vault", gone);
+    createProfile(configPath, "ghost-vault", gone, processDirsEnv());
     rmSync(gone, { recursive: true, force: true });
     expect(() => switchProfile(configPath, "ghost-vault")).toThrow(/not a directory/);
     // The active pointer is unchanged, so nothing resolves to it.
     expect(listProfiles(configPath).active).toBeNull();
 
     const replaced = vaultDir("replaced-vault");
-    createProfile(configPath, "file-vault", replaced);
+    createProfile(configPath, "file-vault", replaced, processDirsEnv());
     rmSync(replaced, { recursive: true, force: true });
     atomicWriteFileSync(replaced, "not a vault\n");
     expect(() => switchProfile(configPath, "file-vault")).toThrow(/not a directory/);
@@ -96,28 +118,30 @@ describe("profile registry", () => {
 
   test("creating against a path that is not a directory is refused at create time", () => {
     // The same error shape switching already uses, one step earlier.
-    expect(() => createProfile(configPath, "ghost", join(home, "does-not-exist"))).toThrow(
-      /profile 'ghost' points at a path that is not a directory/,
-    );
+    expect(() =>
+      createProfile(configPath, "ghost", join(home, "does-not-exist"), processDirsEnv()),
+    ).toThrow(/profile 'ghost' points at a path that is not a directory/);
     const filePath = join(home, "a-file");
     atomicWriteFileSync(filePath, "not a vault\n");
-    expect(() => createProfile(configPath, "file-vault", filePath)).toThrow(/not a directory/);
+    expect(() => createProfile(configPath, "file-vault", filePath, processDirsEnv())).toThrow(
+      /not a directory/,
+    );
     // Neither attempt reached the registry.
     expect(listProfiles(configPath).profiles).toHaveLength(0);
   });
 
   test("creating over an existing name is refused and leaves the registry byte-identical", () => {
-    createProfile(configPath, "work", vaultDir("work"));
+    createProfile(configPath, "work", vaultDir("work"), processDirsEnv());
     const registry = join(home, "profiles.json");
     const before = readFileSync(registry, "utf8");
 
-    expect(() => createProfile(configPath, "work", vaultDir("other"))).toThrow(
+    expect(() => createProfile(configPath, "work", vaultDir("other"), processDirsEnv())).toThrow(
       /profile 'work' already exists/,
     );
     // A trimmed name is the same name, and must not slip past the check.
-    expect(() => createProfile(configPath, "  work  ", vaultDir("other"))).toThrow(
-      /profile 'work' already exists/,
-    );
+    expect(() =>
+      createProfile(configPath, "  work  ", vaultDir("other"), processDirsEnv()),
+    ).toThrow(/profile 'work' already exists/);
 
     expect(readFileSync(registry, "utf8")).toBe(before);
     expect(listProfiles(configPath).profiles.map((p) => p.vault)).toEqual([join(home, "work")]);
@@ -128,12 +152,14 @@ describe("profile registry", () => {
     // than the read-modify-write being merely narrow.
     const release = lockfile.lockSync(dirname(configPath), { stale: 10_000, realpath: false });
     try {
-      expect(() => createProfile(configPath, "work", vaultDir("work"))).toThrow(/ELOCKED|lock/i);
+      expect(() => createProfile(configPath, "work", vaultDir("work"), processDirsEnv())).toThrow(
+        /ELOCKED|lock/i,
+      );
     } finally {
       release();
     }
     // Once released, the same create succeeds.
-    createProfile(configPath, "work", vaultDir("work"));
+    createProfile(configPath, "work", vaultDir("work"), processDirsEnv());
     expect(listProfiles(configPath).profiles.map((p) => p.name)).toEqual(["work"]);
   });
 
@@ -157,7 +183,8 @@ describe("profile registry", () => {
       script,
       [
         `import { createProfile } from ${JSON.stringify(module)};`,
-        `createProfile(process.argv[2]!, process.argv[3]!, process.argv[4]!);`,
+        `import { processDirsEnv } from ${JSON.stringify(RUNTIME_DOOR)};`,
+        `createProfile(process.argv[2]!, process.argv[3]!, process.argv[4]!, processDirsEnv());`,
       ].join("\n") + "\n",
       "utf8",
     );
@@ -190,7 +217,9 @@ describe("profile registry", () => {
     expect(listProfiles(configPath).profiles).toHaveLength(0);
     expect(resolveActiveProfileVault(configPath)).toBeNull();
     // ...but a mutating call fails fast instead of saving over it.
-    expect(() => createProfile(configPath, "work", vaultDir("work"))).toThrow(/malformed/);
+    expect(() => createProfile(configPath, "work", vaultDir("work"), processDirsEnv())).toThrow(
+      /malformed/,
+    );
     expect(() => switchProfile(configPath, "work")).toThrow(/malformed/);
     // The original bytes are left untouched.
     expect(readFileSync(registry, "utf8")).toBe("{ this is not valid json");
@@ -237,9 +266,10 @@ describe("profile registry", () => {
           "-e",
           `const p = await import(${JSON.stringify(module)});` +
             `const { resolveActiveProfileVault } = await import(${JSON.stringify(paths)});` +
+            `const { processDirsEnv } = await import(${JSON.stringify(RUNTIME_DOOR)});` +
             `const read = resolveActiveProfileVault(${JSON.stringify(configPath)});` +
             "let refused = false;" +
-            `try { p.createProfile(${JSON.stringify(configPath)}, "work", ${JSON.stringify(home)}); } catch { refused = true; }` +
+            `try { p.createProfile(${JSON.stringify(configPath)}, "work", ${JSON.stringify(home)}, processDirsEnv()); } catch { refused = true; }` +
             "process.stdout.write(JSON.stringify({ read, refused }));",
         ],
         { stdout: "pipe", stderr: "ignore", env: { ...process.env } },
@@ -263,7 +293,7 @@ describe("resolveVault integration", () => {
   test("returns the active profile's vault when one is active", () => {
     const workVault = join(home, "work-vault");
     mkdirSync(workVault, { recursive: true });
-    createProfile(configPath, "work", workVault);
+    createProfile(configPath, "work", workVault, processDirsEnv());
     switchProfile(configPath, "work");
     expect(resolveVault(configPath)).toBe(workVault);
   });

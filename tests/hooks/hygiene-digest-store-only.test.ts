@@ -76,7 +76,7 @@ test("the ledger is written outside the vault", async () => {
     ].join("\n") + "\n",
   );
   const vault = env.vault;
-  const runHook = async (): Promise<string> => {
+  const runHook = async (extra: Record<string, string> = {}): Promise<string> => {
     const proc = Bun.spawn(["bun", "run", HOOK], {
       stdin: "pipe",
       stdout: "pipe",
@@ -91,6 +91,7 @@ test("the ledger is written outside the vault", async () => {
         O2B_DEVICE_ID: "dev-a",
         XDG_STATE_HOME: join(env!.parent, "state"),
         OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true",
+        ...extra,
       },
     });
     proc.stdin.write(
@@ -105,6 +106,8 @@ test("the ledger is written outside the vault", async () => {
     expect(await proc.exited).toBe(0);
     return stdout;
   };
+  // With the prompt memory deferred nothing is said, and the findings wait.
+  expect(await runHook({ OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred" })).toBe("");
   expect(await runHook()).toContain("Open Second Brain hygiene:");
   expect(existsSync(join(vault, ".open-second-brain"))).toBe(false);
   // The ledger landed in the device-local state, outside the vault ...

@@ -46,7 +46,7 @@ import {
 import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
 import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY, SOURCE_LESSONS_BODY } from "../../hooks/lib/active-context.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { homeConfig, linkProject } from "../helpers/link-project.ts";
 import { INJECT_BUDGET_CHARS_DEFAULT } from "../../src/core/brain/policy/config-exports.ts";
 import { readScopedRules } from "../../src/core/rules/scoped-rules.ts";
 import { scopedRuleKey } from "../../src/core/text/index.ts";
@@ -176,7 +176,7 @@ function expectedMemoryContext(budget: number): string {
  */
 function linkedProject(name: string): string {
   const dir = mkdtempSync(join(tmpdir(), `${name}-`));
-  writeVaultPointer(dir, vault);
+  linkProject(dir, vault, homeConfig(configHome));
   projects.push(dir);
   return dir;
 }
@@ -589,15 +589,18 @@ describe("subagent-inject hook", () => {
       const payloadPath = join(configHome, "payload.json");
       writeFileSync(payloadPath, JSON.stringify(subagentPayload({ agentId: AGENT })), "utf8");
       // A completed run cannot tell the two orders apart, so the hook is
-      // driven with a stdout pipe that is already closed: `head -c0`
-      // exits before the hook starts, so its single stdout write fails
-      // with EPIPE in a real process (the stdout-epipe-guard precedent).
-      // The delay makes the close deterministic; bash's pipefail carries
-      // the hook's own exit past head.
+      // driven with a stdout pipe that is already closed, and its single
+      // stdout write fails with EPIPE in a real process (the
+      // stdout-epipe-guard precedent). The reader closes the pipe and only
+      // then leaves a flag, and the hook starts only once the flag is
+      // there, however slowly the reader starts; bash's pipefail carries
+      // the hook's own exit past the reader.
+      const closed = join(configHome, "pipe-closed");
       const script =
-        "set -o pipefail; sleep 0.3; " +
-        `bun run ${JSON.stringify(HOOK)} < ${JSON.stringify(payloadPath)}` +
-        " | head -c0 >/dev/null";
+        "set -o pipefail; " +
+        `{ for i in $(seq 200); do [ -e ${JSON.stringify(closed)} ] && break; sleep 0.05; done; ` +
+        `bun run ${JSON.stringify(HOOK)} < ${JSON.stringify(payloadPath)}; }` +
+        ` | { exec 0<&-; : > ${JSON.stringify(closed)}; }`;
       const proc = Bun.spawn(["bash", "-c", script], {
         stdout: "pipe",
         stderr: "pipe",

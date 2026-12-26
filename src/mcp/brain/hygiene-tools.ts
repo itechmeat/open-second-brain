@@ -60,7 +60,7 @@ import type {
   UpkeepHygieneScanGroup,
 } from "../../core/upkeep/index.ts";
 import type { HygieneDetectorId } from "../../core/paths/index.ts";
-import { runJsonCommandBridge } from "../../core/reliability/command-bridge.ts";
+import { runJsonCommandBridgeAwaited } from "../../core/reliability/command-bridge.ts";
 import { archivePage, executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
 import type {
   LinkRatchetMeasurement,
@@ -80,7 +80,13 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { rulesCountedFor, sourceRefShown } from "./reach-events.ts";
+import {
+  readableAtContextReach,
+  readableAtContextReachOrUndefined,
+  type SourceShown,
+  sourceRefView,
+} from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import {
@@ -127,34 +133,65 @@ function resolverCmdFromConfig(
   }
 }
 
-function scanWithResolver(
+/** What one scan reads by: the caller's view, and the records counted through it. */
+interface CallerSight {
+  readonly view: ArtifactRefView;
+  readonly operations: HygieneScanPort;
+}
+
+async function scanWithResolver(
   ctx: ServerContext,
   detectors: HygieneDetectorId[] | undefined,
   now: Date,
-  view: ArtifactRefView,
-  operations: HygieneScanPort,
-  { runHygieneScan, resolveConflictFindings }: UpkeepHygieneScanGroup,
+  /** What the caller may see, asked anew for each scan: views keep the answers they gave. */
+  sightOfNow: () => Promise<CallerSight>,
+  {
+    runHygieneScan,
+    resolveConflictFindingsAwaited,
+  }: Pick<UpkeepHygieneScanGroup, "runHygieneScan" | "resolveConflictFindingsAwaited">,
   settings: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
-): HygieneScanReport {
+  /** The findings an apply names; null for a scan, which shows them all. */
+  selected: ReadonlyArray<string> | null,
+): Promise<{ readonly report: HygieneScanReport; readonly view: ArtifactRefView }> {
   const vault = ctx.vault;
-  const report = runHygieneScan(vault, {
-    ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
-    now,
-    operations,
-    // A cited page the caller may not read at its reach answers as an absent one.
-    readable: readableAtContextReach(ctx),
-    ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
-    configPath: ctx.configPath ?? defaultConfigPath(),
-  });
+  const scan = ({ view, operations }: CallerSight): HygieneScanReport =>
+    runHygieneScan(vault, {
+      ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
+      now,
+      operations,
+      // A cited page the caller may not read at its reach answers as an absent one.
+      readable: readableAtContextReach(ctx),
+      ...(view.withholdsPrivate === true
+        ? { visible: view.visible, sourceVisible: sourceRefView(ctx, view).visible }
+        : {}),
+      configPath: ctx.configPath ?? defaultConfigPath(),
+    });
+  const sight = await sightOfNow();
+  const view = sight.view;
+  const report = scan(sight);
   const resolverCmd = resolverCmdFromConfig(vault, settings);
-  if (resolverCmd === undefined) return report;
-  return Object.freeze({
-    ...report,
-    findings: resolveConflictFindings(vault, report.findings, {
-      resolverCmd,
-      resolveConflict: runJsonCommandBridge,
-    }),
+  if (resolverCmd === undefined) return { report, view };
+  // The resolver judges conflicts alone. An apply that names none does not
+  // wait for it, so nothing changes between its scan and its first action.
+  const judged = ({ id, detector }: HygieneFinding): boolean =>
+    detector === "conflicts" && (selected === null || selected.includes(id));
+  if (!report.findings.some(judged)) return { report, view };
+  const resolved = await resolveConflictFindingsAwaited(vault, report.findings, {
+    resolverCmd,
+    resolveConflict: runJsonCommandBridgeAwaited,
   });
+  // Other calls may have changed the pages while the resolver worked: the answer
+  // tells, and an apply acts on, what is there now and what the caller may see
+  // now, with the verdicts on conflicts that are the same.
+  const verdicts = new Map(
+    report.findings.map((finding, at) => [JSON.stringify(finding), resolved[at]!]),
+  );
+  const sightNow = await sightOfNow();
+  const current = scan(sightNow);
+  const findings = current.findings.map(
+    (finding) => verdicts.get(JSON.stringify(finding)) ?? finding,
+  );
+  return { report: Object.freeze({ ...current, findings }), view: sightNow.view };
 }
 
 /**
@@ -173,6 +210,28 @@ export function findingRefs(vault: string, finding: HygieneFinding): ReadonlyArr
   return finding.targets.map((target) =>
     isAbsolute(target) ? vaultRelativeSafe(vault, target) : target,
   );
+}
+
+/**
+ * Evidence that is no page: the folder and the shared beginning of the names a
+ * collision is about, both read off the notes the finding lists.
+ */
+const NAMES_NO_PAGE: ReadonlySet<string> = new Set(["directory", "stem"]);
+
+/**
+ * The finding without the pages its evidence names that the caller may not
+ * read. A page that is gone leaves with them, so what is missing from the
+ * evidence does not tell one from the other.
+ */
+function withShownEvidence(finding: HygieneFinding, shown: SourceShown): HygieneFinding {
+  const hidden = (value: unknown): boolean => typeof value === "string" && !shown(value);
+  const evidence = Object.entries(finding.evidence)
+    .filter(([key, value]) => NAMES_NO_PAGE.has(key) || !hidden(value))
+    .map(([key, value]) => [
+      key,
+      Array.isArray(value) ? value.filter((each) => !hidden(each)) : value,
+    ]);
+  return { ...finding, evidence: Object.fromEntries(evidence) };
 }
 
 function findingView(vault: string, finding: HygieneFinding): Record<string, unknown> {
@@ -440,20 +499,46 @@ async function toolBrainHygiene(
       `'detectors' entries must be: ${HYGIENE_DETECTOR_IDS.join(", ")}`,
     );
   }
-  const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
-    reachView(ctx.vault, contextReach(ctx)),
-  );
+  const ids = coerceStringArray(args, "ids");
+  if (mode === "apply" && (ids === undefined || ids.length === 0)) {
+    throw new MCPError(INVALID_PARAMS, "apply requires explicit finding 'ids' from a prior scan");
+  }
   const operations = await hygieneScanOperations();
-  const { runHygieneScan, resolveConflictFindings } = await upkeep.hygieneScan();
-  const scanned = scanWithResolver(
+  const { runHygieneScan, resolveConflictFindingsAwaited } = await upkeep.hygieneScan();
+  const sightOfNow = async (): Promise<CallerSight> => {
+    const counted = await rulesCountedFor(ctx, operations);
+    const view = everyArtifactRefView(
+      gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ),
+      reachView(ctx.vault, contextReach(ctx)),
+    );
+    return { view, operations: counted };
+  };
+  // Only an apply writes pages and retargets links, so only it loads those operations.
+  const openApply = async () => {
+    const { applyHygienePlan, buildHygienePlan } = await upkeep.hygieneApply();
+    const policy = {
+      ...(await openRulePolicy()),
+      ...(await retargetOperations()),
+      ...(await hygieneApplyOperations()),
+    };
+    return { applyHygienePlan, buildHygienePlan, policy };
+  };
+  // Loaded before the scan: a load after it would let another program change a
+  // page between the last look and the first action.
+  const applying = mode === "apply" ? await openApply() : null;
+  const { report: scanned, view } = await scanWithResolver(
     ctx,
     detectors,
     now,
-    view,
-    operations,
-    { runHygieneScan, resolveConflictFindings },
+    sightOfNow,
+    { runHygieneScan, resolveConflictFindingsAwaited },
     await openSettingReads(),
+    applying === null ? null : (ids ?? []),
   );
 
   // The owner boundary is applied to the REPORT, once, before EITHER mode
@@ -483,10 +568,14 @@ async function toolBrainHygiene(
   // says, leave a refused page out themselves (`HygieneDetectorContext`);
   // this is where any other finding about one stops, a detector added
   // later included.
-  const findings = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
+  const kept = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
+  const findings =
+    contextReach(ctx) === TRANSPORT_REACH.local
+      ? kept
+      : kept.map((finding) => withShownEvidence(finding, sourceRefShown(ctx)));
   const report: HygieneScanReport = Object.freeze({ ...scanned, findings });
 
-  if (mode === "scan") {
+  if (applying === null) {
     // Optional decision-model verdicts on the visible dedup findings
     // (use `dedup`). Off: null and the listing below is unchanged. The
     // verdicts are advisory output only; `apply` never sees them.
@@ -521,12 +610,8 @@ async function toolBrainHygiene(
     };
   }
 
-  const ids = coerceStringArray(args, "ids");
-  if (ids === undefined || ids.length === 0) {
-    throw new MCPError(INVALID_PARAMS, "apply requires explicit finding 'ids' from a prior scan");
-  }
-  const { applyHygienePlan, buildHygienePlan } = await upkeep.hygieneApply();
-  const plan = buildHygienePlan(report, { ids });
+  const { applyHygienePlan, buildHygienePlan, policy } = applying;
+  const plan = buildHygienePlan(report, { ids: ids ?? [] });
   const { expect, strict } = readCountGuardArgs(args);
   // Guard on the selected findings BEFORE applying so an unexpected blast
   // radius aborts without touching the vault.
@@ -537,12 +622,6 @@ async function toolBrainHygiene(
     willMutate: !dryRun,
     matchList: plan.selected.map((finding) => finding.id),
   });
-  // Only an apply writes pages and retargets links, so only it loads those operations.
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await retargetOperations()),
-    ...(await hygieneApplyOperations()),
-  };
   // Each action is judged on its own members below local reach
   // (`members-at-reach.ts`): a refused action is one entry of `errors`.
   const result = await applyHygienePlan(ctx.vault, plan, {
@@ -566,6 +645,7 @@ async function toolBrainHygiene(
     // threading every other destructive surface applies (write-side
     // trust, Task 7).
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
+    readable: readableAtContextReachOrUndefined(ctx),
   });
   return {
     mode,

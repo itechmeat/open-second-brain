@@ -49,6 +49,13 @@ const BASELINE = "docs/boundaries/baseline.json";
  * tests, so the share stands above that floor with room for a few more.
  */
 const TEST_EDIT_BELOW: readonly [number, number] = [12, 100];
+/**
+ * The strict upper bound of an edit of one source file the program loads, as a
+ * share of the inventory. Such an edit selects every test that starts the
+ * program or the server, and those grow with the features. The bound shows a
+ * jump, not that growth, so it stands a few hundredths above the present share.
+ */
+const SOURCE_EDIT_BELOW: readonly [number, number] = [63, 100];
 /** Readers of `docs/` that a document change beside code reaches, whichever document it is. */
 const DOCS_READERS = [
   "tests/docs/behaviour-break-disclosure.test.ts",
@@ -341,7 +348,7 @@ CASES.push(
         ...textImporters("/openclaw/identity-reminder.ts"),
       ],
       {
-        below: [60, 100],
+        below: SOURCE_EDIT_BELOW,
         excludes: () => ["tests/core/math.test.ts"],
       },
     ),
@@ -349,13 +356,16 @@ CASES.push(
   [
     "M src/cli/store-shard.ts",
     () => selectRecords(["src/cli/store-shard.ts"]),
-    affected(() => [
-      "tests/cli/store-shard.test.ts",
-      "tests/contract/startup-smoke.test.ts",
-      ...textImporters("/cli/store-shard.ts"),
-      // A compiler program over `src/` reads every file there.
-      ...textImporters("/helpers/source-program.ts"),
-    ]),
+    affected(
+      () => [
+        "tests/cli/store-shard.test.ts",
+        "tests/contract/startup-smoke.test.ts",
+        ...textImporters("/cli/store-shard.ts"),
+        // A compiler program over `src/` reads every file there.
+        ...textImporters("/helpers/source-program.ts"),
+      ],
+      { below: SOURCE_EDIT_BELOW },
+    ),
   ],
   [
     "M src/openclaw/identity-reminder.ts and M README.md",
@@ -622,20 +632,21 @@ describe("negative controls against the same assertions", () => {
     };
     expect(atLimit.selected.length * den).toBeGreaterThanOrEqual(inventory.length * num);
     expect(violations(math, atLimit)).not.toEqual([]);
-    const sixty = Math.ceil((inventory.length * 60) / 100);
+    const [sourceNum, sourceDen] = SOURCE_EDIT_BELOW;
+    const sourceLimit = Math.ceil((inventory.length * sourceNum) / sourceDen);
     const source = expectationOf("M src/openclaw/identity-reminder.ts");
     const base = real("M src/openclaw/identity-reminder.ts");
-    const atSixty = {
+    const atSourceLimit = {
       ...base,
-      selected: [...new Set([...base.selected, ...inventory])].slice(0, sixty),
+      selected: [...new Set([...base.selected, ...inventory])].slice(0, sourceLimit),
     };
     const padded = {
-      ...atSixty,
+      ...atSourceLimit,
       selected: [
         ...new Set([...base.selected, ...inventory.filter((p) => !base.selected.includes(p))]),
-      ].slice(0, Math.max(sixty, base.selected.length)),
+      ].slice(0, Math.max(sourceLimit, base.selected.length)),
     };
-    expect(padded.selected.length * 100).toBeGreaterThanOrEqual(inventory.length * 60);
+    expect(padded.selected.length * sourceDen).toBeGreaterThanOrEqual(inventory.length * sourceNum);
     expect(violations(source, padded)).not.toEqual([]);
   });
 

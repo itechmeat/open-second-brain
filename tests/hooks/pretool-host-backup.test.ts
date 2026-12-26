@@ -29,6 +29,7 @@ import {
   backupFolderStamp,
   backupRootFor,
 } from "../../src/core/install/pretool-host-backup.ts";
+import { isoWeekLabel } from "../../src/core/reliability/audit.ts";
 import { homeEnv, IS_WINDOWS } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -127,6 +128,23 @@ function auditRecords(from: string = vault): Array<Record<string, unknown>> {
 }
 
 describe("pretool-host-backup hook", () => {
+  test("no receipt is written through a week file that is a link into a key folder", async () => {
+    const audit = join(vault, ".open-second-brain", "hook-audit");
+    const key = join(vault, ".ssh", "key");
+    mkdirSync(audit, { recursive: true });
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(key, "key\n");
+    for (const at of [Date.now(), Date.now() + 7 * 86_400_000]) {
+      symlinkSync(key, join(audit, `${isoWeekLabel(new Date(at))}.jsonl`));
+    }
+    const r = await runHook(writePayload(join(home, ".claude", "settings.json")), {
+      OPEN_SECOND_BRAIN_HOST_SETTINGS_BACKUP: "true",
+    });
+    expect(r.exit).toBe(0);
+    expect(existsSync(join(home, ".claude", ".o2b-backups"))).toBe(true);
+    expect(readFileSync(key, "utf8")).toBe("key\n");
+  });
+
   test("flag off: a settings-targeting Write is a byte-identical no-op (exit 0, no output, no ceiling work)", async () => {
     const r = await runHook(writePayload(join(home, ".claude", "settings.json")));
     expect(r.exit).toBe(0);

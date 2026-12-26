@@ -8,7 +8,7 @@
  */
 
 import { posix } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { ENTRY_POINTS, HOOKS_PREFIX, isLoadTreePath } from "../boundaries/load-points.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";

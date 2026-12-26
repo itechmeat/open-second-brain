@@ -11,7 +11,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -49,8 +57,13 @@ afterEach(() => {
   packParent = null;
 });
 
-/** A switched vault holding a note and a source page derived from it. */
-function switchedVault(): MigrationBench {
+const SIGNAL = "Brain/inbox/sig-leaked.md";
+
+/**
+ * A switched vault holding a note and a source page derived from it; with
+ * `signal` also a signal, and the old files are not removed yet.
+ */
+function switchedVault(signal = false): MigrationBench {
   const made = makeMigrationBench("o2b-destructive-effects-");
   bench = made;
   const { vault } = made;
@@ -61,7 +74,16 @@ function switchedVault(): MigrationBench {
     join(vault, DERIVED),
     `---\nkind: brain-source\nsource_path: ${NOTE}\nsource: ["[[leaked]]"]\n---\n\nSummary of the leaked note.\n`,
   );
+  if (signal) {
+    mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
+    writeFileSync(
+      join(vault, SIGNAL),
+      "---\nkind: brain-signal\nid: sig-leaked\ntopic: t\nsignal: positive\nagent: tester\nprinciple: p\n" +
+        `created_at: 2026-05-01T00:00:00Z\nsource: ["[[${NOTE}]]"]\n---\n\nText.\n`,
+    );
+  }
   expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
+  if (signal) return made;
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
   return made;
@@ -158,6 +180,44 @@ test("brain_note_lifecycle delete takes a recovery point and traces the derived 
   const body = done["structuredContent"] as { snapshot: { run_id: string } | null };
   expect(body.snapshot).not.toBeNull();
   expect(listedRunIds(bench.vault)).toContain(body.snapshot!.run_id);
+});
+
+test("a delete with its derived pages removes the record the brain store holds", async () => {
+  bench = switchedVault();
+  const removal = ["brain", "note-lifecycle", "delete", NOTE, "--vault", bench.vault];
+  const res = await runCli([...removal, "--delete-linked", "--apply", "--confirm", "--json"], {
+    env: bench.env,
+  });
+  expect(res.stderr).not.toContain("error");
+  expect(res.returncode).toBe(0);
+  const done = JSON.parse(res.stdout) as { cascade: { deletion_set: string[] } | null };
+  expect(done.cascade?.deletion_set).toContain(DERIVED);
+  expect(existsSync(join(bench.vault, NOTE))).toBe(false);
+
+  const left = await runCli(["brain", "forget-source", NOTE, "--vault", bench.vault, "--json"], {
+    env: bench.env,
+  });
+  expect(left.stdout).not.toContain(DERIVED);
+});
+
+test("a file link under the name of a held page keeps no record of it", async () => {
+  bench = switchedVault(true);
+  packParent = mkdtempSync(join(tmpdir(), "o2b-outside-"));
+  writeFileSync(join(packParent, "x.md"), "outside\n");
+  rmSync(join(bench.vault, SIGNAL));
+  symlinkSync(join(packParent, "x.md"), join(bench.vault, SIGNAL));
+  const removal = ["brain", "note-lifecycle", "delete", NOTE, "--vault", bench.vault];
+  const res = await runCli([...removal, "--delete-linked", "--apply", "--confirm", "--json"], {
+    env: bench.env,
+  });
+  expect(res.returncode).toBe(0);
+  const done = JSON.parse(res.stdout) as { cascade: { deletion_set: string[] } | null };
+  expect(done.cascade?.deletion_set).toContain(SIGNAL);
+  const left = await runCli(["brain", "forget-source", NOTE, "--vault", bench.vault, "--json"], {
+    env: bench.env,
+  });
+  expect((JSON.parse(left.stdout) as { matched: number }).matched).toBe(0);
+  expect(readFileSync(join(packParent, "x.md"), "utf8")).toBe("outside\n");
 });
 
 /** A sealed pack of one rule and one note, built on an unswitched vault under `parent`. */

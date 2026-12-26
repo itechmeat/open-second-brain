@@ -26,6 +26,7 @@ import {
 } from "../../search/index.ts";
 import {
   openDream,
+  type DreamOperations,
   type DreamOptions,
   type DreamPassGroup,
   type DreamRunSummary,
@@ -140,6 +141,11 @@ export interface BuildReviewCandidatesOptions {
    */
   readonly readable?: (rel: string) => boolean;
   /**
+   * Gives the dry run the operations of that caller, whose rules and log leave
+   * out the uses it may not see. Omitted, the pass counts every use.
+   */
+  readonly dreamOperations?: (operations: DreamOperations) => Promise<DreamOperations>;
+  /**
    * May the caller see this retiring `pref-*` id? A caller whose answer
    * drops a retire row passes the same test here, so the stored-vector
    * tier probes only the retires that answer keeps and
@@ -204,7 +210,8 @@ export async function buildReviewCandidates(
     "pass",
     "operations",
   );
-  const operations = await loadDreamOperations();
+  const loaded = await loadDreamOperations();
+  const operations = (await opts.dreamOperations?.(loaded)) ?? loaded;
   const summary = dream(vault, {
     operations,
     place: machinePlace(opts.configPath),

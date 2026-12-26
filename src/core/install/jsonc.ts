@@ -718,6 +718,16 @@ export function hasJsoncSyntax(text: string): boolean {
   return lex.hasComments || lex.hasTrailingCommas;
 }
 
+/** Whether the entry `key` under the object at `path` has a comment inside. */
+export function hasCommentInside(text: string, path: ReadonlyArray<string>, key: string): boolean {
+  const { body } = stripBom(text);
+  let node: Node | undefined = parseRoot(scan(body));
+  for (const segment of [...path, key]) {
+    node = node?.kind === "object" ? node.entries.get(segment)?.value : undefined;
+  }
+  return node !== undefined && scan(body.slice(node.start, node.end)).hasComments;
+}
+
 /**
  * Parse JSONC text into a plain object. Duplicate keys anywhere, a
  * non-object root and malformed input raise `JsoncEditError`.

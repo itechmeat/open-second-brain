@@ -1,4 +1,17 @@
-export { identityOfStats, pathIdentity, sameDevIno, sameIdentity } from "./fs-identity.ts";
+export {
+  ensureFolderForOwner,
+  fdIdentity,
+  giveMovedFile,
+  giveNewFile,
+  identityOfStats,
+  makeFolderForOwner,
+  makeFoldersForOwner,
+  openForOwner,
+  placeOfOpen,
+  pathIdentity,
+  sameDevIno,
+  sameIdentity,
+} from "./fs-identity.ts";
 export type { FileIdentity } from "./fs-identity.ts";
 export {
   RACY_WINDOW_MS,
@@ -27,15 +40,19 @@ export {
   unexaminablePath,
 } from "./unexaminable.ts";
 export type { DirectoryLook } from "./unexaminable.ts";
-export { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./vault-layout.ts";
+export { BRAIN_ROOT_REL, CORE_FOLDERS, KEY_FOLDERS, STORE_VAULT_DIR } from "./vault-layout.ts";
 export {
+  foldSegment,
+  inCoreFolder,
   inVault,
   isPathInside,
   isPathInsideResolved,
   landingPath,
   realPathKeyLookup,
   realPathOf,
+  linkTargetOf,
   realPathResolver,
+  relativeInside,
   resolveLinks,
 } from "./path-inside.ts";
 export {
@@ -55,5 +72,13 @@ export {
   readRegularText,
 } from "./regular-file.ts";
 export type { BoundedHash, NoFollowReadResult, RegularHeadRead } from "./regular-file.ts";
-export { repositoryRoot, repositoryRootName, repositoryRootNameBefore } from "./repository-root.ts";
-export type { RepositoryRoot } from "./repository-root.ts";
+export {
+  bareRepositoryRoot,
+  isNoProjectFolder,
+  realOrResolved,
+  repositoryRoot,
+  repositoryRootName,
+  repositoryRootNameBefore,
+  systemTempRoots,
+} from "./repository-root.ts";
+export type { NoProjectPlaces, RepositoryRoot } from "./repository-root.ts";

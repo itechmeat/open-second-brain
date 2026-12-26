@@ -86,7 +86,7 @@ import {
 } from "../../brain/ledger-shards.ts";
 import { shardedFileName } from "../../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
 import { withConfigFile } from "../../paths/index.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import {
@@ -289,7 +289,9 @@ export type LineageLedgerState = ReadonlyMap<string, LineageLedgerEntry>;
  * re-deriving the relative path.
  */
 export function brainStateDirPath(vault: string): string {
-  return ensureInsideVault(join(vault, STATE_DIR_REL), vault);
+  const dir = ensureInsideVault(join(vault, STATE_DIR_REL), vault);
+  assertOutsideCore(vault, dir);
+  return dir;
 }
 
 /**
@@ -304,10 +306,12 @@ export function sessionLineageLedgerPath(
   vault: string,
   shardId: string = resolveAppendShardId(),
 ): string {
-  return ensureInsideVault(
+  const path = ensureInsideVault(
     join(vault, STATE_DIR_REL, shardedFileName(LEDGER_BASE, shardId, LINEAGE_EXT)),
     vault,
   );
+  assertOutsideCore(vault, path);
+  return path;
 }
 
 /**
@@ -352,20 +356,20 @@ export function listSessionLineageGapShards(vault: string): LineageShardFile[] {
 }
 
 function listLineageShards(vault: string, base: string): LineageShardFile[] {
-  let dirs: string[];
-  try {
-    // The gap sidecar is machine state (see `sessionLineageGapsPath`).
-    // Once switched it lives in the device-local state, and the shards
-    // recorded under the vault before the switch are read too until the
-    // legacy tree is removed: the migration does not move them, and a gap
-    // dropped from the read would pass a session's history as complete.
-    const legacy = brainStateDirPath(vault);
-    dirs =
-      base === GAPS_BASE
-        ? [...new Set([machineStatePath(vault, STATE_DIR_REL), legacy])]
-        : [legacy];
-  } catch {
-    return [];
+  // The gap sidecar is machine state (see `sessionLineageGapsPath`).
+  // Once switched it lives in the device-local state, and the shards
+  // recorded under the vault before the switch are read too until the
+  // legacy tree is removed: the migration does not move them, and a gap
+  // dropped from the read would pass a session's history as complete.
+  const dirs = new Set<string>();
+  const folders = [() => brainStateDirPath(vault)];
+  if (base === GAPS_BASE) folders.unshift(() => machineStatePath(vault, STATE_DIR_REL));
+  for (const folder of folders) {
+    try {
+      dirs.add(folder());
+    } catch {
+      // Each folder by itself: one that is refused hides no record of the other.
+    }
   }
   const shards: LineageShardFile[] = [];
   for (const dir of dirs) {

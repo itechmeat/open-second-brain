@@ -4,6 +4,12 @@ The full set of `o2b` verbs. After `o2b install-cli` they are on PATH; the local
 
 Most verbs accept `--vault <path>` and `--config <path>`; the values default to the active profile from `o2b init`. JSON output is available via `--json` on every read verb. Commands that do not own a semantic JSON contract return a redacted fallback envelope when `--json` is passed.
 
+No command takes a setting from a `.env` file of the folder it is run in. Export the variable, or name the file with `BUN_OPTIONS="--env-file=<file>"` (Bun 1.2.15 or newer); see [Machine-local config](architecture.md#machine-local-config), also for the two gaps that remain and the steps that close them.
+
+A flag that takes a value is refused when the value is empty or only white space: the command ends with exit code 2, names the flag, and has written nothing. A script that passes a variable, such as `--since="$FROM"`, so learns that the variable is empty instead of getting the answer for no flag at all. Leave the flag out to use its default. A few flags give an empty value a meaning of their own and keep it: `--agent-scope` of the search commands and `brain sgrep`, `--device` of `brain writes`, and `--project`, `--due`, `--topic`, `--parent` and `--waiting-for` of `brain board edit`, which empty the field; for `brain board capture` and `add` an empty `--project` means no project. A command that is yours alone still tells an agent that first. An environment variable that is set to nothing still counts as not set.
+
+A folder that holds much more than a vault is refused as one: a file system root or a drive, a system folder such as `/etc` or `C:\Windows`, your home folder itself, and a folder that keeps keys (`.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker`, `.password-store`) with all that lies in it. This holds where you choose a folder to keep: `o2b init`, `o2b brain init`, `o2b setup`, `o2b install`, `o2b bootstrap`, and a vault profile, a source or a project link you add; links are followed first. A leading `~` in the value of `--vault` is your home folder, also where no shell expands it. Name a folder inside instead, for example `~/Brain-vault`. Any other command goes on when `--vault` names such a folder, `o2b mcp` included, and most of them write one line of warning to stderr. A folder that is a vault already keeps working wherever it is, and `o2b brain doctor` then reports `vault-root-broad` as a warning.
+
 A command given `--config` works under that file, whatever `OPEN_SECOND_BRAIN_CONFIG` names, so on a machine with two brains it reads and writes only the brain the file describes. `OPEN_SECOND_BRAIN_STORE_ROOT`, `VAULT_DIR` and a project pointer still win over the store root and the vault in the file. A verb of `o2b topic` that writes does so in that brain too, but records the agent name of the configuration the environment names.
 
 When the given file is not the one the environment names, the next step a command prints carries it: with `--config`, or, for a command that takes no `--config`, behind `OPEN_SECOND_BRAIN_CONFIG=<path>`. A sentence that names a command cannot carry it; the run then ends with one `note:` line on standard error that says what to set. On Windows no one form of the variable serves every shell, so a next step that takes no `--config` is printed plain there, as is a next step when cmd.exe and PowerShell read the path differently (one that holds `%` or `$`, for example), unless it can name a form for each shell, and the `note:` line says what to set. A line that would name two different files, because another flag takes `--` or `--config` as its value, is refused before anything is written; write such a value as `--<flag>=<value>`.
@@ -15,17 +21,17 @@ o2b status                    Show config / vault status, and a `store_root:` li
 o2b init                      Bootstrap the vault profile (idempotent)
 o2b init --interactive        Guided first-time setup wizard
 o2b onboarding                The guided first-run checklist: vault config, the Brain scaffold, the first index, the agent identity, an optional embedding key, a first feedback signal, importing existing sessions and a health check, each marked done or open with the command that does it, then the runtime notices. With no vault it walks the store instead and names the vault as an optional step. Reads state only. --vault, --config
-o2b setup --target <host>     Configure the brain, connect an agent host and verify; --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
-o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
-o2b install-cli               Put o2b, o2b-hook and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
+o2b setup --target <host>     Configure the brain, connect an agent host and verify it by starting the registered servers (see "The check of a connection"); --vault <path> or --no-vault, --agent-name, --timezone, --read-only or --allow-writes (see "A host that may only read"), --apply, --yes, --config, --json
+o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --read-only and --allow-writes, with --target, choose whether the host may write to the brain (see "A host that may only read"); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
+o2b install-cli               Put o2b, o2b-hook, o2b-mcp and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
 o2b aider wrap [--session-id ID] [--aider-bin PATH] [--chat-history PATH] [-- <aider args...>]
                               Run an interactive Aider session bracketed by memory (Aider has no MCP client): before it the live context sidecar is regenerated and handed to Aider with `--read`; after it the new tail of the chat history (default `<cwd>/.aider.chat.history.md`) is written to the brain through the pre-compact extraction, flagged `interrupted` when Aider exits non-zero or on a signal. Everything after `--` goes to Aider unchanged. The exit code is Aider's own (127 when it cannot be started); a usage error exits 2. --vault, --config
 o2b-mcp                       Console-script alias for `o2b mcp`, forwards all flags
 o2b doctor                    Run vault + adapter checks
-o2b index                     Rebuild the Markdown page index
+o2b index                     Rebuild the Markdown page index, `Brain/_INDEX.md`. A vault without a `Brain/` folder keeps its brain in the store and gets no index file: the command writes nothing, says so and exits 0
 o2b export-config             Write a redacted config snapshot
 o2b secrets list|status       Inspect $secret:NAME references without printing values; `--vault <path>` joins that vault's custody store (names and availability only, never a decrypt; without the flag both commands are byte-identical to the store-less report)
-o2b mcp                       Run the MCP tool server (stdio by default; --transport http binds loopback, and a credential - a key, --api-key or, kept out of the process list, OPEN_SECOND_BRAIN_MCP_API_KEY, or a non-empty per-agent token map from `o2b mcp token mint` - is required only for a non-loopback --host); a token-matched request authenticates as that token's agent for the request, the shared key keeps the process identity, and `mcp_tokens_required` / OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED (default false) refuses credential-less requests while a non-empty token map exists; --scope full|writer|catalog, --tool-profile full|writer|catalog|recall|minimal (an unknown profile exits 2 rather than serving the full surface), --host-target <runtime>, --harness <id>, --probe, --allow-tool, --disable-tool, --max-tools
+o2b mcp                       Run the MCP tool server (stdio by default; --transport http binds loopback, and a credential - a key, --api-key or, kept out of the process list, OPEN_SECOND_BRAIN_MCP_API_KEY, or a non-empty per-agent token map from `o2b mcp token mint` - is required only for a non-loopback --host); a token-matched request authenticates as that token's agent for the request, the shared key keeps the process identity, and `mcp_tokens_required` / OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED (default false) refuses credential-less requests while a non-empty token map exists; --scope full|writer|catalog, --read-only (every call that writes is refused; see "A server that only reads" in docs/mcp.md), --tool-profile full|writer|catalog|recall|minimal (an unknown profile exits 2 rather than serving the full surface), --host-target <runtime>, --harness <id>, --probe, --allow-tool, --disable-tool, --max-tools
 o2b state status|migrate|rollback
                               Inventory the state this vault holds, move it to another directory, or put it back (see "State surfaces" below)
 o2b store init                Create the brain store once, on the first machine: both partitions with one store id, or --partitions shared for a machine that must not hold private records; refuses an existing store (exit 1), completes a half-created one with its own store id, and refuses a partition folder that holds store files without store.json; --config, --json (see "Brain store dual writes" in how-it-works.md)
@@ -37,7 +43,7 @@ o2b store shard quarantine|list|release
 o2b store clock restore       Set this machine's saved clock again when its file is damaged (doctor `store-clock-damaged`): until then every write to the brain store is refused, because a new record could order before an earlier one. The new clock is never behind the wall time or any record of this device that the command counts (a quarantined line is not counted, nor, with `--force`, what the answer lists as `uncounted`), the damaged file is kept beside it as `<file>.damaged-<ms>`, and the answer says what the records here cannot tell. A clock that reads is left as it is (exit 0). A shard that cannot be read whole, or that holds a record of this device stamped for another month, refuses the command and is named; `--force` counts what can be read. Records of other devices stamped more than a day ahead are left out and named, and a clock set more than a day ahead of the wall time is said. `--config`, `--json` (`status` `restored` or `valid`, `path`, `clock`, `kept`, `uncounted`, `left_out`, `unreadable_lines`, `ahead_ms`, `warning`, `limits`). Exit 0 for an answer, 1 for a refusal (`no-store`, `partition-lost`, `store-open-error`, `store-unreadable`, `store-root-in-vault`, `config`, `no-device`, `incomplete-store`, `clock-unreadable`, `clock-busy`, `clock-out-of-range`), 2 for a usage error (`usage`). See "A damaged clock" in brain-store.md
 o2b store move-into-vault     (CLI-only, patch 2.0.1) Move a brain store that 2.0.0 left at the per-user default folder, outside the vault, into the vault's hidden `.open-second-brain-store/` folder, where the vault's sync carries it to the other machines. Run it on that machine with every agent session closed; nothing runs it by itself, and until it runs the session start says so once a day and `o2b status` and doctor (`store-outside-vault`) every time. It refuses (exit 1, nothing changed) when no vault is configured, when the store root is set (`store_root` or `OPEN_SECOND_BRAIN_STORE_ROOT`: never moved), when the old folder's `relocated.json` cannot be read or names a move whose vault folder does not hold the store now, when another run holds the relocation lock, and, without waiting, while anything writes the store (a held shard lock, a dream pass, the automatic migration or removal), naming each and asking to close the sessions. Otherwise it copies every partition, compares every byte, binds the machine to the new folder, compares again and writes `relocated.json` into the old folder, which stays as an inactive recovery copy; the store id, record ids and device id are kept. It prints the time it took and the recovery copy's path. A store with another id already in the vault folder is never merged. On a machine whose store moved already it carries what a process of an older release wrote to the old folder after the move (doctor: `store-late-writes`), once; `--carry` runs only that. `--dry-run` prints the plan (from, to, store id, partitions, files and bytes, what the vault folder holds, what writes the store now) and writes nothing. --config, --json. Exit 0 when it moved, carried or had nothing to do, 1 for a refusal or a failure (the old folder stays the store; run it again), 2 for a usage error
 o2b view writer|render|recover|accept
-                              The human view (pages written to the `view_target` folder, or OPEN_SECOND_BRAIN_VIEW_TARGET): `writer` shows the one device that renders it, `writer --here` asks the current writer to hand the role to this machine at its next catch-up, `--force` takes it at once when the old writer is unreachable (it may render once more before the change reaches it); `render` runs one render pass (only the view writer writes pages, and edits made to a page become human records first); `recover <page>` lists the replaced versions of a page from the last 30 days, `--print <id>` prints one; `accept <page>` shows what the newest edit of the page the render refused for deleting most of its lines changes (rules retired, lines hidden, reworded, added) and the command that applies it, `accept <page> --apply <id>` stores exactly that edit as the owner's records (a file cut short stays refused; the pulse gate denies it to an agent's shell); --config, --json. The machine that runs `o2b store init` first becomes the view writer; it renders from its second catch-up after the claim. When two machines create a store at the same moment the lower clock wins once both claims sync, and a loser whose sync is slower than one catch-up may render once before it stops. The view writer also renders at the end of every dream pass and, at most once an hour, from the session-start hook
+                              The human view (pages written to the `view_target` folder, or OPEN_SECOND_BRAIN_VIEW_TARGET): `writer` shows the one device that renders it, `writer --here` asks the current writer to hand the role to this machine at its next catch-up, `--force` takes it at once when the old writer is unreachable (it may render once more before the change reaches it); `render` runs one render pass (only the view writer writes pages, and edits made to a page become human records first); `recover <page>` lists the replaced versions of a page from the last 30 days, `--print <id>` prints one; `accept <page>` shows what the newest edit of the page the render refused for deleting most of its lines changes (rules retired, lines hidden, reworded, added) and the command that applies it, `accept <page> --apply <id>` stores exactly that edit as the owner's records (a file cut short stays refused; it is [the owner's command](#the-owners-commands), refused to an agent); --config, --json. The machine that runs `o2b store init` first becomes the view writer; it renders from its second catch-up after the claim. When two machines create a store at the same moment the lower clock wins once both claims sync, and a loser whose sync is slower than one catch-up may render once before it stops. The view writer also renders at the end of every dream pass and, at most once an hour, from the session-start hook
 o2b dream owner [--here [--agent <name>] [--force] | --release]
                               The dream owner: the one device (and agent on it) that runs live dream passes on this brain. The bare form shows the owner's device and agent, whether this device is the owner, the revision and a pending transfer, and on the owner's device hands a pending request over; `--here` takes the role on this device: on a brain with no owner it adopts it, on the owner's device `--agent <name>` changes the agent at once, and on another device it records a request the owner's device releases the next time it looks (a dream pass, this status, a session start), while this device keeps refusing live passes; `--force` (with `--here`) takes the role at once without a release, for an owner device that is lost, and warns that the old owner may keep running until its first catch-up after the forced claim reaches it; `--release` gives the role up with no successor. A device that took the role by its own claim runs its first live pass from the look after the one that first saw it. On a device that is not the owner every live dream path (`o2b brain dream`, its staged `stage`/`apply`/`discard`/`retriage`, `--step heal-enrich`, `brain_dream` and the maintenance lane's dream task, which is skipped with the reason) refuses with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. A brain with no owner, and one whose records still live in the legacy tree, runs live passes from any device as before. The status also has a replay section (`replay` in JSON) on a brain served from the brain store: the sources the last admission read and any of them it could not read completely, the last covered window and how many windows are behind, a window admitted and not finished, the windows whose model work is still waiting in the queue (those windows are not complete), whether this device waits for the previous owner's records to sync, and whether the role was taken by force (then windows the previous owner covered may not have arrived). A release names the last window the releasing device covered; the device it goes to runs no window until that window and what it read have synced. --vault, --config, --json. Exit 0 for an answer, 1 for a refusal, 2 for a usage error
 o2b dream queue [--state <state>]
@@ -47,9 +53,9 @@ o2b dream queue retry <id>
 o2b dream queue cancel <id> --reason <text>
                               Close an item as cancelled with the reason; items that come after it are cancelled or released as their operation declares. Refused like `retry` off the owner's device. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
 o2b dream queue approve <id>
-                              Approve a text answer held for review (`dream.apply_drafts: review`, state `awaiting-review`); the next pass applies it. Refused like `retry` off the owner's device. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
+                              Approve a text answer held for review (`dream.apply_drafts: review`, state `awaiting-review`); the next pass applies it. [The owner's command](#the-owners-commands). Refused like `retry` off the owner's device. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
 o2b dream queue reject <id> --reason <text>
-                              Reject a text answer held for review: nothing is written and the item is closed with the reason. Refused like `retry` off the owner's device; an unknown item is refused with exit 1. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
+                              Reject a text answer held for review: nothing is written and the item is closed with the reason. [The owner's command](#the-owners-commands). Refused like `retry` off the owner's device; an unknown item is refused with exit 1. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
 o2b dream agent [show]        The command that starts the dream agent on this machine (see docs/dream.md): the machine config key `dream_agent_command` (a preset name or a JSON array of the program and its arguments, env `OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND`) and its fallbacks (`dream_agent_fallbacks`), whether it was verified and when, the last run (the agent, the model, the items answered, how it ended, or why no session started). --config, --json. Exit 0
 o2b dream agent set <preset | JSON array> [--fallback <preset | JSON array> ...]
                               Write `dream_agent_command` (and `dream_agent_fallbacks`) in the machine config. A JSON array is kept as it is: nothing is split or quoted. A changed command is unverified until it is checked. --config. Exit 0, 2 for a usage error (an invalid value names the key)
@@ -88,10 +94,11 @@ o2b version                   Print the installed Open Second Brain version; --v
 o2b help --json               Print the command/flag manifest as JSON
 o2b completions --shell zsh   Print completions for bash|zsh|fish|elvish|nushell|powershell
 o2b uninstall                 Print uninstall plan; --apply-local cleans config; --remove-cli removes the CLI entries (those of the launcher first, then the launcher folder once no entry of the bin folder leads to it); --target <name> --apply also removes the instruction block this tool recorded for that host (only a lock-recorded pair is removed, an absent pair is a named skip, and the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json is cleared either way)
-o2b update                    Update Open Second Brain across all detected runtimes, then run the store migration when one is pending (see "The automatic store migration"), keep the launcher's pointer and entries when the code runs from a plugin cache (one `cli links:` line, `cli_links` under --json; this runs first, so the watch unit started next runs through the pointer it moved), keep the pulse watch unit (an existing unit is rewritten, restarted or removed only once its own file shows that it serves this update's store and, when it runs, that its main process is this store's service; otherwise it is left as it is with one `pulse watch service:` line, `pulse_watch_unit` under --json with the action `other-store`, `store-unknown` or `left`), and restart the unit of an older pulse watch service only when the unit is this product's, active, and runs the process this store's watch state names, and that state names an older version or none (it says `restarted` only once the new service names this version, else that the restart did not take, with the command to run; a newer service, a detached one, an inactive unit or a unit of another process is left as it is with the command the owner can run; one `pulse watch service:` line, `pulse_watch_restart` under --json), and on Linux and macOS narrow a machine config that grants group or other users any access to its owner's read and write bits (never wider, never created; a symbolic link, a missing file, a dry run and Windows are `skipped`; one `machine config permissions:` line, `machine_config_permissions` under --json, never the exit code); --target <name> / --dry-run / --force / --json / --skip-store-migration
-o2b bootstrap                 One-command harness provisioning for --target <name> (codex, grok, opencode run the adapter's idempotent apply; generic prints the payload plus manual steps; claude-code and zcode are plugin verify-only). --token mints mcp_token_<target> and prints the material exactly once - never on argv, never in a harness config; a second identical run is a byte-identical no-op; --rotate re-mints under the same name (effective on the next request, no restart); --check verifies drift; receipt at <vault>/.open-second-brain/bootstrap.lock.json, in the device-local state instead once the machine is store-only
-o2b mcp token                 Per-agent MCP token management over the vault's hash-at-rest store: mint (derives mcp_token_<agent> unless --name; a placeholder agent name, one the identity layer treats as absent, is refused with exit 2), rotate, revoke, list; mint and rotate print the material exactly once with a shown-once notice, list shows metadata only and flags a live token minted under a placeholder agent name
-o2b mcp shared                The shared MCP process behind OPEN_SECOND_BRAIN_SHARED_SERVER=on (off by default): serve --socket <path> [--watch held|auto|off] (started by the stdio forwarder, one per user, code root, version and config; `o2b brain pulse watch` starts it held), status [--json] (pid, version, held, stand-in, handed over, watch module, connections and their carriers), drain (finish in-flight calls, exit), handover (stop accepting, serve the open sessions to the end, exit); it exits by itself after mcp_shared_idle_exit_s (default 600) with no connection unless held
+o2b update                    Update Open Second Brain across all detected runtimes: the entries of a host that an earlier version wrote are written again, also when the host saved settings of its own since; what you changed by hand is kept (exit 4, `--force` writes it again), a host that holds no entry of ours gets none, and the file of the host as it was stays beside it as `<file>.bak.<milliseconds>`, named in the output and in `copies` under --json (Copilot CLI registers through its own command line and does not say in which file: no copy there). Then run the store migration when one is pending (see "The automatic store migration"), keep the launcher's pointer and entries when the code runs from a plugin cache (one `cli links:` line, `cli_links` under --json; this runs first, so the watch unit started next runs through the pointer it moved), keep the pulse watch unit (an existing unit is rewritten, restarted or removed only once its own file shows that it serves this update's store and, when it runs, that its main process is this store's service; otherwise it is left as it is with one `pulse watch service:` line, `pulse_watch_unit` under --json with the action `other-store`, `store-unknown` or `left`), and restart the unit of an older pulse watch service only when the unit is this product's, active, and runs the process this store's watch state names, and that state names an older version or none (it says `restarted` only once the new service names this version, else that the restart did not take, with the command to run; on macOS it waits up to 30 s until launchd has let go of the old service and tries to load the new one up to five times; when a service that ran before the update does not run after it, on Linux or macOS, the update exits 1 unless 4 or 3 applies, and names the command that starts it, `pulse_watch_lost` under --json, `null` otherwise; a newer service, a detached one, an inactive unit or a unit of another process is left as it is with the command the owner can run; one `pulse watch service:` line, `pulse_watch_restart` under --json), and on Linux and macOS narrow a machine config that grants group or other users any access to its owner's read and write bits (never wider, never created; a file its owner cannot read is narrowed too, also when the update then stops because it cannot read the config; a file of another user and a file system that keeps the old mode are an `error`; a symbolic link, a missing file and Windows are `skipped`, and so is a dry run, which says what a real run would do; one `machine config permissions:` line, `machine_config_permissions` under --json, never the exit code); --target <name> / --dry-run / --force / --json / --skip-store-migration
+o2b bootstrap                 One-command harness provisioning for --target <name> (codex, grok, opencode run the adapter's idempotent apply; generic prints the payload plus manual steps; claude-code and zcode are plugin verify-only). --token mints mcp_token_<target> and prints the material exactly once - never on argv, never in a harness config; a second identical run is a byte-identical no-op; --rotate re-mints under the same name (effective on the next request, no restart); with either of the two it is the owner's command; --check verifies drift; receipt at <vault>/.open-second-brain/bootstrap.lock.json, in the device-local state instead once the machine is store-only
+o2b mcp token                 Per-agent MCP token management over the vault's hash-at-rest store: mint (derives mcp_token_<agent> unless --name; a placeholder agent name, one the identity layer treats as absent, is refused with exit 2), limit, rotate, revoke, list; mint and rotate print the material exactly once with a shown-once notice, list shows metadata only and flags a live token minted under a placeholder agent name. mint and limit take --access read|write and --expires <N>d|<N>h|<ISO instant with zone>|never; a limit is refused while mcp_tokens_required is off, and --access write --expires never takes every limit away. mint, limit and rotate are the owner's commands
+o2b mcp http                  The HTTP MCP server as a background service of the user (systemd user manager on Linux, launchd on macOS; elsewhere exit 2 with the foreground command): start [--host] [--port, default 7858] [--vault] [--config] [--repo] [--scope] [--writer-only] [--read-only] [--tool-profile] [--allow-tool] [--disable-tool] [--max-tools] (waits until it listens, prints pid and address; a second start exits 1), stop (drains, exit 1 when none ran), restart (the installed command with the same arguments), status [--json] (pid, address, running and installed version, restart needed, how the last one ended), logs [--lines <n>] [--follow]; takes no --api-key, and never starts by itself
+o2b mcp shared                The shared MCP process behind OPEN_SECOND_BRAIN_SHARED_SERVER=on (off by default): serve --socket <path> [--watch held|auto|off] [--surroundings <json>] (what the process inherited, from the forwarder; started by the stdio forwarder, one per user, code root, version and config; `o2b brain pulse watch` starts it held), status [--json] (pid, version, held, stand-in, handed over, watch module, connections and their carriers, refused sessions), drain (finish in-flight calls, exit), handover (stop accepting, serve the open sessions to the end, exit); it exits by itself after mcp_shared_idle_exit_s (default 600) with no connection unless held
 ```
 
 ### `o2b version` (since v1.56.0)
@@ -127,10 +134,10 @@ table:
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Success, or `--check` found no drift. A target the operator never installed reports `not-installed` and still exits `0`                                                                                           |
 | `1`  | I/O or runtime error during `--apply`                                                                                                                                                                             |
-| `2`  | Usage error: unknown `--target`, a bad `--format` value, or a vault that is not configured                                                                                                                        |
+| `2`  | Usage error: unknown `--target`, a bad `--format` value, a vault that is not configured, or `--read-only` / `--allow-writes` where it does not apply                                                              |
 | `3`  | `--check` found drift in at least one target                                                                                                                                                                      |
-| `4`  | `--apply` hit a user-modified managed block; re-run with `--force` to overwrite it                                                                                                                                |
-| `5`  | `--check` found a runtime it proved unreachable (since v1.46.0)                                                                                                                                                   |
+| `4`  | `--apply` hit a managed block or a registration changed by hand; re-run with `--force` to overwrite it                                                                                                            |
+| `5`  | `--check` found a runtime it proved unreachable (since v1.46.0), or a registered server that does not answer or lacks a tool                                                                                      |
 | `6`  | `--apply` refused for want of consent in a non-interactive run (`--json`, CI, no TTY), or the prompt of an interactive run was answered no; nothing was written, and the headless refusal names `--yes` on stderr |
 
 Code `5` is a behaviour change, and a breaking one for any script that
@@ -175,6 +182,45 @@ adapter verifies off disk, so it can report `ok`, `drift`, or
 differs between the two install modes - see "Host probes and what a verify
 proves" below.
 
+### The check of a connection
+
+`o2b setup`, `o2b install --check` and `o2b doctor --readiness` start each
+server of Open Second Brain that the file of a host names, with the arguments
+and the environment that stand there, ask it for its tools and end it. The
+file is the one the host itself reads, whatever path the install record holds.
+Each connection gets one of these outcomes:
+
+| Outcome             | When                                                                                                                                              | `setup` | `--check` | `doctor --readiness` |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | -------------------- |
+| `passed`            | It lists every tool this version serves for the same arguments and settings                                                                       | `0`     | `0`       | `0`                  |
+| `failed`            | A tool is missing (up to ten are named), or the program or its folder is absent, it ends early or answers with something that is not the protocol | `5`     | `5`       | `1`                  |
+| `failed`, no answer | It started and did not answer in time                                                                                                             | `5`     | `5`       | `6`                  |
+| `failed`, not found | The entry names a program without a path, and your search path has none of that name; the host may have another search path                       | `5`     | `5`       | `6`                  |
+| `not checked`       | It could not be tried, or the result would say nothing (below)                                                                                    | -       | -         | -                    |
+
+`--check --json` lists the outcomes under `connections`. `setup --json` has
+them in `steps` and in `verification`, each named `connection <entry>`, or
+`connection` alone where the outcome is that of the host and of no entry; in
+`verification` a passed one reads `ok`.
+
+`not checked` always names the reason and never changes the exit code. It
+stands for an address, an entry that is switched off or cannot be read, a host
+that keeps its servers elsewhere, and an entry the host completes before it
+starts it: one with a placeholder such as `${env:NAME}`, or with an `envFile`
+where the host has that key. A command that is not ours is started too, but
+the tools it should list are then only a guess: when one is missing it is
+named, and the result is `not checked`. Where nothing of a host could be
+tried, `setup` asks a server inside its own process instead and exits `1` when
+that fails; a run that already ends with another code, such as `7` for a host
+whose last step is yours, keeps it and names the failed check in its report.
+
+A tool that a chosen tool profile withholds is not missing. A server that is
+started only for this check does no upkeep of the brain; one of an earlier
+version does what it does for its host. The check uses the search path of your
+shell, starts the server in the `cwd` of the entry where the host has that key
+and else in your home folder, and does not try a shared server behind the
+command, which `o2b mcp shared status` reports.
+
 ### `o2b doctor` exit codes
 
 | Code | Meaning                                                                                       |
@@ -193,6 +239,33 @@ probe now reports `unknown` with the elapsed budget as its reason, and an
 unmeasured surface is not folded into the `0` that would claim it was
 checked either. A proved failure outranks an unmeasured probe, so `1`
 never hides behind `6`.
+
+### What keeps AGENTS.md from Claude Code
+
+Claude Code reads `AGENTS.md` from version 2.1.277, and by default only
+where no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` stands in the
+working folder or above it. While `AGENTS.md` of the vault carries the block of
+Open Second Brain, `o2b doctor --readiness` therefore names:
+
+- each such file in the vault, with the line that imports `AGENTS.md` into it;
+- each such file above the vault, where Claude Code is present, with the
+  setting "Project instructions" that makes it read both;
+- that setting when it keeps `AGENTS.md` out, and the built-in plugin that
+  reads it when it is switched off;
+- a Claude Code below 2.1.277, when only `AGENTS.md` carries the block.
+
+A file that carries the block, or imports one that does, clears the finding.
+`~/.claude/CLAUDE.md` does not count. A symbolic link is not followed and is
+reported as unknown, with the note that the file tools of Claude Code refuse
+to write through it. A file that `claudeMdExcludes` covers is named without
+changing the result. Managed settings and the `--settings` file of one session
+are not read. No text of a file is printed.
+
+The probe `host_skills` asks `claude plugin list --json` in the vault and
+names each skill of Open Second Brain that Claude Code does not offer, because
+the plugin is disabled or its copy lacks the skill. Installations of other
+projects do not count. The other hosts are listed as unknown, without changing
+the result.
 
 The `--json` shape gains `readiness_summary` (`probes`, `failed`,
 `unknown`) beside the existing `readiness` array whenever `--readiness` is
@@ -226,8 +299,8 @@ The commands on PATH of a Claude Code plugin install do not lead into the
 cache, where the host replaces a version folder at every update. They lead
 to a launcher in `open-second-brain/launcher` of the data folder
 (`${XDG_DATA_HOME:-~/.local/share}` on Linux and macOS, `%LOCALAPPDATA%` on
-Windows): three scripts, `o2b`, `o2b-hook` and `vault-log` (`.cmd` on
-Windows), that run `scripts/<name>` of the one root their `pointer` file
+Windows): four scripts, `o2b`, `o2b-hook`, `o2b-mcp` and `vault-log` (`.cmd`
+on Windows), that run `scripts/<name>` of the one root their `pointer` file
 names and nothing else. The pointer is moved only by the code of the folder
 it comes to name, under one rule:
 
@@ -246,7 +319,7 @@ it comes to name, under one rule:
   version after an update, or of a newer one after a rollback, never moves
   the commands on PATH. After an update they follow at the first session of
   the installed version; when the host removed the pointed folder first,
-  `o2b` and `vault-log` print one line saying so and exit 127 (`9009` on
+  `o2b`, `o2b-mcp` and `vault-log` print one line saying so and exit 127 (`9009` on
   Windows) and `o2b-hook` prints it and exits 0, until that session starts.
 
 The pointer holds exactly one absolute path on one line, at most 4096
@@ -345,7 +418,7 @@ in the vault and never synced, and in the same place before and after the
 switch. The lock is held for as long as its worker runs, however long the
 migration takes, and is taken over as soon as that process is gone. A
 start judges a running worker or migration by its process id and age
-only, never by running PowerShell or `ps`; the worker and the manual verb
+only, never by running another program such as `ps`; the worker and the manual verb
 check the process exactly. Each
 attempt records itself before it starts, with the cooldown a failure would
 start (one hour, doubling to a day), and replaces that record with its
@@ -619,6 +692,58 @@ command line for a flag to land on: `generic` prints a payload for a host it
 was never told the name of, `aider` is wired through a managed YAML block
 and a sidecar context file, and `pi` is a skill symlink.
 
+### A host that may only read
+
+```bash
+o2b install --target codex --read-only            # the plan
+o2b install --target codex --read-only --apply    # write it
+o2b install --target codex --allow-writes --apply # give the writer back
+```
+
+`--read-only` registers one server in the host, `open-second-brain`, started
+with `o2b mcp --read-only`, and takes the entry `open-second-brain-writer`
+away where it is there. The agents of that host search and read the brain; a
+call that writes is refused (see "A server that only reads" in
+[`mcp.md`](mcp.md)). The plan shows it as `seat: read-only`, and `--json`
+holds `read_only: true`. `o2b setup --target <host>` takes the same two
+flags.
+
+- **Hosts that take it:** `codex`, `copilot-cli`, `cursor`, `gemini-cli`,
+  `generic`, `grok`, `kiro` and `opencode`. For `aider` and `pi`, which have
+  no server entry, and for a plugin host in `o2b setup`, the flag is refused
+  with exit `2`. The servers of a plugin host only read when the variable
+  `OPEN_SECOND_BRAIN_MCP_READ_ONLY` reaches them, and an entry written by hand
+  can hold `--read-only` itself.
+- **The choice is kept.** It is written into the install record, and
+  `o2b update`, `o2b install` and `o2b setup` without a flag keep it.
+  `--check` expects the one entry. `o2b uninstall` forgets it. `generic` keeps it
+  only for a file it writes with `--out`: what it prints is not recorded, so give
+  the flag each time.
+- **A vault you sync with its brain in files shares the install record,** and
+  the choice with it. A new machine then gets the one entry too; give it the
+  writer with `--allow-writes`. On a machine that has both entries `--check`
+  and `o2b update` say that the entry was changed by hand: run the install
+  there with `--read-only --apply --force`, or with `--allow-writes --apply` to
+  keep both. That one needs `--force` too where the entries there are not as this
+  version writes them.
+- **`--allow-writes`** gives the second server back. With `--apply` it is
+  [the owner's command](#the-owners-commands); without, it shows the plan.
+- **Usage errors, exit `2`:** both flags together, either one without
+  `--target`, and either one with `--check` or `--friction`.
+
+What it does not do:
+
+- The hooks of the host still record its sessions, and the instruction block
+  in `AGENTS.md` or `GEMINI.md`, which every host of the vault shares, still
+  names the writing tools.
+- An uninstall followed by an install gives both entries again, and an agent
+  with a shell can run those. It can run other `o2b` commands and edit files
+  too. The flag keeps a well-meant agent from writing; it does not hold a
+  hostile one that has a shell.
+- A version of Open Second Brain from before the flag does not know it: its
+  server refuses to start on such an entry, and its update or install writes
+  both entries again. Update every copy of `o2b` on the machine first.
+
 ### The committed `install:` block (since v1.50.0)
 
 An optional `install:` block in `<vault>/Brain/_brain.yaml` carries the two
@@ -655,10 +780,10 @@ because it is a report and generates nothing.
 ## Brain (observing memory)
 
 ````text
-o2b brain init                Bootstrap Brain/{inbox,preferences,retired,log,.snapshots}/ + _brain.yaml + _BRAIN.md; --starter drops the bundled example set
+o2b brain init                Bootstrap Brain/{inbox,preferences,retired,log,.snapshots}/ + _brain.yaml + _BRAIN.md; --starter drops the bundled example set; refuses (exit 1) where the vault has no Brain/ and its store holds records, is used by another machine or cannot be read, and names `o2b init --vault` or the reason; a missing `vault-id.json` is written again with the id the store in the vault records, and is refused (exit 1), with what to copy, where the store holds this vault but does not tell its id; it prints the id it took and where that was recorded (`vault_id` under `--json`), and writes the missing marker of a `Brain/` folder on a machine that already uses the store too
 o2b brain feedback            Record one taste signal (--topic, --signal, --principle, --scope, ...); --scope is optional and falls back to feedback.default_scope from _brain.yaml when set; --about person|project|environment (with --facet identity|tone|working-style|personal-project for a person, --project <name> for a project) says whom the rule is about, without it the rule is unclassified; a person rule that names a project the store knows or holds a path, link, branch, command line, version or file name is refused (exit 1) and counted as a strike against the agent
-o2b brain rules               unclassified [--limit <n>] [--after <id>] | classify <pref-id>... --about <subject> [--facet <f>] [--project <name>] | check [--dry-run] [--json] - whom the confirmed rules are about: `unclassified` lists the rules with no subject, `classify` sets the subject of up to 100 rules as the owner (human authority, wins over an agent's, never checked; the pulse gate denies it to an agent's shell), `check` holds back from about-me.md the person rules an agent classified that name a project the store knows or hold machine text and counts a strike for each (the nightly pass runs it too). Nothing is deleted or retired. MCP: `brain_rules`
-o2b brain repair              status [--json] | run [--dry-run] [--rule <id>] [--json] | undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json] | withdraw <rule> [--json] - the content repairs: `status` lists the repair rules with what each declares, the kill switch (`repairs.off`, `O2B_REPAIRS_OFF`), the back-offs and the last runs; `run` runs them now in the foreground (a session start runs them by itself in a detached worker, `run --worker`), and `--dry-run` writes no byte and names every target a run would change; `undo` is the owner's: what the named repairs wrote no longer counts and their targets are exempt from the rule from then on, also for the same repair another machine made (the pulse gate denies it to an agent's shell); `withdraw` is the owner's too: it ends the store requirement of a rule, which no release publishes again (the pulse gate denies it to an agent's shell), and `status` lists the requirements in force, the withdrawn ones and any requirement record ignored. A repair never deletes.
+o2b brain rules               unclassified [--limit <n>] [--after <id>] | classify <pref-id>... --about <subject> [--facet <f>] [--project <name>] | check [--dry-run] | restore [<pref-id>...] [--apply --expect-hash <hash>] [--json] - whom the confirmed rules are about: `unclassified` lists the rules with no subject, `classify` sets the subject of up to 100 rules as the owner (human authority, wins over an agent's, never checked; [the owner's command](#the-owners-commands), refused to an agent), `check` holds back from about-me.md the person rules an agent classified that name a project the store knows or hold machine text and counts a strike for each (the nightly pass runs it too). Nothing is deleted or retired. `restore` lists the rules the nightly pass retired before a use of theirs had arrived, with what decides and a hash, and writes nothing; `--apply` with that hash brings exactly those back ([the owner's command](#the-owners-commands); [the dream pass](dream.md#a-rule-retired-before-its-use-arrived)). MCP: `brain_rules` (`restore` is the CLI's alone)
+o2b brain repair              status [--json] | run [--dry-run] [--rule <id>] [--json] | undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json] | withdraw <rule> [--json] - the content repairs: `status` lists the repair rules with what each declares, the kill switch (`repairs.off`, `O2B_REPAIRS_OFF`), the back-offs and the last runs; `run` runs them now in the foreground (a session start runs them by itself in a detached worker, `run --worker`), and `--dry-run` writes no byte and names every target a run would change; `undo` is the owner's: what the named repairs wrote no longer counts and their targets are exempt from the rule from then on, also for the same repair another machine made; `withdraw` is the owner's too: it ends the store requirement of a rule, which no release publishes again (both are [the owner's commands](#the-owners-commands), refused to an agent), and `status` lists the requirements in force, the withdrawn ones and any requirement record ignored. A repair never deletes.
 o2b brain dream               Run the deterministic consolidation pass (idempotent; usually cron'd - `o2b brain maintenance run --cron-template` prints a schedule that runs it inside the maintenance lane)
 o2b brain apply-evidence      Record applied / violated against a preference for a durable artifact
 o2b brain note <text>         Append a one-line narrative milestone to Brain/log/<today>.md (cron / shell mirror of brain_note); --topic <name> joins it to an open topic of the project the command runs in
@@ -671,10 +796,10 @@ o2b brain agent-query         Read source-agent provenance; filters by --agent, 
 o2b brain agent-diff          Compare source-agent coverage in browse/search/diff/map modes; --json mirrors brain_agent_diff
 o2b brain writes              Recorded note writes, newest first: timestamp, operation, agent, device, target, and the content digest on each side; filters by --agent, --device, --path, --since, --until, --op; --json mirrors brain_writes action=list. The device comes off the log shard, so a legacy un-sharded log prints '-' rather than a guess
 o2b brain writes destinations (read-only) Fold the write ledger into one row per destination: every vault-relative target the recorded note-write and committed (`done`) write-session events name - a failed session landed nothing and counts as no write - with per-kind counts, the contributing agents and devices, the newest touch, and a `kinds` coverage field that names which kinds spoke (derived write sites - signal slugs, daily logs - emit neither kind, so a short list never reads as a complete one). Filters --agent/--device/--path (`--device ''` selects the legacy un-sharded log), --limit caps the page. --since/--until bound the window: the default is the last 7 days ending now; --until sets the end (a bare date runs through that day's end) and, when --since is absent, the 7-day lower bound is measured back from --until, so a query about a past period stays a 7-day one; --since replaces the lower bound outright; a bound in neither `YYYY-MM-DD` nor ISO-UTC-timestamp spelling is a usage error naming the flag, never a silent empty. --json shares the tool's row shape (`total_matched`, the coverage note) but does not mirror the brain_write_destinations tool: the CLI returns every match unless --limit caps it, has no cursor pagination, and applies no reach filter, where the tool defaults to 50 rows (max 500), pages by cursor, and drops destinations a remote caller may not read from rows and totals alike
-o2b brain writes revert       (CLI-only) Undo the recorded note writes a selector names: `(--agent A | --device D | --path P)` plus optional `--since` / `--until`, and `--apply <digest>` to run it. A selector naming none of agent, device or path is refused by name (`unbounded_selector`) - a time window alone is a vault rollback, which is `o2b brain rollback`. Without `--apply` it PLANS: each target resolves to `restore` (put the before-image of the oldest selected write back), `delete` (the selected writes created the note and nothing wrote it before) or a refusal naming `drift` (the bytes on disk are not the ones the newest selected write left), `interleaved` (an unselected write sits between the oldest and newest selected write in the merged `(timestamp, shard id, line)` order; line order inside one shard is append order, so a same-second write on the SAME shard is ordered rather than refused, while a same-second write from another device shard is refused on doubt), `image-missing` (the before-image is not in the store), `unrecorded` (the current bytes cannot be read at all) or `already-reverted` (the target already holds what the revert would produce). The plan prints its `digest:` on its own line followed by the exact `--apply` invocation, and exits 0 even when every target is refused - a plan that refuses everything is a report. `--apply` re-plans and refuses `digest_mismatch` before any byte moves, refuses `nothing_to_apply` when no entry is actionable, then runs every restore and delete inside one `note-revert` snapshot and records each as a note write of operation `revert`, so a revert is itself attributable and revertible. A frozen vault refuses it by name before anything is read
+o2b brain writes revert       (CLI-only) Undo the recorded note writes a selector names: `(--agent A | --device D | --path P)` plus optional `--since` / `--until`, and `--apply <digest>` to run it. A selector naming none of agent, device or path is refused by name (`unbounded_selector`) - a time window alone is a vault rollback, which is `o2b brain rollback`. Without `--apply` it PLANS: each target resolves to `restore` (put the before-image of the oldest selected write back), `delete` (the selected writes created the note and nothing wrote it before) or a refusal naming `drift` (the bytes on disk are not the ones the newest selected write left), `interleaved` (an unselected write sits between the oldest and newest selected write in the merged `(timestamp, shard id, line)` order; line order inside one shard is append order, so a same-second write on the SAME shard is ordered rather than refused, while a same-second write from another device shard is refused on doubt), `image-missing` (the before-image is not in the store), `unrecorded` (the current bytes cannot be read at all), `PAGE_LOCKED` (the owner locked the note; take the line `locked: true` out of its front matter in an editor to allow the revert) or `already-reverted` (the target already holds what the revert would produce). The plan prints its `digest:` on its own line followed by the exact `--apply` invocation, and exits 0 even when every target is refused - a plan that refuses everything is a report. `--apply` re-plans and refuses `digest_mismatch` before any byte moves, refuses `nothing_to_apply` when no entry is actionable, then runs every restore and delete inside one `note-revert` snapshot and records each as a note write of operation `revert`, so a revert is itself attributable and revertible. A frozen vault refuses it by name before anything is read
 o2b brain writes prune-images (CLI-only) Remove note-write before-images older than --older-than-days (default 30); --dry-run lists what would go and removes nothing; --json
 o2b brain reject              (CLI-only) Retire a preference; requires --reason "<text>". Subsequent signals on the same topic are suppressed.
-o2b brain merge               (CLI-only) Fold one confirmed/quarantine pref into another (<keep> <drop>); --dry-run / --force; drop retires with reason 'merged-into'
+o2b brain merge               (CLI-only) Fold one confirmed/quarantine pref into another (<keep> <drop>); --dry-run / --force / --drop-details; drop retires with reason 'merged-into'. The merge and its dry run are refused, exit 1, when <drop> holds a number, a date in digits or a name of two or more capitalised words that <keep> does not, and the message names each, one of a private region only as a private detail: put it into <keep> first, or pass --drop-details, which leaves it out and names it in the output and in the `merge` log event. --force does not imply it. Letter case, white space and separators of thousands make no difference; "one" and "1", or 1.5 and 1.5.0, do
 o2b brain pin / unpin         (CLI-only) Toggle pinned: true on a preference (exempt from auto-retire)
 o2b brain expire              <id> --expires <YYYY-MM-DD|ISO-8601|none> [--agent <name>] [--vault <path>] [--json] - set, change or clear the expiration date of one signal or preference after it was written (`brain feedback --expires` sets one only at creation); an expired memory drops out of default reads and is never deleted or moved. The id may be the bare id (`sig-...`, `pref-...`, `ret-...`), `store:<id>`, a wikilink or the page path; `none` clears the date. `--expires` is required, and a missing flag, an unparseable date or an unknown id is refused with exit 2 before anything is written; setting the value already in force reports `changed: false` and writes nothing. --json returns `id`, `kind`, `path`, `expiration`, `previous` and `changed`. MCP: `brain_expire`
 o2b brain freeze              (CLI-only) Write Brain/.state/frozen.json and stop every content write in this vault (--reason "<text>", --json). Syncthing carries the marker, so the stop holds on every device that shares the vault, not only this one. The Brain log keeps recording: `freeze` names who set it, and each refused MCP call appends `write-refused`. Idempotent - a second freeze reports the first one's timestamp, agent and reason rather than replacing them. A marker that is present and unparseable freezes too: an operator who wrote a broken one meant to stop writes. When the log entry cannot be written the freeze still holds: exit 0, a warning with the cause, `log_error` under `--json`
@@ -683,6 +808,7 @@ o2b brain log verify          Walk every JSONL shard of the Brain log and report
 o2b brain attest              Ed25519-signed store attestations (since v1.97.0): `keygen` creates the operator keypair under `.open-second-brain/keys/attestation/` (private half 0600, never synced; the optional passphrase arrives as an env var NAME via `--passphrase-from-env` or on stdin, never argv, and a lost key leaves every past attestation unverifiable); `sign` measures the store (log heads, ledger inventories, index stamp), seals and signs one attestation record, and writes it as one JSON file - signing never creates a key, and on a machine that reads the brain from the store and no longer holds the legacy `Brain/log` it refuses with exit 1, because the manifest would measure nothing of the brain; `list` prints every attestation newest first; `verify` re-measures the store against the newest one (per-shard intact/appended/diverged/missing, the signature, the store digest). Exit 0 with the store intact or legitimately appended, 1 on diverged or missing shards, a store-digest drift no appended shard explains, or an invalid signature, 2 on usage errors. Reports only - nothing here repairs a store, and keygen + sign have no MCP surface (read-only `brain_attestations` mirrors list and verify)
 o2b brain set-primary         (CLI-only) Declare or clear primary_agent in the brain settings (--clear)
 o2b brain settings            Shared brain settings: get|set|unset|list <block>.<field> (store records once switched, _brain.yaml before). Settings native to the store keep their own key: `pulse.turn_reminder`, the operator-only `permissions.document`, the operator-only `vault_map.document` (the text of the vault map the role tokens of `o2b vault map` resolve through; the migration imports `Brain/_vault-map.yaml` into it), and the operator-only `migration.silent_device_days` (days without evidence of life after which a migration cohort device that has not switched counts as retired by silence, an integer from 0 to 3650, default 30, 0 turns the rule off). A `set` or `unset` appends to the store its settings were read from: when the configuration names another store by then, it fails and writes nothing (since 2.3.1)
+o2b brain redaction           (CLI-only) The words you declare to be hidden in exports, stored rows and calls of a decision model: list | add <pattern> [--except <pattern>]... | remove <number> | check <text>, each with [--config <path>] [--json]; add and remove are the owner's commands (see "Words you declare to be hidden" below)
 o2b brain protect             (CLI-only) Emit / apply native deny rules for Brain/ (--target {claudecode|codex} [--apply])
 o2b brain unprotect           (CLI-only) Remove the Open-Second-Brain-managed deny rules for the chosen target
 o2b brain permissions         (CLI-only) Show the trust policy document (the operator-only `permissions.document` brain setting; on a machine not yet switched to the brain store with the setting unset, Brain/_permissions.yaml, which the migration imports into the setting) and a dry-run decision table resolving every declared agent against write/ingest/owner_write (`show`, --json adds the resolved rows), or list the decision ledger rows the gates append (`ledger --actor <name> --action <write|ingest|owner_write> --verdict <allow|ask|deny> --since <iso> --until <iso> --limit <n>`, --json). With no document every write is ungated; a document that cannot be read fails closed - `show` names the field and the file, and `o2b brain doctor` reports the same fault as `permissions-unreadable` with this verb as the exit
@@ -690,10 +816,10 @@ o2b brain snapshot log        (CLI-only) Newest-first listing of every recovery 
 o2b brain snapshot diff       (CLI-only) Read-only diff between two snapshots, or snapshot vs live Brain/
 o2b brain rollback            (CLI-only) Restore Brain/ from a snapshot (--dry-run previews every file under Brain/ the restore would put back, change or remove, then a `Not listed` section naming what the list leaves out: `.snapshots/` and `.artifacts/`, symbolic links, and the derived store with its coverage; `derived_store` and `not_listed` under `--json`; drift abort vs --force-rollback); --list, the prompt and --json name the snapshot reason ('unknown' when the sidecar records none). On a machine switched to the brain store a restore, its `--dry-run` and `o2b brain snapshot diff <run id>` against the live tree refuse and name `o2b brain migrate-store --rollback` and `o2b view recover <page>`: a snapshot there holds only device-local state; `--list` still lists
 o2b brain upgrade             (CLI-only) Migrate release-owned files forward (_brain.yaml, _BRAIN.md) and repair corrupted preference principles; --dry-run / --check / --apply --yes; --dry-run and --check also print the last failed automatic upgrade
-o2b brain migrate-store       (CLI-only) Move this vault's legacy brain into the brain store. `--dry-run` reads the legacy tree (`Brain/` and `.open-second-brain/`) and writes nothing anywhere, not even an index, cache or lock: it reports the devices found in legacy shard names (the cohort, and the roster of those seen in the last 30 days), per state surface and Brain lane its planned destination (a store stream with its partition rule, blobs, device-local state, an explicit backup, or drop with the reason) with its files, bytes and items, for a stream how many items each partition would receive under the dual-write privacy rules, every item it cannot read with its path and line, what the sync tool's conflict copies and temp files would become (per surface the copy rows or files imported as records, identical to their original, kept in the backup and not imported with each named, or dropped with their original, and the temp files ignored; `sync_copies` under `--json`, and on the migration result too, with `sync_copies_archive`), and every legacy file or folder no mapping covers (a conflict copy of a mapped file and a sync temp file never are). With no flag it migrates this machine: it needs a store (`o2b store init`) and a dry run with nothing unmapped, closes a device-local migration gate so content writers on this machine refuse (other machines keep writing and are imported later) and waits for writes in flight, snapshots `Brain/` and copies every backup-class surface (secrets, keys, attestations, checkpoints, lockfiles, settings) into the device-local state, each verified by a test restore, imports every item through a per-item and per-line journal, in batches, until a pass imports nothing, keeps unparseable items in the backup with their path and line, verifies every item against the store, imports `_brain.yaml` (only values the user changed from the shipped default: keys every machine must agree on become shared settings records at human authority; keys about one machine are printed as config lines to add, and the config file is never edited), then records `migration-done` with the cut of each partition and this device's `device-switched`, claims the view writer role when no device holds it, and opens the gate again. The legacy tree stays where it is. A verification gap leaves it untouched and names each missing item. `--resume` continues a run that was interrupted (a plain run refuses while one is waiting) and imports nothing twice. On a later machine (another device already recorded `migration-done`) the run first waits until this copy of the store holds that device's whole cut, for each partition this machine holds (a partition it does not hold is skipped and named); until then it writes nothing and names the missing shards, and `--wait <seconds>` polls for them. It then imports only the legacy items the store does not hold yet (by item and content checksum, from any device), copies this machine's device-local surfaces into its device-local state, and records its own `device-switched`. On a machine that already switched, the command imports late legacy writes, line by line and exactly once, that machines still on an old release left in the vault, and names those machines. --vault, --json, --wait. Exit 0 when the plan maps every entry, the migration finished or the late writes were imported, 1 when an entry is unmapped, the migration refused, failed, found a gap or is waiting for the first machine's files, 2 for a usage error. `--remove-legacy` moves the legacy tree (`Brain/` and `.open-second-brain/`) out of the vault into a dated archive in this machine's device-local state, leaving out only what the index or a rebuild recreates (the search index, caches, generated pages: deleted, and named in the report with their count, total size and first few entries; `skipped_sizes` and `skipped_bytes` under `--json`); on a switched machine whose vault no longer holds `Brain/` (the removal on another machine reached it by sync) it moves this machine's leftover `.open-second-brain/` the same way, whatever the cohort, and `tree_already_left` is true, once every device of the migration cohort (every device id found in the legacy tree) has switched, been retired (`o2b store device retire`), or been retired by silence: a cohort device that has not switched and whose last evidence of life (the dates in its legacy per-device file names, its row times and the clocks of its store records, never file modification times; with none, the date of the cohort record) is older than the shared setting `migration.silent_device_days` (default 30, 0 turns the rule off and the cohort has no age limit), measured against the newest evidence of any device that is not later than this machine's clock (evidence stamped in the future is left out of that reference); it first imports late legacy writes, refuses with exit 1 while a cohort device is still on the legacy layout and names it with its last evidence date, and `--force` removes the tree anyway and names the devices that stop reaching the store. The report (text, and `switched`, `retired_by_silence` with each device's `last_evidence`, `silence_threshold_days` and `as_of` under `--json`, on a refusal beside `pending` and `pending_evidence`) names the devices that switched and, apart from them, each device retired by silence; the `legacy-tree-removed` record carries the devices retired by silence and the threshold. After an update the tree leaves on its own: on a switched machine the session start and the MCP server start run this removal in a background worker (`--auto-remove-legacy`, not an operator flag; never `--force`) at most once an hour while a cohort device is pending (once a day after a refusal), and the automatic migration's worker runs it right after the switch; the session start names the pending devices once a day; `auto_legacy_removal: false` (or `auto_store_migration: false`) in the machine config turns that off. Doctor reports `legacy-tree-can-leave` once no cohort device is pending, and `legacy-tree-reappeared` names a device retired by silence that writes the legacy layout again. `--rollback` takes this machine back to the legacy layout until the tree leaves the vault: it holds the migration gate, restores `Brain/` from the migration snapshot and the explicit backups, writes back every store record the restored tree lacks (signals, log events, preferences, pinned context and record-lane pages, including remote records that arrived late) in fold order, lists the kinds that have no legacy form and stay in the store, and records `device-unswitched`; an interrupted rollback resumes without writing anything twice. `--force-release-gate` releases the device-local migration gate a run that is gone left on this machine (it names the run and the vault, and needs no vault of its own): the gate records the pid and the start identity of the process that holds it, so a gate whose pid an unrelated process reused is already treated as stale, and this flag is the remedy when the holder cannot be told apart (a gate from an older release, or a process query that failed). It refuses with exit 1 while the recorded holder is provably still running (same pid, same start identity); the interrupted run still needs `--resume` or `--rollback`. Only one of --dry-run, --resume, --rollback, --remove-legacy and --force-release-gate per run; --force goes with --remove-legacy. The migration itself (no flag, or `--resume`) refuses with exit 1 while the automatic worker of this machine (`--auto <token>`, started by the session start and the MCP server, see "The automatic store migration") holds the vault; `--dry-run`, `--rollback`, `--remove-legacy` and `--force-release-gate` do not check the worker. A migration or `--resume` that refuses before it takes the gate (an unmapped entry, a refused preflight, a plain run while an interrupted one waits) opens the gate a killed run of this vault left, so the machine stays writable on the legacy layout
+o2b brain migrate-store       (CLI-only) Move this vault's legacy brain into the brain store. `--dry-run` reads the legacy tree (`Brain/` and `.open-second-brain/`) and writes nothing anywhere, not even an index, cache or lock: it reports the devices found in legacy shard names (the cohort, and the roster of those seen in the last 30 days), per state surface and Brain lane its planned destination (a store stream with its partition rule, blobs, device-local state, an explicit backup, or drop with the reason) with its files, bytes and items, for a stream how many items each partition would receive under the dual-write privacy rules, every item it cannot read with its path and line, what the sync tool's conflict copies and temp files would become (per surface the copy rows or files imported as records, identical to their original, kept in the backup and not imported with each named, or dropped with their original, and the temp files ignored; `sync_copies` under `--json`, and on the migration result too, with `sync_copies_archive`), and every legacy file or folder no mapping covers (a conflict copy of a mapped file and a sync temp file never are). With no flag it migrates this machine: it needs a store (`o2b store init`) and a dry run with nothing unmapped, closes a device-local migration gate so content writers on this machine refuse (other machines keep writing and are imported later) and waits for writes in flight, snapshots `Brain/` and copies every backup-class surface (secrets, keys, attestations, checkpoints, lockfiles, settings) into the device-local state, each verified by a test restore, imports every item through a per-item and per-line journal, in batches, until a pass imports nothing, keeps unparseable items in the backup with their path and line, verifies every item against the store, imports `_brain.yaml` (only values the user changed from the shipped default: keys every machine must agree on become shared settings records at human authority; keys about one machine are printed as config lines to add, and the config file is never edited), then records `migration-done` with the cut of each partition and this device's `device-switched`, claims the view writer role when no device holds it, and opens the gate again. The legacy tree stays where it is. A verification gap leaves it untouched and names each missing item. `--resume` continues a run that was interrupted (a plain run refuses while one is waiting) and imports nothing twice. On a later machine (another device already recorded `migration-done`) the run first waits until this copy of the store holds that device's whole cut, for each partition this machine holds (a partition it does not hold is skipped and named); until then it writes nothing and names the missing shards, and `--wait <seconds>` polls for them. It waits as well, and says what to do, while the store holds records another device imported and no `migration-done` of that device, and while the vault lacks its identity marker (`Brain/vault-id.json`) and the store does not tell its id. It then imports only the legacy items the store does not hold yet (by item and content checksum, from any device), copies this machine's device-local surfaces into its device-local state, and records its own `device-switched`. On a machine that already switched, the command imports late legacy writes, line by line and exactly once, that machines still on an old release left in the vault, and names those machines. --vault, --json, --wait. Exit 0 when the plan maps every entry, the migration finished or the late writes were imported, 1 when an entry is unmapped, the migration refused, failed, found a gap or is waiting for the first machine's files, 2 for a usage error. `--remove-legacy` moves the legacy tree (`Brain/` and `.open-second-brain/`) out of the vault into a dated archive in this machine's device-local state, leaving out only what the index or a rebuild recreates (the search index, caches, generated pages: deleted, and named in the report with their count, total size and first few entries; `skipped_sizes` and `skipped_bytes` under `--json`); on a switched machine whose vault no longer holds `Brain/` (the removal on another machine reached it by sync) it moves this machine's leftover `.open-second-brain/` the same way, whatever the cohort, and `tree_already_left` is true, once every device of the migration cohort (every device id found in the legacy tree) has switched, been retired (`o2b store device retire`), or been retired by silence: a cohort device that has not switched and whose last evidence of life (the dates in its legacy per-device file names, its row times and the clocks of its store records, never file modification times; with none, the date of the cohort record) is older than the shared setting `migration.silent_device_days` (default 30, 0 turns the rule off and the cohort has no age limit), measured against the newest evidence of any device that is not later than this machine's clock (evidence stamped in the future is left out of that reference); it first imports late legacy writes, refuses with exit 1 while a cohort device is still on the legacy layout and names it with its last evidence date, and `--force` removes the tree anyway and names the devices that stop reaching the store. The report (text, and `switched`, `retired_by_silence` with each device's `last_evidence`, `silence_threshold_days` and `as_of` under `--json`, on a refusal beside `pending` and `pending_evidence`) names the devices that switched and, apart from them, each device retired by silence; the `legacy-tree-removed` record carries the devices retired by silence and the threshold. After an update the tree leaves on its own: on a switched machine the session start and the MCP server start run this removal in a background worker (`--auto-remove-legacy`, not an operator flag; never `--force`) at most once an hour while a cohort device is pending (once a day after a refusal), and the automatic migration's worker runs it right after the switch; the session start names the pending devices once a day; `auto_legacy_removal: false` (or `auto_store_migration: false`) in the machine config turns that off. Doctor reports `legacy-tree-can-leave` once no cohort device is pending, and `legacy-tree-reappeared` names a device retired by silence that writes the legacy layout again. `--rollback` takes this machine back to the legacy layout until the tree leaves the vault: it holds the migration gate, restores `Brain/` from the migration snapshot and the explicit backups, writes back every store record the restored tree lacks (signals, log events, preferences, pinned context and record-lane pages, including remote records that arrived late) in fold order, lists the kinds that have no legacy form and stay in the store, and records `device-unswitched`; an interrupted rollback resumes without writing anything twice. `--force-release-gate` releases the device-local migration gate a run that is gone left on this machine (it names the run and the vault, and needs no vault of its own): the gate records the pid and the start identity of the process that holds it, so a gate whose pid an unrelated process reused is already treated as stale, and this flag is the remedy when the holder cannot be told apart (a gate from an older release, or a process query that failed). It refuses with exit 1 while the recorded holder is provably still running (same pid, same start identity); the interrupted run still needs `--resume` or `--rollback`. Only one of --dry-run, --resume, --rollback, --remove-legacy and --force-release-gate per run; --force goes with --remove-legacy. The migration itself (no flag, or `--resume`) refuses with exit 1 while the automatic worker of this machine (`--auto <token>`, started by the session start and the MCP server, see "The automatic store migration") holds the vault; `--dry-run`, `--rollback`, `--remove-legacy` and `--force-release-gate` do not check the worker. A migration or `--resume` that refuses before it takes the gate (an unmapped entry, a refused preflight, a plain run while an interrupted one waits) opens the gate a killed run of this vault left, so the machine stays writable on the legacy layout
 o2b brain export              Read-only dump of active preferences, or (since v1.50.0) a session-transcript dataset: --format json|llms-txt|transcripts-jsonl [--out <path>] [--force]; the transcript form takes --transcripts <file|dir> and reads no vault at all (see "The transcript corpus" below). Since v1.49.0 the preference bytes pass the shared egress redactor (stderr carries a notice when anything was removed), and a `pref-*.md` the parser cannot read is REFUSED, not skipped: exit 1 naming every unreadable file in one run rather than exit 0 over a shorter list. `o2b brain doctor` reports the same files. Since v1.95.0 a preference the privacy deny markers reserve (`visibility: private` or an informal marker saying the same) leaves the json and llms-txt preference dumps before the redactor runs and is named in the run's omission list - the json envelope carries an `omitted` field (absent when nothing was denied, so unmarked vaults stay byte-identical) and the stderr notice names each denied page with the reservation key that denied it; the run still exits 0
 o2b brain bank-export         (CLI-only) One-file backup bundle: preferences, the page graph, page contracts, the sources dashboard. Redacted on the way out; refuses with exit 1 on an unreadable `pref-*.md` (since v1.49.0). Since v1.95.0 a privacy-marker-denied preference row is filtered from the bundle's preferences section before the bundle is composed and named in its `preferences_omitted` report (absent when empty) beside the same stderr notice, so a smaller bundle is never a silent one; unmarked vaults produce byte-identical bundles
-o2b brain bank-import         (CLI-only) Restore a bank bundle (--mode skip|overwrite|merge) [--trusted-restore]. Preference rows restore UNTRUSTED by default: every row lands `unconfirmed`, unpinned, at low confidence, on a fresh trial window dated from the restore - including a row the bundle already marked unconfirmed - and the run names each row it reset; `--trusted-restore` keeps the carried status, confidence, pin and window verbatim, for a backup you vouch for. A malformed preference already in the DESTINATION does not abort the import: the rows restore and the run prints `topic-key check incomplete: <path>` for each rule the topic-collision scan could not read, because that list is then a partial answer (since v1.49.0)
+o2b brain bank-import         (CLI-only) Restore a bank bundle (--mode skip|overwrite|merge) [--trusted-restore]. Preference rows restore UNTRUSTED by default: a row lands `unconfirmed`, unpinned, at low confidence, on a fresh trial window dated from the restore - including a row the bundle already marked unconfirmed - and the run names each row it reset. A rule this brain holds as `confirmed` or `quarantine`, or pinned, keeps its status, its pin and its words: with the same words and scope nothing is written and the rule is listed as kept (`preferences.kept` in the JSON, exit 0; `preferences.keptAhead` names those whose revision here is ahead of the bundle, which `--trusted-restore` would refuse), with other words or scope the row fails as `rule_held` (or as `revision_conflict` where the revision of the bundle is behind or equal). A rule you retired (rejected, or in a brain on the store also merged into another or deleted from a rules page) and a tombstoned rule, whoever tombstoned it, stay as they are and the row fails as `rule_retired_by_owner`, that of a tombstoned rule as `revision_conflict` where the revision of the bundle is behind, or equal with other words or scope. `--trusted-restore` takes the carried status, confidence, pin, window and words verbatim, for a backup you vouch for; it counts as your own decision, so it also replaces a confirmed rule of a lower revision and brings back a rejected one, and it is [the owner's command](#the-owners-commands): an agent hands it to you, and it needs `--as-owner` where there is no terminal. Whose rule it is does not change. In a brain on the store a field you set that the bundle gives no value for (an expiry date, a privacy mark, notes, an owner, aliases, a scope, a commitment) stays; a brain in files writes a retired rule anew without it, and a live one without its scope, aliases and added text. The run names what stayed for each rule (`preferences.fieldsStanding` in the JSON). In a brain on the store a rule you forgot stays forgotten with either form and the row fails as `rule_forgotten`; record it again with `o2b brain feedback ... --force-confirmed` to have it back. Let the sync finish before an import: it does not know of a confirmation or a rejection this machine has not received, and can put such a rule on trial again. Every carried row is restored, kept or failed, and a failed one makes the exit code 1. A malformed preference already in the DESTINATION does not abort the import: the rows restore and the run prints `topic-key check incomplete: <path>` for each rule the topic-collision scan could not read, because that list is then a partial answer (since v1.49.0)
 o2b brain explorer            (CLI-only) Force-directed HTML graph of Brain/preferences + retired; live HTTP on 127.0.0.1 or --export <path> single-file. Keyboard-accessible listbox + localStorage layout persistence. Double-click a node to open it in Obsidian (live mode). Since v1.49.0 BOTH modes refuse a Brain file they cannot parse - `--export` writes nothing and exits 1, and live mode does not start, because a browser showing a silently smaller graph is the same lie as a written file - and `--export` runs the shared redactor over the graph, so its output differs from a pre-v1.49.0 export on any vault holding a credential-shaped value. Since v1.86.0 live mode serves two read-only console routes beside the graph, `/counts.json` (recall-telemetry summary, most-recalled artifacts, a written-per-day histogram over the trailing 30 days, per-surface report-snapshot dates that read as disabled while the feature is off) and `/status.json` (the operator snapshot), both re-reading the vault on every GET, and the page renders Counts and Vault status sections from them; a static export states that the live routes are unreachable instead of firing fetches that can only fail
 o2b brain doctor              Check Brain-specific invariants (status-vs-folder, broken wikilinks, ...). --remediate [--dry-run] plans a dependency-ordered repair and applies auto-safe content-hash re-stamps. Since v1.81.0 the report also prints a count-only archive section over Brain/.archives/ (entries, combined bytes, stamped pages whose entry is missing or mismatched, entries no page cites; silent on a vault that never archived a source) and runs the fail-soft `blank-session-identity` check, counting continuity records still carrying the legacy blank session id; both are informational and neither repairs. Since v1.96.0 the pass runs the fail-soft `git-tracked-derived-state` check - derived runtime state under `.open-second-brain/` that git already tracks (measured by `git ls-files`, never inferred from status) is an ERROR naming one location-independent untrack command (`git -C '<vault>' rm -r --cached -- .open-second-brain`, single-quoted, runnable from any directory) plus the missing `/.open-second-brain/` ignore line, with the tracked paths listed as capped evidence and the remainder counted, a present-but-unignored untracked store is a warning, and the check is silent outside a git worktree, when the store directory is absent, and when git cannot answer; the ignore half is remediated by `o2b brain init`'s idempotent guard block, the untracking is git's own, and the check never edits anything. Since v1.96.0 the pass also runs the fail-soft `planted-structure-rows` audit - one warning counting live structure rows (wikilinks, `@o2b` markers, ```o2b fence lines, ATX headings). The population splits by family: the marker and o2b-fence families are scanned on every readable page under `Brain/` - no Brain writer emits a live marker line or an o2b fence, so one anywhere in the derived layer is planted - while the wikilink and heading families are scanned only on the third-party provenance lanes (brain-capture captures, brain-source summaries, untrusted-stamped pages, quarantined entities), where caller text lands; on both populations the sections the Brain writers themselves render are excluded, not reported - a capture's marker-authorized `## Guidance` section and a source summary's `## Sources`, `## Premises`, `## Entities` and `## Connections to existing notes` citation sections, plus its `## Parts` and `## Table` derivation headings, are this vault's own output. The finding names up to five paths and counts the rest, names lane pages first, deduplicates `Brain/pending/` staged copies against their publish targets, skips pages the caller may not read, and is silent on a vault with none; under `markdown_neutralize_mode: shadow` the finding appends the preview naming what enforce would escape on the next capture or untrusted ingest of the same text. The audit is read-only by contract: the rows leave only by re-capturing the text with the gate in `enforce` or by a later repair pass, so the finding carries no `o2b` command. Since v1.98.0 the pass also runs the fail-soft, read-only `lessons-block` readiness check over the managed agent-rules blocks (the brain-usage block `o2b install` writes and the operator-approved lessons block beside it): each lessons block is graded against the same derivation a refresh would render - `lessons-block-absent` when an approval names a rules file that carries no block, `lessons-block-drifted` when a block is behind the canonical body, `lessons-block-stale-lessons` when it still carries a lesson whose approval went stale - every finding names the verb that heals it (`o2b brain lessons approve` / `refresh-blocks`, including the `--force` wording for a hand-edited block) and a current block is silent; a damaged approvals ledger surfaces as `lessons-approvals-unreadable`, lifted only by the operator moving or deleting the file
 o2b brain health              Semantic-health report (since v0.14.0): contradictory confirmed preferences, recurring concepts with no dedicated preference, stale claims, plus a clean | watch | investigate verdict
@@ -705,7 +831,7 @@ o2b brain sources             Read-only dashboard of signals by (agent, source_t
 o2b brain schema              Runtime schema report/admin (since v0.26.0): report|stats|lint|graph|explain|orphans|apply|sync; mutation writes are locked and audited
                               report names the pack's integrity: `ok` (digests to what the newest audited apply recorded), `modified` (with both digests), or `unverified` with the reason - `no-apply-recorded`, `audit-unreadable`, or `config-absent`. The digest is over the rendered `schema:` block, so comment and whitespace churn elsewhere in `_brain.yaml` never moves it
                               sync is NOT implemented and exits non-zero. It previously returned `{updated: 0, skipped: 0}` with a "no backfill was required" note without reading the vault at all, so a caller could not tell "nothing needed doing" from "nothing was done"
-o2b brain schema apply        --mutation '<json>' (repeatable) applies audited, locked mutations to Brain/_brain.yaml (the shared schema records on a store-only machine); --actor NAME --reason TEXT annotate the audit record; --adopt-unattested (store-only, the operator only) adopts records deciding the pack that no audited apply wrote instead of refusing, and the audit row names them and the actor; given alone, without --mutation (or with --mutation '[]'), it adopts and changes no entry, and only on a store-only machine
+o2b brain schema apply        --mutation '<json>' (repeatable) applies audited, locked mutations to Brain/_brain.yaml (the shared schema records on a store-only machine); --actor NAME --reason TEXT annotate the audit record; --adopt-unattested (store-only, the operator only) adopts records deciding the pack that no audited apply wrote instead of refusing, and the audit row names them and the actor; adopting is [the owner's command](#the-owners-commands), needing `--as-owner` where there is no terminal; given alone, without --mutation (or with --mutation '[]'), it adopts and changes no entry, and only on a store-only machine
                               --dry-run previews instead (since v1.43.0): it returns the pack that would result plus its leaf-level diff and writes nothing at all - no config write, no audit record, no lock file. Before v1.43.0 `apply` parsed the flag and mutated anyway. The preview runs the same pack validator the apply runs, but NOT the two checks that exist only because the apply writes (the vault-identity write guard, and the atomic writer's re-parse of the rendered YAML), so a batch that renders to unparseable YAML previews clean and fails on apply
 o2b brain watchdog            Probe Brain config/dirs/search index and plan safe recovery (since v0.26.0): --remediate [--dry-run], --restore <run_id> [--force-restore], --json
 o2b brain graph-export        Serialise the vault knowledge graph (pages, wikilinks, typed relations) to a stable graph.json (since v0.22.0): stdout or --out <file>
@@ -760,7 +886,7 @@ o2b brain session-describe    Count raw turns and deterministic summary depths f
 o2b brain session-expand      Expand a session recall node to immediate sources and paginated raw turn content (since v0.29.0)
 o2b brain session-summary     write|get|list a session-scoped structured digest (request/decisions/learnings/next_steps) (since v1.11.0)
 o2b brain idea-lineage        Trace how a derived artifact was reached: observation -> synthesis -> conclusion over continuity sourceRefs or belief-evolution (since v1.11.0)
-o2b brain note-lifecycle      <rename|move|archive|delete|move-folder|rename-folder> <path> [<to>] [--apply] [--confirm] [--expect N] [--strict] [--json] - note-FILE lifecycle; source and destination both go through the create-note path envelope. Dry-run without --apply; delete also needs --confirm. A relocation rewrites inbound [[wikilinks]] vault-wide to the minimal spelling that still resolves to the destination (the bare basename only when exactly one note carries it; a bare name the rename turns from unique to ambiguous is repaired to the unambiguous spelling of its pre-rename target) and the receipt names how stale the search index still is and whether the write claimed the detached refresh; delete rewrites nothing, reports the references it strands, and returns a recoverability verdict saying the archive it took does not cover a note outside Brain/. Since v1.95.0 the folder actions move a whole folder: `move-folder` relocates it under a destination parent, `rename-folder` renames it within its parent (the split mirrors rename vs move - a caller that meant one and spells the other is refused `wrong_action`, not moved by accident); every destination is checked free before the first rename, so an occupied destination refuses with nothing moved and the source untouched, and the move set's inbound path-spelled links are rewritten in one pass over the successfully moved set. No rollback: a mid-set failure is named per file in `move_failures` (residue in the source folder lands in `left_behind`, absent when empty) with the pairs computed from what actually moved; dry-run is the default; a page or folder that cannot be read may hold more references, so the plan names it under `unread_files` and an apply is refused (`reference_scan_incomplete`) until it is readable or left out with `vault.ignore_paths`
+o2b brain note-lifecycle      <rename|move|archive|delete|move-folder|rename-folder> <path> [<to>] [--apply] [--confirm] [--expect N] [--strict] [--json] - note-FILE lifecycle; source and destination both go through the create-note path envelope. Dry-run without --apply; delete also needs --confirm. A relocation rewrites inbound [[wikilinks]] vault-wide to the minimal spelling that still resolves to the destination (the bare basename only when exactly one note carries it; a bare name the rename turns from unique to ambiguous is repaired to the unambiguous spelling of its pre-rename target) and the receipt names how stale the search index still is and whether the write claimed the detached refresh; delete rewrites nothing, reports the references it strands, and returns a recoverability verdict saying the archive it took does not cover a note outside Brain/. Since v1.95.0 the folder actions move a whole folder: `move-folder` relocates it under a destination parent, `rename-folder` renames it within its parent (the split mirrors rename vs move - a caller that meant one and spells the other is refused `wrong_action`, not moved by accident); every destination is checked free before the first rename, so an occupied destination refuses with nothing moved and the source untouched, and the move set's inbound path-spelled links are rewritten in one pass over the successfully moved set. No rollback: a mid-set failure is named per file in `move_failures` (residue in the source folder lands in `left_behind`, absent when empty) with the pairs computed from what actually moved, and the command exits 1, with `"ok": false` in the JSON; dry-run is the default; a page or folder that cannot be read may hold more references, so the plan names it under `unread_files` and an apply is refused (`reference_scan_incomplete`) until it is readable or left out with `vault.ignore_paths`
 o2b brain dead-letters        [list] | show <id> | recover <id> [--dry-run | --apply] [--yes] [--agent <name>] [--json] (since v1.95.0) - the exit for a dead letter, the durable record of a multi-artifact extraction write that failed part way. `list` (the default) renders every letter with its classification - recover, pending, re-extract, not_recoverable, resolved - and the exact copy-paste command that resolves it; `show <id>` prints one letter in full, missing keys and frozen payload named; `recover <id>` re-runs a schema-2 letter's frozen payload through the extraction commit at CURRENT vault state, so already-written items dedup away and nothing stale is replayed. Recover is dry-run by default and previews the per-item verdicts; --apply performs the re-run and requires --yes under --json or a non-TTY stdin; a frozen vault refuses; an unknown id and passing --dry-run beside --apply are usage errors (exit 2), a refused recovery exits 1. NOTHING here deletes a letter: a recovered letter is retained, and removing it stays an operator's hand action on the named file. A v1 letter (written before the payload was frozen) classifies re-extract
 o2b brain validate            --paths <path> [--paths <path>...] [--strict] | --dirty [--strict] [--vault <path>] [--json] (since v1.95.0) - the standalone validation gate for hook-less writers: runs the exact write-receipt page lint over exactly one caller-named page set - --paths (vault-relative, repeatable, one flag per page) or --dirty (every git-dirty Markdown note: modified, added and untracked) - and nothing else, so it is safe inside any gate. The exit code is the product, byte-for-byte the doctor contract: an error finding exits 1, warnings exit 2 under --strict, a named page the lint could not read exits 1, clean exits 0; a vault that is not inside a git worktree refuses --dirty with exit 2 naming --paths as the remedy, and giving neither or both selectors is a usage error. Report-only: the fixes stay with `brain doctor --repair --apply` and `brain lint --consolidate --apply`, which every finding's next_command names
 o2b brain scaffold-stub       list [--limit N] [--json] | write <target> [--path <p>] [--source <s>...] [--if-exists refuse|skip] [--apply] [--json] - unresolved wikilink targets. list reads them from the search index and refuses with a state and a next_command when that index is missing or only partially resolved, never printing an empty list for an index nobody finished resolving; write materialises a stub whose title is the target and whose body links back to its sources. A target that already resolves, or names several notes, is refused
@@ -781,6 +907,91 @@ works on vault files (`doctor --repair`, `doctor --remediate`,
 `dream --step`, the staged `dream` lifecycle, `search watch`,
 `search query --global`, the search provider registries) says it needs a
 vault and exits 1 inside `o2b brain`.
+
+### The owner's commands
+
+Some commands record the owner's own authority, which wins over an agent's
+and which no agent may write, or give someone access to the brain:
+
+- `o2b brain pulse` with `answer`, `done`, `withdraw`, `reopen`,
+  `checkpoint`, `rename`, `name`, `order`, `adopt` or `move`,
+- `o2b brain settings set` and `unset` of a setting that holds a safety or
+  privacy boundary: every `integrity` setting, `notes.read_paths`,
+  `vault.ignore_paths` and `vault.include_paths`,
+  `write_binding.path_prefixes`, the three `sessions` capture patterns, the
+  promotion thresholds, the instruction-file ceiling, the trust and
+  owner-scope toggles and the consent to ambient capture of `guardrails`,
+  `dream.apply_drafts`, `decision_model.enabled`,
+  `permissions.document`, `vault_map.document`, the six `topics` settings,
+  `migration.silent_device_days`, `pulse.project_names`,
+  `pulse.project_order`, `repairs.off` and `rules.strike_limit`
+  (`o2b brain settings --help` lists them by name),
+- `o2b view accept` with `--apply`,
+- `o2b brain rules classify`, and `o2b brain rules restore` with
+  `--apply`,
+- `o2b brain forget-source` with `--folder` and `--confirm` together,
+- `o2b brain repair undo` and `withdraw`,
+- `o2b brain standing-rules set` and `clear`,
+- `o2b dream queue approve` and `reject`,
+- `o2b brain schema apply` with `--adopt-unattested`,
+- `o2b brain bank-import` with `--trusted-restore`,
+- `o2b brain redaction add` and `remove`,
+- `o2b install` and `o2b setup` with `--allow-writes` and `--apply`,
+- `o2b mcp token mint`, `limit` and `rotate`, and `o2b bootstrap` with
+  `--token` or `--rotate`: each prints a token or changes what one may do.
+  `o2b mcp token revoke` and `list`, `o2b mcp http`, `o2b uninstall` and
+  every other call of `o2b bootstrap` give nobody a token and stay open.
+
+A form that writes nothing asks for nothing: `--help`; `o2b view accept`,
+`o2b brain rules restore`, `o2b install --allow-writes` and
+`o2b setup --allow-writes` without `--apply`; `o2b brain forget-source
+--folder` without `--confirm`; and with `--dry-run` `o2b brain repair undo`,
+`o2b brain schema apply --adopt-unattested` and `o2b install
+--allow-writes`. The other commands have no `--dry-run` and refuse it.
+`o2b brain redaction list` and `check` are open to everyone.
+
+Each runs only when something shows that the owner makes the call:
+
+1. **At the owner's terminal**, over ssh too, it runs as it is written.
+   One of its three streams is a terminal there. A shell that an agent's
+   program opened, which it marks in the environment, does not count as
+   the owner's even at a terminal: there the owner adds the flag of 2.
+   A window of Git Bash on Windows that gives programs pipes in place of
+   a console would not count as a terminal either, and would need the
+   flag; this is known from how such windows work and is untested.
+2. **Without a terminal the owner adds `--as-owner`**, before a `--` when
+   the command has one. That is a script or a timer of the owner's, and a
+   command the owner types behind the shell prefix of an agent's session
+   (in Claude Code `! o2b brain pulse done o2b4 --as-owner`), because such
+   a command gets no terminal and looks like the agent's own. The flag is
+   the owner's statement "I make this call". An agent never writes it:
+   the pre-tool hook refuses a command of an agent that holds it.
+3. **On a scratch brain** it runs with no more ado: every folder of the
+   brain (the store, the vault, the folder of the pages) and the server's
+   token map beside the machine config lie in a temporary folder of the
+   machine, or that config says `scratch_brain: true`. Links are
+   followed, those of the store's two partitions too, and so is the
+   marker of a store that moved. Neither counts for the brain that the
+   account's own config file names, so a temporary config that points at
+   a real vault makes nothing scratch, nor for a config in the folder of
+   that file, which shares its token map. A second real brain, which another config
+   file names, has no such protection: a call whose `TMPDIR` is a folder
+   above it takes it for a scratch one.
+
+Any other call exits 1 with `owner-only` and writes nothing; under
+`--json` the answer is `{ "ok": false, "status": "refused", "reason":
+"owner-only", "message" }`, or, of `mcp token` and `bootstrap`, the text of
+the refusal in the `stderr` of their usual envelope. An agent that meets it writes the board with
+`brain_pulse`, classifies with `brain_rules`, or gives the owner the
+command to type. `--as-owner` is known to these commands alone; every
+other one refuses it as an unknown flag. A child session
+(`OPEN_SECOND_BRAIN_SESSION_ROLE=child`) is refused with the flag
+too, as `child-session`; only a scratch brain takes its call, and the
+writes of `o2b brain pulse` are refused to it there as well.
+
+This holds an agent's mistake and overreach. It is no wall against a
+process of the same user that sets out to pass as the owner: such a
+process can also write the files of the store.
 
 ### The pulse board
 
@@ -886,24 +1097,21 @@ kind, and an agent of the former project gets `other-project`. Moving an
 item to the project it already belongs to writes nothing and exits 0 with
 "nothing to move". The trigger document and the page report the change as
 `moved` under the target project (browser notification title
-`Pulse: <target project>: moved` with the item's summary as body; the
-former project raises no notification).
+`Pulse: <target project>: moved` with the item's summary as body, cut at
+the end of a word when it has more than 120 characters; the former project
+raises no notification).
 
 The two pulse settings, `pulse.project_order` and `pulse.project_names`,
 are the owner's. `brain_settings` refuses either to an agent
 (`operator_only_setting`), the settings fold rejects every record of
 either whose authority is not `human` (a set, a seed, an unset, an
-entry), a relayed name needs the owner's own words, and the write gate
-denies an agent's shell run of `name`, `order`, `adopt`, `move`, and of
+entry), a relayed name needs the owner's own words, and the program
+refuses a run of `name`, `order`, `adopt`, `move`, and of
 `o2b brain settings set` or `unset` of either key under every spelling the
-settings command takes. The gate sees only the forms its grammar reads on
-a host whose pre-tool hook runs: not a script file, an alias or a shell
-function, the binary held together with more words of the command in one variable or
-expansion, a computed program that is a Windows shell, a
-launcher it does not list, a script read from a pipe or a redirected file,
-nor any call on a host whose pre-tool hook does not run. On those paths an
-agent can run the owner's command and its record carries human authority;
-nothing is claimed for them.
+settings command takes, that nothing shows to be the owner's
+([The owner's commands](#the-owners-commands)); the write gate refuses an
+agent's shell call that writes one of them out before it starts. What both
+leave open is listed in [mcp.md](mcp.md#who-writes).
 
 In an agent's session the owner answers without the verb, by a prompt
 line: `=<token> <text>` replies to an item of the session's project,
@@ -968,11 +1176,11 @@ machine config set it, and only the machine config: none has an
 environment variable twin, none is a shared setting (`o2b brain settings
 set pulse_command ...` is refused), and no MCP argument reaches them.
 
-| Key | Value | Default |
-|---|---|---|
-| `pulse_command` | the command line, run through the platform shell (`sh -c`, or `cmd.exe /d /s /c` on Windows) | none: nothing runs |
-| `pulse_command_timeout_ms` | the time limit of one run, a whole number from 100 to 600000 | 30000 |
-| `pulse_command_window_ms` | the batching window, a whole number from 0 to 60000 | 2000 |
+| Key                        | Value                                                                                        | Default            |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------ |
+| `pulse_command`            | the command line, run through the platform shell (`sh -c`, or `cmd.exe /d /s /c` on Windows) | none: nothing runs |
+| `pulse_command_timeout_ms` | the time limit of one run, a whole number from 100 to 600000                                 | 30000              |
+| `pulse_command_window_ms`  | the batching window, a whole number from 0 to 60000                                          | 2000               |
 
 A number outside its range, or not a whole number, gives the default and
 one line in the trigger log naming the ignored value.
@@ -1044,13 +1252,13 @@ change it wrote, so the delays can be told apart.
 The keys are machine config keys, without an environment variable twin and
 never shared settings:
 
-| Key | Value | Default |
-|---|---|---|
-| `pulse_watch_interval_s` | how often the service checks, a whole number of seconds from 5 to 3600, read again at every check | 60 |
-| `pulse_web` | `on` or `off`: whether this machine serves the web page | `on` |
-| `pulse_web_bind` | one IPv4 or IPv6 address the page binds; any other than loopback needs `pulse_web_token` | `127.0.0.1` |
-| `pulse_web_hosts` | host names, comma-separated, a request may carry beside the bound address | none |
-| `pulse_web_token` | the access token, 16 or more letters, digits, `-`, `.`, `_` or `~`; required on every request when set | unset |
+| Key                      | Value                                                                                                  | Default     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ----------- |
+| `pulse_watch_interval_s` | how often the service checks, a whole number of seconds from 5 to 3600, read again at every check      | 60          |
+| `pulse_web`              | `on` or `off`: whether this machine serves the web page                                                | `on`        |
+| `pulse_web_bind`         | one IPv4 or IPv6 address the page binds; any other than loopback needs `pulse_web_token`               | `127.0.0.1` |
+| `pulse_web_hosts`        | host names, comma-separated, a request may carry beside the bound address                              | none        |
+| `pulse_web_token`        | the access token, 16 or more letters, digits, `-`, `.`, `_` or `~`; required on every request when set | unset       |
 
 A value of the wrong shape gives the default and one line in the service's
 log naming it. The four web page keys are read again at every check too,
@@ -1095,7 +1303,10 @@ state file names, while its process start identity confirms it: asked to
 end, killed after ten seconds, and when it still runs, or when the process
 the file names may be the service but its start identity cannot be
 confirmed (it gets no signal and must be stopped by hand), the machine-local
-config folder is kept and the command exits 1. With the store not opening,
+config folder is kept and the command exits 1. On macOS the file of the
+agent and that folder are kept, with exit 1, while launchd does not confirm
+that the agent is gone, and the line names the command to run first. With
+the store not opening,
 it says that a service of that store stops by itself within ten minutes.
 `o2b uninstall --target <t>` leaves the service and the unit, which are
 machine-wide, and says so. A machine whose user service manager does
@@ -1203,7 +1414,7 @@ created - the journal records whether each target pre-existed.
 ### Context continuity and receipts (since v0.29.0)
 
 ```text
-o2b brain context-pack        Existing budgeted context pack; add --receipt to emit a context receipt, --telemetry to emit redacted recall telemetry, --cache-stable for stable ordering diagnostics, and --dedup-repeated for repeated-context reference hints
+o2b brain context-pack        Existing budgeted context pack; add --receipt to emit a context receipt, --telemetry to emit redacted recall telemetry, --cache-stable for stable ordering diagnostics, and --dedup-repeated for repeated-context reference hints. With --json each skipped entry carries the `path` of its page; `truncated` is true when the token budget skipped something, and `minimum_budget` then names the smallest --max-tokens that skips nothing for the budget. The text report prints `budget that holds all: N tokens` in that case
 o2b brain context-receipts    list [--trigger context_pack|pre_compress] [--host <name>] [--session-id <id>] [--limit <n>] [--json]; show <receipt-id> [--json]; verify <receipt-id> [--json]
 o2b brain recall-telemetry    list|summary [--mode search|context_pack|pre_compress|query] [--status ok|empty|error|timeout] [--channel mcp|cli|hook] [--host <name>] [--since <iso>] [--until <iso>] [--limit <n>] [--json] - --channel is a read filter on list and summary only; gate-list, gate-summary and cost refuse it by name rather than ignoring it
 o2b brain generation-reports  record <write_session|context_pack|dream_stage> --ref <id> --agent <name> --prompt <text> [--enable] [--provider <p>] [--model <m>] [--finish-reason <r>] [--latency-ms <n>] [--input-tokens <n>] [--output-tokens <n>] [--cached-tokens <n>] [--total-tokens <n>] [--scope <s>] [--source <id[=path]>...] [--created-at <iso>] [--json]; list|summary [--handoff <kind>] [--agent <name>] [--since <iso>] [--until <iso>] [--limit <n>] [--json]; show <report-id> [--json] - record is gated (default off) by --enable or generation_trace_enabled; stores prompt_hash + counts only
@@ -1215,7 +1426,7 @@ o2b brain session-grep        --query <text> [--session-id <id>] [--limit <n>] [
 o2b brain session-describe    --session-id <id> [--topics] [--json]
 o2b brain session-expand      <record-id> [--raw-limit <n>] [--cursor <offset>] [--json]
 o2b brain handoff             <session-file> [--session-id <id>] [--format auto|claude|codex|hermes|opencode|grok] [--json] - write Brain/handoffs/<date>-<scope>.md (since v0.37.0)
-o2b brain hygiene             scan | apply --ids <id,...> [--detectors conflicts,dedup,document-dedup,freshness,usefulness,slug-collisions,tags,capture-scope] [--dry-run] [--json] - hygiene findings pipeline; review findings never execute (since v1.3.0); the default sweep runs every detector except the opt-in ones (since v1.64.0: `slug-collisions` is default-on and reports same-stem groups such as topic.md beside topic-2.md as info findings, `tags` is opt-in and audits inline body tags only - frontmatter tags arrays are out of scope; since v1.67.0 `capture-scope` is default-on and warns, with proposed action review, when a retrievable page of active knowledge cites only sources that are currently url-only; since v1.81.0 the detector also names a cited source whose durable archive entry under Brain/.archives/ is missing or no longer matches the hash stamped on the page; since v1.85.0 `document-dedup` is opt-in - near-duplicate ingest summary copies at a lexical similarity of 0.8 or an embedding similarity of 0.97, keeping the newest `created_at` copy as the canonical, a page without `created_at` ineligible - because its remediation is the destructive-class `retire` action, which `apply` routes through the retirement core: inbound wikilinks retarget to the canonical within the detector's scope, the copy's manifest entry drops, one `source_invalidation` audit records each copy, and the whole span sits behind the destructive-snapshot gate, failing soft per copy)
+o2b brain hygiene             scan | apply --ids <id,...> [--detectors conflicts,dedup,document-dedup,freshness,usefulness,slug-collisions,tags,capture-scope] [--dry-run] [--json] - hygiene findings pipeline; review findings never execute (since v1.3.0); an open duplicate of a private page is not retired; the default sweep runs every detector except the opt-in ones (since v1.64.0: `slug-collisions` is default-on and reports same-stem groups such as topic.md beside topic-2.md as info findings, `tags` is opt-in and audits inline body tags only - frontmatter tags arrays are out of scope; since v1.67.0 `capture-scope` is default-on and warns, with proposed action review, when a retrievable page of active knowledge cites only sources that are currently url-only; since v1.81.0 the detector also names a cited source whose durable archive entry under Brain/.archives/ is missing or no longer matches the hash stamped on the page; since v1.85.0 `document-dedup` is opt-in - near-duplicate ingest summary copies at a lexical similarity of 0.8 or an embedding similarity of 0.97, keeping the newest `created_at` copy as the canonical, a page without `created_at` ineligible - because its remediation is the destructive-class `retire` action, which `apply` routes through the retirement core: inbound wikilinks retarget to the canonical within the detector's scope, the copy's manifest entry drops, one `source_invalidation` audit records each copy, and the whole span sits behind the destructive-snapshot gate, failing soft per copy)
 o2b brain hygiene             scan: with the optional `dedup` decision-model use in enforce, dedup findings carry an advisory `decision_model` verdict and a confident `different` is listed last; `o2b brain doctor` annotates `entity-alias-candidate` warnings the same way; `apply` ignores verdicts
 o2b brain refresh             --stale [--dry-run] [--json] - targeted recompile of stale derived pages; orphans archive into Brain/.snapshots (since v1.3.0)
 o2b brain anticipate          --session <id> [--refresh] [--signal <text>] [--json] - read or warm the anticipatory context cache for the session's lineage root (since v1.3.0)
@@ -1280,9 +1491,9 @@ Every subcommand also takes `--vault`, `--agent` and `--session`.
 ### Workspace reach and proactive insight (since v0.38.0)
 
 ```text
-o2b brain project             link <path> [--vault V] | list | remove <path> | status [path] [--json] - .o2b-vault.json pointer files; resolveVault honours the nearest pointer (env override still wins). A pointer is read only as a regular file that is itself no symbolic link, opened without waiting: a link, folder, FIFO, socket or device at the name is no pointer, and the walk goes on to the parent; a regular file over 64 KiB is not read and counts as a malformed pointer
+o2b brain project             link <path> [--vault V] | list | remove <path> | status [path] [--json] - .o2b-vault.json pointer files; the nearest pointer that this machine linked names the vault (VAULT_DIR still wins). A pointer counts only when `projects.json` beside the config file holds the same link, as `link` records it; one that came with the project is not followed, `status` shows it, and a terminal names once the command that links it. A pointer is read only as a regular file that is itself no symbolic link, opened without waiting: a link, folder, FIFO, socket or device at the name is no pointer, and the walk goes on to the parent; a regular file over 64 KiB is not read and counts as a malformed pointer
 o2b brain source              add <vault> --alias <name> | list | remove <alias> [--json] - read-only recall sources of the active vault; BROKEN flag for missing targets
-o2b brain links               normalize [path-prefix] [--mode preserve|full|short] [--write] [--json] - wikilink path format rewrite; dry-run by default; config key wiki_link_format
+o2b brain links               normalize [path-prefix] [--mode preserve|full|short] [--write] [--json] - wikilink path format rewrite; dry-run by default; config key wiki_link_format; on an open page a link to a private note is not made longer
 o2b brain profile             [--stale-seconds N] [--force] [--json] - materialize Brain/profile.md digest + .o2bfs root marker (age-gated)
 o2b brain sgrep               <query> [path-prefix] [--limit N] [--keyword-only] [--agent-scope <name>] [--json] - grep-shaped output over the normal search pipeline: keyword search, with the semantic lane added only when it is on (`search_semantic_enabled`, off by default) and skipped under --keyword-only; path:line: lines; exit 1 on no matches
 o2b brain trigger             scan | list [--status S] | ack <id> | dismiss <id> | act <id> | suppress <id> | unsuppress <id> | snooze <id> | unsnooze <id> | history [--json] - grounded trigger queue; acted findings cool down via trigger_cooldown_days (default 7); suppress silences a finding indefinitely and unsuppress restores the status it interrupted; snooze defers a trigger until a bounded window ends or the finding fires again, whichever comes first, and unsnooze wakes it by hand; a dismissed finding resurfaces only when it re-fires on changed source artifacts, not when a window elapses; list reports the suppressed count; scan, list and history all print `unreadable: <n>` followed by one line per record the store could not parse - printed at zero too, so an omitted line can never read as a clean queue, and printed BEFORE "no open triggers" so that line is never the only thing said about a queue holding something unparseable
@@ -1346,7 +1557,7 @@ o2b brain panel               open <topic...> [--personas a,b,c] [--target T] [-
                               status <id> - live envelope of a panel session
 ```
 
-Envelopes are stable JSON with `--json` (`status`, `step`, `prompt`, `errors`, `attempts_left`, `expires_at`, `target_path`, `existing`) - the same contract the MCP `brain_write_session` tool returns. `create` intent never overwrites an existing target; `merge` appends a session-stamped delimited section; a target must sit under `Brain/sources/`, `Brain/reports/`, `Brain/distillations/`, `Brain/notes/` or `Brain/decisions/panels/` (case-folded); the rest of `Brain/` is refused with `target-reserved`, and the commit re-checks where the bytes land and applies the write binding. The Brain never generates content - the calling agent does.
+Envelopes are stable JSON with `--json` (`status`, `step`, `prompt`, `errors`, `attempts_left`, `expires_at`, `target_path`, `existing`) - the same contract the MCP `brain_write_session` tool returns. `create` intent never overwrites an existing target; `merge` appends a session-stamped delimited section; a target must sit under `Brain/sources/`, `Brain/reports/`, `Brain/distillations/`, `Brain/notes/` or `Brain/decisions/panels/` (case-folded); the rest of `Brain/` is refused with `target-reserved`, and the commit re-checks where the bytes land and applies the write binding. On a machine whose brain is in the store the page is written there, and a path no record can have, such as `Brain/Sources/`, a name with a line break or the name of a sync tool's conflict copy, is refused with `target-unnamed`. A file an earlier release left where the store holds no page may be the only copy of its text: unless the store certainly took that text in from a file before, every commit there is refused with `target-unsettled`, also while the file or a part of the store cannot be read. Nothing is written, and the session stays open; run `o2b brain migrate-store` and submit again. The Brain never generates content - the calling agent does.
 
 ### Recall activation (since v0.42.0)
 
@@ -1402,7 +1613,7 @@ Custom lane tasks (since v1.65.0) put an install's own upkeep under the lane's w
 ### Link and recall intelligence (since v0.45.0)
 
 ```text
-o2b brain bridges             discover [--max N] [--min-similarity X] [--progress] | list | accept <source> <target> | dismiss <source> <target> - embedding-near link proposals over the vec index, reviewable artifact, accept writes one related: wikilink
+o2b brain bridges             discover [--max N] [--min-similarity X] [--progress] | list | accept <source> <target> | dismiss <source> <target> - embedding-near link proposals over the vec index, reviewable artifact, accept writes one related: wikilink; it refuses a private target on an open source
 o2b brain clusters            run [--min-size N] [--batch-size N] [--if-stale] [--progress] | list - graph-wide community detection; derived digests under Brain/clusters/, regenerated per run; --batch-size materializes in chunks with isolated, reported per-batch failures; --if-stale recomputes only when the freshness verdict is not `fresh` (see "Materialization freshness" below)
 o2b brain co-occurrence       [--min-co N] [--min-score X] [--limit N] [--write] [--vault <path>] [--json] - suggest edges between entities co-referenced from the same notes, scored by a structural PMI and document-frequency metric over the wikilink graph (no word list, any script). Read-only by default; --write persists `Brain/link-graph/co-occurrence.json`. Pairs that already link directly are never suggested, and notes are never changed
 o2b brain vitals               [--orphan-threshold N] - aggregate governance scorecard over confirmed preferences: domain_diversity (scope entropy), connectivity_index (mean evidenced_by count), orphan_preferences (below threshold, default 2), gap_pressure (open concept-gap findings ÷ preference count, reused from doctor); records the vault_vitals metric
@@ -1419,11 +1630,12 @@ Wikilinks to frontmatter `aliases:` resolve at index materialization (schema v7)
 o2b brain pending             list [--lane signals|notes|ingest|all] | apply <id> [--dry-run] | reject <id> --reason <text> [--dry-run] - review the write-approval queues (`write_approval.enabled` plus the per-lane keys); signals stage flat in Brain/pending/ (sig- ids), note creates under Brain/pending/notes/ (note- ids carrying the encoded publish target), ingest summary pages under Brain/pending/ingest/ (ing- ids); list shows every lane sorted and names unreadable entries with a reason, apply moves the unchanged document to its decoded publish target (--dry-run previews and writes nothing), reject renders it into Brain/retired/ with the reason; everything staged under Brain/pending/ stays out of the search index (admission reason `review-pending`), so recall cannot surface an unreviewed document
 o2b brain lessons             candidates | approve <pref-id> [--target AGENTS.md|CLAUDE.md|GEMINI.md] [--apply] [--yes] [--force] | deny <pref-id> [--apply] [--yes] | refresh-blocks [--apply] [--yes] [--force] - operator-approved lesson promotion into the managed lessons block of the agent rules files (t_1e952e43). candidates is read-only: the promotable set, every blocked lesson with its single named reason, and the resolved promotion scopes (`lessons.promotion.scopes`; absent-or-empty disables promotion). approve rides the install consent ladder (plan-only default, headless `--apply` without `--yes` refuses with exit 6), records the approval only after the rules-file writes landed, and pins the approved text by content hash; deny records without writing rules files; refresh-blocks re-renders blocks under management (dry run by default; never creates one), drops a lesson whose approval went stale by name, and stamps last_promoted_at. Operator-only writes: no MCP tool exposes this verb family, so an agent can never approve its own lessons. The decisions in force live in the approval ledger `<vault>/.open-second-brain/lessons-approvals.json`; deleting it lifts every approval and refusal at once, which blocks rather than promotes
 o2b brain signal retire       <id> --reason <text> [--superseded-by <id>] - move an inbox signal to Brain/retired/ with retire frontmatter (_status, retired_at, retired_reason, optional superseded_by, old-id alias); retired signals leave dream intake but stay queryable and searchable (to forget a signal use `brain lifecycle tombstone`); the id may also be given as `store:<id>`, a wikilink or the page path
+o2b brain entity distinct     <a> <b> [--undo] [--json] - record that two entities, each named by id, name or alias, are not the same. The record is the id of one in the list `not_same_as` on the page of the other: on the private page when exactly one of the two is private, so no shared page names it. No scan nominates the pair again, in either order and on every machine the page reaches, and `entity merge` refuses it, with --force too; two pages that claim the same name or alias are still reported. When one of the two becomes private later, run the command again: it moves the record. Until then, in a brain on the store, the next write of the open page that names it makes that page private. --undo takes the record back. Both are safe to repeat; an unknown name is refused and nothing is written. `entity get` and `entity list` show the ids an entity is held apart from
 o2b brain entity prune        [--confirm] [--json] - list entity nodes whose labels fail the structural quality gate (dry-run default); --confirm removes nodes and their edges behind the snapshot gate and reports the recovery point
 o2b brain entity lexicon rebuild [--apply] [--json] - rebuild the store-learned label lexicon from the vault's own pages (dry-run default; --apply writes only the derived Brain/entities/lexicon.json)
-o2b brain entity merge       <keep> <drop> [--dry-run] [--expect-hash <hash>] [--force] [--json] - repair two entity pages that denote one subject (the doctor's duplicate-entity collision, or an opt-in entity-alias-candidate nomination): the preview renders the plan and echoes its plan-hash, apply re-plans and refuses before any write unless --expect-hash matches it, a TTY gets a y/N prompt and agents pass --force (--json refuses without it); the apply adds the old name as an alias on the survivor, archives the old page behind the destructive-snapshot gate, retargets inbound relation edges, and rewrites no claim, so the old name keeps resolving and a doctor re-run comes back clean
-o2b brain forget-source       --confirm now snapshots Brain/ before any deletion and reports the snapshot run id; dry runs take no snapshot
-o2b brain doctor              gains the `symlink-escape` error (vault-internal symlink resolving outside the vault root) and the `entity-label-malformed` warning (prune candidates); `--remediate` gains the auto-safe `harden-permissions` step (owner-only chmod for existing Brain/ files, idempotent, step-capped, dry-run first)
+o2b brain entity merge       <keep> <drop> [--dry-run] [--expect-hash <hash>] [--force] [--json] - repair two entity pages that denote one subject (the doctor's duplicate-entity collision, or an opt-in entity-alias-candidate nomination): the preview renders the plan and echoes its plan-hash, apply re-plans and refuses before any write unless --expect-hash matches it, a TTY gets a y/N prompt and agents pass --force (--json refuses without it); the apply adds the old name as an alias on the survivor, archives the old page behind the destructive-snapshot gate, retargets inbound relation edges, records what the old page was held apart from for the survivor (`pairs_held_apart` in the plan), behind the same recovery point, and rewrites no claim, so the old name keeps resolving and a doctor re-run comes back clean
+o2b brain forget-source       --confirm now snapshots Brain/ before any deletion and reports the snapshot run id; dry runs take no snapshot. Retired rules and archived texts that rest on what goes alone go too (`archive_entries` under `--json`). A text that stays is named with the reason (`kept_archive_entries`), and so is a source name that leads to no file (`unresolved_originals`; with `--folder` also one that can be more than one file). A rule the owner rejected stays and is listed under `mentions`, with `--folder` under `staying` with the reason. `<folder> --folder [--confirm --expect-hash <hash>] [--include-originals]` forgets what derives from the files of one folder of the vault alone, in two steps ([the brain store](brain-store.md), "Forgetting a folder"): the preview lists what goes, what stays with the reason, and a hash; the confirmation is [the owner's](#the-owners-commands) and needs that hash. A confirmed call that could not read every part of the brain store, or that left something, exits 1; a preview of a folder that could not read every part says so and gives no hash
+o2b brain doctor              gains the `symlink-escape` error (vault-internal symlink resolving outside the vault root; a warning when it leads into a version control or key folder) and the `entity-label-malformed` warning (prune candidates); `--remediate` gains the auto-safe `harden-permissions` step (owner-only chmod for existing Brain/ files, idempotent, step-capped, dry-run first)
 ```
 
 Extracted facts pass a deterministic durability gate before persisting: structural signals only (temp paths, progress counters, run-id and timestamp shapes, measurement-token dominance, exit-status shapes), extendable with `durability.denylist` regexes; rejections log `durability-skip` events and are surfaced by count in the route result. Entity labels are sanitized (`**Foo**` becomes `Foo`) and structurally validated at every intake boundary, with `entities.label_denylist` as the only vocabulary source. Since v1.80.0 the structural gate also learns from the store: entity creation consults the derived lexicon (`Brain/entities/lexicon.json`, dataset-hashed over the vault's own pages - no word list ships with the binary) and two more verdicts feed the existing heal triangle (`entity-label-malformed` findings plus `o2b brain entity prune`): a multi-token all-caps label with no prior stored occurrence (`shouted-heading`) and a caseful label whose every token is a learned common word (`function-word-run`) are refused at creation, while code-shaped labels (containing `_`, `.`, `/`, a digit, or internal uppercase) bypass both case rules, and labels in caseless scripts admit on the structural gate alone. The verdicts are advisory after admission: existing records are heal candidates, never auto-removed. Rebuild the lexicon with `o2b brain entity lexicon rebuild` after corpus edits; a stale, torn or expired artifact reads as absent, so admission degrades to today's structural behavior and never mis-rejects. Feedback writes that closely resemble a confirmed same-scope preference return a conflict advisory (and log `write-conflict-advisory`) while the write proceeds. Embedding-side: `embedding_prefix_query`/`embedding_prefix_passage` (env twins, e5 preset defaults) control instruction prefixes, invalid vectors are rejected with `EMBEDDING_INVALID_VECTOR`, and quota exhaustion surfaces as non-retriable `EMBEDDING_QUOTA_EXHAUSTED` with Retry-After-aware backoff for plain rate limits.
@@ -1441,6 +1653,8 @@ o2b brain tension             verify [<slug>] - read-only advisory decision-mode
 o2b brain authored-at-backfill  [--apply] - stamp authored_at on pre-1.33.0 session signals from their preserved turn instant; dry-run default, idempotent, never re-embeds; a page that cannot be read or changed safely is left as it is and named
 o2b brain session-grep        gains --since <time> and --before <time> bounds on turn time
 ```
+
+The successor you name is written as you name it: `--superseded-by` of `lifecycle tombstone` and `signal retire`, `--successor` of `lifecycle correct` and the pages of `lifecycle supersede` go into the other page without a question about their visibility. An open page that names a private successor shows its id to every reader of that page; leave the successor out, or mark the page `visibility: private`.
 
 Supersession is now consumer-aware: context packs inject only the tip of a supersedes chain under budget (an explicit historical flag keeps the whole chain), recall annotates superseded hits with their replacement, and the dream pass accelerates decay of low-recall superseded ancestors (`chain-decay` events). Decisions carry an optional commitment tier (`exploring | leaning | decided | locked`, also valid on preferences and theses) that renders in injected text in place of the raw confidence float when set. Every decision mutation and lifecycle transition appends an accountable `decision_change.v1` receipt (before, after, evidence, confidence delta, actor, reason code) with durable idempotency keys. Search results expose `authored_at` when the source turn carried an instant, and exact hybrid-score ties order newer-first.
 
@@ -1520,7 +1734,7 @@ lock's own budget like any lock changing hands.
 ### Trusted recall and memory write surface (since v1.35.0)
 
 ```text
-o2b doctor                    gains --readiness: nine functional probes (model-inference key resolvable, embedding provider loadable with model and dims, the recorded provider-consent decision named beside the provider environment variables still present (skipped when none is recorded, unknown when the record cannot be read), runtime-adapter construction, installed runtimes verified off disk through each adapter's own verify; since v1.64.0 every registered client command still resolvable - a proved-absent absolute path fails naming the client and `o2b install <target> --apply`, a relative path is unresolved because the client resolves it from its own working directory, an unresolvable bare name is unknown because the host spawns with its own PATH - and the workspace agent-instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) carrying the marker write-back contract block, conforming / missing-block / malformed-block / missing-clauses / absent / symlink / unreadable; a file without the block is graded skipped because the block is not installed, while a malformed or incomplete block fails; placement shadowing fails too: a host whose preferred instruction file carries no managed block while another candidate file carries the block (the host-to-file precedence table lives in `brain/writeback-contract.ts`: claude-code reads `CLAUDE.md`; codex, opencode and aider read `AGENTS.md`; gemini-cli reads `GEMINI.md`) is one fail finding naming the host, the file the host reads, the file carrying the contract and the same read-only recovery clause, so a workspace whose every per-file row is clean can still fail on where the contract was installed, and the fail census counts findings, not files; symlinked candidates keep their refused unknown treatment, and a workspace with no instruction file at all stays skipped because nothing installed is not a contract violation; and the optional decision-model config checked without sending anything - skipped when the feature is off, keyless or opted out, failing only an enabled config with an invalid value; since v1.95.0 the `client_versions` probe asks each detected agent client its version through its own version argv under the per-probe timeout, one row per target (`pass` with the raw first stdout line, `unknown` naming why - a thrown runner, a non-zero exit, a timeout, empty stdout - or `skipped` when the target has no version argv or no manifest entry), and an all-unknown probe keeps doctor at exit 6, never 1, because a version it cannot read proves nothing broken) with per-check timeouts and outcomes pass, fail with a reason, skipped-not-configured, or unknown-could-not-measure; a failure and an unmeasured probe exit with different non-zero codes (see "`o2b doctor` exit codes" below); without the flag output stays byte-identical
+o2b doctor                    gains --readiness: functional probes (model-inference key resolvable, embedding provider loadable with model and dims, the recorded provider-consent decision named beside the provider environment variables still present (skipped when none is recorded, unknown when the record cannot be read), runtime-adapter construction, installed runtimes verified off disk through each adapter's own verify; since v1.64.0 every registered client command still resolvable - a proved-absent absolute path fails naming the client and the command that writes its entry again (`o2b update --target <target> --force`, or the `o2b install` command of a host that works with another brain, of `generic`, and of every host when the brain that is checked is not the configured one; an entry whose missing path holds a part the host fills in is unknown and gets no command), a relative path is unresolved because the client resolves it from its own working directory, an unresolvable bare name is unknown because the host spawns with its own PATH - and the workspace agent-instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) carrying the marker write-back contract block, conforming / missing-block / malformed-block / missing-clauses / absent / symlink / unreadable; a file without the block is graded skipped because the block is not installed, while a malformed or incomplete block fails; placement shadowing fails too: a host whose preferred instruction file carries no managed block while another candidate file carries the block (codex, opencode and aider read `AGENTS.md`; gemini-cli reads `GEMINI.md`; Claude Code has the rules of "What keeps AGENTS.md from Claude Code" below) is one fail finding naming the host, the file the host reads, the file carrying the contract and the same read-only recovery clause, so a workspace whose every per-file row is clean can still fail on where the contract was installed, and the fail census counts findings, not files; symlinked candidates keep their refused unknown treatment, and a workspace with no instruction file at all stays skipped because nothing installed is not a contract violation; and the optional decision-model config checked without sending anything - skipped when the feature is off, keyless or opted out, failing only an enabled config with an invalid value; since v1.95.0 the `client_versions` probe asks each detected agent client its version through its own version argv under the per-probe timeout, one row per target (`pass` with the raw first stdout line, `unknown` naming why - a thrown runner, a non-zero exit, a timeout, empty stdout - or `skipped` when the target has no version argv or no manifest entry), and an all-unknown probe keeps doctor at exit 6, never 1, because a version it cannot read proves nothing broken) with per-check timeouts and outcomes pass, fail with a reason, skipped-not-configured, or unknown-could-not-measure; a failure and an unmeasured probe exit with different non-zero codes (see "`o2b doctor` exit codes" below); without the flag output stays byte-identical
 o2b brain morning-brief       renders recalled items as one chronological Recent activity timeline with a per-item structural type marker and a relative age label; the underlying JSON data arrays are unchanged
 ```
 
@@ -1642,9 +1856,9 @@ mutation.
 
 ```text
 o2b brain telegram-capture   run | catchup - explicit inbound capture runner (fetch-based long-poll getUpdates); gated by telegram_bot_token (env TELEGRAM_BOT_TOKEN) and the telegram_chat_allowlist chat-id allowlist (env TELEGRAM_CHAT_ALLOWLIST, empty accepts nothing); each accepted message becomes one staged capture note under Brain/captures/ with provenance; rejected updates log one decision each; catchup replays captures since the last acknowledged one; a missing token is a typed startup error
-o2b brain inbox-drain        [--apply] - walk staged captures, classify each structurally (URL-shaped body -> source reference, explicit obligation marker -> task, otherwise atomic idea), route on apply (source ingest, note in captured/, obligation open), archive processed captures, and report every item with action and reason; dry-run default writes nothing; rerun after apply is a no-op. Since v1.64.0 an applied idea route also stages its page's area-hub outcome in the repair lane's apply-gated store - an `area_membership` candidate for exactly one structurally validated hub, a `skip-no-hub` refusal for none, `skip-ambiguous-hub` listing every candidate for several - and a store failure aborts the drain loudly before the archive, so the still-staged capture makes a rerun recover it
+o2b brain inbox-drain        [--apply] - walk staged captures, classify each structurally (URL-shaped body -> source reference, explicit obligation marker -> task, otherwise atomic idea), route on apply (source ingest, note in captured/, obligation open), archive processed captures, and report every item with action and reason; dry-run default writes nothing; rerun after apply is a no-op. A private capture, and one with a `<private>` region, stays staged and is reported with the reason, because every route writes an open page. Since v1.64.0 an applied idea route also stages its page's area-hub outcome in the repair lane's apply-gated store - an `area_membership` candidate for exactly one structurally validated hub, a `skip-no-hub` refusal for none, `skip-ambiguous-hub` listing every candidate for several - and a store failure aborts the drain loudly before the archive, so the still-staged capture makes a rerun recover it
 o2b brain diarize            <entity> [--json] - entity profile skeleton plus one needs-llm-step envelope; the stated-vs-evidenced section is computed deterministically (stated claims versus evidence frequency and recency), every line carrying an evidence identity; unknown entity is a typed error
-o2b brain repair-lane        [--apply --confirm "apply repair"] - propose link-graph edges ordered by identity strength (explicit references, session continuity, same-topic evidence; inferred opt-in) under a confidence threshold and a hard per-run write cap; dry-run default; reruns after apply converge to zero writes. --apply plans first and then runs the paired graph-efficacy holdout harness over every edge that plan proposes, taking anchor and target from the edge itself: it reports graph lift (targets reachable only through the graph) apart from direct recall (targets already a 1-hop neighbour) and refuses the apply, writing nothing, when any target resolves to no durable-memory note or hydrates into no evidence. The refusal names the failing edges with their verdict and resolves its exit through the registered repair-holdout-unresolved diagnostic; --json carries the counts in an additive holdout object beside next_command. Dry-run does not evaluate the gate and its bytes are unchanged - it already names each unresolvable endpoint as a skip-missing-target decision. Explicit references pool page titles and frontmatter aliases; a mentioned term that exactly one page carries proposes an edge, and a term several pages carry proposes none - each (mentioning page, carrying page) pair is reported as a skip-ambiguous decision, never written, never counted against the write cap and never sent to the holdout gate. Since v1.64.0 the lane also merges the hub candidates and refusals `o2b brain inbox-drain` staged at intake (Brain/.state/repair-candidates.jsonl) with the graph-collected ones before planning, so a hub proposal made when a capture was routed reaches the same apply + confirm + holdout gate; refusals propose no edge and are never holdouts. The store keeps one record per routed page, prunes records whose page is gone, is reported by `o2b state status` as the `repair_candidates` surface, and a corrupt line is dropped and counted as `skipped_corrupt` on the drain report
+o2b brain repair-lane        [--apply --confirm "apply repair"] - propose link-graph edges ordered by identity strength (explicit references, session continuity, same-topic evidence; inferred opt-in) under a confidence threshold and a hard per-run write cap; dry-run default; reruns after apply converge to zero writes. --apply plans first and then runs the paired graph-efficacy holdout harness over every edge that plan proposes, taking anchor and target from the edge itself: it reports graph lift (targets reachable only through the graph) apart from direct recall (targets already a 1-hop neighbour) and refuses the apply, writing nothing, when any target resolves to no durable-memory note or hydrates into no evidence. The refusal names the failing edges with their verdict and resolves its exit through the registered repair-holdout-unresolved diagnostic; --json carries the counts in an additive holdout object beside next_command. Dry-run does not evaluate the gate and its bytes are unchanged - it already names each unresolvable endpoint as a skip-missing-target decision. Explicit references pool page titles and frontmatter aliases; a mentioned term that exactly one page carries proposes an edge, and a term several pages carry proposes none - each (mentioning page, carrying page) pair is reported as a skip-ambiguous decision, never written, never counted against the write cap and never sent to the holdout gate. A private target is not linked from an open page: the pair is reported as `skip-private-target`. Since v1.64.0 the lane also merges the hub candidates and refusals `o2b brain inbox-drain` staged at intake (Brain/.state/repair-candidates.jsonl) with the graph-collected ones before planning, so a hub proposal made when a capture was routed reaches the same apply + confirm + holdout gate; refusals propose no edge and are never holdouts. The store keeps one record per routed page, prunes records whose page is gone, is reported by `o2b state status` as the `repair_candidates` surface, and a corrupt line is dropped and counted as `skipped_corrupt` on the drain report
 o2b brain orphan-repair      [--apply --confirm "apply orphan repair"] - detach dangling session references from observation signals (the findings `o2b brain doctor` reports as `orphan-session-ref`, each naming this verb on its `fix` field); --apply removes ONLY the `session_ref` key from each signal's frontmatter, keeping the observation body, topic and every other field, and quotes the detached value in the report; dry-run default writes nothing, the exact confirmation phrase is required for apply, a hard per-run write cap bounds the run, and a rerun after apply converges to zero writes; the doctor pass never repairs; a page that cannot be changed safely is left as it is (`skip-unsafe`)
 o2b brain design-note        <topic> [--payload <json> | --payload-file <path>] [--agent <name>] [--json] - the one-shot sibling of `o2b brain panel`. Without a payload it is read-only: it grounds the topic in the vault's tension records, decision records and truth projections and prints the single needs-llm-step envelope the calling agent answers, naming any store the vault holds nothing in (which is not the same as a store that matched nothing). With a payload it validates the written note and commits it as Brain/decisions/design-<date>-<topic>.md. The note must weigh named alternatives and mark EXACTLY ONE recommended: zero and two-plus are both refused, and the refusal states the count. A second note for the same topic on the same day is refused, never overwritten
 o2b brain skill-proposals    page-candidates [--json] - read-only: gate the vault's user pages on the page-meta trio (core tier, non-stale lifecycle, high confidence) and an observed-reuse floor, skip any page an installed skill already covers, and return one needs-llm-step envelope per admitted page plus every skip with its reason
@@ -1678,7 +1892,7 @@ collisions instead of forking.
 
 ```text
 o2b brain state              set <aspect> <value> | get <aspect> | list | clear <aspect> - overwrite-only per-aspect operational-state lane under Brain/state/; writing an aspect replaces its canonical value; the lane never enters FTS/vector/graph and a retrieval-time barrier drops superseded exact-state rows from recall; Brain/pinned.md deliberately stays a searchable scratchpad
-o2b brain standing-rules     (CLI-only) show | set (--file <path> | --stdin) | clear [--project <name> | --harness <id> | --host <device id>] - the operator's standing rules, vault-wide or one scoped rule file. `set` replaces them with the text byte for byte, `clear` removes them. On a machine switched to the brain store they are entries of the store's `standing-rule` lane and the vault may have no `Brain/` folder, so this is how to change them there; elsewhere it writes `Brain/standing-rules.md` or the scoped file. No agent tool writes them
+o2b brain standing-rules     (CLI-only) show | set (--file <path> | --stdin) | clear [--project <name> | --harness <id> | --host <device id>] - the operator's standing rules, vault-wide or one scoped rule file. `set` replaces them with the text byte for byte, `clear` removes them. On a machine switched to the brain store they are entries of the store's `standing-rule` lane and the vault may have no `Brain/` folder, so this is how to change them there; elsewhere it writes `Brain/standing-rules.md` or the scoped file. No agent tool writes them. `set` and `clear` are [the owner's commands](#the-owners-commands)
 o2b search rerank-fit        sample recorded demand-log queries and correlate reranker scores against the base retrieval signal; verdicts fits | out_of_domain | inverted | inapplicable with a disable-or-swap recommendation; strictly read-only (probes disable cache and self-heal)
 ```
 
@@ -1931,7 +2145,10 @@ vault identity marker. These render as `[UNSURE]` lines and appear in
 `--json` under `uncertain`; they do not affect the exit code. A vault
 with no `Brain/` layer is now reported as a named `brain-root-absent`
 warning instead of `clean`, which means `o2b brain doctor --strict`
-exits 2 on an un-initialized vault where it previously exited 0.
+exits 2 on an un-initialized vault where it previously exited 0. Where
+there is a brain store beside such a vault, the warning is
+`store-not-connected` and names `o2b init --vault`; where that store has not
+arrived in full or cannot be read, it is `store-unreadable` with the reason.
 
 ### Write binding (since v1.43.0)
 
@@ -2207,7 +2424,7 @@ file under exit `0` can never be read as a machine that recorded nothing.
 ```text
 o2b brain hallways mine      [--min-co N] [--min-score X] [--limit N] [--min-sessions N] [--progress] - fold the mined-mention ledger into entity-to-session incidence and pairwise PMI; writes Brain/link-graph/hallways.json and the reviewable Brain/proposals/hallways.md
 o2b brain hallways show      read the proposals back
-o2b brain hallways promote   <family> <key> [--min-sessions N] - promote one association into the entity registry
+o2b brain hallways promote   <family> <key> [--min-sessions N] - promote one association into the entity registry; an open entity gets no link to a private one
 o2b brain hallways dismiss   <family> <key> - silence one key across future runs
 ```
 
@@ -2407,14 +2624,17 @@ The full rules are in [the MCP reference](mcp.md#source-distillation).
 
 The success line keeps its earlier form for a clean run over a local source
 and gains suffixes in this order: ` [untrusted_source]` when the page is
-in the untrusted lane, ` [bounded-local]` when an excerpt was stored, and
+in the untrusted lane, ` [bounded-local]` when an excerpt was stored,
 ` [quotes verified:V unquoted:U]` when spans were checked, where `V` is the
 number of spans verified in a block or in the source and `U` the number
-unquoted. `--json` adds `capture_scope` (always: `full-local`,
+unquoted, and ` [blocks cited:C/N]` when the source has marked blocks, `N` of
+them, of which the claims cite `C`. `--json` adds `capture_scope` (always: `full-local`,
 `bounded-local` or `url-only`) and, when spans were checked, `quotes`:
 `checked`, `verified_in_block`, `verified_in_source`, `unquoted`,
 `unpaired`, `findings` (each `{ claim, outcome, span }`, capped at 25 with
-`total`, `returned` and `truncated`).
+`total`, `returned` and `truncated`), and for marked blocks `coverage`:
+`blocks`, `cited`, `percent`, `uncited` (the first 50 ids), `uncited_total`
+and `unknown`.
 
 ### Non-Markdown sources (since v1.69.0)
 
@@ -2619,6 +2839,20 @@ Both keys share one grammar: a value with no slash is a bare name matched
 at any depth, a value with a slash is a vault-relative path matched
 exactly.
 
+A fixed core of folders is never indexed or listed, whatever the two keys say: the
+folder of the brain store, `.git`, `.hg`, `.svn` and `.jj`, and the folders
+that keep keys, `.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker` and
+`.password-store`, at any depth and in any case of their letters. No
+command, tool, pass or import changes a file there, except an export, which goes
+where you name it;
+`forget-source --include-originals` names an original it keeps for that
+reason (`kept_originals` under `--json`). Only the check whether a
+text names a private note may still look at the names and marks of Markdown
+pages in them. A link that leads into one of them is not
+followed; links to other places inside the vault are. The other defaults
+(`node_modules`, `.obsidian`,
+`.trash`, `.stversions`) are yours to give up with a list of your own.
+
 ```text
 o2b vault status              Walks the vault under the active policy; reports include / exclude counts, the declared include roots, and which rule or polarity refused each excluded path
 o2b vault inspect <relpath>   Point-check one vault-relative path; reports the scope verdict and which polarity refused it, the matched rule, source, whether the search index would admit the path, whether it exists on disk, and the write-binding verdict (none declared | admits | refuses)
@@ -2635,8 +2869,8 @@ indexer skips. The scope walker now applies the same admission filter the
 search walker has always applied, so the two answer alike.
 
 This changes the counts `o2b vault status` prints for a vault that holds
-the overwrite-only operational-state lane at `Brain/state/` - the one lane
-admission refuses today, because its rows are read directly and are
+the overwrite-only operational-state lane at `Brain/state/`. Admission
+refuses that lane, because its rows are read directly and are
 deliberately never surfaced through FTS, vector, or graph recall. The
 filter applies whether or not the vault declares `vault.include_paths`; a
 vault with no `Brain/state/` directory counts exactly as before.
@@ -2659,8 +2893,17 @@ separately. That is the same rule an ignore exclusion already followed.
 a path can be perfectly in scope and still never be indexed. `--json`
 carries `status` plus `reason` for the scope verdict (`ignored`,
 `not-included`, or `null`) and `index_admitted` plus `index_refusal` for
-the admission verdict (`exact-state-lane`, or `null` when the path is
-admitted). The human transcript prints an `index: not indexed (<reason>)`
+the admission verdict: `null` when the path is admitted, or one of these:
+
+- `brain-store`: the folder of the brain store
+- `fixed-core`: a version control or key folder
+- `exact-state-lane`: `Brain/state/`
+- `payload-store`: `Brain/.payloads/`
+- `source-archive-store`: the archive of ingested sources
+- `review-pending`: `Brain/pending/`
+- `no-place-in-vault`: a link that leaves the vault or leads to its root
+
+The human transcript prints an `index: not indexed (<reason>)`
 line under an included path whose admission was refused, and prints
 nothing there when the path is admitted.
 
@@ -2739,15 +2982,15 @@ interrupted migration at a time.
 
 Seven refusal classes, each a distinct repair:
 
-| Code                   | Refused because                                                                                                                                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind; or a folder above it is a link that leads outside the vault, where the move would delete files                                                                          |
-| `special_file`         | a FIFO, socket or device node, which has no bytes to copy; copying it would produce a plain file that only looks like the original                                                                                                  |
-| `destination_occupied` | the destination exists and is not an empty directory, or could not be examined or listed. Merging would make the manifest unable to say which files this migration put there                                                        |
-| `insufficient_space`   | the destination filesystem has less free space than the plan needs, or its free space could not be measured at all                                                                                                                  |
-| `reserved_namespace`   | the destination is inside the vault, an ancestor of it, the filesystem root, or the home directory itself. Every comparison is made over the REALPATH, so a symlink cannot smuggle the state tree back into the vault it is leaving |
-| `writer_lock_held`     | the search index writer lock is held by a live writer, or its state could not be determined. Bytes appended after this run hashed the index would land in neither copy - the one loss a digest cannot detect afterwards             |
-| `unreadable_surface`   | a declared surface, a directory in the tree, or a file in it could not be probed, listed or read. A tree this run cannot enumerate cannot be bound by a manifest, and an unbound file is not restorable                             |
+| Code                   | Refused because                                                                                                                                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind; or a folder above it is a link that leads outside the vault, where the move would delete files |
+| `special_file`         | a FIFO, socket or device node, which has no bytes to copy; copying it would produce a plain file that only looks like the original                                                                                                                         |
+| `destination_occupied` | the destination exists and is not an empty directory, or could not be examined or listed. Merging would make the manifest unable to say which files this migration put there                                                                               |
+| `insufficient_space`   | the destination filesystem has less free space than the plan needs, or its free space could not be measured at all                                                                                                                                         |
+| `reserved_namespace`   | the destination is inside the vault, an ancestor of it, the filesystem root, or the home directory itself. Every comparison is made over the REALPATH, so a symlink cannot smuggle the state tree back into the vault it is leaving                        |
+| `writer_lock_held`     | the search index writer lock is held by a live writer, or its state could not be determined. Bytes appended after this run hashed the index would land in neither copy - the one loss a digest cannot detect afterwards                                    |
+| `unreadable_surface`   | a declared surface, a directory in the tree, or a file in it could not be probed, listed or read. A tree this run cannot enumerate cannot be bound by a manifest, and an unbound file is not restorable                                                    |
 
 Every refusal names what was found AND the remedy. A surface an override put
 outside the vault is not a refusal: it is reported separately as left where
@@ -2818,14 +3061,14 @@ Everything else is refused by name and left exactly where it is: nothing
 this verb can do makes an operator's later edit recoverable, so the one
 thing it must never do is delete it.
 
-| Code                     | Left alone because                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `digest_mismatch`        | the destination copy has changed since the migration                                           |
-| `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes       |
-| `source_diverged`        | something has written the source path since the migration                                      |
-| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                             |
-| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it |
-| `leads_outside`          | a symbolic link stands on the way to one end of it                                             |
+| Code                     | Left alone because                                                                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `digest_mismatch`        | the destination copy has changed since the migration                                                                                                 |
+| `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes                                                             |
+| `source_diverged`        | something has written the source path since the migration                                                                                            |
+| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                                                                                   |
+| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it                                                       |
+| `leads_outside`          | a symbolic link stands on the way to one end of it                                                                                                   |
 | `not_a_state_path`       | no state of this tool lives there; a search index a setting had put there comes back when `OPEN_SECOND_BRAIN_SEARCH_DB` or `search_db_path` names it |
 
 Every entry is measured AGAIN at apply time, because a plan is a statement
@@ -2902,12 +3145,30 @@ o2b search "<query>"          Hybrid full-text + semantic search across the vaul
                               Text in ideographs and in the syllabic scripts written with them is expanded for FTS recall without polluting returned content
                               --profile fast|balanced|thorough picks a recall preset; no profile leaves ranking unchanged
                               --disclosure cards returns compact cards (path, title, score, snippet, line range) instead of full content; default full
+                              a hit names the section it stands in and its dates: filed (when the page came into
+                              the brain), authored (when it was written, `unknown` when nothing states it) and,
+                              where the text states one, content (when what it tells of took place), each with its source
+                              with --since the answer ends with `dated before the window:` when the text search found
+                              notes from before the start that name no end before it: at most three, newest first, with
+                              date, source of the date, path and title; --json gives them as `before_window`
                               --match-mode all|any picks the keyword match breadth: all (default) requires every
                               term, any matches a note carrying any one term; typed AND/OR/NOT/NEAR stay dropped
 o2b search expand             Drill one card: --chunk <id> (printed on the card) returns the fuller note and the raw chunk transcript, paged by --cursor; read-only
                               --visibility, --agent-scope, --session-scope and --project-scope repeat the card's search scopes: a page they withhold
                               from the search is refused here like an absent chunk (brain_search_expand takes
                               visibility, agent_scope, session_scope and project_scope)
+                              --section <heading path> returns only this section with its subsections; take the path a
+                              hit prints after `section:`. A path the note does not have is refused with exit code 2
+o2b search properties         List the frontmatter keys a search can filter by, each with its types, its values and the
+                              number of notes that hold each value; a count equals the notes that filter admits.
+                              Without --key the ten most frequent values of a key are shown, --key K lists them all;
+                              --min-count N leaves rarer values out
+o2b search comments           List the closed HTML comments of the notes with path and line, those in code fences left
+                              out; --text T keeps the comments that hold this exact text, case included.
+                              Both listings are read-only, leave out the records of the brain store, and take
+                              --visibility, --agent-scope, --session-scope, --project-scope, --limit (default 50),
+                              --cursor and --json. A search for one of the two words alone is
+                              `o2b search query properties` or `o2b search query comments`
 o2b search feedback           Record explicit recall feedback for one result
                               (--query Q --result <path> --verdict up|down; one JSON event file
                               under Brain/search/feedback/, learned weights refresh deterministically)
@@ -2921,13 +3182,19 @@ o2b search reindex            Rebuild the SQLite + FTS5 index from scratch
                               A rebuild that cannot park the live index because both parked names
                               (.bak and .old) are held and neither can be released refuses BEFORE it
                               builds: the answer comes without a full build and no staging index is
-                              written; a live index that fails its integrity check is still replaced
-                              by the parked .old, as before; the refusal names the
+                              written; one of the indexes is released when another one that passes
+                              its check holds at least as many stored embeddings, a live index
+                              that fails its check included; the refusal names the
                               o2b search set-aside command that frees a name
                               A parked index the rebuild keeps is named at the end (path, size,
                               why, and the step that releases it; --json kept_parked_indexes)
                               --force-cost bypasses the embedding cost gate for this run (since v0.36.0)
                               --embeddings computes vectors; --concurrency N, --db PATH, --verbose
+                              Where indexed notes stand under a path that is there and cannot be read, the rebuild
+                              stops before it embeds anything: exit code 1, INDEX_SOURCE_UNREADABLE, up to twenty
+                              paths on stderr, and the live index stays as it was. --skip-unreadable publishes the rebuilt
+                              index without those notes; it is refused with --cron-template, whose script
+                              does not hold it
                               --cron-template prints a periodic-reindex cron recipe on stdout and
                               writes nothing at all (no index run, no file, no scheduler entry)
                               --interval <N>m|h|d sets that recipe's cadence, default 30m; an interval
@@ -2941,11 +3208,18 @@ o2b search reindex            Rebuild the SQLite + FTS5 index from scratch
                               id; set by the detached post-upgrade rebuild, whose streams are all
                               ignored, and whose parent mints the id so the two rows pair without a
                               machine-local pid
+                              --unrecorded marks such a run started by a request that may only read:
+                              the same rebuild, with no metric row and no device id made for one
 o2b search index              Incrementally update the index; --embeddings computes vectors, --progress watches it
+                              Notes under a folder or file that is there and cannot be read stay in the index, and
+                              the report names the path. For index, reindex and status --json lists such paths in
+                              `unread` (path, kept, message; for a rebuild also left_out), absent when there are none
                               --force-cost bypasses the embedding cost gate (since v0.36.0)
                               --freshen <token> [--freshen-state <dir>] is the background run freshen on
                               read starts (since v1.76.0): lowered priority, no output, outcome in
                               <dir>/freshen-state.json; meeting another index writer is a skip
+                              --unrecorded marks a run a request that may only read started: the
+                              same run, with no metric row and no device id made for one
 o2b search vector-backfill    Run the vector phase ALONE for indexed chunks that have no vector -
                               no vault walk, no re-chunking, no frontmatter pass (since v1.43.0).
                               Dry-run by DEFAULT: it counts the pending chunks, reports the
@@ -3000,7 +3274,9 @@ o2b search status             Index status; an index on an older schema is upgra
                               in-place upgrade that fails - the failure that stopped it is kept as
                               the cause, while an index another writer holds stays a lock error;
                               parked_indexes lists each parked .bak/.old beside the index with its
-                              size, whether a rebuild keeps it, why, and the step that releases it
+                              size, whether a rebuild keeps it, why, and the step that releases it;
+                              when the next rebuild is refused because neither may go, that step is
+                              the o2b search set-aside command that frees a name
                               since v0.36.0 also reports the active embedding
                               signature (<provider>:<model>:<dimension>) and a refresh-cost estimate
                               Since v1.72.0 the estimate is null and printed as `price unknown` when
@@ -3170,8 +3446,10 @@ o2b search schema check       Re-derive the artifact and compare it with the com
 decision model and its `decision_model_*` config; see
 [`docs/decision-models.md`](decision-models.md). The `openai-compat` kind
 sends an endpoint only the candidates that may leave this machine: no private
-page, no tension that quotes a private note, and no text of a `<private>`
-region. A candidate that is not sent keeps its place in the order.
+page, no page that repeats a private one, and no text of a `<private>`
+region; an endpoint on another machine also gets no page whose visibility
+[cannot be told](#private-text-and-embeddings). A candidate that is not sent
+keeps its place in the order.
 
 `o2b brain doctor` checks the rerank configuration (since v1.66.0)
 whenever `search_rerank_enabled` is on with the `openai-compat` kind. The
@@ -3228,7 +3506,8 @@ so there is no separate lane field that could drift from it:
 | `semantic-vec-extension-unavailable` | sqlite-vec is not loaded on this machine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `semantic-capability-blocked`        | the configured semantic capability blocks the vector lane; `detail.tier` names the rung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `semantic-cost-unpriced`             | the embedding model has no known price and `embedding_cost_gate_usd` is positive, so the query embed of a caller that is not local was refused before any provider call and the semantic lane did not run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `semantic-query-truncated`           | the query was longer than the effective embedding input window, so the semantic lane searched a cut prefix of it; `detail.windowTokens` is the window                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `semantic-query-shortened`           | the query has 500 characters or more, or exceeds the embedding input window, so the semantic lane searched for its last question, or for its last sentence or its end when it asks none, while the keyword lane used all of it; `detail.queryChars` and `detail.embeddedChars` are the two lengths                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `semantic-query-truncated`           | the text to embed was longer than the effective embedding input window, so the semantic lane searched only the end of it; `detail.windowTokens` is the window                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `semantic-query-empty-fit`           | the instruction prefix alone fills the effective embedding input window, so no part of the query was left to embed and the semantic lane did not run; `detail.windowTokens` is the window                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `semantic-provider-unavailable`      | the embedding provider could not answer; `detail.category` carries the error category                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `semantic-empty-query-vector`        | the provider answered with an empty query vector                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -3302,6 +3581,90 @@ With neither a degradation nor a corpus statement, the line is exactly
 what it always was. The English sentences belong to the transcript alone;
 the machine surfaces carry codes.
 
+### Private text and embeddings
+
+An embedding provider on another machine is not sent private text. These
+stay here and are found by their words, not by their meaning:
+
+- pages marked `visibility: private`, or with an `access`,
+  `confidentiality` or `sensitivity` mark that says `private`, `secret` or
+  `confidential`;
+- pages whose visibility cannot be told: an unreadable file, a quoted or
+  unusually written key, a nested or unfinished value, `private` among
+  other words in one value (`visibility: private, team` without brackets),
+  a mark in a frontmatter block that stands after a title, a comment or
+  another block, or in a file whose conflict markers stand around all of it.
+  `o2b brain doctor` names these pages (`visibility-unclear`);
+- a page that repeats another one, while that page is private, its
+  visibility cannot be told, or it has a `<private>` region: a tension, a
+  pledge, a distillation, the summary of an ingested source;
+- the logs, the compiled digests, the lists the product writes over the vault
+  (the page index, the bridge and hallway proposals, the clusters, the
+  forecasts, the triggers, the reports of the nightly pass) and the records of
+  the brain store;
+- the text inside `<private>...</private>` on a page that is otherwise sent.
+
+Other `visibility:` words, such as `team`, and an `owner:` do not make a
+page private, here as elsewhere. A tag or an alias that happens to be one of
+these words does not either.
+
+The same rule decides what a reranker and a [decision
+model](decision-models.md#privacy-what-leaves-the-machine) on another machine
+are sent.
+
+What this rule cannot do:
+
+- It recognises a mark by the form of the frontmatter. A mark in a form that
+  no frontmatter has is plain text of the page. `o2b search status` counts
+  the pages that stay out; write `visibility: private` in a frontmatter block
+  at the top of the file to be sure of a page.
+- It holds back a page you meant to be open when its mark is written in an
+  unusual way. Such a page is closed to a remote reader as well, who gets the
+  answer a missing page gives; on this machine you read it as before. Write the
+  mark plainly, for example `visibility: team`, or take it out to open the page.
+- It does not know text that was copied by hand, or that an agent wrote in
+  its own words into another page. Mark that page as well.
+- A distillation or a summary whose source is an address, a file outside the
+  vault or a deleted page is judged by its own mark.
+- What an `@o2b` marker says has the visibility of its note, and is private
+  inside a `<private>` region: the signal, the fact and the skill draft are
+  written that way, and the rules and skills made of them keep it. This holds
+  from the release that brought it. Signals, rules and skills written before
+  are not changed; mark the ones that came from a private note.
+- A request that is repeated after an error of the provider carries the text
+  that was judged before the first attempt.
+
+The address in `embedding_base_url` decides what another machine is. Only
+`localhost`, `127.0.0.1` and `::1` are this machine; an address of the
+local network or a tailnet is not. A loopback address counts as another
+machine while a proxy variable (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`)
+is set and `NO_PROXY` or `no_proxy` does not name that host or `*`; when
+both are set, both have to. A redirect is never followed. With a provider on
+this machine, the offline `local` one included, every page is embedded as
+before.
+
+A page that becomes private keeps the vector it has: it lies in the index
+on this machine, and search shows the page only to a reader who may see
+it. No new text of it is sent, so after an edit or a rebuild the page is
+found by words. A page that becomes public is embedded by the next run
+that computes embeddings. Text that an earlier release sent cannot be
+called back; ask the provider about deletion.
+
+`o2b search index`, `status`, `check`, `vector-backfill` and `o2b brain
+doctor` say how many pages stay out and why, as a count without names, and
+do not count them as missing. `--json` carries the count as
+`embeddings_withheld` (index), `embedding_withheld` (status) or `withheld`
+(check, backfill). A caller on another machine is told neither this count nor
+the totals of chunks and vectors it could be worked out from. A page that was
+edited after the last index run is not sent by a backfill: it waits for `o2b
+search index --embeddings`, and the backfill counts it as
+`changed_since_index`.
+
+In a hybrid search a page that stays out is ranked by its words in place
+of the missing vector, and its `reasons` say `semantic_stand_in`.
+
+### Embedding settings
+
 Embedding providers (since v0.36.0): `embedding_provider` accepts the
 built-in `openai-compat`, the offline `local` feature-hashing embedder
 (no cloud, no key, no model download; `embedding_dimension` default 256),
@@ -3373,10 +3736,22 @@ keyword only and name the code on their local audit line
 (`retrieval_degraded`). Declare the price (`0` for a free self-hosted
 model) to bring the semantic lane back.
 
-The same gate fits the query to the model's input window before it is
+The same gate chooses what of a long query is embedded. A query of 500
+characters or more, or one longer than the model's input window, is
+embedded by its last question; without a question by its last sentence,
+without either by its end. A question or a sentence counts from two words
+on. A line break ends a sentence, unless the next line begins in lower
+case. The keyword lane still uses the whole query, and a query that is
+one single sentence is shortened by the window only. When a query was
+shortened, a warning says so, and the trail
+records `semantic-query-shortened` with `detail.queryChars` and
+`detail.embeddedChars`. A passage declared in a `vec:` or `hyde:` lane is
+shortened by the window only.
+
+The gate then fits this part to the model's input window before it is
 sent. The effective window is `embedding_input_window_tokens` when set,
 then the window the curated model table declares, then unknown; an
-unknown window cuts nothing. The cut counts the instruction prefix the
+unknown window cuts nothing. The end of the part is kept. The cut counts the instruction prefix the
 provider sends, is made at a code-point boundary under the conservative
 token estimate, and is disclosed: a warning names the window and how much
 of the query was embedded, and the trail records
@@ -3834,6 +4209,33 @@ and unmeasured for a document the index holds no frontmatter chunk for.
 `o2b search check` reports the unmeasured population rather than counting
 it as declaring nothing.
 
+### A misspelled `visibility` key
+
+A page with `visiblity: private` in its head is open to every reader, while
+its author believes it closed. A key that is nearly `visibility` is
+therefore refused when a note is created or updated, one by one or in a
+batch, and in a write session. Nothing is written, and the answer names the
+key and the word that was meant:
+
+```text
+frontmatter key "visiblity" restricts no reader: did you mean "visibility"?
+```
+
+- One edit away from `visibility` is always refused; two neighbouring letters
+  that changed places count as one edit. Two edits away is refused when the
+  key begins with `vis`, `viz` or `vsi`. `visible`, `viability` and
+  `visibility_scope` are words of their own and are accepted.
+- A key one edit away from `access`, `confidentiality` or `sensitivity` is
+  refused only with a value that would close the page, such as `private`.
+- A page head at the beginning of the body is asked in the same way, because
+  such a head can close the page too.
+- An update cannot set `visibility` either; the answer says to edit the note
+  directly.
+
+Pages that exist, and pages an import of a graph or a bundle writes, are not
+refused. The page lint reports them as an error, `misspelled-visibility-key`,
+so `o2b brain validate --paths <path>` exits 1.
+
 ### The content class (since v1.92.0)
 
 ```text
@@ -3889,6 +4291,8 @@ Every export that writes a FILE - `brain export`, `brain explorer --export`,
 `brain bank-export`, `brain graph-export`, `brain okf-export`,
 `export-config`, `install --out` - runs the shared redactor over its bytes
 before they land, and prints a notice on stderr when it removed something.
+All of them but `install --out`, which writes a host's registration, also hide
+[the words you declare](#words-you-declare-to-be-hidden).
 
 **The widest of them is `brain export --format transcripts-jsonl`** (since
 v1.50.0), and it is worth naming apart from the other six. The rest carry
@@ -3918,13 +4322,13 @@ text, so the chunk comes back unfindable while the index reports success.
 The full decision record for each is `src/core/egress/registry.ts`, keyed
 by the id below.
 
-| id                               | verb                                     | what leaves                                                                                                                                        | when it can happen                                                                                                                |
-| -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `search-embedding-openai-compat` | `o2b search index` / any reindex         | every indexed chunk BODY, verbatim, plus any fields declared in `embedding_extra_body`                                                             | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
-| `search-embedding-zeroentropy`   | `o2b search index` (zeroentropy profile) | the same chunk bodies, to a second vendor's embed endpoint                                                                                         | same gate, when that provider profile is selected                                                                                 |
-| `search-rerank-cross-encoder`    | `o2b search --rerank`                    | the QUERY plus the top-of-pool candidate DOCUMENTS - vault text the embedding path may never have seen, chosen by relevance to what you just asked | only with a reranker endpoint configured                                                                                          |
-| `brain-telegram-capture`         | `o2b brain telegram-run`                 | reply text POSTed to the Telegram Bot API; the `/catchup` reply is composed from vault content                                                     | only while the runner verb is running; an install that never starts it never reaches this path                                    |
-| `research-external-fetch`        | `o2b brain research`                     | an agent-composed search query (not a page body) to the configured research provider                                                               | key-gated: with no key set every call is a typed `disabled` error                                                                 |
+| id                               | verb                                     | what leaves                                                                                                                                                         | when it can happen                                                                                                                |
+| -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `search-embedding-openai-compat` | `o2b search index` / any reindex         | the BODY of every indexed chunk that may leave the machine ([private text stays](#private-text-and-embeddings)), plus any fields declared in `embedding_extra_body` | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
+| `search-embedding-zeroentropy`   | `o2b search index` (zeroentropy profile) | the same chunk bodies, private text left out the same way, to a second vendor's embed endpoint                                                                      | same gate, when that provider profile is selected                                                                                 |
+| `search-rerank-cross-encoder`    | `o2b search --rerank`                    | the QUERY plus the top-of-pool candidate DOCUMENTS - vault text the embedding path may never have seen, chosen by relevance to what you just asked                  | only with a reranker endpoint configured                                                                                          |
+| `brain-telegram-capture`         | `o2b brain telegram-run`                 | reply text POSTed to the Telegram Bot API; the `/catchup` reply is composed from vault content                                                                      | only while the runner verb is running; an install that never starts it never reaches this path                                    |
+| `research-external-fetch`        | `o2b brain research`                     | an agent-composed search query (not a page body) to the configured research provider                                                                                | key-gated: with no key set every call is a typed `disabled` error                                                                 |
 
 Semantic search, reranking, Telegram capture and research are all off
 until you configure an endpoint, so a default install has no network
@@ -3965,6 +4369,140 @@ and a refused body is not sent. The same holds for
 `decision-model-llm-emulation`, the optional uncalibrated route that sends
 that state to an OpenAI-compatible chat model and only when the operator
 names it (`docs/decision-models/providers.md`).
+
+## Words you declare to be hidden
+
+The built-in rules find what has the shape of a secret: a key, a token, a
+password beside its name. They cannot know that a client's name or the name
+of a server is confidential. You name such words yourself, on each machine:
+
+```bash
+o2b brain redaction add "acme*"
+o2b brain redaction add "*.corp.example" --except "docs.corp.example"
+o2b brain redaction check "The acme-billing job runs on db01.corp.example"
+o2b brain redaction list
+o2b brain redaction remove 2
+```
+
+`add` and `remove` are [the owner's commands](#the-owners-commands). `list`
+and `check` are open to everyone, `check` shows a text as an export would show
+it and which entry hid what, and no MCP tool reads or changes the list. Exit
+codes: `0` done, `1` the list or the configuration cannot be used, the pattern
+is there already or a limit of the list is reached, `2` a usage error or a
+pattern or an exception that cannot be used.
+
+**A pattern.** Letters and digits stand for themselves, in any case, and so do
+`_`, `-`, `.`, `@`, `+`, `'` and `&` inside a word.
+
+| Sign  | Meaning                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `#`   | one digit                                                                                                                          |
+| `*`   | any run of letters, digits, `_` and `-`; at the beginning or the end of a word, or once between two pieces of it                   |
+| space | white space between two words, or one `-`, `_` or `+`; `north wind` finds `north-wind`, and `NorthWind` needs a pattern of its own |
+
+A match begins and ends where a word does, and `_` and `-` end a word too:
+`acme` hides a part of `acme-billing` and nothing of `acmeish`. So each word of a
+pattern begins with a letter, a digit or `#`, also behind a `*`: `acme` finds
+`_acme` already, and `_acme`, `*-acme` and a `*` alone are refused. At the beginning
+of a pattern a `*` ahead of `.`, `@`, `+`, `'` or `&` takes at least one character:
+`*.corp.example` finds `www.corp.example`, and `corp.example` finds that name
+wherever it stands. A `*` before or
+behind another word leaves that word its place: `acme* corp` hides `acme-x-corp`
+as a whole. Characters that
+a link or a JSON text writes in another way are read first, so `acme` is found
+in `Big%20Acme.md`. At least three letters or digits of a pattern stand for
+themselves, or two when one of them is an ideograph, a sign that is a word of its
+own. Such a sign needs no border, and no `*` stands in a word that holds one. In
+other writings without spaces a word is found only where it stands alone; `check`
+shows what is found. An exception may be shorter. A list holds at most 50 patterns with 16 exceptions each; a pattern or an
+exception has at most 100 characters and four words, and all together have at
+most 2000 characters. An exception takes back matches of its own pattern only:
+no pattern and no exception makes the built-in rules hide less.
+
+**Where the words are hidden.**
+
+- In everything an export writes: `brain export`, `brain bank-export`,
+  `brain board export`, `brain continuity export`, `brain explorer --export`,
+  `brain graph-export`, `brain knowledge-pack export`, `brain okf-export` and
+  `export-config`. Each spelling gets a number of its own for the whole
+  command, `(redacted-1)`, `(redacted-2)`, in ids, paths, links and file names
+  too, so a link still meets its page. `Acme` and `acme` are two spellings: a
+  link written in other letters than its page gets another number. An encoded
+  link gets the encoded form of its page's new name, `(redacted-1%29`. A field name
+  that is one plain word stays, and a line on stderr says how many hold a
+  declared word.
+- In every call of a [decision model](decision-models.md), a model on this
+  machine included.
+- In what the brain stores beside your memory: the rows of the activity and
+  session records, the details of the audit rows, parked tool results with
+  their previews, stored payloads, and the last prompt kept beside the context
+  prepared for a session. The words read `(redacted)` there. The
+  names of pages, links, paths, ids, numbers and the names of agents, tools
+  and projects stay, so that no row points at nothing, and so does a field that
+  names a file, a source, a link or a time. A field such as `status` or `action`
+  stays when it holds one word, and hides the word in a sentence. In a running
+  text, a stored payload included, only the target of a link and the path of a
+  note stay.
+
+**Where they are not hidden.**
+
+- Your memory itself is not changed: notes, rules, signals, the handoff note,
+  the pinned context and the archive of sources keep the words, and so does a
+  memory a host hands over, which a rule is made from, and the context prepared
+  for a session, which quotes your memory. Tools answer with them, on
+  this machine and over HTTP.
+- An event of a session waits with its words, for a moment as a rule, in [an
+  outbox](how-it-works.md#how-an-event-survives) only you can read, because a rule
+  is made from it. One older than 14 days is deleted by a later capture of a
+  session on the machine. The rows made from it hide them.
+- A dream session gives your agent the texts it works on as they are, and an agent
+  with a hosted model sends them to its provider.
+- An embedding endpoint, a reranker, Telegram and a research provider get the
+  same text as before; see [the table
+  above](#what-leaves-the-machine-unscanned-network-egress).
+- The name you give a knowledge pack with `--name` stays as you typed it, and
+  an error message may repeat what was typed.
+- The sealed bundle of `o2b brain secret export` keeps the names of its
+  entries and the commands each may be used for, because an import needs them.
+- The file `o2b install --out` writes is a setup of this machine and stays as it
+  is.
+- Words the program itself writes stay in two exports: the time of `brain board
+  export` with the column, kind and state of an item and why it is listed, and the
+  id, kind, time, speaker, mode of search and duration of a record in `brain
+  continuity export`.
+- A bundle written with `--force` over an earlier one leaves the files it does not
+  write, with the text they had. `okf-export` and `knowledge-pack export` name them
+  on stderr each time, and a pack with such a file fails its integrity check.
+  Delete them before you share the folder, or export to an empty one.
+- What was stored before you added a pattern stays as it is. An export hides
+  the words in it.
+
+**An export made with a list is no backup.** The hidden words cannot be
+brought back from it. Copy the brain itself to back it up.
+
+**Where the list is kept.** It is the key `secret_patterns` of the machine
+configuration, a JSON list, and its value is hidden wherever the configuration
+is printed. No variable, no brain setting and no file of the vault holds it, so
+a synced vault or a project folder cannot change it, and another machine needs
+its own list. `--config` and `OPEN_SECOND_BRAIN_CONFIG` reach another
+configuration file, which has a list of its own. An agent with a shell can edit
+that file.
+
+**A damaged entry stops nothing.** An entry that was edited by hand and cannot
+be used is skipped, an export says on stderr how many there are, and
+`o2b brain redaction list` says what is wrong with each. `o2b brain doctor`
+warns with `redaction-pattern-unusable` and the numbers of the entries. An entry
+behind the limits of a list is not used either, and both name it. When the value
+is no list at all, no declared word is hidden, the doctor and each export say so,
+and `add` and `remove` refuse to overwrite it: write it as a JSON list on one line
+of the file, or delete the key with its value. What stands on the lines
+below the key, up to the next key, counts as its value: a list of JSON over
+several lines is read, one of items that begin with `-` is no list of JSON and is
+named like any other. A line with a colon that is no item, bracket or field of an
+entry is a key of its own, an address such as `https://acme.example` too, so look
+at `o2b brain redaction list` after you edited the file by hand. The next command
+that writes the configuration puts the lines of the list on one and keeps their
+words. An empty value with nothing below it is an empty list.
 
 ## Decision model (optional)
 

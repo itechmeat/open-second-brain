@@ -86,12 +86,13 @@ test("skills_attach is registered in the full tool table", () => {
 const RELEASE_QUERY = "cut the release notes and publish";
 const USAGE_FLAG_ENV = "OPEN_SECOND_BRAIN_SKILLS_ATTACH_USAGE_ORDERING";
 
-function writeSkill(name: string, description: string): void {
-  const dir = join(tmp, "skills", name);
+function writeSkill(name: string, description: string, mark = ""): void {
+  // No file system of Windows takes a colon in a name.
+  const dir = join(tmp, "skills", name.replace(":", "-"));
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`,
+    `---\nname: ${name}\ndescription: ${description}\n${mark}---\n\n# ${name}\n`,
   );
 }
 
@@ -233,4 +234,83 @@ test("deriveSkillUsage runs exactly once per attach call when on, never when off
   } finally {
     spy.mockRestore();
   }
+});
+
+// --- retired skills ---
+
+test("skills_attach offers only the replacement of a retired skill", async () => {
+  writeReleaseSkills();
+  flagConfig(false);
+  const query = "use release-alpha to cut release notes and publish";
+  const offered = async (): Promise<{ block: string; names: string[] }> => {
+    const result = (await attach().handler(ctx, { query })) as {
+      block: string;
+      skills: Array<{ name: string }>;
+    };
+    return { block: result.block, names: result.skills.map((s) => s.name) };
+  };
+  expect((await offered()).names).toEqual(["release-alpha", "release-daily"]);
+
+  writeSkill(
+    "release-alpha",
+    "Cut a software release: bump the version, tag, publish and write notes.",
+    "deprecated: Use release-daily\n",
+  );
+  const after = await offered();
+  expect(after.names).toEqual(["release-daily"]);
+  expect(after.block).not.toContain("release-alpha");
+});
+
+/** `count` invocations of `skill`, a second apart, the last one just now. */
+function recentUse(skill: string, count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: "skill_invoked" as const,
+    createdAt: new Date(Date.now() - (i + 1) * 1000).toISOString(),
+    sourceRefs: [{ id: `sess:${skill}:${i}` }],
+    payload: { skill, agent: "claude", tool: "get_skill" },
+  }));
+}
+
+test("the recorded use of a retired skill does not move the usage order of the others", async () => {
+  const release = "Cut a software release: bump the version, tag and publish.";
+  writeSkill("release-alpha", `${release} Notes.`);
+  writeSkill("release-daily", release);
+  for (const name of ["helper-one", "helper-two", "helper-three", "helper-four"]) {
+    writeSkill(name, `Tending the ${name} plants weekly.`);
+  }
+  // The largest count among the known skills is the measure of every
+  // weight: while the old skill counts, release-daily weighs too little to
+  // pass the better match.
+  appendContinuityRecords(ctx.vault, [
+    ...recentUse("release-daily", 1),
+    ...recentUse("release-old", 2000),
+  ]);
+  flagConfig(true);
+  const offered = async () =>
+    (
+      (await attach().handler(ctx, { query: `${RELEASE_QUERY} with notes` })) as {
+        skills: object[];
+      }
+    ).skills;
+  const absent = await offered();
+
+  writeSkill("release-old", release, "deprecated: true\n");
+  expect(await offered()).toEqual(absent);
+  expect(absent).toMatchObject([{ name: "release-daily" }, { name: "release-alpha" }]);
+});
+
+test("the recorded use of a retired skill is not credited to the skill its name ends with", async () => {
+  const release = "Cut a software release: bump the version, tag and publish.";
+  writeSkill("release-alpha", release);
+  writeSkill("release-daily", release);
+  for (const name of ["helper-one", "helper-two", "helper-three", "helper-four"]) {
+    writeSkill(name, `Tending the ${name} plants weekly.`);
+  }
+  writeSkill("team:release-daily", release, "deprecated: true\n");
+  appendContinuityRecords(ctx.vault, recentUse("team:release-daily", 20));
+  flagConfig(true);
+  const { skills } = (await attach().handler(ctx, { query: RELEASE_QUERY })) as {
+    skills: object[];
+  };
+  expect(skills).toMatchObject([{ name: "release-alpha" }, { name: "release-daily" }]);
 });

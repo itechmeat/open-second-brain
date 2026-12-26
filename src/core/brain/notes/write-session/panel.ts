@@ -17,6 +17,8 @@ import { join } from "node:path";
 
 import {
   WriteSessionRequestError,
+  assertSessionTargetReadable,
+  assertTargetAccepted,
   commitArtifact,
   loadLiveSession,
   recordFailedAttempt,
@@ -32,7 +34,7 @@ import {
 } from "./engine.ts";
 import { createWriteSession, saveWriteSession } from "./store.ts";
 import { loadPersonas } from "./personas.ts";
-import { inspectExistingTarget, validateTargetPath } from "./validate.ts";
+import { assertUnsettledFileAtReach, inspectExistingTarget } from "./validate.ts";
 import { formatFrontmatter } from "../../../vault.ts";
 import {
   heldLegacyPanelName,
@@ -74,6 +76,8 @@ export interface OpenPanelSessionInput {
   readonly requireReview?: boolean;
   readonly retryCap?: number;
   readonly ttlMs?: number;
+  /** Whether the caller may read a vault-relative page; absent, it may read every page. */
+  readonly readable?: (rel: string) => boolean;
   readonly now?: string;
 }
 
@@ -90,16 +94,11 @@ export function openPanelSession(
   const personas = selectPersonas(loadPersonas(vault), input.personas);
   const now = resolveNow(input.now);
   const targetPath = input.targetPath ?? defaultPanelTarget(vault, topic, now.slice(0, 10));
-  const targetErrors = validateTargetPath(targetPath);
-  if (targetErrors.length > 0) {
-    throw new WriteSessionRequestError(
-      `target rejected: ${targetErrors[0]!.message}`,
-      targetErrors,
-    );
-  }
+  assertTargetAccepted(vault, targetPath);
   // Below local reach a session is never opened on a target the store
   // holds in `private`, as for an artifact session (`engine.ts`).
   assertLaneWriteAtReach(vault, [join(vault, targetPath)]);
+  assertSessionTargetReadable(vault, targetPath, input.readable);
   const first = personas[0]!;
   const expiresAt = new Date(Date.parse(now) + (input.ttlMs ?? DEFAULT_TTL_MS)).toISOString();
   const record = createWriteSession(vault, now, input.readDeviceId, (id) =>
@@ -184,6 +183,7 @@ export function submitToPanelSession(
   // anything of this submit - the step, a failed attempt, the metric, the
   // parked record - is written, as `submitToSession` does.
   assertLaneWriteAtReach(vault, [join(vault, session.targetPath)]);
+  assertUnsettledFileAtReach(vault, join(vault, session.targetPath));
   const errors = validateStepText(input.text);
   if (errors.length > 0) {
     return recordFailedAttempt(vault, session, errors, now);

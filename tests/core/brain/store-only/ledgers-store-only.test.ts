@@ -7,7 +7,7 @@
  * reader returns the row from it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -365,6 +365,24 @@ describe("a switched machine writes every ledger to the store only", () => {
     );
     switchDevice(env.storeRoot);
     expect(lineageGapSessionIds(env.vault).has("s-before")).toBe(true);
+  });
+
+  test("a legacy folder that leads into a key folder does not hide the gaps of the machine", () => {
+    env = makeStoreEnv("o2b-lineage-gap-core-", { dualWrite: false });
+    const legacy = dirname(sessionLineageGapsPath(env.vault));
+    switchDevice(env.storeRoot);
+    const gaps = sessionLineageGapsPath(env.vault);
+    const recordedAt = new Date().toISOString();
+    mkdirSync(dirname(gaps), { recursive: true });
+    writeFileSync(
+      gaps,
+      `${JSON.stringify({ sid: "s-own", at: recordedAt, rat: recordedAt, event: "SessionStart", reason: "store_write_failed" })}\n`,
+    );
+    mkdirSync(join(env.vault, ".ssh"));
+    rmSync(legacy, { recursive: true, force: true });
+    mkdirSync(dirname(legacy), { recursive: true });
+    symlinkSync(join(env.vault, ".ssh"), legacy, "junction");
+    expect(lineageGapSessionIds(env.vault).has("s-own")).toBe(true);
   });
 });
 

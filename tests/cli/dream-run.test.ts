@@ -35,6 +35,7 @@ import * as decideAuto from "../../src/core/topics/decide-auto.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { dreamReads } from "../core/board/fixtures/dream.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
 import { testDreamStatus } from "../helpers/dream-operations.ts";
 
@@ -153,6 +154,29 @@ describe("o2b dream run", () => {
       expect(res.stdout + res.stderr).toContain("exceeded its safeguard timeout");
     });
   }
+
+  test("the reads of the session logs get what the model work left of the pass, not all of it", async () => {
+    const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, f.configPath, process.env)!;
+    const clock = performance.now.bind(performance);
+    let spent = 0;
+    const now = spyOn(performance, "now").mockImplementation(() => clock() + spent);
+    const front = spyOn(decideAuto, "prepareClosedQuestions").mockImplementation(async () => {
+      spent = timeoutMs * 0.75;
+      return undefined;
+    });
+    const reads = spyOn(dreamReads, "readBoardDreamLogs").mockImplementation(async () => null);
+    let left: number | null = null;
+    try {
+      await cli(["--json"]);
+      left = reads.mock.calls[0]![1].leftMs;
+    } finally {
+      reads.mockRestore();
+      front.mockRestore();
+      now.mockRestore();
+    }
+    expect(left).toBeLessThanOrEqual(timeoutMs / 4);
+    expect(left).toBeGreaterThan(0);
+  });
 
   test("--catch-up needs a number of minutes", async () => {
     for (const bad of ["0", "-5", "soon", "2000"]) {

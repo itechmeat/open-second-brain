@@ -53,8 +53,8 @@ import { basename, join } from "node:path";
 import { normalizeAgentArgument } from "../../paths/index.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import type { TransportReach } from "../../paths/index.ts";
-import { vaultRelative } from "../../path-safety.ts";
-import { formatFrontmatter, parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
+import { assertOutsideCore, CoreFolderError, vaultRelative } from "../../path-safety.ts";
+import { formatFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 
 import {
@@ -221,8 +221,12 @@ function failedWrite(error: unknown): string | null {
     return error.cause instanceof MissingOperationError ? null : error.message;
   }
   // The errors of the file system carry the call that failed; a lock another
-  // process holds past the wait is no fault of the program either.
-  const refused = error instanceof LockBusyError || (error instanceof Error && "syscall" in error);
+  // process holds past the wait is no fault of the program either, nor is a
+  // page of the vault's fixed core.
+  const refused =
+    error instanceof LockBusyError ||
+    error instanceof CoreFolderError ||
+    (error instanceof Error && "syscall" in error);
   return refused ? error.message : null;
 }
 
@@ -301,6 +305,7 @@ const walGapFixer: Fixer = {
   ): FixResult {
     const path = join(vault, item.target);
     if (!existsSync(path)) return null;
+    assertOutsideCore(vault, path);
 
     let handle: ReturnType<typeof acquireLockSync>;
     try {
@@ -344,7 +349,7 @@ function evidencePruneDerived(
   dead: string,
   policy: DoctorRepairPolicy,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
-  const [meta, body] = parseFrontmatter(path);
+  const [meta, body] = readPageToReplace(path);
   return evidencePruneOf(vault, meta, body, dead, policy);
 }
 
@@ -444,6 +449,7 @@ const orphanedReferenceFixer: Fixer = {
     }
     const path = join(vault, rel);
     if (!existsSync(path)) return null;
+    assertOutsideCore(vault, path);
 
     let handle: ReturnType<typeof acquireLockSync>;
     try {

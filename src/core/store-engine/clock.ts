@@ -12,6 +12,7 @@
 import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { giveNewFile, makeFoldersForOwner } from "../fs/index.ts";
 import { STORE_CLOCK_DIR } from "./layout.ts";
 import { renameOver } from "./atomic.ts";
 import { StoreClockDamagedError } from "./errors.ts";
@@ -72,6 +73,8 @@ function replaceClock(path: string, text: string, processId: number): void {
   try {
     const fd = openSync(tmp, "wx", 0o600);
     try {
+      // For the owner of the state folder, whoever owns the folder of the clock.
+      giveNewFile(fd, tmp, dirname(dirname(path)));
       writeFileSync(fd, text);
       fsyncSync(fd);
     } finally {
@@ -135,6 +138,7 @@ export function reserveStamps(
   if (count <= 0) return out;
   const path = clockFilePath(deviceStateDir, device);
   let entry: Hlc = HLC_ZERO;
+  makeFoldersForOwner(deviceStateDir, dirname(path));
   lock.withLock(path, () => {
     const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
     const wall = wallNow();

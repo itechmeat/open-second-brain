@@ -18,6 +18,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -135,6 +136,35 @@ test.skipIf(IS_WINDOWS)(
     expect(loadPreference(vault, "team-rule")).not.toBeNull();
   },
 );
+
+test("a rule behind a link into a key folder is reported, not deleted", () => {
+  env = makeStoreEnv("o2b-kpack-core-");
+  const { vault } = env;
+  const pack = readKnowledgePack(teamPack(env.parent));
+  installKnowledgePack(
+    vault,
+    pack,
+    {
+      policy: testPortabilityPolicy,
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-11-02T00:00:00Z"),
+    },
+    defaultConfigPath(),
+  );
+  const rules = brainDirs(vault).preferences;
+  mkdirSync(join(vault, ".ssh"));
+  renameSync(rules, join(vault, ".ssh", "rules"));
+  symlinkSync(join(vault, ".ssh", "rules"), rules, "junction");
+
+  const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
+    policy: testPortabilityPolicy,
+    confirm: true,
+    now: new Date("2026-11-03T00:00:00Z"),
+  });
+  expect(done.refused).toEqual(["Brain/preferences/pref-team-rule.md"]);
+  expect(done.deleted).toEqual(["OKF Review/Notes/team-note.md"]);
+  expect(existsSync(join(vault, ".ssh", "rules", "pref-team-rule.md"))).toBe(true);
+});
 
 test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not deleted", () => {
   env = makeStoreEnv("o2b-kpack-refused-");

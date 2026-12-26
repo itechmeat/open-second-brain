@@ -7,7 +7,7 @@
  */
 
 import { posix } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { rawImportOf } from "../boundaries/imports.ts";
 

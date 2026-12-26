@@ -7,7 +7,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import { openView } from "../../src/core/view/index.ts";
@@ -23,11 +23,14 @@ const OPEN = "src/core/view/open.ts";
 const GROUPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   pass: { runViewPass: "./render.ts" },
   auto: {
+    VIEW_WORKER_BUDGET_MS: "./constants.ts",
+    VIEW_WORKER_CEILING_MS: "./constants.ts",
     autoViewAudit: "./auto-render.ts",
     describeAutoView: "./auto-render.ts",
     requireAutoViewPass: "./auto-render.ts",
     runAutoViewPass: "./auto-render.ts",
   },
+  start: { claimStartPass: "./start-pass.ts" },
   dreamStep: { viewDreamPassStep: "./dream-view-step.ts" },
   writer: {
     claimViewWriter: "./writer.ts",
@@ -68,6 +71,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ViewPassGroup",
     "ViewPulsePageGroup",
     "ViewRecoverGroup",
+    "ViewStartGroup",
     "ViewTopicPageGroup",
     "ViewWriterFactsGroup",
     "ViewWriterGroup",

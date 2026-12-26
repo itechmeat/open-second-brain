@@ -10,7 +10,8 @@
  * the rules cannot drift between routes.
  */
 
-import type { DecisionAnswer, DecisionQuestion } from "./contract.ts";
+import type { DeclaredExporter } from "../redactor.ts";
+import { DecisionProviderError, type DecisionAnswer, type DecisionQuestion } from "./contract.ts";
 
 /** How far a probability distribution may sum from 1 and still count. */
 export const PROBABILITY_SUM_TOLERANCE = 0.02;
@@ -72,6 +73,74 @@ function readDistribution(
 
 function readConfidence(raw: unknown, fallback: number): number {
   return isProbability(raw) ? raw : fallback;
+}
+
+type Questions = Readonly<Record<string, DecisionQuestion>>;
+
+/** Questions as they leave, and the way back from the options of a choice to the names it was asked with. */
+export interface SentQuestions<Q extends Questions> {
+  readonly questions: Q;
+  /** By question, the name of each option as asked, under the name it was sent by. */
+  readonly names: ReadonlyMap<string, ReadonlyMap<string, string>>;
+}
+
+/**
+ * `released`, what the guard made of the questions `asked`, as they leave.
+ * The guard hides the owner's declared words in their texts and keeps plain
+ * names of fields, but the options of a choice are names of the asker's own,
+ * so they are hidden too. The type of a question is a word of the wire and
+ * stays, whatever the owner declared. An id of a question is a plain name; one
+ * the guard had to rename finds no answer, so the call is refused here.
+ */
+export function questionsAsSent<Q extends Questions>(
+  asked: Q,
+  released: Q,
+  hide: DeclaredExporter,
+): SentQuestions<Q> {
+  const names = new Map<string, ReadonlyMap<string, string>>();
+  const questions = Object.fromEntries(
+    Object.entries(asked).map(([id, question]) => {
+      const shownQuestion = released[id];
+      if (shownQuestion === undefined) {
+        throw new DecisionProviderError(
+          "egress_refused",
+          "the id of a question must be one plain word",
+        );
+      }
+      const sent = { ...shownQuestion, type: question.type } as DecisionQuestion;
+      if (question.type !== "choice" || sent.type !== "choice") return [id, sent];
+      // The guard keeps the order of the options. Hiding a name that is a
+      // number changes it, so the names are paired before.
+      const askedNames = Object.keys(question.criteria);
+      const nameOf = new Map<string, string>();
+      const criteria = Object.entries(sent.criteria).map(([name, text], k) => {
+        let shown = hide(name).value;
+        while (nameOf.has(shown)) shown += "'";
+        nameOf.set(shown, askedNames[k]!);
+        return [shown, text];
+      });
+      names.set(id, nameOf);
+      return [id, { ...sent, criteria: Object.fromEntries(criteria) }];
+    }),
+  ) as Q;
+  return { questions, names };
+}
+
+/** `answer` to a question as it was sent, its options under the names in `nameOf`, when it has any. */
+export function answerAsAsked(
+  nameOf: ReadonlyMap<string, string> | undefined,
+  answer: DecisionAnswer,
+): DecisionAnswer {
+  if (nameOf === undefined || !answer.valid) return answer;
+  return Object.freeze({
+    ...answer,
+    value: nameOf.get(String(answer.value))!,
+    probabilities: Object.freeze(
+      Object.fromEntries(
+        Object.entries(answer.probabilities ?? {}).map(([name, p]) => [nameOf.get(name)!, p]),
+      ),
+    ),
+  });
 }
 
 /** Validate one reply item against the question it answers. */

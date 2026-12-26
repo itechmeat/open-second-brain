@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { collectProcessUses, type ProcessFacts } from "../../scripts/boundaries/process-uses.ts";
 import type { ProcessUse } from "../../scripts/boundaries/types.ts";

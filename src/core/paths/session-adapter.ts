@@ -64,6 +64,39 @@ export interface SessionToolCall {
   readonly id?: string;
 }
 
+/** How one tool call ended. */
+export interface SessionToolOutcome {
+  /** The id of the call, {@link SessionToolCall.id}. */
+  readonly id: string;
+  readonly failed: boolean;
+}
+
+/** How far a transcript was read, and what stood before that place. */
+export interface TranscriptPlace {
+  readonly offset: number;
+  /** A hash of the bytes before the offset, so a rewritten file is noticed. */
+  readonly seal: string;
+}
+
+/** One turn with the byte its line begins at. */
+export interface PlacedTurn {
+  readonly offset: number;
+  readonly turn: SessionTurn;
+}
+
+/** One look at a transcript, on from a place. */
+export type TranscriptRead =
+  | { readonly state: "gone" | "rewritten" }
+  | {
+      readonly state: "read";
+      readonly turns: ReadonlyArray<PlacedTurn>;
+      readonly place: TranscriptPlace;
+      /** The reading went on from a place or began at the first byte: no turn was left out. */
+      readonly complete: boolean;
+      /** The end of the file was reached and no cut line stands there. */
+      readonly whole: boolean;
+    };
+
 /** One normalised turn of a session transcript. */
 export interface SessionTurn {
   /** Adapter-specific stable id (UUID / sequence / synthetic). */
@@ -75,6 +108,12 @@ export interface SessionTurn {
   readonly text?: string;
   /** Tool-use blocks emitted by the agent in this turn. */
   readonly toolCalls?: ReadonlyArray<SessionToolCall>;
+  /**
+   * The answers this turn gives to earlier tool calls. A call no turn answers
+   * was cut off. Present only on a turn that holds an answer, and only where
+   * the format says whether a call failed.
+   */
+  readonly toolOutcomes?: ReadonlyArray<SessionToolOutcome>;
   /**
    * Host-assigned id of the DELEGATED agent that wrote this turn.
    *
@@ -95,14 +134,22 @@ export interface SessionTurn {
   /**
    * True when the runtime marked this turn's text as written by the host
    * or a model into the user's role (a slash command's expansion, a
-   * skill's body, a compaction summary, an environment envelope), not
-   * typed by the person.
+   * skill's body, a compaction summary, an environment envelope, a
+   * background task's notification, a message of another agent), not typed
+   * by the person.
    *
    * Only `true` is carried, as for {@link sidechain}: an ordinary turn
    * emits no key and keeps its shape. Set only where the format marks such
    * a line; text a host places inside a typed turn is not told apart.
    */
   readonly inserted?: true;
+  /**
+   * True when the runtime names the person as the origin of this turn.
+   *
+   * Only `true` is carried, and never beside {@link inserted}. Its absence
+   * says nothing: older transcripts and other formats name no origin.
+   */
+  readonly typed?: true;
 }
 
 /**

@@ -41,11 +41,10 @@ import {
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { foldHostHome } from "../../src/core/runtime/vault-path-field.ts";
 import {
-  projectsRegistryPath,
   registerLinkedProject,
   writeVaultPointer,
 } from "../../src/core/brain/portability/pointer.ts";
-import { VAULT_POINTER_FILE } from "../../src/core/paths/index.ts";
+import { projectsRegistryPath, VAULT_POINTER_FILE } from "../../src/core/paths/index.ts";
 import { INSTALLATION_SECRET_ENV_KEY, VAULT_STORE_REF_PREFIX } from "../../src/core/config.ts";
 import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../../src/core/install/env.ts";
 import { defaultRegistry } from "../../src/core/install/registry.ts";
@@ -64,6 +63,7 @@ import {
 import { buildPayload } from "../../src/core/install/payload.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
 
 /** Deterministic 32-hex key so `vault://<hex>` is stable across runs. */
@@ -183,7 +183,10 @@ describe("second_brain_wiring registration", () => {
 describe("view=projects", () => {
   test("reports one entry per registered link with its pointer state", async () => {
     registerLinkedProject(sandbox.configPath, sandbox.project, sandbox.vault);
-    writeVaultPointer(sandbox.project, sandbox.vault);
+    writeVaultPointer(sandbox.project, sandbox.vault, {
+      dirs: processDirsEnv(),
+      configPath: sandbox.configPath,
+    });
     const { payload } = await callWiring({ view: "projects" });
     expect(payload!["view"]).toBe("projects");
     const projects = payload!["projects"] as Array<Record<string, unknown>>;
@@ -240,7 +243,10 @@ describe("view=projects", () => {
 
     const other = join(sandbox.root, "other-vault");
     mkdirSync(other, { recursive: true });
-    writeVaultPointer(sandbox.project, other);
+    writeVaultPointer(sandbox.project, other, {
+      dirs: processDirsEnv(),
+      configPath: sandbox.configPath,
+    });
     const mismatch = await callWiring({ view: "projects" });
     expect((mismatch.payload!["projects"] as Array<Record<string, unknown>>)[0]!["pointer"]).toBe(
       "mismatch",
@@ -262,7 +268,10 @@ describe("view=projects", () => {
 describe("view=projects path policy", () => {
   test("no absolute host path appears anywhere in the serialised payload", async () => {
     registerLinkedProject(sandbox.configPath, sandbox.project, sandbox.vault);
-    writeVaultPointer(sandbox.project, sandbox.vault);
+    writeVaultPointer(sandbox.project, sandbox.vault, {
+      dirs: processDirsEnv(),
+      configPath: sandbox.configPath,
+    });
     const { payload } = await callWiring({ view: "projects" });
     const serialised = JSON.stringify(payload);
     expect(serialised).not.toContain(sandbox.project);
@@ -321,7 +330,10 @@ describe("view=projects path policy", () => {
     // default is redirected through the env override `defaultConfigPath`
     // consults first, since `os.homedir()` cannot be moved in-process.
     registerLinkedProject(sandbox.configPath, sandbox.project, sandbox.vault);
-    writeVaultPointer(sandbox.project, sandbox.vault);
+    writeVaultPointer(sandbox.project, sandbox.vault, {
+      dirs: processDirsEnv(),
+      configPath: sandbox.configPath,
+    });
     process.env[CONFIG_PATH_ENV] = sandbox.configPath;
     // No local restore: `afterEach` puts every key in `MUTATED_ENV` back
     // to the value it snapshotted, which for this one is the hermetic

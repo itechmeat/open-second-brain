@@ -140,6 +140,36 @@ describe("applyHygienePlan", () => {
     );
   });
 
+  test("a merge that would lose a detail is reported and leaves both rules and the finding", async () => {
+    writePref("dup-a", "same-topic", "collect metrics before optimizing the code");
+    writePref("dup-b", "same-topic", "collect 25 metrics before optimizing the code");
+    const scan = () =>
+      runHygieneScan(vault, {
+        operations: hygieneScanPort,
+        detectors: ["dedup"],
+        now: NOW,
+        configPath: defaultConfigPath(),
+      });
+    const plan = buildHygienePlan(scan());
+    const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      resolveDeviceId,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+    expect(result.applied).toHaveLength(0);
+    expect(result.errors.map((e) => e.finding_id)).toEqual(plan.selected.map((f) => f.id));
+    expect(result.errors[0]!.message).toContain("'25'");
+    expect(readdirSync(join(vault, "Brain", "retired"))).toHaveLength(0);
+    expect(buildHygienePlan(scan()).selected.map((f) => f.id)).toEqual(
+      plan.selected.map((f) => f.id),
+    );
+  });
+
   test("supersede appends the resolver-chosen claim as current truth", async () => {
     appendClaimEvent(
       vault,

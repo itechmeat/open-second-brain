@@ -367,7 +367,10 @@ describe("transcript conversation records", () => {
     try {
       write(dir, "Xk7Qp2Rm9Wz4Tn6Yb8Vc3Ld5.jsonl", claudeLines({ at: "2026-08-01T10:00:00.000Z" }));
       const { records } = await drain({ source: dir });
-      const verdict = redactForEgress("brain-export", records[0]!, { foreignIdentifiers: true });
+      const verdict = redactForEgress("brain-export", records[0]!, {
+        declared: "not-applied",
+        foreignIdentifiers: true,
+      });
       expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedSecretIdentifier);
       if (verdict.outcome === EGRESS_OUTCOME.refusedSecretIdentifier) {
         expect(verdict.secretIdentifiers).toContain("session_id");
@@ -388,7 +391,10 @@ describe("transcript conversation records", () => {
         claudeLines({ at: "2026-08-01T10:00:00.000Z", uuid: "Xk7Qp2Rm9Wz4Tn6Yb8Vc3Ld5" }),
       );
       const { records } = await drain({ source: dir });
-      const verdict = redactForEgress("brain-export", records[0]!, { foreignIdentifiers: true });
+      const verdict = redactForEgress("brain-export", records[0]!, {
+        declared: "not-applied",
+        foreignIdentifiers: true,
+      });
       expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedSecretIdentifier);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -410,7 +416,10 @@ describe("transcript conversation records", () => {
         }),
       );
       const { records } = await drain({ source: dir });
-      const verdict = redactForEgress("brain-export", records[0]!, { foreignIdentifiers: true });
+      const verdict = redactForEgress("brain-export", records[0]!, {
+        declared: "not-applied",
+        foreignIdentifiers: true,
+      });
       expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -429,7 +438,7 @@ describe("transcript conversation records", () => {
         claudeLines({ at: "2026-08-01T10:00:00.000Z", uuid: "sk-live-9f2ba7c1d4e8" }),
       );
       const { records } = await drain({ source: dir });
-      const verdict = redactForEgress("brain-export", records[0]!);
+      const verdict = redactForEgress("brain-export", records[0]!, { declared: "not-applied" });
       expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedSecretIdentifier);
     } finally {
       rmSync(dir, { recursive: true, force: true });

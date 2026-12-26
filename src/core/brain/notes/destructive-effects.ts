@@ -40,18 +40,32 @@ export interface NoteDerivationTrace {
   readonly deletable: boolean;
   /** The page names the note in structured provenance, not only in prose. */
   readonly structuredProvenance: boolean;
+  /** The traced signals a rule rests on, by path: it stays where one of them does. */
+  readonly evidence: ReadonlyArray<string>;
 }
 
 /** Every Brain page tracing back to the note at `notePath`, read-only. */
 export type TraceNoteDerivations = (
   vault: string,
   notePath: string,
+  /** Whether the caller may read the page: a rule stays with a signal it cannot remove. */
+  include?: (rel: string) => boolean,
 ) => ReadonlyArray<NoteDerivationTrace>;
 
 /** The effects of a note lifecycle run. */
 export interface NoteLifecycleEffects {
   readonly snapshotGate: DestructiveSnapshotGate;
   readonly traceNoteDerivations: TraceNoteDerivations;
+  /**
+   * Removes one page derived from the note, by what holds it: the file, or
+   * the records of the brain store. `false` when it was gone already; a
+   * page that stays throws.
+   */
+  readonly removeDerived: (
+    vault: string,
+    relPath: string,
+    snapshotGate: DestructiveSnapshotGate,
+  ) => boolean;
 }
 
 /** The effects of a source cleanup. */

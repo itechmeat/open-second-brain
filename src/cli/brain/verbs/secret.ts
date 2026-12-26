@@ -373,7 +373,10 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // bundle's metadata inventory (see bundleEgressScanTree for what is
         // deliberately out of the tree). A redacted allow pattern merges;
         // a rewritten entry identifier refuses.
-        const verdict = redactForEgress(BUNDLE_EGRESS_SITE, door.bundleEgressScanTree(bundle));
+        const verdict = redactForEgress(BUNDLE_EGRESS_SITE, door.bundleEgressScanTree(bundle), {
+          // An import finds each entry by the name it was sealed under.
+          declared: "not-applied",
+        });
         if (verdict.outcome !== "released") {
           return fail(`secret export: ${verdict.detail}`);
         }

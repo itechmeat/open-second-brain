@@ -5,10 +5,10 @@
  * it is, and the step's outcome never changes the update's exit code.
  *
  * Each update runs in its own process with the fixture's home, config and
- * data folders, so no real home is read or written. A spawned update cannot
- * reach the step's `error` status: every config the update cannot read
- * fails it before the step runs. That status is pinned on the step itself
- * in `update-config-permissions.test.ts`; here the exit code is compared
+ * data folders, so no real home is read or written. A config its owner
+ * cannot read ends the update with its error, after the step. The step's
+ * `error` status is pinned on the step itself in
+ * `update-config-permissions.test.ts`; here the exit code is compared
  * across the statuses a spawned update can reach.
  */
 import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -16,6 +16,7 @@ import { chmodSync, mkdirSync, statSync, symlinkSync, writeFileSync } from "node
 import { join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -79,13 +80,36 @@ describe("o2b update reports the machine config permissions step", () => {
     },
   );
 
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "narrows a config its owner cannot read, and still ends with the error of the reading",
+    async () => {
+      chmodSync(config, 0o040);
+      const dry = await update("--dry-run");
+      expect(dry.stderr).toContain("a real run would remove");
+      expect(statSync(config).mode & 0o777).toBe(0o040);
+
+      const run = await update();
+      expect(statSync(config).mode & 0o777).toBe(0o000);
+      expect(run.stderr).toContain(`machine config permissions: changed (${config}; `);
+      expect(run.stderr).toContain("owner cannot read it");
+      expect(run.stderr).toContain("`chmod 600 ");
+      expect(run.stderr).toContain("failed to read plugin config");
+      expect([dry.returncode, run.returncode]).toEqual([1, 1]);
+    },
+  );
+
   test("a dry run reports skipped and leaves the file as it is", async () => {
     const run = await update("--dry-run", "--json");
 
     const step = field(run.stdout);
     expect(step.status).toBe("skipped");
-    expect(step.reason).toBe("dry run");
-    if (process.platform !== "win32") expect(statSync(config).mode & 0o777).toBe(0o644);
+    if (process.platform === "win32") {
+      expect(step.reason).toContain("Windows");
+    } else {
+      // The line says what a real run would do, not only that this one was dry.
+      expect(step.reason).toContain("a real run would remove");
+      expect(statSync(config).mode & 0o777).toBe(0o644);
+    }
     expect(run.returncode).toBe(0);
   });
 

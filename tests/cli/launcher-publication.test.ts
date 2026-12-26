@@ -241,11 +241,11 @@ describePosix("a session start that lost the lock while it moved the entries", (
     resume(go);
     const resumed = await upkeep.result<LauncherOutcome>();
     expect(resumed.reason).toContain("lock was lost");
-    for (const name of ["o2b-hook", "vault-log"]) {
+    for (const name of ["o2b-hook", "o2b-mcp", "vault-log"]) {
       expect(readlinkSync(join(machine.bin, name))).toBe(join(old, "scripts", name));
       expect(existsSync(join(machine.bin, name))).toBe(true);
     }
-    expect(readdirSync(machine.bin).toSorted()).toEqual(["o2b-hook", "vault-log"]);
+    expect(readdirSync(machine.bin).toSorted()).toEqual(["o2b-hook", "o2b-mcp", "vault-log"]);
   }, 20_000);
 });
 

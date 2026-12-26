@@ -26,6 +26,9 @@ const step = (act: string, who = "-", vault = "-", key = "-", n = 0): ScheduledS
   n,
 });
 
+/** The model's end of a token that has none (`model.qnt`, `NO_END`). */
+export const NO_END = 999;
+
 /** The step bound of every check in `checks.json` and of every schedule. */
 export const MAX_STEPS = 8;
 
@@ -119,7 +122,46 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     step("requestInvoke", "c1", "v1", "echo", 0),
     step("requestInvoke", "c1", "v1", "echo", 0),
   ]),
+  schedule("credential-end-left", [
+    step("limit", "c1", "v1", "write", 0),
+    step("requestAuth", "c1", "v1", "current", 0),
+  ]),
+  schedule("credential-end-right", [
+    step("limit", "c1", "v1", "write", 0),
+    step("advance"),
+    step("requestAuth", "c1", "v1", "current", 0),
+  ]),
+  schedule("scope-left", [
+    step("limit", "c1", "v1", "write", NO_END),
+    step("requestAuth", "c1", "v1", "current", 3),
+  ]),
+  schedule("scope-right", [
+    step("limit", "c1", "v1", "read", NO_END),
+    step("requestAuth", "c1", "v1", "current", 3),
+  ]),
+  schedule("scope-between-requests", [
+    step("requestAuth", "c1", "v1", "current", 3),
+    step("takeover", "c2", "v1"),
+    step("limit", "c2", "v1", "read", NO_END),
+    step("requestAuth", "c1", "v1", "current", 3),
+    step("requestAuth", "c1", "v1", "current", 1),
+    step("requestAuth", "c1", "v2", "current", 3),
+  ]),
+  schedule("scope-rotated", [
+    step("limit", "c1", "v1", "read", 1),
+    step("rotate", "c1", "v1"),
+    step("commitRotate", "c1", "v1"),
+    step("requestAuth", "c1", "v1", "previous", 3),
+    step("requestAuth", "c1", "v1", "current", 2),
+    step("advance"),
+    step("advance"),
+    step("requestAuth", "c1", "v1", "current", 0),
+  ]),
 ];
 
 export const rawKindOf = (n: number): string =>
   n === 0 ? "clean" : n === 1 ? "literal" : "transformed";
+
+/** The access a scheduled request wants and the one it claims (`model.qnt`, `wantOf` and `claimOf`). */
+export const wantedAccessOf = (n: number): string => (n < 2 ? "read" : "write");
+export const claimedAccessOf = (n: number): string => (n === 0 || n === 2 ? "read" : "write");

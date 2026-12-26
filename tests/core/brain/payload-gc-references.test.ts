@@ -11,15 +11,18 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
@@ -79,6 +82,7 @@ function storePayload(seed: string): string {
   const { payloads } = new PayloadRegistry({
     vault: env.vault,
     maxInlineChars: 10,
+    declared: undefined,
   }).externalizeOversized(seed.repeat(300));
   const sha = payloads[0]!.ref.replace(/^.*\/\//, "");
   age(sha);
@@ -271,6 +275,7 @@ function storeNaming(inner: string): string {
     vault: env.vault,
     maxInlineChars: 10,
     maxTextChars: 100,
+    declared: undefined,
   }).externalizeOversized(`osb-payload://${inner} `.repeat(30));
   const sha = payloads[0]!.ref.replace(/^.*\/\//, "");
   age(sha);
@@ -631,20 +636,42 @@ describe("payload gc with several vaults on one store", () => {
     expect(result.vaultsRead).not.toContain(place);
   });
 
-  test.skipIf(process.platform === "win32")(
+  test("a bound vault whose disk got another number at a restart is read as before", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    const orphan = storePayload("QkNE");
+    const [second, third] = [vaultAt("second"), vaultAt("third")];
+    for (const vault of [third, second]) bind(vault);
+    writeFileSync(join(third, "Note.md"), `osb-payload://${sha}\n`);
+    const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as object;
+    const restarted = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
+    writeFileSync(vaultBindingPath(), restarted);
+    const result = gcOf(second);
+    expect(result.unread).toEqual([]);
+    expect(result.orphans.map((o) => o.sha256)).toEqual([orphan]);
+    expect(result.vaultsRead.map((vault) => realpathSync(vault))).toContain(realpathSync(third));
+    expect(kept(sha)).toBe(true);
+  });
+
+  // A folder of a file system of its own, where the machine has one to write to.
+  const otherDisk = "/dev/shm";
+  test.skipIf(!existsSync(otherDisk) || statSync(otherDisk).dev === statSync(tmpdir()).dev)(
     "the same number on another disk is another folder",
     () => {
       switchMachine();
       const sha = storePayload("QUJD");
-      const [second, third] = [vaultAt("second"), vaultAt("third")];
-      for (const vault of [third, second]) bind(vault);
-      const place = realpathSync(third);
-      const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as object;
-      const moved = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
-      writeFileSync(vaultBindingPath(), moved);
-      const gap = gcOf(second).unread.find(({ path }) => path === place);
-      expect(gap?.reason).toContain("bind it again, and the vault in use after it");
-      expect(kept(sha)).toBe(true);
+      const [second, third] = [vaultAt("second"), mkdtempSync(join(otherDisk, "o2b-gc-refs-"))];
+      try {
+        for (const vault of [third, second]) bind(vault);
+        const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as object;
+        const moved = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
+        writeFileSync(vaultBindingPath(), moved);
+        const gap = gcOf(second).unread.find(({ path }) => path === third);
+        expect(gap?.reason).toContain("bind it again, and the vault in use after it");
+        expect(kept(sha)).toBe(true);
+      } finally {
+        rmSync(third, { recursive: true, force: true });
+      }
     },
   );
 

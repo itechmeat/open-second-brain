@@ -354,6 +354,9 @@ export const PREVIEW_BUDGET_EXEMPT: Readonly<Record<string, string>> = Object.fr
     "write; returns the appended note path, the kernel's appended flag, and a page-lint finding list capped and self-declaring its truncation",
   brain_write_batch:
     "write; returns a bounded per-operation result list, an applied count, and one page-lint finding list capped and self-declaring its truncation",
+  brain_read_note:
+    "cuts its own text between two lines at 20000 characters, a single longer line comes whole, and names the next line to read, " +
+    "so a preview would hide lines the caller asked for",
   brain_pinned_context: "pinned context is operator-curated and small by practice",
   brain_recall_feedback: "write; returns one event receipt plus bounded weights",
   brain_switch_vault: "write; returns a small profile ack",
@@ -398,6 +401,9 @@ export const PREVIEW_BUDGET_EXEMPT: Readonly<Record<string, string>> = Object.fr
   brain_sources: "per-(agent, source_type) counts only",
   brain_stale_scan: "bounded staleness list with caps in the handler",
   brain_moc_audit: "bounded audit summary",
+  brain_note_links:
+    "rows capped at limit (default 50, at most 200) with the exact total beside them, or one " +
+    "chain of at most 6 steps; a head preview would cut off the default page",
   brain_mcp_landscape: "fixed-shape landscape summary",
   brain_session_describe: "single-session metadata only",
   brain_context_receipts: "bounded receipt list per session",

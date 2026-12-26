@@ -39,22 +39,22 @@
  *     a `VaultScope` with classified rules for both polarities.
  */
 
-import { STORE_VAULT_DIR } from "../../../fs/index.ts";
 import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { brainSettingsFromStore, loadBrainConfig } from "../load.ts";
 import type { PolicyReadMemo } from "../read-memo.ts";
 import { brainConfigPath } from "../../paths.ts";
-import { toPosix } from "../../../path-safety.ts";
+import { canonicalNotePath, realVaultRelative, toPosix } from "../../../path-safety.ts";
 import {
   DEFAULT_VAULT_IGNORE_PATHS,
+  VAULT_CORE_IGNORE,
   classifyVaultPathRule,
   type VaultPathRule,
   type VaultScopeRules,
 } from "./defaults.ts";
 import { pathCovers } from "../../../paths/index.ts";
-import { admitToIndex } from "./index-admission.ts";
+import { admitToIndex, type AdmissionVerdict } from "./index-admission.ts";
 
 export {
   DEFAULT_VAULT_IGNORE_PATHS,
@@ -218,7 +218,10 @@ export function mayDescend(relDir: string, rules: VaultScopeRules): boolean {
 // ----- resolveVaultScope ---------------------------------------------------
 
 export interface VaultScope {
-  /** Final exclusion list in declaration order. */
+  /**
+   * Final exclusion list: the declared one in its order, then the names of
+   * the fixed core it lacks.
+   */
   readonly ignorePaths: ReadonlyArray<string>;
   /**
    * The declared allowlist in declaration order, or `null` when the
@@ -250,11 +253,14 @@ function buildScope(
   source: VaultScope["source"],
   declaredIgnore: boolean = source === "_brain.yaml",
 ): VaultScope {
-  // The brain store's reserved folder is never indexed or walked, whatever
-  // the operator's own `ignore_paths` (which replaces the defaults) says.
-  const ignore = Object.freeze(
-    ignorePaths.includes(STORE_VAULT_DIR) ? [...ignorePaths] : [...ignorePaths, STORE_VAULT_DIR],
-  );
+  // The folders of the fixed core are never indexed or walked, whatever the
+  // operator's own `ignore_paths` (which replaces the defaults) says. An
+  // entry counts as the matcher reads it, so `.git/` is `.git`.
+  const declared = new Set(ignorePaths.map((raw) => classifyVaultPathRule(raw).raw));
+  const ignore = Object.freeze([
+    ...ignorePaths,
+    ...VAULT_CORE_IGNORE.filter((name) => !declared.has(name)),
+  ]);
   const include = includePaths === null ? null : Object.freeze([...includePaths]);
   return Object.freeze({
     ignorePaths: ignore,
@@ -347,7 +353,8 @@ export interface VaultScopeWalk {
  * than being silently uncounted.
  *
  * Acyclic-symlink guarded via realpath + `seenDirs`; symlinks that
- * escape the vault root are dropped. Every file and directory is
+ * escape the vault root are dropped, and one that leads to a place the
+ * index does not admit is refused where it leads, not by its name. Every file and directory is
  * counted regardless of extension — scope policy applies uniformly, the
  * `.md` filter belongs to the search walker.
  */
@@ -370,6 +377,11 @@ function refuseDirectory(relPath: string, rules: VaultScopeRules): ExcludedEntry
     return { relPath, rule: null, reason: REASON_NOT_INCLUDED };
   }
   return null;
+}
+
+/** Whether the index refuses the real place `real`, given below the real vault root. */
+function refusedWhereItLies(real: string, vaultReal: string): boolean {
+  return !admitToIndex(canonicalNotePath(relative(vaultReal, real))).admit;
 }
 
 /** Why this FILE is not counted as included, or `null` when it is. */
@@ -476,6 +488,13 @@ function walkVaultScopeDetail(
           continue;
         }
         if (real !== vaultReal && !real.startsWith(vaultReal + sep)) continue;
+        // Each link into such a folder is reported, also one to a folder
+        // that another link led to before.
+        if (refusedWhereItLies(real, vaultReal)) {
+          excludedDirs.push({ relPath: rel, rule: null, reason: REASON_NOT_ADMITTED });
+          shows = true;
+          continue;
+        }
         if (seenDirs.has(real)) continue;
         seenDirs.add(real);
         if (walk(abs, rel) || keep === undefined) {
@@ -490,6 +509,7 @@ function walkVaultScopeDetail(
       // included. Without this check the policy-walker and the
       // search-walker would disagree on the same vault — exactly
       // the kind of drift v0.10.9 is meant to eliminate.
+      let linkRefused = false;
       if (isLinkHint) {
         let real: string;
         try {
@@ -498,12 +518,17 @@ function walkVaultScopeDetail(
           continue;
         }
         if (real !== vaultReal && !real.startsWith(vaultReal + sep)) continue;
+        linkRefused = refusedWhereItLies(real, vaultReal);
       }
       if (keep !== undefined && !keep(rel)) continue;
       shows = true;
       const refusal = refuseFile(rel, scope.rules);
       if (refusal !== null) {
         excludedFiles.push(refusal);
+        continue;
+      }
+      if (linkRefused) {
+        excludedFiles.push({ relPath: rel, rule: null, reason: REASON_NOT_ADMITTED });
         continue;
       }
       includedFiles++;
@@ -539,7 +564,8 @@ export interface InspectResult {
    * Whether the search index would accept the path. A SEPARATE verdict
    * from `excluded`: `Brain/state/x.md` is part of the vault and is
    * never indexed, and reporting it as simply "included" told an
-   * operator their exact-state file was searchable.
+   * operator their exact-state file was searchable. Asked for the path as
+   * spelled and for the place its links lead to.
    */
   readonly indexAdmitted: boolean;
   /** The admission refusal reason, or `null` when admitted. */
@@ -554,6 +580,22 @@ export interface InspectResult {
   readonly existsOnDisk: boolean;
 }
 
+/** The index verdict for the place the links of `relPath` lead to. */
+function admitWhereItLands(relPath: string, vault: string): AdmissionVerdict {
+  if (relPath === "") return admitToIndex(relPath);
+  let landsAt: string | null;
+  try {
+    landsAt = realVaultRelative(vault, relPath);
+  } catch {
+    // A path nobody can resolve is judged as it is spelled; a writer
+    // refuses it by itself.
+    landsAt = relPath;
+  }
+  // No walk follows a link that leaves the vault, or one to the vault itself.
+  if (landsAt === null) return Object.freeze({ admit: false, reason: "no-place-in-vault" });
+  return admitToIndex(canonicalNotePath(landsAt));
+}
+
 /**
  * Point-check whether `<vault>/<relPath>` is included by the given
  * scope.
@@ -561,8 +603,9 @@ export interface InspectResult {
  * Normalises `relPath` to POSIX, strips leading `./` and surrounding
  * slashes, and throws on `..` traversal so callers cannot
  * accidentally inspect something outside the vault root. Touches
- * the filesystem only to set `existsOnDisk`; the rule decision is
- * determined by `scope.rules` alone.
+ * the filesystem only to set `existsOnDisk` and to follow the links of
+ * the path for the index verdict; the rule decision is determined by
+ * `scope.rules` alone.
  */
 export function inspectPath(relPath: string, scope: VaultScope, vault: string): InspectResult {
   // Segment-based normalisation: tolerate leading `./`, trailing
@@ -578,7 +621,8 @@ export function inspectPath(relPath: string, scope: VaultScope, vault: string): 
   }
   const normalised = segments.join(SEP);
   const m = matchScope(normalised, scope.rules);
-  const admission = admitToIndex(normalised);
+  const spelled = admitToIndex(normalised);
+  const admission = spelled.admit ? admitWhereItLands(normalised, vault) : spelled;
   const existsOnDisk = normalised !== "" && existsSync(join(vault, normalised));
   return Object.freeze({
     relPath: normalised,

@@ -122,6 +122,7 @@ export type {
   ReconciliationReport,
 } from "./prepare.ts";
 export type { ShardEntry } from "./reads.ts";
+export { readRelocationMarker } from "./relocation.ts";
 export type { RelocationRefused } from "./relocation.ts";
 export type {
   BodyState,

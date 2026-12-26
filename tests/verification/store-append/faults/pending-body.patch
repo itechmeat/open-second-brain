@@ -1,6 +1,6 @@
 --- a/src/core/store-engine/scan.ts
 +++ b/src/core/store-engine/scan.ts
-@@ -140,7 +140,7 @@
+@@ -143,7 +143,7 @@
    );
    if (read.status === "ok") return { body: read.body };
    if (read.status === "invalid") return { invalid: read.reason };

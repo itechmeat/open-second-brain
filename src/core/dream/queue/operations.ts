@@ -60,7 +60,7 @@ export interface BoardSessionLogs {
   readonly whole: boolean;
 }
 
-/** One admitted log read whole before the pass. */
+/** One admitted log read before the pass, whole or (`cut`) as far as its share of the time allowed. */
 export interface DreamBoardOfferLog {
   readonly path: string;
   readonly readPath?: string;
@@ -70,6 +70,8 @@ export interface DreamBoardOfferLog {
   readonly project: string | null;
   readonly projectVia: DreamBoardProjectVia | null;
   readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+  /** The turns end where the read was cut: of the log that had the largest share, or of one after it. */
+  readonly cut?: "first" | "later";
 }
 
 /** One pointed log, as its board item's apply reads it. */
@@ -91,6 +93,18 @@ export interface BoardDreamReads {
   readonly logs?: ReadonlyArray<DreamBoardOfferLog>;
   readonly applied?: ReadonlyMap<string, DreamBoardPointedLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
+  /**
+   * How far the scan of the logs came in its time: `none` (only what
+   * accepted answers point to was read), or `part` (the next pass goes
+   * on). Absent: the whole of it.
+   */
+  readonly scan?: "none" | "part";
+  /** Where a scan cut by its time ended; `null` after one that judged every log. */
+  readonly scanAfter?: {
+    readonly mtimeMs: number;
+    readonly path: string;
+    readonly before?: true;
+  } | null;
 }
 
 /** The functions of the queue an operation compares its input with. */
@@ -213,6 +227,12 @@ export interface DreamWorkOperation extends DreamWorkTraits {
    * without its subject or an answer's text, apart from its own counts.
    */
   readonly deviceBound?: true;
+  /**
+   * The apply reads the item's input again itself and records its own refusal
+   * of a stale one. Absent, `applyAccepted` rereads the input right
+   * before the apply, so an operation is checked without asking for it.
+   */
+  readonly checksInputItself?: true;
   /**
    * Why the answer does not fit the answer schema, or `null` when it does.
    * `item` is the item answered (its options live in its schema).

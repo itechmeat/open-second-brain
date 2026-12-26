@@ -29,8 +29,17 @@
  * hands such a refusal to the caller as itself.
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { PrivatePartsHeldError } from "../paths/index.ts";
+import {
+  PRIVATE_REGION_PLACEHOLDER,
+  maskPrivateRegions,
+  privateRegionSpans,
+  privateRegionTexts,
+  stripPrivateRegions,
+} from "../redactor.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { privateWithheld, withPrivateShown } from "./caller-reach.ts";
 import { StoreWriteError } from "./store-write.ts";
@@ -38,17 +47,18 @@ import type { DualWriteRecord } from "./dual-write.ts";
 import { foldedAt, laneRemovalRecords } from "./lane-dual-moves.ts";
 import {
   brainRelOf,
+  entryReservedInFold,
   heldInStore,
-  insideBrain,
+  isLaneEntryPath,
   isPrivateEntry,
   laneEntryInPrivate,
   lanePagesInStore,
+  laneSkillJudge,
   storedEntryPrivate,
 } from "./lane-entry-store.ts";
 import { laneFoldIncomplete, wholeLaneStoreFold, type LaneFolded } from "./lane-fold-cache.ts";
 import { lanePlaceOf } from "./lane-paths.ts";
 import { laneEntryKey } from "./lane-records.ts";
-import { isPrivateFrontmatter } from "./private-page.ts";
 
 /** The fixed answer of a lane write refused below local reach. */
 export const LANE_ENTRY_WITHHELD_MESSAGE = "this entry cannot be written at this reach";
@@ -71,7 +81,7 @@ function storeKeyOf(vault: string, path: string, configPath?: string): string | 
   return place === null ? null : laneEntryKey(place.lane, place.entry);
 }
 
-/** Whether the key is live in the `private` partition of `fold`. */
+/** Whether the key is live and private in `fold`. */
 function liveInPrivate(fold: LaneFolded, key: string): boolean {
   return fold.entries.has(key) && fold.privateKeys.has(key);
 }
@@ -146,6 +156,7 @@ export function assertEntryShareableAtReach(
   if (!privateWithheld() || !heldInStore(vault, path, configPath)) return;
   if (
     storedEntryPrivate(vault, path, configPath) ||
+    laneSkillJudge(vault, wholeLaneStoreFold(configPath), configPath)(path) ||
     isPrivateEntry(vault, fields, body, undefined, configPath)
   ) {
     throw new LaneEntryWithheldError();
@@ -242,9 +253,10 @@ export function moveSourceAtReach(
 /**
  * Whether the record a lane write builds at `path` goes to `private`,
  * judged from `fold` (the fold the write builds its records from): the
- * entry there lives in `private` or reserves it by its fields, or the fold
- * may miss a record (fail closed). The rule of `storedEntryPrivate`, read
- * from one fold (design R5). A key whose winning record is a removal held
+ * entry there is private or reserves it by its fields, or the fold may miss
+ * a record (fail closed); a page of a private skill that is not there yet is
+ * judged by `entryRecord`. The rule of `storedEntryPrivate`, read from one
+ * fold (design R5). A key whose winning record is a removal held
  * in `private` holds no entry, so it follows the ordinary rule at local
  * reach (the operator's way to make a private entry shared: remove it,
  * then write it anew); below local reach the write was refused before
@@ -252,13 +264,8 @@ export function moveSourceAtReach(
  * entry.
  */
 export function entryPrivateInFold(vault: string, fold: LaneFolded, path: string): boolean {
-  if (!insideBrain(vault, path)) return false;
-  const place = lanePlaceOf(brainRelOf(vault, path));
-  if (place === null) return false;
-  if (laneFoldIncomplete(fold)) return true;
-  const key = laneEntryKey(place.lane, place.entry);
-  const value = fold.entries.get(key);
-  return value !== undefined && (fold.privateKeys.has(key) || isPrivateFrontmatter(value.fields));
+  if (!isLaneEntryPath(vault, path)) return false;
+  return laneFoldIncomplete(fold) || entryReservedInFold(vault, fold, path);
 }
 
 /**
@@ -474,4 +481,98 @@ export function treeMembersAtReach(
     throw new LaneEntryWithheldError();
   }
   return paths;
+}
+
+/**
+ * A page's text as the caller of the work running now may read it: below local
+ * reach without its private regions, for a report that takes names, links or
+ * tags out of a page and not its text. Every line keeps its number.
+ */
+export function textAtReach(text: string): string {
+  return privateWithheld() ? maskPrivateRegions(text) : text;
+}
+
+const HELD_BELOW_REACH =
+  "this page holds a part marked private, which this caller is not shown, so its text cannot be " +
+  "replaced from here; nothing was written. Text can still be added to a note with " +
+  "brain_append_note; to change the text itself, edit it on the machine that keeps it";
+const HELD_BEHIND_PLACEHOLDER =
+  `the new text holds "${PRIVATE_REGION_PLACEHOLDER}" where the page has a part marked private, ` +
+  "so writing it would delete that part; nothing was written";
+
+const KEPT_FROM_DELETION =
+  "this page holds a part marked private, which this caller is not shown, so it cannot be " +
+  "deleted from here; nothing was removed. Delete it on the machine that keeps it";
+
+/**
+ * Throw a {@link PrivatePartsHeldError} when the file at `path` is to be
+ * deleted below local reach and holds a private region: the caller was shown a
+ * placeholder there and would delete what it does not know of. At local reach
+ * the file is not read, so one that cannot be read can go.
+ */
+export function assertDeletableAtReach(path: string): void {
+  if (fileHoldsUnshownPart(path)) throw new PrivatePartsHeldError(KEPT_FROM_DELETION);
+}
+
+/** Whether `text` holds a private region the caller of the work running now is not shown. */
+function holdsUnshownPart(text: string): boolean {
+  return privateWithheld() && privateRegionSpans(text).length > 0;
+}
+
+/**
+ * Whether the file at `path` holds a private part the caller is not shown. A
+ * page the brain store holds is no file; with such a part it lies in the
+ * private partition and was withheld whole. A file that cannot be read counts
+ * as one: nobody knows what would be deleted.
+ */
+export function fileHoldsUnshownPart(path: string): boolean {
+  if (!privateWithheld() || !existsSync(path)) return false;
+  try {
+    return holdsUnshownPart(readFileSync(path, "utf8"));
+  } catch {
+    return true;
+  }
+}
+
+/** How a local caller keeps the part, by what the refusing tool can do with one. */
+export const KEEP_PRIVATE_PART = Object.freeze({
+  /** The tool stores a text as it is given, a private part included. */
+  write: "write the part itself there",
+  /** The tool puts the placeholder in place of every private part it is given. */
+  edit: "edit the page itself",
+  pinned: "change the text around it with a `replace` operation or add to it with `append`",
+});
+
+/** How many placeholders stand in `text`. */
+function placeholdersIn(text: string): number {
+  return text.split(PRIVATE_REGION_PLACEHOLDER).length - 1;
+}
+
+/**
+ * Why `next` may not replace `held`, or null when it may. Below local reach no
+ * new text replaces one that holds a private region: the caller was shown a
+ * placeholder there. The answer is the same whatever `next` holds, so nobody
+ * can try out what the region says. At local reach only a text that puts the
+ * placeholder where the region stood is refused.
+ */
+export function privatePartsRefusal(
+  held: string,
+  next: string,
+  keep: string = KEEP_PRIVATE_PART.edit,
+): string | null {
+  const below = privateWithheld();
+  if (!below && !next.includes(PRIVATE_REGION_PLACEHOLDER)) return null;
+  const regions = privateRegionTexts(held);
+  if (regions.length === 0) return null;
+  if (below) return HELD_BELOW_REACH;
+  const open = placeholdersIn(stripPrivateRegions(held)) - regions.length;
+  return placeholdersIn(next) > open && regions.some((region) => !next.includes(region))
+    ? `${HELD_BEHIND_PLACEHOLDER}. To keep the part, ${keep}; to remove it, leave out the part and the placeholder`
+    : null;
+}
+
+/** Throw a {@link PrivatePartsHeldError} where {@link privatePartsRefusal} gives a reason. */
+export function assertKeepsPrivateParts(held: string, next: string, keep?: string): void {
+  const reason = privatePartsRefusal(held, next, keep);
+  if (reason !== null) throw new PrivatePartsHeldError(reason);
 }

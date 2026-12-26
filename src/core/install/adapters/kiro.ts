@@ -11,9 +11,9 @@ import { join } from "node:path";
 
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import { defaultRegistry } from "../registry.ts";
-import type { InstallEnv } from "../types.ts";
+import type { HostPlace } from "../types.ts";
 
-function configPath(env: InstallEnv): string {
+function configPath(env: HostPlace): string {
   return join(env.home, ".kiro", "settings.json");
 }
 
@@ -21,6 +21,8 @@ export const kiroAdapter = createJsonMcpAdapter({
   target: "kiro",
   label: "kiro",
   resolveConfigPath: configPath,
+  // Beside `command`, `args` and `env`: https://kiro.dev/docs/mcp/configuration/
+  hostKeys: ["disabled", "autoApprove", "disabledTools", "requestTimeout", "timeout", "timeoutMs"],
   postNotes: ["Restart kiro to load the new MCP servers."],
 });
 

@@ -4,6 +4,10 @@
  * one set of host ids without importing the host layer.
  */
 
+/** The names our two servers have in the file of a host. */
+export const O2B_KEY_FULL = "open-second-brain";
+export const O2B_KEY_WRITER = "open-second-brain-writer";
+
 /**
  * The runtimes `o2b install --target` can name.
  *

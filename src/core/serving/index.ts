@@ -9,8 +9,9 @@
  * through which a transport is given its server operations.
  *
  * The heavy parts of the unit (the HTTP and stdio transports, the token
- * lookup, the shared control channel, lock, C library, listener and watch
- * module, the host record of the diagnostics) are reached through lazy
+ * lookup, the network server in the background, the shared control channel,
+ * lock, C library, listener and watch module, the host record of the
+ * diagnostics) are reached through lazy
  * operations of the internal leaf files `load-transports.ts` and
  * `shared/load-shared.ts`, each a literal dynamic import at its demand
  * point, so loading this door loads none of them.
@@ -32,18 +33,22 @@ export {
   configForKey,
   fnv1a64Hex,
   HANDED_OVER_SOCKET_NAME,
+  forwarderBinaryOf,
   handedOverSocketPath,
+  networkServerKnown,
   pathsBeside,
   privateFolder,
+  serverAddress,
   SHARED_GC_TIMER_ENV,
   SHARED_SERVER_SWITCH_ENV,
   SHARED_STAND_IN_ENV,
   sharedPaths,
+  sharedServerWanted,
   sharedSocketDir,
   sharedSocketKey,
   SOCKET_PATH_MAX_BYTES,
 } from "./shared-socket.ts";
-export type { SharedPaths } from "./shared-socket.ts";
+export type { ServerAddress, SharedPaths } from "./shared-socket.ts";
 export {
   INTERNAL_ERROR,
   INVALID_PARAMS,
@@ -77,17 +82,27 @@ export type {
 export {
   loadDiagnosticHost,
   loadHttpTransport,
+  loadNetworkServer,
   loadStdioTransport,
   mcpTokenMinted,
 } from "./load-transports.ts";
 export type { HttpTransport } from "./load-transports.ts";
+export type { HttpServerHandle } from "./http.ts";
+export type {
+  NetworkServerReadout,
+  NetworkServerRecord,
+  NetworkServiceNames,
+  NetworkServiceStart,
+  NetworkServiceState,
+} from "./network-server.ts";
 export type { TokenSourceContext } from "./token-source.ts";
 export {
   findHandedOverProcesses,
   loadSharedListener,
   loadSharedLock,
+  loadSharedProtocol,
   loadSharedWatchModule,
+  prepareSharedFolder,
   sharedControlRequest,
-  sharedLibcAvailable,
 } from "./shared/load-shared.ts";
 export type { McpLaunch } from "./shared/launch.ts";

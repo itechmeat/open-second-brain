@@ -774,6 +774,8 @@ describe("a machine the operator rolled back", () => {
           pid: deadPid(),
         }),
       );
+      // A start works only on a vault with its settings file.
+      bench.fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
       forgetMachineStateCache();
       const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
       expect([setting, report.state]).toEqual([setting, AUTO_MIGRATION_STATE.failed]);
@@ -1306,6 +1308,7 @@ describe("a store another device created for this vault", () => {
 
   test("a waiting machine starts no worker until that store arrives, or a day later", () => {
     benchWithoutStore();
+    bench.fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
     writeFileSync(
       join(bench.vault, "Brain", "log", "2026-11-17.dev-z.jsonl"),
       JSON.stringify({

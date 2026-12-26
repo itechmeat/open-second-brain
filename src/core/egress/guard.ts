@@ -65,7 +65,17 @@
  * merged page is not.
  */
 
-import { MAX_REDACTOR_INPUT, redactStructured, type RedactRawOutputOptions } from "../redactor.ts";
+import { isDeepStrictEqual } from "node:util";
+
+import {
+  type DeclaredExporter,
+  declaredExporter,
+  MAX_REDACTOR_INPUT,
+  NO_LIST_ENTRY,
+  readDeclaredList,
+  redactStructured,
+  type RedactRawOutputOptions,
+} from "../redactor.ts";
 import { sortedDistinctLiterals } from "./literals.ts";
 import { EGRESS_SITES, type EgressSiteId } from "./registry.ts";
 
@@ -158,7 +168,7 @@ const SCAN_WINDOW_MIB = MAX_REDACTOR_INPUT / (1024 * 1024);
  * later, in the copy they already shared.
  */
 export const EGRESS_REDACTION_NOTICE =
-  "note: secret-shaped content was redacted; this export no longer matches the vault byte for byte\n";
+  "note: secret-shaped content or a declared word was redacted; this export no longer matches the vault byte for byte\n";
 
 /**
  * Emitted on stderr by a verb run with the content-class override, so an
@@ -231,7 +241,7 @@ export interface EgressContentClassSplit<T> {
  */
 export function egressContentClassSplit<T>(
   items: ReadonlyArray<T>,
-  policy: EgressPolicy,
+  policy: EgressScanPolicy,
   item: {
     /** The operator-facing name an omission is disclosed under. */
     readonly name: (entry: T) => string;
@@ -257,7 +267,30 @@ export function egressContentClassSplit<T>(
  * every site because it depends on WHERE the payload's identifiers were
  * named rather than on where they are going.
  */
-export interface EgressPolicy {
+export interface EgressPolicy extends EgressScanPolicy {
+  /**
+   * The owner's declared words, applied to the scanned payload. Required and
+   * without a default, so no new export can forget them. One command hands the
+   * same exporter to each of its calls: the numbers of the placeholders are
+   * what keeps two pages apart. `"not-applied"` is for a payload whose names
+   * are needed to read it back; `tests/core/architecture/declared-places.test.ts`
+   * holds the reason of each.
+   */
+  readonly declared: DeclaredExporter | "not-applied";
+}
+
+/** {@link EgressPolicy} for a payload of a known shape. */
+export interface EgressPayloadPolicy<T> extends EgressPolicy {
+  /**
+   * Puts back into `shown` the words the program itself wrote and its renderer
+   * compares, such as the column of a card: a declared word may read the same.
+   * They are taken from `scanned`, which the built-in rules have passed.
+   */
+  readonly programWords?: (scanned: T, shown: T) => T;
+}
+
+/** The part of the policy that sets how the built-in rules scan. */
+export interface EgressScanPolicy {
   /**
    * The payload's identifiers were named outside this vault, so judge them
    * with the full bare-token detector rather than vendor prefixes alone.
@@ -304,7 +337,7 @@ export interface EgressPolicy {
  * ({@link sortedDistinctLiterals}); the redactor applies them verbatim
  * ahead of every pattern pass.
  */
-function composeRedactionOptions(policy: EgressPolicy): RedactRawOutputOptions {
+function composeRedactionOptions(policy: EgressScanPolicy): RedactRawOutputOptions {
   return {
     ...EGRESS_REDACTION_OPTIONS,
     ...(policy.foreignIdentifiers === true ? { foreignIdentifiers: true } : {}),
@@ -322,7 +355,7 @@ function composeRedactionOptions(policy: EgressPolicy): RedactRawOutputOptions {
 export function redactForEgress<T>(
   site: EgressSiteId,
   payload: T,
-  policy: EgressPolicy = {},
+  policy: EgressPayloadPolicy<T>,
 ): EgressVerdict<T> {
   const scanned = redactStructured(payload, composeRedactionOptions(policy));
   if (scanned.truncated) {
@@ -349,12 +382,70 @@ export function redactForEgress<T>(
         "(Locations, not values: the identifier is the secret.)",
     };
   }
+  const clean = scanned.value as T;
+  // After the built-in rules, on their result: a declared word can hide more
+  // and an exception can show nothing they hid.
+  const shown =
+    policy.declared === "not-applied" ? { value: clean, hidden: false } : policy.declared(clean);
+  const restored = shown.hidden ? policy.programWords?.(clean, shown.value) : undefined;
   return {
     outcome: EGRESS_OUTCOME.released,
-    payload: scanned.value as T,
-    redacted: scanned.redacted,
+    payload: restored ?? shown.value,
+    // Where a declared word is one of the program's own alone, nothing is hidden.
+    redacted:
+      scanned.redacted ||
+      (shown.hidden && (restored === undefined || !isDeepStrictEqual(restored, clean))),
   };
 }
+
+/** The owner's declared words for the exports of one command. */
+export interface DeclaredForExport {
+  readonly hide: DeclaredExporter;
+  /** The lines for standard error once the export is written; may be empty. */
+  readonly notice: () => string;
+}
+
+/** Reads the owner's list, given as the machine config holds it, for one command. */
+export function declaredForExport(source: {
+  readonly text: string | undefined;
+  readonly unreadable: boolean;
+}): DeclaredForExport {
+  const list = readDeclaredList(source.text);
+  const exporter = declaredExporter(list);
+  const leftOut = new Set(list.findings.map((finding) => finding.entry));
+  const unusable = source.unreadable
+    ? "the configuration could not be read"
+    : leftOut.has(NO_LIST_ENTRY)
+      ? "the value of the setting is no list"
+      : null;
+  let fieldNames = 0;
+  return {
+    hide: (value) => {
+      const shown = exporter(value);
+      fieldNames = shown.fieldNames;
+      return shown;
+    },
+    notice: () =>
+      [
+        unusable !== null
+          ? `${unusable}, so no declared pattern was applied; see \`o2b brain doctor\``
+          : null,
+        unusable === null && leftOut.size > 0
+          ? `${leftOut.size} declared pattern(s) could not be used in full; see \`o2b brain doctor\``
+          : null,
+        fieldNames > 0
+          ? `${fieldNames} name(s) of fields hold a declared word and were left as they are`
+          : null,
+      ]
+        .filter((line) => line !== null)
+        .map((line) => `note: ${line}\n`)
+        .join(""),
+  };
+}
+
+/** The owner's declared words for one call to a model, from the text of the list. */
+export const declaredForModelCall = (text: string | undefined): DeclaredExporter =>
+  declaredForExport({ text, unreadable: false }).hide;
 
 /**
  * Redact a configuration mapping for a surface outside the vault - the
@@ -378,7 +469,7 @@ export function redactForEgress<T>(
  */
 export function redactConfigMapping(
   data: Readonly<Record<string, unknown>>,
-  policy: EgressPolicy = {},
+  policy: EgressScanPolicy = {},
 ): Record<string, unknown> {
   return redactStructured(data, composeRedactionOptions(policy)).value as Record<string, unknown>;
 }

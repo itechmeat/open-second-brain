@@ -20,7 +20,7 @@ import { buildReviewCandidates } from "../../core/brain/temporal/review-candidat
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { logEntriesFor } from "./reach-events.ts";
+import { logEntriesFor, rulesCountedFor, rulesShown } from "./reach-events.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/answers/progress.ts";
@@ -87,12 +87,15 @@ async function toolBrainRetention(
 ): Promise<Record<string, unknown>> {
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("expiry");
   const nowDate = coerceIsoDate(args, "now");
-  const report = rules.buildRetentionReview(ctx.vault, nowDate ? { now: nowDate } : {});
   // Each recommendation names a retired preference or a processed signal
   // by id and by vault-relative path (a-label-is-not-a-boundary, U3). The
   // summary is counted again over the kept rows: a count of withheld ones
   // would say they exist without naming them.
   const view = reviewView(ctx);
+  const report = rules.buildRetentionReview(ctx.vault, {
+    ...(nowDate ? { now: nowDate } : {}),
+    ...(await rulesShown(view.withholdsPrivate !== true, view, ctx.vault)),
+  });
   const recommendations = view.keep(report.recommendations, (r) => [r.path, r.id]);
   return {
     schema_version: report.schema_version,
@@ -158,6 +161,7 @@ async function toolBrainReviewCandidates(
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       ...(readable !== undefined ? { readable } : {}),
+      dreamOperations: (operations) => rulesCountedFor(ctx, operations),
       // The stored-vector tier probes only the retires `would_retire` keeps,
       // so `retire_siblings_semantic` reflects no hidden retire.
       retiringVisible: (id) => view.row(...bothSpellings(id)),
@@ -276,7 +280,12 @@ async function toolBrainStaleScan(
     ctx.vault,
     view.withholdsPrivate === true ? logEntriesFor(view) : {},
   );
-  const report = findStaleEntries(index, ctx.vault, cfg);
+  const report = findStaleEntries(
+    index,
+    ctx.vault,
+    cfg,
+    await rulesShown(view.withholdsPrivate !== true, view, ctx.vault),
+  );
   return {
     vault_path: vaultPathField(ctx),
     thresholds: report.thresholds,

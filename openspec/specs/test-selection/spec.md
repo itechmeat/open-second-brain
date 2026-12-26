@@ -135,7 +135,7 @@ CI SHALL require successful selection, validation, publication and verification 
 
 ### Requirement: Deterministic bounded shards
 
-An affected run SHALL use at most four Linux and ten Windows nonempty slices. Each primary file SHALL run once per platform. Batches SHALL respect encoded command limits and retain every result.
+An affected run SHALL use at most six Linux and ten Windows nonempty slices. Each primary file SHALL run once per platform. Batches SHALL respect encoded command limits and retain every result.
 
 #### Scenario: Single file
 

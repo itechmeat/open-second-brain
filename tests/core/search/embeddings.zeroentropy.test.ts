@@ -129,3 +129,18 @@ test("makeProvider returns a ZeroEntropyProvider for provider 'zeroentropy'", ()
 test("makeProvider throws EMBEDDING_KEY_MISSING when key absent", () => {
   expect(() => makeProvider({ ...cfg({ apiKey: null }), configPath: null })).toThrow(SearchError);
 });
+
+test("an empty body is a typed provider error, not a crash on null", async () => {
+  const empty = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
+  try {
+    const p = new ZeroEntropyProvider(
+      cfg({ baseUrl: `http://127.0.0.1:${empty.port}/empty`, maxRetries: 1 }),
+    );
+    const err = await p.embed(["x"]).catch((e) => e);
+    expect(err).toBeInstanceOf(SearchError);
+    expect((err as SearchError).code).toBe("EMBEDDING_PROVIDER_HTTP");
+    expect((err as SearchError).message).toContain("expected 1 vectors, got none");
+  } finally {
+    await empty.stop(true);
+  }
+});

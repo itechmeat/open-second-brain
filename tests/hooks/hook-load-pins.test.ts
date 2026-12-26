@@ -19,11 +19,20 @@ import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
+import {
+  captureOutboxDir,
+  handOverEvent,
+  inspectCaptureOutbox,
+} from "../../src/core/delivery/anticipatory-queue.ts";
+import { VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
+import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
+import { readStoreId } from "../../src/core/store/store-inspect.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
-import { RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
+import { HOOKS_SINCE_RELEASE, RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
 import {
   CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
@@ -33,6 +42,10 @@ import {
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
 import { TRACE_TIMEOUT_MS, traceHookEntry } from "../helpers/route-load-trace.ts";
+import { pathWithoutClaude } from "../helpers/without-claude.ts";
+
+/** Who holds a lock, as its record says. */
+const THE_TEST = "the-test";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -59,6 +72,10 @@ interface HookPin {
   readonly base: number;
   /** A row of its own when one entry is pinned on more than one route. */
   readonly route?: string;
+  /** The arguments of the process a hook starts for its work. */
+  readonly args?: ReadonlyArray<string>;
+  /** The hour's view pass was taken a moment ago: the entry starts no process. */
+  readonly hourTaken?: true;
   /** Payload fields beyond the minimal payload of the event. */
   readonly extra?: Readonly<Record<string, unknown>>;
   /** Environment beyond the one every traced hook runs under. */
@@ -74,8 +91,16 @@ interface HookPin {
   readonly indexed?: true;
   /** The session wrote a note: its transcript is in the payload. */
   readonly wroteNote?: true;
+  /** The session starts in a folder linked as a project. */
+  readonly inProject?: true;
+  /**
+   * Which side of the capture outbox runs: the hook that hands its event
+   * over while a worker runs, or the worker that captures it. Absent, the
+   * hook captures by itself.
+   */
+  readonly handOver?: "hook" | "worker";
   /** The figure of the same route with the decision model as the rerank. */
-  readonly decisionPin?: number;
+  readonly decisionPin?: number | undefined;
   /** Why the run with the decision rerank loads no file of the decision model. */
   readonly withoutDecisionModel?: string;
 }
@@ -102,22 +127,29 @@ interface HookOutput {
   readonly hookSpecificOutput?: { readonly additionalContext?: string };
 }
 
-/** The hook entries in event order with the measured figure of each. */
-const HOOKS: ReadonlyArray<HookPin> = [
-  // Measured on the inline capture route: the fixture hook disables deferred
-  // capture so no worker outlives the traced process.
+/** A route of the session capture, with the figures of the worker that takes the same event from the outbox. */
+interface CaptureRoute extends HookPin {
+  readonly worker: number;
+  readonly workerDecisionPin?: number;
+}
+
+/** The session capture that captures by itself, with the hand-over switched off. */
+const CAPTURE_ROUTES: ReadonlyArray<CaptureRoute> = [
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 468,
+    pin: 456,
+    worker: 462,
     base: 647,
-    decisionPin: 482,
+    decisionPin: 470,
+    workerDecisionPin: 476,
     reaches: NOTES_DOOR,
   },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 468,
+    pin: 456,
+    worker: 462,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -126,7 +158,8 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 481,
+    pin: 469,
+    worker: 475,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -138,14 +171,78 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 464,
+    pin: 419,
+    worker: 424,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
     env: { OPEN_SECOND_BRAIN_SESSION_HANDOFF: "true" },
     reaches: "src/core/delivery/handoff.ts",
   },
-  { name: "recall-inject", event: "UserPromptSubmit", pin: 286, base: 543 },
+];
+
+/** The file of the outbox: a route that reaches it handed its event over. */
+const CAPTURE_ENTRY = "src/core/delivery/capture-entry.ts";
+
+const CAPTURE_HAND_OVERS: ReadonlyArray<HookPin> = [
+  {
+    name: "session-capture",
+    event: "UserPromptSubmit",
+    pin: 80,
+    base: 468,
+    route: "handed over",
+    handOver: "hook",
+    reaches: CAPTURE_ENTRY,
+  },
+  {
+    name: "session-capture",
+    event: "PostToolUse",
+    pin: 80,
+    base: 481,
+    route: "tool call handed over",
+    handOver: "hook",
+    reaches: CAPTURE_ENTRY,
+  },
+  {
+    name: "session-capture",
+    event: "SessionEnd",
+    pin: 80,
+    base: 464,
+    route: "end handed over",
+    extra: { transcript_path: TRANSCRIPT },
+    handOver: "hook",
+    reaches: CAPTURE_ENTRY,
+  },
+];
+
+/** The hook entries in event order with the measured figure of each. */
+const HOOKS: ReadonlyArray<HookPin> = [
+  // What a host waits for: the event goes into the outbox, and a worker
+  // runs, so none is started that would outlive the traced process.
+  ...CAPTURE_HAND_OVERS,
+  // The worker behind it, held to the figures of the hook that captures by itself.
+  ...CAPTURE_ROUTES.map(({ worker, workerDecisionPin, ...route }): HookPin => ({
+    ...route,
+    pin: worker,
+    decisionPin: workerDecisionPin,
+    route: route.route === undefined ? "worker" : `worker, ${route.route}`,
+    args: ["--worker"],
+    handOver: "worker",
+  })),
+  // An event that names a transcript: the board looks at the work of the sessions as well.
+  {
+    name: "session-capture",
+    event: "UserPromptSubmit",
+    pin: 526,
+    base: 647,
+    route: "worker, observed work",
+    extra: { transcript_path: TRANSCRIPT },
+    args: ["--worker"],
+    handOver: "worker",
+    reaches: "src/core/board/observed-work.ts",
+  },
+  ...CAPTURE_ROUTES,
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 282, base: 543 },
   {
     name: "recall-inject",
     event: "UserPromptSubmit",
@@ -237,7 +334,54 @@ const HOOKS: ReadonlyArray<HookPin> = [
     reaches: "src/core/brain/sessions/mining-census.ts",
   },
   { name: "log-catchup", event: "SessionStart", pin: 207, base: 223 },
-  { name: "view-render", event: "SessionStart", pin: 448, base: 487 },
+  // The route taken by default asks for the hour's pass.
+  {
+    name: "view-render",
+    event: "SessionStart",
+    pin: 225,
+    base: 487,
+    env: { OPEN_SECOND_BRAIN_VIEW_WORKER: "on" },
+    hourTaken: true,
+    reaches: "src/core/view/start-pass.ts",
+  },
+  { name: "view-render", event: "SessionStart", pin: 221, base: 487, route: "turned off" },
+  {
+    name: "view-render",
+    event: "SessionStart",
+    pin: 448,
+    base: 487,
+    route: "the pass beside the start",
+    args: ["--pass"],
+    reaches: "src/core/view/render.ts",
+  },
+  // Four routes: no project, the switch turned off, a project, and the report of settled writes.
+  { name: "session-resume", event: "SessionStart", pin: 146, base: 146 },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 72,
+    base: 72,
+    route: "turned off",
+    env: { OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "false" },
+  },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 219,
+    base: 219,
+    route: "in a project",
+    inProject: true,
+    reaches: "src/core/project-history/resume/block.ts",
+  },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 152,
+    base: 152,
+    route: "reports settled writes",
+    env: { OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED: "true" },
+    reaches: "src/core/brain/notes/pending/settlement.ts",
+  },
   { name: "stop-log-guardrail", event: "Stop", pin: 224, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 255, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 72, base: 160 },
@@ -254,8 +398,8 @@ const HOOKS: ReadonlyArray<HookPin> = [
     decisionPin: 491,
   },
   { name: "stop-advisory-deliver", event: "Stop", pin: 72, base: 92 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 276, base: 525 },
-  { name: "gap-promote", event: "SessionEnd", pin: 268, base: 536 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 272, base: 525 },
+  { name: "gap-promote", event: "SessionEnd", pin: 264, base: 536 },
   {
     name: "gap-promote",
     event: "SessionEnd",
@@ -279,7 +423,9 @@ describe("the hook pins against release 2.6.4", () => {
 
   test("the route each hook takes by default has its figure", () => {
     const plain = HOOKS.filter((hook) => hook.route === undefined).map((hook) => hook.name);
-    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([]);
+    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([
+      ...HOOKS_SINCE_RELEASE,
+    ]);
   });
 
   for (const [label, { released, above }] of Object.entries(RELEASED_HOOK_LOADS)) {
@@ -312,6 +458,7 @@ function newFixture(hook: HookPin, config: string): Fixture {
   fresh.push(f);
   if (config !== "") appendFileSync(f.configPath, `\n${config}`);
   if (hook.indexed === true) buildSearchIndex(f);
+  if (hook.hourTaken === true) takeViewHour(f);
   return f;
 }
 
@@ -331,6 +478,48 @@ function hookEnv(f: Fixture): Record<string, string> {
     ...lingerGuardEnv(),
     [PROCESS_MARK_ENV]: basename(f.root),
   };
+}
+
+/**
+ * Set the outbox of the fixture up for `side`: a worker that runs, so the
+ * hook starts none, or the event the worker finds, recorded under the
+ * settings it runs with.
+ */
+async function prepareOutbox(
+  side: "hook" | "worker",
+  payload: string,
+  f: Fixture,
+  env: Readonly<Record<string, string>>,
+): Promise<void> {
+  const outbox = captureOutboxDir({ platform: process.platform, home: f.root, env });
+  if (side === "hook") {
+    const holder = { pid: process.pid, started: null, at: Date.now(), token: THE_TEST };
+    mkdirSync(join(outbox, "locks"), { recursive: true });
+    writeFileSync(join(outbox, "locks", "worker.holder"), JSON.stringify(holder));
+    return;
+  }
+  const written = await handOverEvent(outbox, JSON.parse(payload), {
+    cwd: f.root,
+    env: { ...env, PATH: pathWithoutClaude() },
+    now: new Date(),
+    suppressed: () => false,
+  });
+  expect(written).toMatchObject({ written: true });
+}
+
+/** Record that the hour's view pass started just now, as a session start before this one did. */
+function takeViewHour(f: Fixture): void {
+  const env = envFor(f);
+  const state = deviceStateDirFor(readStoreId(join(f.storeRoot, "shared"))!, {
+    platform: process.platform,
+    home: env["HOME"]!,
+    env,
+  });
+  mkdirSync(join(state, VIEW_STATE_DIR), { recursive: true });
+  writeFileSync(
+    join(state, VIEW_STATE_DIR, "last-auto-pass.json"),
+    JSON.stringify({ at: Date.parse(ROUTE_NOW_ISO) }),
+  );
 }
 
 /**
@@ -387,6 +576,14 @@ function noteTranscript(f: Fixture): string {
   return path;
 }
 
+/** A folder linked as a project of the fixture's vault. */
+function linkedFolder(f: Fixture): string {
+  const folder = join(f.root, "app-one");
+  mkdirSync(folder, { recursive: true });
+  linkProject(folder, f.vault, f.configPath);
+  return folder;
+}
+
 function payloadFor(hook: HookPin, f: Fixture): string {
   const payload: Record<string, unknown> = {
     hook_event_name: hook.event,
@@ -399,6 +596,7 @@ function payloadFor(hook: HookPin, f: Fixture): string {
     payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
   }
   if (hook.wroteNote === true) payload["transcript_path"] = noteTranscript(f);
+  if (hook.inProject === true) payload["cwd"] = linkedFolder(f);
   return JSON.stringify({ ...payload, ...hook.extra });
 }
 
@@ -421,16 +619,26 @@ describe("the load pins of the hook entries", () => {
     const timeout = hook.indexed === true ? INDEXED_TEST_TIMEOUT_MS : CLI_SPAWN_BUDGET_MS;
     test(
       `${label} loads within its pinned figure`,
-      () => {
+      async () => {
         const f = newFixture(hook, config);
-        const trace = traceHookEntry(
-          hook.name,
-          payloadFor(hook, f),
-          { ...hookEnv(f), ...hook.env },
-          f.root,
-          ROUTE_NOW_ISO,
-        );
+        const payload = payloadFor(hook, f);
+        const env = {
+          ...hookEnv(f),
+          ...(hook.handOver === undefined ? {} : { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "1" }),
+          ...hook.env,
+        };
+        if (hook.handOver !== undefined) await prepareOutbox(hook.handOver, payload, f, env);
+        const trace = traceHookEntry(hook.name, payload, env, f.root, ROUTE_NOW_ISO, hook.args);
         expect(trace.exitCode).toBe(0);
+        if (hook.handOver !== undefined) {
+          const outbox = captureOutboxDir({ platform: process.platform, home: f.root, env });
+          // The hook leaves its event there, the worker has captured it.
+          const { waiting, parked } = inspectCaptureOutbox(outbox);
+          expect({ waiting, parked }).toEqual({
+            waiting: hook.handOver === "hook" ? 1 : 0,
+            parked: 0,
+          });
+        }
         // Nothing the run started outlives it: no process carrying the
         // fixture's mark is alive (Linux lists them).
         expect(markedProcesses(basename(f.root))).toEqual([]);

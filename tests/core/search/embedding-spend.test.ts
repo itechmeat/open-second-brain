@@ -18,18 +18,23 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   EMBEDDING_GATE_REASON,
   evaluateCostGate,
-  planEmbeddingSpend,
 } from "../../../src/core/search/embedding-spend.ts";
 import {
   EMBEDDING_PRICE_SOURCE,
   resolveEmbeddingPrice,
 } from "../../../src/core/search/embeddings/pricing.ts";
 import { LOCAL_EMBEDDING_MODEL } from "../../../src/core/search/embeddings/signature.ts";
-import { indexVault } from "../../../src/core/search/indexer.ts";
+import {
+  indexVault,
+  planEmbeddingSpend,
+  runEmbeddingPhase,
+} from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
+import { recordEmbeddingRequests } from "../../helpers/embedding-recorder.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 
 const TABLE_MODEL = "text-embedding-3-small";
 const UNLISTED_MODEL = "zembed-1";
@@ -228,3 +233,33 @@ test("a scoped plan reads only the chunks under its prefixes", async () => {
     await store.close();
   }
 });
+
+test.skipIf(!sqliteVecLoadable())(
+  "a plan the caller hands in is cut to its own chunks, and to what may be sent",
+  async () => {
+    writeMd(vault, "notes/private.md", "---\nvisibility: private\n---\nhiddenmark\n");
+    writeMd(vault, "notes/later.md", "latermark\n");
+    const { store } = await indexedStore({});
+    await store.close();
+    const config = semanticConfig({ baseUrl: "https://embeddings.example.invalid/v1" });
+    const { sent, fetchDouble } = recordEmbeddingRequests();
+    const writer = await Store.open(config, { mode: "write" });
+    try {
+      // Every pending chunk, as an endpoint on this machine would be handed it.
+      const all = planEmbeddingSpend(writer, semanticConfig({}));
+      const pending = all.pending.filter((chunk) => !chunk.content.includes("latermark"));
+      expect(pending.map((chunk) => chunk.content).join()).toContain("hiddenmark");
+      expect(pending.length).toBeLessThan(all.pending.length);
+      const tally = { embeddingsComputed: 0, embeddingsRetries: 0 };
+      const plan = { ...all, pending };
+      await runEmbeddingPhase(writer, config, tally, { throwIfAborted: () => {} }, { plan });
+    } finally {
+      fetchDouble.mockRestore();
+      await writer.close();
+    }
+    const text = sent.join("\n");
+    expect(text).toContain("coffee");
+    expect(text).not.toContain("hiddenmark");
+    expect(text).not.toContain("latermark");
+  },
+);

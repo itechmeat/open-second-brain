@@ -14,10 +14,15 @@
  * Linux shows each process's environment at its start in
  * `/proc/<pid>/environ`, readable for the processes of the same user, and
  * the suite's guard against temp entries that outlive their test fails
- * the run on POSIX only (`tests/setup.ts`). Elsewhere no process is found
- * and the wait ends at once, as before.
+ * the run on POSIX only (`tests/setup.ts`). Windows shows no environment,
+ * but keeps for each process who started it, also once that one has ended:
+ * there a test names the processes it starts itself ({@link noteMarked}),
+ * and what they started is found from them. Elsewhere, and for a test that
+ * names none, no process is found and the wait ends at once.
  */
 import { readdirSync, readFileSync } from "node:fs";
+
+import { runningDescendants, windowsProcesses, windowsStartOf } from "./windows-processes.ts";
 
 /** The environment variable whose value marks the processes of one test. */
 export const PROCESS_MARK_ENV = "O2B_TEST_PROCESS_MARK";
@@ -30,8 +35,30 @@ export interface MarkedProcess {
   readonly command: string;
 }
 
+/** Per mark, the processes of it seen so far on Windows, each with its start. */
+const noted = new Map<string, Map<number, bigint>>();
+
+/** Say that this test started process `pid`, right after its start, with the mark `mark`. */
+export function noteMarked(mark: string, pid: number): void {
+  if (process.platform !== "win32") return;
+  const start = windowsStartOf(pid);
+  if (start === null) throw new Error(`process ${pid} ended before the test could note it`);
+  const known = noted.get(mark) ?? new Map<number, bigint>();
+  noted.set(mark, known.set(pid, start));
+}
+
+function markedOnWindows(mark: string): MarkedProcess[] {
+  const known = noted.get(mark);
+  if (known === undefined) return [];
+  return runningDescendants(known, windowsProcesses(), windowsStartOf).map(({ pid, program }) => ({
+    pid,
+    command: program,
+  }));
+}
+
 /** Every live process whose environment carries `mark`. */
 export function markedProcesses(mark: string): MarkedProcess[] {
+  if (process.platform === "win32") return markedOnWindows(mark);
   if (process.platform !== "linux") return [];
   const entry = `${PROCESS_MARK_ENV}=${mark}`;
   const found: MarkedProcess[] = [];
@@ -71,7 +98,9 @@ export function markedProcesses(mark: string): MarkedProcess[] {
  * never after a set time.
  */
 export function markedProcessesEnded(mark: string, deadlineMs: number): Promise<void> {
-  const until = Date.now() + deadlineMs;
+  // Monotonic: a caller that froze `Date.now()` with `setSystemTime` must
+  // still get a deadline, or a process that never ends would wait forever.
+  const until = performance.now() + deadlineMs;
   return new Promise((resolveEnded, reject) => {
     const look = (): void => {
       const left = markedProcesses(mark);
@@ -79,7 +108,7 @@ export function markedProcessesEnded(mark: string, deadlineMs: number): Promise<
         resolveEnded();
         return;
       }
-      if (Date.now() >= until) {
+      if (performance.now() >= until) {
         const named = left.map((p) => `${p.pid} (${p.command})`).join(", ");
         reject(new Error(`processes this test started are still running: ${named}`));
         return;

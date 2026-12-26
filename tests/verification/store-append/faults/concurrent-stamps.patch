@@ -1,6 +1,6 @@
 --- a/src/core/store-engine/clock.ts
 +++ b/src/core/store-engine/clock.ts
-@@ -9,11 +9,11 @@
+@@ -9,12 +9,12 @@
   * its readers; both take the same lock.
   */
  
@@ -8,13 +8,14 @@
 +import { closeSync, fsyncSync, openSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
  import { basename, dirname, join } from "node:path";
  
+ import { giveNewFile, makeFoldersForOwner } from "../fs/index.ts";
  import { STORE_CLOCK_DIR } from "./layout.ts";
 -import { renameOver } from "./atomic.ts";
 +import { renameOver, sleepSyncMs } from "./atomic.ts";
  import { StoreClockDamagedError } from "./errors.ts";
  import {
    compareHlc,
-@@ -135,8 +135,23 @@
+@@ -138,9 +138,24 @@
    if (count <= 0) return out;
    const path = clockFilePath(deviceStateDir, device);
    let entry: Hlc = HLC_ZERO;
@@ -34,6 +35,7 @@
 +      sleepSyncMs(2);
 +    }
 +  }
+   makeFoldersForOwner(deviceStateDir, dirname(path));
    lock.withLock(path, () => {
 -    const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
      const wall = wallNow();

@@ -30,7 +30,7 @@ import { resolvePartnerCodegraphDisabled } from "./config.ts";
 import { statOrAbsent } from "./fs-utils.ts";
 import { BRAIN_ROOT_REL } from "./fs/index.ts";
 import { lookAtDirectory, unexaminablePath } from "./fs/index.ts";
-import { checkCodegraph } from "./project-history/partner/codegraph.ts";
+import { checkCodegraph, type CodegraphCheckOptions } from "./project-history/partner/codegraph.ts";
 import type { CheckResult } from "./types.ts";
 
 /**
@@ -112,8 +112,16 @@ export function checkConfigWriteable(config: string): CheckResult {
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
 }
 
-/** Report a config file that grants group or other users access. */
-export function checkConfigPermissions(config: string): CheckResult {
+/**
+ * Report a config file that grants group or other users access. Only its
+ * owner and the superuser can change that, so a command is named only for a
+ * file of the user `euid`, and for another file its owner. To the superuser
+ * it says too that `o2b update` narrows that file, which it does.
+ */
+export function checkConfigPermissions(
+  config: string,
+  euid: number | undefined = process.geteuid?.(),
+): CheckResult {
   if (process.platform === "win32") {
     return {
       name: "config_permissions",
@@ -137,10 +145,22 @@ export function checkConfigPermissions(config: string): CheckResult {
         message: `config permissions not checked; not a file: ${config}`,
       };
     }
+    // `o2b update` narrows a regular file only and leaves a symbolic link
+    // alone, so it is named only where it would repair the file.
+    const updateRepairs = lstatSync(config).isFile();
+    if ((stat.mode & 0o077) !== 0 && stat.uid !== euid) {
+      return {
+        name: "config_permissions",
+        ok: false,
+        message:
+          `config is accessible by group or others: ${config}; it belongs to user ${stat.uid}` +
+          `${stat.uid === 0 ? " (root)" : ""}` +
+          (euid === 0 && updateRepairs
+            ? "; `o2b update` run as the superuser narrows it too"
+            : ", so it is theirs to narrow"),
+      };
+    }
     if ((stat.mode & 0o077) !== 0) {
-      // `o2b update` narrows a regular file only and leaves a symbolic
-      // link alone, so it is named only where it would repair the file.
-      const updateRepairs = lstatSync(config).isFile();
       return {
         name: "config_permissions",
         ok: false,
@@ -544,6 +564,44 @@ function environmentDirs(): PlatformDirsEnv {
 }
 
 export function doctor(opts: DoctorOptions): CheckResult[] {
+  return [
+    ...checksBeforePartner(opts),
+    ...present(checkCodegraph(partnerQuestion(opts))),
+    ...checksAfterPartner(opts),
+  ];
+}
+
+/**
+ * {@link doctor} for a process that answers others meanwhile: the partner
+ * program is asked through `checkPartner`, which awaits it.
+ */
+export async function doctorAwaited(
+  opts: DoctorOptions,
+  checkPartner: (question: CodegraphCheckOptions) => Promise<CheckResult | null>,
+): Promise<CheckResult[]> {
+  return [
+    ...checksBeforePartner(opts),
+    ...present(await checkPartner(partnerQuestion(opts))),
+    ...checksAfterPartner(opts),
+  ];
+}
+
+function present(result: CheckResult | null): CheckResult[] {
+  return result === null ? [] : [result];
+}
+
+/** What the codegraph check is asked for these options. */
+function partnerQuestion(opts: DoctorOptions): CodegraphCheckOptions {
+  return {
+    cwd: opts.cwd ?? callerCwd(),
+    vault: opts.vault,
+    scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
+    disabled: codegraphCheckDisabled(opts),
+  };
+}
+
+/** The vault, the config and the plugin manifests. */
+function checksBeforePartner(opts: DoctorOptions): CheckResult[] {
   const results: CheckResult[] = [];
   results.push(checkVaultWriteable(opts.vault));
   if (opts.config) {
@@ -558,21 +616,19 @@ export function doctor(opts: DoctorOptions): CheckResult[] {
     results.push(checkOpenclawManifest(join(root, "openclaw.plugin.json")));
     results.push(...checkOpenclawInstallability(root));
   }
-  const cg = checkCodegraph({
-    cwd: opts.cwd ?? callerCwd(),
-    vault: opts.vault,
-    scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
-    disabled: codegraphCheckDisabled(opts),
-  });
-  if (cg) results.push(cg);
-  // The launcher of a plugin-cache install (design D2.16): the entries, the
-  // pointer and the version the record installs for the user.
-  results.push(
+  return results;
+}
+
+/**
+ * The launcher of a plugin-cache install (design D2.16): the entries, the
+ * pointer and the version the record installs for the user.
+ */
+function checksAfterPartner(opts: DoctorOptions): CheckResult[] {
+  return [
     checkLauncher({
       root: opts.root === undefined ? runningRoot() : opts.root,
       dirs: opts.dirs ?? environmentDirs(),
       bindir: opts.bindir,
     }),
-  );
-  return results;
+  ];
 }

@@ -10,7 +10,16 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -73,6 +82,25 @@ describe("renderPrefAuditLine", () => {
 });
 
 describe("appendPrefAudit", () => {
+  test("records nothing behind a link into a key folder", () => {
+    const log = join(vault, "Brain", "log");
+    mkdirSync(join(vault, ".ssh"));
+    rmSync(log, { recursive: true });
+    symlinkSync(join(vault, ".ssh"), log, "junction");
+    expect(() =>
+      appendPrefAudit(vault, {
+        pref_id: "pref-foo",
+        op: PREF_AUDIT_OP.create,
+        agent: "dream",
+        revision_before: null,
+        revision_after: 1,
+        hash_before: null,
+        hash_after: "aaa",
+      }),
+    ).toThrow("lies in a version control or key folder");
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
   test("appends a record on a real content change and returns true", () => {
     const wrote = appendPrefAudit(
       vault,

@@ -16,7 +16,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { readCatalogue, type Catalogue } from "../../../scripts/boundaries/catalogue.ts";
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";

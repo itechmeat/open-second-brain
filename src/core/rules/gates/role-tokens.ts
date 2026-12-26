@@ -13,7 +13,7 @@
  * once: it stores the text in the setting at the operator's authority, as
  * the migration would have, and reads the setting from then on. With no
  * archive left on the machine, the built-in names apply until the operator
- * sets the setting (`o2b brain settings set vault_map.document ...`).
+ * sets the setting (`o2b brain settings set vault_map.document`).
  *
  * Scope: this addresses the user's content folders only (scan read paths,
  * graph-import target, ...). The FIXED Brain machinery layout in

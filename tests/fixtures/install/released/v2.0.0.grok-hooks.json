@@ -1,0 +1,258 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/active-inject.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/gap-agenda.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/backlog-nudge.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/log-catchup.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/view-render.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/recall-inject.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/nav-inject.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/neighbour-updates.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/counterparty-brief.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/pretool-orient.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/pretool-host-backup.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "brain_feedback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|apply_patch|search_replace",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/post-write-reminder.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/subagent-inject.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/stop-log-guardrail.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/answer-quote-check.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/hygiene-digest.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/gap-promote.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/active-inject.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/opt/bun/bin/bun run /opt/open-second-brain/hooks/session-capture.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-tester"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

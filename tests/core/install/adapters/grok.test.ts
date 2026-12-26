@@ -3,7 +3,7 @@
  *
  * The grok integration registers MCP into `~/.grok/config.toml`
  * `[mcp_servers.*]` (grok's primary source) with an absolute `bun run
- * <repo>/src/cli/main.ts mcp …` command, and lifecycle hooks into
+ * <repo>/src/cli/deps-bootstrap.ts mcp …` command, and lifecycle hooks into
  * `~/.grok/hooks/open-second-brain.json`. Verified against live grok 0.2.45
  * that this is the form grok actually spawns in a session (a bundled plugin
  * with a bare `o2b` command does not load). `GROK_HOME` overrides the base dir.
@@ -116,7 +116,7 @@ describe("grok adapter - apply", () => {
     expect(toml).toContain("[mcp_servers.open-second-brain-writer]");
     // absolute command (the running bun), the repo entry point, and the vault.
     expect(toml).toContain(tomlBody(process.execPath));
-    expect(toml).toContain(tomlBody(join("src", "cli", "main.ts")));
+    expect(toml).toContain(tomlBody(join("src", "cli", "deps-bootstrap.ts")));
     expect(toml).toContain(tomlBody(vault));
     expect(toml).not.toContain('command = "o2b"'); // not the bare PATH form
   });
@@ -145,6 +145,19 @@ describe("grok adapter - apply", () => {
     expect(entry?.owned_paths).toContain(hooksPath());
   });
 
+  test("the record of a seat that is narrowed names the one server that is left", () => {
+    apply();
+    // The hooks were edited by hand and are kept, so only the tables are recorded.
+    writeFileSync(hooksPath(), `${readFileSync(hooksPath(), "utf8")}\n`);
+    const reading = { ...env(), seat: "read-only" as const };
+    const narrow = () =>
+      grokAdapter.apply(grokAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    expect(narrow).toThrow(/by hand|hand-edited/);
+    const entry = readManifest(vault).installs["grok"];
+    expect(entry).toMatchObject({ read_only: true, owned_keys: ["open-second-brain"] });
+    expect(entry?.owned_paths).toContain(hooksPath());
+  });
+
   test("preserves pre-existing config.toml content", () => {
     mkdirSync(grokDir(), { recursive: true });
     writeFileSync(configPath(), '[cli]\ninstaller = "internal"\n');
@@ -169,10 +182,16 @@ describe("grok adapter - apply", () => {
     expect(existsSync(hooksPath())).toBe(false);
   });
 
-  test("re-apply refreshes a tampered hooks file", () => {
+  test("re-apply keeps a changed hooks file, and writes it again when forced", () => {
     apply();
     writeFileSync(hooksPath(), "{}\n");
-    apply();
+    expect(() => apply()).toThrow(hooksPath());
+    expect(readFileSync(hooksPath(), "utf8")).toBe("{}\n");
+    const e = env();
+    grokAdapter.apply(grokAdapter.plan(payload(), e), payload(), e, {
+      ...applyOpts(),
+      force: true,
+    });
     expect(readFileSync(hooksPath(), "utf8")).toBe(
       grokHooksJson(payload(), INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT),
     );
@@ -221,6 +240,18 @@ describe("grok adapter - lifecycle", () => {
     expect(r.removed_paths).toContain(hooksPath());
     expect(readManifest(vault).installs["grok"]).toBeUndefined();
   });
+});
+
+test("grok: an uninstall that takes only tables below ours says so", () => {
+  apply();
+  rmSync(hooksPath());
+  writeFileSync(configPath(), "[cli]\na = 1\n\n[mcp_servers.open-second-brain.tools.x]\nb = 2\n");
+  const planned = grokAdapter.uninstall(env(), { ...applyOpts(), dryRun: true });
+  expect(planned.removed_keys).toHaveLength(1);
+  const { removed_keys, removed_paths } = grokAdapter.uninstall(env(), applyOpts());
+  // The file is still there, so it is not among what was removed.
+  expect([removed_keys, removed_paths]).toEqual([planned.removed_keys, []]);
+  expect(readFileSync(configPath(), "utf8")).toBe("[cli]\na = 1\n");
 });
 
 describe("grok adapter - a config.toml this program cannot judge", () => {

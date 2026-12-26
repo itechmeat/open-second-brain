@@ -31,6 +31,7 @@ import { join } from "node:path";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { removeTreeSync } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { ledgerRowRecord } from "../store/dual-write-records.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
@@ -81,11 +82,14 @@ export function recordReinforce(
   if (isStoreOnly({ vault })) {
     return storeWrite(() => reinforceRowRecord(vault, event), { vault })[0]?.path ?? "";
   }
-  if (vault !== null) assertVaultIdentityForWrite(vault);
   const dir = reinforceDir(vault);
-  mkdirSync(dir, { recursive: true });
   const body = JSON.stringify(event, null, 2) + "\n";
   const file = join(dir, `${event.ts}-${fnv1aHex(body)}.json`);
+  if (vault !== null) {
+    assertVaultIdentityForWrite(vault);
+    assertOutsideCore(vault, file);
+  }
+  mkdirSync(dir, { recursive: true });
   writeFileSync(file, body);
   return file;
 }
@@ -202,8 +206,12 @@ export function resetReinforce(vault: string | null, opts: RecordReinforceOption
     storeWrite(() => ledgerRowRecord(SEARCH_REINFORCE_LEDGER, reset, "shared"), { vault });
     return;
   }
-  if (vault !== null) assertVaultIdentityForWrite(vault);
-  removeTreeSync(reinforceDir(vault));
+  const dir = reinforceDir(vault);
+  if (vault !== null) {
+    assertVaultIdentityForWrite(vault);
+    assertOutsideCore(vault, dir);
+  }
+  removeTreeSync(dir);
 }
 
 /**

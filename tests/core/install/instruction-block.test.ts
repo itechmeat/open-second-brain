@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -22,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { auditWritebackContractFile } from "../../../src/core/brain/notes/writeback-contract.ts";
 import { CANONICAL_WRITEBACK_BLOCK_BODY } from "../../../src/core/paths/index.ts";
@@ -48,8 +49,9 @@ import {
   writeRulesBlock,
 } from "../../../src/core/install/rules-block.ts";
 import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS } from "../../../src/core/paths/index.ts";
-import type { InstallEnv } from "../../../src/core/install/types.ts";
+import { InstallError, type InstallEnv } from "../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let tmp: string;
 
@@ -561,3 +563,38 @@ describe("instruction-block lock I/O", () => {
     expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(recorded);
   });
 });
+
+// The record beside the file cannot be written while its folder takes no change.
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a write or a removal whose record fails names the copy of the file",
+  () => {
+    const env = envFor(tmp);
+    const file = join(tmp, "AGENTS.md");
+    const folder = dirname(instructionBlockLockPath(tmp));
+    const failing = (step: () => void): string => {
+      const before = readFileSync(file, "utf8");
+      chmodSync(folder, 0o500);
+      let error: unknown;
+      try {
+        step();
+      } catch (err) {
+        error = err;
+      } finally {
+        chmodSync(folder, 0o700);
+      }
+      expect(error).toBeInstanceOf(InstallError);
+      const { copies = [] } = error as InstallError;
+      expect(copies).toHaveLength(1);
+      expect(readFileSync(copies[0]!, "utf8")).toBe(before);
+      return readFileSync(file, "utf8");
+    };
+    writeFileSync(file, OPERATOR);
+    mkdirSync(folder, { recursive: true });
+    const plan = () => planInstructionBlock(env, "codex")!;
+    const written = failing(() => applyInstructionBlock(env, { approved: plan() }));
+    expect(written).toContain(DEFAULT_BEGIN_MARKER);
+    applyInstructionBlock(env, { approved: plan() });
+    const removed = failing(() => uninstallInstructionBlock(env, "AGENTS.md"));
+    expect(removed).not.toContain(DEFAULT_BEGIN_MARKER);
+  },
+);

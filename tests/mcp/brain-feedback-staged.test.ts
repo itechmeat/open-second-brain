@@ -195,8 +195,8 @@ describe("brain_feedback staged receipt", () => {
     // The operator forgets the source: the folded preference goes with it
     // (the signal's evidence trail names the forgotten source), but the
     // idempotency receipts never expire.
-    appendFileSync(join(vault, String(first["signal_path"])), "\n\nSee [[runbook]].\n");
-    deleteBySource(vault, "runbook", SOURCE_CLEANUP_EFFECTS, {
+    appendFileSync(join(vault, String(first["signal_path"])), "\n\nSee [[runbook.md]].\n");
+    deleteBySource(vault, "runbook.md", SOURCE_CLEANUP_EFFECTS, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,

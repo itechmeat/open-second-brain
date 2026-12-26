@@ -122,6 +122,21 @@ const LOG_READERS: Readonly<Record<string, LogReaderRow>> = Object.freeze(
       "CLI",
     ),
     ...rows(["core/audit/agent-source/vault-provider.ts"], "at-reach", "D2 row 4"),
+    ...rows(
+      ["core/audit/agent-source/query.ts"],
+      "at-reach",
+      "the provider's log read, each row judged by `logEntriesAtReach` with the caller's view",
+    ),
+    ...rows(
+      ["mcp/brain/query-tools.ts", "mcp/brain/query-agent-tools.ts"],
+      "at-reach",
+      "one read of the log for an agent query: its rows are judged there, its uses in the figures of a rule",
+    ),
+    ...rows(
+      ["mcp/brain/record-at-reach.ts"],
+      "at-reach",
+      "the uses in the figures of a rule: `logEntryAtReach` with the caller's view",
+    ),
     ...rows(["core/brain/link-graph/backlinks.ts"], "at-reach", "D2 row 5"),
     ...rows(
       [

@@ -18,7 +18,8 @@
  *    that was on the machine before the migration and differs from the
  *    vault's stays where it is, noted as such. In both cases the rollback
  *    first revokes in the vault's map every token the device map says was
- *    revoked or rotated away, so none of them authenticates again.
+ *    revoked or rotated away, so none of them authenticates again, and
+ *    takes over the limits the device map holds for a token of both.
  *  - The device keys of `_brain.yaml`: each changed device key the import
  *    reports is appended to the machine config as `<key>: <JSON value>`,
  *    the form the settings reader parses, unless the config already sets
@@ -41,6 +42,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { narrowerTokenLimits, tokenMapVersion } from "../brain/secrets/index.ts";
 import type { deviceTokenStorePath, tokenStorePath } from "../brain/secrets/index.ts";
 import { requireMembers, type OwnerProtection } from "../paths/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
@@ -299,16 +301,19 @@ function isEarlierMap(map: VaultTokenMap, note: TokenCopyNote): boolean {
   return sum === note.sha256 || sum === map.restored;
 }
 
+interface TokenMapEntry {
+  status?: string;
+  /** The limits as the file holds them; the door of the secrets says what they mean. */
+  access?: unknown;
+  expires_at?: unknown;
+  readonly token_hash?: string;
+  readonly created_at?: string;
+  readonly rotated_at?: string;
+}
+
 interface TokenMapFile {
-  readonly tokens?: Record<
-    string,
-    {
-      status?: string;
-      readonly token_hash?: string;
-      readonly created_at?: string;
-      readonly rotated_at?: string;
-    }
-  >;
+  version?: number;
+  readonly tokens?: Record<string, TokenMapEntry>;
 }
 
 function tokenMapAt(path: string): TokenMapFile | null {
@@ -319,25 +324,51 @@ function tokenMapAt(path: string): TokenMapFile | null {
   }
 }
 
+/** Whether the device map no longer accepts the material the vault's map still accepts. */
+function endedOnDevice(token: TokenMapEntry, here: TokenMapEntry): boolean {
+  if (token.status === "revoked") return false;
+  if ((token.rotated_at ?? "") > (here.rotated_at ?? "")) return false;
+  return here.status === "revoked" || here.token_hash !== token.token_hash;
+}
+
+/** Hold `token` to the narrower of its limits and those of `here`; true when that changed it. */
+function takeLimits(token: TokenMapEntry, here: TokenMapEntry): boolean {
+  const { access, expires_at } = narrowerTokenLimits(token, here);
+  if (access === token.access && expires_at === token.expires_at) return false;
+  // The narrower limit is absent only where this token has none either.
+  if (access !== undefined) token.access = access;
+  if (expires_at !== undefined) token.expires_at = expires_at;
+  return true;
+}
+
 /**
- * Revoke in the map at `vaultPath` every token the device map no longer
- * accepts: one it holds as revoked, and one it rotated since. A token is the
- * same in both maps by its name and the time it was minted; one rotated in
- * the vault later than on the device stays, as does any other. The map
- * keeps the restriction to its owner.
+ * Take over into the map at `vaultPath` what the device map took away from
+ * a token since: one it holds as revoked and one it rotated are revoked, and
+ * of two sets of limits the narrower holds. A token is the same in both maps
+ * by its name and the time it was minted; the material of one rotated in the
+ * vault later than on the device stays, as does any other token. A map that
+ * holds a limit is written in the version that says so, or a release that
+ * knows no limits would read the token as a full one. The map keeps the
+ * restriction to its owner, and one with nothing to take over keeps its bytes.
  */
-function revokeInVaultMap(devicePath: string, vaultPath: string): void {
+function restrictInVaultMap(devicePath: string, vaultPath: string): void {
   const vaultMap = tokenMapAt(vaultPath);
+  const tokens = vaultMap?.tokens;
+  if (vaultMap === null || tokens === undefined) return;
   const device = tokenMapAt(devicePath)?.tokens ?? {};
-  const alive = Object.entries(vaultMap?.tokens ?? {}).flatMap(([name, token]) => {
+  let changed = false;
+  for (const [name, token] of Object.entries(tokens)) {
     const here = device[name];
-    if (here === undefined || token.status === "revoked") return [];
-    if (here.created_at !== token.created_at) return [];
-    if ((token.rotated_at ?? "") > (here.rotated_at ?? "")) return [];
-    return here.status === "revoked" || here.token_hash !== token.token_hash ? [token] : [];
-  });
-  if (alive.length === 0) return;
-  for (const token of alive) token.status = "revoked";
+    if (here === undefined || here.created_at !== token.created_at) continue;
+    if (endedOnDevice(token, here)) {
+      token.status = "revoked";
+      changed = true;
+    }
+    if (takeLimits(token, here)) changed = true;
+  }
+  if (!changed) return;
+  const version = tokenMapVersion(tokens);
+  if (version > (vaultMap.version ?? 1)) vaultMap.version = version;
   atomicWriteFileSync(vaultPath, `${JSON.stringify(vaultMap, null, 2)}\n`, {
     mode: 0o600,
     exactMode: true,
@@ -356,12 +387,12 @@ export function handBackDeviceTokens(migrationDir: string, map: VaultTokenMap): 
   const note = readTokenNote(migrationDir);
   if (note === null) {
     const kept = readKeptMap(migrationDir);
-    if (kept !== null) revokeInVaultMap(kept, map.path);
+    if (kept !== null) restrictInVaultMap(kept, map.path);
     return;
   }
   if (!existsSync(note.path)) return;
   if (!isEarlierMap(map, note)) {
-    revokeInVaultMap(note.path, map.path);
+    restrictInVaultMap(note.path, map.path);
     return;
   }
   if (sha256(map.path) !== sha256(note.path)) writeOwnerOnlyOver(note.path, map.path);

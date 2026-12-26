@@ -4,7 +4,7 @@
  * replaces a statement whose names go to different files.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isTypeOnlyClause } from "../boundaries/imports.ts";
 import type { EdgeKind } from "../boundaries/types.ts";

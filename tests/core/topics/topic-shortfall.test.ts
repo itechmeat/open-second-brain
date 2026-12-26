@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
@@ -46,7 +46,7 @@ function project(): { a: Machine; server: MCPServer } {
   lowestTopicBar(made.machine.store());
   const dir = join(fleet.parent, "projects", PROJECT);
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, made.machine.vault);
+  linkProject(dir, made.machine.vault);
   return { a: made.machine, server: serverIn(made.machine, dir) };
 }
 

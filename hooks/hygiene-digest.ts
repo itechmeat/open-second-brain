@@ -62,7 +62,7 @@ import { requirePolicyOperations, MissingOperationError } from "../src/core/path
 
 import { writeSync } from "node:fs";
 
-import { resolveHygieneDigestEnabled } from "../src/core/config.ts";
+import { promptMemoryDeferred, resolveHygieneDigestEnabled } from "../src/core/config.ts";
 import { asHookPayload, type HookPayloadBase, readHookInput } from "./lib/stdin.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
@@ -113,7 +113,7 @@ async function main(): Promise<void> {
 
   // Off is the default and this runs after every turn: one config read,
   // no vault resolution, no heavy imports.
-  if (!resolveHygieneDigestEnabled()) return;
+  if (!resolveHygieneDigestEnabled() || promptMemoryDeferred()) return;
   const parts = await loadParts();
   const { detectHookRuntime, fitHostContextFor, stopAdvisoryHandsOver, writeStopAdvisoryHandover } =
     parts;

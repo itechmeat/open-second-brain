@@ -12,7 +12,10 @@
  *
  * Extraction pipeline per turn:
  *
- *   1. `discoverMarkers(turn.text)` → for each marker, build a
+ * Facts, markers and mentions are read from `minedWords(turn)`: of a user
+ * turn only what the person wrote, with its credentials hidden.
+ *
+ *   1. `discoverMarkers(words)` → for each marker, build a
  *      payload via {@link computeDedupHash}; create a signal with
  *      `source_type: 'session'` unless the hash already exists in
  *      `Brain/inbox/` or `processed/`.
@@ -61,13 +64,14 @@ import { existsSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { homedir } from "node:os";
 
-import { delegatedAgentName } from "../../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, delegatedAgentName } from "../../paths/index.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
 import { checkpointingEnabled } from "../checkpoint-store.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../../audit/continuity/store.ts";
+import { stripSignInSecretsIn } from "../../redactor.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
@@ -90,7 +94,7 @@ import {
 import { tryReadSessionDetectHead } from "../../paths/index.ts";
 import { readFirstLine } from "./read-lines.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
-import { isDreamSessionTranscript } from "./dream-transcript.ts";
+import { isDreamSessionTranscript, minedWords } from "./dream-transcript.ts";
 import { sessionFilesUnder } from "./session-files.ts";
 import { SessionImportError, type SessionAdapter } from "./types.ts";
 import type { SessionAdapterId, SessionToolCall, SessionTurn } from "../../paths/index.ts";
@@ -514,6 +518,7 @@ export async function importSession(
       scope?: string;
       agent: string;
       note?: string;
+      visibility?: ReadonlyArray<string>;
       turnId: string;
       /** Origin turn's ISO timestamp; used for per-row event-time backfill. */
       eventTimestamp?: string;
@@ -565,6 +570,7 @@ export async function importSession(
                 }
               : {}),
             ...(input.scope ? { scope: input.scope } : {}),
+            ...(input.visibility ? { visibility: input.visibility } : {}),
             source: [`[[${sessionRef}]]`],
             source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
             dedup_hash: input.dedupHash,
@@ -718,7 +724,7 @@ export async function importSession(
       return "admit";
     };
 
-    for await (const turn of adapter.iterate(path)) {
+    for await (const received of adapter.iterate(path)) {
       turnsScanned++;
       // Past the boundary an earlier run recorded: the extraction, the
       // hashing and the writes for these turns already happened. The lines
@@ -732,7 +738,9 @@ export async function importSession(
         // from the recall DAG while the run reported success. Re-collecting
         // them is cheap (the lines are read either way) and idempotent (the
         // recall importer keys each turn on a content dedupe key).
-        if (opts.recall === true && mayWrite && admitTurn(turn) === "admit") recallTurns.push(turn);
+        if (opts.recall === true && mayWrite && admitTurn(received) === "admit") {
+          recallTurns.push(stripSignInSecretsIn(received));
+        }
         continue;
       }
       // Everything before THIS turn is done, so the boundary is recorded
@@ -757,7 +765,7 @@ export async function importSession(
           now,
         );
       }
-      const admission = admitTurn(turn);
+      const admission = admitTurn(received);
       if (admission === "filtered") {
         filteredTurns++;
         continue;
@@ -767,17 +775,23 @@ export async function importSession(
         continue;
       }
       if (admission === "before_since") continue;
+      // The filters and boundaries judged the turn as it was received; what is
+      // kept from it holds no one-time code and no login link.
+      const turn = stripSignInSecretsIn(received);
       if (opts.recall === true && mayWrite) recallTurns.push(turn);
+      // The recall lane keeps the whole turn, a record of the conversation; the
+      // miners read only what the person, or the agent, said in it.
+      const words = mayWrite ? minedWords(turn) : null;
 
       // Facts from USER turns only (the HANDOFF carve-out's conservative
       // core: bare assistant output is never auto-extracted).
-      if (mayWrite && turn.text && turn.role === "user") {
+      if (words !== null && turn.role === "user") {
         const { extractFacts, routeExtractedFacts } = await (
           await import("../../claims/index.ts")
         )
           .openClaims()
           .groups("extraction");
-        const facts = extractFacts(turn.text);
+        const facts = extractFacts(words);
         // No fact routes nothing and reads no guardrails, as the router itself
         // returns before its consent read for an empty capture.
         const ambient =
@@ -811,13 +825,13 @@ export async function importSession(
       }
 
       // Mined mentions (recall-quality, B1): provenance-grade, from BOTH
-      // roles, here in the loop where the raw turn text predates payload
+      // roles, here in the loop where the turn text predates payload
       // externalization. A dry run forecasts; a stateless scan never gets
       // here (mayWrite is capture-only). Secret-shaped candidates are
       // refused and counted inside the miner.
-      if (mayWrite && turn.text) {
+      if (words !== null) {
         const mined = mining.mineAndRecordTurn({
-          text: turn.text,
+          text: words,
           sessionRef: sessionKey,
           turnId: turn.turnId,
           turnTimestamp: turn.timestamp,
@@ -834,8 +848,8 @@ export async function importSession(
       }
 
       // Path A - markers in text.
-      if (mayWrite && turn.text && (turn.role === "user" || turn.role === "assistant")) {
-        const discovery = discoverMarkersDetailed(turn.text);
+      if (words !== null && (turn.role === "user" || turn.role === "assistant")) {
+        const discovery = discoverMarkersDetailed(words);
         malformed += discovery.malformed;
         const markers = discovery.markers;
         for (const m of markers) {
@@ -855,6 +869,7 @@ export async function importSession(
             ...(m.scope ? { scope: m.scope } : {}),
             agent: m.agent ?? agentLabelForTurn(turn, opts.agent),
             ...(m.note ? { note: m.note } : {}),
+            ...(m.inPrivateRegion === true ? { visibility: [REMOTE_DENY_VISIBILITY_TOKEN] } : {}),
             turnId: turn.turnId,
             eventTimestamp: turn.timestamp,
             dedupHash: hash,

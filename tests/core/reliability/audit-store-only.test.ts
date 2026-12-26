@@ -8,12 +8,15 @@
  * `tests/core/reliability.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { setConfigJsonValue } from "../../../src/core/config.ts";
+import { DECLARED_PATTERNS_SETTING } from "../../../src/core/paths/index.ts";
 import {
   AUDIT_STORE_LEDGER_NAME,
   appendAuditRecord,
+  auditRowNamesPrivatePage,
   type AuditRecord,
 } from "../../../src/core/reliability/audit.ts";
 import { machineStateRoot } from "../../../src/core/state/machine-state.ts";
@@ -67,6 +70,33 @@ describe("the reliability audit on a switched machine", () => {
     expect(path.startsWith(root)).toBe(true);
     expect(readdirSync(root).length).toBe(1);
     expect(auditRows()).toEqual([]);
+  });
+
+  test("a row that names a private page by a declared word never reaches shared", () => {
+    const own = makeStoreEnv("o2b-audit-shared-only-", { partitions: ["shared"] });
+    try {
+      switchDevice(own.storeRoot);
+      mkdirSync(join(own.vault, "notes"));
+      const page = join(own.vault, "notes", "Acme plan.md");
+      writeFileSync(page, "---\nvisibility: private\n---\nbody\n");
+      const row = { ...RECORD, details: { reason: "notes/Acme plan" } };
+      const append = () => appendAuditRecord(join(own.vault, "audit"), row, own.vault);
+      expect(append).toThrow(StoreWriteError);
+      setConfigJsonValue(DECLARED_PATTERNS_SETTING, [{ pattern: "acme" }], own.configPath);
+      expect(append).toThrow(StoreWriteError);
+      expect(ledgerRows(own.storeRoot, "shared", "reliability-audit")).toEqual([]);
+      // Nor when the row is kept as a file first and judged when it is moved.
+      const trail = join(machineStateRoot(own.vault), "probe-audit");
+      const [line] = readFileSync(appendAuditRecord(trail, row, own.vault), "utf8").split("\n");
+      expect(auditRowNamesPrivatePage(own.vault, JSON.parse(line!) as AuditRecord)).toBe(true);
+      // The page alone keeps it out: an open one lets the row in, the word hidden.
+      writeFileSync(page, "body\n");
+      append();
+      const [written] = ledgerRows(own.storeRoot, "shared", "reliability-audit");
+      expect(JSON.stringify(written)).toContain("notes/(redacted) plan");
+    } finally {
+      own.cleanup();
+    }
   });
 
   test("a failed store write: fail-open returns an empty path, otherwise it throws", () => {

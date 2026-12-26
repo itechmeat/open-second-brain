@@ -138,6 +138,18 @@ export function shownNow(state: PreferenceState, privateIds: ReadonlySet<string>
   return currentIncarnation(state).some((r) => isShownVersion(r, privateIds));
 }
 
+/**
+ * Whether the fold keeps rule `id` over a removal written at `authority`: a
+ * record of a higher authority, the owner's, is what makes it exist.
+ */
+export function outranksRemoval(id: string, authority: Authority, configPath?: string): boolean {
+  const state = currentEntry(id, configPath)?.state;
+  if (state === undefined || !state.exists) return false;
+  const winner = state.history.find((record) => record.id === state.existenceWinner);
+  const held = winner === undefined ? null : preferenceRecordAuthority(winner);
+  return held !== null && authorityRank(held) > authorityRank(authority);
+}
+
 /** Rule `id` as `shared` folds it: its state fields and the authority that won each. */
 export interface SharedRuleState {
   readonly fields: Readonly<Record<string, unknown>>;
@@ -249,7 +261,8 @@ export function sharedRuleState(
  * Whether `state`, written at `authority`, says something `shared` does
  * not hold yet: another value, or the same value at a higher authority
  * than the one that holds it there (the owner's retirement of a rule an
- * agent retired already).
+ * agent retired already). A cleared `retired_at` is news to a rule that is
+ * retired there whatever time it holds: it says the retirement is over.
  */
 function differs(
   state: Readonly<Record<string, unknown>>,
@@ -258,6 +271,8 @@ function differs(
 ): boolean {
   return Object.entries(state).some(([name, value]) => {
     if ((shared.fields[name] ?? null) !== value) return true;
+    if (name === "retired_at" && value === null && shared.fields["status"] === "retired")
+      return true;
     const held = shared.authorities[name];
     return held !== undefined && authorityRank(authority) > authorityRank(held);
   });
@@ -316,6 +331,14 @@ function ruleStateRecords(
     });
   }
   return out;
+}
+
+/**
+ * `record`, a write of state fields alone, marked as one: it is no version of
+ * the rule and no claim on it, and goes where the rest of its write goes.
+ */
+export function asStateRecord(record: DualWriteRecord): DualWriteRecord {
+  return { ...record, body: { ...record.body, [STATE_ONLY_FIELD]: true } };
 }
 
 /**

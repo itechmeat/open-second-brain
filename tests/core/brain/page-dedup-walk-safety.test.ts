@@ -230,6 +230,41 @@ describe("vault scope", () => {
   });
 });
 
+describe("the fixed core of the vault scope", () => {
+  const retarget = () =>
+    retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
+
+  test("a page of a key folder is neither named nor rewritten, by any name or link", () => {
+    note(".ssh/Ref.md", "see [[Projects/Old]]\n");
+    note("deep/.GNUPG/Ref.md", "see [[Projects/Old]]\n");
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    symlinkSync(join(vault, ".ssh", "Ref.md"), join(vault, "one.md"), "file");
+
+    const report = retarget();
+
+    expect(report.files).toEqual([]);
+    expect(report.rewritten).toEqual([]);
+    expect(read(".ssh/Ref.md")).toBe("see [[Projects/Old]]\n");
+    expect(read("deep/.GNUPG/Ref.md")).toBe("see [[Projects/Old]]\n");
+  });
+
+  test("a link to a folder the operator ignores is followed as before", () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      "schema_version: 1\nvault:\n  ignore_paths:\n    - Archive\n",
+    );
+    note("Archive/Ref.md", "see [[Projects/Old]]\n");
+    symlinkSync(join(vault, "Archive"), join(vault, "Kept"), "junction");
+
+    expect(retarget().rewritten).toEqual(["Kept/Ref.md"]);
+    expect(read("Archive/Ref.md")).toBe("see [[Projects/New]]\n");
+  });
+});
+
 describe("code regions", () => {
   test("a wikilink inside a fenced block is neither counted nor rewritten", () => {
     note("Docs/Tutorial.md", "How to link:\n\n```\nsee [[Projects/Old]]\n```\n");

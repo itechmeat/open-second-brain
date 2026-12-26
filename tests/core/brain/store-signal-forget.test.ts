@@ -76,6 +76,44 @@ test("a shared capture with a private later record is forgotten in both partitio
   expect(storeSignal(id)).toBeUndefined();
 });
 
+test("a machine that holds shared alone forgets a signal marked private there", () => {
+  env = makeStoreEnv("o2b-forget-signal-alone-", { dualWrite: false, partitions: ["shared"] });
+  const store = openStore({ root: env.storeRoot, device: "dev-a" });
+  const inShared = { partition: "shared", agent: "claude" } as const;
+  appendRecord(store, {
+    ...inShared,
+    stream: "settings",
+    kind: DEVICE_SWITCHED_KIND,
+    body: { authority: "human", vault_id: null, device: "dev-a" },
+  });
+  const { id } = writeSignal(
+    env.vault,
+    {
+      topic: "forget-me",
+      signal: "positive",
+      agent: "claude",
+      principle: "Principle of forget-me",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "forget-me",
+    },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
+  );
+  // Written there by a version that kept the mark and not the partition.
+  const { kind, body } = storeSignal(id)!.record;
+  const marked = "sig-marked";
+  const frontmatter = { ...(body["frontmatter"] as object), id: marked, visibility: "private" };
+  appendRecord(store, {
+    ...inShared,
+    stream: "events",
+    kind,
+    body: { ...body, id: marked, frontmatter },
+  });
+  expect(storeSignal(marked)?.private).toBe(true);
+  expect(removeStoreSignal(env.vault, marked)).toBe(true);
+  expect([tombstonesIn("shared"), storeSignal(marked)]).toEqual([1, undefined]);
+});
+
 test("a removal while a shard of the signal is gone since this machine read it refuses", () => {
   env = makeStoreEnv("o2b-forget-signal-gone-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });

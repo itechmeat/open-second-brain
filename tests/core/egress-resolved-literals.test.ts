@@ -25,6 +25,7 @@ import {
   SCAN_TRUNCATED_MARKER,
   redactStructured,
 } from "../../src/core/redactor.ts";
+import { connectStoreCommand } from "../../src/core/shell-quote.ts";
 import { redactErrorForCaller } from "../../src/mcp/error-redaction.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 
@@ -43,7 +44,7 @@ describe("redactForEgress with resolved literals", () => {
     const verdict = redactForEgress(
       "config-export",
       { note: `see ${LONG_VALUE} then ${SHORT_VALUE} end` },
-      { resolvedLiterals: [SHORT_VALUE, LONG_VALUE] },
+      { declared: "not-applied", resolvedLiterals: [SHORT_VALUE, LONG_VALUE] },
     );
     expect(verdict.outcome).toBe("released");
     if (verdict.outcome !== "released") return;
@@ -60,7 +61,7 @@ describe("redactForEgress with resolved literals", () => {
     const verdict = redactForEgress(
       "config-export",
       { note: pad + LONG_VALUE },
-      { resolvedLiterals: [LONG_VALUE] },
+      { declared: "not-applied", resolvedLiterals: [LONG_VALUE] },
     );
     expect(verdict.outcome).toBe("refused_scan_truncated");
   });
@@ -69,7 +70,10 @@ describe("redactForEgress with resolved literals", () => {
     const payload = { note: `see ${LONG_VALUE} end`, count: 2 };
     const bare = redactStructured(payload, { redactTokens: true, redactUrlCredentials: true });
     for (const policy of [{}, { resolvedLiterals: [] }]) {
-      const verdict = redactForEgress("config-export", payload, policy);
+      const verdict = redactForEgress("config-export", payload, {
+        declared: "not-applied",
+        ...policy,
+      });
       expect(verdict.outcome).toBe("released");
       if (verdict.outcome !== "released") return;
       expect(verdict.payload).toEqual(bare.value as typeof payload);
@@ -125,6 +129,24 @@ describe("MCP error redaction with resolved literals", () => {
     const out = redactErrorForCaller(raw, VAULT, TRANSPORT_REACH.remote, [LONG_VALUE]);
     expect(out.includes(LONG_VALUE)).toBe(false);
     expect(out.includes("<vault>/notes/x.md")).toBe(true);
+  });
+
+  test("a vault quoted for a shell is hidden too, also with an apostrophe in its name", () => {
+    // The `$` makes PowerShell's form a single-quoted one, which doubles a typographic quote too.
+    const vaults = ["it's mine", "it's $mine", "it\u2019s $mine"].map(
+      (name) => `/srv/people/${name}`,
+    );
+    for (const [vault, platform, reach] of vaults.flatMap((path) =>
+      (["linux", "win32"] as const).flatMap((os) =>
+        [TRANSPORT_REACH.local, TRANSPORT_REACH.remote].map((at) => [path, os, at] as const),
+      ),
+    )) {
+      const command = connectStoreCommand(vault, platform);
+      const out = redactErrorForCaller(`refused; run ${command} to bind it`, vault, reach);
+      expect(out).toContain("o2b init --vault");
+      expect(out).not.toContain("people");
+      expect(out).not.toContain("mine");
+    }
   });
 
   test("without literals the output is byte-identical to the three-argument call", () => {

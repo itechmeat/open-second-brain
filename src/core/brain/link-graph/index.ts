@@ -25,6 +25,7 @@ export type {
   LinkGraphSessionRefsGroup,
   LinkGraphUnlinkedGroup,
   LinkGraphSnapshotGroup,
+  LinkGraphNoteLinksGroup,
 } from "./open.ts";
 export type {
   BacklinkIndex,
@@ -35,6 +36,7 @@ export type {
 export type { GraphHoldout, HoldoutGateResult } from "./graph-holdout.ts";
 export type { GraphStats } from "./graph-index.ts";
 export type { HubSelectionPort } from "./hub-candidates.ts";
+export type { LinkedNote, NoteGraphJudges, NoteGraphStore } from "./note-links.ts";
 export type { OrphanRepairPolicy, OrphanRepairReport } from "./orphan-repair.ts";
 export type { RepairDecision, RepairLinkPolicy, RepairReport } from "./repair-lane.ts";
 export type { OrphanSessionPort } from "./session-refs.ts";

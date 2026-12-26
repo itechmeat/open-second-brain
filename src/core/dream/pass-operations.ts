@@ -14,6 +14,7 @@ import type { DreamScanOperations } from "./dream-scan.ts";
 import type { DreamOperations } from "./dream-types.ts";
 import type { DreamOwnerStatusReads } from "./owner/status.ts";
 import type { DreamDecisionReads } from "./place.ts";
+import type { RestoreOperations } from "./restore-plan.ts";
 
 /** The operations of a pass, live or dry. */
 export async function loadDreamOperations(): Promise<DreamOperations> {
@@ -56,6 +57,26 @@ export async function loadDreamOperations(): Promise<DreamOperations> {
     wouldRewritePreference: rules.wouldRewritePreference,
     writePreferenceTxn: rules.writePreferenceTxn,
     writeStoreSignalStates: rules.writeStoreSignalStates,
+  };
+}
+
+/** The operations of a restore: the plan of one, and the write of a rule. */
+export async function loadRestoreOperations(): Promise<RestoreOperations> {
+  const { openRules } = await import("../rules/index.ts");
+  const rules = await openRules().groups("restore", "restoreReads");
+  // Every settings read of a plan names its vault and configuration itself.
+  const { loadBrainConfig } = await openPolicy({
+    vault: null,
+    configPath: "unused",
+  }).dreamSettings();
+  return {
+    loadBrainConfig,
+    matchEvidenceForSlug: rules.matchEvidenceForSlug,
+    preferencesStoreOnly: rules.preferencesStoreOnly,
+    privateEvidenceCounts: rules.privateEvidenceCounts,
+    readStoreEvidence: rules.readStoreEvidence,
+    readRetirement: rules.readRetirement,
+    restoreRule: rules.restoreRule,
   };
 }
 

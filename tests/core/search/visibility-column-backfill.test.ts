@@ -110,8 +110,8 @@ async function seedThreeStates(): Promise<void> {
     "reserved.md",
     `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\n# Reserved\n\nlattice widget reserved`,
   );
-  // An unterminated block declares nothing, on the file and in the index
-  // alike - see the module docblock.
+  // An unterminated block declares nothing the parser can read - see the
+  // module docblock.
   writeMd(vault, "unterminated.md", "---\nvisibility: [team]\n\n# Broken\n\nlattice widget broken");
   await indexVault(makeConfig({ vault, dbPath }));
 }
@@ -205,7 +205,9 @@ describe("the indexer", () => {
     const byPath = visibilityByPath();
     expect(byPath.get("plain.md")).toBe("[]");
     expect(byPath.get("reserved.md")).toBe(JSON.stringify([REMOTE_DENY_VISIBILITY_TOKEN]));
-    expect(byPath.get("unterminated.md")).toBe("[]");
+    // The parser closes a page whose block is not finished: nobody can tell
+    // what it declares. The migration above sees the body alone.
+    expect(byPath.get("unterminated.md")).toBe(JSON.stringify([REMOTE_DENY_VISIBILITY_TOKEN]));
   });
 
   test("normalises the stored tokens the way the predicate compares them", async () => {

@@ -7,7 +7,7 @@
  * working: the bound vault, no vault, and a store with no vault bound.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,7 +17,13 @@ import { configuredStoreId, deviceStateDir } from "../../../src/core/state/layou
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
-import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
+import { isLastingRefusal, isTemporaryRefusal } from "../../../src/core/store/write-refusal.ts";
+import { vaultCommand } from "../../../src/core/text/index.ts";
+import { connectStoreCommand } from "../../../src/core/shell-quote.ts";
+import {
+  assertVaultBindingForWrite,
+  bindVaultToStore,
+} from "../../../src/core/vault-adapter/vault-binding.ts";
 import { snapshot } from "../../contract/store-door/fixtures.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 
@@ -94,6 +100,67 @@ test("a log event for a throwaway vault is refused with the reason, and nothing 
   ).toThrow(/not the vault bound to the brain store/);
   expect(sharedText()).not.toContain("from a throwaway vault");
   expect(everything()).toEqual(before);
+});
+
+test("the refusal names the command that binds the vault, and is worth another try", () => {
+  let refused: unknown;
+  try {
+    appendLogEvent(foreign, {
+      timestamp: NOW.toISOString(),
+      eventType: "note",
+      body: { text: "from a throwaway vault" },
+    });
+  } catch (error) {
+    refused = error;
+  }
+  expect(refused).toBeInstanceOf(StoreWriteError);
+  expect((refused as Error).message).toContain("o2b init --vault");
+  expect(isTemporaryRefusal(refused)).toBe(true);
+  expect(isLastingRefusal(refused)).toBe(false);
+});
+
+/** What a store write for `vault`, and what a note write, is refused with. */
+function refusalsOf(vault: string): string[] {
+  return [
+    () =>
+      appendLogEvent(vault, {
+        timestamp: NOW.toISOString(),
+        eventType: "note",
+        body: { text: "x" },
+      }),
+    () => assertVaultBindingForWrite(vault),
+  ].map((write) => {
+    try {
+      write();
+    } catch (error) {
+      return (error as Error).message;
+    }
+    throw new Error("the write was not refused");
+  });
+}
+
+test("the command of a refusal names a folder with a blank or an apostrophe as one word", () => {
+  for (const name of ["My Vault", "it's mine"]) {
+    const vault = join(parent, name);
+    mkdirSync(vault);
+    for (const message of refusalsOf(vault)) {
+      expect(message).toContain(connectStoreCommand(vault));
+      expect(message).not.toContain(`--vault ${vault}`);
+    }
+  }
+});
+
+test("a vault with old brain files is sent to the migration, which imports them and binds it", () => {
+  const vault = join(parent, "Old Vault");
+  mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
+  writeFileSync(join(vault, "Brain", "inbox", "sig-a.md"), "a signal\n");
+  for (const message of refusalsOf(vault)) {
+    expect(message).toContain(vaultCommand("brain migrate-store", vault, process.platform));
+    expect(message).not.toContain("o2b init");
+  }
+  // Only what a fresh bootstrap writes: nothing to import.
+  for (const message of refusalsOf(foreign))
+    expect(message).toContain(connectStoreCommand(foreign));
 });
 
 test("the bound vault, and no vault, still write the store", () => {

@@ -1,11 +1,12 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9389603 bytes
-# Maximum unpacked size: 32360114 bytes
+# Maximum packed size: 10283116 bytes
+# Maximum unpacked size: 35482181 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
 ? native/forward/bin/darwin-x64/o2b-forward
 ? native/forward/bin/darwin-arm64/o2b-forward
+? native/forward/bin/win32-x64/o2b-forward.exe
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -27,10 +28,14 @@ hooks/hooks.json
 hooks/hygiene-digest.ts
 hooks/lib/active-context.ts
 hooks/lib/agent-context-blocks.ts
-hooks/lib/automated-run.ts
 hooks/lib/backlog-nudge-state.ts
 hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
+hooks/lib/capture-audit.ts
+hooks/lib/capture-leftovers.ts
+hooks/lib/capture-observed.ts
+hooks/lib/capture-suppressed.ts
+hooks/lib/capture-worker.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
 hooks/lib/device-audit-dir.ts
@@ -46,11 +51,15 @@ hooks/lib/outdated-session.ts
 hooks/lib/process-ceiling.ts
 hooks/lib/pulse-ask-check.ts
 hooks/lib/pulse-watch-start.ts
+hooks/lib/resume-reads.ts
+hooks/lib/session-end-part.ts
 hooks/lib/session-state.ts
+hooks/lib/settled-writes.ts
 hooks/lib/standing-block.ts
 hooks/lib/stdin.ts
 hooks/lib/stop-advisory-handover.ts
 hooks/lib/transcript.ts
+hooks/lib/waiting-ends.ts
 hooks/log-catchup.ts
 hooks/nav-inject.ts
 hooks/neighbour-updates.ts
@@ -63,11 +72,14 @@ hooks/pulse-session-end.ts
 hooks/recall-inject.ts
 hooks/reground-deliver.ts
 hooks/session-capture.ts
+hooks/session-resume.ts
 hooks/stop-advisory-deliver.ts
 hooks/stop-log-guardrail.ts
 hooks/subagent-inject.ts
 hooks/view-render.ts
 native/forward/build.sh
+native/forward/forward-core.h
+native/forward/o2b-forward-win.c
 native/forward/o2b-forward.c
 openclaw.plugin.json
 openclaw/index.js
@@ -92,6 +104,7 @@ plugins/hermes/_schemas.py
 plugins/hermes/bridge.py
 plugins/hermes/cli.py
 plugins/hermes/config.py
+plugins/hermes/http_bridge.py
 plugins/hermes/plugin.yaml
 plugins/hermes/provider.py
 plugins/opencode/open-second-brain.ts
@@ -102,6 +115,7 @@ schemas/brain/monthly-review.schema.json
 schemas/brain/retention-review.schema.json
 schemas/brain/search-query.schema.json
 scripts/_bun-precheck.sh
+scripts/_empty-settings
 scripts/_macos-sqlite.sh
 scripts/_shared-forward.sh
 scripts/o2b
@@ -129,6 +143,7 @@ src/cli/bootstrap/targets.ts
 src/cli/bootstrap/token-cli.ts
 src/cli/brain.ts
 src/cli/brain/bench-host.ts
+src/cli/brain/checkout.ts
 src/cli/brain/help-text.ts
 src/cli/brain/helpers.ts
 src/cli/brain/query-render.ts
@@ -254,6 +269,7 @@ src/cli/brain/verbs/query.ts
 src/cli/brain/verbs/recall-telemetry.ts
 src/cli/brain/verbs/receipts.ts
 src/cli/brain/verbs/recurrence.ts
+src/cli/brain/verbs/redaction.ts
 src/cli/brain/verbs/refresh.ts
 src/cli/brain/verbs/reject.ts
 src/cli/brain/verbs/repair-lane.ts
@@ -337,6 +353,7 @@ src/cli/main.ts
 src/cli/maintenance-cron.ts
 src/cli/mcp-drain.ts
 src/cli/mcp-fault-guard.ts
+src/cli/mcp-http.ts
 src/cli/mcp-shared.ts
 src/cli/onboarding.ts
 src/cli/output.ts
@@ -384,6 +401,7 @@ src/cli/search-cron-template.ts
 src/cli/search.ts
 src/cli/search/helpers.ts
 src/cli/search/outcome-render.ts
+src/cli/search/verbs/annotations.ts
 src/cli/search/verbs/check.ts
 src/cli/search/verbs/event-anchor-backfill.ts
 src/cli/search/verbs/expand.ts
@@ -527,6 +545,9 @@ src/core/board/intake.ts
 src/core/board/machine-settings.ts
 src/core/board/module.json
 src/core/board/normalise.ts
+src/core/board/observed-record.ts
+src/core/board/observed-turns.ts
+src/core/board/observed-work.ts
 src/core/board/obsidian.ts
 src/core/board/open.ts
 src/core/board/permissions.ts
@@ -659,6 +680,8 @@ src/core/brain/import-census.ts
 src/core/brain/import-claude-memory.ts
 src/core/brain/intent-review.ts
 src/core/brain/ledger-shards.ts
+src/core/brain/lifecycle/capture-event.ts
+src/core/brain/lifecycle/lifecycle-line.ts
 src/core/brain/link-graph/alias-index.ts
 src/core/brain/link-graph/backlinks.ts
 src/core/brain/link-graph/bridge-discovery.ts
@@ -674,6 +697,7 @@ src/core/brain/link-graph/hub-candidates.ts
 src/core/brain/link-graph/index.ts
 src/core/brain/link-graph/moc-audit.ts
 src/core/brain/link-graph/module.json
+src/core/brain/link-graph/note-links.ts
 src/core/brain/link-graph/open.ts
 src/core/brain/link-graph/orphan-repair.ts
 src/core/brain/link-graph/repair-lane.ts
@@ -710,11 +734,14 @@ src/core/brain/notes/note.ts
 src/core/brain/notes/open.ts
 src/core/brain/notes/page-meta/page-id.ts
 src/core/brain/notes/pending/pending-lanes.ts
+src/core/brain/notes/pending/settlement.ts
 src/core/brain/notes/pending/staged-reach.ts
 src/core/brain/notes/prompt-prefix.ts
+src/core/brain/notes/read-note.ts
 src/core/brain/notes/record-reads.ts
 src/core/brain/notes/revert.ts
 src/core/brain/notes/scaffold-stub.ts
+src/core/brain/notes/section-edit.ts
 src/core/brain/notes/templates/_BRAIN.md.tpl
 src/core/brain/notes/templates/bases/daily.base
 src/core/brain/notes/templates/bases/people.base
@@ -919,7 +946,6 @@ src/core/brain/types.ts
 src/core/brain/undated-quantity.ts
 src/core/brain/vault-identity.ts
 src/core/brain/vault-instruction-file.ts
-src/core/brain/vault-seed.ts
 src/core/brain/wikilink.ts
 src/core/brain/yaml-parse.ts
 src/core/claims/atomic-facts.ts
@@ -936,6 +962,7 @@ src/core/claims/entities/index-builder.ts
 src/core/claims/entities/label-hygiene.ts
 src/core/claims/entities/lexicon.ts
 src/core/claims/entities/locked-write.ts
+src/core/claims/entities/not-same.ts
 src/core/claims/entities/page-merge.ts
 src/core/claims/entities/page-privacy.ts
 src/core/claims/entities/page-scope.ts
@@ -1062,6 +1089,7 @@ src/core/delivery/anticipatory-cache.ts
 src/core/delivery/anticipatory-prune.ts
 src/core/delivery/anticipatory-queue.ts
 src/core/delivery/attention-flows.ts
+src/core/delivery/capture-entry.ts
 src/core/delivery/context-density.ts
 src/core/delivery/context-lanes.ts
 src/core/delivery/context-pack-evidence.ts
@@ -1175,6 +1203,7 @@ src/core/dream/replay/status-view.ts
 src/core/dream/replay/transfer.ts
 src/core/dream/replay/window-ledgers.ts
 src/core/dream/replay/window.ts
+src/core/dream/restore-plan.ts
 src/core/dream/rollup-ladder.ts
 src/core/dream/salience-gate.ts
 src/core/dream/topic-plan-types.ts
@@ -1225,8 +1254,10 @@ src/core/install/adapters/grok.ts
 src/core/install/adapters/kiro.ts
 src/core/install/adapters/opencode.ts
 src/core/install/adapters/pi.ts
+src/core/install/adapters/recorded.ts
 src/core/install/board-host.ts
 src/core/install/command-probe.ts
+src/core/install/connection-check.ts
 src/core/install/doctor-hermes-parity.ts
 src/core/install/doctor-readiness.ts
 src/core/install/doctor-selftest.ts
@@ -1261,12 +1292,15 @@ src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/pretool-host-backup.ts
 src/core/install/pretool-orient.ts
+src/core/install/registered-entries.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
+src/core/install/skill-visibility.ts
 src/core/install/types.ts
 src/core/install/update.ts
+src/core/install/wire-probe.ts
 src/core/integrity/content-hash.ts
 src/core/integrity/degradation.ts
 src/core/integrity/digest.ts
@@ -1373,10 +1407,17 @@ src/core/project-history/index.ts
 src/core/project-history/module.json
 src/core/project-history/note-history.ts
 src/core/project-history/open.ts
+src/core/project-history/partner/codegraph-awaited.ts
 src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts
 src/core/project-history/project-manifests.ts
+src/core/project-history/resume/block.ts
+src/core/project-history/resume/drift.ts
+src/core/project-history/resume/facts.ts
+src/core/project-history/resume/line.ts
+src/core/project-history/resume/records.ts
+src/core/project-history/resume/snapshot.ts
 src/core/pulse/adopt.ts
 src/core/pulse/append-order.ts
 src/core/pulse/ask-prose.ts
@@ -1521,6 +1562,7 @@ src/core/rules/preference-store.ts
 src/core/rules/preference-txn.ts
 src/core/rules/preference.ts
 src/core/rules/preferences-collect.ts
+src/core/rules/restore.ts
 src/core/rules/retention.ts
 src/core/rules/retire-siblings.ts
 src/core/rules/rule-classify.ts
@@ -1580,6 +1622,7 @@ src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
 src/core/search/activation/types.ts
 src/core/search/activity-line.ts
+src/core/search/annotations.ts
 src/core/search/attestation-index-stamp.ts
 src/core/search/authored-at.ts
 src/core/search/belief-semantic-load.ts
@@ -1674,6 +1717,7 @@ src/core/search/mmr.ts
 src/core/search/module.json
 src/core/search/near-duplicate-vectors.ts
 src/core/search/negative-recall.ts
+src/core/search/open-links.ts
 src/core/search/open.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
@@ -1801,9 +1845,11 @@ src/core/serving/index.ts
 src/core/serving/json-rpc.ts
 src/core/serving/load-transports.ts
 src/core/serving/module.json
+src/core/serving/network-server.ts
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts
+src/core/serving/shared/address.ts
 src/core/serving/shared/control.ts
 src/core/serving/shared/fd-channel.ts
 src/core/serving/shared/handed-over.ts
@@ -1813,7 +1859,9 @@ src/core/serving/shared/load-shared.ts
 src/core/serving/shared/lock.ts
 src/core/serving/shared/protocol.ts
 src/core/serving/shared/server.ts
+src/core/serving/shared/turns.ts
 src/core/serving/shared/watch-module.ts
+src/core/serving/shared/win32.ts
 src/core/serving/stdio.ts
 src/core/serving/token-source.ts
 src/core/serving/tool-profiles.ts
@@ -1884,6 +1932,7 @@ src/core/sources/research/research.ts
 src/core/sources/source-cleanup-reach.ts
 src/core/sources/source-cleanup.ts
 src/core/sources/source-links.ts
+src/core/sources/source-scope.ts
 src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
 src/core/state/layout-names.ts
@@ -1944,7 +1993,6 @@ src/core/store-migration/destinations.ts
 src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
-src/core/store-migration/device-state-layout.ts
 src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/freeze-carry.ts
@@ -1962,6 +2010,7 @@ src/core/store-migration/later.ts
 src/core/store-migration/legacy-claims.ts
 src/core/store-migration/legacy-scan.ts
 src/core/store-migration/local-state.ts
+src/core/store-migration/marker-id.ts
 src/core/store-migration/migrate.ts
 src/core/store-migration/migration-host.ts
 src/core/store-migration/migration-records.ts
@@ -2094,6 +2143,7 @@ src/core/store/test-isolation.ts
 src/core/store/ulid.ts
 src/core/store/vault-of-store.ts
 src/core/store/verified-prefixes.ts
+src/core/store/write-refusal.ts
 src/core/strings.ts
 src/core/surface/descriptor.ts
 src/core/surface/lexical-score.ts
@@ -2259,6 +2309,7 @@ src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
 src/core/view/rule-pages.ts
+src/core/view/start-pass.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
@@ -2314,6 +2365,7 @@ src/mcp/brain/lifecycle-file-tools.ts
 src/mcp/brain/lifecycle-tools.ts
 src/mcp/brain/memory-bridge-tools.ts
 src/mcp/brain/ner-tools.ts
+src/mcp/brain/note-links-tool.ts
 src/mcp/brain/notes-shared.ts
 src/mcp/brain/notes-tools.ts
 src/mcp/brain/notes-write-tools.ts
@@ -2341,6 +2393,7 @@ src/mcp/brain/recall-outcome-tools.ts
 src/mcp/brain/recall-session-tools.ts
 src/mcp/brain/recall-tools.ts
 src/mcp/brain/receipt-tools.ts
+src/mcp/brain/record-at-reach.ts
 src/mcp/brain/research-tools.ts
 src/mcp/brain/retrieval-plan-pack.ts
 src/mcp/brain/review-tools.ts
@@ -2415,6 +2468,7 @@ src/mcp/search-tools.ts
 src/mcp/server.ts
 src/mcp/skill-tools.ts
 src/mcp/stale-server.ts
+src/mcp/token-access.ts
 src/mcp/tool-contract.ts
 src/mcp/tool-error-codes.ts
 src/mcp/tools.ts

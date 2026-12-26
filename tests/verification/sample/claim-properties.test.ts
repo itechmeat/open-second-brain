@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
+import { checkProperty } from "../../helpers/check-property.ts";
 import { Claim, type ClaimCommand } from "./claim.ts";
 
 /** Fixed, so every run explores the same sequences. */
@@ -48,17 +49,18 @@ function isContended(sequence: ReadonlyArray<ClaimCommand>): boolean {
 }
 
 /** How many of the sequences a generator gives for the fixed seed are contended. */
-function contendedCount(generator: fc.Arbitrary<ClaimCommand[]>): number {
-  return fc.sample(generator, { seed: SEED, numRuns: NUM_RUNS }).filter(isContended).length;
+async function contendedCount(generator: fc.Arbitrary<ClaimCommand[]>): Promise<number> {
+  const sequences = await fc.sample(generator, { seed: SEED, numRuns: NUM_RUNS });
+  return sequences.filter(isContended).length;
 }
 
 describe("the claim property", () => {
-  test("holds for the guarded claim", () => {
-    fc.assert(atMostOneHolder(true), { seed: SEED, numRuns: NUM_RUNS });
+  test("holds for the guarded claim", async () => {
+    await fc.assert(atMostOneHolder(true), { seed: SEED, numRuns: NUM_RUNS });
   });
 
-  test("the seeded fault is caught and shrinks to two acquisitions by different workers", () => {
-    const result = fc.check(atMostOneHolder(false), { seed: SEED, numRuns: NUM_RUNS });
+  test("the seeded fault is caught and shrinks to two acquisitions by different workers", async () => {
+    const result = await checkProperty(atMostOneHolder(false), { seed: SEED, numRuns: NUM_RUNS });
     expect(result.failed).toBe(true);
     const [sequence] = result.counterexample!;
     expect(sequence).toHaveLength(2);
@@ -66,8 +68,8 @@ describe("the claim property", () => {
     expect(new Set(sequence.map((command) => command.worker)).size).toBe(2);
   });
 
-  test("the generator reaches the contended situation, and a one-worker generator does not", () => {
-    expect(contendedCount(TWO_WORKERS)).toBeGreaterThanOrEqual(CONTENDED_THRESHOLD);
-    expect(contendedCount(ONE_WORKER)).toBeLessThan(CONTENDED_THRESHOLD);
+  test("the generator reaches the contended situation, and a one-worker generator does not", async () => {
+    expect(await contendedCount(TWO_WORKERS)).toBeGreaterThanOrEqual(CONTENDED_THRESHOLD);
+    expect(await contendedCount(ONE_WORKER)).toBeLessThan(CONTENDED_THRESHOLD);
   });
 });

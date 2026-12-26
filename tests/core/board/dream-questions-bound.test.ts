@@ -10,7 +10,7 @@
  */
 import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
 import {
   offerBoardQuestions,
@@ -23,6 +23,10 @@ import { readScanLedger } from "../../../src/core/board/scan-ledger.ts";
 import { cardCreate, writeBoard } from "./fixtures/projection.ts";
 import { SAME, itemsOf, opsEnv, type OpsEnv } from "./fixtures/dream-operations.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+
+// One case walks over 500 pairs of cards; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let env: OpsEnv | undefined;
 afterEach(() => {

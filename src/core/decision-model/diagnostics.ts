@@ -608,7 +608,7 @@ export async function buildDecisionModelCheck(
     try {
       adapter = makeEntryDecisionProvider(
         entry,
-        { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
+        cfg,
         env,
         opts.protectToOwner,
         opts.resolveSecret,

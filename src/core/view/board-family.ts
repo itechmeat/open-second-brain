@@ -77,7 +77,7 @@ import {
   replacePage,
   type ReplaceHooks,
 } from "./page-io.ts";
-import { isViewInput } from "./pages.ts";
+import { viewInputs } from "./pages.ts";
 import {
   partitionFor,
   bytesSum,
@@ -98,7 +98,12 @@ import {
   type RecordOptions,
   type ReplacedReason,
 } from "./view-records.ts";
-import { isMissingOperation, type ViewBoardOperations, type ViewTopicOperations } from "./ports.ts";
+import {
+  isMissingOperation,
+  ViewOutOfTimeError,
+  type ViewBoardOperations,
+  type ViewTopicOperations,
+} from "./ports.ts";
 
 /** What the family needs of the view pass: its handle, its options and its catch-up. */
 export interface BoardFamilyContext {
@@ -111,6 +116,7 @@ export interface BoardFamilyContext {
     readonly board: ViewBoardOperations;
     readonly hooks?: ReplaceHooks;
     readonly shouldStop?: () => boolean;
+    readonly readUntilMs?: number;
   };
   /** The pass's catch-up; the family replaces it after each record it writes. */
   read: ViewCatchUp;
@@ -220,7 +226,7 @@ function keep(ctx: BoardFamilyContext, page: string, text: string, reason: Repla
       : keptAlready(ctx.read, page, sum, nowMs);
   if (known) return;
   ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
-  ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
+  ctx.read = catchUpWhere(ctx.store, viewInputs(ctx.options), ctx.options.now);
 }
 
 /** Write one family file when its bytes change, keeping whatever it replaces (D19). */
@@ -335,7 +341,13 @@ function placeFile(
       ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
     }
     clearIntent(ctx.store, page);
-    if (raced) keep(ctx, page, replaced.toString("utf8"), "race");
+    try {
+      if (raced) keep(ctx, page, replaced.toString("utf8"), "race");
+    } catch (err) {
+      // The edit is stored; only the read after it ran out of time.
+      if (err instanceof ViewOutOfTimeError) outcome.discard();
+      throw err;
+    }
     outcome.discard();
     if (outcome.status === "placed" && !raced) return done("written");
   }
@@ -492,16 +504,17 @@ function prefixedDetail(
 /**
  * Render the vault board family into the view folder `target` (see the
  * module docblock); the reports join the view pass's page reports. Never
- * throws but for an operation a caller left out: a failure anywhere in the family is one `refused` line for its
- * page and `failed`, so nothing the family does stops or changes the
- * pages' pass (review of WP15 and WP16, finding 2).
+ * throws but for an operation a caller left out and for a pass out of time:
+ * any other failure in the family is one `refused` line for its page and
+ * `failed`, so nothing the family does stops or changes the pages' pass
+ * (review of WP15 and WP16, finding 2).
  */
 export function renderBoardFamily(ctx: BoardFamilyContext, target: string): BoardFamilyPass {
   const at = { page: ctx.options.board.boardFamilyNames(false).page };
   try {
     return { reports: renderFamily(ctx, target, at), failed: false };
   } catch (err) {
-    if (isMissingOperation(err)) throw err;
+    if (isMissingOperation(err) || err instanceof ViewOutOfTimeError) throw err;
     const reason = err instanceof Error ? err.message : String(err);
     const detail = `the board failed: ${reason}`;
     return { reports: [{ page: at.page, status: "refused", ingested: 0, detail }], failed: true };

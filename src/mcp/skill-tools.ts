@@ -24,6 +24,7 @@ import type { ResolvedDecisionModelConfig } from "../core/decision-model/index.t
 import { deriveSkillUsage, skillUsageRankingWeights } from "../core/surface/skill-usage.ts";
 import { buildSkillAttachment, type SkillAttachment } from "../core/surface/skill-attach.ts";
 import { decisionThresholdsPathFor } from "../core/decision-model/config.ts";
+import { readerRequestRuns } from "../core/paths/index.ts";
 import { callerEnv } from "../core/runtime/index.ts";
 import {
   buildSkillAttachmentWithDecision,
@@ -34,6 +35,7 @@ import {
   discoverSkills,
   readSkillFile,
   skillRoots,
+  withheldSkillNames,
   SkillError,
   type SkillErrorCode,
 } from "../core/surface/skills.ts";
@@ -69,6 +71,8 @@ function toolListSkills(ctx: ServerContext): Record<string, unknown> {
     skills: skills.map((s) => ({
       name: s.name,
       description: s.description,
+      // Only a retired skill carries the mark: `true` or its author's reason.
+      ...(s.deprecated !== undefined ? { deprecated: s.deprecated } : {}),
       path: s.path,
       // Same-named skills in an earlier root: the entry that won, plus where
       // the copies it hid live. Empty means discovery found none.
@@ -120,6 +124,7 @@ function toolGetSkill(ctx: ServerContext, args: Record<string, unknown>): Record
   return {
     name: skill.name,
     description: skill.description,
+    ...(skill.deprecated !== undefined ? { deprecated: skill.deprecated } : {}),
     path: skill.path,
     ...(filePath !== undefined ? { file_path: filePath } : {}),
     ...(citedOffer !== undefined ? { [SKILL_OFFER_ID_KEY]: citedOffer } : {}),
@@ -186,7 +191,8 @@ async function toolSkillsAttach(
     return { enabled: false, block: "", skills: [], [SKILL_OFFER_ID_KEY]: null };
   }
   const includeTriggers = resolveSkillsAttachTriggers(ctx.configPath ?? undefined);
-  const skills = discoverSkills(rootsFor(ctx));
+  const roots = rootsFor(ctx);
+  const skills = discoverSkills(roots);
   // Usage-ordered offers (t_5d1ec8a8), default off: with the ordering knob
   // on, the whole continuity store is read exactly once per attach call and
   // the same weight map feeds both build paths, so the deterministic and
@@ -197,17 +203,27 @@ async function toolSkillsAttach(
   // pinned clock feeds both derivations, so the counts and the recency half
   // of the weight never disagree about what "now" is.
   // With no vault there is no continuity store to read: the offers keep
-  // the deterministic order.
+  // the deterministic order. The recorded use of a retired skill is left
+  // out: it is never offered, and its count would shrink the weight of the
+  // others. So is that of a skill the caller may not know of.
   const nowMs = Date.now();
   const usageVault = contextVault(ctx);
-  const usageWeight =
-    usageVault !== null && resolveSkillsAttachUsageOrdering(ctx.configPath ?? undefined)
-      ? skillUsageRankingWeights(
-          deriveSkillUsage(usageVault, { nowMs }),
-          new Set(skills.map((s) => s.name)),
-          { nowMs },
-        )
-      : undefined;
+  const usageOrdered =
+    usageVault !== null && resolveSkillsAttachUsageOrdering(ctx.configPath ?? undefined);
+  const withheld = usageOrdered ? withheldSkillNames(roots, skills) : [];
+  const usageWeight = usageOrdered
+    ? skillUsageRankingWeights(
+        deriveSkillUsage(usageVault, { nowMs }),
+        new Set([...skills.map((s) => s.name), ...withheld]),
+        {
+          nowMs,
+          leftOut: new Set([
+            ...skills.filter((s) => s.deprecated !== undefined).map((s) => s.name),
+            ...withheld,
+          ]),
+        },
+      )
+    : undefined;
   const attachmentOpts = {
     protectToOwner: ctx.protectToOwner,
     query,
@@ -226,7 +242,10 @@ async function toolSkillsAttach(
     config: decisionConfig,
     env: callerEnv(),
     resolveSecret: resolveConfiguredSecret,
-    tokenImpact: resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
+    // No sample for a token that may only read. The call record the
+    // decision model keeps stays: the daily limit is counted from it.
+    tokenImpact:
+      !readerRequestRuns() && resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
   }).then((attachment) => attachResult(attachment, attachment.decisionModel));
 }
 

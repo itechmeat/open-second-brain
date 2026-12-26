@@ -35,6 +35,7 @@ import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.t
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { HOLDER_COMMAND, holdNote, withStepBeforeLock } from "../helpers/held-note.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 let vault: string;
@@ -95,6 +96,43 @@ describe("brain_note_lifecycle registration", () => {
     expect(tool.description).toContain("folder lifecycle");
     const properties = tool.inputSchema.properties as Record<string, { description?: string }>;
     expect(properties["path"]?.description).toContain("folder");
+  });
+});
+
+describe("a note another writer holds", () => {
+  test("is refused with note_busy, and a folder move names it without its holder", async () => {
+    note("Projects/Old/a.md", "alpha\n");
+    mkdirSync(join(vault, "Archive"), { recursive: true });
+    const letGo = holdNote(join(vault, "Projects/Old/a.md"));
+    const remote = { ...ctx, reach: TRANSPORT_REACH.remote };
+    try {
+      const to = "Projects/Old/b.md";
+      const move = { action: "rename", path: "./Projects/Old/a.md", to, apply: true };
+      const refused = (await Promise.resolve(tool.handler(remote, move)).then(
+        () => null,
+        (err: unknown) => err,
+      )) as MCPError;
+      expect(refused).toBeInstanceOf(MCPError);
+      expect(refused.data).toEqual({
+        code: "note_busy",
+        // As the note tools name it, not as the caller spelled it.
+        path: "Projects/Old/a.md",
+        operations_written: 0,
+      });
+
+      const folder = { action: "move-folder", path: "Projects/Old", to: "Archive", apply: true };
+      const res = (await tool.handler(remote, folder)) as ToolResult;
+      expect(res["moved"]).toEqual([]);
+      const [failure] = res["move_failures"] as Array<{ path: string; reason: string }>;
+      expect(failure!.path).toBe("Projects/Old/a.md");
+      expect(failure!.reason).toContain("another writer on this machine holds it");
+      for (const answer of [refused.message, JSON.stringify(res)]) {
+        expect(answer).not.toContain(HOLDER_COMMAND);
+        expect(answer).not.toContain(`process ${process.pid}`);
+      }
+    } finally {
+      letGo();
+    }
   });
 });
 
@@ -430,5 +468,131 @@ describe("delete_linked", () => {
     expect(caught).toBeInstanceOf(MCPError);
     expect((caught as MCPError).data).toMatchObject({ code: "cascade_forbidden" });
     expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
+  });
+});
+
+describe("a page its owner locked", () => {
+  const LOCKED = "---\nlocked: true\n---\nmine\n";
+  const refusal = async (args: Record<string, unknown>, reach?: ServerContext["reach"]) => {
+    try {
+      await tool.handler(reach === undefined ? ctx : { ...ctx, reach }, args);
+    } catch (err) {
+      return err as MCPError;
+    }
+    throw new Error("the action was carried out");
+  };
+  const read = (rel: string): string => readFileSync(join(vault, rel), "utf8");
+
+  const ACTIONS = [
+    { action: "delete", confirm: true },
+    { action: "rename", to: "Projects/Other.md" },
+    { action: "move", to: "Else/Held.md" },
+    { action: "archive" },
+  ];
+  for (const args of ACTIONS) {
+    test(`${args.action} is refused by name, the preview included`, async () => {
+      note("Projects/Held.md", LOCKED);
+      note("Notes/Ref.md", "[[Projects/Held]]\n");
+      for (const apply of [false, true]) {
+        // oxlint-disable-next-line no-await-in-loop -- the preview comes first
+        const err = await refusal({ ...args, path: "Projects/Held.md", apply });
+        expect(err).toBeInstanceOf(MCPError);
+        expect(err.data).toMatchObject({ code: "PAGE_LOCKED" });
+        expect(err.message).toContain("take the line `locked: true` out");
+      }
+      expect(read("Projects/Held.md")).toBe(LOCKED);
+      expect(read("Notes/Ref.md")).toBe("[[Projects/Held]]\n");
+    });
+  }
+
+  for (const [action, to] of [
+    ["rename-folder", "Projects/New"],
+    ["move-folder", "Archive"],
+  ] as const) {
+    test(`${action} moves none of the five notes and names the locked one`, async () => {
+      const names = ["a", "b", "c", "d"].map((name) => `Projects/Old/${name}.md`);
+      for (const rel of names) note(rel, "open\n");
+      note("Projects/Old/deep/Held.md", LOCKED);
+      for (const apply of [false, true]) {
+        // oxlint-disable-next-line no-await-in-loop -- the preview comes first
+        const err = await refusal({ action, path: "Projects/Old", to, apply });
+        expect(err.data).toMatchObject({ code: "PAGE_LOCKED" });
+        expect(err.message).toContain("Projects/Old/deep/Held.md");
+        expect(err.message).not.toContain("Projects/Old/a.md");
+      }
+      for (const rel of names) expect(read(rel)).toBe("open\n");
+      expect(read("Projects/Old/deep/Held.md")).toBe(LOCKED);
+    });
+  }
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a page that cannot be read when its turn comes has a code of its own",
+    async () => {
+      note("Projects/Held.md", "mine\n");
+      const abs = join(vault, "Projects/Held.md");
+      const err = await withStepBeforeLock(
+        abs,
+        () => chmodSync(abs, 0o000),
+        () => refusal({ action: "archive", path: "Projects/Held.md", apply: true }),
+      );
+      chmodSync(abs, 0o600);
+      expect(err.data).toMatchObject({ code: "target_unreadable" });
+      expect(read("Projects/Held.md")).toBe("mine\n");
+    },
+  );
+
+  test("a folder with many locked pages names ten of them", async () => {
+    for (let i = 10; i < 22; i++) note(`Projects/Old/${i}.md`, LOCKED);
+    const err = await refusal({ action: "move-folder", path: "Projects/Old", to: "Archive" });
+    expect(err.message.match(/Projects\/Old\/\d+\.md/gu)).toHaveLength(10);
+    expect(err.message).toContain("and more");
+  });
+
+  test("a rename leaves the link on a locked page, names it and updates the open one", async () => {
+    note("Projects/Old.md", "x\n");
+    const held = `${LOCKED}see [[Old]]\n`;
+    note("Notes/Held.md", held);
+    note("Notes/Open.md", "see [[Old]]\n");
+    const res = await call({
+      action: "rename",
+      path: "Projects/Old.md",
+      to: "Projects/New.md",
+      apply: true,
+    });
+    expect(res["applied"]).toBe(true);
+    expect(read("Notes/Held.md")).toBe(held);
+    expect(read("Notes/Open.md")).toBe("see [[New]]\n");
+    const references = res["references"] as Record<string, unknown>;
+    expect(references["rewrite_failures"]).toEqual([
+      { path: "Notes/Held.md", reason: expect.stringContaining("PAGE_LOCKED") },
+    ]);
+  });
+
+  test("a caller who may not read the page gets the answer for a missing one", async () => {
+    const held = "---\nvisibility: private\nlocked: true\n---\nsee [[Open]]\n";
+    note("Projects/Old/Held.md", held);
+    note("Projects/Old/Open.md", "x\n");
+    for (const args of ACTIONS) {
+      // oxlint-disable-next-line no-await-in-loop -- one vault
+      const answers = await Promise.all(
+        ["Projects/Old/Held.md", "Projects/Old/None.md"].map((path) =>
+          refusal({ ...args, path }, TRANSPORT_REACH.remote),
+        ),
+      );
+      const said = answers.map((err) =>
+        JSON.stringify([err.message, err.data]).replaceAll(/Held|None/gu, "X"),
+      );
+      expect(said[0]).toBe(said[1]!);
+      expect(said[0]).not.toContain("PAGE_LOCKED");
+    }
+    const folder = { action: "move-folder", path: "Projects/Old", to: "Archive" };
+    expect((await refusal(folder, TRANSPORT_REACH.remote)).message).toMatch(/no note folder/u);
+    // Nor is it named when a note it links to gets another name.
+    const res = await tool.handler(
+      { ...ctx, reach: TRANSPORT_REACH.remote },
+      { action: "rename", path: "Projects/Old/Open.md", to: "Projects/Old/New.md", apply: true },
+    );
+    expect(JSON.stringify(res)).not.toMatch(/Held|PAGE_LOCKED/u);
+    expect(read("Projects/Old/Held.md")).toBe(held);
   });
 });

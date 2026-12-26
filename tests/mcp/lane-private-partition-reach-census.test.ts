@@ -18,9 +18,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 
+import { SOURCE_SCAN_BUDGET_MS } from "../helpers/source-scan-timeout.ts";
 import { scanCensus, type CensusSite } from "./lane-private-partition-reach-census-scan.ts";
+
+setDefaultTimeout(SOURCE_SCAN_BUDGET_MS);
 
 interface Row {
   readonly key: string;

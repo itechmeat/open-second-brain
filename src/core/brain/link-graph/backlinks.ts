@@ -32,6 +32,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { textAtReach } from "../../store/lane-reach-guard.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import { normalizeDerivedKeys } from "../../store/preference-fields.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
@@ -46,7 +47,8 @@ import {
   normaliseWikilinkTarget,
 } from "../wikilink.ts";
 import { storeLogDays } from "../../audit/log-days.ts";
-import { withoutPrivateEntries } from "../log-events-at-reach.ts";
+import type { ArtifactRefView } from "../artifact-ref-view.ts";
+import { logEntriesAtReach, withoutPrivateEntries } from "../log-events-at-reach.ts";
 import { listLogShardFiles, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";
 
@@ -151,6 +153,12 @@ export interface BacklinkIndexOptions {
   /** The page view of the preference and signal folds. */
   readonly policy: AliasPagePolicy;
   readonly withholdsPrivate?: boolean;
+  /**
+   * The reader's view: a page it hides references nothing, and neither does a
+   * log event that names one. Whoever answers a reader below local reach out
+   * of this index passes it.
+   */
+  readonly refs?: ArtifactRefView;
 }
 
 /** The index build and the page view it reads, as a synchronous caller receives them. */
@@ -194,7 +202,7 @@ export function buildBacklinkIndex(
   const push = (target: string, ref: BacklinkRef): void => {
     // The SOURCE decides visibility: a ref names the artifact that wrote
     // it, so publishing one publishes that artifact's id.
-    if (!view.visible(ref.source)) return;
+    if (!view.visible(ref.source) || opts.refs?.visible(ref.source) === false) return;
     const parsed = parseWikilinkRich(target);
     const bare = parsed.target;
     if (!bare) return;
@@ -230,7 +238,7 @@ export function buildBacklinkIndex(
   };
 
   const fail = (row: BacklinkParseFailure): void => {
-    if (!view.visible(row.source)) return;
+    if (!view.visible(row.source) || opts.refs?.visible(row.source) === false) return;
     unparsed.push(Object.freeze(row));
   };
 
@@ -244,7 +252,7 @@ export function buildBacklinkIndex(
   collectSignals(pagesOf(dirs.inbox), push, fail);
   collectSignals(pagesOf(dirs.processed), push, fail);
   collectSignals(pagesOf(dirs.archived), push, fail);
-  collectLog(vault, dirs.log, push, fail, opts.withholdsPrivate === true);
+  collectLog(vault, dirs.log, push, fail, opts);
 
   // Freeze each entry's array so downstream callers can't mutate the
   // shared index.
@@ -278,6 +286,14 @@ interface SourcePage {
   readonly read: () => readonly [Record<string, unknown>, string];
 }
 
+/** A page with the links the caller may see: those of a private region are not among them. */
+function pageAtReach(
+  meta: Record<string, unknown>,
+  body: string,
+): readonly [Record<string, unknown>, string] {
+  return [meta, textAtReach(body)];
+}
+
 /** The `.md` files of `dir`, as the collectors always listed them. */
 function legacySourcePages(dir: string): ReadonlyArray<SourcePage> {
   if (!existsSync(dir)) return [];
@@ -285,7 +301,7 @@ function legacySourcePages(dir: string): ReadonlyArray<SourcePage> {
     .filter((name) => name.endsWith(".md"))
     .map((name) => {
       const full = join(dir, name);
-      return { name, full, read: () => parseFrontmatter(full) };
+      return { name, full, read: () => pageAtReach(...parseFrontmatter(full)) };
     });
 }
 
@@ -298,7 +314,7 @@ function storeSourcePages(
   return policy.storePagesIn(vault, dir).map((page) => ({
     name: `${page.id}.md`,
     full: page.path,
-    read: () => [page.meta, page.body] as const,
+    read: () => pageAtReach(page.meta, page.body),
   }));
 }
 
@@ -406,7 +422,7 @@ function collectLog(
   dir: string,
   push: (target: string, ref: BacklinkRef) => void,
   fail: (row: BacklinkParseFailure) => void,
-  withholdsPrivate: boolean,
+  { withholdsPrivate, refs }: BacklinkIndexOptions,
 ): void {
   // Store-only (task 2.10): the log is the store's `log-event` records.
   const stored = storeLogDays(vault);
@@ -432,7 +448,8 @@ function collectLog(
     }
     // Below local reach an event of the store's `private` partition
     // references nothing (`withholdsPrivate`).
-    for (const e of withoutPrivateEntries(entries, withholdsPrivate)) {
+    const shown = withoutPrivateEntries(entries, withholdsPrivate === true);
+    for (const e of refs === undefined ? shown : logEntriesAtReach(refs, shown)) {
       // Walk every payload value, pulling wikilink targets out of
       // scalar fields and string arrays alike. We don't whitelist
       // which fields can carry references — the payload key becomes

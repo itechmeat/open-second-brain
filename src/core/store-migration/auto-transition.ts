@@ -36,16 +36,15 @@ import { join } from "node:path";
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { migrationCatalogue, recordDestination } from "./catalogue.ts";
-import { closeRunRecords, migrationDir } from "./journal.ts";
+import { closeRunRecords, migrationDir, readVaultFile, vaultFile } from "./journal.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
+import { MigrationWaitingError } from "./migration-records.ts";
 import {
   heldPartitions,
   legacyFileStamps,
-  readVaultFile,
   readWatermark,
-  vaultFile,
   writeJson,
 } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
@@ -61,6 +60,7 @@ export type AutoTransitionTrigger = "dream" | "session-start" | "worker";
 export type AutoTransitionResult =
   | { readonly status: "not-switched" | "no-legacy-devices" | "throttled" | "idle" }
   | ({ readonly status: "imported" } & TransitionResult)
+  | { readonly status: "waiting"; readonly error: string }
   | { readonly status: "error"; readonly error: string };
 
 /**
@@ -173,6 +173,7 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     );
     return { status: "imported", ...result };
   } catch (err) {
+    if (err instanceof MigrationWaitingError) return { status: "waiting", error: err.message };
     return { status: "error", error: err instanceof Error ? err.message : String(err) };
   }
 }

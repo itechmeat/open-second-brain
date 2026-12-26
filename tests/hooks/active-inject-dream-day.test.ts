@@ -136,6 +136,9 @@ describe("the dream day check at session start", () => {
     // Change pulse-notices, D11: an empty pulse board still carries the
     // turn reminder, so the otherwise empty payload holds that one block.
     expect(context(off.stdout)).toContain("Each turn:");
+    // The board names the project after the checkout, whatever its folder is called.
+    const project = /Pulse board, project ([^:\n]+):/.exec(context(off.stdout))?.[1];
+    expect(project).toBeDefined();
     const note = "Dream closed the day with work nothing on this machine answers: x.";
     writeDreamTriggerRecord(f.recordPath, {
       ...emptyDreamTriggerRecord(f.storeRoot),
@@ -148,7 +151,7 @@ describe("the dream day check at session start", () => {
     const first = await runHook("true");
     expect(context(first.stdout)).toBe(
       `<untrusted_source origin="pulse-board">\nPulse board, project ` +
-        `open-second-brain: 0 open, 0 answered, 0 notices, 0 stale.\n` +
+        `${project}: 0 open, 0 answered, 0 notices, 0 stale.\n` +
         `${PULSE_LANGUAGE_RULE}\n` +
         `Each turn: merge, release, verdict, failure, published task, changed ` +
         `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer}` +

@@ -185,6 +185,9 @@ export interface RefreshOptions {
  * stream with no deadline the host could still meet.
  */
 export class PulseBoardBusyError extends Error {
+  /** The code of every busy lock: who waits for the board tries again. */
+  readonly code = "ELOCKED";
+
   constructor() {
     super(
       "the pulse board's refresh lock stayed busy past the hook's budget and no snapshot is on disk",

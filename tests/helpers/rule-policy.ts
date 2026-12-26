@@ -54,7 +54,12 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
-import type { NotesGroupsOf, PendingViewGuard } from "../../src/core/brain/notes/index.ts";
+import type {
+  NotesGroupsOf,
+  PendingViewGuard,
+  SessionBindingPolicy,
+} from "../../src/core/brain/notes/index.ts";
+import { primarySourcePage } from "../../src/core/sources/ingest/ingest.ts";
 import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
 import type { RecordReads } from "../../src/core/search/query.ts";
 import { recordReads } from "./search-ports.ts";
@@ -182,7 +187,9 @@ export const testRulePolicy: RuleCallerPort &
   PageDuplicatesPort &
   PageLintSchemaPort &
   StoreMemoryPort &
-  RecordReads = {
+  RecordReads &
+  Pick<SessionBindingPolicy, "primarySourcePage"> = {
+  primarySourcePage,
   ...(await openRules().groups("upkeepWork", "upkeepRecovery")),
   memoryFromStore: rules.memoryFromStore,
   preferencesStoreOnly: rules.preferencesStoreOnly,

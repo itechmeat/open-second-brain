@@ -322,7 +322,7 @@ describe("bank bundle preference round-trip", () => {
     );
   });
 
-  test("a bundle ahead of the target vault moves the preference forward", () => {
+  test("a vouched-for bundle ahead of the target vault moves a confirmed preference forward, any other leaves it", () => {
     writePreference(
       src,
       richPreference({ revision: 9, principle: "the newer rule from the bank" }),
@@ -340,12 +340,25 @@ describe("bank bundle preference round-trip", () => {
       configPath: defaultConfigPath(),
     });
 
-    const result = importBankBundle(
-      dest,
-      bundle,
-      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
-      defaultConfigPath(),
-    );
+    const importInto = (trustedRestore: boolean) =>
+      importBankBundle(
+        dest,
+        bundle,
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "skip",
+          trustedRestore,
+        },
+        defaultConfigPath(),
+      );
+    const before = readFileSync(preferencePath(dest, "alpha-rule"), "utf8");
+    expect(importInto(false).preferences.failed.map((f) => f.reason)).toEqual([
+      PREFERENCE_RESTORE_FAILURE.ruleHeld,
+    ]);
+    expect(readFileSync(preferencePath(dest, "alpha-rule"), "utf8")).toBe(before);
+
+    const result = importInto(true);
     expect(result.preferences.failed).toEqual([]);
     expect(result.preferences.restored).toContain("pref-alpha-rule");
     const restored = exportBankBundle(dest, { policy: testPortabilityPolicy }).preferences[0]!;

@@ -39,6 +39,7 @@ import {
   spawnFreshenChild,
   spawnSelfDetached,
   spawnSelfDetachedChild,
+  unrecordedArgs,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
 import { callerEnv, processFacts } from "../runtime/index.ts";
@@ -784,6 +785,7 @@ export function startSelfHealReindex(
     configPath,
     SELF_HEAL_FLAG,
     runId,
+    ...unrecordedArgs(),
   ]);
   recordSelfHealSpawn(vault, SELF_HEAL_SPAWN.spawned, runId);
   return SELF_HEAL_SPAWN.spawned;

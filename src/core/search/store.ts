@@ -195,12 +195,10 @@ export class Store {
     const loadVec = opts.loadVec !== false;
 
     // Crash recovery: if the main index is missing but `.bak` is present
-    // from a failed `reindex` rename window, restore it. Lock-guarded so a
-    // read opening during a live reindex's swap window cannot clobber the
-    // freshly built index with the stale `.bak`. Stderr notice (not a thrown
-    // error) so existing tooling keeps working.
-    lifecycle.restoreFromBakIfMissing(config.dbPath);
-
+    // from a failed `reindex` rename window, both opens restore it, under the
+    // writer lock, so neither can clobber the index a live reindex is about
+    // to swap in. Stderr notice (not a thrown error) so existing tooling
+    // keeps working.
     if (opts.mode === "read") {
       const opened = lifecycle.openReadDatabase(config, loadVec);
       try {
@@ -600,6 +598,29 @@ export class Store {
     return chunks.countChunksWithoutEmbeddings(this.db, scope, hold);
   }
 
+  /** The scoped census above with the page of each chunk and no text. */
+  findPendingChunkPages(
+    scope?: chunks.PendingVectorScope,
+    hold?: chunks.ChunkHoldExclusion,
+  ): chunks.PendingChunkPage[] {
+    return chunks.findPendingChunkPages(this.db, scope, hold);
+  }
+
+  /** Whether any indexed page may be open to a service on another machine. */
+  hasPageForRemote(withheld: { readonly token: string; readonly pathPrefix: string }): boolean {
+    return chunks.hasPageForRemote(this.db, withheld);
+  }
+
+  /** Which of `chunkIds` have no vector in the index. */
+  chunkIdsWithoutVector(chunkIds: ReadonlyArray<number>): ReadonlySet<number> {
+    return chunks.chunkIdsWithoutVector(this.db, chunkIds);
+  }
+
+  /** The text of one chunk, or `null` when it is gone. */
+  chunkContent(chunkId: number): string | null {
+    return chunks.chunkContent(this.db, chunkId);
+  }
+
   /** Persist embedding-phase hold decisions under one (model, signature) stamp. */
   recordChunkHolds(
     entries: ReadonlyArray<chunks.ChunkHoldEntry>,
@@ -870,6 +891,11 @@ export class Store {
     return links.resolvedDocLinkPairs(this.db);
   }
 
+  /** Every link as it was written, deduplicated, whether it resolves or not. */
+  writtenLinks(): ReadonlyArray<links.WrittenLinkRow> {
+    return links.writtenLinks(this.db);
+  }
+
   /**
    * For each chunk id, return the document ids that link TO that
    * chunk's document via wikilink or markdown_link. Pure data; the
@@ -910,6 +936,11 @@ export class Store {
   /** Normalised aliases of one document, sorted. */
   aliasesForDocument(documentId: number): ReadonlyArray<string> {
     return aliases.aliasesForDocument(this.db, documentId);
+  }
+
+  /** Every declared alias, normalised, with the document that declares it. */
+  documentAliases(): ReadonlyArray<{ readonly document: number; readonly alias: string }> {
+    return aliases.documentAliases(this.db);
   }
 
   // ── document attributes (v14, recall-quality) ───────────────────────────────

@@ -4,8 +4,8 @@
  * from `shard-quarantine.ts` so a reader of the ledger loads no lock module.
  */
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StorePartition } from "../store-engine/index.ts";
@@ -115,7 +115,6 @@ function update<T>(
   dirs?: StateDirs,
 ): T {
   const path = ledgerPath(root, dirs);
-  mkdirSync(dirname(path), { recursive: true });
   return withLocalLock(path, () => {
     const lines = loadStrict(path);
     const { result, write } = change(lines);

@@ -16,7 +16,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,6 +47,17 @@ afterEach(() => {
 });
 
 describe("idempotency ledger", () => {
+  test("remembers no key behind a link into a key folder", () => {
+    mkdirSync(join(vault, ".ssh"));
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    rmSync(join(vault, "Brain", "logs"), { recursive: true, force: true });
+    symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "logs"), "junction");
+    const remember = () =>
+      rememberKey(vault, { key: "k", contentHash: "h", createdAt: "2026-05-14T10:00:00Z" });
+    expect(remember).toThrow("lies in a version control or key folder");
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
   test("first remember inserts and persists under the month shard", () => {
     const r = rememberKey(vault, {
       key: "client-key-1",

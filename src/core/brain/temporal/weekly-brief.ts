@@ -16,7 +16,7 @@
  * Task 7 in `plan.md`.
  */
 
-import { STORE_VAULT_DIR } from "../../fs/index.ts";
+import { STORE_VAULT_DIR, inCoreFolder } from "../../fs/index.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import {
   BOARD_DONE_KIND,
@@ -35,8 +35,8 @@ import {
   readBoardRecords,
   requireBoardStoreChoice,
 } from "../../board/read.ts";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
 import { isoSecond, MS_PER_DAY, msToWholeDays } from "../../paths/index.ts";
@@ -312,6 +312,12 @@ interface TopSourceCandidate {
 function walkMarkdown(vault: string): string[] {
   const out: string[] = [];
   const stack: string[] = [""];
+  let vaultReal: string;
+  try {
+    vaultReal = realpathSync(vault);
+  } catch {
+    return out;
+  }
   while (stack.length > 0) {
     const rel = stack.pop()!;
     const abs = rel === "" ? vault : join(vault, rel);
@@ -325,7 +331,10 @@ function walkMarkdown(vault: string): string[] {
       const childRel = rel === "" ? name : `${rel}/${name}`;
       let isDir: boolean;
       try {
-        isDir = statSync(join(vault, childRel)).isDirectory();
+        const real = realpathSync(join(vault, childRel));
+        // The name of a link says nothing about the folder it leads to.
+        if (inCoreFolder(relative(vaultReal, real))) continue;
+        isDir = statSync(real).isDirectory();
       } catch {
         continue;
       }

@@ -20,7 +20,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
@@ -31,11 +39,15 @@ import {
   defaultDetectProjectPathSupport,
   defaultRunStatusJson,
 } from "../../../src/core/project-history/partner/codegraph.ts";
+import { openProjectHistory } from "../../../src/core/project-history/index.ts";
+import { connectionFrom, runInConnection } from "../../../src/core/runtime/index.ts";
 
 let tmp: string;
 let repo: string;
 let vault: string;
 let savedPath: string | undefined;
+
+const { checkCodegraphAwaited } = await openProjectHistory().codegraph();
 
 /** How long the fake partner hangs: long enough that only a bound ends it. */
 const HANG_SECONDS = 30;
@@ -141,6 +153,32 @@ describe("the partner consult is bounded", () => {
     // One budget plus slack, not two.
     expect(waited).toBeLessThan(BUDGET_MS * 2);
   });
+
+  test("the awaited check reports the same, and leaves the process free meanwhile", async () => {
+    const second = makeIndexedRepo(join(tmp, "repo-b"));
+    const opts = { cwd: repo, vault, scanExtraPaths: [second] };
+    let turns = 0;
+    const beat = setInterval(() => (turns += 1), 10);
+    const awaited = await checkCodegraphAwaited(opts, BUDGET_MS);
+    clearInterval(beat);
+    expect(turns).toBeGreaterThan(5);
+    expect(awaited).toEqual(checkCodegraph(opts, { timeoutMs: BUDGET_MS }));
+  });
+
+  // POSIX only: the partner is an `sh` script here.
+  test.skipIf(process.platform === "win32")(
+    "the awaited check asks the partner in the folder of the session it answers",
+    async () => {
+      const asked = join(tmp, "asked-in");
+      const script = `#!/bin/sh\npwd -P >> '${asked}'\necho '{}'\n`;
+      writeFileSync(join(tmp, "bin", CODEGRAPH_CLI.bin), script);
+      const session = connectionFrom("session", process.env, repo);
+      await runInConnection(session, () => checkCodegraphAwaited({ cwd: repo, vault }));
+      expect(new Set(readFileSync(asked, "utf8").trim().split("\n"))).toEqual(
+        new Set([realpathSync(repo)]),
+      );
+    },
+  );
 
   test("the default budget is a bound rather than a target", () => {
     // Pinned so a later edit cannot quietly remove the deadline by

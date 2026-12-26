@@ -34,7 +34,8 @@ bun install
 bun run src\cli\main.ts install-cli
 ```
 
-`install-cli` writes `o2b.cmd`, `vault-log.cmd` and `o2b-hook.cmd` into
+`install-cli` writes `o2b.cmd`, `o2b-mcp.cmd`, `vault-log.cmd` and
+`o2b-hook.cmd` into
 `%USERPROFILE%\.local\bin` - small launchers, not symlinks (a symlink needs
 Developer Mode or an elevated token). If that directory is not on your PATH
 the command says so and names the Environment Variables dialog to add it in
@@ -69,7 +70,7 @@ carries the host.
 
 - **Hermes Agent** - install the plugin as in [`hermes.md`](hermes.md). On
   Windows the memory provider starts the MCP bridge as
-  `bun run <plugin>\src\cli\main.ts mcp`, without a console window, and reads
+  `bun run <flags> <plugin>\src\cli\deps-bootstrap.ts mcp`, without a console window, and reads
   the config from `%LOCALAPPDATA%\open-second-brain\config.yaml`.
 - **Claude Code** (`claude.exe`) - install the plugin as in
   [`claudecode.md`](claudecode.md). Claude Code starts the plugin's MCP
@@ -92,6 +93,10 @@ carries the host.
   `.cmd` launchers set the same variable for their `bun` lookup. The
   install refuses a vault path containing `& | < > ^ % " !`, which cmd
   would split, expand or execute.
+- **Sessions that share a server** (`OPEN_SECOND_BRAIN_SHARED_SERVER=on`, off
+  by default) keep `o2b-forward.exe` running for as long as they are open.
+  Windows does not let a running program be replaced: close these sessions
+  before you update the package.
 - **Codex** runs a plugin hook's `commandWindows` on Windows, and
   codex-cli 0.172.0 runs it through PowerShell (reported on Windows
   PowerShell 5.1); codex-cli 0.169.0 ran it through `cmd.exe`. Every hook
@@ -113,7 +118,7 @@ carries the host.
   takes several seconds on Windows. Git for Windows is not needed for
   them. Codex marks plugin hooks untrusted until you approve them in
   `/hooks`.
-- **Grok Build** gets absolute `bun.exe run <repo>\src\cli\main.ts` MCP
+- **Grok Build** gets absolute `bun.exe run <flags> <repo>\src\cli\deps-bootstrap.ts` MCP
   entries and hook commands. Unverified on Windows: xAI does not document
   which shell runs hook commands there (reports say PowerShell), and the
   unquoted command breaks if the Bun or repository path contains a space.

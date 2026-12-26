@@ -1,6 +1,6 @@
 {
   "name": "open-second-brain",
-  "version": "2.6.4",
+  "version": "2.7.0",
   "private": false,
   "description": "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   "keywords": [
@@ -49,9 +49,12 @@
     "scripts/o2b-aider",
     "scripts/o2b-aider.cmd",
     "scripts/_bun-precheck.sh",
+    "scripts/_empty-settings",
     "scripts/_macos-sqlite.sh",
     "scripts/_shared-forward.sh",
+    "native/forward/forward-core.h",
     "native/forward/o2b-forward.c",
+    "native/forward/o2b-forward-win.c",
     "native/forward/build.sh",
     "native/forward/bin/",
     "README.md",
@@ -72,7 +75,7 @@
     "lint:fix": "oxlint -c oxlint.json --fix",
     "fmt": "oxfmt --write '**/*.{ts,js,json}' '.oxfmtrc.json' '!**/openclaw/index.js' '!.claude/**' --no-error-on-unmatched-pattern",
     "fmt:check": "oxfmt --check '**/*.{ts,js,json}' '.oxfmtrc.json' '!**/openclaw/index.js' '!.claude/**' --no-error-on-unmatched-pattern",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun node_modules/typescript/bin/tsc --noEmit",
     "validate": "bun run typecheck && bun run lint && bun run test",
     "validate:fix": "bun run lint:fix && bun run fmt",
     "sync-version": "bun run scripts/sync-version.ts",
@@ -106,15 +109,16 @@
   },
   "devDependencies": {
     "@informalsystems/quint": "0.35.0",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "~1.5.0",
     "@types/commonmark": "0.27.10",
     "@types/node": "^22.20.5",
     "@types/proper-lockfile": "^4.1.4",
     "commonmark": "0.31.2",
-    "fast-check": "4.11.1",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
-    "typescript": "^5.5.0"
+    "fast-check": "5.0.1",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "typescript": "7.1.2",
+    "typescript-api": "npm:typescript@6.0.3"
   },
   "optionalDependencies": {
     "@node-rs/jieba": "^2.0.4",

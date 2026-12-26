@@ -16,12 +16,17 @@ export {
   callerEnv,
   callerSpawnCwd,
   callerSpawnEnv,
+  CONNECTION_CHECK_ENV,
+  CONNECTION_CHECK_ON,
   connectionFrom,
   installConnectionScopedProcess,
   runInConnection,
   SHARED_SESSION_ONLY_ENV,
+  startedForCheck,
   absoluteVaultRoot,
   currentConnection,
+  boundCommandWaits,
+  waitingForCommand,
 } from "./connection-context.ts";
 export type { ConnectionContext } from "./connection-context.ts";
 export {

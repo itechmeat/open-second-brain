@@ -19,6 +19,7 @@ import {
   pulsePageHost,
 } from "../pages/index.ts";
 import {
+  callerLinkConfigPaths,
   discoverConfig,
   PULSE_COMMAND_TIMEOUT_MS,
   PULSE_COMMAND_WINDOW_MS,
@@ -31,9 +32,8 @@ import {
   resolveViewTarget,
   VIEW_TARGET_HOST,
 } from "../config.ts";
-import { systemTempRoots } from "../brain/project-identity.ts";
 import type { BoardPages } from "../board/index.ts";
-import { repositoryRoot, repositoryRootNameBefore } from "../fs/index.ts";
+import { repositoryRoot, repositoryRootNameBefore, systemTempRoots } from "../fs/index.ts";
 import type {
   BoardPageStep,
   BoardPageStepLoader,
@@ -142,6 +142,7 @@ export const PULSE_HOST_FACTS: PulseHostFacts = Object.freeze({
   env: () => process.env,
   homeDir: () => homedir(),
   tempRoots: systemTempRoots,
+  linkConfigPaths: callerLinkConfigPaths,
   agentName: resolveAgentName,
   deviceId: readDeviceId,
   config: discoverConfig,
@@ -220,6 +221,7 @@ async function pulsePageText(): Promise<ViewPulsePageOperations> {
     PULSE_STRINGS: listing.PULSE_STRINGS,
     orderPulseGroups: listing.orderPulseGroups,
     pulseDetailsBlocks: listing.pulseDetailsBlocks,
+    pulseDetailsSpans: listing.pulseDetailsSpans,
     pulseReplaces: listing.pulseReplaces,
     pulseSections: listing.pulseSections,
     pulseShownDeadline: listing.pulseShownDeadline,

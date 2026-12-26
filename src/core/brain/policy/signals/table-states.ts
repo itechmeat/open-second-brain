@@ -343,6 +343,14 @@ export const STATE_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     autoRepairable: false,
   },
   {
+    // An entry of the owner's list of words to hide that is not used. `list`
+    // says why; the words are the owner's to correct.
+    code: "redaction-pattern-unusable",
+    issueClass: "declared pattern that cannot be used",
+    nextCommand: "o2b brain redaction list",
+    autoRepairable: false,
+  },
+  {
     // An unreadable permissions document: the operator's trust policy
     // exists and is not in force, and every gate fails closed until
     // the field the loader named is repaired. The exit is the same
@@ -606,6 +614,13 @@ export const STATE_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     code: "cluster-notes-absent",
     issueClass: "no materialized cluster notes",
     nextCommand: "o2b brain clusters run",
+    autoRepairable: false,
+  },
+  {
+    // What a new entry of the owner's list hides is seen in a text of theirs.
+    code: "redaction-pattern-added",
+    issueClass: "declared pattern not yet tried on a text",
+    nextCommand: "o2b brain redaction check <text>",
     autoRepairable: false,
   },
   {

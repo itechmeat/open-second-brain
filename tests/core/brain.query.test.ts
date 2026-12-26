@@ -14,7 +14,7 @@ import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -267,6 +267,34 @@ describe("queryByRuleTopic", () => {
     const res = queryByRuleTopic(tmp, "orphan", recordReads);
     expect(res.preference?.id).toBe("ret-orphan");
     expect(res.signals).toEqual([]);
+  });
+
+  test("a lapsed rule that is dropped for its chain leaves the retired one to answer", () => {
+    const writes = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const old = writePreference(tmp, { ...basePref("old"), topic: "chained" }, writes);
+    moveToRetired(tmp, old.path, "rebutted", {
+      now: new Date("2026-08-12T05:00:00Z"),
+      retired_by: "[[Brain/log/2026-08-12]]",
+    });
+    const lapsed = writePreference(
+      tmp,
+      { ...basePref("lapsed"), topic: "chained", expiration_date: "2026-06-01" },
+      writes,
+    );
+    // Expired alone it is still the rule of the topic, so nothing older answers.
+    expect(queryByRuleTopic(tmp, "chained", recordReads).preference).toBeNull();
+    writeFileSync(
+      lapsed.path,
+      readFileSync(lapsed.path, "utf8").replace(
+        /\n---\n/u,
+        '\nsuperseded_by: "[[pref-nowhere]]"\n---\n',
+      ),
+    );
+    expect(queryByRuleTopic(tmp, "chained", recordReads).preference?.id).toBe("ret-old");
   });
 
   test("multiple preferences with the same topic resolve deterministically (sorted by filename)", () => {

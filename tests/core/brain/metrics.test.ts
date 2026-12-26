@@ -10,12 +10,13 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
   mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,6 +52,17 @@ afterEach(() => {
 });
 
 describe("appendMetric", () => {
+  test("writes nothing behind a link into a key folder", () => {
+    mkdirSync(join(vault, ".ssh"));
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    rmSync(join(vault, "Brain", "metrics"), { recursive: true, force: true });
+    symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "metrics"), "junction");
+    expect(() =>
+      appendMetric(vault, { surface: "recall_benchmark", runAt: NOW, payload: { n: 1 } }),
+    ).toThrow("lies in a version control or key folder");
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
   test("waits out a lock another writer briefly holds instead of losing the sample", async () => {
     appendMetric(vault, { surface: "recall_benchmark", runAt: NOW, payload: { n: 1 } });
     const file = join(metricsDir(vault), readdirSync(metricsDir(vault))[0]!);

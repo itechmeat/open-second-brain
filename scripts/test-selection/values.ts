@@ -7,7 +7,7 @@
  * `unknown`, and every caller treats `unknown` conservatively.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { ROOT_SEGMENTS } from "./facts.ts";
 

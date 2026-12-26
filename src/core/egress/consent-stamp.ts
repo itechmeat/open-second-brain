@@ -139,8 +139,8 @@ export interface ConsentStampRequest<T> {
   readonly payload: T;
   /** The environment the consent is read from. */
   readonly env?: NodeJS.ProcessEnv;
-  /** The guard's per-site policy, when the call site has one. */
-  readonly policy?: EgressPolicy;
+  /** The guard's policy for this site; it says whether the owner's declared words are hidden. */
+  readonly policy: EgressPolicy;
 }
 
 /**
@@ -225,7 +225,7 @@ export function stampEgressConsent<T>(request: ConsentStampRequest<T>): ConsentS
   // shared guard runs over the payload before the stamp is issued - and
   // a guard refusal withholds the stamp rather than issuing one that
   // would have to be revoked.
-  const scanned = redactForEgress(request.site, request.payload, request.policy ?? {});
+  const scanned = redactForEgress(request.site, request.payload, request.policy);
   if (scanned.outcome !== EGRESS_OUTCOME.released) {
     return withheld(payloadClass, scanned.detail, scanned.secretIdentifiers);
   }

@@ -1,0 +1,1255 @@
+{
+  "version": 1,
+  "schedule": "three-ends-around-a-parked-start",
+  "initial": "behindParked",
+  "maxSteps": 24,
+  "steps": [
+    "write",
+    "claim",
+    "fact",
+    "line",
+    "pulse",
+    "gaps",
+    "settle",
+    "claim",
+    "fact",
+    "line",
+    "pulse",
+    "gaps",
+    "settle"
+  ],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "e": null,
+        "h": null,
+        "picked": "behindParked"
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "attempts": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 0,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": false,
+        "open": true,
+        "place": {
+          "echo": "none",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": false,
+        "worker": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "e": "echo",
+        "h": null,
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "write",
+        "attempts": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 1,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": false,
+        "open": true,
+        "place": {
+          "echo": "waiting",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": false,
+        "worker": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "claim",
+      "picks": {
+        "e": "echo",
+        "h": null,
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "claim",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 2,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": false,
+        "open": true,
+        "place": {
+          "echo": "waiting",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "echo",
+          "locks": true,
+          "pc": "fact",
+          "refused": false,
+          "resumed": true,
+          "second": true
+        }
+      }
+    },
+    {
+      "action": "fact",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "fact",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 3,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": false,
+        "open": true,
+        "place": {
+          "echo": "waiting",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "echo",
+          "locks": true,
+          "pc": "line",
+          "refused": false,
+          "resumed": true,
+          "second": true
+        }
+      }
+    },
+    {
+      "action": "line",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "line",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 4,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": false,
+        "open": true,
+        "place": {
+          "echo": "waiting",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "echo",
+          "locks": true,
+          "pc": "pulse",
+          "refused": false,
+          "resumed": true,
+          "second": true
+        }
+      }
+    },
+    {
+      "action": "pulse",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "pulse",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 5,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "waiting",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "echo",
+          "locks": true,
+          "pc": "gaps",
+          "refused": false,
+          "resumed": true,
+          "second": true
+        }
+      }
+    },
+    {
+      "action": "gaps",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "gaps",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 6,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "waiting",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "echo",
+          "locks": true,
+          "pc": "settle",
+          "refused": false,
+          "resumed": true,
+          "second": true
+        }
+      }
+    },
+    {
+      "action": "settle",
+      "picks": {
+        "e": null,
+        "h": null,
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 7
+        },
+        "act": "settle",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 0,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 7,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "claim",
+      "picks": {
+        "e": "end2",
+        "h": null,
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 8
+        },
+        "act": "claim",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 1,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 8,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "end2",
+          "locks": true,
+          "pc": "fact",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "fact",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 9
+        },
+        "act": "fact",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 1,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 9,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 0,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "end2",
+          "locks": true,
+          "pc": "line",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "line",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 10
+        },
+        "act": "line",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 1,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 10,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 1,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "end2",
+          "locks": true,
+          "pc": "pulse",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "pulse",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 11
+        },
+        "act": "pulse",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 1,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": false,
+          "resume": false
+        },
+        "idx": 11,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 1,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "end2",
+          "locks": true,
+          "pc": "gaps",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "gaps",
+      "picks": {
+        "e": null,
+        "h": "worker",
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 12
+        },
+        "act": "gaps",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 1,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "idx": 12,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 1,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "waiting",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 1,
+          "awaited": false,
+          "event": "end2",
+          "locks": true,
+          "pc": "settle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    },
+    {
+      "action": "settle",
+      "picks": {
+        "e": null,
+        "h": null,
+        "picked": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 13
+        },
+        "act": "settle",
+        "attempts": {
+          "echo": 1,
+          "end": 1,
+          "end2": 1,
+          "resume": 3
+        },
+        "child": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        },
+        "crashes": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 3
+        },
+        "endedRunning": false,
+        "facts": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "found": false,
+        "gapsPromoted": {
+          "echo": true,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "idx": 13,
+        "lines": {
+          "echo": 0,
+          "end": 1,
+          "end2": 1,
+          "resume": 0
+        },
+        "omitted": true,
+        "open": true,
+        "place": {
+          "echo": "left",
+          "end": "left",
+          "end2": "left",
+          "resume": "parked"
+        },
+        "pulseEnded": {
+          "echo": false,
+          "end": true,
+          "end2": true,
+          "resume": false
+        },
+        "refusals": {
+          "echo": 0,
+          "end": 0,
+          "end2": 0,
+          "resume": 0
+        },
+        "seconds": true,
+        "worker": {
+          "at": 0,
+          "awaited": false,
+          "event": "null",
+          "locks": false,
+          "pc": "idle",
+          "refused": false,
+          "resumed": false,
+          "second": false
+        }
+      }
+    }
+  ]
+}

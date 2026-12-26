@@ -117,8 +117,17 @@ export interface InstallLaunchersGroup
       | "within"
     > {}
 
-/** The update group: the update of the installed targets. */
-export interface InstallUpdateGroup extends Pick<typeof import("./update.ts"), "runUpdate"> {}
+/** The update group: the update of the installed targets, and which of them it would find changed. */
+export interface InstallUpdateGroup
+  extends
+    Pick<typeof import("./adapters/recorded.ts"), "registerRecordedAdapters">,
+    Pick<typeof import("./update.ts"), "driftedRegistrations" | "runUpdate"> {}
+
+/** The commandProbe group: whether the program a host was told to start is still there. */
+export interface InstallCommandProbeGroup extends Pick<
+  typeof import("./command-probe.ts"),
+  "COMMAND_PROBE_VERDICT" | "probeCommandResolvability"
+> {}
 
 /** The brain group: the creation of a brain in a vault, or in a store without one. */
 export interface InstallBrainGroup extends Pick<typeof import("./init.ts"), "bootstrapBrain"> {}
@@ -146,6 +155,15 @@ export interface InstallReadinessGroup extends Pick<
   typeof import("./doctor-readiness.ts"),
   "READINESS_STATUS" | "runReadinessProbes"
 > {}
+
+/** The connection group: the check that starts a registered server and asks it for its tools. */
+export interface InstallConnectionGroup
+  extends
+    Pick<
+      typeof import("./connection-check.ts"),
+      "CONNECTION_STATUS" | "CONNECTION_TIMEOUT_MS" | "checkConnections" | "connectionDeadline"
+    >,
+    Pick<typeof import("./wire-probe.ts"), "probeWire"> {}
 
 /** The resolverParity group: the comparison with the vault the Hermes plugin resolves. */
 export interface InstallResolverParityGroup extends Pick<
@@ -182,12 +200,14 @@ export interface InstallGroups {
   readonly versions: InstallVersionsGroup;
   readonly launchers: InstallLaunchersGroup;
   readonly update: InstallUpdateGroup;
+  readonly commandProbe: InstallCommandProbeGroup;
   readonly brain: InstallBrainGroup;
   readonly store: InstallStoreGroup;
   readonly configTemplate: InstallConfigTemplateGroup;
   readonly boardHost: InstallBoardHostGroup;
   readonly ownership: InstallOwnershipGroup;
   readonly readiness: InstallReadinessGroup;
+  readonly connection: InstallConnectionGroup;
   readonly resolverParity: InstallResolverParityGroup;
   readonly selftest: InstallSelftestGroup;
   readonly friction: InstallFrictionGroup;
@@ -214,12 +234,14 @@ export interface InstallHandle {
   versions(): Promise<InstallVersionsGroup>;
   launchers(): Promise<InstallLaunchersGroup>;
   update(): Promise<InstallUpdateGroup>;
+  commandProbe(): Promise<InstallCommandProbeGroup>;
   brain(): Promise<InstallBrainGroup>;
   store(): Promise<InstallStoreGroup>;
   configTemplate(): Promise<InstallConfigTemplateGroup>;
   boardHost(): Promise<InstallBoardHostGroup>;
   ownership(): Promise<InstallOwnershipGroup>;
   readiness(): Promise<InstallReadinessGroup>;
+  connection(): Promise<InstallConnectionGroup>;
   resolverParity(): Promise<InstallResolverParityGroup>;
   selftest(): Promise<InstallSelftestGroup>;
   friction(): Promise<InstallFrictionGroup>;
@@ -351,9 +373,21 @@ export function openInstall(): InstallHandle {
       };
     },
     async update(): Promise<InstallUpdateGroup> {
-      const update = await import("./update.ts");
+      const [recorded, update] = await Promise.all([
+        import("./adapters/recorded.ts"),
+        import("./update.ts"),
+      ]);
       return {
+        registerRecordedAdapters: recorded.registerRecordedAdapters,
+        driftedRegistrations: update.driftedRegistrations,
         runUpdate: update.runUpdate,
+      };
+    },
+    async commandProbe(): Promise<InstallCommandProbeGroup> {
+      const commandProbe = await import("./command-probe.ts");
+      return {
+        COMMAND_PROBE_VERDICT: commandProbe.COMMAND_PROBE_VERDICT,
+        probeCommandResolvability: commandProbe.probeCommandResolvability,
       };
     },
     async brain(): Promise<InstallBrainGroup> {
@@ -396,6 +430,19 @@ export function openInstall(): InstallHandle {
       return {
         READINESS_STATUS: doctorReadiness.READINESS_STATUS,
         runReadinessProbes: doctorReadiness.runReadinessProbes,
+      };
+    },
+    async connection(): Promise<InstallConnectionGroup> {
+      const [connectionCheck, wireProbe] = await Promise.all([
+        import("./connection-check.ts"),
+        import("./wire-probe.ts"),
+      ]);
+      return {
+        CONNECTION_STATUS: connectionCheck.CONNECTION_STATUS,
+        CONNECTION_TIMEOUT_MS: connectionCheck.CONNECTION_TIMEOUT_MS,
+        checkConnections: connectionCheck.checkConnections,
+        connectionDeadline: connectionCheck.connectionDeadline,
+        probeWire: wireProbe.probeWire,
       };
     },
     async resolverParity(): Promise<InstallResolverParityGroup> {

@@ -6,6 +6,7 @@ import { cursorAdapter } from "../../../src/core/install/adapters/cursor.ts";
 import { createRegistry } from "../../../src/core/install/registry.ts";
 import { readManifest } from "../../../src/core/install/manifest.ts";
 import { buildPayload } from "../../../src/core/install/payload.ts";
+import { bunStartFlags } from "../../../src/core/paths/index.ts";
 import { runUpdate } from "../../../src/core/install/update.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -60,8 +61,9 @@ describe("registry install command lifecycle", () => {
     cursorAdapter.apply(plan, payload, runEnv, { dryRun: false, force: false, ...streams() });
     const written = JSON.parse(readFileSync(join(home, ".cursor/mcp.json"), "utf8"));
     expect(written.mcpServers["open-second-brain"].command).toBe(process.execPath);
-    expect(written.mcpServers["open-second-brain"].args.slice(0, 2)).toEqual([
+    expect(written.mcpServers["open-second-brain"].args.slice(0, 6)).toEqual([
       "run",
+      ...bunStartFlags(packageRoot, process.platform),
       join(packageRoot, "bin/o2b.js"),
     ]);
     expect(cursorAdapter.verify(runEnv).status).toBe("ok");
@@ -98,7 +100,12 @@ describe("registry install command lifecycle", () => {
       timezone: null,
       origin: runEnv.origin,
     });
-    expect(payload.full.args).toEqual(["run", join(packageRoot, "bin/o2b.js"), "mcp"]);
+    expect(payload.full.args).toEqual([
+      "run",
+      ...bunStartFlags(packageRoot, process.platform),
+      join(packageRoot, "bin/o2b.js"),
+      "mcp",
+    ]);
     const plan = cursorAdapter.plan(payload, runEnv);
     cursorAdapter.apply(plan, payload, runEnv, { dryRun: false, force: false, ...streams() });
     const written = JSON.parse(readFileSync(join(home, ".cursor/mcp.json"), "utf8"));

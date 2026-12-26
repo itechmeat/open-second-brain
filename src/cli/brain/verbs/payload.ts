@@ -37,7 +37,7 @@ import {
   PayloadRefError,
   PayloadRegistry,
 } from "../../../core/brain/payload-registry.ts";
-import { shellWord, windowsShellWords } from "../../../core/shell-quote.ts";
+import { shellWord, windowsShellWords } from "../../../core/text/index.ts";
 import { describeErrorChain } from "../../output.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { CliError } from "../../argparse.ts";
@@ -68,8 +68,8 @@ function payloadGet(argv: string[]): number {
   const offset = integerFlag(flags["offset"], "--offset", 0) ?? 0;
   const limit = integerFlag(flags["limit"], "--limit", 1) ?? DEFAULT_PAYLOAD_PAGE_CHARS;
   const vault = brainVerbContext(flags).vault;
-  // Thresholds do not matter to a read; the registry only needs the vault.
-  const registry = new PayloadRegistry({ vault, maxInlineChars: 1 });
+  // Thresholds and the declared words do not matter to a read; the registry only needs the vault.
+  const registry = new PayloadRegistry({ vault, maxInlineChars: 1, declared: undefined });
   let page;
   try {
     page = registry.get(ref, { offset, limit });

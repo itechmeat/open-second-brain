@@ -46,9 +46,19 @@
  * per-call channel at every reader would duplicate that, not add to it.
  */
 
-import { STORE_VAULT_DIR } from "./fs/index.ts";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR, inCoreFolder, CORE_FOLDERS } from "./fs/index.ts";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createHash } from "node:crypto";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
@@ -64,9 +74,28 @@ import {
   type DegradationNotice,
   emitDegradationNotice,
 } from "./integrity/index.ts";
-import { vaultRelative } from "./path-safety.ts";
-import { type TransportReach } from "./paths/index.ts";
-import { remoteDenyVisibilityTokens } from "./paths/index.ts";
+import {
+  assertOutsideCore,
+  CoreFolderError,
+  corePlaceOf,
+  pathIsInside,
+  vaultRelative,
+} from "./path-safety.ts";
+import { resolveNotePath, TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
+import {
+  BRAIN_SKILLS_REL,
+  isGeneratedListRel,
+  SKILL_FILE_NAME,
+  SWITCHED_SKILLS_DIR,
+} from "./brain/path-constants.ts";
+import {
+  judgedFrontmatter,
+  misspelledVisibilityKey,
+  type MisspelledVisibilityKey,
+  pageVisibility,
+  remoteDenyVisibilityTokens,
+  visibilityIsUnclear,
+} from "./paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
 import type { VaultPage } from "./types.ts";
@@ -81,7 +110,12 @@ import {
   tokenise,
 } from "./text/index.ts";
 
-import { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./paths/index.ts";
+import {
+  FRONTMATTER_KEY_RE,
+  KEY_VALUE_RE,
+  matchFrontmatterBlock,
+  noteTextStart,
+} from "./paths/index.ts";
 
 export { matchFrontmatterBlock } from "./paths/index.ts";
 
@@ -127,6 +161,57 @@ const DEFAULT_SKIP_DIRS = [".git", ".obsidian", ".trash", ".stversions", STORE_V
 const DEFAULT_SKIP_FILES = ["index.md", "log.md"] as const;
 
 /**
+ * Whether the page the note resolver opens for `rel`, a path relative to the
+ * vault or an absolute one inside it, lies in a folder of the fixed core, by
+ * its name or by the place a link leads to. No writer changes a page there.
+ * Throws where the path cannot be resolved on disk.
+ */
+export function leadsIntoCore(vault: string, rel: string): boolean {
+  return corePlaceOf(vault, resolve(vault, rel)) !== null;
+}
+
+/**
+ * {@link assertOutsideCore} for a pass that edits pages: the refusal is the
+ * one of a page left as it was, which such a pass names and goes on from.
+ */
+export function assertEditable(vault: string, path: string): void {
+  try {
+    assertOutsideCore(vault, path);
+  } catch (err) {
+    if (!(err instanceof CoreFolderError)) throw err;
+    throw new FrontmatterEditError(err.message, { cause: err });
+  }
+}
+
+/**
+ * The real path of the page of `vault` at the vault-relative `relPath`, for
+ * a repair that writes to a path it did not find itself.
+ *
+ * @throws {FrontmatterEditError} when it is no page inside the vault, or
+ * lies in the fixed core of the vault.
+ */
+export function editablePage(vault: string, relPath: string): string {
+  let path: string;
+  try {
+    path = resolveNotePath(vault, relPath);
+  } catch (err) {
+    throw new FrontmatterEditError((err as Error).message, { cause: err });
+  }
+  assertEditable(vault, resolve(vault, relPath));
+  return path;
+}
+
+/**
+ * Whether a walk goes into the folder `name`. A walk that judges what a text
+ * names still reads the core, but for the two folders no walk ever entered:
+ * a private note there stays a private note when a text names it.
+ */
+function entersFolder(name: string, skipDirs: ReadonlySet<string>, judging: boolean): boolean {
+  if (!inCoreFolder(name)) return !skipDirs.has(name);
+  return judging && !(DEFAULT_SKIP_DIRS as ReadonlyArray<string>).includes(name);
+}
+
+/**
  * Parse YAML-like frontmatter from a Markdown file. Returns `[metadata, body]`.
  * Only simple `key: value` lines are recognized — values are returned as strings,
  * with surrounding quotes stripped. Inline arrays `[a, b]` are parsed into arrays
@@ -153,6 +238,17 @@ export function parseFrontmatter(path: string): readonly [FrontmatterMap, string
 export function parseFrontmatterText(text: string): readonly [FrontmatterMap, string] {
   const [metadata, body] = parseFrontmatterTextWithNotices(text);
   return [metadata, body];
+}
+
+/**
+ * The misspelled key of a page head at the beginning of `body`
+ * ({@link misspelledVisibilityKey}): such a head closes a page as the first
+ * one does, so a slip in it leaves the page open the same way.
+ */
+export function misspelledKeyOfBody(body: string): MisspelledVisibilityKey | null {
+  const found = misspelledVisibilityKey(parseFrontmatterText(body.trimStart())[0], body);
+  if (found === null) return null;
+  return { ...found, message: `in the page head at the beginning of the body, ${found.message}` };
 }
 
 /** Site recorded on a notice when the caller names none. */
@@ -260,7 +356,7 @@ export function parseFrontmatterTextWithNotices(
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
   const block = matchFrontmatterBlock(text);
   if (!block) {
-    return [{}, text.trim(), notices];
+    return [judgedFrontmatter({}, text, block), text.trim(), notices];
   }
 
   const fmBlock = block.block;
@@ -336,7 +432,7 @@ export function parseFrontmatterTextWithNotices(
     metadata[key] = stripQuotes(value);
   }
 
-  return [metadata, body, notices];
+  return [judgedFrontmatter(metadata, text, block), body, notices];
 }
 
 /** Bound one source line to {@link NOTICE_LINE_MAX} for a one-line notice. */
@@ -402,12 +498,19 @@ export class FrontmatterKeyError extends Error {
  * back as frontmatter, and the empty pair is the only spelling that
  * keeps the body where the body belongs (and {@link matchFrontmatterBlock}
  * now reads that pair back as the empty block it is).
+ *
+ * Fields that were read from a page whose reservation the parser could not
+ * read ({@link visibilityIsUnclear}) are written with a plain one: what the
+ * parser dropped is not in the map, and a page printed from it would be open.
+ *
+ * With `asNote` the values keep their type for a reader of YAML
+ * ({@link editNoteText}).
  */
-export function formatFrontmatter(metadata: FrontmatterMap, body: string): string {
+export function formatFrontmatter(metadata: FrontmatterMap, body: string, asNote = false): string {
   const lines: string[] = ["---"];
-  for (const [key, value] of Object.entries(metadata)) {
+  for (const [key, value] of Object.entries(withReservation(metadata))) {
     if (!isFrontmatterKey(key)) throw new FrontmatterKeyError(key);
-    lines.push(`${key}: ${formatYamlValue(value)}`);
+    lines.push(`${key}: ${formatYamlValue(value, asNote)}`);
   }
   lines.push("---");
   if (body) {
@@ -448,7 +551,8 @@ export class HeldPageUnreadableError extends Error {
  * The fields and text of the page at `path`, for a writer about to replace
  * it whole. A page that does not exist holds nothing. Unlike
  * {@link parseFrontmatter}, a failed read is never an empty page here: the
- * writer would drop the reservation it did not see.
+ * writer would drop the reservation it did not see. The fields are those of
+ * {@link parseReservedFrontmatter}.
  *
  * @throws {HeldPageUnreadableError} when the page exists and cannot be read.
  */
@@ -460,7 +564,29 @@ export function readPageToReplace(path: string): readonly [FrontmatterMap, strin
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return [{}, ""];
     throw new HeldPageUnreadableError(path, err);
   }
-  return parseFrontmatterText(text);
+  return parseReservedFrontmatter(text);
+}
+
+/**
+ * {@link parseFrontmatterText} for a writer whose page takes over the
+ * visibility of this one: a reservation in a form the parser does not read is
+ * returned as a plain one ({@link withReservation}).
+ */
+export function parseReservedFrontmatter(text: string): readonly [FrontmatterMap, string] {
+  const [fields, body] = parseFrontmatterText(text);
+  return [withReservation(fields), body];
+}
+
+/**
+ * `fields`, reserved by a field of its own when only the verdict on the head
+ * reserves them. The page counts as withheld while its head is there, and a
+ * writer that renders the parsed fields alone would write it open.
+ */
+function withReservation(fields: FrontmatterMap): FrontmatterMap {
+  if (!visibilityIsUnclear(fields)) return fields;
+  const declared = pageVisibility(fields);
+  if (declared.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return fields;
+  return { ...fields, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
 /**
@@ -551,8 +677,14 @@ export interface WriteFrontmatterAtomicOptions {
    * {@link FileAlreadyExistsError} with the same `EEXIST` code.
    */
   readonly existsErrorKind?: string;
-  /** Vault root used to render the relative path in the EEXIST message. */
+  /**
+   * The vault the page belongs to: a place in its fixed core is refused
+   * ({@link assertOutsideCore}), and the EEXIST message names the page
+   * relative to it.
+   */
   readonly vaultForRelativePath?: string;
+  /** The page is a note: its values keep their type for a reader of YAML ({@link editNoteText}). */
+  readonly asNote?: boolean;
 }
 
 /**
@@ -597,7 +729,8 @@ export function writeFrontmatterAtomic(
   body: string,
   opts: WriteFrontmatterAtomicOptions = {},
 ): boolean {
-  const contents = formatFrontmatter(metadata, body);
+  if (opts.vaultForRelativePath !== undefined) assertOutsideCore(opts.vaultForRelativePath, path);
+  const contents = formatFrontmatter(metadata, body, opts.asNote);
   if (opts.overwrite) {
     return atomicWriteFileSync(path, contents, { skipIfUnchanged: true });
   }
@@ -666,6 +799,90 @@ export function editFrontmatterText(
   body?: string,
   newText = false,
 ): string {
+  return editedPage(raw, changes, body, { newText, asNote: false, emptyPair: true });
+}
+
+/**
+ * {@link editFrontmatterText} for a note other programs read too. A text
+ * keeps its type for a reader of YAML: `42` sent as a text is quoted, as a
+ * number it stays bare, and a field whose type alone differs is written. A
+ * block that loses its last field goes, and a page without one gets none; an
+ * empty pair stands only where the text would be read as fields without it.
+ */
+export function editNoteText(raw: string, changes: FrontmatterChanges, body?: string): string {
+  const how = { newText: true, asNote: true };
+  try {
+    return editedPage(raw, changes, body, { ...how, emptyPair: false });
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    return editedPage(raw, changes, body, { ...how, emptyPair: true });
+  }
+}
+
+/**
+ * `raw` with the text after its front matter block turned into what `change`
+ * makes of it. The block, and a page `change` leaves alone, keep every byte.
+ *
+ * @throws {FrontmatterEditError} when the page would read with other fields.
+ */
+export function editNoteBody(raw: string, change: (text: string) => string): string {
+  const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
+  const text = raw.slice(mark.length);
+  const block = matchFrontmatterBlock(text);
+  if (opensUnclosedBlock(text)) throw unclosedBlock();
+  let head = text.slice(0, noteTextStart(text));
+  const held = text.slice(head.length);
+  const next = change(held);
+  if (next === held) return raw;
+  const fields = JSON.stringify(parseFrontmatterText(text)[0]);
+  const eol = lineEndOf(text);
+  if (block !== null && held === "" && !head.endsWith("\n") && !/^\r?\n/.test(next)) head += eol;
+  // An empty block reads back only with a blank line after it.
+  const heads = block === null ? ["", `---${eol}---${eol}${eol}`] : [head, head + eol];
+  for (const above of heads) {
+    const page = above + next;
+    if (opensUnclosedBlock(page)) continue;
+    const [after, afterText] = parseFrontmatterText(page);
+    if (JSON.stringify(after) === fields && afterText === next.trim()) return mark + page;
+  }
+  throw new FrontmatterEditError("its text would not read back as intended");
+}
+
+/** `text` with the line ends of `page`, when every one of them is CRLF. */
+export function withLineEndsOf(page: string, text: string): string {
+  const crlf = /\r\n/.test(page) && !/(?:^|[^\r])\n/.test(page);
+  return crlf ? text.replace(/\r?\n/g, "\r\n") : text;
+}
+
+/** The line end of the first line of `text`. */
+function lineEndOf(text: string): string {
+  return /\r\n/.test(text.slice(0, text.indexOf("\n") + 1)) ? "\r\n" : "\n";
+}
+
+/** Whether `text` begins with the fence of a block that never closes: it reads as text, and no edit takes it. */
+function opensUnclosedBlock(text: string): boolean {
+  return OPENING_FENCE_RE.test(text) && matchFrontmatterBlock(text) === null;
+}
+
+function unclosedBlock(): FrontmatterEditError {
+  return new FrontmatterEditError("its frontmatter block has no closing line");
+}
+
+interface PageEdit {
+  /** `body` is a text of the caller's, not one made from the page's own. */
+  readonly newText: boolean;
+  /** Values keep their type for a reader of YAML ({@link editNoteText}). */
+  readonly asNote: boolean;
+  /** An empty block stands above a text without fields. */
+  readonly emptyPair: boolean;
+}
+
+function editedPage(
+  raw: string,
+  changes: FrontmatterChanges,
+  body: string | undefined,
+  { newText, asNote, emptyPair }: PageEdit,
+): string {
   const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
   const text = raw.slice(mark.length);
   const [current, currentBody] = parseFrontmatterText(text);
@@ -678,8 +895,16 @@ export function editFrontmatterText(
       delete wanted[key];
     } else {
       // As it reads back, not as given: a number comes back as its text.
-      const readBack = parseFrontmatterText(formatFrontmatter({ [key]: value }, ""))[0][key]!;
-      if (Object.hasOwn(current, key) && sameFrontmatterValue(current[key]!, readBack)) continue;
+      const readBack = parseFrontmatterText(formatFrontmatter({ [key]: value }, "", asNote))[0][
+        key
+      ]!;
+      if (
+        Object.hasOwn(current, key) &&
+        sameFrontmatterValue(current[key]!, readBack) &&
+        !(asNote && typeDiffers(text, key, value))
+      ) {
+        continue;
+      }
       wanted[key] = readBack;
     }
     names.push(key);
@@ -690,11 +915,9 @@ export function editFrontmatterText(
   if (names.length === 0 && !changesBody) return raw;
 
   const block = matchFrontmatterBlock(text);
-  if (block === null && OPENING_FENCE_RE.test(text)) {
-    throw new FrontmatterEditError("its frontmatter block has no closing line");
-  }
-  const eol = /\r\n/.test(text.slice(0, text.indexOf("\n") + 1)) ? "\r\n" : "\n";
-  let head = block === null ? "" : text.slice(0, block.length);
+  if (opensUnclosedBlock(text)) throw unclosedBlock();
+  const eol = lineEndOf(text);
+  let head = text.slice(0, noteTextStart(text));
   let rest = text.slice(head.length);
   if (names.length > 0) {
     const cr = eol === "\r\n" ? "\r" : "";
@@ -705,17 +928,17 @@ export function editFrontmatterText(
       const from = text.indexOf("\n") + 1;
       open = text.slice(0, from);
       lines = block.block === "" && text.startsWith("---", from) ? [] : block.block.split("\n");
-      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), block.length);
+      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), head.length);
     }
     for (const key of names) {
       const value = changes[key];
       const line =
-        value === undefined || value === null ? null : `${key}: ${formatYamlValue(value)}${cr}`;
+        value === undefined || value === null
+          ? null
+          : `${key}: ${formatYamlValue(value, asNote)}${cr}`;
       lines = editFrontmatterLines(lines, key, line);
     }
-    // An empty block reads back only with a blank line after it. Insert the
-    // separator before any indentation the block matcher kept as body space,
-    // so indented text stays code instead of becoming a paragraph.
+    // An empty block reads back only with a blank line after it.
     if (lines.length === 0 && rest !== "" && !/\n[^\S\n]*\n/.test(close)) {
       const lineEnd = close.indexOf("\n");
       close =
@@ -724,6 +947,11 @@ export function editFrontmatterText(
           : `${close.slice(0, lineEnd + 1)}${eol}${close.slice(lineEnd + 1)}`;
     }
     head = open + lines.map((line) => `${line}\n`).join("") + close;
+    if (lines.length === 0 && !emptyPair) {
+      head = "";
+      // The blank lines set the text apart from the block that goes.
+      rest = rest.replace(/^(?:[^\S\n]*\n)+/, "");
+    }
   }
   if (changesBody) {
     const firstLine = (of: string): string => of.split("\n", 1)[0]!.trimEnd();
@@ -738,11 +966,12 @@ export function editFrontmatterText(
       head = head === "" ? "" : `${head.trimEnd()}${eol}${eol}`;
       rest = `${newBody}${eol}`;
     } else {
-      if (!indented) head = head.replace(/[^\S\n]+$/, "");
       rest = lead + newBody + tail;
     }
   }
+  if (asNote && emptyPair && head === "") head = `---${eol}---${eol}${eol}`;
   const edited = head + rest;
+  if (asNote && opensUnclosedBlock(edited)) throw unclosedBlock();
   const [after, afterBody] = parseFrontmatterText(edited);
   const keys = new Set([...Object.keys(wanted), ...Object.keys(after)]);
   for (const key of keys) {
@@ -760,6 +989,34 @@ export function editFrontmatterText(
   return mark + edited;
 }
 
+/** A plain scalar the core schema of YAML 1.2 reads as null, a truth value or a number. */
+const OTHER_TYPE_RE =
+  /^(?:|~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?\d+|0o[0-7]+|0x[\da-fA-F]+|[-+]?(?:\.\d+|\d+(?:\.\d*)?)(?:[eE][-+]?\d+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
+/** What an older reader of YAML takes for another type besides, and what would open a list. */
+const RISKY_TEXT_RE =
+  /^(?:null|true|false|yes|no|on|off|[-+]?0b[01_]+|[-+]?0x[\da-f_]+|[-+]?[\d.][\d_]*(?:\.[\d_]*)?(?:e[-+]?\d+)?|-(?:\s.*)?)$/i;
+
+/** Whether the field `key` of the page `text` holds `value` as another type than it has. */
+function typeDiffers(text: string, key: string, value: FrontmatterValue): boolean {
+  const lines = (matchFrontmatterBlock(text)?.block ?? "").split("\n");
+  const at = fieldLine(lines, key);
+  // The parser also reads a nested field; its line belongs to another one.
+  if (at < 0) return false;
+  const held = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
+  const isText = typeof value === "string" || Array.isArray(value);
+  let items = [held];
+  if (held.startsWith("[")) items = inlineItems(held.slice(1, held.lastIndexOf("]")));
+  else if (held === "" && Array.isArray(value)) {
+    items = lines
+      .slice(at + 1, fieldEnd(lines, at))
+      .flatMap((line) => DASH_ITEM_RE.exec(line.trim())?.slice(1) ?? [])
+      .map((item) => item ?? "");
+  }
+  return items.some(
+    (item) => OTHER_TYPE_RE.test(item.replace(/(?:^|\s)#.*$/, "").trim()) === isText,
+  );
+}
+
 const COMMENT_RE = /(?:^|\s)#/;
 
 /** `value` without its quoted scalars. A quote inside a plain scalar (`Bob's`) opens none. */
@@ -770,13 +1027,15 @@ function withoutQuoted(value: string): string {
     : value.replace(/^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/, "");
 }
 
-/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
-function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
-  // The last one counts, as in the parser.
-  const at = lines.findLastIndex(
+/** The line of the top-level field `key`, or -1. The last one counts, as in the parser. */
+function fieldLine(lines: ReadonlyArray<string>, key: string): number {
+  return lines.findLastIndex(
     (text) => !/^\s/.test(text) && KEY_VALUE_RE.exec(text.trim())?.[1] === key,
   );
-  if (at < 0) return line === null ? lines : [...lines, line];
+}
+
+/** The line after the last one that belongs to the field at `at`. */
+function fieldEnd(lines: ReadonlyArray<string>, at: number): number {
   let end = at + 1;
   for (let i = end; i < lines.length; i++) {
     const text = lines[i]!;
@@ -785,6 +1044,14 @@ function editFrontmatterLines(lines: string[], key: string, line: string | null)
     if (!/^\s/.test(text) && !DASH_ITEM_RE.test(trimmed)) break;
     end = i + 1;
   }
+  return end;
+}
+
+/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
+function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
+  const at = fieldLine(lines, key);
+  if (at < 0) return line === null ? lines : [...lines, line];
+  const end = fieldEnd(lines, at);
   const value = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
   const held =
     /^[|>{&*!]/.test(value) ||
@@ -835,10 +1102,23 @@ export function readPageForEdit(path: string): string {
   }
 }
 
+/** How many hexadecimal digits of the hash a page checksum keeps. */
+const PAGE_CHECKSUM_CHARS = 16;
+
+/**
+ * The checksum that names the state of a page: of its text as
+ * {@link readPageForEdit} gives it, which is the bytes of the file, or of the
+ * text a caller is shown when that is less.
+ */
+export function pageChecksum(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex").slice(0, PAGE_CHECKSUM_CHARS);
+}
+
 /**
  * Change fields, and with `body` the text, of the page at `path` in place
  * ({@link editFrontmatterText}). `body` gets the page's trimmed text as it
- * is now. Returns whether the page changed.
+ * is now. Returns whether the page changed. `hold` as in
+ * {@link writeEditedPage}.
  *
  * @throws {FrontmatterEditError} when the page is left as it was.
  */
@@ -846,22 +1126,50 @@ export function editPageFrontmatter(
   path: string,
   changes: FrontmatterChanges,
   body?: (current: string) => string,
+  hold?: PageHold,
 ): boolean {
   const raw = readPageForEdit(path);
   return writeEditedPage(
     path,
     raw,
     editFrontmatterText(raw, changes, body?.(parseFrontmatterText(raw)[1])),
+    hold,
   );
 }
 
-/** Write `next` over a page that still holds `raw`; false when they are equal. */
-export function writeEditedPage(path: string, raw: string, next: string): boolean {
+/**
+ * Runs the write of the page at `path` while its other writers wait
+ * (`withNoteLock` of `store/local-lock.ts`), or throws an error with the
+ * code `ELOCKED` and does not run it.
+ */
+export type PageHold = <T>(path: string, write: () => T) => T;
+
+/**
+ * Write `next` over a page that still holds `raw`; false when they are
+ * equal. A writer of a page that others change too, a vault note above
+ * all, passes `hold`: the comparison and the write then run under it.
+ */
+export function writeEditedPage(
+  path: string,
+  raw: string,
+  next: string,
+  hold: PageHold = (_path, write) => write(),
+): boolean {
   try {
-    return atomicWriteFileSync(path, next, { expectBefore: raw, skipIfUnchanged: true });
+    return hold(path, () =>
+      atomicWriteFileSync(path, next, { expectBefore: raw, skipIfUnchanged: true }),
+    );
   } catch (err) {
-    if (!(err instanceof FileDriftError)) throw err;
-    throw new FrontmatterEditError("the page changed while it was being edited", { cause: err });
+    if (err instanceof FileDriftError) {
+      throw new FrontmatterEditError("the page changed while it was being edited", { cause: err });
+    }
+    if ((err as NodeJS.ErrnoException | null)?.code === "ELOCKED") {
+      throw new FrontmatterEditError(
+        "another writer holds the page; nothing was written, try again shortly",
+        { cause: err },
+      );
+    }
+    throw err;
   }
 }
 
@@ -1379,6 +1687,22 @@ export interface VaultWalkOptions {
   readonly notices?: DegradationNotice[];
   /** Site recorded on the notices; defaults to `vault.listVaultPages`. */
   readonly site?: string;
+  /**
+   * The walk serves a judge of privacy, which has to know that a note a text
+   * names is private: it reads the folders of the fixed core too. Never set
+   * for a list anyone is shown.
+   */
+  readonly judging?: boolean;
+}
+
+/** The notes of a vault, asked for by what a link calls them. */
+export interface NoteNames {
+  /** Every note, by its vault-relative path with `/` separators. */
+  readonly paths: () => ReadonlyArray<string>;
+  /** The notes with that name, or with that end of their path, else those with that alias. */
+  readonly named: (name: string) => ReadonlyArray<string>;
+  /** The notes with that name or that end of their path alone: no note is read for it. */
+  readonly filed: (name: string) => ReadonlyArray<string>;
 }
 
 export interface ListVaultPagesOptions extends VaultWalkOptions {
@@ -1423,10 +1747,51 @@ const UNMEASURABLE_PAGE_VISIBILITY: ReadonlyArray<string> = Object.freeze([
   REMOTE_DENY_VISIBILITY_TOKEN,
 ]);
 
-/** The two notes a page with this frontmatter quotes: a tension quotes two, any other page none. */
+/**
+ * The notes a page with this frontmatter quotes: a tension quotes two, a
+ * pledge the page its promise was read from, any other page none.
+ */
 export function quotedNotes(meta: FrontmatterMap): ReadonlyArray<string> {
-  const { type, subject_a: a, subject_b: b } = meta;
-  return type === "tension" && typeof a === "string" && typeof b === "string" ? [a, b] : [];
+  const { type, subject_a: a, subject_b: b, source } = meta;
+  if (type === "tension" && typeof a === "string" && typeof b === "string") return [a, b];
+  if (typeof source !== "string" || !PLEDGE_KEYS.every((key) => key in meta)) return [];
+  const page = pageNamedBy(source);
+  return page === null ? [] : [page];
+}
+
+/** The keys every pledge page is written with, beside its `source`. */
+const PLEDGE_KEYS: ReadonlyArray<string> = Object.freeze(["due", "evidence", "fulfilled"]);
+/** The kinds of page that restate one source: a distillation and an ingest summary. */
+const RESTATING_KINDS: ReadonlyArray<string> = Object.freeze([
+  "brain-distillation",
+  "brain-source",
+]);
+
+/**
+ * The page a distillation or an ingest summary restates, or `null` for any
+ * other page. The source may as well be an address, a file outside the vault
+ * or a page named without its ending, so whether a page stands there is the
+ * caller's to ask.
+ */
+export function restatedNote(meta: FrontmatterMap): string | null {
+  const { kind, source_path: source } = meta;
+  if (typeof kind !== "string" || !RESTATING_KINDS.includes(kind)) return null;
+  if (typeof source !== "string" || source.trim() === "" || source.includes("://")) return null;
+  return pageNamedBy(source) ?? pageNamedBy(`${unlinked(source)}.md`);
+}
+
+/** The name a recorded source holds, its link brackets taken off. */
+function unlinked(source: string): string {
+  return source
+    .trim()
+    .replace(/^\[\[(.*)\]\]$/u, "$1")
+    .trim();
+}
+
+/** The Markdown page a recorded source names; `null` for free text. */
+function pageNamedBy(source: string): string | null {
+  const page = posix.normalize(unlinked(source).replaceAll("\\", "/"));
+  return page.toLowerCase().endsWith(".md") ? page : null;
 }
 
 /**
@@ -1437,17 +1802,183 @@ export function quotedNotes(meta: FrontmatterMap): ReadonlyArray<string> {
  * its path, or by the `id:` it declares; an id that a withheld note declares
  * too is withheld. `readable` answers false for a page that quotes itself, so
  * two that name each other end the question.
+ *
+ * A page that restates a source ({@link restatedNote}) is asked the same while
+ * the source is a page of the vault (`exists`); one that restates anything
+ * else, or a page that is gone, is judged by its own frontmatter alone. A
+ * source recorded as an absolute path into `vault` is the page there.
  */
 export function quotesReadable(
+  vault: string,
   meta: FrontmatterMap,
   readable: (rel: string) => boolean,
   declaring: (id: string) => ReadonlyArray<string>,
+  exists: (rel: string) => boolean,
 ): boolean {
+  const named = restatedNote(meta);
+  const source = named !== null && isAbsolute(named) ? vaultRelative(named, vault) : named;
+  if (source !== null && exists(source) && !readable(source)) return false;
   return quotedNotes(meta).every((subject) => {
     if (readable(subject)) return true;
     const notes = declaring(subject);
     return notes.length > 0 && notes.every(readable);
   });
+}
+
+/** What a page says of itself to a reader on another machine. */
+export type PageMark = "open" | "withheld";
+
+/** {@link pageMark} of the skill in `folder`; `null` when it holds no `SKILL.md`. */
+export function skillFolderMark(folder: string): PageMark | null {
+  return pageMark(join(folder, SKILL_FILE_NAME));
+}
+
+/**
+ * Whether the page at the absolute path `file` is open to a reader on another
+ * machine by its own head; `null` when no file is there. One that is there and
+ * cannot be read is withheld.
+ */
+export function pageMark(file: string): PageMark | null {
+  let text: string;
+  try {
+    // Most folders asked about hold none, and a failed read costs more.
+    if (statSync(file, { throwIfNoEntry: false }) === undefined) return null;
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    return code === "ENOENT" || code === "ENOTDIR" ? null : "withheld";
+  }
+  const tokens = remoteDenyVisibilityTokens(parseFrontmatterText(text)[0]);
+  return isRemotelyReadable(tokens, TRANSPORT_REACH.remote) ? "open" : "withheld";
+}
+
+/**
+ * Whether the file at an absolute path lies in a skill that is withheld from a
+ * reader on another machine, at any depth and in any folder: the files beside a
+ * `SKILL.md` carry no mark of their own. The root of the vault is no skill. The
+ * folders of the path as given are asked, and those of the place it really is,
+ * so a link to such a file is judged as the file, and a file that is still to be
+ * made by the folders that are there; a caller that knows its paths hold no link
+ * passes `throughLinks` false. Each folder is asked once for the
+ * life of the returned function. `markOf` says what the skill in a folder says
+ * of itself, for a caller that keeps skills elsewhere than in files; `top` is
+ * the vault as that folder spells it.
+ */
+export function insideWithheldSkill(
+  vaultDir: string,
+  throughLinks = true,
+  markOf: (folder: string, top: string) => PageMark | null = skillFolderMark,
+): (file: string) => boolean {
+  const root = resolve(vaultDir);
+  const asked = new Map<string, boolean>();
+  const withheld = (folder: string, top: string): boolean => {
+    if (folder === top || dirname(folder) === folder) return false;
+    let answer = asked.get(folder);
+    if (answer === undefined) {
+      answer = withheld(dirname(folder), top) || markOf(folder, top) === "withheld";
+      asked.set(folder, answer);
+    }
+    return answer;
+  };
+  const real = new Map<string, string | null>();
+  const realPath = (path: string): string | null => {
+    let found = real.get(path);
+    if (found === undefined) {
+      found = realPathOf(path);
+      real.set(path, found);
+    }
+    return found;
+  };
+  const realPlace = (folder: string): string => {
+    const found = realPath(folder);
+    if (found !== null || dirname(folder) === folder) return found ?? folder;
+    return join(realPlace(dirname(folder)), basename(folder));
+  };
+  const reallyWithheld = (file: string): boolean => {
+    const folder = realPlace(dirname(file));
+    const named = join(folder, basename(file));
+    const target = unlessAbsent(() => lstatSync(named))?.isSymbolicLink()
+      ? realPathOf(named)
+      : named;
+    // Where the path holds no link, its folders have been asked already.
+    if (target === null || target === file) return false;
+    const top = realPath(root);
+    return top !== null && withheld(dirname(target), top);
+  };
+  return (path) => {
+    const file = resolve(path);
+    if (withheld(dirname(file), root)) return true;
+    try {
+      return throughLinks && reallyWithheld(file);
+    } catch {
+      // It cannot be told where the file is.
+      return true;
+    }
+  };
+}
+
+/** The place `path` leads to; `null` when nothing is there. */
+function realPathOf(path: string): string | null {
+  return unlessAbsent(() => realpathSync.native(path));
+}
+
+/** What `look` finds; `null` when nothing is at the place, a file on the way to it included. */
+function unlessAbsent<T>(look: () => T): T | null {
+  try {
+    return look();
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw error;
+  }
+}
+
+/** The key by which a staged rewrite names the skill whose text it replaces. */
+export const REWRITES_SKILL_KEY = "rewrites_skill";
+
+/** The kind of a page that proposes a skill, a staged rewrite of one included. */
+export const SKILL_PROPOSAL_KIND = "brain-skill-proposal";
+
+/**
+ * May a reader on another machine see a page with this frontmatter, for the
+ * skill it rewrites? A staged rewrite repeats that skill, so it is shown only
+ * beside an open one: not when the skill is withheld, and not when it is gone
+ * and can no longer say. Any other page rewrites none. `alsoIn` are folders of
+ * skills beside those of the vault.
+ */
+export function rewrittenSkillOpen(
+  vaultDir: string | null,
+  meta: FrontmatterMap,
+  alsoIn: () => ReadonlyArray<string> = () => [],
+): boolean {
+  const name = meta[REWRITES_SKILL_KEY];
+  if (meta["kind"] !== SKILL_PROPOSAL_KIND || name === undefined) return true;
+  const marks = marksOfSkill(vaultDir, name, alsoIn);
+  return marks !== null && marks.includes("open") && !marks.includes("withheld");
+}
+
+/**
+ * Whether a page with this frontmatter rewrites a skill of the vault that is
+ * withheld: what is written from it is private too. A skill that is gone, or
+ * kept outside the vault, is no sign of a private one; a name that cannot be
+ * judged is.
+ */
+export function rewritesWithheldSkill(vaultDir: string, meta: FrontmatterMap): boolean {
+  if (meta["kind"] !== SKILL_PROPOSAL_KIND || meta[REWRITES_SKILL_KEY] === undefined) return false;
+  return marksOfSkill(vaultDir, meta[REWRITES_SKILL_KEY])?.includes("withheld") ?? true;
+}
+
+/** The marks of the skills called `name`, by folder of skills; `null` for what is no name of one. */
+function marksOfSkill(
+  vaultDir: string | null,
+  name: unknown,
+  alsoIn: () => ReadonlyArray<string> = () => [],
+): ReadonlyArray<PageMark | null> | null {
+  if (typeof name !== "string" || !/^[^./\\][^/\\]*$/u.test(name)) return null;
+  const own = [BRAIN_SKILLS_REL, SWITCHED_SKILLS_DIR].map((rel) => join(vaultDir ?? "", rel));
+  return [...(vaultDir === null ? [] : own), ...alsoIn()].map((root) =>
+    skillFolderMark(join(root, name)),
+  );
 }
 
 /** Notes by the `id:` they declare. */
@@ -1500,25 +2031,45 @@ export function declaredNoteIds(
  * substitutes {@link UNMEASURABLE_PAGE_VISIBILITY} for it, which is the
  * same substitution those roots make.
  *
- * A tension page is dropped with either note it quotes
- * ({@link quotesReadable}), over the same walk.
+ * A page is dropped with any note it quotes or restates
+ * ({@link quotesReadable}), over the same walk. Below local reach a page that
+ * lists the notes of the vault ({@link isGeneratedListRel}) is dropped too: its
+ * frontmatter alone may name a private one. So is a file of a skill that is
+ * withheld ({@link insideWithheldSkill}) and a rewrite of one
+ * ({@link rewrittenSkillOpen}).
  */
 export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): VaultPage[] {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
   const skipFiles = new Set((opts.skipFiles ?? DEFAULT_SKIP_FILES).map((f) => f.toLowerCase()));
 
   const walked: WalkedPage[] = [];
+  // Below local reach a page is dropped with a private note it quotes, so the
+  // walk has to know the notes of the core folders too; it lists none of them.
+  const judging = opts.reach !== TRANSPORT_REACH.local;
   walk(vaultDir, vaultDir, skipDirs, skipFiles, walked, {
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_PAGES_SITE,
+    judging,
   });
-  const readable = walked.filter((w) =>
-    isRemotelyReadable(
-      w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata),
-      opts.reach,
-    ),
+  // The walk follows no link.
+  const inWithheldSkill = insideWithheldSkill(vaultDir, false);
+  const readable = walked.filter(
+    (w) =>
+      isRemotelyReadable(
+        w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata),
+        opts.reach,
+      ) &&
+      (opts.reach === TRANSPORT_REACH.local ||
+        (!inWithheldSkill(w.page.path) && rewrittenSkillOpen(vaultDir, w.page.metadata))),
   );
-  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).map((w) => w.page);
+  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach)
+    .filter(
+      (w) =>
+        opts.reach === TRANSPORT_REACH.local ||
+        !isGeneratedListRel(vaultRelative(w.page.path, vaultDir)),
+    )
+    .filter((w) => !judging || !inCoreFolder(relative(vaultDir, w.page.path)))
+    .map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
 }
@@ -1531,23 +2082,33 @@ function withQuotesReadable(
   reach: TransportReach,
 ): ReadonlyArray<WalkedPage> {
   const quotes = (w: WalkedPage): boolean => quotedNotes(w.page.metadata).length > 0;
-  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(quotes)) return kept;
+  const repeats = (w: WalkedPage): boolean => quotes(w) || restatedNote(w.page.metadata) !== null;
+  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(repeats)) return kept;
   const relOf = (w: WalkedPage): string => vaultRelative(w.page.path, vaultDir);
-  const shown = new Set(kept.filter((w) => !quotes(w)).map(relOf));
+  const keptByRel = new Map(kept.map((w) => [relOf(w), w]));
+  const rels = new Set(walked.map(relOf));
   const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
-  return kept.filter((w) =>
+  const shown = (w: WalkedPage, asked: ReadonlySet<string>): boolean =>
     quotesReadable(
+      vaultDir,
       w.page.metadata,
-      (rel) => shown.has(rel),
+      (rel) => {
+        const note = keptByRel.get(rel);
+        if (note === undefined || quotes(note) || asked.has(rel)) return false;
+        return shown(note, new Set([...asked, rel]));
+      },
       (id) => ids.get(id) ?? [],
-    ),
-  );
+      (rel) => rels.has(rel),
+    );
+  return kept.filter((w) => shown(w, new Set()));
 }
 
 /** Where {@link walk} reports what it discarded, and under which name. */
 interface WalkNoticeSink {
   readonly sink: DegradationNotice[] | undefined;
   readonly site: string;
+  /** See {@link VaultWalkOptions.judging}. */
+  readonly judging: boolean;
 }
 
 /**
@@ -1589,6 +2150,237 @@ export function listVaultNotePaths(vaultDir: string, opts: VaultWalkOptions = {}
   walkBasenames(vaultDir, vaultDir, skipDirs, skipFiles, out, {
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_NOTE_PATHS_SITE,
+    judging: opts.judging === true,
+  });
+  return out;
+}
+
+/**
+ * The notes of a vault by name and by alias, whatever the case, as a person who
+ * writes `[[name]]` means them. The writers that judge what a page cites and the
+ * readers that judge what a page names share it, so neither knows a spelling the
+ * other does not. A name that several notes have gives all of them. A file owns
+ * its name: an alias is asked only where no note has it.
+ *
+ * The vault is walked when a name is first asked for, and the heads of its notes
+ * are read when a name is first asked for that no file has. One value serves one
+ * operation.
+ */
+export function vaultNoteNames(vault: string): NoteNames {
+  const key = (name: string): string => name.trim().normalize("NFC").toLowerCase();
+  let listed: ReadonlyArray<string> | undefined;
+  let byStem: Map<string, string[]> | undefined;
+  let byAlias: Map<string, string[]> | undefined;
+  const pathKey = new Map<string, string>();
+  const paths = (): ReadonlyArray<string> =>
+    (listed ??= listVaultNotePaths(vault, { skipFiles: [], judging: true }));
+  const stems = (): Map<string, string[]> => {
+    if (byStem !== undefined) return byStem;
+    byStem = new Map();
+    for (const rel of paths()) {
+      pathKey.set(rel, `/${key(rel)}`);
+      heldUnder(byStem, key(pathStem(rel)), rel);
+    }
+    return byStem;
+  };
+  const aliases = (): Map<string, string[]> => {
+    if (byAlias !== undefined) return byAlias;
+    byAlias = new Map();
+    for (const rel of paths()) {
+      for (const alias of new Set(noteAliases(join(vault, rel)).map(key))) {
+        heldUnder(byAlias, alias, rel);
+      }
+    }
+    return byAlias;
+  };
+  const byName = (name: string): ReadonlyArray<string> => {
+    if (key(name) === "") return [];
+    const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    if (held.length === 0 || !name.includes("/")) return held;
+    const asked = `/${key(name)}.md`;
+    return held.filter((rel) => pathKey.get(rel)!.endsWith(asked));
+  };
+  return {
+    paths,
+    filed: byName,
+    named: (name) => {
+      if (key(name) === "") return [];
+      const held = byName(name);
+      return held.length > 0 ? held : (aliases().get(key(name)) ?? []);
+    },
+  };
+}
+
+/**
+ * Where `file` is in `vault`, relative to it, or `null` outside it. The links
+ * on the way are followed as far as they are there, on both sides: a vault
+ * reached through a link holds what it holds by its own path, and a linked
+ * page is the page it leads to. A link that leads out of the vault keeps its
+ * place in it. A path on the share of another machine is not looked at.
+ */
+export function pathInVault(vault: string, file: string): string | null {
+  const path = resolve(vault, file);
+  if (machineOf(path) !== machineOf(resolve(vault))) return null;
+  const [real, root] = [linksFollowed(path), linksFollowed(vault)];
+  if (pathIsInside(real, root)) return vaultRelative(real, root);
+  return pathIsInside(path, vault) ? vaultRelative(path, vault) : null;
+}
+
+function linksFollowed(path: string): string {
+  for (let at = path; ; at = dirname(at)) {
+    try {
+      return join(realpathSync.native(at), relative(at, path));
+    } catch {
+      if (dirname(at) === at) return path;
+    }
+  }
+}
+
+/** The end of the name of a page in a text. */
+const PAGE_NAME_END = /\.md(?![\p{L}\p{N}\p{M}])/giu;
+/** Where a path may begin in a line: not inside a word and not after a separator. */
+const PATH_BEGIN = /(?<=^|[^\p{L}\p{N}\p{M}/\\.%-])(?=\S)/gu;
+/** No path is longer; what stands farther before the end of a name is not read. */
+const PATH_MAX_CHARS = 1024;
+
+/**
+ * A path with no blank in it, whose page may be named without its ending:
+ * with the marks a name may hold, and up to the first of them, which may as
+ * well belong to the sentence.
+ */
+const PLAIN_PATHS = [/[^\s()[\]<>"`|*=:;,]+/gu, /[\p{L}\p{N}\p{M}/\\._%-]+/gu];
+/** What stands around a path and is no part of it. */
+const AROUND_PATH = /^['_]+|(?<![._/'!?-])[._/'!?-]+$/g;
+/** A blank or a mark a shell or Markdown text writes a backslash before. */
+const ESCAPED_MARK = /\\(?=[\s()[\]'"&*_])/g;
+
+/**
+ * Everything in `text` that may be meant as the path of a page: a text says
+ * nowhere where a path with blanks begins, so each beginning in the line is
+ * given, and a backslash is read as a separator and as an escape. A path
+ * without its ending is known when no blank stands in it. Which of them is a
+ * page only a look at its place can tell.
+ */
+function pagePathsIn(text: string): ReadonlyArray<string> {
+  const paths = new Set<string>();
+  for (const { index } of text.matchAll(PAGE_NAME_END)) {
+    const from = Math.max(text.lastIndexOf("\n", index) + 1, index - PATH_MAX_CHARS);
+    for (const line of readings(text.slice(from, index + ".md".length))) {
+      for (const begin of line.matchAll(PATH_BEGIN)) {
+        const path = line.slice(begin.index);
+        paths.add(path);
+        if (path.includes("%")) paths.add(percentDecoded(path));
+      }
+    }
+  }
+  for (const [plain] of PLAIN_PATHS.flatMap((shape) => [...text.matchAll(shape)])) {
+    if (plain.length > PATH_MAX_CHARS) continue;
+    for (const line of readings(percentDecoded(plain))) {
+      const path = line.replace(AROUND_PATH, "");
+      if (path.includes("/") && !/\.md$/i.test(path)) paths.add(`${path}.md`);
+    }
+  }
+  return [...paths];
+}
+
+function readings(text: string): ReadonlySet<string> {
+  return new Set([text, text.replace(ESCAPED_MARK, "")].map((line) => line.replaceAll("\\", "/")));
+}
+
+/**
+ * The paths in `text` below the root of the brain, from there on and each to
+ * the end of the first page it names. A page of the store is no file of the
+ * vault, so only its path can be judged.
+ */
+export function brainPathsIn(text: string): ReadonlyArray<string> {
+  const paths = pagePathsIn(text).flatMap((path) => {
+    const place = posix.normalize(path);
+    // A path from the vault begins with the root. In one from above it the last
+    // counts, for the vault may lie in a folder of the same name.
+    const root = `${BRAIN_ROOT_REL}/`;
+    const fromVault = place.startsWith(root) && !place.startsWith(root + root);
+    const at = fromVault ? 0 : `/${place}`.lastIndexOf(`/${root}`);
+    if (at === -1) return [];
+    const below = place.slice(at);
+    return [below.slice(0, below.search(PAGE_NAME_END) + ".md".length)];
+  });
+  return [...new Set(paths)];
+}
+
+function percentDecoded(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The targets of the links in `text`, those in code too: what a text says in
+ * code it still says. The bar of a link in a table row carries a backslash.
+ */
+export function linkTargetsIn(text: string): ReadonlyArray<string> {
+  return extractWikilinks(text.replace(/`|~{3,}/g, " ").replaceAll("\\|", "|")).map((target) =>
+    target.replaceAll("\\", "/").replace(/^(?:\.{0,2}\/)+/, ""),
+  );
+}
+
+/** The machine of a path on a share, which a look at the path would ask over the network. */
+function machineOf(path: string): string | undefined {
+  return /^[\\/]{2}([^\\/]+)/.exec(path)?.[1]?.toLowerCase();
+}
+
+/** The pages of `vault`, relative to it, that `text` names by a path. */
+export function vaultPagesNamedIn(vault: string, text: string): ReadonlyArray<string> {
+  const pages = new Set<string>();
+  // A path may also begin above the vault: at the home folder, or beside it.
+  const folder = `/${basename(vault)}/`;
+  const machine = machineOf(resolve(vault));
+  for (const path of pagePathsIn(text)) {
+    const below = `/${path}`.split(folder).at(-1)!;
+    for (const file of new Set([path, below])) {
+      const at = resolve(vault, file);
+      if (machineOf(at) !== machine || !existsSync(at)) continue;
+      const page = pathInVault(vault, file);
+      if (page !== null) pages.add(page);
+    }
+  }
+  return [...pages];
+}
+
+function heldUnder(index: Map<string, string[]>, name: string, rel: string): void {
+  const held = index.get(name);
+  if (held === undefined) index.set(name, [rel]);
+  else held.push(rel);
+}
+
+/** The aliases the head of a note declares, one or a list; none when it cannot be read. */
+function noteAliases(path: string): ReadonlyArray<string> {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return [];
+  }
+  const head = text.slice(0, matchFrontmatterBlock(text)?.length ?? 0);
+  if (!head.includes("aliases")) return [];
+  const declared: unknown = parseFrontmatterText(head)[0]["aliases"];
+  return (Array.isArray(declared) ? declared : [declared]).filter(
+    (alias): alias is string => typeof alias === "string",
+  );
+}
+
+/**
+ * Every file of the vault, notes included, by its vault-relative path with `/`
+ * separators, for a judge of what a text names (see {@link VaultWalkOptions.judging}).
+ */
+export function listVaultFilePaths(vaultDir: string): Array<string> {
+  const out: string[] = [];
+  walkBasenames(vaultDir, vaultDir, new Set(DEFAULT_SKIP_DIRS), new Set(), out, {
+    sink: undefined,
+    site: LIST_VAULT_NOTE_PATHS_SITE,
+    judging: true,
+    anyFile: true,
   });
   return out;
 }
@@ -1602,7 +2394,7 @@ function walkBasenames(
   skipDirs: Set<string>,
   skipFiles: Set<string>,
   out: string[],
-  notices: WalkNoticeSink,
+  notices: WalkNoticeSink & { readonly anyFile?: boolean },
 ): void {
   let entries;
   try {
@@ -1625,17 +2417,17 @@ function walkBasenames(
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name)) continue;
+      if (!entersFolder(entry.name, skipDirs, notices.judging)) continue;
       walkBasenames(root, full, skipDirs, skipFiles, out, notices);
       continue;
     }
     if (!entry.isFile()) continue;
-    if (!entry.name.toLowerCase().endsWith(".md")) continue;
+    if (notices.anyFile !== true && !entry.name.toLowerCase().endsWith(".md")) continue;
     if (skipFiles.has(entry.name.toLowerCase())) continue;
-    const rel = relative(root, full);
-    const parts = rel.split(/[\\/]/);
-    if (parts.some((p) => skipDirs.has(p))) continue;
-    out.push(parts.join("/"));
+    // A folder of these names was passed over above; a file may carry one too
+    // (the `.git` file of a linked checkout).
+    if (skipDirs.has(entry.name)) continue;
+    out.push(relative(root, full).split(/[\\/]/).join("/"));
   }
 }
 
@@ -1684,16 +2476,14 @@ function walk(
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name)) continue;
+      if (!entersFolder(entry.name, skipDirs, notices.judging)) continue;
       walk(root, full, skipDirs, skipFiles, out, notices);
       continue;
     }
     if (!entry.isFile()) continue;
     if (!entry.name.toLowerCase().endsWith(".md")) continue;
     if (skipFiles.has(entry.name.toLowerCase())) continue;
-    const rel = relative(root, full);
-    const parts = rel.split(/[\\/]/);
-    if (parts.some((p) => skipDirs.has(p))) continue;
+    if (skipDirs.has(entry.name)) continue;
     // The former `catch { continue }` here was unreachable: the parser
     // is a line scanner over a string it read inside its own try, so it
     // cannot throw. What it CAN do is drop a line or fail the read, and
@@ -1761,6 +2551,11 @@ function unescapeDoubleQuoted(inner: string): string {
  * contains a comma.
  */
 function splitInlineArray(inner: string): string[] {
+  return inlineItems(inner).map(stripQuotes);
+}
+
+/** The items of {@link splitInlineArray} as they are written. */
+function inlineItems(inner: string): string[] {
   const out: string[] = [];
   let current = "";
   let inQuote = false;
@@ -1783,7 +2578,7 @@ function splitInlineArray(inner: string): string[] {
       continue;
     }
     if (ch === ",") {
-      out.push(stripQuotes(current.trim()));
+      out.push(current.trim());
       current = "";
       continue;
     }
@@ -1791,14 +2586,20 @@ function splitInlineArray(inner: string): string[] {
   }
   // Trailing element (no trailing comma case).
   if (current.trim() !== "") {
-    out.push(stripQuotes(current.trim()));
+    out.push(current.trim());
   }
   return out;
 }
 
-function formatYamlScalar(value: FrontmatterValue): string {
+/** A character a reader of YAML would refuse, or read otherwise, even inside quotes. */
+const UNSAFE_IN_QUOTES_RE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\uFEFF]/gu;
+
+/** With `asNote` a text is quoted where a reader of YAML would take it for another type. */
+function formatYamlScalar(value: FrontmatterValue, asNote = false): string {
   const text = typeof value === "string" ? value : String(value);
-  if (text && PLAIN_SCALAR_RE.test(text) && !text.includes(": ") && !text.includes(" #")) {
+  if (asNote && typeof value !== "string") return text;
+  const plain = !asNote || !(OTHER_TYPE_RE.test(text) || RISKY_TEXT_RE.test(text));
+  if (plain && text && PLAIN_SCALAR_RE.test(text) && !text.includes(": ") && !text.includes(" #")) {
     return text;
   }
   const escaped = text
@@ -1807,18 +2608,26 @@ function formatYamlScalar(value: FrontmatterValue): string {
     .replace(/\n/g, "\\n")
     .replace(/\r/g, "\\r")
     .replace(/\t/g, "\\t");
-  return `"${escaped}"`;
+  const safe = asNote
+    ? escaped.replace(
+        UNSAFE_IN_QUOTES_RE,
+        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+      )
+    : escaped;
+  return `"${safe}"`;
 }
 
-function formatYamlValue(value: FrontmatterValue): string {
+function formatYamlValue(value: FrontmatterValue, asNote = false): string {
   if (Array.isArray(value)) {
-    return "[" + value.map((item) => formatYamlScalar(item)).join(", ") + "]";
+    return "[" + value.map((item) => formatYamlScalar(item, asNote)).join(", ") + "]";
   }
-  return formatYamlScalar(value);
+  return formatYamlScalar(value, asNote);
 }
 
 /** Re-exported for callers that want the same exclusion lists in JS plugins. */
-export const EXCLUDED_DIRS = DEFAULT_SKIP_DIRS;
+export const EXCLUDED_DIRS: ReadonlyArray<string> = Object.freeze([
+  ...new Set([...DEFAULT_SKIP_DIRS, ...CORE_FOLDERS]),
+]);
 export const EXCLUDED_FILES = DEFAULT_SKIP_FILES;
 
 export { isDir } from "./fs-utils.ts";

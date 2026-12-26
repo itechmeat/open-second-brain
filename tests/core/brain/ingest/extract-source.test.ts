@@ -167,6 +167,11 @@ describe("deriveSourceSection names the source's own visibility", () => {
     expect(derive("Clips/h.html", RESERVED_HTML)?.visibility).toEqual(["private"]);
   });
 
+  test("a visibility the frontmatter reader cannot take reserves the source too", () => {
+    const quoted = RESERVED_HTML.replace("visibility", '"visibility"');
+    expect(derive("Clips/h.html", quoted)?.visibility).toEqual(["private"]);
+  });
+
   test("a byte-order mark before the block hides neither the tokens nor the block", () => {
     const derived = derive("Clips/bom.csv", `\ufeff${RESERVED_CSV}`);
     expect(derived?.visibility).toEqual(["private"]);

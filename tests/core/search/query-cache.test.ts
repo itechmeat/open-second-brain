@@ -65,6 +65,11 @@ test("a row written before the reader rule was versioned is served at local reac
   expect(buildCacheKey(opts({ transportReach: "local" }), "p", "fp")).toBe("dd1fa42a");
 });
 
+test("a remote row of the rule that read an unclear mark as open is not served", () => {
+  // The key that rule gave this request.
+  expect(buildCacheKey(opts({ transportReach: "remote" }), "p", "fp")).not.toBe("7be0067e");
+});
+
 test("an any-mode search keys apart from the strict default", () => {
   expect(buildCacheKey(opts({ query: "alpha beta", matchMode: "any" }), "p", "fp")).not.toBe(
     buildCacheKey(opts({ query: "alpha beta" }), "p", "fp"),
@@ -75,4 +80,10 @@ test("an explicit all mode keys identically to an absent mode", () => {
   expect(buildCacheKey(opts({ query: "alpha beta", matchMode: "all" }), "p", "fp")).toBe(
     buildCacheKey(opts({ query: "alpha beta" }), "p", "fp"),
   );
+});
+
+test("an answer with the section and the dates of its hits keys apart from one without", () => {
+  const plain = buildCacheKey(opts({}), "p", "fp");
+  expect(buildCacheKey(opts({ details: true }), "p", "fp")).not.toBe(plain);
+  expect(buildCacheKey(opts({ details: false }), "p", "fp")).toBe(plain);
 });

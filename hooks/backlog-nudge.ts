@@ -29,13 +29,13 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * ceiling and exits 0 on every path.
  */
 
-import { resolveBacklogNudgeEnabled } from "../src/core/config.ts";
+import { promptMemoryDeferred, resolveBacklogNudgeEnabled } from "../src/core/config.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
-  if (!resolveBacklogNudgeEnabled()) return;
+  if (!resolveBacklogNudgeEnabled() || promptMemoryDeferred()) return;
 
   // Loaded only past the flag, so a session start with the nudge off pays
   // for the flag read alone.
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
         await buildMiningCensus(vault, {
           policy,
           platformDirsEnv: processDirsEnv(),
-          safeguard: ceilingSafeguard(ceilingMs),
+          safeguard: await ceilingSafeguard(ceilingMs),
           configPath: defaultConfigPath(),
         })
       ).undistilled;

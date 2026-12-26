@@ -3,11 +3,15 @@
   "schedule": "laterMachineWaitsForCut",
   "row": "laterMachineWaitsForCut",
   "maxSteps": 4,
-  "initial": "short",
+  "initial": "unfinished",
   "steps": [
     {
       "act": "attempt",
       "choice": "laterMigrate"
+    },
+    {
+      "act": "deliver",
+      "choice": "completion"
     },
     {
       "act": "deliver",
@@ -21,12 +25,14 @@
   "states": [
     {
       "action": "init",
-      "choice": "short",
+      "choice": "unfinished",
       "vars": {
         "state": {
-          "cutCount": 2,
-          "cutLast": "last",
+          "completion": false,
+          "cutCount": 0,
+          "cutLast": "",
           "laterWrote": 0,
+          "marks": true,
           "shard": ["last"],
           "switched": false,
           "waiting": false
@@ -38,9 +44,27 @@
       "choice": "laterMigrate",
       "vars": {
         "state": {
+          "completion": false,
+          "cutCount": 0,
+          "cutLast": "",
+          "laterWrote": 0,
+          "marks": true,
+          "shard": ["last"],
+          "switched": false,
+          "waiting": true
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "completion",
+      "vars": {
+        "state": {
+          "completion": true,
           "cutCount": 2,
           "cutLast": "last",
           "laterWrote": 0,
+          "marks": true,
           "shard": ["last"],
           "switched": false,
           "waiting": true
@@ -52,9 +76,11 @@
       "choice": "other",
       "vars": {
         "state": {
+          "completion": true,
           "cutCount": 2,
           "cutLast": "last",
           "laterWrote": 0,
+          "marks": true,
           "shard": ["last", "other"],
           "switched": false,
           "waiting": true
@@ -66,9 +92,11 @@
       "choice": "laterMigrate",
       "vars": {
         "state": {
+          "completion": true,
           "cutCount": 2,
           "cutLast": "last",
           "laterWrote": 1,
+          "marks": true,
           "shard": ["last", "other"],
           "switched": true,
           "waiting": false

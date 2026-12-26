@@ -36,7 +36,7 @@ import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/repairs/removed-surfaces.ts";
 import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../core/paths/index.ts";
-import { doctor } from "../core/doctor.ts";
+import { doctorAwaited } from "../core/doctor.ts";
 import { nextCommandField } from "../core/answers/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
@@ -67,6 +67,7 @@ import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS, METHOD_NOT_FOUND } from "../core/serving/index.ts";
 import { AGENT_SCOPE_SCHEMA, coerceAgentScope, coerceStr, coerceInt } from "./coerce.ts";
 import type { OutputSchema } from "./output-contract.ts";
+import type { ServedSurface } from "./token-access.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import {
   CAPABILITY_DIAGNOSTIC_TOOL,
@@ -361,11 +362,12 @@ async function toolVaultHealth(
   const { vaultPathField } = await loadVaultPathField();
   const repoArg = coerceStr(args, "repo", false);
   const repoRoot = repoArg ?? ctx.repoRoot;
-  const results = doctor({
-    vault: ctx.vault,
-    config: ctx.configPath,
-    repoRoot: repoRoot ?? null,
-  });
+  const { openProjectHistory } = await import("../core/project-history/index.ts");
+  const { checkCodegraphAwaited } = await openProjectHistory().codegraph();
+  const results = await doctorAwaited(
+    { vault: ctx.vault, config: ctx.configPath, repoRoot: repoRoot ?? null },
+    checkCodegraphAwaited,
+  );
   const payload = results.map((r) => ({
     name: r.name,
     ok: r.ok,
@@ -389,6 +391,7 @@ async function toolVaultHealth(
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     },
     ctx.configPath ?? defaultConfigPath(),
     { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
@@ -726,6 +729,19 @@ export function evaluateToolSurface(context: RuntimeCapabilityContext): ToolCapa
     ...context,
     window: expandToolWindow(context.window),
   });
+}
+
+/**
+ * {@link evaluateToolSurface} as a server started this way shows it: one
+ * that only reads lists the tools with a reading form. The table of reading
+ * calls loads for such a server alone.
+ */
+export async function shownToolSurface(
+  context: RuntimeCapabilityContext,
+  readOnly: boolean,
+): Promise<ServedSurface> {
+  const surface = evaluateToolSurface(context);
+  return readOnly ? (await import("./token-access.ts")).readingSurface(surface) : surface;
 }
 
 export function findTool(tools: ReadonlyArray<ToolDefinition>, name: string): ToolDefinition {

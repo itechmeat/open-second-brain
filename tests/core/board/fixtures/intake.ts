@@ -12,6 +12,9 @@ import { dirname, join } from "node:path";
 import type { IntakeItem, IntakeQuote, IntakeSource } from "../../../../src/core/board/intake.ts";
 import { readSessionTurns } from "../../../../src/core/board/provenance.ts";
 
+/** The module that reads a session's turns, for a test that holds a read back. */
+export * as provenance from "../../../../src/core/board/provenance.ts";
+
 /** One turn of a fixture transcript: what a person, the agent or a tool said. */
 export interface FixtureTurn {
   readonly role: "user" | "assistant" | "tool";
@@ -19,9 +22,10 @@ export interface FixtureTurn {
   /**
    * A user line the host or a model wrote (Claude only): `meta` is a line
    * marked `isMeta` (a command's expansion, a skill's body), `summary` one
-   * marked `isCompactSummary` (a compaction's summary).
+   * marked `isCompactSummary` (a compaction's summary), `notification` one
+   * whose `origin.kind` is a background task's.
    */
-  readonly inserted?: "meta" | "summary";
+  readonly inserted?: "meta" | "summary" | "notification";
   /**
    * A line of a sub-agent's transcript (Claude only): `isSidechain: true`
    * and the sub-agent's `agentId`, as Claude Code writes them in
@@ -30,6 +34,15 @@ export interface FixtureTurn {
    */
   readonly delegated?: { readonly sidechain?: boolean; readonly agentId?: string };
 }
+
+/** How the host marks each kind of line it wrote itself. */
+const INSERTED_MARKS: Readonly<
+  Record<NonNullable<FixtureTurn["inserted"]>, Readonly<Record<string, unknown>>>
+> = {
+  meta: { isMeta: true },
+  summary: { isCompactSummary: true },
+  notification: { origin: { kind: "task-notification" } },
+};
 
 const STAMP = "2026-11-02T12:00:00.000Z";
 
@@ -50,12 +63,7 @@ export function writeClaudeTranscript(
       ...(turn.delegated?.agentId !== undefined ? { agentId: turn.delegated.agentId } : {}),
     };
     if (turn.role === "user") {
-      const mark =
-        turn.inserted === "meta"
-          ? { isMeta: true }
-          : turn.inserted === "summary"
-            ? { isCompactSummary: true }
-            : {};
+      const mark = turn.inserted === undefined ? {} : INSERTED_MARKS[turn.inserted];
       return { ...base, ...mark, type: "user", message: { role: "user", content: turn.text } };
     }
     if (turn.role === "assistant") {

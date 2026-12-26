@@ -351,19 +351,30 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "destroying anything.",
     },
 
+    "src/core/brain/notes/pending/settlement.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the interests of the agents whose staged writes wait for review, in this device's state " +
+        "folder and never in a vault: a rename claims one for a report and gives a claim back " +
+        "whose holder is gone, and the removal follows the written report, or 90 days without a " +
+        "verdict. The staged entry and the row of its verdict stay where they are; a lost " +
+        "interest costs one report.",
+    },
+
     "src/core/delivery/anticipatory-queue.ts": {
       calls: ["renameSync", "unlinkSync"],
-      recovery: UNARCHIVED_BRAIN,
+      recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "the anticipatory refresh queue under the device-local store state, never in the " +
-        "vault: a request file is renamed from its `.tmp` into place (the rename publishes " +
-        "it; nothing is displaced), renamed again to its attempt name while the worker " +
-        "refreshes, and unlinked only after that refresh (processed at once; a lost " +
-        "request costs one cache refresh on the next read, the cache is a derived pack), " +
-        "a file that is not a request or that killed a worker on every attempt is " +
-        "unlinked unread, a `.tmp` a killed hook never renamed is swept after ten minutes. " +
-        "Its worker lock is the store's process lock (`process-lock.ts`), released there " +
-        "only while the holder record still carries its own token.",
+        "the capture outbox, device-local state and never in the vault: one file per event of " +
+        "a session, renamed from its `.tmp` into place (nothing is displaced), renamed to its " +
+        "attempt name while it is captured and back when the store refuses it, and unlinked " +
+        "only after its capture. An event that fails three times is renamed into `parked/` " +
+        "beside a note and not lost; what waited or lay there for 14 days, and the oldest of " +
+        "more than 256 parked ones, is unlinked and counted as a skipped write. A `.tmp` a " +
+        "killed hook never renamed is swept after ten minutes. Its locks are the store's " +
+        "process lock (`process-lock.ts`), released there only while the holder record still " +
+        "carries its own token.",
     },
 
     // --- Rewrites through a temp file ------------------------------------
@@ -377,14 +388,6 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "it went. Archiving it would preserve a fact the log already holds.",
     },
 
-    "src/core/upkeep/maintenance/journal.ts": {
-      calls: ["renameSync"],
-      recovery: UNARCHIVED_BRAIN,
-      reason:
-        "the tmp-plus-rename half of the journal cap sweep, which runs only while the " +
-        "maintenance lease is held. The rename is what makes the trim atomic - a reader " +
-        "sees either the full journal or the capped one, never a torn file.",
-    },
     "src/core/brain/secrets/store.ts": {
       calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN,
@@ -414,8 +417,8 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "the tmp-plus-rename half of the per-agent MCP token store's write, which must " +
         "land at mode 0600 at creation, so no shared writer serves it. The store is " +
         "hash-at-rest by design: the bytes a rotation displaces are the previous hash " +
-        "and non-secret prefix, never a credential, and overwriting them is the rotate " +
-        "or revoke doing its job. Custody state sits outside every snapshot archive. " +
+        "and non-secret prefix, never a credential, and overwriting them is the rotate, " +
+        "limit or revoke doing its job. Custody state sits outside every snapshot archive. " +
         "The removal drops only the empty new file that could not be restricted.",
     },
     "src/core/store-migration/local-state.ts": {
@@ -466,8 +469,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         blastRadius: Object.freeze({ brainTopLevel: true, outsideBrainRoot: true }),
       }),
       reason:
-        "`removeFile` is reached only from `runDeletion`, which `deleteBySource` hands to " +
-        "`withDestructiveSnapshot` BY NAME - so the archive exists before any removal, but the " +
+        "`removeFile` is reached from `runDeletion`, which `deleteBySource` hands to " +
+        "`withDestructiveSnapshot` BY NAME, and from inside the gate calls of three others: the " +
+        "`--delete-linked` cascade of a note delete, the uninstall of a knowledge pack and the " +
+        "retirement of a document copy - so the archive exists before any removal, but the " +
         "census sees a helper rather than a gated block and this entry is that claim written " +
         "down. The one ungated call of `runDeletion` is the no-work branch, where the derived, " +
         "originals and manifest lists are all empty and the loops remove nothing. Recovery is " +
@@ -504,24 +509,23 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "dropped, so the bytes are reachable under two names at that instant and under one at " +
         "every other. The case-only rename cannot use that order - unlinking the source would " +
         "remove the destination with it - so it stages a third private name for the same inode " +
-        "first. A note lives outside `Brain/` by construction, which is why no archive covers " +
+        "first. A move that is repeated after it stopped halfway drops the old one of two names of " +
+        "the same inode, read under the note's lock, and a move that failed takes back the name " +
+        "it made only while the source still holds the same bytes. A note lives outside `Brain/` by construction, which is why no archive covers " +
         "it and why the DELETE arm of the same module is behind the gate instead - including " +
-        "the `--delete-linked` cascade, whose extra unlinks all sit inside that one gate call " +
-        "and whose Brain-resident half the archive therefore does hold.",
+        "the `--delete-linked` cascade, whose derived pages go through `removeFile` of " +
+        "`core/sources/source-cleanup.ts` inside that one gate call and whose Brain-resident half the archive therefore does hold.",
     },
 
     "src/core/brain/notes/folder-lifecycle.ts": {
-      calls: ["rmdirSync", "unlinkSync"],
+      calls: ["rmdirSync"],
       recovery: EMPTY_SHELL_ONLY,
       reason:
         "prunes the moved folder's own emptied directories after every file of the move set " +
         "has relocated: `rmdirSync` refuses a non-empty directory, so a folder whose " +
         "subtree still holds a failed file - or any file this surface does not address - " +
-        "keeps it, which is exactly where the report says the bytes are. The one " +
-        "`unlinkSync` drops a destination name a mid-set fault linked after the source " +
-        "name's own drop had already failed: the source name still holds that inode, so " +
-        "the bytes outlive the removal and the failure report's kept-path claim stays " +
-        "true. No file bytes are ever reached: both removals take names, never bytes.",
+        "keeps it, which is exactly where the report says the bytes are. No file " +
+        "bytes are ever reached.",
     },
 
     // --- Outside the vault entirely --------------------------------------
@@ -552,6 +556,25 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "publishes the board HTML page and its stamp in the store's device state by staged file and rename, and removes only its staging folder, its temp file and its own lock mark; nothing under Brain is touched.",
     },
+    "src/core/board/departure.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the records of observed work in the store's device state when this machine leaves " +
+        "the private partition; the cards they followed went with the partition, and no vault " +
+        "or store record is touched.",
+    },
+    "src/core/board/observed-record.ts": {
+      calls: ["rmSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the record of one session's observed work, in the store's device state and never in a " +
+        "vault: removed after its last look, seven days after its last change (seven more when " +
+        "that look fails), when the transcript it was read from is gone or was rewritten, and " +
+        "when `board.capture` is off. The card on the board stays; a session that works on is " +
+        "seen anew.",
+    },
+
     "src/core/board/quiet-notice-day.ts": {
       calls: ["unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
@@ -586,7 +609,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["renameSync", "rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; callers pass guarded targets and no vault path is built here.",
+        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; `replaceHostFile` writes or removes a settings or instruction file of an agent host, an instruction file in the vault included, only after a copy of it stands beside it, and removes a copy nothing needed; `moveAside` gives an entry another name and deletes nothing; callers pass guarded targets and no vault path is built here.",
     },
     "src/core/fs-lock.ts": {
       calls: ["rmdirSync", "unlinkSync"],
@@ -600,23 +623,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "uninstall removes the generated aider context sidecar and drops the host configuration block it owns; the sidecar is a rendered template at `<vault>/.open-second-brain/aider-context.md`, outside Brain, and holds no Brain page or user record.",
     },
-    "src/core/install/adapters/grok.ts": {
-      calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
-      reason:
-        "uninstall removes the host hooks file that the adapter itself created in the Grok configuration directory; the file lives outside the vault and its removal follows the recorded install.",
-    },
-    "src/core/install/adapters/opencode.ts": {
-      calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
-      reason:
-        "removes the host MCP configuration file once the adapter's block was the only content, and the plugin file it owns, on uninstall or when a stray directory or special file sits at the plugin path during install; all three live under the host configuration directory outside the vault.",
-    },
     "src/core/install/adapters/pi.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "uninstall removes the recorded skill links that are still symbolic links, and install with `--force` removes a non-link entry at the link path after the same install refused it without `--force`; the paths are under the host skill directory outside the vault.",
+        "uninstall removes the recorded skill links that are still symbolic links, and install removes an old link once the new one is in its place; an entry that is no link is moved aside, only with `--force`, and moved back when no link can be made; the paths are under the host skill directory outside the vault.",
+    },
+    "src/core/maintenance/dependency-tree.ts": {
+      calls: ["renameSync", "rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "installs the missing packages of this checkout in a folder of its own beside them, moves the finished `node_modules` in with one rename onto a name nothing holds, and removes that folder, the ones killed installs left and the claim file; every byte comes from the lockfile and no vault is reached.",
     },
     "src/core/maintenance/self-heal-upgrade-state.ts": {
       calls: ["unlinkSync"],
@@ -744,11 +761,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "deletes the persisted tuning choice under Brain/search on a legacy machine so search returns to its default parameters; the file holds no note and is rebuilt by a later tuning run.",
     },
-    "src/core/serving/shared/server.ts": {
-      calls: ["renameSync", "unlinkSync"],
+    "src/core/serving/shared/address.ts": {
+      calls: ["renameSync", "rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "removes or renames the shared server socket path in the user runtime directory after matching its inode; a socket entry holds no vault content.",
+        "removes or renames the address of the shared server in the user runtime directory, its socket or on Windows the file that names its pipe, after proving it is its own, and at its start, under the lock, puts its new address over what an ended process left, removing the new file where that fails; it holds no vault content.",
+    },
+    "src/core/serving/shared/lock.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the empty file it made a moment before in the user runtime directory to ask whether files there can be locked; it never held content.",
     },
     "src/core/sqlite-file-set.ts": {
       calls: ["renameSync", "unlinkSync"],
@@ -886,7 +909,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "removes the board page and stamp, digest cache, session paths index and stale board lock mark in store device state when a private partition leaves; no Brain page or store record is touched.",
+        "removes the board page and stamp, digest cache, session paths index, records of observed work and stale board lock mark in store device state when a private partition leaves or is lost; no Brain page or store record is touched.",
     },
     "src/core/store/process-lock.ts": {
       calls: ["unlinkSync"],

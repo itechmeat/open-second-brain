@@ -17,6 +17,7 @@ import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 import { resolveSessionScope } from "../text/index.ts";
 import { isoDate, isoSecond } from "../paths/index.ts";
 import {
+  assertLaneKeepsPrivateParts,
   assertLaneWrite,
   lanePageExists,
   listLaneFiles,
@@ -30,6 +31,7 @@ import { readLaneBase } from "../store/lane-standing.ts";
 import { takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded } from "../answers/repeat-call.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 
 export interface IntentionChain {
   readonly scope: string;
@@ -162,6 +164,7 @@ export function setIntention(vault: string, input: SetIntentionInput): Intention
   const write = (): IntentionChain => {
     const base = readLaneBase(vault, path);
     const prior = parseChain(vault, scope);
+    assertLaneKeepsPrivateParts(vault, path, text);
     // A repeat of the call with the text the chain already has writes
     // nothing and answers as already recorded.
     if (prior !== null && prior.text.trim() === text) return alreadyRecorded(prior);
@@ -229,6 +232,8 @@ export function moveIntentionToHistory(
     // A store-only machine: one move record pair, no file in the vault.
     moveLanePage(vault, activePath, archivePath, snapshotGate);
   } else {
+    assertOutsideCore(vault, activePath);
+    assertOutsideCore(vault, archivePath);
     mkdirSync(historyDir, { recursive: true });
     try {
       renameWithRetry(activePath, archivePath);

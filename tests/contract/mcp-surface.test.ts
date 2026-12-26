@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { TOOL_SURFACE_PROFILES, resolveToolSurface } from "../../src/mcp/profiles.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-import { type ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { type ToolDefinition, wireTool } from "../../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import {
   MCP_SNAPSHOT_HEADER_LINES,
@@ -29,7 +29,6 @@ import {
   renderMcpResources,
   renderMcpTools,
   runMcpSurface,
-  wireTool,
   type ProfileSurface,
 } from "../../scripts/mcp-surface.ts";
 import { captureRun, snapshotRunCases } from "../helpers/surface-snapshot.ts";
@@ -127,6 +126,8 @@ const BETA = definition({
   name: "beta",
   description: "Write beta",
   kind: "write",
+  replaces: false,
+  startsPrograms: true,
   previewBudget: 2000,
   inputSchema: {
     type: "object",
@@ -167,6 +168,10 @@ const SMALL_TOOLS_RENDERED = `# Open Second Brain MCP tools: the \`tools/list\` 
             "type": "number"
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -190,6 +195,11 @@ const SMALL_TOOLS_RENDERED = `# Open Second Brain MCP tools: the \`tools/list\` 
         "required": [
           "filter"
         ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     }
   ]
@@ -259,14 +269,21 @@ describe("the renderers", () => {
       "description",
       "inputSchema",
       "outputSchema",
+      "annotations",
     ]);
     expect(wireTool(full)).toEqual({
       name: "alpha",
       description: "Read alpha",
       inputSchema: ALPHA.inputSchema,
       outputSchema: ALPHA.outputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false },
     });
-    expect(Object.keys(wireTool(BETA))).toEqual(["name", "description", "inputSchema"]);
+    expect(Object.keys(wireTool(BETA))).toEqual([
+      "name",
+      "description",
+      "inputSchema",
+      "annotations",
+    ]);
   });
 
   const selfInput: Record<string, unknown> = { type: "object" };
@@ -563,7 +580,7 @@ describe("the run function", () => {
       expect(result.stderr).not.toContain(other);
   });
 
-  test("a changed kind in the registry fails the check on the metadata file only", () => {
+  test("a changed kind in the registry fails the check on the tools and the metadata file", () => {
     const root = filledRoot();
     const table = buildToolTable("full");
     const target = table[3]!;
@@ -576,6 +593,7 @@ describe("the run function", () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`${META_PATH}: differs at line ${lineNumber}\n`);
     expect(result.stderr).toContain(`  rendered: ${target.name} kind=${flipped} `);
-    expect(result.stderr).not.toContain(TOOLS_PATH);
+    expect(result.stderr).toContain(`${TOOLS_PATH}: differs at line `);
+    expect(result.stderr).toContain(`"readOnlyHint": ${flipped === "read"}`);
   });
 });

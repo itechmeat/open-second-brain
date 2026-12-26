@@ -37,6 +37,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { VIEW_WRITER_ON_CREATE } from "../../helpers/view-writer.ts";
+import { markerOperation } from "../../helpers/store-migration-site.ts";
 
 /** The two claims an init with no vault makes on the store it creates. */
 const claims = { ...VIEW_WRITER_ON_CREATE, ...(await openDream().creation()) };
@@ -242,7 +243,10 @@ describe("brain init", () => {
 
   test("with a vault on an unswitched machine it keeps today's tree plus the bases", () => {
     env = makeStoreEnv("o2b-adapter-init-legacy-", { legacyTree: false });
-    const result = bootstrapBrain(env.vault, { configPath: env.configPath });
+    const result = bootstrapBrain(env.vault, {
+      configPath: env.configPath,
+      ...markerOperation(env.configPath),
+    });
     expect(result.legacyTree).toBe(true);
     expect(result.store).toBeUndefined();
     expect(existsSync(join(env.vault, "Brain", "_brain.yaml"))).toBe(true);

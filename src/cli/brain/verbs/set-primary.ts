@@ -98,7 +98,9 @@ export async function cmdBrainSetPrimary(argv: string[]): Promise<number> {
     name = null;
   } else {
     if (positional.length < 1)
-      return fail("brain set-primary requires <name> or --clear; see `o2b brain help set-primary`");
+      return fail(
+        "brain set-primary requires <name> or --clear; see `o2b brain set-primary --help`",
+      );
     if (positional.length > 1) return fail("brain set-primary accepts a single <name> argument");
     const supplied = positional[0]!.trim();
     if (supplied.length === 0) return fail("brain set-primary <name> must be non-empty");

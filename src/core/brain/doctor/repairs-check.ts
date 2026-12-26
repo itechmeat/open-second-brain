@@ -22,6 +22,7 @@
 
 import { repairsOff } from "../../repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../repairs/local-state.ts";
+import { OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
 import { readBlockedKinds } from "../../store/requirement-gate.ts";
 import { keptIgnoredRequirements } from "../../repairs/requirements.ts";
 import { readRepairSummary } from "../../repairs/summary.ts";
@@ -94,7 +95,7 @@ export const repairsCheck: StoreSideDoctorCheck = {
         message:
           `store requirement record ${i.record}${i.rule !== "" ? ` (rule ${i.rule})` : ""} is ` +
           `ignored: ${i.reason}; it blocks nothing. The owner removes it from the report with ` +
-          `o2b brain repair withdraw ${i.rule !== "" ? i.rule : "<rule>"}`,
+          `o2b brain repair withdraw ${i.rule !== "" ? i.rule : "<rule>"} ${OWNER_STATEMENT_FLAG}`,
       });
     }
     for (const d of summary?.older ?? []) {

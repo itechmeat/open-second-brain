@@ -43,6 +43,18 @@ against the adapter's real `verify()` output by
 `tests/docs/install-verify-conformance.test.ts`, so it cannot drift
 from the code.
 
+## A host that may only read
+
+```bash
+o2b install --target kiro --read-only --apply --yes
+```
+
+This registers `open-second-brain` alone, started with `--read-only`, and takes
+the writer entry away: searches and reads are answered, a call that writes is
+refused. Later installs and updates keep the choice, and `--allow-writes
+--apply`, at your own terminal, takes it back. What it does not stop:
+[CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
+
 ## Uninstall
 
 ```bash

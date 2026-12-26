@@ -19,6 +19,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -149,6 +150,22 @@ describe("brain_tension answers at the caller's reach", () => {
       expect(withheld).toContain(`no tension: ${slug}`);
     }
     expect(readFileSync(tensionPage(a, slug), "utf8")).toBe(page);
+  });
+
+  test("remote reach: a note moved into a key folder still withholds the tension that quotes it", async () => {
+    const f = fixture(true);
+    const slug = withheldSlug(await detectLocally(f));
+    mkdirSync(join(f.vault, ".ssh"));
+    renameSync(join(f.vault, "Notes", "tabs.md"), join(f.vault, ".ssh", "tabs.md"));
+    // An open note under the same id, and a page without the stamp of its
+    // own: only the walk that finds the moved note can tell.
+    note(f.vault, "tabs-open.md", PRIVATE_ID, "Something else.");
+    const page = tensionPage(f, slug);
+    writeFileSync(page, readFileSync(page, "utf8").replace(`${STAMPED_LINE}\n`, ""));
+    expect(await answer(f, { action: "list" })).not.toContain(PRIVATE_ID);
+    expect(await answer(f, { action: "show", slug })).toContain(`no tension: ${slug}`);
+    renameSync(join(f.vault, ".ssh", "tabs.md"), join(f.vault, ".ssh", "gone.txt"));
+    expect(await answer(f, { action: "show", slug })).toContain(PRIVATE_QUOTE);
   });
 
   test("local control: the operator's own shell sees and quotes the withheld tension", async () => {

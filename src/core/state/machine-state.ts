@@ -56,7 +56,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
-import { ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
 import { switchMarkerStamp } from "../store/store-only.ts";
 import { configuredStoreStamp } from "../store/store-paths.ts";
 import {
@@ -379,7 +379,8 @@ export function machineStateRoot(vault: string | null, configPath?: string): str
 /**
  * The location of one piece of machine state, named by its vault-relative
  * path segments. Contained in its root: a segment that climbs out throws
- * `VaultEscapeError`, as the vault builders do. It resolves the root
+ * `VaultEscapeError`, as the vault builders do, and a place in a version
+ * control or key folder throws `CoreFolderError`. It resolves the root
  * against the default machine config; a caller holding another one (a
  * `--config`, a test's config) resolves the root with
  * `machineStateRoot(vault, configPath)` and joins below it with
@@ -397,7 +398,9 @@ export function machineStatePath(vault: string | null, ...segments: string[]): s
  * resolved once.
  */
 export function machineStatePathIn(root: string, ...segments: string[]): string {
-  return ensureInsideVault(join(root, ...segments), root);
+  const path = ensureInsideVault(join(root, ...segments), root);
+  assertOutsideCore(root, path);
+  return path;
 }
 
 /** Files a switch kept aside in one `adopt-conflicts/` folder, and the live folder they met. */

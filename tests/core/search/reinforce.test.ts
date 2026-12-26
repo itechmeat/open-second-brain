@@ -8,7 +8,7 @@
 
 import { join } from "node:path";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
 
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
@@ -56,6 +56,16 @@ function result(path: string, score: number): BrainSearchResult {
 }
 
 describe("ledger", () => {
+  test("nothing is recorded or removed behind a link into a key folder", () => {
+    const keys = join(vault, ".ssh");
+    mkdirSync(join(keys, "reinforce", "own"), { recursive: true });
+    symlinkSync(keys, join(vault, "Brain", "search"), "junction");
+    const refused = "lies in a version control or key folder";
+    expect(() => recordReinforce(vault, ["a.md"])).toThrow(refused);
+    expect(() => resetReinforce(vault)).toThrow(refused);
+    expect(readdirSync(join(keys, "reinforce"))).toEqual(["own"]);
+  });
+
   test("recording grows a path's strength; reset clears the derived state", () => {
     expect(loadReinforceStrengths(vault).size).toBe(0);
     recordReinforce(vault, ["a.md"], { nowMs: 1 });

@@ -21,7 +21,10 @@
  * `[[src/cli/main.ts:120-145]]`, a log shard link, free text) is resolved
  * by the reference reader the log's per-reader views use
  * (`brain/artifact-ref-resolve.ts`): when it names a page, that page is
- * judged, and when it names none it names nothing private. A claim source
+ * judged. A link, a Markdown one too, is also looked up as a person means it, among
+ * the notes with that name or alias (`notesCalled` over `vaultNoteNames`, which the
+ * remote readers ask too), and each of them is judged. What names no page
+ * either way names nothing private. A claim source
  * that is neither a wikilink nor a `.md` path (a URL, free text) is judged
  * only when it names a file.
  *
@@ -34,12 +37,19 @@
  */
 
 import { existsSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
 import {
   type ArtifactRefScope,
   artifactRefScope,
   laneRefMatch,
+  ADDRESS_RE,
+  isVaultFile,
+  linkTargets,
+  markdownTargets,
+  type NoteLookup,
+  notesCalled,
+  recordNames,
   resolveArtifactRef,
 } from "../brain/artifact-ref-resolve.ts";
 import { resolveNotePath } from "../paths/index.ts";
@@ -51,11 +61,12 @@ import {
   retiredPathUnder,
 } from "../brain/paths.ts";
 import { extractId } from "../brain/wikilink.ts";
-import { pathIsInside } from "../path-safety.ts";
+import { pathIsInside, vaultRelative } from "../path-safety.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
-import { extractWikilinks } from "../vault.ts";
+import { extractWikilinks, type NoteNames, vaultNoteNames } from "../vault.ts";
 import {
   ANCHORED_WIKILINK_RE,
+  isBrainArtifactId,
   stripBrainIdPrefix,
   stripWikilinkDecoration,
 } from "../brain/wikilink.ts";
@@ -73,10 +84,17 @@ import {
 /** Extension of a vault page. */
 const PAGE_EXTENSION = ".md";
 
-/** Whether `ref` can only name a page: a wikilink, or a `.md` path. */
+/** Whether a destination is the path of a page and no address. */
+const isPagePath = (target: string): boolean => /\.md$/iu.test(target) && !ADDRESS_RE.test(target);
+
+/** Whether `ref` can only name a page: a wikilink, or a `.md` path, alone or in a link. */
 function namesAPage(ref: string): boolean {
   const trimmed = ref.trim();
-  return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION);
+  return (
+    ANCHORED_WIKILINK_RE.test(trimmed) ||
+    trimmed.endsWith(PAGE_EXTENSION) ||
+    linkTargets(trimmed).some(isPagePath)
+  );
 }
 
 /**
@@ -106,7 +124,7 @@ function preferenceIdIsPrivate(
   } catch {
     return true; // a slug no page can carry: nothing to judge
   }
-  return paths.length === 0 || paths.some((p) => isPrivatePageFile(p));
+  return paths.length === 0 || paths.some((p) => isPrivatePageFile(p, vault));
 }
 
 /** The folders a preference page lives in, vault-relative. */
@@ -162,7 +180,19 @@ export function logRefsNamePrivatePage(
     fromStore,
     batchScope(batch, vault, fromStore, configPath),
     configPath,
+    batchNotes(batch, vault),
   );
+}
+
+/**
+ * Whether one of the sources a page is about to cite is a private page. A page
+ * writes a bare name as a link, so it is judged as one too.
+ */
+export function citationsNamePrivatePage(vault: string, cited: ReadonlyArray<string>): boolean {
+  const refs = cited.flatMap((ref) =>
+    ANCHORED_WIKILINK_RE.test(ref.trim()) ? [ref] : [ref, `[[${ref.trim()}]]`],
+  );
+  return logRefsNamePrivatePage(vault, refs);
 }
 
 /** What one batch of many rows ({@link withPrivacyBatch}) works out once per vault. */
@@ -170,6 +200,8 @@ interface PrivacyBatch {
   readonly fromStore: Map<string, boolean>;
   readonly scopes: Map<string, ArtifactRefScope>;
   readonly judges: Map<string, RowPrivacyJudge>;
+  /** The names of the notes, for the whole operation; what a name leads to is judged each time. */
+  readonly notes: Map<string, NoteNames>;
 }
 
 let batch: PrivacyBatch | null = null;
@@ -186,6 +218,16 @@ function batchFromStore(b: PrivacyBatch, vault: string | null, configPath?: stri
     b.fromStore.set(key, fromStore);
   }
   return fromStore;
+}
+
+function batchNotes(b: PrivacyBatch, vault: string | null): NoteNames | undefined {
+  if (vault === null) return undefined;
+  let notes = b.notes.get(vault);
+  if (notes === undefined) {
+    notes = vaultNoteNames(vault);
+    b.notes.set(vault, notes);
+  }
+  return notes;
 }
 
 function batchScope(
@@ -259,12 +301,48 @@ export function endPrivacyBatchChunk(): void {
 
 function runPrivacyBatch<T>(fn: () => T): T {
   if (batch !== null) return fn();
-  batch = { fromStore: new Map(), scopes: new Map(), judges: new Map() };
+  batch = { fromStore: new Map(), scopes: new Map(), judges: new Map(), notes: new Map() };
   try {
     return fn();
   } finally {
     batch = null;
   }
+}
+
+/** A file of code or data in a folder. A link that ends in `.md` leads to none. */
+const CODE_FILE_RE =
+  /[\\/][^\\/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
+
+/**
+ * The notes of `vault` that `target` may lead to, as the remote readers look for
+ * them. Agents cite files of code all the time, so for one the notes are asked by
+ * the names of their files alone, and none is read for its aliases.
+ */
+function notesOf(vault: string, notes: NoteNames, target: string): ReadonlyArray<string> {
+  const lookup: NoteLookup = {
+    // An id names its record alone, and that one was looked for.
+    hasPage: () => true,
+    hasPath: (path) => isVaultFile(vault, isAbsolute(path) ? vaultRelative(path, vault) : path),
+    notes: CODE_FILE_RE.test(target) ? notes.filed : notes.named,
+    relOf: (path) => path,
+  };
+  return notesCalled(lookup, target);
+}
+
+/** Each link in `text` as a reference of its own. */
+function linksIn(text: string): ReadonlyArray<string> {
+  const destinations = text.split("](").slice(1).flatMap(markdownTargets);
+  return [
+    ...extractWikilinks(text).map((target) => `[[${target}]]`),
+    ...[...new Set(destinations)].map((target) => `[](<${target}>)`),
+  ];
+}
+
+/** A Markdown link to a memory record as the wikilink to its id, any other text as it is. */
+function recordLink(ref: string): string {
+  if (!/^!?\[(?!\[)/u.test(ref.trim())) return ref;
+  const id = linkTargets(ref).flatMap(recordNames).find(isBrainArtifactId);
+  return id === undefined ? ref : `[[${id}]]`;
 }
 
 /** {@link logRefsNamePrivatePage} with the store-only verdict worked out once by the caller. */
@@ -275,14 +353,16 @@ function refsNamePrivatePage(
   fromStore: boolean,
   scope?: ArtifactRefScope,
   configPath?: string,
+  notes: NoteNames | undefined = vault === null ? undefined : vaultNoteNames(vault),
 ): boolean {
   // Only the guess itself is spared the missing-page rule: the same id
   // written into the event's body is a reference it carries, judged like
   // any other.
   let guessSpared = guessed === undefined;
-  for (const ref of refs) {
-    if (ref === undefined || ref === "") continue;
-    const isGuess = !guessSpared && ref === guessed;
+  for (const given of refs) {
+    if (given === undefined || given === "") continue;
+    const ref = recordLink(given);
+    const isGuess = !guessSpared && given === guessed;
     if (isGuess) guessSpared = true;
     // On a store-only machine a path to a preference page is the
     // preference too: the fold judges it, never the legacy page.
@@ -323,12 +403,15 @@ function refsNamePrivatePage(
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
+    const named = notes && linkTargets(ref).flatMap((target) => notesOf(vault, notes, target));
+    if (named?.some((path) => isPrivatePageFile(resolve(vault, path), vault))) return true;
     if (rel === null) continue;
     // A path outside the vault names no page anyone may be shown. `resolve`,
     // not `join`: a relative path stays under the vault either way, and an
     // absolute one is judged where it is rather than glued onto the vault.
     const abs = resolve(vault, rel);
-    if (!pathIsInside(abs, vault) || (existsSync(abs) && isPrivatePageFile(abs))) return true;
+    if (!pathIsInside(abs, vault) || (existsSync(abs) && isPrivatePageFile(abs, vault)))
+      return true;
   }
   return false;
 }
@@ -387,7 +470,7 @@ export function claimSourceIsPrivate(
     } catch {
       continue;
     }
-    return isPrivatePageFile(path);
+    return isPrivatePageFile(path, vault);
   }
   return absent;
 }
@@ -405,12 +488,7 @@ export function pinnedTextIsPrivate(
   configPath?: string,
 ): boolean {
   if (textCarriesPrivateRegion(text)) return true;
-  return logRefsNamePrivatePage(
-    vault,
-    extractWikilinks(text).map((target) => `[[${target}]]`),
-    undefined,
-    configPath,
-  );
+  return logRefsNamePrivatePage(vault, linksIn(text), undefined, configPath);
 }
 
 /**
@@ -453,6 +531,7 @@ export function rowNamesPrivatePage(
       batchScope(batch, vault, fromStore, configPath),
       !fromStore,
       configPath,
+      batchNotes(batch, vault),
     );
     batch.judges.set(key, judge);
   }
@@ -486,6 +565,7 @@ function makeRowJudge(
   knownScope: ArtifactRefScope | undefined,
   remember: boolean,
   configPath?: string,
+  notes: NoteNames | undefined = vault === null ? undefined : vaultNoteNames(vault),
 ): RowPrivacyJudge {
   let fromStore: boolean | undefined = knownFromStore;
   let scope: ArtifactRefScope | undefined = knownScope;
@@ -495,7 +575,7 @@ function makeRowJudge(
     if (verdict === undefined) {
       fromStore ??= vault === null || judgesFromStore(vault, configPath);
       if (vault !== null) scope ??= artifactRefScope(vault, fromStore, configPath);
-      verdict = refsNamePrivatePage(vault, [ref], undefined, fromStore, scope, configPath);
+      verdict = refsNamePrivatePage(vault, [ref], undefined, fromStore, scope, configPath, notes);
       if (remember) verdicts.set(ref, verdict);
     }
     return verdict;
@@ -506,9 +586,7 @@ function makeRowJudge(
     if (strings.texts.some(textCarriesPrivateRegion)) return true;
     if (strings.references.length === 0) return false;
     if (strings.references.some(textCarriesPrivateRegion)) return true;
-    const linked = strings.references.flatMap((text) =>
-      extractWikilinks(text).map((target) => `[[${target}]]`),
-    );
+    const linked = strings.references.flatMap((text) => linksIn(text));
     return linked.some(refIsPrivate) || strings.references.some(refIsPrivate);
   };
 }

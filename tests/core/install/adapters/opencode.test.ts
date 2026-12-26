@@ -34,7 +34,6 @@ import {
   launcherCommand,
 } from "../../../../src/core/install/payload.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
-import { InstallError } from "../../../../src/core/install/types.ts";
 import { JsoncEditError, parseJsoncObject } from "../../../../src/core/install/jsonc.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
@@ -201,7 +200,7 @@ describe("opencode adapter - lifecycle", () => {
   test("verify reports drift when an entry field is edited", () => {
     opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), applyOpts());
     const parsed = JSON.parse(readFileSync(configPath(), "utf8"));
-    parsed.mcp["open-second-brain"].enabled = false;
+    parsed.mcp["open-second-brain"].command = ["mine"];
     writeFileSync(configPath(), JSON.stringify(parsed, null, 2) + "\n");
     expect(opencodeAdapter.verify(env()).status).toBe("drift");
   });
@@ -459,20 +458,8 @@ describe("opencode adapter - V2 mcp.servers shape", () => {
     // verify agrees the same file is drifted.
     expect(opencodeAdapter.verify(env()).status).toBe("drift");
     // `o2b update` no longer skips the target (drift, not
-    // not-installed): the repair is the documented forced re-apply, the
-    // guard naming the hand-edit first.
-    let thrown: unknown;
-    try {
-      opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), applyOpts());
-    } catch (e) {
-      thrown = e;
-    }
-    expect(thrown).toBeInstanceOf(InstallError);
-    expect((thrown as InstallError).kind).toBe("user-modified-block");
-    opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), {
-      ...applyOpts(),
-      force: true,
-    });
+    // not-installed): entries that are ours and unchanged are moved.
+    opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), applyOpts());
     expect(opencodeAdapter.detect(env()).status).toBe("installed");
   });
 
@@ -618,7 +605,7 @@ describe("opencode adapter - V2 mcp.servers shape", () => {
     expect(readFileSync(jsoncConfigPath(), "utf8")).toBe(dup);
   });
 
-  test("an mcp.servers appearance is not migrated until re-apply, and the first re-apply refuses through the guard", () => {
+  test("an mcp.servers appearance is migrated by the next apply, whenever the host saved the file", () => {
     // A healthy V1 install first.
     opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), applyOpts());
     // The host upgrades to the native shape: mcp.servers appears, the
@@ -629,31 +616,11 @@ describe("opencode adapter - V2 mcp.servers shape", () => {
     const future = new Date(env().now.getTime() + 60_000);
     utimesSync(configPath(), future, future);
 
-    // Nothing migrates without an operator re-apply.
-    const before = JSON.parse(readFileSync(configPath(), "utf8"));
-    expect(before.mcp["open-second-brain"]).toBeDefined();
-    expect(before.mcp.servers["open-second-brain"]).toBeUndefined();
-
     // verify reports the one-time drift: the native shape lacks our entries.
     expect(opencodeAdapter.verify(env()).status).toBe("drift");
 
-    // The first re-apply refuses through the user-modified-block guard.
-    let thrown: unknown;
-    try {
-      opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), applyOpts());
-    } catch (e) {
-      thrown = e;
-    }
-    expect(thrown).toBeInstanceOf(InstallError);
-    expect((thrown as InstallError).kind).toBe("user-modified-block");
-    expect((thrown as Error).message).toContain("hand-edited");
-
-    // The operator's forced re-apply lands the native entries and removes
-    // our shadowed legacy copies.
-    opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), {
-      ...applyOpts(),
-      force: true,
-    });
+    // The apply lands the native entries and removes our shadowed legacy copies.
+    opencodeAdapter.apply(opencodeAdapter.plan(payload(), env()), payload(), env(), applyOpts());
     const after = JSON.parse(readFileSync(configPath(), "utf8"));
     expect(after.mcp.servers["open-second-brain"].type).toBe("local");
     expect(after.mcp["open-second-brain"]).toBeUndefined();

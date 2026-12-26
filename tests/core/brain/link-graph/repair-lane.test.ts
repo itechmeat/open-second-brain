@@ -26,6 +26,8 @@ import {
   type RepairCandidate,
   type RepairDecision,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
+import { makeStoreEnv } from "../../store/fixtures/store-env.ts";
+import { switchDevice } from "../store-only/fixtures.ts";
 
 let vault: string;
 
@@ -389,5 +391,78 @@ describe("runRepairLane and the rest of the source page", () => {
       expect(report.written).toBe(0);
     }
     expect(readFileSync(join(vault, "Notes", "a.md"))).toEqual(page);
+  });
+});
+
+describe("a target that is private", () => {
+  const apply = { apply: true, confirm: REPAIR_CONFIRM_PHRASE } as const;
+  const run = (candidates: ReadonlyArray<RepairCandidate>, opts = {}) =>
+    runRepairLane(vault, candidates, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+      ...opts,
+    });
+  const mark = (rel: string, line = "visibility: private"): void => {
+    const abs = join(vault, rel);
+    writeFileSync(abs, readFileSync(abs, "utf8").replace("---\n", `---\n${line}\n`));
+  };
+
+  test.each(["visibility: private", '"visibility": private'])(
+    "is not named on an open page, whatever proposed the edge: %s",
+    (line) => {
+      writeNote("Notes/a.md", "A", "body");
+      writeNote("Notes/b.md", "B", "body");
+      mark("Notes/b.md", line);
+      const before = noteBody("Notes/a.md");
+      const candidates = Object.values(IDENTITY_STRENGTH).map((strength) =>
+        candidate({ strength }),
+      );
+      for (const opts of [{}, apply]) {
+        const report = run(candidates, { ...opts, includeInferred: true });
+        expect(new Set(report.decisions.map((d) => d.action))).toEqual(
+          new Set(["skip-private-target"]),
+        );
+        expect(report.written).toBe(0);
+      }
+      expect(noteBody("Notes/a.md")).toBe(before);
+    },
+  );
+
+  test("is linked from a page that is private as well", () => {
+    writeNote("Notes/a.md", "A", "body");
+    writeNote("Notes/b.md", "B", "body");
+    mark("Notes/a.md");
+    mark("Notes/b.md");
+    expect(run([candidate({})], apply).written).toBe(1);
+    expect(noteBody("Notes/a.md")).toContain("[[Notes/b.md]]");
+  });
+
+  test("is not named on a store-only machine either", () => {
+    const env = makeStoreEnv("o2b-repair-store-", { dualWrite: false });
+    try {
+      switchDevice(env.storeRoot);
+      mkdirSync(join(env.vault, "Notes"), { recursive: true });
+      const open = join(env.vault, "Notes", "a.md");
+      writeFileSync(open, "# A\n");
+      writeFileSync(join(env.vault, "Notes", "b.md"), "---\nvisibility: private\n---\nB\n");
+      const report = runRepairLane(env.vault, [candidate({})], {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+        ...apply,
+      });
+      expect(report.decisions.map((d) => d.action)).toEqual(["skip-private-target"]);
+      expect(readFileSync(open, "utf8")).toBe("# A\n");
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  test("that the open page names already is an edge that exists", () => {
+    writeNote("Notes/a.md", "A", "see [[Notes/b]]");
+    writeNote("Notes/b.md", "B", "body");
+    mark("Notes/b.md");
+    expect(run([candidate({})]).decisions.map((d) => d.action)).toEqual(["skip-existing"]);
   });
 });

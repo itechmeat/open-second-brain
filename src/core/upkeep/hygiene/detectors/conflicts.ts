@@ -21,11 +21,11 @@ import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 export function detectConflicts(
   vault: string,
   operations: Pick<HygieneScanPort, "computeTruthStateWithConflicts" | "readClaimEvents">,
-  visible: HygieneDetectorContext["visible"] = undefined,
+  sourceVisible: HygieneDetectorContext["sourceVisible"] = undefined,
 ): ReadonlyArray<HygieneFinding> {
   const events = operations
     .readClaimEvents(vault)
-    .events.filter((event) => visible?.(event.source) ?? true);
+    .events.filter((event) => sourceVisible?.(event.source) ?? true);
   if (events.length === 0) return Object.freeze([]);
   const state = operations.computeTruthStateWithConflicts(events);
   return Object.freeze(

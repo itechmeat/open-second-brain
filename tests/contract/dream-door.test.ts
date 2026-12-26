@@ -12,7 +12,7 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openDream } from "../../src/core/dream/index.ts";
 import { measureTree, type Measurement } from "../../scripts/boundaries/measure-save.ts";

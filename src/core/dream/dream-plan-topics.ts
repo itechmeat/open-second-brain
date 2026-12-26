@@ -550,6 +550,7 @@ function handleSignalsOnActivePref(
 
   if (isPinned(active.pref)) {
     plan.retainPinned.push({
+      slug: preferenceSlug(active.pref.id),
       preference: activeLink,
       reason: BRAIN_RETIRED_REASON.rebutted,
     });

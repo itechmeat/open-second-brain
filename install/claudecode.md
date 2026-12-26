@@ -23,7 +23,8 @@ O2B_SCRIPT="$(find ~/.claude/plugins/cache -path '*open-second-brain*/scripts/o2
 ```
 
 Or install the CLI from the registry instead (Bun is the only
-prerequisite; do not combine it with `install-cli` on one machine):
+prerequisite; do not also publish the launcher of the plugin with
+`install-cli` on one machine):
 
 ```bash
 bun add -g open-second-brain
@@ -85,6 +86,14 @@ o2b brain unprotect --target claudecode --vault /path/to/vault
 The sidecar manifest at
 `<vault>/.open-second-brain/protect.lock.json` records exactly the
 `permissions.deny` / `permissions.allow` entries Open Second Brain owns.
+
+## A session that may only read (optional)
+
+The plugin registers its two servers itself, so `o2b install --read-only` does
+not apply here. With `OPEN_SECOND_BRAIN_MCP_READ_ONLY=1` in the environment the
+servers start with, both refuse every call that writes. The hooks go on
+recording the session, a nightly pass that starts from it goes on writing, and an agent with a shell can still run other commands
+([what that does not stop](../docs/cli-reference.md#a-host-that-may-only-read)).
 
 ## Update
 

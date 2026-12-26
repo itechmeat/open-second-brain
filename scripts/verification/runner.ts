@@ -18,7 +18,9 @@ import { join } from "node:path";
 import {
   CHECKS_FILE,
   InputError,
+  partOf,
   readProtocol,
+  selectionOf,
   selectProtocols,
   VERIFICATION_DIR,
   type Check,
@@ -288,8 +290,10 @@ export async function runVerification(
       rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   }
-  const protocols = selectProtocols(options.root, options.only).map((name) =>
-    readProtocol(options.root, name),
+  const { name: only, part } =
+    options.only === null ? { name: null, part: null } : selectionOf(options.root, options.only);
+  const protocols = selectProtocols(options.root, only).map((name) =>
+    partOf(readProtocol(options.root, name), part),
   );
   const checks = await runChecks(protocols, options.checker, env, options.timeoutMs);
   const mismatches = mismatchesOf(checks);

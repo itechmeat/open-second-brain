@@ -12,6 +12,7 @@ import { lstatSync, realpathSync, statSync } from "node:fs";
 import {
   basename,
   dirname,
+  isAbsolute,
   join,
   posix as pathPosix,
   relative,
@@ -25,6 +26,9 @@ import {
   isUnexaminableLook,
   lookAtDirectory,
   unexaminablePath,
+  inCoreFolder,
+  linkTargetOf,
+  relativeInside,
 } from "./fs/index.ts";
 
 /** The `code` a {@link VaultEscapeError} carries, beside the errno codes of fs errors. */
@@ -263,19 +267,44 @@ function safeRealpath(p: string): string {
  * the directory chain above it, which does exist and is where a symlink
  * redirects the write. ENOENT walks one level up; any other errno is
  * raised, because a directory we cannot examine is not a directory we
- * know to be safe.
+ * know to be safe. A component that is a link to nothing yet is followed
+ * too: what is written through it lands at the place it names.
  */
 function realpathOfDeepestExisting(target: string): string {
-  try {
-    return realpathSync(target);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err;
-    const parent = dirname(target);
-    if (parent === target) return target;
-    const realParent = realpathOfDeepestExisting(parent);
-    assertNotAFile(realParent);
-    return join(realParent, basename(target));
+  let head = target;
+  const missing: string[] = [];
+  let links = 0;
+  for (;;) {
+    try {
+      const real = realpathSync(head);
+      if (missing.length > 0) assertNotAFile(real);
+      return join(real, ...missing.toReversed());
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err;
+    }
+    if (lstatSync(head, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+      if (links >= LINK_CHAIN_LIMIT) throw raisedErrno("ELOOP", "too many symbolic links", target);
+      links += 1;
+      const next = linkTargetOf(head);
+      if (next === null) throw raisedErrno("EACCES", "a link that cannot be read", target);
+      head = next;
+      continue;
+    }
+    const parent = dirname(head);
+    if (parent === head) return target;
+    missing.push(basename(head));
+    head = parent;
   }
+}
+
+/** Links to nothing followed before a chain counts as a loop, the bound Linux uses. */
+const LINK_CHAIN_LIMIT = 40;
+
+function raisedErrno(code: string, what: string, path: string): NodeJS.ErrnoException {
+  const err: NodeJS.ErrnoException = new Error(`${code}: ${what}, '${path}'`);
+  err.code = code;
+  err.path = path;
+  return err;
 }
 
 /**
@@ -289,10 +318,7 @@ function realpathOfDeepestExisting(target: string): string {
 function assertNotAFile(path: string): void {
   const stat = statSync(path, { throwIfNoEntry: false });
   if (stat === undefined || stat.isDirectory()) return;
-  const err: NodeJS.ErrnoException = new Error(`ENOTDIR: not a directory, '${path}'`);
-  err.code = "ENOTDIR";
-  err.path = path;
-  throw err;
+  throw raisedErrno("ENOTDIR", "not a directory", path);
 }
 
 /**
@@ -300,13 +326,19 @@ function assertNotAFile(path: string): void {
  * `null` when it lands outside the vault altogether.
  */
 export function realVaultRelative(vault: string, relPath: string): string | null {
+  return realRelativeTo(vault, join(vault, relPath));
+}
+
+/** {@link realVaultRelative} for an absolute path, one outside the vault included. */
+function realRelativeTo(vault: string, path: string): string | null {
   const realVault = realpathOfDeepestExisting(resolve(vault));
-  const realTarget = realpathOfDeepestExisting(resolve(join(vault, relPath)));
+  const realTarget = realpathOfDeepestExisting(resolve(path));
   const rel = relative(realVault, realTarget);
   // `relative` emits the platform separator, so the "climbs out of the
   // root" test uses it too. An empty result means the target IS the
   // vault root, which is not a place a note can be written either.
-  if (rel === "" || rel === ".." || rel.startsWith(".." + sep)) return null;
+  // On another drive of Windows the answer is an absolute path.
+  if (rel === "" || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) return null;
   return toPosix(rel);
 }
 
@@ -400,4 +432,81 @@ export function vaultRelative(target: string, vault: string): string {
     .split(/[\\/]/)
     .filter((p) => p.length > 0)
     .join(pathPosix.sep);
+}
+
+/** A place in the fixed core of the vault, or one that cannot be resolved: nothing is written there. */
+export class CoreFolderError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "CoreFolderError";
+  }
+}
+
+/**
+ * The place in the fixed core of `vault` that the absolute `path` touches,
+ * relative to the vault, or `null`: the path as named, the folder that really
+ * holds its last name (what a rename or a removal changes), or the place a
+ * link of that name leads to (what a write through it changes). Throws where
+ * the path cannot be resolved on disk.
+ */
+export function corePlaceOf(vault: string, path: string): string | null {
+  const named = pathIsInside(path, vault) ? vaultRelative(path, vault) : null;
+  if (named !== null && inCoreFolder(named)) return named;
+  const full = resolve(path);
+  const realVault = realpathOfDeepestExisting(resolve(vault));
+  const entry = join(realpathOfDeepestExisting(dirname(full)), basename(full));
+  const coreAt = (place: string): string | null => {
+    const rel = relativeInside(place, realVault, process.platform);
+    return rel !== null && inCoreFolder(rel) ? (named ?? toPosix(rel)) : null;
+  };
+  // The entry first: one that lies in the core counts even where its link
+  // leads nowhere that can be resolved.
+  const held = coreAt(entry);
+  if (held !== null) return held;
+  const isLink = lstatSync(entry, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  return isLink ? coreAt(realpathOfDeepestExisting(entry)) : null;
+}
+
+/**
+ * Refuse a write or a removal at the absolute `path` when it touches the
+ * fixed core of `vault` ({@link corePlaceOf}), and when its place cannot be
+ * resolved on disk. A path outside the vault that leads nowhere into it is
+ * none of the vault's. A writer calls it before it makes a folder or a lock
+ * file beside the page.
+ */
+export function assertOutsideCore(vault: string, path: string): void {
+  let place: string | null;
+  try {
+    place = corePlaceOf(vault, path);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? "unknown error";
+    // Below a plain file nothing can be made or removed: the writer's own
+    // error says so, and says it better.
+    if (code === "ENOTDIR") return;
+    const named = pathIsInside(path, vault) ? vaultRelative(path, vault) : path;
+    throw new CoreFolderError(`${named} cannot be resolved on disk (${code})`, {
+      cause: err,
+    });
+  }
+  if (place !== null) {
+    throw new CoreFolderError(
+      `${place} lies in a version control or key folder: no file is changed there`,
+    );
+  }
+}
+
+/** {@link assertOutsideCore} as an answer, for a pass that skips such a page and goes on. */
+export function closedToWriters(vault: string, path: string): boolean {
+  return refusalOfWriters(vault, path) !== null;
+}
+
+/** What {@link assertOutsideCore} says against a write at `path`, or `null`, for a pass that names it. */
+export function refusalOfWriters(vault: string, path: string): string | null {
+  try {
+    assertOutsideCore(vault, path);
+    return null;
+  } catch (err) {
+    if (err instanceof CoreFolderError) return err.message;
+    throw err;
+  }
 }

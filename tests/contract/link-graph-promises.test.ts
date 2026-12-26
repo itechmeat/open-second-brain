@@ -1,13 +1,14 @@
 /**
- * The six promises of the link graph contract page, exercised through the
- * door of `core/brain/link-graph` only. Every vault is temporary, every
- * instant and home folder is supplied, and the property tests use a fixed
- * seed and check the graph against sets built apart from it.
+ * The promises of the link graph contract page but the one on rows and chains
+ * (`link-graph-note-links.test.ts`), exercised through the door of
+ * `core/brain/link-graph` only. Every vault is temporary, every instant and
+ * home folder is supplied, and the property tests use a fixed seed and check
+ * the graph against sets built apart from it.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
@@ -190,11 +191,11 @@ describe("2. normalization changes only a uniquely resolved path", () => {
     });
   });
 
-  test("a short path keeps the segments that identify it, and one index serves many texts", () => {
+  test("a short path keeps the segments that identify it, and one index serves many texts", async () => {
     const index = graph.buildWikilinkIndex(KNOWN);
     const short = graph.normalizeWikilinks("[[alpha/twin]] [[alpha/unique]]", "short", index);
     expect(short.content).toBe("[[alpha/twin]] [[unique]]");
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom("unique", "twin", "unknown", "alpha/twin"), { maxLength: 6 }),
         (targets) => {
@@ -245,7 +246,7 @@ describe("3. graph measurements follow the index revision", () => {
   test("loops, repeats and unknown endpoints do not count, whatever the order", async () => {
     const COUNT = 4;
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         // An endpoint of 4 or 5 names no note.
         fc.array(fc.tuple(fc.nat(COUNT - 1), fc.nat(COUNT + 1)), { maxLength: 10 }),
         async (edges) => {

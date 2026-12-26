@@ -68,7 +68,7 @@ function switchedMachine(prefix: string): StoreEnv {
   return env;
 }
 
-function run(argv: string[], stdin?: string): { code: number; out: string; err: string } {
+function run(argv: string[], stdin?: string): { code: number | null; out: string; err: string } {
   const proc = Bun.spawnSync([process.execPath, ...argv], {
     env: { ...process.env } as Record<string, string>,
     ...(stdin !== undefined ? { stdin: Buffer.from(stdin) } : {}),

@@ -19,6 +19,9 @@
  * staged captures and is a no-op (the processed marker is the idempotency
  * key). Unroutable items are reported with a reason and left in place.
  *
+ * A capture marked private is one of them: no route carries its mark over, so
+ * every route would publish its text on an open page.
+ *
  * The source-reference route sits behind the same storage-capacity
  * admission wall `brain_ingest_source` keeps: a vault measured at its
  * critical tier refuses the ingest route in BOTH modes (a dry run
@@ -41,8 +44,13 @@ import { dirname, join } from "node:path";
 
 import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
-import { atomicWriteText } from "../../fs-atomic.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
+import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
+import { privateRegionSpans } from "../../redactor.ts";
+import { isUnderBrainRoot } from "../../brain/path-constants.ts";
+import { laneEntryInPrivate, readLanePageToReplace } from "../../store/lane-pages.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
+import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import {
   editFrontmatterText,
   formatFrontmatter,
@@ -54,7 +62,7 @@ import {
   writeEditedPage,
 } from "../../vault.ts";
 import { ingestSource } from "../ingest/ingest.ts";
-import { isPathInsideResolved } from "../../fs/index.ts";
+import { isPathInsideResolved, inCoreFolder } from "../../fs/index.ts";
 import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import type { MarkdownNeutralizeMode } from "../../brain/text/neutralize-markdown.ts";
 import { CAPACITY_GATE_DECISION, type CapacityGateDecisionKind } from "./capacity-remedy.ts";
@@ -81,6 +89,9 @@ export const CAPTURED_NOTES_DIR_REL = "captured";
 
 /** Frontmatter `kind:` marker of a drained idea note. */
 export const CAPTURED_IDEA_KIND = "captured-idea";
+
+/** A captured idea is open to its owner alone until they open it. */
+const IDEA_NOTE_MODE = 0o600;
 
 /** A single line-delimited URL with no interior whitespace. */
 const URL_SHAPED_RE = /^https?:\/\/\S+$/u;
@@ -209,6 +220,11 @@ function classify(
   admission: DrainIngestAdmission,
   snapshotGate: DestructiveSnapshotGate,
 ): RoutePlan | UnroutableCapture {
+  if (captureIsPrivate(vault, note)) {
+    return new UnroutableCapture(
+      "the capture is private and every route writes an open page, so it stays staged",
+    );
+  }
   const body = note.body.trim();
   const firstLine = body.split("\n", 1)[0]!.trim();
 
@@ -219,6 +235,18 @@ function classify(
     return planSource(vault, body, opts, admission, snapshotGate);
   }
   return planIdea(vault, body, opts);
+}
+
+/**
+ * Whether the staged capture is private: its page says so, its text holds a
+ * private region, or the store holds it in the private partition. Read through the lane, because on a store-only
+ * machine no capture is a file.
+ */
+function captureIsPrivate(vault: string, note: CaptureNote): boolean {
+  const path = join(vault, note.path);
+  if (laneEntryInPrivate(vault, path)) return true;
+  const [meta, body] = readLanePageToReplace(vault, path);
+  return isPrivateFrontmatter(meta) || privateRegionSpans(body).length > 0;
 }
 
 function planObligation(
@@ -339,6 +367,23 @@ function capturedViewRefusal(vault: string, relPath: string, opts: DrainOptions)
     : null;
 }
 
+/**
+ * Why no idea note is written at `relPath`, or `null`: the folder of the
+ * idea notes may be a link into `Brain/`, or into a version control or key
+ * folder, where no note belongs.
+ */
+function capturedPlaceRefusal(vault: string, relPath: string): string | null {
+  let landsAt: string | null;
+  try {
+    landsAt = realVaultRelative(vault, relPath);
+  } catch (err) {
+    return `${relPath} cannot be resolved: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  if (landsAt !== null && !isUnderBrainRoot(landsAt) && !inCoreFolder(landsAt)) return null;
+  const place = landsAt ?? "no place in the vault";
+  return `no note is written where the path leads: ${relPath} resolves to ${place}`;
+}
+
 function planIdea(vault: string, body: string, opts: DrainOptions): RoutePlan | UnroutableCapture {
   // Pack vocabulary gate (t_151a564c), consulted at PLAN time so a dry run is
   // a faithful preview: the idea route stamps `captured-idea`, so a vault
@@ -371,8 +416,8 @@ function planIdea(vault: string, body: string, opts: DrainOptions): RoutePlan | 
   });
   const relPath = `${CAPTURED_NOTES_DIR_REL}/${slug}.md`;
   const abs = ensureInsideVault(join(vault, relPath), vault);
-  const viewRefusal = capturedViewRefusal(vault, relPath, opts);
-  if (viewRefusal !== null) return new UnroutableCapture(viewRefusal);
+  const refusal = capturedPlaceRefusal(vault, relPath) ?? capturedViewRefusal(vault, relPath, opts);
+  if (refusal !== null) return new UnroutableCapture(refusal);
   const merge = existsSync(abs);
   return {
     classification: "idea",
@@ -413,8 +458,17 @@ function writeIdeaNote(
       updated_at: stamp,
       tags: ["brain/captured-idea"],
     };
-    atomicWriteText(abs, formatFrontmatter(meta, body));
-    return;
+    // Another drain may have made the note since the plan: its idea stays,
+    // and this one is added to it below.
+    const text = formatFrontmatter(meta, body);
+    try {
+      withNoteLock(abs, () =>
+        atomicWriteFileSync(abs, text, { expectBefore: null, mode: IDEA_NOTE_MODE }),
+      );
+      return;
+    } catch (err) {
+      if (!isFileDrift(err)) throw err;
+    }
   }
   const raw = readPageForEdit(abs);
   const [, existing] = parseFrontmatterText(raw);
@@ -426,7 +480,8 @@ function writeIdeaNote(
   // handling), so the idea note is never duplicated.
   if (bodyContainsBlock(existingTrimmed, incoming)) return;
   const mergedBody = `${existingTrimmed}\n\n${incoming}`;
-  writeEditedPage(abs, raw, editFrontmatterText(raw, { updated_at: stamp }, mergedBody));
+  const next = editFrontmatterText(raw, { updated_at: stamp }, mergedBody);
+  writeEditedPage(abs, raw, next, withNoteLock);
 }
 
 /**

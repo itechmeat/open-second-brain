@@ -12,7 +12,7 @@ import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
 import { settingValue } from "../store/fold-settings.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { reviewTopics, type TopicReview } from "./plan.ts";
-import { readTopicsOf } from "./read.ts";
+import { readTopics, readTopicsOf } from "./read.ts";
 import {
   standingMergeHints,
   TOPIC_REVIEW_MEMBERS,
@@ -38,12 +38,13 @@ export function readTopicReview(
 ): TopicReviewRead | null {
   requireOperationFacts(operations, TOPIC_REVIEW_MEMBERS, "the topic review");
   const store = configuredStore(configPath);
-  if (store === null || !store.partitions.has("shared")) return null;
-  const read = readTopicsOf(store);
+  if (store !== null && !store.partitions.has("shared")) return null;
+  const read = store === null ? readTopics(configPath) : readTopicsOf(store);
   const { fold, unreadable } = read;
   // A fold over a partial read may miss topics: nothing is asked from it.
   const unasked = { review: { merges: [], quiet: [] }, fold, incomplete: true } as const;
   if (unreadable.length > 0) return unasked;
+  if (store === null) return null;
   const quietDays = settingValue(sharedSettingsOf(store), SETTING_TOPIC_QUIET_DAYS) as number;
   // The merge hints that stand in the dream work queue (`topic-same`).
   const hints = standingMergeHints(store.root, read.partitions, operations);

@@ -45,6 +45,7 @@ export const CLAIMS_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
     "./entities/semantic-dedup.ts",
   ],
   entityMerge: ["./entities/page-merge.ts"],
+  entityPairs: ["./entities/not-same.ts"],
   extraction: ["./fact-extract.ts"],
   decomposition: ["./atomic-facts.ts", "./truth/ingest.ts"],
   beliefs: ["./belief-semantic.ts"],

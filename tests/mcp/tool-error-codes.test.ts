@@ -35,6 +35,7 @@ import {
   SafeguardTimeoutError,
 } from "../../src/core/brain/policy/safeguard.ts";
 import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
+import { LockedPageError, UnreadablePageError } from "../../src/core/fs-atomic.ts";
 import { ConfigReadError } from "../../src/core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../../src/core/search/search-error.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/brain/policy/write-binding/index.ts";
@@ -104,9 +105,13 @@ const NEW_TOKENS = [
   "write_session_terminal",
   "session_id_required",
   "unknown_argument",
+  "token_read_only",
+  "server_read_only",
   "brain_artifact_unparseable",
   "argument_forbidden",
   "quote_unverified",
+  "source_read_short",
+  "source_not_countable",
   "store_write_failed",
   "vault_unreadable",
 ] as const;
@@ -128,7 +133,15 @@ const TYPE_ONLY_MEMBERS = [
   "private_setting_value",
   "no_settings_file",
   "settings_unreadable",
+  // part of a note (brain_read_note)
+  "line_past_end",
+  "section_not_found",
+  "section_ambiguous",
+  // a page its owner locked
+  "PAGE_LOCKED",
   // write batch
+  "section_heading_missing",
+  "count_mismatch",
   "invalid_operation",
   "invalid_path",
   "excluded",
@@ -137,9 +150,13 @@ const TYPE_ONLY_MEMBERS = [
   "target_missing",
   "target_unreadable",
   "target_changed",
+  "checksum_mismatch",
+  "note_busy",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
+  "private_parts_held",
   "reserved_frontmatter_key",
+  "misspelled_visibility_key",
   "owner_write_refused",
   "duplicate_target",
   "too_many_operations",
@@ -218,7 +235,7 @@ describe("TOOL_ERROR_CODES", () => {
     expect(new Set(TOOL_ERROR_CODES).size).toBe(TOOL_ERROR_CODES.length);
   });
 
-  test("is exactly the imported vocabularies plus the 23 new tokens", () => {
+  test("is exactly the imported vocabularies plus the 28 new tokens", () => {
     const expected = new Set<string>([
       ...NEW_TOKENS,
       ...SEARCH_ERROR_CODES,
@@ -310,6 +327,15 @@ describe("codeForError", () => {
     expect(codeForError(new VaultBindingsUnreadableError("/state/vault-binding.json"))).toBe(
       "vault_binding_mismatch",
     );
+    expect(lines).toEqual([]);
+  });
+
+  test("names a locked page and a page that cannot be read, wrapped ones too", () => {
+    const locked = new LockedPageError("/v/Held.md");
+    expect(codeForError(locked)).toBe("PAGE_LOCKED");
+    expect(codeForError(new Error("the pass stopped", { cause: locked }))).toBe("PAGE_LOCKED");
+    const closed = Object.assign(new Error("denied"), { code: "EACCES" });
+    expect(codeForError(new UnreadablePageError("/v/Held.md", closed))).toBe("target_unreadable");
     expect(lines).toEqual([]);
   });
 

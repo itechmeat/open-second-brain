@@ -145,20 +145,28 @@
 import { randomBytes } from "node:crypto";
 import { identityOfStats, sameIdentity } from "../../fs/index.ts";
 import {
-  constants,
-  copyFileSync,
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
+  readdirSync,
+  readFileSync,
   statSync,
   unlinkSync,
   type BigIntStats,
   type Stats,
 } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { basename, dirname, join, posix } from "node:path";
 
-import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import {
+  assertPageNotLocked,
+  atomicCopyFileSync,
+  isFileAlreadyExists,
+  isFileDrift,
+  renameWithRetry,
+  UnreadablePageError,
+} from "../../fs-atomic.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import { assertExpectedCount } from "../../answers/count-guard.ts";
 import {
@@ -191,6 +199,9 @@ import {
 } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
+import { noteLockTarget, refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
+import { assertDeletableAtReach, fileHoldsUnshownPart } from "../../store/lane-reach-guard.ts";
+import { isStoreOnly } from "../../store/store-only.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
   NOTE_TARGET_POLICY_MEMBERS,
@@ -740,9 +751,10 @@ function bigintStatOrNull(target: string): BigIntStats | null {
  * refuse-to-overwrite guarantee stays race-free.
  *
  * The `EXDEV` arm is for a vault with a mount point inside it, where no
- * hard link can span the boundary. `copyFileSync` with `COPYFILE_EXCL`
- * has the same two properties that matter here - byte-exact and
- * refuse-if-present - and differs only in doing real work.
+ * hard link can span the boundary. The atomic copy has the same two
+ * properties that matter here - byte-exact and refuse-if-present - and
+ * differs only in doing real work. Its bytes are whole before they get the
+ * name `to`, so a failure of either arm leaves nothing under that name.
  */
 function linkOneName(from: string, to: string, label: string): void {
   try {
@@ -751,14 +763,19 @@ function linkOneName(from: string, to: string, label: string): void {
       return;
     } catch (err) {
       if ((err as NodeJS.ErrnoException | null)?.code !== CROSS_DEVICE_CODE) throw err;
-      copyFileSync(from, to, constants.COPYFILE_EXCL);
+      const mode = statSync(from).mode & 0o7777;
+      atomicCopyFileSync(from, to, { mode, exactMode: true, expectBefore: null });
     }
   } catch (err) {
-    if (isFileAlreadyExists(err)) {
-      throw new NoteLifecycleError("destination_occupied", `destination already exists: ${label}`);
+    if (isFileAlreadyExists(err) || isFileDrift(err)) {
+      throw occupied(label);
     }
     throw err;
   }
+}
+
+function occupied(label: string): NoteLifecycleError {
+  return new NoteLifecycleError("destination_occupied", `destination already exists: ${label}`);
 }
 
 /**
@@ -775,8 +792,11 @@ function linkOneName(from: string, to: string, label: string): void {
  * the original prose, which is the arm of that precedent deliberately not
  * taken here.
  *
- * `sameEntry` is the case-only rename, where the destination name IS the
- * source name as far as the filesystem is concerned. It cannot be done in
+ * `sameEntry` says both names led to one file when the caller looked. With
+ * two entries on disk an earlier move stopped before its last step, and
+ * only the old name is dropped. With one it is the case-only rename, where
+ * the destination name IS the source name as far as the filesystem is
+ * concerned. It cannot be done in
  * two steps in the usual order, because unlinking the source would remove
  * the destination with it; so the inode gets a third, private name first,
  * the source name goes, and the rename attaches the staged name to the
@@ -788,7 +808,43 @@ function relocateBytes(
   destination: ResolvedNoteTarget,
   sameEntry: boolean,
 ): void {
-  relocateFileBytes(source.abs, destination.abs, destination.relPath, sameEntry);
+  const { abs, relPath } = destination;
+  let created = false;
+  try {
+    relocateFileBytes(source.abs, abs, relPath, sameEntry, () => {
+      created = true;
+    });
+  } catch (err) {
+    const stays = created ? takeBackName(source.abs, abs, relPath) : "";
+    if (stays !== "") {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(`${reason}${stays}`, { cause: err });
+    }
+    throwBusyNote(err, source);
+  }
+}
+
+/**
+ * Refuse a note its owner locked. One that cannot be read passes: the owner
+ * may delete it, and a move refuses it right before it drops the old name.
+ */
+function assertNotKnownLocked(abs: string): void {
+  try {
+    assertPageNotLocked(abs);
+  } catch (err) {
+    if (!(err instanceof UnreadablePageError)) throw err;
+  }
+}
+
+/** Throw `err`, a busy lock of the note `source` as the refusal `note_busy`. */
+function throwBusyNote(err: unknown, source: ResolvedNoteTarget): never {
+  if (!refusedByBusyLock(err)) throw err;
+  throw new NoteLifecycleError(
+    "note_busy",
+    `${source.relPath} was left as it is: another writer on this machine holds it; ` +
+      "try again shortly",
+    source.relPath,
+  );
 }
 
 /**
@@ -798,24 +854,73 @@ function relocateBytes(
  * {@link resolveNoteTarget} (a folder path has no `.md` rung to pass).
  * One implementation, so the byte-preservation and refuse-to-overwrite
  * guarantees cannot come to mean two things on the two surfaces.
+ *
+ * It holds the note's lock: text another writer of this device put into
+ * the source between the new name and the drop of the old one would go
+ * with the old one. `onCreated` runs once the name `toAbs` is made: a
+ * failure without it made nothing there, and a file of that name is
+ * another writer's. With both names there already, both are held: a move the
+ * other way drops the other one.
  */
 export function relocateFileBytes(
   fromAbs: string,
   toAbs: string,
   label: string,
   sameEntry: boolean,
+  onCreated?: () => void,
 ): void {
-  mkdirSync(dirname(toAbs), { recursive: true });
-  if (sameEntry) {
-    const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
-    linkOneName(fromAbs, staged, label);
-    // Destroys nothing: `staged` is a second name for this very inode,
-    // so the bytes outlive the name being dropped here. Declared for the
-    // destructive-site census, which reads sites and not files.
-    unlinkSync(fromAbs);
-    renameWithRetry(staged, toAbs);
+  const move = (): void => {
+    assertPageNotLocked(fromAbs);
+    mkdirSync(dirname(toAbs), { recursive: true });
+    moveName(fromAbs, toAbs, label, sameEntry, onCreated);
+  };
+  if (sameEntry) withBothNames(fromAbs, toAbs, move);
+  else withNoteLock(fromAbs, move);
+}
+
+/**
+ * Run `fn`, which drops one of two names of a note because the other one
+ * stands, while no other writer can drop that one. Every caller takes the
+ * two locks in one order, so two moves of opposite direction do not wait
+ * for each other.
+ */
+function withBothNames<T>(a: string, b: string, fn: () => T): T {
+  const [first, second] = noteLockTarget(a) <= noteLockTarget(b) ? [a, b] : [b, a];
+  return withNoteLock(first, () => withNoteLock(second, fn));
+}
+
+/**
+ * The steps of {@link relocateFileBytes} under the note's lock. Whether the
+ * two names are one file is asked again here: another writer may have put a
+ * file of its own under the new name since the caller looked.
+ */
+function moveName(
+  fromAbs: string,
+  toAbs: string,
+  label: string,
+  sameEntry: boolean,
+  onCreated?: () => void,
+): void {
+  if (sameEntry && namesSameEntry(fromAbs, toAbs)) {
+    const from = lstatSync(fromAbs, { bigint: true });
+    const sameFile = sameIdentity(
+      identityOfStats(from),
+      identityOfStats(lstatSync(toAbs, { bigint: true })),
+    );
+    if (from.isSymbolicLink() && !sameFile) {
+      // A link that takes the name of the note it points to would leave no note.
+      throw occupied(label);
+    }
+    if (sameFile && areTwoNames(fromAbs, toAbs)) {
+      // What a move that stopped halfway leaves. Destroys nothing: the new
+      // name holds this very inode. Declared for the destructive-site census.
+      unlinkSync(fromAbs);
+    } else {
+      renameInPlace(fromAbs, toAbs, label);
+    }
   } else {
     linkOneName(fromAbs, toAbs, label);
+    onCreated?.();
     if (!existsSync(toAbs)) {
       throw new Error(`noteLifecycle: write of ${label} reported success but the file is absent`);
     }
@@ -828,6 +933,95 @@ export function relocateFileBytes(
     throw new Error(
       `noteLifecycle: relocation of ${label} reported success but the file is absent`,
     );
+  }
+}
+
+/** A change of letter case alone, by a third name; a failed one takes the third name back. */
+function renameInPlace(fromAbs: string, toAbs: string, label: string): void {
+  const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
+  linkOneName(fromAbs, staged, label);
+  try {
+    // Destroys nothing: `staged` is a second name for this very inode,
+    // so the bytes outlive the name being dropped here. Declared for the
+    // destructive-site census, which reads sites and not files.
+    unlinkSync(fromAbs);
+    renameWithRetry(staged, toAbs);
+  } catch (err) {
+    try {
+      if (!namesSameEntry(fromAbs, staged)) linkSync(staged, fromAbs);
+      // Destroys nothing: the old name holds the note again.
+      unlinkSync(staged);
+    } catch {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `${reason}; the note is also at ${posix.dirname(label)}/${basename(staged)}`,
+        {
+          cause: err,
+        },
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * Whether two paths of one file are two entries of their folders, so that
+ * the file outlives the drop of one. The folders are read rather than the
+ * paths compared: a file system that ignores letter case, or a folder
+ * reached through a link, gives one entry two spellings.
+ */
+function areTwoNames(a: string, b: string): boolean {
+  const [left, right] = [entryOf(a), entryOf(b)];
+  if (left === null || right === null) return false;
+  return left !== right || !namesSameEntry(dirname(a), dirname(b));
+}
+
+/** The name the folder lists for `path`, whatever case it is spelled in. */
+function entryOf(path: string): string | null {
+  const name = basename(path);
+  const entries = readdirSync(dirname(path));
+  if (entries.includes(name)) return name;
+  const folded = (s: string): string => s.toLowerCase().toUpperCase().normalize("NFC");
+  return entries.find((entry) => folded(entry) === folded(name)) ?? null;
+}
+
+/**
+ * Take back the name `toAbs` that a failed move of `fromAbs` made, and say
+ * for the report what stands there when it stays: a note that was moved
+ * after all, or text written to it since. Judged with `lstat`: a link whose
+ * target the new depth cannot see is still a name the move made.
+ */
+export function takeBackName(fromAbs: string, toAbs: string, toRel: string): string {
+  try {
+    if (lstatSync(toAbs, { throwIfNoEntry: false }) === undefined) return "";
+    return withBothNames(fromAbs, toAbs, () => {
+      // Asked under both locks: another move may have dropped either name.
+      if (lstatSync(toAbs, { throwIfNoEntry: false }) === undefined) return "";
+      if (!existsSync(fromAbs)) return `; the destination name ${toRel} holds the moved bytes`;
+      if (!holdsNothingOfItsOwn(toAbs, fromAbs)) {
+        return `; ${toRel} was changed meanwhile, so it stays as well`;
+      }
+      unlinkSync(toAbs);
+      return "";
+    });
+  } catch (cleanup) {
+    return (
+      `; the destination name ${toRel} was written before the fault and ` +
+      `could not be dropped either (${cleanup instanceof Error ? cleanup.message : String(cleanup)})`
+    );
+  }
+}
+
+/**
+ * Whether dropping the name `made`, made from `source` by a move, loses no
+ * text: it leads nowhere, is the same file, or holds the same bytes.
+ */
+function holdsNothingOfItsOwn(made: string, source: string): boolean {
+  if (!existsSync(made) || namesSameEntry(made, source)) return true;
+  try {
+    return readFileSync(made).equals(readFileSync(source));
+  } catch {
+    return false;
   }
 }
 
@@ -868,10 +1062,12 @@ export async function noteLifecycle(
   requireNoteRefreshOperations(input.refresh, "noteLifecycle");
   if (
     typeof effects?.snapshotGate !== "function" ||
-    typeof effects?.traceNoteDerivations !== "function"
+    typeof effects?.traceNoteDerivations !== "function" ||
+    typeof effects?.removeDerived !== "function"
   ) {
     throw new TypeError(
-      "noteLifecycle requires its effects (snapshotGate, traceNoteDerivations) from the entry",
+      "noteLifecycle requires its effects (snapshotGate, traceNoteDerivations, removeDerived) " +
+        "from the entry",
     );
   }
 
@@ -909,6 +1105,12 @@ export async function noteLifecycle(
   if (sourceStat === null || !sourceStat.isFile()) {
     throw new NoteLifecycleError("source_missing", `no note file at ${source.relPath}`);
   }
+  // Before the confirmation is asked for, so the plan refuses as the write does.
+  if (action === NOTE_LIFECYCLE_ACTION.delete) {
+    assertDeletableAtReach(source.abs);
+  }
+  // Every action drops the name the note has now; the plan is refused too.
+  assertNotKnownLocked(source.abs);
   const destination = resolveDestination(vault, input, source);
   // A destination that names the SAME entry as the source is not
   // occupied by anything - see {@link namesSameEntry}. That is the
@@ -1007,9 +1209,13 @@ export async function noteLifecycle(
   );
   if (apply) assertReferencesRead(unreadFiles);
 
-  const cascade = deleteLinked
+  const { cascade, evidence } = deleteLinked
     ? planCascade(vault, source.relPath, inboundFiles, reported, effects.traceNoteDerivations)
-    : null;
+    : { cascade: null, evidence: null };
+  // One locked page keeps the whole set, as the note itself does above.
+  if (cascade !== null && !isStoreOnly({ vault })) {
+    for (const rel of cascade.deletionSet.slice(1)) assertPageNotLocked(join(vault, rel));
+  }
 
   // The guard asserts what the operation will REMOVE. Without a cascade
   // that is one file and the number worth guarding is the collateral -
@@ -1063,9 +1269,50 @@ export async function noteLifecycle(
           // The reverse - derivations removed while the note they restate
           // survives - destroys the only copies of material nothing will
           // regenerate.
-          unlinkSync(source.abs);
+          //
+          // Each derived file is judged by the place it really has: all of
+          // them before the note goes, and each again right before its own
+          // removal, since the disk may change in between. A page the brain
+          // store holds has no place on disk.
+          if (!isStoreOnly({ vault })) {
+            for (const rel of derivedFiles) {
+              assertOutsideCore(vault, ensureInsideVault(join(vault, rel), vault));
+            }
+          }
+          assertOutsideCore(vault, source.abs);
+          try {
+            withNoteLock(source.abs, () => {
+              // Read again: the part may have been written since the plan.
+              assertDeletableAtReach(source.abs);
+              assertNotKnownLocked(source.abs);
+              unlinkSync(source.abs);
+            });
+          } catch (err) {
+            throwBusyNote(err, source);
+          }
+          // By path, with the reason. The paths are sorted, so the signals of
+          // the inbox go before the rules that rest on them.
+          const stayed = new Map<string, string>();
+          const holdsPart = unshownPartIn(vault);
           for (const rel of derivedFiles) {
-            unlinkSync(ensureInsideVault(join(vault, rel), vault));
+            const ground = evidence?.get(rel)?.find((signal) => stayed.has(signal));
+            if (ground !== undefined) {
+              stayed.set(rel, `it rests on ${ground}, which was not removed`);
+              continue;
+            }
+            try {
+              if (holdsPart(rel)) assertDeletableAtReach(join(vault, rel));
+              // Gone already is what the operation wants.
+              effects.removeDerived(vault, rel, effects.snapshotGate);
+            } catch (err) {
+              stayed.set(rel, (err as Error).message);
+            }
+          }
+          if (stayed.size > 0) {
+            throw new Error(
+              `${source.relPath} was removed, but ${stayed.size} page(s) derived from it stayed: ` +
+                [...stayed].map(([rel, reason]) => `${rel}: ${reason}`).join("; "),
+            );
           }
         },
         {
@@ -1113,6 +1360,8 @@ export async function noteLifecycle(
         cascade,
       );
     }
+    assertOutsideCore(vault, source.abs);
+    assertOutsideCore(vault, destination!.abs);
     relocateBytes(source, destination!, sameEntry);
     // The rewrite pass reports its write failures instead of throwing,
     // and this arm keeps going rather than rolling the move back. The
@@ -1256,6 +1505,14 @@ export async function noteLifecycle(
 }
 
 /**
+ * Whether the page at a path holds a part this caller is not shown. In the brain
+ * store such a page lies in the private partition and is withheld whole, and a
+ * file that still lies at its path says nothing about it.
+ */
+const unshownPartIn = (vault: string): ((rel: string) => boolean) =>
+  isStoreOnly({ vault }) ? () => false : (rel) => fileHoldsUnshownPart(join(vault, rel));
+
+/**
  * Split everything that references the note into the two lists
  * {@link NoteDeleteCascade} promises.
  *
@@ -1290,12 +1547,23 @@ function planCascade(
   inboundFiles: ReadonlyArray<string>,
   readable: (rel: string) => boolean,
   traceNoteDerivations: TraceNoteDerivations,
-): NoteDeleteCascade {
+): {
+  readonly cascade: NoteDeleteCascade;
+  /** The signals each rule rests on, by path. */
+  readonly evidence: ReadonlyMap<string, ReadonlyArray<string>>;
+} {
   // A page the caller may not read is neither deleted nor reported, as in
-  // a vault without it.
-  const traced = traceNoteDerivations(vault, sourceRel).filter((entry) => readable(entry.path));
+  // a vault without it. One that holds a part this caller is not shown is not
+  // deleted either, and the rules that rest on it stay with it.
+  const holdsPart = unshownPartIn(vault);
+  const traced = traceNoteDerivations(
+    vault,
+    sourceRel,
+    (rel) => readable(rel) && !holdsPart(rel),
+  ).filter((entry) => readable(entry.path));
   const derived = traced
     .filter((entry) => entry.deletable && entry.structuredProvenance)
+    .filter((entry) => !holdsPart(entry.path))
     .map((entry) => entry.path)
     // The note itself is never a Brain page, but a fold that ever
     // returned it would otherwise put it in the set twice.
@@ -1306,11 +1574,14 @@ function planCascade(
   const reported = new Set<string>();
   for (const rel of inboundFiles) if (!deleting.has(rel)) reported.add(rel);
   for (const entry of traced) if (!deleting.has(entry.path)) reported.add(entry.path);
-  return Object.freeze({
-    deletionSet,
-    reportedFiles: Object.freeze([...reported].toSorted()),
-    scannedScope: DERIVED_SET_SCOPE,
-  });
+  return {
+    cascade: Object.freeze({
+      deletionSet,
+      reportedFiles: Object.freeze([...reported].toSorted()),
+      scannedScope: DERIVED_SET_SCOPE,
+    }),
+    evidence: new Map(traced.map((entry) => [entry.path, entry.evidence])),
+  };
 }
 
 /**

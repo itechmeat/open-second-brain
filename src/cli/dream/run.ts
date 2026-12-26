@@ -482,6 +482,7 @@ async function runOnePass(
   // model work what is left of the catch-up budget instead, and the pass
   // its own safeguard after it.
   const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, place.configPath, process.env);
+  const guardedAt = performance.now();
   const runSafeguard =
     catchUpLeftMs === undefined ? createSafeguard({ operation: OPERATION.dream, timeoutMs }) : null;
   const deadlineMs =
@@ -502,8 +503,13 @@ async function runOnePass(
           ...(deadlineMs !== undefined ? { deadlineMs } : {}),
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
         });
-  // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-  const boardReads = (await readBoardDreamLogs(vault, board)) ?? undefined;
+  // The board's reads of this machine's session logs (never throws; change task-board), bounded
+  // by what is left of the pass: of the run's safeguard, or of the pass's own after a catch-up.
+  const leftMs =
+    timeoutMs === null || runSafeguard === null
+      ? timeoutMs
+      : timeoutMs - (performance.now() - guardedAt);
+  const boardReads = (await readBoardDreamLogs(vault, { ...board, leftMs })) ?? undefined;
   const safeguard = runSafeguard ?? createSafeguard({ operation: OPERATION.dream, timeoutMs });
   const agentAnswered = closedQuestions?.agent?.answered ?? 0;
   const report = {

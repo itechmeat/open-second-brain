@@ -210,6 +210,34 @@ describe("o2b brain hallways promote", () => {
     );
   });
 
+  test("an open entity gets no link to a private one it was seen with", async () => {
+    seedPair(3);
+    const promote = async (key: string): Promise<Record<string, unknown>> => {
+      const out = await runCli(["brain", "hallways", "promote", "symbol", key, "--json"], {
+        env: env(),
+      });
+      expect(out.returncode).toBe(0);
+      return JSON.parse(out.stdout) as Record<string, unknown>;
+    };
+    const page = (slug: string) => join(vault, "Brain", "entities", "symbol", `${slug}.md`);
+    const hidden = "ent-symbol-payloadregistry";
+    const open = "ent-symbol-sessionstore";
+    await promote("PayloadRegistry");
+    const text = readFileSync(page(hidden), "utf8");
+    writeFileSync(page(hidden), text.replace("---\n", "---\nvisibility: private\n"));
+
+    expect(await promote("SessionStore")).toMatchObject({
+      related: [],
+      left_out_private: [hidden],
+    });
+    expect(readFileSync(page(open), "utf8")).not.toContain("payloadregistry");
+    // The private page may name the open one, and two private ones each other.
+    expect(await promote("PayloadRegistry")).toMatchObject({ related: [open] });
+    const shown = readFileSync(page(open), "utf8");
+    writeFileSync(page(open), shown.replace("---\n", "---\nvisibility: private\n"));
+    expect(await promote("SessionStore")).toMatchObject({ related: [hidden] });
+  });
+
   test("a lowered threshold admits a key the default refuses (--min-sessions)", async () => {
     seedPair(2);
 

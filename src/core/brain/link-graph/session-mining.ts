@@ -55,7 +55,12 @@
  * seed keeps the ledger itself from growing on every re-import.
  */
 
-import { privateRegionTexts, redactRawOutput, redactSpecifierCredentials } from "../../redactor.ts";
+import {
+  privateRegionTexts,
+  REDACTION_PLACEHOLDER,
+  redactRawOutput,
+  redactSpecifierCredentials,
+} from "../../redactor.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ContinuityRecordKind } from "../../audit/continuity/types.ts";
 import { isoSecondAt, MINED_KEY_MAX_LENGTH } from "../../paths/index.ts";
@@ -303,6 +308,8 @@ const CREDENTIAL_QUERY_PARAM_RE = new RegExp(
 /** Whether a candidate should be refused as secret-shaped (see module header). */
 export function isSecretShapedMention(family: SessionMiningFamily, raw: string): boolean {
   if (family === "url") {
+    // A login link the import has taken the value out of already.
+    if (raw.includes(REDACTION_PLACEHOLDER)) return true;
     if (redactSpecifierCredentials(raw) !== raw) return true;
     if (CREDENTIAL_QUERY_PARAM_RE.test(raw)) return true;
     // The house token pass is the catch-all: a vendor-prefixed,
@@ -421,6 +428,8 @@ function scanTurn(text: string, home: string): TurnScan {
       cursor = Math.max(cursor, to);
     }
     masked += inner.slice(cursor);
+    // What the capture hid already stays a refusal in the count.
+    secretRefused += masked.split(REDACTION_PLACEHOLDER).length - 1;
     for (const token of codeTokens(masked)) {
       if (HAS_LETTER_RE.test(token) && hasCodeCue(token)) push("symbol", token);
     }
@@ -430,6 +439,7 @@ function scanTurn(text: string, home: string): TurnScan {
     claimed.push(span);
     if (overlaps(span, claimed.slice(0, -1))) continue;
     const content = m[1]!.trim();
+    if (content === REDACTION_PLACEHOLDER) secretRefused++;
     if (IDENTIFIER_SHAPE_RE.test(content) && HAS_LETTER_RE.test(content) && hasCodeCue(content)) {
       push("symbol", content);
     }

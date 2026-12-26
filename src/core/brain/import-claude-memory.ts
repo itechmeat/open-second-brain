@@ -26,6 +26,7 @@ import { claudeMemoryBackend } from "./agent-backend/claude.ts";
 import type { MemorySourceBackend } from "./agent-backend/types.ts";
 import { BRAIN_PREFERENCES_REL } from "./path-constants.ts";
 import { preferencePath } from "./paths.ts";
+import { refusalOfWriters } from "../path-safety.ts";
 import {
   preferencePresence,
   resolvedOwnerFor,
@@ -263,6 +264,13 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
         });
         return;
       }
+      // A page closed to writers is named, in a dry run too; the others are
+      // written.
+      const refusal = storeOnly ? null : refusalOfWriters(opts.vault, prefFile);
+      if (refusal !== null) {
+        skipped.push({ basename: entryKey, reason: refusal });
+        return;
+      }
       // Render BEFORE any plan row exists. A render that refuses THIS entry -
       // a name whose slug fails the one shared tag rule, e.g. a purely
       // numeric memory name (t_11ee559f) - is a per-entry data problem like a
@@ -433,9 +441,9 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
     saveManifest(opts.vault, { version: 1, imports: newImports });
 
     const counts = {
-      created: plans.filter((p) => p.action === "CREATE").length,
-      updated: plans.filter((p) => p.action === "UPDATE").length,
-      recreated: plans.filter((p) => p.action === "RECREATE").length,
+      created: applied.filter((p) => p.action === "CREATE").length,
+      updated: applied.filter((p) => p.action === "UPDATE").length,
+      recreated: applied.filter((p) => p.action === "RECREATE").length,
       skipped_unchanged: skippedUnchanged.length,
       skipped_non_feedback: skipped.length,
       conflicts: conflicts.length,

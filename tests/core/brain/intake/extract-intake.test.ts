@@ -398,3 +398,33 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
     expect(listEntities(vault)).toHaveLength(0);
   });
 });
+
+describe("intakeExtraction - a private source", () => {
+  test("the entity page it creates does not name the note, and names the open one beside it", () => {
+    seed("Health/visit.md");
+    writeFileSync(join(vault, "Health/visit.md"), "---\nvisibility: private\n---\nx\n");
+    const base = opts("a");
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
+      ...base,
+      provenance: {
+        level: "stated",
+        sources: ["[[Health/visit.md]]", ...base.provenance.sources],
+        premises: [],
+      },
+    });
+    const entity = getEntity(vault, { category: "concept", query: "Restaking" })!;
+    expect(entity.body).not.toContain("visit");
+    expect(entity.body).toContain(DEFAULT_SOURCE);
+  });
+
+  test("the only source: the page has no source section", () => {
+    seed("Health/visit.md");
+    writeFileSync(join(vault, "Health/visit.md"), "---\nvisibility: private\n---\nx\n");
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
+      ...opts("a"),
+      provenance: { level: "stated", sources: ["[[Health/visit.md]]"], premises: [] },
+    });
+    const entity = getEntity(vault, { category: "concept", query: "Restaking" })!;
+    expect(entity.body.trim()).toBe("# Restaking");
+  });
+});

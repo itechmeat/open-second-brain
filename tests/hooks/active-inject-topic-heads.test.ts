@@ -28,6 +28,7 @@ import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
+import { homeConfig, linkProject } from "../helpers/link-project.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -54,7 +55,7 @@ beforeEach(() => {
   mkdirSync(join(vault, "Brain"), { recursive: true });
   // The project pointer names the serving vault: the project axis of
   // the scoped rules resolves the same way.
-  writeFileSync(join(projectDir, ".o2b-vault.json"), JSON.stringify({ vault }));
+  linkProject(projectDir, vault, homeConfig(configHome));
 });
 
 afterEach(async () => {

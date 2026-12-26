@@ -151,6 +151,7 @@ function pathScanOptions(path: string, options: ShardFileOptions | undefined): S
     ...(options?.partitionRoot !== undefined ? { partitionRoot: options.partitionRoot } : {}),
     ...(options?.storesStateDir !== undefined ? { storesStateDir: options.storesStateDir } : {}),
     ...(scanTrust !== undefined ? { trust: scanTrust } : {}),
+    ...(options?.passOver !== undefined ? { passOver: options.passOver } : {}),
   };
 }
 

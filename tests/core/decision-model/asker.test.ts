@@ -269,6 +269,24 @@ describe("the asker through the door", () => {
     asker.close();
   });
 
+  test("a private record is not asked of a model on this machine behind a proxy", async () => {
+    const dir = tempRoot("o2b-asker-proxied-");
+    const provider = new FakeDecisionProvider({ answer: () => 0.9 });
+    const local = flatConfig({ decision_model_base_url: "http://127.0.0.1:9/v1" });
+    const request = { ...requestOf("topic_route", "route_0"), privateRecord: true };
+    for (const [env, asked] of [
+      [ENV, true],
+      [{ ...ENV, HTTP_PROXY: "http://proxy.example:3128" }, false],
+    ] as const) {
+      provider.requests.length = 0;
+      const asker = openDecisionAsker(context(dir, local, { provider, env }));
+      expect(asker.mayShare("topic_route", true)).toBe(asked);
+      expect((await asker.ask(request)).requests).toBe(asked ? 1 : 0);
+      expect(provider.requests).toHaveLength(asked ? 1 : 0);
+      asker.close();
+    }
+  });
+
   test("a malformed request throws TypeError naming the field with nothing sent", async () => {
     const dir = tempRoot("o2b-asker-bad-");
     const provider = new FakeDecisionProvider();

@@ -69,6 +69,7 @@ export interface RulesPreferencePagesGroup
     Pick<
       typeof import("./preference-store.ts"),
       | "PREFERENCE_TEXT_FIELD"
+      | "holdsRuleRetiredUnused"
       | "isRetiredEntry"
       | "preferenceLockTarget"
       | "preferencesStoreOnly"
@@ -106,7 +107,12 @@ export interface RulesPreferencesGroup
     >,
     Pick<
       typeof import("./preference-txn.ts"),
-      "BRAIN_COLLISION_KIND" | "BrainCollisionError" | "noRevisionRewind" | "writePreferenceTxn"
+      | "BRAIN_COLLISION_KIND"
+      | "BrainCollisionError"
+      | "noForgottenReturn"
+      | "noRevisionRewind"
+      | "noUntrustedReplace"
+      | "writePreferenceTxn"
     >,
     Pick<
       typeof import("./preferences-collect.ts"),
@@ -181,8 +187,14 @@ export interface RulesChecksGroup
     Pick<typeof import("./commitment.ts"), "readCommitmentTier" | "validateCommitmentTier">,
     Pick<
       typeof import("./confidence.ts"),
-      "BAND_RANK" | "computeConfidence" | "rebandConfidence"
+      "BAND_RANK" | "computeConfidence" | "evidenceShown" | "rebandConfidence"
     > {}
+
+/** The evidence figures operation group: what a reader that serves a rule needs of the checks. */
+export interface RulesEvidenceFiguresGroup extends Pick<
+  typeof import("./confidence.ts"),
+  "evidenceShown"
+> {}
 
 /** The vault map operation group. */
 export interface RulesVaultMapGroup extends Pick<
@@ -247,7 +259,10 @@ export interface RulesEvidenceGroup
       | "isApplyEvidenceTargetPresent"
     >,
     Pick<typeof import("./evidence.ts"), "matchEvidenceForSlug">,
-    Pick<typeof import("./evidence-read.ts"), "privateEvidenceCounts" | "readEvidenceDays">,
+    Pick<
+      typeof import("./evidence-read.ts"),
+      "privateEvidenceCounts" | "readEvidenceDays" | "readStoreEvidence"
+    >,
     Pick<typeof import("./most-applied.ts"), "computeMostApplied">,
     Pick<
       typeof import("./pref-audit.ts"),
@@ -518,6 +533,19 @@ export interface RulesDreamPassGroup
     >,
     Pick<typeof import("./trust/self-approval-guardrail.ts"), "applySelfApprovalGuardrail"> {}
 
+/** The restore operation group: what the records say of a retirement, and the write that ends it. */
+export interface RulesRestoreGroup extends Pick<
+  typeof import("./restore.ts"),
+  "readRetirement" | "restoreRule"
+> {}
+
+/** The restoreReads read group: what the plan of a restore reads of the uses of a rule. */
+export interface RulesRestoreReadsGroup
+  extends
+    Pick<typeof import("./evidence-read.ts"), "privateEvidenceCounts" | "readStoreEvidence">,
+    Pick<typeof import("./evidence.ts"), "matchEvidenceForSlug">,
+    Pick<typeof import("./preference-store.ts"), "preferencesStoreOnly"> {}
+
 /** The dreamScan read group: the parsers and folds of one scan of the memory pages. */
 export interface RulesDreamScanGroup
   extends
@@ -589,6 +617,7 @@ export interface RulesDiagnosticReadsGroup
       | "storeMemoryPage"
       | "storeRecordPages"
     >,
+    Pick<typeof import("./preference-store.ts"), "holdsRuleRetiredUnused">,
     Pick<
       typeof import("./preference.ts"),
       | "BrainStatusFolderMismatchError"
@@ -632,6 +661,7 @@ export interface RulesGroups {
   readonly gates: RulesGatesGroup;
   readonly documentDeny: RulesDocumentDenyGroup;
   readonly checks: RulesChecksGroup;
+  readonly evidenceFigures: RulesEvidenceFiguresGroup;
   readonly vaultMap: RulesVaultMapGroup;
   readonly subjects: RulesSubjectsGroup;
   readonly evidence: RulesEvidenceGroup;
@@ -651,6 +681,8 @@ export interface RulesGroups {
   readonly preferenceText: RulesPreferenceTextGroup;
   readonly personRules: RulesPersonRulesGroup;
   readonly dreamPass: RulesDreamPassGroup;
+  readonly restore: RulesRestoreGroup;
+  readonly restoreReads: RulesRestoreReadsGroup;
   readonly dreamScan: RulesDreamScanGroup;
   readonly upkeepScan: RulesUpkeepScanGroup;
   readonly upkeepRecords: RulesUpkeepRecordsGroup;
@@ -681,6 +713,7 @@ export interface RulesHandle {
   gates(): Promise<RulesGatesGroup>;
   documentDeny(): Promise<RulesDocumentDenyGroup>;
   checks(): Promise<RulesChecksGroup>;
+  evidenceFigures(): Promise<RulesEvidenceFiguresGroup>;
   vaultMap(): Promise<RulesVaultMapGroup>;
   subjects(): Promise<RulesSubjectsGroup>;
   evidence(): Promise<RulesEvidenceGroup>;
@@ -700,6 +733,8 @@ export interface RulesHandle {
   preferenceText(): Promise<RulesPreferenceTextGroup>;
   personRules(): Promise<RulesPersonRulesGroup>;
   dreamPass(): Promise<RulesDreamPassGroup>;
+  restore(): Promise<RulesRestoreGroup>;
+  restoreReads(): Promise<RulesRestoreReadsGroup>;
   dreamScan(): Promise<RulesDreamScanGroup>;
   upkeepScan(): Promise<RulesUpkeepScanGroup>;
   upkeepRecords(): Promise<RulesUpkeepRecordsGroup>;
@@ -791,6 +826,7 @@ export function openRules(): RulesHandle {
         storePreferencePages: preferencePageWrite.storePreferencePages,
         writePreferencePageText: preferencePageWrite.writePreferencePageText,
         PREFERENCE_TEXT_FIELD: preferenceStore.PREFERENCE_TEXT_FIELD,
+        holdsRuleRetiredUnused: preferenceStore.holdsRuleRetiredUnused,
         isRetiredEntry: preferenceStore.isRetiredEntry,
         preferenceLockTarget: preferenceStore.preferenceLockTarget,
         preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
@@ -831,6 +867,8 @@ export function openRules(): RulesHandle {
         BRAIN_COLLISION_KIND: preferenceTxn.BRAIN_COLLISION_KIND,
         BrainCollisionError: preferenceTxn.BrainCollisionError,
         noRevisionRewind: preferenceTxn.noRevisionRewind,
+        noForgottenReturn: preferenceTxn.noForgottenReturn,
+        noUntrustedReplace: preferenceTxn.noUntrustedReplace,
         writePreferenceTxn: preferenceTxn.writePreferenceTxn,
         PREFERENCE_ID_PREFIX: preferencesCollect.PREFERENCE_ID_PREFIX,
         collectPreferencePages: preferencesCollect.collectPreferencePages,
@@ -914,7 +952,14 @@ export function openRules(): RulesHandle {
         validateCommitmentTier: commitment.validateCommitmentTier,
         BAND_RANK: confidence.BAND_RANK,
         computeConfidence: confidence.computeConfidence,
+        evidenceShown: confidence.evidenceShown,
         rebandConfidence: confidence.rebandConfidence,
+      };
+    },
+    async evidenceFigures(): Promise<RulesEvidenceFiguresGroup> {
+      const confidence = await import("./confidence.ts");
+      return {
+        evidenceShown: confidence.evidenceShown,
       };
     },
     async vaultMap(): Promise<RulesVaultMapGroup> {
@@ -1001,6 +1046,7 @@ export function openRules(): RulesHandle {
         matchEvidenceForSlug: evidence.matchEvidenceForSlug,
         privateEvidenceCounts: evidenceRead.privateEvidenceCounts,
         readEvidenceDays: evidenceRead.readEvidenceDays,
+        readStoreEvidence: evidenceRead.readStoreEvidence,
         computeMostApplied: mostApplied.computeMostApplied,
         PREF_AUDIT_GRAMMAR: prefAudit.PREF_AUDIT_GRAMMAR,
         readPrefAudit: prefAudit.readPrefAudit,
@@ -1356,6 +1402,26 @@ export function openRules(): RulesHandle {
         applySelfApprovalGuardrail: trustSelfApprovalGuardrail.applySelfApprovalGuardrail,
       };
     },
+    async restore(): Promise<RulesRestoreGroup> {
+      const restore = await import("./restore.ts");
+      return {
+        readRetirement: restore.readRetirement,
+        restoreRule: restore.restoreRule,
+      };
+    },
+    async restoreReads(): Promise<RulesRestoreReadsGroup> {
+      const [evidenceRead, evidence, preferenceStore] = await Promise.all([
+        import("./evidence-read.ts"),
+        import("./evidence.ts"),
+        import("./preference-store.ts"),
+      ]);
+      return {
+        privateEvidenceCounts: evidenceRead.privateEvidenceCounts,
+        readStoreEvidence: evidenceRead.readStoreEvidence,
+        matchEvidenceForSlug: evidence.matchEvidenceForSlug,
+        preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
+      };
+    },
     async dreamScan(): Promise<RulesDreamScanGroup> {
       const [lifecycleTombstoneRead, memoryPages, preference, signal] = await Promise.all([
         import("./lifecycle/tombstone-read.ts"),
@@ -1448,6 +1514,7 @@ export function openRules(): RulesHandle {
         lessonsPromotion,
         memoryPageRecords,
         memoryPages,
+        preferenceStore,
         preference,
         ruleSubjectStore,
         ruleSubjectSummary,
@@ -1465,6 +1532,7 @@ export function openRules(): RulesHandle {
         import("./lessons-promotion.ts"),
         import("./memory-page-records.ts"),
         import("./memory-pages.ts"),
+        import("./preference-store.ts"),
         import("./preference.ts"),
         import("./rule-subject-store.ts"),
         import("./rule-subject-summary.ts"),
@@ -1493,6 +1561,7 @@ export function openRules(): RulesHandle {
         signalPageRaw: memoryPages.signalPageRaw,
         storeMemoryPage: memoryPages.storeMemoryPage,
         storeRecordPages: memoryPages.storeRecordPages,
+        holdsRuleRetiredUnused: preferenceStore.holdsRuleRetiredUnused,
         BrainStatusFolderMismatchError: preference.BrainStatusFolderMismatchError,
         parsePreference: preference.parsePreference,
         parsePreferenceMeta: preference.parsePreferenceMeta,

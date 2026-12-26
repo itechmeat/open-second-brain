@@ -27,6 +27,8 @@ setup
   flag --config string
   flag --apply boolean
   flag --yes boolean
+  flag --read-only boolean
+  flag --allow-writes boolean
   flag --json boolean
 doctor
   runnable
@@ -35,7 +37,7 @@ doctor
   flag --config string
   flag --repo string
   flag --readiness boolean
-  flag --json boolean inherited
+  flag --json boolean
 doctor selftest
   summary Init, index, write, search and concurrent writes on a throwaway vault and search store
   flag --json boolean inherited
@@ -61,6 +63,7 @@ mcp
   flag --repo string
   flag --scope string
   flag --writer-only boolean
+  flag --read-only boolean
   flag --tool-profile string
   flag --host-target string
   flag --harness string
@@ -70,12 +73,22 @@ mcp
   flag --max-tools string
   flag --json boolean inherited
 mcp token
-  summary Mint, rotate, revoke, or list per-agent MCP tokens
+  summary Mint, limit, rotate, revoke, or list per-agent MCP tokens
   flag --json boolean inherited
 mcp token mint
   summary Mint one named token; the material is shown exactly once
   flag --agent string
   flag --name string
+  flag --access string
+  flag --expires string
+  flag --vault string
+  flag --config string
+  flag --json boolean inherited
+mcp token limit
+  summary Change what one named token may do and when it ends
+  flag --name string
+  flag --access string
+  flag --expires string
   flag --vault string
   flag --config string
   flag --json boolean inherited
@@ -120,6 +133,53 @@ mcp shared handover
   flag --socket string
   flag --config string
   flag --json boolean inherited
+mcp http
+  summary Run the network server in the background: start, stop, restart, status, logs
+  flag --json boolean inherited
+mcp http start
+  summary Start the HTTP server detached from this terminal
+  flag --host string
+  flag --port string
+  flag --vault string
+  flag --config string
+  flag --repo string
+  flag --scope string
+  flag --writer-only boolean
+  flag --read-only boolean
+  flag --tool-profile string
+  flag --allow-tool string-array
+  flag --disable-tool string-array
+  flag --max-tools string
+  flag --json boolean inherited
+mcp http stop
+  summary Let the background server finish its requests and end
+  flag --json boolean inherited
+mcp http restart
+  summary Stop it and start the installed version with the same arguments
+  flag --json boolean inherited
+mcp http status
+  summary Show the background server: pid, address, versions
+  flag --json boolean
+mcp http logs
+  summary Print the background server's log
+  flag --lines string
+  flag --follow boolean
+  flag --json boolean inherited
+mcp http serve
+  summary The server itself (run by the service manager)
+  flag --host string
+  flag --port string
+  flag --vault string
+  flag --config string
+  flag --repo string
+  flag --scope string
+  flag --writer-only boolean
+  flag --read-only boolean
+  flag --tool-profile string
+  flag --allow-tool string-array
+  flag --disable-tool string-array
+  flag --max-tools string
+  flag --json boolean inherited
 version
   summary Print the installed Open Second Brain version
   flag --json boolean inherited
@@ -139,6 +199,8 @@ install
   flag --apply boolean
   flag --check boolean
   flag --yes boolean
+  flag --read-only boolean
+  flag --allow-writes boolean
   flag --json boolean
   flag --friction boolean
   flag --base string
@@ -678,10 +740,14 @@ brain source
   summary Manage read-only recall sources of the active vault
   flag --json boolean inherited
 brain forget-source
-  summary Find and delete entries derived from an exact source file (dry-run by default)
+  summary Find and delete entries derived from an exact source file, or from every file of a folder (dry-run by default)
   flag --vault string
   flag --confirm boolean
   flag --include-originals boolean
+  flag --folder boolean
+  flag --expect-hash string
+  flag --expect string
+  flag --strict boolean
   flag --json boolean
 brain batch-plan
   summary Plan a large-folder ingest into bounded parallel batches (skips unchanged sources)
@@ -773,7 +839,7 @@ brain ideas
   summary Ranked next-direction candidates from open loops
   flag --json boolean inherited
 brain entity
-  summary Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge
+  summary Canonical entity registry: set, get, list, relate, archive, distinct, prune, lexicon, merge
   flag --json boolean inherited
 brain session-hook
   summary Capture runtime lifecycle hook payloads
@@ -809,6 +875,11 @@ brain rules classify
 brain rules check
   summary Hold back from About me the person rules that name a project or hold machine text
   flag --dry-run boolean
+  flag --json boolean inherited
+brain rules restore
+  summary List the rules the pass retired before a use of them had arrived; --apply brings them back, as the owner
+  flag --apply boolean
+  flag --expect-hash string
   flag --json boolean inherited
 brain repair
   summary Content repairs of the brain: list the rules, run them now or as a dry run, undo what they did, or withdraw a store requirement
@@ -1315,6 +1386,26 @@ brain lessons refresh-blocks
   flag --force boolean
   flag --vault string
   flag --json boolean inherited
+brain redaction
+  summary Words the owner declares to be hidden in exports and stored rows
+  flag --json boolean inherited
+brain redaction list
+  summary Show the declared patterns and which cannot be used
+  flag --config string
+  flag --json boolean
+brain redaction add
+  summary Declare one pattern, with its exceptions
+  flag --except string-array
+  flag --config string
+  flag --json boolean
+brain redaction remove
+  summary Remove one pattern by its number
+  flag --config string
+  flag --json boolean
+brain redaction check
+  summary Show what the list hides in a text
+  flag --config string
+  flag --json boolean
 decision-model
   summary Inspect the optional decision-model feature (off unless enabled with a key)
   flag --json boolean inherited
@@ -1421,6 +1512,7 @@ search index
   flag --progress boolean
   flag --freshen string
   flag --freshen-state string
+  flag --unrecorded boolean
   flag --json boolean inherited
 search reindex
   summary Rebuild the search index
@@ -1436,6 +1528,8 @@ search reindex
   flag --interval string
   flag --format string
   flag --self-heal string
+  flag --unrecorded boolean
+  flag --skip-unreadable boolean
   flag --json boolean inherited
 search watch
   summary Watch the vault and incrementally sync the index on .md edits
@@ -1456,6 +1550,17 @@ search provider
   flag --json boolean inherited
 search expand
   summary Drill a search card into the fuller note and its raw chunk transcript
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --chunk string
+  flag --raw-limit string
+  flag --cursor string
+  flag --section string
+  flag --agent-scope string
+  flag --visibility string-array
+  flag --session-scope string
+  flag --project-scope string
   flag --json boolean inherited
 search focus
   summary Set, show, or clear the session recall focus bias
@@ -1515,6 +1620,33 @@ search vector-backfill
   flag --json boolean inherited
 search event-anchor-backfill
   summary Resolve event anchors for indexed documents that have none (dry-run unless --apply)
+  flag --json boolean inherited
+search properties
+  summary List the frontmatter keys of the notes (no store records) a search can filter by, with types, values and page counts (--key lists every value of one key)
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --visibility string-array
+  flag --agent-scope string
+  flag --session-scope string
+  flag --project-scope string
+  flag --limit string
+  flag --cursor string
+  flag --key string
+  flag --min-count string
+  flag --json boolean inherited
+search comments
+  summary List path, line and text of the HTML comments in the notes (no store records), outside code fences (--text keeps those that hold a text)
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --visibility string-array
+  flag --agent-scope string
+  flag --session-scope string
+  flag --project-scope string
+  flag --limit string
+  flag --cursor string
+  flag --text string
   flag --json boolean inherited
 vault
   summary Vault scope and profile verbs

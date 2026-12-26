@@ -81,7 +81,7 @@ afterEach(() => {
 
 /** A finished traced run: its exit code, its output and the modules it resolved. */
 interface TracedRun {
-  readonly exitCode: number;
+  readonly exitCode: number | null;
   readonly stdout: string;
   readonly stderr: string;
   /** Repo-relative POSIX paths of the modules the process resolved. */

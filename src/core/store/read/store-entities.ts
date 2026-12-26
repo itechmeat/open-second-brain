@@ -44,6 +44,7 @@ import {
   SIGNAL_KIND,
 } from "../constants.ts";
 import type { StorePartition } from "../../store-engine/index.ts";
+import { recordsSeenShards, withoutSeenRecording } from "../seen-shards.ts";
 import { isPrivateFrontmatter } from "../private-page.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
 import { foldPinned, type PinnedFold } from "../fold-pinned.ts";
@@ -197,6 +198,8 @@ export interface StoreEntities {
 
 interface Cached {
   readonly fingerprint: string;
+  /** Whether the read recorded its shards as seen; one that has to does not take another's word. */
+  readonly recorded: boolean;
   readonly entities: StoreEntities;
 }
 
@@ -505,7 +508,9 @@ export function readEntitiesOf(
     cached === undefined ? null : pendingBlobStampLines(store.root, cached.entities.pendingBlobs);
   const shardStamp = fingerprintOf(store);
   const fingerprint = cachedLines === null ? null : `${shardStamp}\n${cachedLines}`;
-  if (cached !== undefined && cached.fingerprint === fingerprint) return cached.entities;
+  const recorded = recordsSeenShards();
+  const isEnough = cached !== undefined && (cached.recorded || !recorded);
+  if (isEnough && cached.fingerprint === fingerprint) return cached.entities;
   // A checkpoint that throws (a hook deadline) leaves nothing cached.
   const entities = build(store, options.checkpoint);
   // A shard unreadable for a moment (a Windows sharing violation) keeps its
@@ -519,7 +524,7 @@ export function readEntitiesOf(
   // rebuilt on the next read.
   const blobLines = pendingBlobStampLines(store.root, entities.pendingBlobs);
   if (entities.unreadable.length === 0 && blobLines !== null)
-    cache.set(store.root, { fingerprint: `${shardStamp}\n${blobLines}`, entities });
+    cache.set(store.root, { fingerprint: `${shardStamp}\n${blobLines}`, recorded, entities });
   else cache.delete(store.root);
   return entities;
 }
@@ -591,6 +596,11 @@ export function readStoreEntities(
 ): StoreEntities | null {
   const store = configuredStore(configPath);
   return store === null ? null : readEntitiesOf(store, options);
+}
+
+/** {@link readStoreEntities} for a surface that writes nothing: no shard is recorded as seen. */
+export function lookAtStoreEntities(configPath?: string): StoreEntities | null {
+  return withoutSeenRecording(() => readStoreEntities(configPath));
 }
 
 /**

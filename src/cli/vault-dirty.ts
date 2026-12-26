@@ -4,8 +4,7 @@
  * modified, added or untracked.
  *
  * The one git subprocess in the module follows the `git/reader.ts`
- * precedent (`execFileSync("git", ["-C", repo], ...)`, quiet stderr,
- * bounded buffer). Unlike the reader, this module is NOT fail-soft: a
+ * precedent (the call of `gitFolderCall`, quiet stderr, bounded buffer). Unlike the reader, this module is NOT fail-soft: a
  * gate that silently reported "clean" for a vault whose dirtiness it
  * could not measure would be the exact failure the verb exists to
  * prevent, so a vault that is not a git worktree, a vault its enclosing
@@ -30,8 +29,10 @@
  * vault nested inside a larger repository lints exactly its own dirt.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, type StdioOptions } from "node:child_process";
 import { isAbsolute, relative, resolve, sep } from "node:path";
+
+import { gitFolderCall, repositoryFiltersOff } from "../core/paths/index.ts";
 
 /** The refusal for a vault whose dirtiness git cannot measure. */
 export class VaultDirtyError extends Error {
@@ -64,6 +65,51 @@ function firstLine(err: unknown): string {
   return message.split("\n")[0] ?? message;
 }
 
+/** The output of `git <args>` in the vault; throws when git exits non-zero. */
+function git(vault: string, args: ReadonlyArray<string>): string {
+  const call = gitFolderCall(resolve(vault), args, process.env);
+  // It points `git config` at another file, and `git status` does not read it.
+  const { GIT_CONFIG: _, ...env } = call.env;
+  const stdio: StdioOptions = ["ignore", "pipe", "ignore"];
+  return execFileSync("git", call.args, {
+    encoding: "utf8",
+    env,
+    stdio,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
+/**
+ * The options that turn the content filters of the repository off. One whose
+ * name cannot be repeated exactly cannot be turned off, so the whole reading
+ * is refused.
+ */
+function withoutRepositoryFilters(vault: string): ReadonlyArray<string> {
+  let listed: string[];
+  try {
+    // All of it at once, as `git status` reads it: a setting of one file can
+    // meet the condition under which another one includes a third.
+    const list = ["config", "--includes", "--show-scope", "-z", "--name-only", "--list"];
+    listed = git(vault, list).split("\0");
+  } catch (err) {
+    throw new VaultDirtyError(
+      "git did not list the settings of the repository with their scope, which takes git 2.26 or " +
+        `later; name pages explicitly with --paths instead (${firstLine(err)})`,
+    );
+  }
+  const settings: Array<readonly [string, string]> = [];
+  // Scope and key in turn.
+  for (let at = 0; at + 1 < listed.length; at += 2) settings.push([listed[at]!, listed[at + 1]!]);
+  const { options, refused } = repositoryFiltersOff(settings);
+  if (refused !== null) {
+    throw new VaultDirtyError(
+      `the repository configures a content filter under the key ${JSON.stringify(refused)}, which ` +
+        "git would run and this check cannot turn off; name pages explicitly with --paths instead",
+    );
+  }
+  return options;
+}
+
 /**
  * Every git-dirty Markdown path under `vault`, vault-relative with POSIX
  * separators: modified, added (staged), renamed and untracked. Deleted
@@ -75,11 +121,7 @@ export function listDirtyMarkdownPaths(vault: string): ReadonlyArray<string> {
   // a clean one, and the refusal must name the condition rather than
   // read as a clean pass.
   try {
-    const inside = execFileSync(
-      "git",
-      ["-C", resolve(vault), "rev-parse", "--is-inside-work-tree"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 },
-    ).trim();
+    const inside = git(vault, ["rev-parse", "--is-inside-work-tree"]).trim();
     if (inside !== "true") throw new Error(`git answered ${JSON.stringify(inside)}`);
   } catch (err) {
     throw new VaultDirtyError(`${NOT_A_WORKTREE_MESSAGE} (${firstLine(err)})`);
@@ -95,9 +137,7 @@ export function listDirtyMarkdownPaths(vault: string): ReadonlyArray<string> {
   // refuses rather than passes, like every git call in this module.
   let ignored: boolean;
   try {
-    execFileSync("git", ["-C", resolve(vault), "check-ignore", "-q", "."], {
-      stdio: ["ignore", "ignore", "ignore"],
-    });
+    git(vault, ["check-ignore", "-q", "."]);
     ignored = true;
   } catch (err) {
     const status = (err as NodeJS.ErrnoException & { status?: number | null }).status;
@@ -110,20 +150,24 @@ export function listDirtyMarkdownPaths(vault: string): ReadonlyArray<string> {
   }
   if (ignored) throw new VaultDirtyError(IGNORED_VAULT_MESSAGE);
 
+  const filtersOff = withoutRepositoryFilters(vault);
   let out: string;
   try {
     // The pathspec bounds the listing to the vault: git answers for the
     // whole repository otherwise, and a vault nested inside a larger
     // repo would inherit its neighbours' dirtiness.
-    out = execFileSync(
-      "git",
-      ["-C", resolve(vault), "status", "--porcelain", "-uall", "-z", "--", "."],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-        maxBuffer: 64 * 1024 * 1024,
-      },
-    );
+    // Submodules are left out: no row of one is a note, and each has a
+    // configuration of its own.
+    out = git(vault, [
+      ...filtersOff,
+      "status",
+      "--porcelain",
+      "-uall",
+      "--ignore-submodules=all",
+      "-z",
+      "--",
+      ".",
+    ]);
   } catch (err) {
     throw new VaultDirtyError(`${NOT_A_WORKTREE_MESSAGE} (git status failed: ${firstLine(err)})`);
   }
@@ -133,12 +177,9 @@ export function listDirtyMarkdownPaths(vault: string): ReadonlyArray<string> {
   // before it is used - a no-op when the vault IS the repo root.
   let prefix: string;
   try {
-    prefix = execFileSync("git", ["-C", resolve(vault), "rev-parse", "--show-prefix"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      // Only the trailing newline goes: a leading space is a real
-      // character of a top-level directory's name.
-    }).replace(/\r?\n$/, "");
+    // Only the trailing newline goes: a leading space is a real
+    // character of a top-level directory's name.
+    prefix = git(vault, ["rev-parse", "--show-prefix"]).replace(/\r?\n$/, "");
   } catch (err) {
     throw new VaultDirtyError(
       `${NOT_A_WORKTREE_MESSAGE} (git show-prefix failed: ${firstLine(err)})`,

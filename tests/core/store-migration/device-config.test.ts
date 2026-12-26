@@ -5,7 +5,7 @@
  * authenticates a token minted before the migration; a rollback makes the
  * per-vault token map authoritative again.
  */
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
   appendFileSync,
@@ -43,6 +43,10 @@ import {
   removeDeviceTokens,
 } from "../../../src/core/runtime/device-config.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+
+// A brain is built on disk for each test, which a loaded machine makes slow.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const FAST = { settleMs: 0 } as const;
 let fleet: Fleet | null = null;
@@ -361,6 +365,94 @@ describe("a revoked token stays revoked", () => {
     expect(NAMES.map((name) => now[name].status)).toEqual(["revoked", "active"]);
     expect(now[NAMES[1]].token_hash).toBe("new");
     expect(removeDeviceTokens(dir, vaultMap)).toBe(`${device}.rolled-back`);
+  });
+
+  /** The state of a rollback in which both maps changed: `limits` stand in each by name. */
+  function bothLimited(
+    vaultLimits: Record<string, object>,
+    deviceLimits: Record<string, object>,
+    vaultVersion = 1,
+  ) {
+    const { a, device, materials } = minted();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    const path = join(a.vault, ".open-second-brain", "secrets", "mcp-tokens.json");
+    const change = (file: string, limits: Record<string, object>, version: number): void => {
+      const map = JSON.parse(readFileSync(file, "utf8"));
+      for (const [name, members] of Object.entries(limits))
+        Object.assign(map.tokens[name], members);
+      // The changed vault map is not one the device copy came after.
+      writeFileSync(file, `${JSON.stringify({ ...map, version })}\n\n`);
+    };
+    change(path, vaultLimits, vaultVersion);
+    change(device, deviceLimits, 2);
+    const before = readFileSync(path, "utf8");
+    handBackDeviceTokens(migrationDir(a.store()), { path, restored: null });
+    const text = readFileSync(path, "utf8");
+    const answer = (index: number, now = Date.now()) =>
+      custody.resolveAgentForTokenAt(path, materials[index]!, restrictToOwner, () => now);
+    return { path, before, text, map: JSON.parse(text), answer };
+  }
+
+  test("a limit set on the device holds in the vault's changed map, in the version that says so", () => {
+    const { map, answer } = bothLimited(
+      {},
+      { [NAMES[0]]: { access: "read", expires_at: "2099-01-01T00:00:00Z" } },
+    );
+    expect(map.version).toBe(2);
+    expect(map.tokens[NAMES[0]]).toMatchObject({
+      status: "active",
+      access: "read",
+      expires_at: "2099-01-01T00:00:00Z",
+    });
+    expect(Object.keys(map.tokens[NAMES[1]])).not.toContain("access");
+    expect(answer(0)?.mayWrite).toBe(false);
+    expect(answer(0, Date.parse("2099-01-01T00:00:00Z"))).toBeNull();
+    expect(answer(1)?.mayWrite).toBe(true);
+  });
+
+  test("of two limits the narrower holds: reading, the earlier end, an end nobody can read", () => {
+    const early = "2098-01-01T00:00:00Z";
+    const late = "2099-01-01T00:00:00Z";
+    const { map, answer } = bothLimited(
+      { [NAMES[0]]: { access: "read", expires_at: late }, [NAMES[1]]: { expires_at: early } },
+      { [NAMES[0]]: { expires_at: early }, [NAMES[1]]: { access: "admin", expires_at: late } },
+      2,
+    );
+    expect([map.tokens[NAMES[0]].access, map.tokens[NAMES[0]].expires_at]).toEqual(["read", early]);
+    expect(map.tokens[NAMES[1]].expires_at).toBe(early);
+    expect([answer(0)?.mayWrite, answer(1)?.mayWrite]).toEqual([false, false]);
+    fleet?.cleanup();
+    const unreadable = bothLimited(
+      { [NAMES[0]]: { expires_at: late } },
+      { [NAMES[0]]: { expires_at: "someday" } },
+      2,
+    );
+    expect(unreadable.answer(0)).toBeNull();
+  });
+
+  test("a limit of a token revoked on the device stays with it, so the map still counts as holding tokens", () => {
+    const { path, map } = bothLimited(
+      { [NAMES[1]]: { status: "revoked" } },
+      { [NAMES[0]]: { access: "read", status: "revoked" } },
+    );
+    expect([map.version, map.tokens[NAMES[0]].status]).toEqual([2, "revoked"]);
+    expect(custody.hasAnyAgentTokenAt(path, restrictToOwner)).toBe(true);
+  });
+
+  test("a revocation taken over into a map that held a limit in the first version leaves version 2", () => {
+    const { map } = bothLimited(
+      { [NAMES[1]]: { access: "read" } },
+      { [NAMES[0]]: { status: "revoked" } },
+    );
+    expect([map.version, map.tokens[NAMES[0]].status]).toEqual([2, "revoked"]);
+  });
+
+  test("another token of the same name keeps its own limits, and a map with nothing to take keeps its bytes", () => {
+    const { before, text } = bothLimited(
+      { [NAMES[0]]: { created_at: "2020-01-01T00:00:00Z" } },
+      { [NAMES[0]]: { access: "read" } },
+    );
+    expect(text).toBe(before);
   });
 
   test("when the rollback stops right after the switch was cleared", () => {

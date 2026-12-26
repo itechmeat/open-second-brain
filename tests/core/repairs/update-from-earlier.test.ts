@@ -6,14 +6,14 @@
  * journal, no back-off) and the store holds no device release. Its first
  * start must start the worker, and the worker must run every rule of this
  * release: no rule is skipped by comparing its `since` with the installed
- * version, and every rule is named for a release no later than this one,
- * so the requirements a rule declares are published by the release that
+ * version, and every rule is named for the release that ships it first, so
+ * the requirements a rule declares are published by the release that
  * carries it.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { compareVersions } from "../../../src/core/text/index.ts";
 import { readJournal } from "../../../src/core/repairs/local-state.ts";
@@ -37,6 +37,15 @@ const FIXTURES: Record<string, RepairFixture> = {
   "topics-by-project": (await import("./fixtures/topics-by-project.ts")).fixture,
 };
 
+const CHANGELOG = readFileSync(
+  resolve(import.meta.dir, "..", "..", "..", "CHANGELOG.md"),
+  "utf8",
+).split(/^## \[/m);
+
+/** The release that ships the rule `id`: the oldest section of the changelog that names it. */
+const shippedIn = (id: string): string | undefined =>
+  CHANGELOG.findLast((section) => section.includes(`\`${id}\``))?.split("]")[0];
+
 let ts: TestStore;
 let store: StoreHandle;
 let restore: () => void;
@@ -53,9 +62,16 @@ afterEach(() => {
 });
 
 describe("an install updated from a release without content repairs", () => {
-  test("every rule of this release is named for a release no later than this one", () => {
+  test("every rule is named for the release that ships it first", () => {
     for (const rule of REPAIR_RULES) {
-      expect(compareVersions(rule.since, OPEN_SECOND_BRAIN_VERSION)).toBeLessThanOrEqual(0);
+      const release = shippedIn(rule.id);
+      if (release === "Unreleased") {
+        // The coming release, later than the one this tree still names.
+        expect(compareVersions(rule.since, OPEN_SECOND_BRAIN_VERSION)).toBeGreaterThan(0);
+      } else {
+        expect({ id: rule.id, since: rule.since }).toEqual({ id: rule.id, since: release! });
+        expect(compareVersions(rule.since, OPEN_SECOND_BRAIN_VERSION)).toBeLessThanOrEqual(0);
+      }
     }
   });
 
@@ -80,8 +96,8 @@ describe("an install updated from a release without content repairs", () => {
       // Every rule ran: the device-local rule at the start, the store rules in the worker.
       const journalled = new Set(readJournal(store.deviceStateDir).map((l) => l.rule));
       for (const rule of REPAIR_RULES) expect(journalled.has(rule.id)).toBe(true);
-      // Every store rule repaired its fixture, and named its own release (no
-      // later than this one) on each record.
+      // Every store rule repaired its fixture, and named its own release on
+      // each record.
       const repaired = repairRecords(store).map((r) => repairOf(r)!);
       for (const rule of REPAIR_RULES.filter((r) => r.scope !== "device-local")) {
         expect(repaired.some((p) => p.rule === rule.id)).toBe(true);
@@ -89,7 +105,6 @@ describe("an install updated from a release without content repairs", () => {
       for (const p of repaired) {
         const rule = REPAIR_RULES.find((r) => r.id === p.rule)!;
         expect(p.version).toBe(rule.since);
-        expect(compareVersions(p.version, OPEN_SECOND_BRAIN_VERSION)).toBeLessThanOrEqual(0);
       }
       // The device's release is recorded for the other machines of the store.
       expect(

@@ -65,6 +65,7 @@
 import { listRecallTelemetry } from "../../audit/continuity/telemetry-facts.ts";
 import { OPERATION, SafeguardTimeoutError } from "../../brain/policy/index.ts";
 import type { ResolvedBrainStorageConfig } from "../../brain/types.ts";
+import { eventLoopTurn } from "../../lock-wait-allowance.ts";
 import {
   STORAGE_FORECAST_TIER,
   sampleStorageUsage,
@@ -614,6 +615,10 @@ export async function runMaintenance(
         appendJournal(vault, { ts: nowIso, holder: opts.holder, ...refusal.entry });
         continue;
       }
+      // The process may answer other callers on this thread: they get their
+      // turn between two tasks.
+      // eslint-disable-next-line no-await-in-loop
+      await eventLoopTurn();
       const startedAt = Date.now();
       let ok = true;
       let error: string | undefined;

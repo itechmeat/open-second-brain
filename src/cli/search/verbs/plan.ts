@@ -24,7 +24,7 @@ export async function cmdSearchPlan(argv: ReadonlyArray<string>): Promise<number
     limit: { type: "string", default: DEFAULT_SHORTLIST_LIMIT },
     "index-only": { type: "boolean" },
     visibility: { type: "string-array" },
-    "agent-scope": { type: "string" },
+    "agent-scope": { type: "string", blank: true },
     json: { type: "boolean" },
   });
   const query = positional.join(" ").trim();

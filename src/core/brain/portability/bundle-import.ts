@@ -48,8 +48,9 @@ export interface BankImportResult {
   readonly graph: GraphImportResult;
   /**
    * Preference reconstruction outcome (delegated to the audited
-   * transaction): what was carried, what landed, what was refused and
-   * why, and which exported fields a write cannot reconstruct.
+   * transaction): what was carried, what landed, what the vault held
+   * already, what was refused and why, and which exported fields a write
+   * cannot reconstruct.
    */
   readonly preferences: PreferenceRestoreResult;
   /** Page-contract records present in the bundle but not restored (a read projection). */
@@ -81,7 +82,9 @@ interface BankBundleInput {
  *
  * `mode` governs the PAGE graph only. Preferences are governed by their
  * revision: a bundle behind the vault, or divergent at the same
- * revision, is refused per-row. Wiring the graph's conflict mode into
+ * revision, is refused per-row, and without `trustedRestore` a rule the
+ * vault holds past its trial or pinned, or whose owner retired it, stays as it is.
+ * Wiring the graph's conflict mode into
  * the preference restore would add a way to discard carried rules while
  * still reporting a successful import, which is the failure this unit
  * exists to remove.

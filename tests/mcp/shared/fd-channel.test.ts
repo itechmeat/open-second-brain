@@ -19,6 +19,8 @@ import {
   socketChannel,
   socketDescriptor,
   takeOverSocket,
+  untilEndLine,
+  withoutAskLines,
   type ConnectionChannel,
 } from "../../../src/core/serving/shared/fd-channel.ts";
 import { loadLibc } from "../../../src/core/serving/shared/libc.ts";
@@ -180,6 +182,90 @@ describe.skipIf(process.platform !== "linux")("descriptor channel: children", ()
   });
 });
 
+describe("an input that ends with a line of its own", () => {
+  const TEXT = '{"id":1}\n{"id":2}\n';
+  const read = (pieces: readonly string[]): { text: string; ended: boolean } => {
+    const next = untilEndLine();
+    let text = "";
+    for (const piece of pieces) {
+      const { pass, ended } = next(Buffer.from(piece));
+      text += pass.toString();
+      if (ended) return { text, ended };
+    }
+    return { text, ended: false };
+  };
+
+  test("ends there, wherever the pieces are cut", () => {
+    const whole = `${TEXT}\x04\n`;
+    for (let first = 0; first <= whole.length; first += 1) {
+      for (let second = first; second <= whole.length; second += 1) {
+        const pieces = [whole.slice(0, first), whole.slice(first, second), whole.slice(second)];
+        expect([first, second, read(pieces)]).toEqual([first, second, { text: TEXT, ended: true }]);
+      }
+    }
+  });
+
+  test("ends at once when nothing came before", () => {
+    expect(read(["\x04\n"])).toEqual({ text: "", ended: true });
+  });
+
+  test("goes on at a line that only holds the byte among others", () => {
+    for (const line of ["\x04x\n", "x\x04\n", " \x04\n", "\x04\x04\n"]) {
+      expect(read([...line, ..."y\n"])).toEqual({ text: `${line}y\n`, ended: false });
+    }
+  });
+});
+
+describe("the lines that ask are taken out of an input", () => {
+  const ASK = "\x05";
+
+  /** What passes of `text` cut into pieces of `size`, and how many questions were heard. */
+  function passed(text: string, size: number): { text: string; asked: number } {
+    let asked = 0;
+    const lines = withoutAskLines(() => (asked += 1));
+    const all = Buffer.from(text);
+    const out: Buffer[] = [];
+    for (let at = 0; at < all.length; at += size) out.push(lines(all.subarray(at, at + size)));
+    return { text: Buffer.concat(out).toString(), asked };
+  }
+  test.each([
+    ["alone", `${ASK}\n`, "", 1],
+    ["before a frame", `${ASK}\n{"id":1}\n`, '{"id":1}\n', 1],
+    ["between frames", `{"id":1}\n${ASK}\n{"id":2}\n`, '{"id":1}\n{"id":2}\n', 1],
+    ["twice in a row", `{}\n${ASK}\n${ASK}\n{}\n`, "{}\n{}\n", 2],
+    ["inside a line it is no question", `a${ASK}\nb\n`, `a${ASK}\nb\n`, 0],
+    ["with more on its line it is none", `\n${ASK}a\n${ASK}\n`, `\n${ASK}a\n`, 1],
+  ])("%s, in pieces of every size", (_, text, rest, asked) => {
+    for (let size = 1; size <= text.length; size += 1) {
+      expect(passed(text, size)).toEqual({ text: rest, asked });
+    }
+  });
+
+  test.skipIf(!posix).each(["descriptor", "socket"] as const)(
+    "a %s channel replies to each at once, beside the frames, whoever reads them",
+    async (mode) => {
+      const path = await listen(mode, (channel) => {
+        // The one that serves reads nothing yet, as behind a call that takes long.
+        setTimeout(() => {
+          channel.input.on("data", (frame: Buffer) => channel.output.write(frame));
+          channel.input.on("end", () => channel.end());
+        }, 300);
+      });
+      const client = connect({ path, allowHalfOpen: true });
+      clients.push(client);
+      const read: string[] = [];
+      client.on("data", (piece: Buffer) => read.push(piece.toString()));
+      const ended = new Promise<void>((done) => client.once("end", () => done()));
+      client.write(`{"id":1}\n${ASK}\n`);
+      await Bun.sleep(150);
+      expect(read.join("")).toBe("\x06\n");
+      client.end(`${ASK}\n{"id":2}\n`);
+      await ended;
+      expect(read.join("")).toBe('\x06\n\x06\n{"id":1}\n{"id":2}\n');
+    },
+  );
+});
+
 describe.skipIf(!posix)("descriptor channel", () => {
   test("the runtime exposes an accepted socket's descriptor, and the channel takes it over", async () => {
     let seen: { fd: number | null; kind: string } | null = null;
@@ -323,7 +409,7 @@ function mainThreadWakes(pid: number): number {
 // The runtime's own heap timer runs about a second after start-up work,
 // whatever the socket; it is switched off in these children so the count
 // shows the socket alone (`docs/mcp.md` "Shared server", "Wakeups").
-async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
+async function wakesWith(mode: "descriptor" | "socket" | "ticking"): Promise<number> {
   const path = join(mkTemp("o2b-fdchan-idle-"), "s.sock");
   const child = Bun.spawn({
     cmd: [process.execPath, join(import.meta.dir, "fixtures", "idle-listener.ts"), path, mode],
@@ -336,7 +422,7 @@ async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
   const first = await new Promise<string>((done) =>
     peer.once("data", (c: Buffer) => done(c.toString())),
   );
-  expect(first.trim()).toBe(mode);
+  expect(first.trim()).toBe(mode === "ticking" ? "descriptor" : mode);
   await Bun.sleep(2000);
   const before = mainThreadWakes(child.pid);
   await Bun.sleep(6000);
@@ -344,12 +430,19 @@ async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
 }
 
 describe.skipIf(process.platform !== "linux")("an idle open connection", () => {
-  test("taken over as a descriptor, it does not wake the process; on the runtime's socket it does", async () => {
-    const [descriptor, socket] = await Promise.all([wakesWith("descriptor"), wakesWith("socket")]);
-    // The runtime's socket housekeeping wakes once a second (and once every
-    // four): about seven or more in six seconds. The descriptor: none, plus
-    // at most a stray one.
-    expect(socket).toBeGreaterThanOrEqual(5);
+  test("taken over as a descriptor, it does not wake the process; on the socket of a Bun before 1.5 it does", async () => {
+    const [descriptor, ticking, socket] = await Promise.all([
+      wakesWith("descriptor"),
+      wakesWith("ticking"),
+      wakesWith("socket"),
+    ]);
+    // The descriptor: none, plus at most a stray one.
     expect(descriptor).toBeLessThanOrEqual(2);
+    // The same process with a one-second timer of its own: the count sees wakes.
+    expect(ticking).toBeGreaterThanOrEqual(5);
+    // The socket housekeeping of a Bun before 1.5 wakes once a second (and
+    // once every four): about seven or more in six seconds. Bun 1.5 arms no
+    // such timer for an idle connection.
+    if (Bun.semver.satisfies(Bun.version, "<1.5.0")) expect(socket).toBeGreaterThanOrEqual(5);
   }, 30_000);
 });

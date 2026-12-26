@@ -55,6 +55,54 @@ function neverHadPage(prefix: string) {
   return { e: env, store, board: join(store.deviceStateDir, "board") };
 }
 
+describe("the records of observed work leave with the private partition", () => {
+  /** A machine that watched two sessions, one record written by a version it cannot read. */
+  function observed(prefix: string) {
+    const held = neverHadPage(prefix);
+    const records = join(held.board, "observed-work");
+    mkdirSync(records, { recursive: true });
+    writeFileSync(join(records, "aa.json"), '{"version":1,"session":"s1"}\n');
+    writeFileSync(join(records, "bb.json"), "{");
+    return { ...held, records };
+  }
+  const leave = (e: StoreEnv) =>
+    leavePartition({
+      ...PARTITION_DEPARTURE,
+      root: e.storeRoot,
+      partition: "private",
+      vault: e.vault,
+    });
+
+  test("none is left, whatever version wrote it", () => {
+    const { e, records } = observed("o2b-leave-observed-");
+    expect(leave(e).left).toBe(true);
+    expect(existsSync(records)).toBe(false);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "one that cannot be removed refuses the leave, and the partition is still held",
+    () => {
+      const { e, records } = observed("o2b-leave-observed-ro-");
+      chmodSync(records, 0o500);
+      readOnly = records;
+      let refusal: unknown = null;
+      try {
+        leave(e);
+      } catch (err) {
+        refusal = err;
+      }
+      expect(refusal).toBeInstanceOf(PartitionLeaveRefusal);
+      expect((refusal as PartitionLeaveRefusal).reason).toBe("clear-failed");
+      expect((refusal as PartitionLeaveRefusal).message).toContain("observed-work");
+      expect(isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
+      chmodSync(records, 0o700);
+      readOnly = null;
+      expect(leave(e).left).toBe(true);
+      expect(existsSync(records)).toBe(false);
+    },
+  );
+});
+
 describe("a leave of a store that never had a page (ruling 1)", () => {
   test("no board folder is made and no page lock is taken; the result is the parent's", () => {
     const { e, board } = neverHadPage("o2b-leave-no-page-");

@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "schedule": "stateAsOne-return-deadline",
+  "row": "stateAsOne",
+  "initial": "owner-rejected",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "owner-rejected",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "owner-rejected",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 999,
+              "deadline": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "lateStatus": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "rawDeadline": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "rawReason": {
+                "auth": "human",
+                "rec": "H",
+                "stamp": 1,
+                "value": "user-rejected"
+              },
+              "rawStatus": {
+                "auth": "human",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "reason": "user-rejected",
+              "returned": false,
+              "status": {
+                "auth": "human",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "trial": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              }
+            }
+          },
+          "seen": {
+            "1": ["H", "K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "owner-return"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "owner-rejected",
+        "idx": 1,
+        "reader": 1,
+        "record": "owner-return",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 999,
+              "deadline": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "lateStatus": {
+                "auth": "agent",
+                "rec": "B",
+                "stamp": 6,
+                "value": "confirmed"
+              },
+              "rawDeadline": {
+                "auth": "human",
+                "rec": "B",
+                "stamp": 6,
+                "value": "D0"
+              },
+              "rawReason": {
+                "auth": "human",
+                "rec": "B",
+                "stamp": 6,
+                "value": "-"
+              },
+              "rawStatus": {
+                "auth": "human",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "reason": "-",
+              "returned": true,
+              "status": {
+                "auth": "agent",
+                "rec": "B",
+                "stamp": 6,
+                "value": "confirmed"
+              },
+              "trial": {
+                "auth": "none",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              }
+            }
+          },
+          "seen": {
+            "1": ["B", "H", "K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "trial"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "owner-rejected",
+        "idx": 2,
+        "reader": 1,
+        "record": "trial",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 8,
+              "deadline": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              },
+              "lateStatus": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "unconfirmed"
+              },
+              "rawDeadline": {
+                "auth": "human",
+                "rec": "B",
+                "stamp": 6,
+                "value": "D0"
+              },
+              "rawReason": {
+                "auth": "human",
+                "rec": "B",
+                "stamp": 6,
+                "value": "-"
+              },
+              "rawStatus": {
+                "auth": "human",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "reason": "-",
+              "returned": true,
+              "status": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "unconfirmed"
+              },
+              "trial": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["B", "H", "K", "T1"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "owner-deadline"
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "deliver",
+        "choice": "owner-rejected",
+        "idx": 3,
+        "reader": 1,
+        "record": "owner-deadline",
+        "st": {
+          "facts": {
+            "1": {
+              "began": 8,
+              "deadline": {
+                "auth": "human",
+                "rec": "D",
+                "stamp": 9,
+                "value": "D2"
+              },
+              "lateStatus": {
+                "auth": "agent",
+                "rec": "D",
+                "stamp": 9,
+                "value": "unconfirmed"
+              },
+              "rawDeadline": {
+                "auth": "human",
+                "rec": "D",
+                "stamp": 9,
+                "value": "D2"
+              },
+              "rawReason": {
+                "auth": "human",
+                "rec": "B",
+                "stamp": 6,
+                "value": "-"
+              },
+              "rawStatus": {
+                "auth": "human",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "reason": "-",
+              "returned": true,
+              "status": {
+                "auth": "agent",
+                "rec": "D",
+                "stamp": 9,
+                "value": "unconfirmed"
+              },
+              "trial": {
+                "auth": "agent",
+                "rec": "T1",
+                "stamp": 8,
+                "value": "D1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["B", "D", "H", "K", "T1"]
+          }
+        }
+      }
+    }
+  ]
+}

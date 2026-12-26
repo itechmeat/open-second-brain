@@ -148,6 +148,7 @@ function holdGateLock(): () => void {
 
 describe("whose gate a stopped attempt left", () => {
   test("its own run's gate is resumed, a gate no state names is opened", () => {
+    bench.fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
     plantRunInProgress(RUN);
     plantAttempt();
     plantDeadGate(RUN);
@@ -442,6 +443,8 @@ describe("every surface restates the gate decision", () => {
     plantAttempt();
     plantDeadGate(RUN);
     emptyPayload();
+    // A start works only on a vault with its settings file.
+    bench.fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
     forgetMachineStateCache();
     const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).toBe("failed");

@@ -26,7 +26,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -42,10 +50,13 @@ import {
   setHostProbeRunner,
 } from "../../../../src/core/install/host-probe.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
-import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { readManifest, recordEntry } from "../../../../src/core/install/manifest.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
 import type { InstallEnv, McpPayload } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
+import * as hosts from "../fixtures/host-files.ts";
+import { describeSeat } from "../fixtures/seat-law.ts";
+import { codexCommandLine } from "../fixtures/seat-programs.ts";
 
 let vault: string;
 let home: string;
@@ -55,6 +66,7 @@ beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-codex-v-"));
   home = mkdtempSync(join(tmpdir(), "o2b-codex-h-"));
   stderrBuf = [];
+  setCodexRunner(absentCodex());
 });
 
 afterEach(() => {
@@ -111,6 +123,14 @@ function configPath(base: string = join(home, ".codex")): string {
 function install(installEnv: InstallEnv = env()): void {
   const p = payload();
   codexAdapter.apply(codexAdapter.plan(p, installEnv), p, installEnv, applyOpts());
+}
+
+/** `tables` with their arguments in the layout the Codex CLI gives them. */
+function inCodexLayout(tables: string): string {
+  return tables.replace(/^args = \[(.*)\]$/gm, (_, list: string) => {
+    const args = JSON.parse(`[${list}]`) as string[];
+    return `args = [\n${args.map((arg) => `    '${arg}',\n`).join("")}]`;
+  });
 }
 
 /** Unrelated tables a real `~/.codex/config.toml` carries. */
@@ -289,6 +309,56 @@ describe("codex adapter — the CLI is present", () => {
     expect(host.registered().toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
   });
 
+  describe("the file it changes", () => {
+    const copies = () =>
+      readdirSync(join(home, ".codex"))
+        .filter((name) => name.startsWith("config.toml.bak."))
+        .map((name) => join(home, ".codex", name));
+    const apply = () => {
+      const p = payload();
+      return codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), applyOpts());
+    };
+
+    test("is kept as it was before the first command, for the install and for the uninstall", () => {
+      mkdirSync(join(home, ".codex"));
+      writeFileSync(configPath(), FOREIGN_TOML);
+      const host = fakeCodex();
+      const before: string[] = [];
+      setCodexRunner({
+        ...host.runner,
+        run: (codexHome, args) => {
+          before.push(readFileSync(copies().at(-1)!, "utf8"));
+          return host.runner.run(codexHome, args);
+        },
+      });
+      const { copies: kept } = apply();
+      expect(kept).toEqual(copies());
+      expect(new Set(before)).toEqual(new Set([FOREIGN_TOML]));
+      const installed = readFileSync(configPath(), "utf8");
+      const removed = codexAdapter.uninstall(env(), applyOpts()).copies!;
+      expect(readFileSync(removed[0]!, "utf8")).toBe(installed);
+    });
+
+    test("has no copy when the commands leave it equal", () => {
+      mkdirSync(join(home, ".codex"));
+      writeFileSync(configPath(), FOREIGN_TOML);
+      const silent = () => ({ exitCode: 0, stdout: "", stderr: "" });
+      setCodexRunner({ available: () => true, run: silent });
+      expect(apply().copies).toBeUndefined();
+      expect(copies()).toEqual([]);
+    });
+
+    test("is not touched by a command while the servers in it are current", () => {
+      install();
+      const host = fakeCodex();
+      setCodexRunner(host.runner);
+      const before = readFileSync(configPath(), "utf8");
+      expect(apply().steps_executed).toBe(0);
+      expect(host.calls).toEqual([]);
+      expect(readFileSync(configPath(), "utf8")).toBe(before);
+    });
+  });
+
   test("a dry run registers nothing and records no manifest entry", () => {
     const host = fakeCodex();
     setCodexRunner(host.runner);
@@ -337,6 +407,143 @@ describe("codex adapter — the CLI is absent", () => {
     );
   });
 
+  test("a table changed by hand is kept until it is forced, and a new payload is not such a change", () => {
+    setCodexRunner(absentCodex());
+    install();
+    const written = readFileSync(configPath(), "utf8");
+    const other = buildPayload({ vault, agent_name: "claude-other", timezone: "UTC" });
+    codexAdapter.apply(codexAdapter.plan(other, env()), other, env(), applyOpts());
+    expect(readFileSync(configPath(), "utf8")).not.toBe(written);
+    const edited = readFileSync(configPath(), "utf8").replace(
+      /^args = .*$/m,
+      (args) => `startup_timeout_sec = 60\n${args}`,
+    );
+    writeFileSync(configPath(), edited);
+    expect(() => install()).toThrow("changed by hand");
+    expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    const p = payload();
+    codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
+    expect(readFileSync(configPath(), "utf8")).toBe(written);
+  });
+
+  test("the variables of a server in a table of their own are an edit, and go with --force", () => {
+    setCodexRunner(absentCodex());
+    install();
+    const written = readFileSync(configPath(), "utf8");
+    const pairs = /^env = \{ (.*) \}$/m.exec(written)![1]!.replaceAll(", ", "\n");
+    const table = `\n[mcp_servers.${O2B_KEY_FULL}.env]\n${pairs}`;
+    const edited = written.replace(/^env = .*$/m, () => table);
+    writeFileSync(configPath(), edited);
+    expect(() => install()).toThrow("changed by hand");
+    expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    const p = payload();
+    codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
+    expect(readFileSync(configPath(), "utf8")).toBe(written);
+  });
+
+  test("the other brain that has the host now is told apart, while it has a record", () => {
+    setCodexRunner(absentCodex());
+    mkdirSync(join(vault, "Brain"));
+    install();
+    expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+    const second = join(home, "second");
+    mkdirSync(join(second, "Brain"), { recursive: true });
+    const theirs = buildPayload({ vault: second, agent_name: "claude-vps", timezone: "UTC" });
+    const at = { ...env(), vault: second };
+    codexAdapter.apply(codexAdapter.plan(theirs, at), theirs, at, applyOpts());
+    expect(codexAdapter.otherBrain!(env())).toMatchObject({
+      vault: second,
+      entry: { target: "codex" },
+    });
+    expect(codexAdapter.otherBrain!(at)).toBeUndefined();
+    rmSync(join(second, ".open-second-brain", "install.lock.json"));
+    expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+  });
+
+  describe("while a second brain has the host", () => {
+    let second = "";
+    const at = () => ({ ...env(), vault: second });
+    const installTheirs = () => {
+      const p = buildPayload({ vault: second, agent_name: "claude-vps", timezone: "UTC" });
+      codexAdapter.apply(codexAdapter.plan(p, at()), p, at(), applyOpts());
+    };
+    beforeEach(() => {
+      setCodexRunner(absentCodex());
+      // An apostrophe would end a literal string of TOML, a space would not.
+      second = join(home, "the second");
+      for (const brain of [vault, second]) mkdirSync(join(brain, "Brain"), { recursive: true });
+    });
+
+    test("it is told apart in the layout the Codex CLI gives the arguments", () => {
+      install();
+      installTheirs();
+      const literal = inCodexLayout(readFileSync(configPath(), "utf8"));
+      expect(literal).toContain(`'${second}'`);
+      writeFileSync(configPath(), literal);
+      expect(codexAdapter.otherBrain!(env())).toMatchObject({ vault: second });
+    });
+
+    test("a brain without a record keeps what the user changed", () => {
+      installTheirs();
+      const edited = readFileSync(configPath(), "utf8").replace(
+        /^args = /m,
+        "startup_timeout_sec = 60\nargs = ",
+      );
+      writeFileSync(configPath(), edited);
+      expect(() => install()).toThrow("changed by hand");
+      expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    });
+
+    test("tables the Codex CLI wrote for it are no edit, whatever this brain recorded", () => {
+      install();
+      installTheirs();
+      const { installs } = readManifest(second);
+      const { written: _, ...entry } = installs["codex"]!;
+      recordEntry(at(), { ...entry, operation: "subprocess" });
+      writeFileSync(configPath(), inCodexLayout(readFileSync(configPath(), "utf8")));
+      install();
+      expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+      expect(codexAdapter.verify(env()).status).toBe("ok");
+    });
+  });
+
+  describe.each(["v1.98.0", "v2.0.0", "v2.6.4"])(
+    "tables %s wrote, with no hash kept",
+    (version) => {
+      const fixtures = join(import.meta.dir, "../../../fixtures/install/released");
+      const old = readFileSync(join(fixtures, `${version}.codex.toml`), "utf8");
+
+      /** The tables of that version, and what Codex wrote to its file long after the install. */
+      function registered(tables: string): string {
+        setCodexRunner(absentCodex());
+        install();
+        const { written: _, ...entry } = readManifest(vault).installs["codex"]!;
+        recordEntry(env(), { ...entry, applied_at: "2026-01-01T00:00:00.000Z" });
+        const text = `${tables}\n[projects."/srv/a"]\ntrust_level = "trusted"\n`;
+        writeFileSync(configPath(), text);
+        return text;
+      }
+
+      test("are written again", () => {
+        registered(old);
+        install();
+        const text = readFileSync(configPath(), "utf8");
+        expect(text).toContain('[projects."/srv/a"]\ntrust_level = "trusted"');
+        expect(text).not.toContain("/srv/brain");
+        expect(readManifest(vault).installs["codex"]!.written).toBeDefined();
+      });
+
+      test.each([
+        ["a variable the user added", "env = { ", 'env = { HTTPS_PROXY = "http://proxy", '],
+        ["a path of the user to the command", '"o2b"', '"/home/u/bin/o2b"'],
+      ])("%s stays", (_name, from, to) => {
+        const edited = registered(old.replace(from, to));
+        expect(() => install()).toThrow("changed by hand");
+        expect(readFileSync(configPath(), "utf8")).toBe(edited);
+      });
+    },
+  );
+
   test("a second apply leaves the file byte-identical", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     writeFileSync(configPath(), FOREIGN_TOML);
@@ -370,6 +577,17 @@ describe("codex adapter — detect and plan", () => {
     writeFileSync(configPath(), `[mcp_servers.${O2B_KEY_FULL}]\ncommand = "o2b"\nargs = []\n`);
     setCodexRunner(absentCodex());
     expect(codexAdapter.detect(env()).status).toBe("drift");
+  });
+
+  test("detect reports drift when the server of a read-only seat may write", () => {
+    const reading: InstallEnv = { ...env(), seat: "read-only" };
+    codexAdapter.apply(codexAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    expect(codexAdapter.detect(env()).status).toBe("installed");
+    const file = join(home, ".codex", "config.toml");
+    writeFileSync(file, readFileSync(file, "utf8").replace('"--read-only", ', ""));
+    const { status, notes } = codexAdapter.detect(env());
+    expect(status).toBe("drift");
+    expect(notes?.join()).toContain("--read-only");
   });
 
   test("detect reports installed once both tables are declared", () => {
@@ -636,6 +854,49 @@ describe("uninstall does not forget an install it failed to remove", () => {
     expect(readManifest(vault).installs["codex"]).toBeUndefined();
   });
 
+  test("a writer the command fails to remove goes from the file of a read-only seat", () => {
+    const host = fakeCodex();
+    setCodexRunner(host.runner);
+    install();
+    setCodexRunner({
+      ...host.runner,
+      run: (path, args) =>
+        args[1] === "remove"
+          ? { exitCode: 3, stdout: "", stderr: "codex refused the remove" }
+          : host.runner.run(path, args),
+    });
+    const reading: InstallEnv = { ...env(), seat: "read-only" };
+    codexAdapter.apply(codexAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    const text = readFileSync(join(home, ".codex", "config.toml"), "utf8");
+    expect(text).toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
+    expect(text).not.toContain(O2B_KEY_WRITER);
+  });
+
+  test("names what the file has, whatever the record says and the command answers", () => {
+    const host = fakeCodex();
+    setCodexRunner(host.runner);
+    const reading: InstallEnv = { ...env(), seat: "read-only" };
+    codexAdapter.apply(codexAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    const uninstall = (dryRun: boolean) =>
+      codexAdapter.uninstall(env(), { ...applyOpts(), dryRun, fromSnippet: false }).removed_keys;
+    expect(uninstall(true)).toEqual([O2B_KEY_FULL]);
+    host.runner.run(join(home, ".codex"), ["mcp", "add", O2B_KEY_WRITER, "--", "o2b", "mcp"]);
+    expect(uninstall(true).toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
+    host.runner.run(join(home, ".codex"), ["mcp", "remove", O2B_KEY_WRITER]);
+    expect(uninstall(false)).toEqual([O2B_KEY_FULL]);
+  });
+
+  test("a removal that says it is done and is not leaves the entry", () => {
+    const host = fakeCodex();
+    setCodexRunner(host.runner);
+    install();
+    setCodexRunner({ ...host.runner, run: () => ({ exitCode: 0, stdout: "", stderr: "" }) });
+    const result = codexAdapter.uninstall(env(), { ...applyOpts(), fromSnippet: false });
+    expect(result.removed_keys).toEqual([]);
+    expect(result.skipped).toHaveLength(2);
+    expect(readManifest(vault).installs["codex"]).toBeDefined();
+  });
+
   test("a clean removal still drops the entry", () => {
     const host = fakeCodex();
     setCodexRunner(host.runner);
@@ -665,3 +926,139 @@ describe("uninstall does not forget an install it failed to remove", () => {
     expect(result.removed_paths).toEqual([configPath()]);
   });
 });
+
+describe("a registration its command line writes again", () => {
+  let place: hosts.Place;
+  beforeEach(() => {
+    place = hosts.placeIn(home);
+  });
+  const at = (...parts: string[]) => join(place.home, ...parts);
+  const envAt = (timezone: string) => hosts.envOf(place, timezone);
+  const CODEX = () => at(".codex", "config.toml");
+  /**
+   * Lays our tables out as Codex does, and takes every table below them away
+   * with them, as Codex does; `fails` answers for each `mcp add`.
+   */
+  function codex(fails: (name: string) => boolean = () => false): CodexRunner {
+    const done = (exitCode: number) => ({ exitCode, stdout: "", stderr: "" });
+    return {
+      available: () => true,
+      run: (_home, [, verb, name = "", ...rest]) => {
+        const text = existsSync(CODEX()) ? hosts.read(CODEX()) : "";
+        const tables = text.split(/^(?=\[)/m);
+        const others = tables.filter(
+          (table) => !new RegExp(`^\\[mcp_servers\\.${name}[.\\]]`).test(table),
+        );
+        if (verb === "remove") hosts.put(CODEX(), others.join(""));
+        if (verb !== "add") return done(0);
+        if (fails(name)) return done(1);
+        const split = rest.indexOf("--");
+        const [command, ...args] = rest.slice(split + 1);
+        const env = rest
+          .slice(0, split)
+          .filter((word) => word !== "--env")
+          .map((pair) => pair.replace(/=(.*)$/, (_all, value) => ` = ${JSON.stringify(value)}\n`));
+        hosts.put(
+          CODEX(),
+          `${others.join("")}[mcp_servers.${name}]\ncommand = ${JSON.stringify(command)}\n` +
+            `args = ${JSON.stringify(args)}\n\n[mcp_servers.${name}.env]\n${env.join("")}\n`,
+        );
+        return done(0);
+      },
+    };
+  }
+  const servers = () =>
+    (Bun.TOML.parse(hosts.read(CODEX())) as { mcp_servers: Record<string, hosts.Entry> })
+      .mcp_servers;
+  const switchOff = () =>
+    hosts.saveLater(
+      CODEX(),
+      hosts
+        .read(CODEX())
+        .replace(/^\[mcp_servers\.open-second-brain\]\n/m, "$&enabled = false # mine\n"),
+    );
+
+  test("the switch of a server is no edit, and stays where the tables are written again", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const text = switchOff();
+    expect(hosts.update("codex", envAt(hosts.THEN)).status).toBe("up-to-date");
+    expect(hosts.read(CODEX())).toBe(text);
+    expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("applied");
+    expect([servers()[hosts.FULL]!["enabled"], servers()[hosts.WRITER]!["enabled"]]).toEqual([
+      false,
+      undefined,
+    ]);
+    expect(hosts.read(CODEX())).toContain(hosts.SINCE);
+    expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("up-to-date");
+  });
+
+  test("a table of the user below ours stays, with the comment above it", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const approval =
+      '# ask me first\n[mcp_servers.open-second-brain.tools.brain_search]\napproval_mode = "prompt"\n';
+    hosts.saveLater(CODEX(), `${hosts.read(CODEX())}\n${approval}`);
+    expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("applied");
+    expect(servers()[hosts.FULL]).toMatchObject({
+      env: { VAULT_TIMEZONE: hosts.SINCE },
+      tools: { brain_search: { approval_mode: "prompt" } },
+    });
+    const text = hosts.read(CODEX());
+    expect(text).toContain(approval);
+    expect(hosts.update("codex", envAt(hosts.SINCE)).status).toBe("up-to-date");
+    expect(hosts.read(CODEX())).toBe(text);
+  });
+
+  test("a comment in our table is an edit where the table is to be written again", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const text = hosts.saveLater(
+      CODEX(),
+      hosts.read(CODEX()).replace(/^command = .*$/m, "$& # see the notes of the team"),
+    );
+    expect(hosts.update("codex", envAt(hosts.THEN)).status).toBe("up-to-date");
+    expect(hosts.update("codex", envAt(hosts.SINCE))).toMatchObject({
+      kind: "user-modified-block",
+    });
+    expect(hosts.read(CODEX())).toBe(text);
+    expect(hosts.update("codex", envAt(hosts.SINCE), true).status).toBe("applied");
+  });
+
+  test("a registration it half made is finished in the file, with the switch and both copies", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const before = switchOff();
+    setCodexRunner(codex((name) => name === hosts.WRITER));
+    const { status, copies } = hosts.update("codex", envAt(hosts.SINCE));
+    expect(status).toBe("applied");
+    expect(servers()[hosts.FULL]).toMatchObject({ enabled: false });
+    expect(servers()[hosts.WRITER]).toBeDefined();
+    expect(copies).toHaveLength(2);
+    expect(hosts.read(copies![0]!)).toBe(before);
+  });
+
+  test("what another program wrote between its call and ours is left, and the copy is named", () => {
+    setCodexRunner(codex());
+    hosts.install("codex", envAt(hosts.THEN));
+    const before = hosts.read(CODEX());
+    const failing = codex(() => true);
+    setCodexRunner({
+      ...failing,
+      run: (home, args) => {
+        const result = failing.run(home, args);
+        // No regular file any more, so the write into the file itself is refused.
+        if (args[1] === "add") {
+          rmSync(CODEX());
+          mkdirSync(CODEX());
+        }
+        return result;
+      },
+    });
+    const failed = hosts.update("codex", envAt(hosts.SINCE));
+    expect(failed.status).toBe("error");
+    expect(failed.copies!.map(hosts.read)).toEqual([before]);
+  });
+});
+
+describeSeat(codexCommandLine(setCodexRunner, setHostProbeRunner));

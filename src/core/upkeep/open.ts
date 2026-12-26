@@ -15,7 +15,10 @@
 export interface UpkeepHygieneScanGroup
   extends
     Pick<typeof import("./hygiene/scan.ts"), "runHygieneScan">,
-    Pick<typeof import("./hygiene/resolve-conflicts.ts"), "resolveConflictFindings"> {}
+    Pick<
+      typeof import("./hygiene/resolve-conflicts.ts"),
+      "resolveConflictFindings" | "resolveConflictFindingsAwaited"
+    > {}
 
 /** The plan of a hygiene run and its application. */
 export interface UpkeepHygieneApplyGroup
@@ -286,6 +289,7 @@ export function openUpkeep(): UpkeepHandle {
       return {
         runHygieneScan: scan.runHygieneScan,
         resolveConflictFindings: resolveConflicts.resolveConflictFindings,
+        resolveConflictFindingsAwaited: resolveConflicts.resolveConflictFindingsAwaited,
       };
     },
     async hygieneApply(): Promise<UpkeepHygieneApplyGroup> {

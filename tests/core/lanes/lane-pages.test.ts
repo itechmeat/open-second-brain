@@ -15,6 +15,7 @@ import {
   renameSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -179,6 +180,26 @@ describe.each(LANE_MODES)("lane pages (%s)", (mode) => {
     expect(lane.laneRecords("shared")).toHaveLength(0);
     expect(existsSync(join(lane.env.vault, target))).toBe(false);
     expect(lane.vaultHash()).toBe(before);
+  });
+
+  test.skipIf(mode !== "legacy")("no rollup note lands in a key folder a link leads into", () => {
+    lane = makeLaneEnv(mode);
+    const { vault } = lane;
+    const keys = join(vault, ".ssh");
+    mkdirSync(keys);
+    symlinkSync(keys, join(vault, "Brain", "rollups"), "junction");
+    const write = () =>
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply!(
+        {
+          id: "work-test",
+          partition: "private",
+          body: { payload: { target_path: "Brain/rollups/month.md" } },
+        } as never,
+        { text: "---\nkind: rollup\n---\nText.\n", agent: "agent", model: "model" } as never,
+        { place: testPlace(), vault, now: Date.now(), work: TEST_WORK } as never,
+      );
+    expect(write).toThrow("lies in a version control or key folder");
+    expect(readdirSync(keys)).toEqual([]);
   });
 
   test("write, read, list, move and remove a page", () => {

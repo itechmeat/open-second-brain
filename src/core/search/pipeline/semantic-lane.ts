@@ -12,6 +12,7 @@ import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import type { SemanticEmbedTiming, SemanticPolicy } from "../semantic-phase.ts";
 import type { PropertyPushdown } from "../property-pushdown.ts";
+import type { LaneText } from "../embeddings/query-embed.ts";
 import type { Store } from "../store.ts";
 import type { TransportReach } from "../../paths/index.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
@@ -20,9 +21,9 @@ export interface SemanticLaneInput {
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly policy: SemanticPolicy;
-  /** Residual query text, used when no structured vec lane was given. */
+  /** Residual query text, embedded when there is no lane text or the gateway drops it. */
   readonly query: string;
-  readonly semanticLaneQuery: string | null;
+  readonly semanticLaneQuery: LaneText | null;
   readonly limit: number;
   readonly pathPrefix: string | undefined;
   /** Chunk-kind pushdown (recall-quality, C4); absent leaves the lane unfiltered. */
@@ -73,9 +74,10 @@ export async function runSemanticLane(input: SemanticLaneInput): Promise<Semanti
     noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticStructuredLanesSkipped);
   }
   if (policy.wantSemantic) {
-    const semOutcome = await runSemanticPhase(store, config, semanticLaneQuery ?? query, {
+    const semOutcome = await runSemanticPhase(store, config, query, {
       limit: semanticPoolSize(limit),
       pathPrefix,
+      ...(semanticLaneQuery !== null ? { laneText: semanticLaneQuery } : {}),
       ...(input.kind !== undefined ? { kind: input.kind } : {}),
       ...(input.pushdown !== undefined ? { pushdown: input.pushdown } : {}),
       explicit: policy.explicit,

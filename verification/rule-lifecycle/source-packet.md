@@ -2,8 +2,8 @@
 
 The sources of rule 2 of [the verification rules](../../docs/verification.md) for the
 rule lifecycle model of Open Second Brain. Every invariant of `invariants.md` is
-written from the clauses quoted here and the public type declarations named at
-the end, never from the implementation or its tests. Each clause is cited by its
+written from the clauses quoted here and the public type declarations named in
+S5, never from the implementation or its tests. Each clause is cited by its
 document and heading.
 
 ## S1. A preference's lifecycle
@@ -41,6 +41,16 @@ Document: the same document, heading "Preferences".
 > The counters `applied_count`, `violated_count` and `outdated_count` are derived by counting `preference-evidence` records by their `result`.
 
 > A state record and a state copy carry no content: the preference fold reads only their state fields, and neither proposes that the preference exists, so neither creates a rule, brings back one a `preference-remove` removed, or keeps one alive without its words.
+
+The state read as one thing, the same heading:
+
+> A reader takes the state of a preference as one thing, since its fields can be held by records of different authorities. Three rules apply on top of the registers. They change what is read, never what is stored, and a state record or copy counts in them like any other record that offers the field.
+>
+> - A retirement ends with a later live version of the rule at its authority or above: a `preference-set` that sets `retired_at` to `null`, or one that names an `unconfirmed_until` time and a `created_at` no earlier than the second of the retirement's clock (for a retirement that wrote no `retired_at`). The status is then the one resolved among the records from that version on. A record below the authority of the retirement ends nothing, so an agent never brings back a rule its owner retired, and neither does a record without a status after it.
+>
+> - A retired preference takes a retire field (`retired_at`, `retired_reason`, `retired_by`, `superseded_by`, `user_rejected_reason`) that a register holds as `null` from the record that decides the status.
+>
+> - An `unconfirmed` preference has the deadline of the last record that sets the status `unconfirmed` together with an `unconfirmed_until`, at the authority of the record that decides the status or above, unless the register of `unconfirmed_until` was won since the present trial began. The trial began with the first record that sets the status `unconfirmed` after the last one that sets another status, both among the records at the authority of the record that decides the status or above; a later write of `unconfirmed` only repeats it. A state copy that names both the status and the deadline begins a trial of its own, since the records beside it may not show what ended the one before.
 
 Document: the same document, heading "Removal".
 
@@ -106,3 +116,23 @@ reasons `stale-no-evidence`, `expired-unconfirmed`, `rebutted`,
 refusal codes `person_rule_misfiled`, `person_rule_gated` and
 `keep-not-found`; and the result words `confirmed`,
 `unchanged`, `refused` and `owner-holds`.
+
+## S6. The restore of a rule
+
+Document: `openspec/changes/restore-and-forget-folders/specs/rule-restore/spec.md`.
+
+Requirement "Only a retirement made without what the pass had not seen is restored":
+
+> The restore SHALL cover a rule only when the pass retired it and the brain holds a use, dated not after the retirement, or a deadline the owner moved past it, with which the pass would not have retired it. For a rule retired as unused that use SHALL be later than the last one the retirement recorded. For a trial that ended it is a use that applied the rule and is dated not after the deadline, or a deadline that now lies after the retirement.
+
+Requirement "What the owner or another rule ended stays ended":
+
+> The restore SHALL never cover a rule whose rejection or retirement by the owner this machine holds, nor one that was merged, contradicted, replaced or removed.
+
+Requirement "An apply follows its preview":
+
+> Without `--apply` the command SHALL write nothing. With it, it SHALL need the hash of a preview, compute the plan again and refuse another hash. A rule whose retirement changed since SHALL be left alone and named.
+
+Requirement "A rule returns as it was":
+
+> A restored rule SHALL keep its id, words, time of creation, evidence, counters and partition, and SHALL have the status it had before; a trial that was used in time SHALL return confirmed. The restore SHALL not change who the words belong to, nor who may remove the rule. Its confirmation or trial SHALL begin at the time of the restore, and a trial SHALL run for at least one whole trial from there.

@@ -74,6 +74,7 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
     "./near-duplicate-vectors.ts",
   ],
   links: ["./dangling-targets.ts"],
+  openLinks: ["./open-links.ts"],
   activation: ["./activation/store.ts"],
   stamp: ["./attestation-index-stamp.ts", "./belief-semantic-load.ts"],
   text: [
@@ -91,6 +92,7 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
   timeRange: ["./time-range.ts"],
   capability: ["./capability-tier.ts"],
   expansion: ["./cards.ts"],
+  annotations: ["./annotations.ts"],
   fileRecall: ["./file-recall.ts"],
   readPlan: ["./graph-prepass.ts"],
   gates: ["./surfacing-gate.ts"],

@@ -53,7 +53,7 @@
  * that question is this module's to ask, and for the limit of the answer.
  */
 
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 import {
   closeSync,
   constants as fsConstants,
@@ -70,6 +70,7 @@ import {
   hasUriScheme,
   realpathInsideVault,
 } from "../../path-safety.ts";
+import type { SuffixedTitleStem } from "../../vault.ts";
 import { hashBytes } from "../ingest/content-manifest.ts";
 import { INTAKE_TRUST, type IntakeTrust } from "../../text/index.ts";
 
@@ -249,24 +250,7 @@ export function normalizeSourceIdentity(source: string): string {
  * shape holds, `null` when it does not.
  */
 function resolveVaultShapedPath(vault: string, canonical: string): string | null {
-  if (canonical.length === 0) return null;
-  if (isAbsolute(canonical)) return null;
-
-  const segments = canonical.split(PATH_SEPARATOR).filter((s) => s !== SAME_DIR_SEGMENT);
-  // An empty segment is a doubled separator: the `//host` authority marker,
-  // the remains of `scheme://host`, or a trailing slash naming a directory.
-  // None of the three is a note identity this vault owns.
-  if (segments.some((segment) => segment.length === 0)) return null;
-
-  // A scheme precedes the path, so only the segments before the last one can
-  // carry it. The final segment is a basename and its colons are its own.
-  if (segments.slice(0, -1).some(bearsUriScheme)) return null;
-
-  const head = segments[0] ?? "";
-  const establishedShape =
-    segments.length > 1 ? !isAuthorityShaped(head) : hasVaultNoteExtension(head);
-  if (!establishedShape) return null;
-
+  if (!isVaultShaped(canonical)) return null;
   try {
     return ensureInsideVault(join(vault, canonical), vault);
   } catch {
@@ -275,6 +259,36 @@ function resolveVaultShapedPath(vault: string, canonical: string): string | null
     // same verdict as naming one on another host.
     return null;
   }
+}
+
+/** The rules of the shape alone, which look at no file. */
+function isVaultShaped(canonical: string): boolean {
+  if (canonical.length === 0) return false;
+  if (isAbsolute(canonical)) return false;
+
+  const segments = canonical.split(PATH_SEPARATOR).filter((s) => s !== SAME_DIR_SEGMENT);
+  // An empty segment is a doubled separator: the `//host` authority marker,
+  // the remains of `scheme://host`, or a trailing slash naming a directory.
+  // None of the three is a note identity this vault owns.
+  if (segments.some((segment) => segment.length === 0)) return false;
+
+  // A scheme precedes the path, so only the segments before the last one can
+  // carry it. The final segment is a basename and its colons are its own.
+  if (segments.slice(0, -1).some(bearsUriScheme)) return false;
+
+  const head = segments[0] ?? "";
+  return segments.length > 1 ? !isAuthorityShaped(head) : hasVaultNoteExtension(head);
+}
+
+/**
+ * Whether a path is written as a place in a vault: its shape holds and it does
+ * not climb out. A link on the disk that leads out of the vault does not count,
+ * so the answer tells a caller nothing of what lies under the name.
+ */
+export function namesPlaceInVault(sourcePath: string): boolean {
+  const canonical = normalizeSourceIdentity(sourcePath);
+  const [head] = posix.normalize(canonical).split(PATH_SEPARATOR);
+  return isVaultShaped(canonical) && head !== PARENT_DIR_SEGMENT;
 }
 
 /**
@@ -287,6 +301,55 @@ function resolveVaultShapedPath(vault: string, canonical: string): string | null
 export function vaultShapedIdentity(vault: string, sourcePath: string): string | null {
   const abs = resolveVaultShapedPath(vault, normalizeSourceIdentity(sourcePath));
   return abs === null ? null : relative(vault, abs).split(sep).join(PATH_SEPARATOR);
+}
+
+/**
+ * The identity a source is kept under: one document of the vault has one,
+ * however its path is written, so it has one page. An address, and a path
+ * that is not taken for a place in this vault, keep the identity as given:
+ * a slash or a fragment there can name another page. So does a path that
+ * loses its shape on the way (`Articles/../notes.txt`): the shape is what the
+ * verdict of trust rests on, and an identity never changes that verdict.
+ */
+export function sourceIdentity(vault: string, sourcePath: string): string {
+  const inVault = vaultShapedIdentity(vault, sourcePath);
+  return inVault !== null && vaultShapedIdentity(vault, inVault) === inVault
+    ? inVault
+    : normalizeSourceIdentity(sourcePath);
+}
+
+/**
+ * The names a page of this source can lie under, its identity first. A version
+ * that kept a page for every spelling wrote one for the path as it was given
+ * or for `./` before it, so those two are looked up as well.
+ */
+export function sourcePageNames(vault: string, sourcePath: string): readonly string[] {
+  const identity = sourceIdentity(vault, sourcePath);
+  const inVault = vaultShapedIdentity(vault, identity) === identity;
+  return [
+    ...new Set([
+      identity,
+      normalizeSourceIdentity(sourcePath),
+      ...(inVault ? [`${SAME_DIR_SEGMENT}${PATH_SEPARATOR}${identity}`] : []),
+    ]),
+  ];
+}
+
+/**
+ * The page of a source among {@link sourcePageNames}: the first one that is
+ * there and that the caller may read. A page out of its reach does not stand
+ * before a later one it can read. With no other, the answer is that of a page
+ * withheld under the identity, whichever name it lies under, so the caller
+ * learns neither that the page exists nor how its source was spelled.
+ */
+export function locateSourcePage(
+  names: readonly string[],
+  locate: (name: string) => SuffixedTitleStem,
+  exists: (stem: string) => boolean,
+): SuffixedTitleStem {
+  const found = names.map(locate);
+  const shown = found.find((page) => !page.withheld && exists(page.stem));
+  return shown ?? { stem: found[0]!.stem, withheld: found.some((page) => page.withheld) };
 }
 
 /**

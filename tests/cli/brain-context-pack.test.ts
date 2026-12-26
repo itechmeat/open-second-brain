@@ -230,7 +230,7 @@ test("brain context-pack refuses an unrecognised model by name", async () => {
   expect(out.stderr).toContain("context.window_tokens");
 });
 
-test("brain context-pack treats a blank --model as absent", async () => {
+test("brain context-pack refuses a blank --model by name", async () => {
   writePref("core", "core principle", "tier: core");
 
   const out = await runCli(
@@ -238,10 +238,10 @@ test("brain context-pack treats a blank --model as absent", async () => {
     {},
   );
 
-  // A blank name is no name: the same nothing-resolvable refusal a call
-  // without --model gets, never a derived default budget.
-  expect(out.returncode).toBe(1);
-  expect(out.stderr).toContain("--max-tokens <n> is required");
+  // A blank name is no name: it is refused, never a derived default budget.
+  expect(out.returncode).toBe(2);
+  expect(out.stdout).toBe("");
+  expect(out.stderr).toContain("--model was given without a value");
 });
 
 test("brain context-pack derives from the vault context block without --model", async () => {
@@ -308,4 +308,58 @@ test("brain context-pack explicit --max-tokens wins over --model", async () => {
   const json = JSON.parse(out.stdout);
   expect(json.max_tokens).toBe(1_000);
   expect(json.max_tokens_source).toBeUndefined();
+});
+
+test("brain context-pack names what the budget left out and the budget that holds all", async () => {
+  for (const [index, slug] of ["a", "b", "c"].entries()) {
+    writeFileSync(
+      join(vault, "Brain", "preferences", `pref-${slug}.md`),
+      [
+        "---",
+        `id: pref-${slug}`,
+        "topic: t",
+        `principle: rule ${slug}`,
+        "tier: core",
+        `created_at: 2026-05-0${9 - index}T00:00:00Z`,
+        "---",
+        "",
+        "x".repeat(400),
+      ].join("\n"),
+    );
+  }
+  const run = (maxTokens: string, ...rest: string[]) =>
+    runCli(["brain", "context-pack", "--vault", vault, "--max-tokens", maxTokens, ...rest], {});
+
+  const short = JSON.parse((await run("250", "--json")).stdout);
+  expect(short.skipped).toEqual([
+    {
+      id: "pref-c",
+      path: join(vault, "Brain", "preferences", "pref-c.md"),
+      tokens: 100,
+      reason: "over-budget",
+    },
+  ]);
+  expect(short.truncated).toBe(true);
+  expect(short.minimum_budget).toBe(300);
+  expect((await run("250")).stdout).toContain(
+    "pages skipped: 1\nbudget that holds all: 300 tokens\n\n",
+  );
+
+  const whole = JSON.parse((await run("300", "--json")).stdout);
+  expect(whole.skipped).toEqual([]);
+  expect(whole.truncated).toBe(false);
+  expect(whole).not.toHaveProperty("minimum_budget");
+  // A pack that left nothing out for the budget prints what it printed.
+  expect((await run("300")).stdout).toBe(
+    [
+      "tokens used: 300 / 300",
+      "pages included: 3",
+      "pages skipped: 0",
+      "",
+      "[core] observed pref-a (100 tokens)",
+      "[core] observed pref-b (100 tokens)",
+      "[core] observed pref-c (100 tokens)",
+      "",
+    ].join("\n"),
+  );
 });

@@ -531,7 +531,8 @@ function describeEmbedderRecord(census: EmbedderRecordCensus): string {
 /** The pending-vector census as one operator-facing value. */
 function describePendingVectors(census: PendingVectorCensus): string {
   if (census.verdict === "unrecorded") return `${census.verdict} (${census.reason})`;
-  return `${census.pending} of ${census.chunks} chunk(s) have no vector`;
+  const pending = `${census.pending} of ${census.chunks} chunk(s) have no vector`;
+  return census.withheld === undefined ? pending : `${pending}; ${census.withheld.detail}`;
 }
 
 /**

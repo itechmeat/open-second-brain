@@ -127,6 +127,10 @@ const DECLARED_EXEMPTIONS: ReadonlyMap<string, string> = new Map<string, string>
     "One lifecycle HOOK EVENT, not a long operation: the host runs it inside a 10 s timeout and reads no progress stream from it. The safeguard is the hook's process ceiling handed to the one step that grows with the vault (the dedup walk), so that step stops at a file boundary instead of being killed by the host.",
   ],
   [
+    "SignalCaptureOptions",
+    "The marker part of that same hook event: one step of the capture, handed the event's own safeguard for the walk of the signal index, with no reporting of its own that a stream could carry.",
+  ],
+  [
     "EmbeddingPhaseOptions",
     "A PHASE, not a run: called from indexInto and standalone by the vector backfill. Given a sink it would build a second counter, and a stream carrying two terminators cannot say which one ended the run - so it borrows the run owner's ProgressCounter instead, which is strictly more wiring than a sink, not less.",
   ],

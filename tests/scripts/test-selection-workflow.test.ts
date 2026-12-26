@@ -136,7 +136,7 @@ function planningContexts(): Array<{ label: string; needs: Value; verifiedNone: 
     for (const plan of ["success", "failure", "skipped"]) {
       for (const verified of ["true", "false", ""]) {
         for (const mode of ["none", "affected", "full", "", "bogus"]) {
-          for (const linux of ["0", "1", "2", "3", "4", "5", "", "[]"]) {
+          for (const linux of ["0", "1", "2", "3", "4", "5", "6", "7", "", "[]"]) {
             out.push({
               label: `${changes}/${plan}/${verified}/${mode}/${linux}`,
               needs: {
@@ -174,7 +174,7 @@ describe("ci.yml: matrices and status guards follow only a verified plan", () =>
 
   test("a matrix is the plan's slices for a verified affected plan and the full array otherwise, never empty", () => {
     for (const [id, full] of [
-      ["validate-tests", 4],
+      ["validate-tests", 6],
       ["windows-tests", 10],
     ] as const) {
       const raw = jobs[id]!.strategy!.matrix!["shard"]!;
@@ -379,7 +379,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified none", () => {
     for (const id of ["validate-static", "hermes-plugin-scan", "forwarder", "execution"]) {
       expect({ id, r: resultOf(run, id) }).toEqual({ id, r: "success" });
     }
-    expect(run.jobs.get("forwarder")!.instances).toHaveLength(4);
+    expect(run.jobs.get("forwarder")!.instances).toHaveLength(5);
     expect(forwarderSmoke(run)).toBe(0);
     assertNoTests(run);
     assertShardDownloads(run, 0);
@@ -421,7 +421,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified affected plan", () => {
     expect(resultOf(run, "package-macos")).toBe("skipped");
     expect(resultOf(run, "validate-python")).toBe("skipped");
     assertPython(run, false);
-    expect(forwarderSmoke(run)).toBe(4);
+    expect(forwarderSmoke(run)).toBe(5);
     assertShardDownloads(run, 3);
     assertChecks(run, "success");
     expect(resultOf(run, "full-suite")).toBe("skipped");
@@ -504,14 +504,14 @@ describe.skipIf(!POSIX)("ci.yml: a verified affected plan", () => {
 describe.skipIf(!POSIX)("ci.yml: a verified full plan", () => {
   test("every job runs its complete commands, Python runs on both platforms and full-suite passes", async () => {
     const run = await scenario({ mode: "full" });
-    assertMatrix(run, "validate-tests", 4);
+    assertMatrix(run, "validate-tests", 6);
     assertMatrix(run, "windows-tests", 10);
-    expect(invocationsOf(run, "bun", "test", "--shard=").length).toBe(14);
+    expect(invocationsOf(run, "bun", "test", "--shard=").length).toBe(16);
     expect(slicesRun(run)).toEqual([]);
     expect(mcpArgs(run)).toEqual([["run", "scripts/test-mcp-modes.ts", "--mode", "shared"]]);
     assertPython(run, true);
-    expect(forwarderSmoke(run)).toBe(4);
-    assertShardDownloads(run, 14);
+    expect(forwarderSmoke(run)).toBe(5);
+    assertShardDownloads(run, 16);
     assertChecks(run, "success");
     expect(resultOf(run, "full-suite")).toBe("success");
   });
@@ -520,7 +520,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified full plan", () => {
     const workflow = fresh();
     workflow.jobs["validate-tests"]!.strategy!.matrix!["shard"] = [1, 2, 3];
     const run = await scenario({ mode: "full" }, { workflow });
-    expect(() => assertMatrix(run, "validate-tests", 4)).toThrow("3 instances");
+    expect(() => assertMatrix(run, "validate-tests", 6)).toThrow("3 instances");
     expect(resultOf(run, "validate")).toBe("failure");
   });
 
@@ -547,7 +547,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified full plan", () => {
     );
     for (const id of PRIMARY)
       expect({ id, r: resultOf(guarded, id) }).toEqual({ id, r: "success" });
-    assertMatrix(guarded, "validate-tests", 4);
+    assertMatrix(guarded, "validate-tests", 6);
     assertMatrix(guarded, "windows-tests", 10);
   });
 });
@@ -560,9 +560,9 @@ describe("ci.yml: the forwarder builds beside the tests", () => {
     return needsOf(workflow.jobs["forwarder"]!).every((need) => PLANNING.includes(need));
   }
 
-  test("all four builds become runnable once changes and plan completed, with the test matrices still open", () => {
+  test("all five builds become runnable once changes and plan completed, with the test matrices still open", () => {
     expect(runnableAfterPlanning(fresh())).toBe(true);
-    expect(jobs["forwarder"]!.strategy!.matrix!["include"]).toHaveLength(4);
+    expect(jobs["forwarder"]!.strategy!.matrix!["include"]).toHaveLength(5);
     for (const ctx of planningContexts()) {
       const failed = ctx.label.includes("failure");
       expect({

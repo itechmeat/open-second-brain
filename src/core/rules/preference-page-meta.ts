@@ -17,6 +17,13 @@ import { DERIVED_FIELDS } from "../store/preference-fields.ts";
 
 const DERIVED_FIELD_SET: ReadonlySet<string> = new Set(DERIVED_FIELDS);
 
+/** The derived fields a page always has, with the text `null` for no value (`preference.ts`). */
+const NULL_TEXT_FIELDS: ReadonlySet<string> = new Set([
+  "confirmed_at",
+  "last_evidence_at",
+  "confidence_value",
+]);
+
 /**
  * `storePreferenceMeta` (`preference.ts`) for an entry the caller already holds, so a
  * reader walking every preference of the fold reads the store once.
@@ -30,8 +37,10 @@ export function storeEntryMeta(
   for (const [name, value] of Object.entries(entry.state.fields)) {
     // `text` is the page body, not frontmatter (see `textOfFields`).
     if (name === "kind" || name === "id" || name === "text") continue;
-    if (DERIVED_FIELD_SET.has(name)) meta[`_${name}`] = value === null ? "null" : value;
-    else if (value !== null) meta[name] = value;
+    // A write clears a field with `null`: the page then has no such key,
+    // but for the three the page writer spells `null`.
+    const held = value === null && NULL_TEXT_FIELDS.has(name) ? "null" : value;
+    if (held !== null) meta[DERIVED_FIELD_SET.has(name) ? `_${name}` : name] = held;
   }
   // Below local reach without the private partition's evidence (task 3.18).
   const counters = countersAtReach(entry);

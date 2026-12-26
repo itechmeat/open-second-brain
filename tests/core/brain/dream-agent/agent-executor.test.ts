@@ -224,6 +224,12 @@ describe("closed questions nobody else answers", () => {
 });
 
 describe("the environment of a session", () => {
+  test("a pass started by a host that only reads still gets its answers", async () => {
+    x.text("a");
+    const result = await run("answer", { OPEN_SECOND_BRAIN_MCP_READ_ONLY: "1" });
+    expect(result).toMatchObject({ status: "ran", answered: 1 });
+  }, 60_000);
+
   test("names the config the pass was given, not the one of the environment", async () => {
     x.text("a");
     const seen = join(x.f.m.parent, "seen-config.txt");

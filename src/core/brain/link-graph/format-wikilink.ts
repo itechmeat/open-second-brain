@@ -120,13 +120,24 @@ function resolveTarget(targetSide: string, index: WikilinkIndex): string | "ambi
   return null;
 }
 
+/**
+ * Whether a rewritten link may say more about the page at `resolved` (its
+ * vault-relative path without extension) than the link as typed says.
+ */
+export type MayNamePage = (resolved: string) => boolean;
+
 interface BodyRewrite {
   readonly body: string;
   readonly changed: boolean;
   readonly ambiguous: string | null;
 }
 
-function rewriteBody(body: string, mode: WikiLinkFormat, index: WikilinkIndex): BodyRewrite {
+function rewriteBody(
+  body: string,
+  mode: WikiLinkFormat,
+  index: WikilinkIndex,
+  mayName: MayNamePage = () => true,
+): BodyRewrite {
   if (mode === "preserve") return { body, changed: false, ambiguous: null };
 
   // Split decorations off verbatim: pipe binds tighter than hash in
@@ -144,7 +155,11 @@ function rewriteBody(body: string, mode: WikiLinkFormat, index: WikilinkIndex): 
     return { body, changed: false, ambiguous: targetSide.trim() };
   }
   const formatted = mode === "full" ? resolved : shortestUniqueSuffix(resolved, index);
-  if (formatted === targetSide.trim()) return { body, changed: false, ambiguous: null };
+  const written = targetSide.trim();
+  if (formatted === written) return { body, changed: false, ambiguous: null };
+  if (formatted.length > stripMd(written).length && !mayName(resolved)) {
+    return { body, changed: false, ambiguous: null };
+  }
   return { body: `${formatted}${anchorPart}${aliasPart}`, changed: true, ambiguous: null };
 }
 
@@ -161,12 +176,14 @@ export function formatWikilinkBody(
 /**
  * Rewrite every wikilink in a Markdown document to the requested
  * format, skipping fenced/inline code spans and media embeds
- * (`![[...]]`).
+ * (`![[...]]`). A link whose rewrite would add a folder is asked about first
+ * (`mayName`) and left as typed when the answer is no.
  */
 export function normalizeWikilinks(
   content: string,
   mode: WikiLinkFormat,
   known: WikilinkKnown,
+  mayName?: MayNamePage,
 ): NormalizeResult {
   if (mode === "preserve") {
     return Object.freeze({ content, changed: 0, ambiguous: Object.freeze([]) });
@@ -179,7 +196,7 @@ export function normalizeWikilinks(
     segment.replace(RICH_WIKILINK_RE, (match: string, body: string, offset: number) => {
       // Media embeds (`![[...]]`) are renders, not references.
       if (offset > 0 && segment[offset - 1] === "!") return match;
-      const rewrite = rewriteBody(body, mode, index);
+      const rewrite = rewriteBody(body, mode, index, mayName);
       if (rewrite.ambiguous !== null) ambiguous.add(rewrite.ambiguous);
       if (!rewrite.changed) return match;
       changed += 1;

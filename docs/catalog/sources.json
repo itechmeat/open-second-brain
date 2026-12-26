@@ -11,12 +11,14 @@
       "capabilities": [
         "`brain_ingest_source` turns an agent's summary and entities into one `Brain/sources/src-<slug>.md` page",
         "Creates or updates entity pages through the shared intake; its connections list names only existing entities",
-        "Re-ingest rewrites the same page; a content-sha256 manifest with contract fingerprint skips unchanged sources",
+        "Every spelling of a vault path leads to one page; a content-sha256 manifest skips unchanged sources",
+        "Refuses an ingest whose `lines_read` is below the length of the file; nothing is stored",
+        "Keeps the date a source was written (`event_time`); search shows it and finds the page by it",
         "Archives the redacted bytes of a trusted local source at `Brain/.archives/<sha256>.txt`",
         "`brain batch-plan` packs new or modified files into batches (default 1 MiB, 25 files), honouring `.gitignore`",
         "`brain extract` previews HTML and CSV/TSV extraction and the appended byte range since the recorded watermark",
-        "Lists every page derived from one exact source file or URL (`brain_search_by_source`)",
-        "On confirm, snapshots and deletes pages tracing only to one source (`forget-source`, `brain_delete_by_source`)"
+        "Lists every page derived from one source, whichever way its path is spelled (`brain_search_by_source`)",
+        "On confirm deletes pages of one source alone (`forget-source`, `brain_delete_by_source`) or of a `--folder`"
       ],
       "limits": [
         "Runs no model, fetches no URL and does no OCR: the calling agent supplies the text, summary and entities",
@@ -60,6 +62,7 @@
       "capabilities": [
         "Takes 1 to 1000 agent-written atomic claims, each optionally citing a source block id `^abc`; runs no model",
         "Checks each quoted span against the cited block, or against the whole source when no block is cited",
+        "Reports the share of the marked source blocks the claims cite and names the uncited ones",
         "Strips the quotation marks from an unverified quote and names it in the report",
         "Writes one page per source at `Brain/distillations/dist-<slug>.md`, claims cited as `[[source#^block]]`",
         "Re-distilling rewrites the same page; a byte-identical re-run changes nothing",
@@ -192,7 +195,7 @@
         "`okf-export` writes an Open Knowledge Format folder: manifest, index, concepts, queries, references, log",
         "`okf-import` stages pages under `OKF Review/` as pending; `--trusted` writes them to their recorded paths",
         "`bank-export` writes one JSON bundle of preferences, page link graph, page contracts and the sources dashboard",
-        "`bank-import` restores the graph (skip/overwrite/merge) and preferences unconfirmed unless `--trusted-restore`",
+        "`bank-import` restores graph and rules; without `--trusted-restore` rules land on trial, never over yours",
         "Writes a byte-stable `graph.json` of pages, links and relations (`graph-export`)",
         "Seals a selected knowledge pack with a per-file sha256 and a pack digest (`knowledge-pack export`)",
         "`knowledge-pack install` checks the sha256 seal, stages pages in `OKF Review/`, restores rules unconfirmed",

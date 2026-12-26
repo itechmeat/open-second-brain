@@ -7,7 +7,8 @@
  *  - **This device's board** (`readBoardFold`, this device's shards only,
  *    L1; or the read `buildBoard` already made): the last capture is the newest record a capture wrote and the
  *    fold applied (a create, an evidence record or a receipt of an agent
- *    or a person; the rule's and a model's records are no capture). A read
+ *    or a person, or the card the rule made from observed work; the other
+ *    records of the rules and those of a model are no capture). A read
  *    that is not whole names no date and reports no silence, since the
  *    shard it missed may hold a capture.
  *  - **The session lifecycle audit rows** (`session-lifecycle`, written by
@@ -28,6 +29,10 @@
  *    session-start titles. A host is named only when it is a known host id
  *    (the installer's hosts and the session adapters); any other is counted
  *    as another host, never printed (ruling 4).
+ *  - **The hosts without cards from observed work** (change
+ *    board-observed-work): every host a digest of this device names but
+ *    Claude Code with its hooks, the one whose transcript says who typed a
+ *    prompt.
  *
  * Silence: sessions seen in the last seven days and no capture in the
  * last fourteen (or none ever), with `board.capture` on and the read
@@ -45,7 +50,12 @@ import { CONTINUITY_GRAMMAR, continuityLogDir } from "../audit/continuity/store.
 import { listShardedFiles } from "../brain/ledger-shards.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { sessionIdOf } from "../audit/continuity/types.ts";
-import { SESSION_ADAPTER_IDS, SETUP_HOST_IDS } from "../paths/index.ts";
+import {
+  SESSION_ADAPTER_ID,
+  SESSION_ADAPTER_IDS,
+  SETUP_HOST_ID,
+  SETUP_HOST_IDS,
+} from "../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR, isoWeekLabel } from "../reliability/audit.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -87,6 +97,8 @@ export interface CaptureHealth {
   readonly hostsWithoutHooks: ReadonlyArray<string>;
   /** How many other host names (no known host id) were seen so, never printed. */
   readonly otherHostsWithoutHooks: number;
+  /** The known host ids seen lately on this device that get no cards from observed work, sorted. */
+  readonly hostsWithoutObserved: ReadonlyArray<string>;
   /** The line the board shows; `null` when nothing is answered. */
   readonly line: string | null;
 }
@@ -107,6 +119,7 @@ const NOTHING: CaptureHealth = Object.freeze({
   silent: false,
   hostsWithoutHooks: Object.freeze([]),
   otherHostsWithoutHooks: 0,
+  hostsWithoutObserved: Object.freeze([]),
   line: null,
 });
 
@@ -119,6 +132,12 @@ const CAPTURE_RECORDS: ReadonlySet<string> = new Set([
 /** The host names the line may print: the installer's hosts and the session adapters. */
 const KNOWN_HOSTS: ReadonlySet<string> = new Set([...SETUP_HOST_IDS, ...SESSION_ADAPTER_IDS]);
 
+/** The names of the host whose transcripts mark the prompts a person typed. */
+const OBSERVED_HOSTS: ReadonlySet<string> = new Set([
+  SESSION_ADAPTER_ID.claude,
+  SETUP_HOST_ID.claudeCode,
+]);
+
 /** The kind of a session summary digest's continuity row (`session-summary.ts`). */
 const DIGEST_KIND = "session_summary_digest";
 
@@ -130,7 +149,9 @@ function lastCaptureMs(fold: BoardFold): number | null {
   for (const entries of fold.history.values()) {
     for (const entry of entries) {
       if (entry.outcome !== "applied" || !CAPTURE_RECORDS.has(entry.kind)) continue;
-      if (entry.actor !== "agent" && entry.actor !== "human") continue;
+      // A create of a rule is one from observed work: no other rule may create.
+      const observed = entry.actor === "rule" && entry.kind === CARD_CREATE_KIND;
+      if (entry.actor !== "agent" && entry.actor !== "human" && !observed) continue;
       if (last === null || entry.atMs > last) last = entry.atMs;
     }
   }
@@ -304,6 +325,9 @@ function lineOf(
   if (named.length > 0) {
     parts.push(`hosts without hooks: ${named.join(", ")} (no session-start titles there)`);
   }
+  if (health.hostsWithoutObserved.length > 0) {
+    parts.push(`no cards from observed work on ${health.hostsWithoutObserved.join(", ")}`);
+  }
   return CAPTURE_HEALTH_LEAD + parts.join("; ");
 }
 
@@ -328,10 +352,14 @@ export function captureHealth(vault: string | null, options: CaptureHealthOption
   const seen = new Set(hooked);
   const hosts = new Set<string>();
   const others = new Set<string>();
+  const unobserved = new Set<string>();
   for (const digest of deviceDigests(vault, configPath, store, sinceMs)) {
     seen.add(digest.session);
     const host = digest.host?.trim().toLowerCase();
-    if (host === undefined || host === "" || hooked.has(digest.session)) continue;
+    if (host === undefined || host === "") continue;
+    const recorded = hooked.has(digest.session);
+    if (KNOWN_HOSTS.has(host) && !(recorded && OBSERVED_HOSTS.has(host))) unobserved.add(host);
+    if (recorded) continue;
     if (KNOWN_HOSTS.has(host)) hosts.add(host);
     else others.add(host);
   }
@@ -346,6 +374,7 @@ export function captureHealth(vault: string | null, options: CaptureHealthOption
     silent,
     hostsWithoutHooks: [...hosts].toSorted(),
     otherHostsWithoutHooks: others.size,
+    hostsWithoutObserved: [...unobserved].toSorted(),
   };
   return { ...health, line: lineOf(health, seen.size, on, partial) };
 }

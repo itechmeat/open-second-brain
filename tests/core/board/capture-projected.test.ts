@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import * as boardWrite from "../../../src/core/board/write.ts";
 import { fulfillPledge } from "../../../src/core/commitments/pledges.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { agentContext, humanContext, ok, run } from "./fixtures/actions.ts";
@@ -143,7 +143,7 @@ describe("a request that matches an Inbox candidate (design D6.4.2)", () => {
       interruptedAfterEvidence(e, () => capture(e.vault, request));
       const app = join(e.parent, "app");
       mkdirSync(app, { recursive: true });
-      writeVaultPointer(app, e.vault);
+      linkProject(app, e.vault);
       const again = one(capture(e.vault, request, agentCapture({ directory: app })));
       expect([again.result, again.identity, again.project]).toEqual(["accepted", id, null]);
       expect(cards().filter((c) => c.project === "app")).toEqual([]);
@@ -210,7 +210,7 @@ describe("equivalence (design D6.4.2)", () => {
     );
     const folder = join(e.parent, "Café");
     mkdirSync(folder, { recursive: true });
-    writeVaultPointer(folder, e.vault);
+    linkProject(folder, e.vault);
     const later = one(
       capture(
         e.vault,
@@ -232,7 +232,7 @@ describe("projected items (design D6.4.3)", () => {
     const slug = pledge(e.vault, "Send the draft", "2026-06-25");
     const folder = join(e.parent, "site");
     mkdirSync(folder, { recursive: true });
-    writeVaultPointer(folder, e.vault);
+    linkProject(folder, e.vault);
     for (const context of [agentCapture(), agentCapture({ session: "s-2", directory: folder })]) {
       const result = one(capture(e.vault, [captured("next-step", "send the draft")], context));
       expect([result.result, result.identity]).toEqual(["on-board", `pledge:${slug}`]);

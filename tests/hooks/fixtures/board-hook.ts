@@ -17,6 +17,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import type { StoreEnv } from "../../core/store/fixtures/store-env.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 
 const HOOK = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -139,7 +140,7 @@ export function rawReadyCard(e: StoreEnv, project: string, title: string): void 
 
 /** Link `dir` to the env's vault (`.o2b-vault.json`), so the topic heads see its project. */
 export function linkToVault(e: StoreEnv, dir: string): void {
-  writeFileSync(join(dir, ".o2b-vault.json"), JSON.stringify({ vault: e.vault }));
+  linkProject(dir, e.vault, e.configPath);
 }
 
 /** `Brain/_brain.yaml` of the env's vault holding `active` settings. */

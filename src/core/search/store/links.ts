@@ -217,6 +217,29 @@ export function resolvedDocLinkPairs(
   return out;
 }
 
+/** One link row as its document wrote it. */
+export interface WrittenLinkRow {
+  readonly source: number;
+  readonly target: string;
+  /** A name in double brackets, a relation of the front matter included. */
+  readonly wikilink: boolean;
+}
+
+/**
+ * Every link as it was written, deduplicated, whether it resolves or not.
+ * For a reader that resolves the names over the documents one caller may
+ * read ({@link RESOLVED_LINK_TARGET_SQL} resolves them over all).
+ */
+export function writtenLinks(db: Database): WrittenLinkRow[] {
+  return db
+    .query<{ source: number; target: string; wikilink: number }, []>(
+      "SELECT DISTINCT source_document_id AS source, target_path AS target, " +
+        "link_type = 'wikilink' AS wikilink FROM links WHERE target_path IS NOT NULL",
+    )
+    .all()
+    .map(({ source, target, wikilink }) => ({ source, target, wikilink: wikilink === 1 }));
+}
+
 /**
  * For each chunk id, return the document ids that link TO that
  * chunk's document via wikilink or markdown_link. Pure data; the

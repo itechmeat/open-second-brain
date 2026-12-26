@@ -38,6 +38,7 @@ const CHECK_CODES = [
   "STORAGE_CAPACITY_UNMEASURED_CODE",
   "STORAGE_CAPACITY_WARN_CODE",
   "STORE_MISSING_CODE",
+  "STORE_SET_ASIDE_CODE",
   "STORE_SHARD_CORRUPT_LINE_CODE",
 ] as const;
 const FRAGMENTS = ["table-repair-and-doctor.ts", "table-states.ts", "table-exits.ts"] as const;
@@ -69,12 +70,15 @@ describe("the diagnostic facts below the repair driver", () => {
     expect([...new Set(readers)].toSorted()).toEqual([
       "src/cli/store-path.ts",
       "src/core/brain/doctor/attestation-check.ts",
+      "src/core/brain/doctor/config-checks.ts",
       "src/core/brain/doctor/entity-checks.ts",
       "src/core/brain/doctor/git-tracked-state-check.ts",
+      "src/core/brain/doctor/migration-check.ts",
       "src/core/brain/doctor/receipt-content-drift-check.ts",
       "src/core/brain/doctor/storage-capacity.ts",
       "src/core/brain/doctor/store-check.ts",
       "src/core/brain/doctor/store-gap-check.ts",
+      "src/core/brain/temporal/operator-snapshot.ts",
       "src/mcp/brain/ingest-source-tools.ts",
     ]);
   });

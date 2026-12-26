@@ -21,6 +21,8 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,6 +47,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
 import { admitIngest } from "../../../helpers/upkeep-ports.ts";
+import { withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 const { createIdeaHubStager } = await openLinkGraph().hubs();
@@ -225,6 +228,61 @@ test("an idea whose slug already exists merges instead of forking", () => {
   expect(notes).toHaveLength(1);
 });
 
+test.each([
+  ["before its lock", withStepBeforeLock],
+  ["after its last look", withStepBeforeName],
+])("an idea whose note another drain makes %s is added to it", async (_, withStep) => {
+  writeCaptureNote(vault, {
+    ...testMarkerGrammar,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "twin idea",
+    provenance: prov(1),
+  });
+  const note = join(vault, CAPTURED_NOTES_DIR_REL, "twin-idea.md");
+  const report = await withStep(
+    note,
+    () => writeFileSync(note, "---\nkind: brain-captured-idea\n---\n\nThe other idea.\n"),
+    () =>
+      drainInbox(vault, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+        obligations: CAPTURE_DRAIN_OBLIGATIONS,
+        admitIngest,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        apply: true,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+  );
+  expect(report.routed).toBe(1);
+  expect(readFileSync(note, "utf8")).toContain("The other idea.\n\ntwin idea");
+});
+
+test.skipIf(process.platform === "win32")("a new idea note is open to its owner alone", () => {
+  writeCaptureNote(vault, {
+    ...testMarkerGrammar,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "quiet idea",
+    provenance: prov(1),
+  });
+  drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
+  });
+  const note = join(vault, CAPTURED_NOTES_DIR_REL, "quiet-idea.md");
+  expect(statSync(note).mode & 0o777).toBe(0o600);
+});
+
 test("an obligation marker without a title is unroutable and left in place", () => {
   writeCaptureNote(vault, {
     ...testMarkerGrammar,
@@ -251,6 +309,38 @@ test("an obligation marker without a title is unroutable and left in place", () 
   expect(listStagedCaptures(vault)).toHaveLength(1);
   expect(listArchivedCaptures(vault)).toHaveLength(0);
 });
+
+test.each([".ssh", "Brain/preferences"])(
+  "a folder of idea notes that leads into %s takes none, and the capture stays",
+  (folder) => {
+    mkdirSync(join(vault, folder), { recursive: true });
+    symlinkSync(join(vault, folder), join(vault, CAPTURED_NOTES_DIR_REL), "junction");
+    writeCaptureNote(vault, {
+      ...testMarkerGrammar,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "an idea without a place",
+      provenance: prov(1),
+    });
+    for (const apply of [false, true]) {
+      const report = drainInbox(vault, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+        obligations: CAPTURE_DRAIN_OBLIGATIONS,
+        admitIngest,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        apply,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      });
+      expect(report.items.map((item) => item.classification)).toEqual(["unroutable"]);
+      expect(JSON.stringify(report.items)).toContain("no note is written where the path leads");
+    }
+    expect(readdirSync(join(vault, folder))).toEqual([]);
+    expect(listStagedCaptures(vault)).toHaveLength(1);
+  },
+);
 
 test("a route that succeeds but whose archive fails is a distinct state; a re-run does not duplicate the idea note", () => {
   const body = "an idea that survives a broken archive";
@@ -978,4 +1068,55 @@ test("an idea joins an existing note without touching its fields, or names the n
   expect(refused).toMatchObject({ classification: "unroutable", target: null });
   expect(refused.reason).toContain(`${rel} was left as it is`);
   expect(readFileSync(note)).toEqual(latin);
+});
+
+/** Every page of the vault, as `path: text`. */
+function vaultText(): string {
+  return readdirSync(vault, { recursive: true, encoding: "utf8" })
+    .filter((rel) => rel.endsWith(".md"))
+    .map((rel) => `${rel}: ${readFileSync(join(vault, rel), "utf8")}`)
+    .join("\n");
+}
+
+describe("a capture marked private", () => {
+  const ROUTES: ReadonlyArray<readonly [string, string]> = [
+    ["idea", "a standalone clinic idea"],
+    ["obligation", `${CAPTURE_OBLIGATION_MARKER}:weekly call the clinic`],
+    ["link", "https://example.com/clinic"],
+  ];
+  for (const [route, body] of ROUTES) {
+    for (const mark of ["visibility: private", '"visibility": private']) {
+      test(`stays staged and names the reason: ${route}, ${mark}`, () => {
+        const capture = writeCaptureNote(vault, {
+          ...testMarkerGrammar,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          body,
+          provenance: prov(1),
+        });
+        const path = join(vault, capture.path);
+        writeFileSync(path, readFileSync(path, "utf8").replace("---\n", `---\n${mark}\n`));
+        const before = vaultText();
+        for (const apply of [false, true]) {
+          const report = drainInbox(vault, SNAPSHOT_GATE, {
+            policy: testRulePolicy,
+            stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+            obligations: CAPTURE_DRAIN_OBLIGATIONS,
+            admitIngest,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            apply,
+            agent: "tester",
+            now: NOW,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          });
+          expect(report.items.map((i) => [i.classification, i.action, i.routed])).toEqual([
+            ["unroutable", "skip", false],
+          ]);
+          expect(report.items[0]!.reason).toContain("the capture is private");
+        }
+        expect(listStagedCaptures(vault).map((c) => c.id)).toEqual([capture.id]);
+        expect(vaultText()).toBe(before);
+      });
+    }
+  }
 });

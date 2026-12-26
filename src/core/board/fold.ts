@@ -17,7 +17,14 @@
  *    heads give (design D3.5): the state after the latest head it names
  *    that the fold holds, or the current state when it names none. A
  *    record the table does not permit, or that is malformed, is applied by
- *    no fold and is listed as refused in the history.
+ *    no fold and is listed as refused in the history. A record of the rule
+ *    `observed` is judged against the state the records applied before it
+ *    give, with whose card it is and whether another hand moved it
+ *    (`observedFacts`). A move of the rule that the writer of another
+ *    hand's record had not read is judged after that record
+ *    ({@link HandsFirst}), so a move by another hand wins over one of the
+ *    rule from the same moment, whichever is ordered first, and the card
+ *    is the same in both orders.
  *  - **History.** A card's records are its history, each with authority,
  *    agent, time, reason and whether it was applied, refused or undone.
  *  - **Undo.** A `board-undo` restores what its target changed: the
@@ -39,7 +46,8 @@
  *  - **Heads and conflicts.** A field group with two heads of different
  *    outcomes is in conflict: the head later in fold order decides the
  *    value and the card carries a note naming every head, until a record
- *    whose `seen` holds every head.
+ *    whose `seen` holds every head. An undo is a head of the lifecycle only
+ *    when it changed the lifecycle.
  *  - **Children.** Depth one. A record naming a parent names, in
  *    `seen.parent`, the parent's lifecycle heads as its writer read them;
  *    a close names in `seen.parent` the records that attached the children
@@ -120,7 +128,7 @@ import {
   type OriginKind,
   type WaitingOn,
 } from "./constants.ts";
-import { ChildIndex, groupBy, ProposalBook } from "./fold-index.ts";
+import { ChildIndex, groupBy, HandsFirst, ProposalBook, type RuleRefusal } from "./fold-index.ts";
 import { FIELD_GROUPS, groupHeads, groupOfRecord, seenOf } from "./heads.ts";
 import {
   claimColumn,
@@ -133,12 +141,16 @@ import {
   actorOf,
   applyCardRecord,
   atMsOf,
+  changedLife,
   clockCounterOf,
   groupValue,
   isClosed,
+  isObserved,
   isOpen,
+  keepHand,
   lastLifeNamed,
   newCardScratch,
+  observedFacts,
   outcomeKey,
   priorStateOf,
   proposalOf,
@@ -207,10 +219,14 @@ class BoardFolder implements CardContext {
   readonly aliases = new Map<string, string>();
   /** The aliases of each card, in fold order. */
   readonly cardAliases = new Map<string, BoardAlias[]>();
+  /** The records of the rule `observed` this fold refused. */
+  readonly ruleRefusals = new Map<string, RuleRefusal>();
 
   constructor(
     private readonly topics: TopicFold,
     private readonly options: FoldBoardOptions,
+    /** Those an earlier order of the same records refused: they stay refused. */
+    private readonly refusedBefore: ReadonlyMap<string, RuleRefusal>,
   ) {}
 
   log(
@@ -220,6 +236,9 @@ class BoardFolder implements CardContext {
     reason: string | null,
     extra: { field?: string; names?: string[] } = {},
   ) {
+    if (outcome === "refused" && isObserved(record.body)) {
+      this.ruleRefusals.set(record.id, { reason, names: extra.names ?? [] });
+    }
     // An undo whose target the fold does not hold concerns no card or identity it knows.
     if (key === record.id && record.kind === BOARD_UNDO_KIND) return;
     const entries = this.history.get(key) ?? [];
@@ -250,9 +269,9 @@ class BoardFolder implements CardContext {
     return lastLifeNamed(card, new Set(seenOf(body, group) ?? [])) ?? card.life;
   }
 
-  /** The open children of `card` a close judges: those its writer read, or all when it names none. */
+  /** The open children of `card` a close judges: those its writer read, or all when it names none or is the rule's. */
   openChildrenFor(card: CardScratch, body: RecordBody): string[] {
-    const read = seenOf(body, GROUP_PARENT);
+    const read = isObserved(body) ? null : seenOf(body, GROUP_PARENT);
     const out: string[] = [];
     for (const child of this.childIndex.of(card.id).map((id) => this.cards.get(id)!)) {
       if (!isOpen(child.life.state)) continue;
@@ -293,6 +312,8 @@ class BoardFolder implements CardContext {
         };
       }
     }
+    // A create of a held retry key concerns the card it would join.
+    const observed = isObserved(body) ? (card ?? this.aliasTarget(record)) : null;
     const proposalHeld =
       record.kind === CARD_ACK_KIND && card !== null
         ? this.proposals
@@ -326,6 +347,7 @@ class BoardFolder implements CardContext {
         : {}),
       ...(intoId === null ? {} : { into: into === undefined ? null : { state: into.life.state } }),
       ...(undone === undefined ? {} : { undone }),
+      ...(observed === null ? {} : { observedCard: observedFacts(observed) }),
     };
   }
 
@@ -399,7 +421,7 @@ class BoardFolder implements CardContext {
     const id = body["card"] as string;
     this.aliases.set(id, card.id);
     card.evidence.push({ record: record.id, entries: body["evidence"] as BoardEvidenceEntry[] });
-    card.updatedMs = atMsOf(record);
+    card.updatedMs = Math.max(card.updatedMs, atMsOf(record));
     this.answerQuiet(card);
     const aliases = this.cardAliases.get(card.id) ?? [];
     aliases.push({
@@ -453,7 +475,9 @@ class BoardFolder implements CardContext {
       this.log(key, record, "refused", REFUSAL_UNKNOWN_TARGET);
       return;
     }
-    const from = existing === null ? null : this.seenLife(existing, body, GROUP_LIFECYCLE);
+    const seen = existing === null ? null : this.seenLife(existing, body, GROUP_LIFECYCLE);
+    // A record of the rule `observed` is judged from the card as it is, not as its writer saw it.
+    const from = existing !== null && isObserved(body) ? existing.life : seen;
     const to = this.destination(existing, record, from);
     const rules = this.rulesFor(existing, record);
     const verdict = permitTransition({
@@ -477,6 +501,11 @@ class BoardFolder implements CardContext {
       this.log(key, record, "refused", REFUSAL_LOOKS_DONE);
       return;
     }
+    const before = this.refusedBefore.get(record.id);
+    if (before !== undefined) {
+      this.log(key, record, "refused", before.reason, { names: [...before.names] });
+      return;
+    }
     const joins = existing === null ? this.aliasTarget(record) : null;
     if (joins !== null) {
       this.applyAlias(joins, record);
@@ -485,7 +514,7 @@ class BoardFolder implements CardContext {
     const card = existing ?? this.createCard(record);
     if (existing !== null) {
       // Only an applied record is the card's last record (the expiry and quiet clocks).
-      card.updatedMs = atMsOf(record);
+      card.updatedMs = Math.max(card.updatedMs, atMsOf(record));
       // An ack answers the quiet question after it closed the one it names, so its
       // effect keeps that one; any other record but a proposal before its own effect.
       if (record.kind !== CARD_PROPOSAL_KIND && record.kind !== CARD_ACK_KIND) {
@@ -493,6 +522,7 @@ class BoardFolder implements CardContext {
       }
       const parent = card.fields.parent;
       applyCardRecord(this, card, record, from!, to);
+      keepHand(card, record, from!.state, to);
       this.childIndex.move(card.id, parent, card.fields.parent);
       if (record.kind === CARD_ACK_KIND) this.answerQuiet(card);
     }
@@ -574,7 +604,12 @@ class BoardFolder implements CardContext {
   conflictsOf(card: CardScratch, children: ReadonlyArray<CardScratch>): BoardConflict[] {
     const out: BoardConflict[] = [];
     for (const group of FIELD_GROUPS) {
-      const heads = groupHeads(card.applied, group);
+      const heads = groupHeads(
+        card.applied,
+        group,
+        ({ id, kind }) =>
+          group !== GROUP_LIFECYCLE || kind !== BOARD_UNDO_KIND || changedLife(card, id),
+      );
       if (heads.length < 2) continue;
       const values = new Set(heads.map((id) => card.outcomes.get(outcomeKey(id, group))));
       if (values.size > 1) out.push({ card: card.id, kind: "heads", group, heads, names: [] });
@@ -691,13 +726,16 @@ export function foldBoard(
   }
   const topics = topicsOfPlaced(placed, options.foldTopics);
   const { records } = prepareRecords(placed.map((p) => p.record));
-  const folder = new BoardFolder(topics, options);
-  for (const record of records) {
-    if ((BOARD_RECORD_KINDS as ReadonlyArray<string>).includes(record.kind)) {
+  const hands = new HandsFirst(
+    records.filter((r) => (BOARD_RECORD_KINDS as ReadonlyArray<string>).includes(r.kind)),
+  );
+  for (;;) {
+    const folder = new BoardFolder(topics, options, hands.refused);
+    for (const record of hands.order) {
       folder.apply(record, partitionsOf.get(record.id) ?? new Set());
     }
+    if (!hands.settle(folder.ruleRefusals)) return folder.result();
   }
-  return folder.result();
 }
 
 /**

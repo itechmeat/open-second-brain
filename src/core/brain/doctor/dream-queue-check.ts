@@ -158,7 +158,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
         code: DREAM_DRAFTS_WAITING_CODE,
         message:
           `${drafts} text answer(s) of the dream agent await review: list them with ` +
-          `\`${ctx.policy.DREAM_QUEUE_COMMAND} --state awaiting-review\`, then approve or reject each`,
+          `\`${ctx.policy.DREAM_QUEUE_COMMAND} --state awaiting-review\`; the owner approves or rejects each with the command it names`,
       });
     }
     for (const operation of status.unknown_operations) {

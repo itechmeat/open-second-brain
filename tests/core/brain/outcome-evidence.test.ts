@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { OUTCOME_REGRESSION_PENALTY } from "../../../src/core/dream/dream-refresh.ts";
+import { OUTCOME_REGRESSION_PENALTY } from "../../../src/core/brain/types.ts";
 import { collectEvidenceForSlug } from "../../../src/core/rules/evidence-read.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";

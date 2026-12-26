@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { appendLogEvent } from "../../src/core/brain/log.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -36,6 +38,8 @@ afterEach(() => {
 interface Counters {
   readonly log: { readonly storeReads: number; readonly cacheHits: number };
   readonly prefixes: { readonly trustedLines: number; readonly verifiedLines: number } | null;
+  /** Log lines of a note the hook handed to the JSON parser. */
+  readonly parsedNotes: number;
 }
 
 let runs = 0;
@@ -134,6 +138,26 @@ describe("active-inject on a store-only machine", () => {
     expect(second.counters.log.storeReads).toBe(1);
     expect(second.counters.prefixes?.trustedLines ?? 0).toBeGreaterThan(0);
     expect(second.context).toBe(first.context);
+  });
+
+  test("a session start parses no line of the verified log that none of its readers asked for, and its text stays the same", async () => {
+    storeOnlyWithEvidence();
+    const e = env!;
+    const first = await runHook(e);
+    for (let i = 0; i < 5; i += 1) {
+      appendLogEvent(e.vault, {
+        eventType: BRAIN_LOG_EVENT_KIND.note,
+        body: { agent: "claude", text: `a note ${i}` },
+        timestamp: "2026-11-04T08:00:00Z",
+      });
+    }
+    // The second start verifies the notes, the third trusts them.
+    const second = await runHook(e);
+    const third = await runHook(e);
+    expect(second.counters.parsedNotes).toBe(5);
+    expect(third.counters.parsedNotes).toBe(0);
+    expect(third.counters.log.storeReads).toBe(1);
+    expect([second.context, third.context]).toEqual([first.context, first.context]);
   });
 
   test("a log event another process appends while the session start runs does not make it read the log again", async () => {

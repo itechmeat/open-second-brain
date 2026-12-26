@@ -68,15 +68,18 @@ function writeNote(rel: string, title: string, body: string): void {
  * the reader parses.
  */
 function writeContinuityPair(left: string, right: string): void {
-  const record = buildContinuityRecord({
-    kind: "recall_telemetry",
-    createdAt: FIXTURE_CONTINUITY_AT,
-    sourceRefs: [
-      { id: "left", path: left },
-      { id: "right", path: right },
-    ],
-    payload: { host: "test" },
-  });
+  const record = buildContinuityRecord(
+    {
+      kind: "recall_telemetry",
+      createdAt: FIXTURE_CONTINUITY_AT,
+      sourceRefs: [
+        { id: "left", path: left },
+        { id: "right", path: right },
+      ],
+      payload: { host: "test" },
+    },
+    null,
+  );
   const dir = join(vault, "Brain", "log", "continuity");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${FIXTURE_CONTINUITY_MONTH}.jsonl`), `${JSON.stringify(record)}\n`);

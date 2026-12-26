@@ -377,8 +377,8 @@ describe("the board's settings below local reach (lead ruling 9)", () => {
     expect((await call(server, { action: "list" })).error).toBeUndefined();
     const other = await call(server, {
       action: "set",
-      name: "dream.apply_drafts",
-      value: "review",
+      name: "dream.auto",
+      value: false,
     });
     expect(other.error).toBeUndefined();
   });

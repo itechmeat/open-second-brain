@@ -28,7 +28,7 @@ import { dirname, join } from "node:path";
 
 import type { DreamWorkItem } from "../dream/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { deviceStateDirFor } from "../store/store-paths.ts";
+import { BOARD_OBSERVED_WORK_REL, deviceStateDirFor } from "../store/store-paths.ts";
 import type { SourceTurn } from "./provenance.ts";
 
 /** The one open offer of a log (D8.1). */
@@ -65,6 +65,17 @@ export interface ScanEntry {
  */
 export const OFFER_UNREAD_PASSES = 3;
 
+/**
+ * A place in the order the enumerator judges logs in: modification time,
+ * then path; `before` marks the place before the log at `path` instead of
+ * after it.
+ */
+export interface ScanPlace {
+  readonly mtimeMs: number;
+  readonly path: string;
+  readonly before?: true;
+}
+
 export interface ScanLedger {
   /** Per log path. */
   readonly entries: Readonly<Record<string, ScanEntry>>;
@@ -82,6 +93,12 @@ export interface ScanLedger {
    * holds no more similar pairs than a pass examines.
    */
   readonly sameAfter?: string;
+  /**
+   * The last log a scan cut by its time judged, where the next pass goes
+   * on, or the place behind which the next pass takes a long log that this
+   * one reached no new turn of; absent after any other scan.
+   */
+  readonly scanAfter?: ScanPlace;
   /** Set when the file could not be read or parsed and is read as empty. */
   readonly warning?: string;
 }
@@ -122,6 +139,15 @@ export function scanLedgerPath(storeId: string): string {
   return join(deviceStateDirFor(storeId), "board", "scanned.json");
 }
 
+/**
+ * `<device state>/board/observed-work` of the store `storeId`: the records of
+ * `observed-record.ts`. It stands here, where the leave of a partition loads
+ * the board's device files, so that the leave loads no file more to remove it.
+ */
+export function workRecordsDir(storeId: string): string {
+  return join(deviceStateDirFor(storeId), BOARD_OBSERVED_WORK_REL);
+}
+
 const turn = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
 
 /** The optional count `key` of `value`: absent, or a whole number (else `false`). */
@@ -151,6 +177,23 @@ function entryOf(value: unknown): ScanEntry | null {
   };
 }
 
+/** The scan's place as the file holds it; `undefined` for none or one of another shape. */
+function placeOf(value: unknown): ScanPlace | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const {
+    mtime_ms: mtimeMs,
+    path,
+    before,
+  } = value as {
+    mtime_ms?: unknown;
+    path?: unknown;
+    before?: unknown;
+  };
+  if (typeof mtimeMs !== "number" || typeof path !== "string") return undefined;
+  if (before !== undefined && before !== true) return undefined;
+  return { mtimeMs, path, ...(before === true ? { before } : {}) };
+}
+
 /** The parsed ledger file at `path`; `null` when it cannot be read or parsed. */
 function parseLedger(path: string): Omit<ScanLedger, "warning"> | null {
   try {
@@ -159,6 +202,7 @@ function parseLedger(path: string): Omit<ScanLedger, "warning"> | null {
       entries?: unknown;
       offered?: unknown;
       same_after?: unknown;
+      scan_after?: unknown;
     };
     if (value.schema !== LEDGER_SCHEMA || typeof value.entries !== "object") return null;
     if (value.entries === null) return null;
@@ -170,7 +214,11 @@ function parseLedger(path: string): Omit<ScanLedger, "warning"> | null {
     }
     const sameAfter = value.same_after;
     if (sameAfter !== undefined && typeof sameAfter !== "string") return null;
-    const place = sameAfter !== undefined ? { sameAfter } : {};
+    const scanAfter = placeOf(value.scan_after);
+    const place = {
+      ...(sameAfter !== undefined ? { sameAfter } : {}),
+      ...(scanAfter !== undefined ? { scanAfter } : {}),
+    };
     if (value.offered === undefined) return { entries: out, ...place };
     if (typeof value.offered !== "object" || value.offered === null) return null;
     const offered: Record<string, number> = {};
@@ -221,6 +269,15 @@ export function writeScanLedger(storeId: string, ledger: ScanLedger): ScanLedger
     entries,
     ...(Object.keys(offered).length > 0 ? { offered } : {}),
     ...(ledger.sameAfter !== undefined ? { same_after: ledger.sameAfter } : {}),
+    ...(ledger.scanAfter !== undefined
+      ? {
+          scan_after: {
+            mtime_ms: ledger.scanAfter.mtimeMs,
+            path: ledger.scanAfter.path,
+            ...(ledger.scanAfter.before === true ? { before: true } : {}),
+          },
+        }
+      : {}),
   };
   atomicWriteText(path, `${JSON.stringify(file, null, 2)}\n`);
   return { written: true };
@@ -318,6 +375,7 @@ export function reconcileOffers(ledger: ScanLedger, queueFold: OfferQueueFold): 
     entries,
     ...(Object.keys(offered).length > 0 ? { offered } : {}),
     ...(ledger.sameAfter !== undefined ? { sameAfter: ledger.sameAfter } : {}),
+    ...(ledger.scanAfter !== undefined ? { scanAfter: ledger.scanAfter } : {}),
     ...(ledger.warning !== undefined ? { warning: ledger.warning } : {}),
   };
 }

@@ -16,11 +16,18 @@
  */
 
 import { mkdirSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { lockDirSync } from "../../fs-lock.ts";
-import { profilesPath, readProfilesRegistry, type ProfilesRegistry } from "../../paths/index.ts";
+import {
+  profilesPath,
+  readProfilesRegistry,
+  refuseBroadRoot,
+  requirePlatformDirsEnv,
+  type PlatformDirsEnv,
+  type ProfilesRegistry,
+} from "../../paths/index.ts";
 
 /** Bounded-retry budget for the registry lock: 10 x 50ms ~ 500ms. */
 const LOCK_MAX_ATTEMPTS = 10;
@@ -69,7 +76,7 @@ export function listProfiles(configPath: string): ProfilesListing {
 /**
  * Create a named profile pointing at a vault path.
  *
- * Refuses three things it used to accept:
+ * Refuses four things it used to accept:
  *
  *   - an existing name. The assignment was a silent overwrite, so a typo'd
  *     `create` retargeted a live profile and the old path was gone with no
@@ -78,6 +85,9 @@ export function listProfiles(configPath: string): ProfilesListing {
  *   - a target that is not a directory, with the same error shape
  *     {@link switchProfile} already uses. Checking only at switch time let
  *     a mistyped path sit in the registry until activation.
+ *   - a folder that is no vault (`refuseBroadRoot`): the root of a file
+ *     system, a system folder, the home folder or a folder that holds keys,
+ *     unless a brain stands there already.
  *   - an unserialized mutation. Load-mutate-save over one JSON file loses
  *     an update when two processes (CLI plus MCP server, two agents)
  *     create at once, and the loser vanishes without an error.
@@ -85,19 +95,29 @@ export function listProfiles(configPath: string): ProfilesListing {
  * The exclusivity check is inside the lock, so it is a decision on the
  * same bytes that are written back rather than a TOCTOU read.
  */
-export function createProfile(configPath: string, name: string, vault: string): void {
+export function createProfile(
+  configPath: string,
+  name: string,
+  vault: string,
+  dirs: PlatformDirsEnv,
+): void {
+  requirePlatformDirsEnv(dirs, "createProfile");
   const trimmed = name.trim();
   if (trimmed.length === 0) throw new Error("profile name must not be empty");
   const trimmedVault = vault.trim();
   if (trimmedVault.length === 0) throw new Error("profile vault must not be empty");
   assertVaultDirectory(trimmed, trimmedVault);
+  refuseBroadRoot(trimmedVault, { dirs, configPath });
+  // Kept in full: a relative path would name another folder for a command
+  // that runs elsewhere, one the check above never saw.
+  const kept = resolve(trimmedVault);
 
   withRegistryLock(configPath, () => {
     const data = readProfilesRegistry(configPath);
     if (Object.hasOwn(data.profiles, trimmed)) {
       throw new Error(`profile '${trimmed}' already exists`);
     }
-    data.profiles[trimmed] = { vault: trimmedVault };
+    data.profiles[trimmed] = { vault: kept };
     save(configPath, data);
   });
 }

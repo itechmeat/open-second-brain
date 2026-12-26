@@ -60,9 +60,14 @@ deleted.
 
 ## Notes
 
+- `--read-only` and `--allow-writes` do not apply to Pi, which gets no server
+  entry; `o2b install --target pi` exits `2` with either one.
+
 - If the Pi runtime stabilises a different convention for its
   skill directory in the future, `--pi-skill-dir` is the override
   knob until the adapter picks up the new path automatically.
 - An existing non-symlink directory at the target path is refused
   without `--force`. This guards a user-authored folder under
-  `~/.pi/skills/brain-memory/`.
+  `~/.pi/skills/brain-memory/`. With `--force` that folder moves to
+  `~/.pi/brain-memory.bak.<milliseconds>`, outside `skills/`, where Pi
+  would still load it, and the command names the new place.

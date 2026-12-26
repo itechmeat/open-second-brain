@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { openPortability } from "../../src/core/brain/portability/index.ts";
@@ -45,7 +45,7 @@ const portability = await openPortability().groups(
   "profiles",
   "recallSources",
 );
-const { writePreference } = await openRules().preferences();
+const { moveToRetired, writePreference } = await openRules().preferences();
 
 const mkTemp = tempDirs();
 const SEED = 20261222;
@@ -218,7 +218,7 @@ const installed = (p: Place) =>
     .map((pack) => ({ name: pack.name, paths: pack.entries.map((e) => e.path).toSorted() }));
 
 describe("promise 2: an export does not depend on listing order", () => {
-  test("two vaults that receive the same content in different orders export the same bytes", () => {
+  test("two vaults that receive the same content in different orders export the same bytes", async () => {
     const name = fc.stringMatching(/^[a-z]{3,8}$/);
     const content = fc.uniqueArray(
       fc.record({ kind: fc.constantFrom("page", "rule"), name, text: name }),
@@ -233,7 +233,7 @@ describe("promise 2: an export does not depend on listing order", () => {
         okfBundle(p),
         portability.selectKnowledgePack(p.vault, ["tag:demo"], { policy }),
       ]);
-    fc.assert(
+    await fc.assert(
       fc.property(
         content.chain((items) =>
           fc.tuple(
@@ -269,12 +269,12 @@ describe("promise 2: an export does not depend on listing order", () => {
 });
 
 describe("promise 3: round trips preserve content", () => {
-  test("expand of compress returns its input", () => {
+  test("expand of compress returns its input", async () => {
     const piece = fc.oneof(
       fc.string(),
       fc.constantFrom("\u00a7", "`a  b`", "```\n x   y\n```\n", "\n\n\n\n", "          ", "\t"),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(piece, { maxLength: 12 }), (pieces) => {
         const text = pieces.join("");
         expect(expand(compress(text))).toBe(text);
@@ -353,8 +353,45 @@ describe("promise 3: round trips preserve content", () => {
       ]);
       expect(read(to, ruleFile("alpha"))).toBe(before);
       expect(preferences.restored).toEqual(["pref-beta"]);
-      expect(preferences.carried).toBe(preferences.restored.length + preferences.failed.length);
+      expect(preferences.carried).toBe(
+        preferences.restored.length + preferences.kept.length + preferences.failed.length,
+      );
     }
+  });
+
+  test("a default import leaves a confirmed and a rejected rule as they are and names each", () => {
+    const p = place();
+    for (const slug of ["same", "other", "rejected", "gone"]) rule(p, slug);
+    const { preferences: rows, ...rest } = exportBank(p);
+    const bundle = {
+      ...rest,
+      preferences: rows.map((row) =>
+        row.id === "pref-other" ? { ...row, principle: "other words", revision: 9 } : row,
+      ),
+    };
+    for (const [slug, reason] of [
+      ["rejected", "user-rejected"],
+      ["gone", "stale-no-evidence"],
+    ] as const) {
+      moveToRetired(p.vault, join(p.vault, ruleFile(slug)), reason, {
+        now: NOW,
+        retired_by: "[[log]]",
+      });
+    }
+    const before = [ruleFile("same"), ruleFile("other"), "Brain/retired/ret-rejected.md"].map(
+      (rel) => [rel, read(p, rel)] as const,
+    );
+
+    const { preferences } = importBank(p, bundle);
+    expect(preferences.kept).toEqual(["pref-same"]);
+    expect(preferences.restored).toEqual(["pref-gone"]);
+    expect(preferences.failed.map(({ id, reason }) => [id, reason]).toSorted()).toEqual([
+      ["pref-other", "rule_held"],
+      ["pref-rejected", "rule_retired_by_owner"],
+    ]);
+    expect(preferences.carried).toBe(4);
+    for (const [rel, text] of before) expect(read(p, rel)).toBe(text);
+    expect(has(p, ruleFile("rejected"))).toBe(false);
   });
 });
 
@@ -578,19 +615,22 @@ describe("promise 7: vaults do not affect each other", () => {
     const bundle = exportBank(source);
 
     install(a, pack);
-    portability.createProfile(a.configPath, "work", a.vault);
+    portability.createProfile(a.configPath, "work", a.vault, processDirsEnv());
     portability.addRecallSource(a.configPath, a.vault, "shared", source.vault);
     const afterA = digestVaultTree(a.root);
     importBank(b, bundle);
-    portability.createProfile(b.configPath, "home", b.vault);
+    portability.createProfile(b.configPath, "home", b.vault, processDirsEnv());
     const project = join(b.root, "project");
     mkdirSync(project);
-    portability.writeVaultPointer(project, b.vault);
+    portability.writeVaultPointer(project, b.vault, {
+      dirs: processDirsEnv(),
+      configPath: b.configPath,
+    });
     portability.registerLinkedProject(b.configPath, project, b.vault);
     expect(digestVaultTree(a.root)).toBe(afterA);
     const afterB = digestVaultTree(b.root);
     importGraph(a, { nodes: [{ path: "Notes/late.md", title: "Late" }] });
-    portability.createProfile(a.configPath, "late", a.vault);
+    portability.createProfile(a.configPath, "late", a.vault, processDirsEnv());
     expect(digestVaultTree(b.root)).toBe(afterB);
 
     const profiles = (p: Place) =>
@@ -634,7 +674,7 @@ describe("promise 7: vaults do not affect each other", () => {
     const p = place();
     const other = join(p.root, "other.yaml");
     writeFileSync(other, `vault: ${p.vault}\n`, "utf8");
-    portability.createProfile(p.configPath, "work", p.vault);
+    portability.createProfile(p.configPath, "work", p.vault, processDirsEnv());
     expect(portability.listProfiles(other).profiles.map((profile) => profile.name)).toEqual([
       "work",
     ]);

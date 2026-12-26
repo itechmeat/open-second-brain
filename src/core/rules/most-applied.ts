@@ -8,7 +8,8 @@
  */
 
 import { logDayReader } from "../audit/log-days.ts";
-import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
+import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
+import { logEntriesAtReach, withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import {
@@ -20,6 +21,10 @@ import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { isoDateAt } from "../paths/index.ts";
 
 const DAY_MS = 24 * 3600 * 1000;
+
+/** The log events the list counts. */
+const COUNTED_LOG_EVENTS: ReadonlySet<string> = new Set([BRAIN_LOG_EVENT_KIND.applyEvidence]);
+
 export interface MostAppliedEntry {
   readonly preference: BrainPreference;
   readonly applied_30d: number;
@@ -38,6 +43,8 @@ export interface ComputeMostAppliedOptions {
    * they did not exist. Default false (local callers and the CLI).
    */
   readonly withholdsPrivate?: boolean;
+  /** The reader's view: a use beside a page it hides is not counted. */
+  readonly refs?: ArtifactRefView;
 }
 
 /**
@@ -80,7 +87,10 @@ export function computeMostApplied(
   const earliestDayPrefix = isoDateAt({ nowMs: windowStartMs - DAY_MS });
   // Only the window's days are read (on a store-only machine, only the
   // shards that can hold them); a missing `Brain/log/` lists no date.
-  const log = logDayReader(vault, { from: earliestDayPrefix });
+  const log = logDayReader(vault, {
+    from: earliestDayPrefix,
+    eventTypes: COUNTED_LOG_EVENTS,
+  });
 
   const counts = new Map<string, number>();
   // Shard-aware (Memory Integrity Suite): one discovery pass over every
@@ -97,8 +107,10 @@ export function computeMostApplied(
       );
       continue;
     }
-    for (const e of withoutPrivateEntries(parsed.entries, opts.withholdsPrivate === true)) {
-      if (e.eventType !== BRAIN_LOG_EVENT_KIND.applyEvidence) continue;
+    // Judging a row can cost a look at a page, so only the uses are judged.
+    const uses = parsed.entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.applyEvidence);
+    const shown = withoutPrivateEntries(uses, opts.withholdsPrivate === true);
+    for (const e of opts.refs === undefined ? shown : logEntriesAtReach(opts.refs, shown)) {
       if (e.body["result"] !== BRAIN_APPLY_RESULT.applied) continue;
       const eventMs = Date.parse(e.timestamp);
       if (Number.isNaN(eventMs)) continue;

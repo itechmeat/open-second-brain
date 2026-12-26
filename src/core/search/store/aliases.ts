@@ -17,6 +17,17 @@ export function normalizeAlias(value: string): string {
 }
 
 /**
+ * The page's declared frontmatter `aliases` as raw strings (the store
+ * normalises). Tolerant by design: a non-array value or non-string
+ * entries never fail indexing, they are simply skipped.
+ */
+export function aliasesFromFrontmatter(frontmatter: Record<string, unknown>): string[] {
+  const raw = frontmatter["aliases"];
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((v): v is string => typeof v === "string");
+}
+
+/**
  * Replace one document's frontmatter aliases. Values are normalised
  * via {@link normalizeAlias}; empties and duplicates are dropped.
  */
@@ -50,6 +61,17 @@ export function aliasesForDocument(db: Database, documentId: number): ReadonlyAr
     )
     .all(documentId)
     .map((r) => r.alias);
+}
+
+/** Every declared alias, normalised, with the document that declares it. */
+export function documentAliases(
+  db: Database,
+): Array<{ readonly document: number; readonly alias: string }> {
+  return db
+    .query<{ document: number; alias: string }, []>(
+      "SELECT document_id AS document, alias FROM doc_aliases",
+    )
+    .all();
 }
 
 /**

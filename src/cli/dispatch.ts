@@ -20,12 +20,14 @@
  * command. A type-only import costs nothing and stays static.
  */
 
+import { INSTALL_MANIFEST_REL } from "../core/brain/path-constants.ts";
 import { MissingOperationError, BrainConfigError } from "../core/paths/index.ts";
 import {
   type HttpTransport,
   isToolScope,
   loadHttpTransport,
   loadStdioTransport,
+  type HttpServerHandle,
   type McpLaunch,
   mcpTokenMinted,
   resolveToolProfile,
@@ -35,7 +37,7 @@ import {
   toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type {
@@ -48,6 +50,7 @@ import type { HarnessId } from "../core/paths/index.ts";
 
 import { ConfigReadError } from "../core/paths/index.ts";
 import {
+  declaredListSource,
   configuredVaultKey,
   defaultConfigPath,
   discoverConfig,
@@ -55,6 +58,7 @@ import {
   resolveMcpToolProfile,
   resolveVault,
   setConfigValue,
+  unlinkedPointerNotice,
   validateTimezoneName,
 } from "../core/config.ts";
 import {
@@ -65,7 +69,7 @@ import {
   withCommandLineConfig,
   withConfigFile,
 } from "../core/paths/index.ts";
-import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
+import { EGRESS_OUTCOME, declaredForExport, redactForEgress } from "../core/egress/guard.ts";
 // The named-secret resolver fills `config.ts`'s port
 // (`installNamedSecretResolver`), which `resolveInstallationSecret` and
 // `resolveTelegramBotToken` go through wherever a `$secret:` reference is
@@ -85,11 +89,18 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { callerCwd } from "../core/runtime/connection-context.ts";
+import {
+  callerCwd,
+  callerEnv,
+  runInConnection,
+  startedForCheck,
+} from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
   normalizeFlagString,
+  ownerCall,
+  refuseBroadVault,
   requireVault,
   resolveOptionalVault,
   resolveSemanticConfigState,
@@ -112,7 +123,12 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
-import { ViewPageWriteError } from "../core/fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  LockedPageError,
+  UnreadablePageError,
+  ViewPageWriteError,
+} from "../core/fs-atomic.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import { StoreClockDamagedError } from "../core/store-engine/index.ts";
 
@@ -418,6 +434,8 @@ export async function cmdInit(
     process.stderr.write("error: --vault must be a non-empty path\n");
     return 1;
   }
+  // Before the first write: no config, store or binding names such a folder.
+  refuseBroadVault(flagVault, requestedConfigPath);
   // With no `--vault` the vault already configured is the one this run
   // initializes (a re-run to change the agent name or the timezone); with
   // none configured either, the brain lives in the store alone (design D14
@@ -592,6 +610,8 @@ async function writeSearchInitBlock(
       "  OPEN_SECOND_BRAIN_EMBEDDING_MODEL=...",
       "  OPEN_SECOND_BRAIN_EMBEDDING_KEY=...",
       "",
+      "A provider on another machine is sent the text of your pages, private ones excepted.",
+      "",
       "Then:",
       "  o2b search check",
       "  o2b search index --embeddings",
@@ -639,6 +659,125 @@ export function doctorExitCode(
   return DOCTOR_EXIT.ok;
 }
 
+/** The program an entry of a host starts, as the entry states it. */
+interface RegisteredProgram {
+  readonly command: string;
+  readonly args: ReadonlyArray<string>;
+}
+
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/**
+ * The hosts registered from this vault whose entry is not the one this
+ * version writes, or null when there is none: a healthy doctor prints what
+ * it did before. An old entry can lack what a release changed in the
+ * command itself, which the host starts as it stands. An entry the user
+ * changed stays, and is a fault once the program it names is gone. Registrations that
+ * cannot be read are named as not checked, and are no fault of this check:
+ * the `installed_runtimes` probe of `--readiness` counts them as one it
+ * could not measure.
+ */
+async function checkHostRegistrations(
+  vault: string,
+  configPath: string,
+): Promise<{ name: string; ok: boolean; message: string; fix?: string } | null> {
+  const { machineStatePath } = await import("../core/state/machine-state.ts");
+  const name = "host_registrations";
+  try {
+    // Looked at first, so a machine with no registration loads no adapter.
+    if (!existsSync(machineStatePath(vault, INSTALL_MANIFEST_REL))) return null;
+    const { openInstall } = await import("../core/install/index.ts");
+    const {
+      buildInstallEnv,
+      driftedRegistrations,
+      openInstallBlockReader,
+      registerRecordedAdapters,
+    } = await openInstall().groups("environment", "update");
+    const loadInstallBlockSafe = await openInstallBlockReader();
+    const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
+    const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
+    if (found.length === 0) return null;
+    const absent = await absentPrograms(found, env);
+    const { platformWord } = await import("../core/shell-quote.ts");
+    // An update works on the configured brain; for another one the command names it.
+    const configured = resolveVault(configPath);
+    const updated = configured !== null && realPathOf(configured) === realPathOf(vault);
+    const command = ({ target, brain, byHand }: (typeof found)[number]) =>
+      brain === undefined && updated
+        ? `o2b update --target ${target} --force`
+        : `o2b install --target ${target} --vault ${platformWord(brain ?? vault)} --apply` +
+          (brain === undefined && byHand ? " --force" : "");
+    const message = found
+      .map((host) => {
+        const { target, reason, byHand, unprotected, brain, unreadable } = host;
+        if (unreadable) return `${target}: could not be checked: ${reason.replace(/\s+/g, " ")}`;
+        const again = `\`${command(host)}\` writes it again`;
+        if (brain !== undefined) {
+          return (
+            `${target}: ${reason}, and still starts commands that read the settings files of the ` +
+            `project you are in; ${again}, with --force also what was changed by hand`
+          );
+        }
+        if (!byHand) return `${target}: ${reason}`;
+        const gone = absent.get(target);
+        if (gone !== undefined) {
+          return `${target}: changed by hand and kept, but it cannot start: ${gone}; ${again}`;
+        }
+        return unprotected
+          ? `${target}: changed by hand and kept, but it still starts commands that read the ` +
+              `settings files of the project you are in; ${again}`
+          : `${target}: changed by hand, so \`o2b update\` keeps it; ${again}`;
+      })
+      .join("; ");
+    // What the user changed and keeps is no fault while its programs are there
+    // and its commands carry the start flags.
+    const faults = found.filter(
+      ({ target, byHand, unprotected, unreadable }) =>
+        !unreadable && (!byHand || unprotected || absent.has(target)),
+    );
+    if (faults.length === 0) return { name, ok: true, message };
+    const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
+    // One that needs no --force goes first.
+    const first = faults.find(({ byHand }) => !byHand) ?? faults[0]!;
+    const fix = plain && updated ? "o2b update" : command(first);
+    return { name, ok: false, message, fix };
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+    const why = (exc as Error).message.replace(/\s+/g, " ");
+    return { name, ok: true, message: `could not check the commands your hosts start: ${why}` };
+  }
+}
+
+/**
+ * By host, what is missing of the program that a registration kept as the
+ * user changed it starts. Only a path that is not there counts: a bare name
+ * may still be found by the host itself.
+ */
+async function absentPrograms(
+  found: ReadonlyArray<{ target: string; commands?: ReadonlyArray<RegisteredProgram> }>,
+  { env, cwd }: { env: Readonly<Record<string, string | undefined>>; cwd: string },
+): Promise<ReadonlyMap<string, string>> {
+  const absent = new Map<string, string>();
+  // Loaded only for a changed registration: every other doctor run needs no probe.
+  if (!found.some(({ commands }) => commands !== undefined && commands.length > 0)) return absent;
+  const { openInstall } = await import("../core/install/index.ts");
+  const { COMMAND_PROBE_VERDICT, probeCommandResolvability } = await openInstall().commandProbe();
+  for (const { target, commands = [] } of found) {
+    for (const { command, args } of commands) {
+      if (absent.has(target) || command.trim() === "") continue;
+      const { verdict, detail } = probeCommandResolvability(command, args, { env, cwd });
+      if (verdict === COMMAND_PROBE_VERDICT.absent) absent.set(target, detail);
+    }
+  }
+  return absent;
+}
+
 async function cmdDoctor(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
@@ -681,11 +820,13 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     // meaningless there, and this verb is the surface that owns the question.
     const parity = checkHermesResolverParity({ config, repoRoot });
     if (parity) results.push(parity);
+    const drifted = await checkHostRegistrations(vault, config);
+    if (drifted) results.push(drifted);
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
     // The shared MCP process: the mode a session takes, the process, the
     // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
-    const { checkSharedMcp } = await import("./shared-doctor.ts");
+    const { checkSharedMcp, networkMcpResults } = await import("./shared-doctor.ts");
     const sharedModule = await import("./mcp-shared.ts");
     results.push(
       await checkSharedMcp(
@@ -697,6 +838,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         },
       ),
     );
+    results.push(...(await networkMcpResults(processDirsEnv())));
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
@@ -731,6 +873,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
+        expectedTools,
         // The probes resolve `config`, so its needs decide what is composed.
         searchOperations: await searchConfigOperations(config),
       });
@@ -957,11 +1100,16 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
     output: { type: "string", required: true },
   });
   const result = discoverConfig(flags["config"] as string | undefined);
-  const verdict = redactForEgress("config-export", {
-    config_path: String(result.path),
-    config_exists: result.exists,
-    config: result.data as Record<string, unknown>,
-  });
+  const declared = declaredForExport(declaredListSource(flags["config"] as string | undefined));
+  const verdict = redactForEgress(
+    "config-export",
+    {
+      config_path: String(result.path),
+      config_exists: result.exists,
+      config: result.data as Record<string, unknown>,
+    },
+    { declared: declared.hide },
+  );
   if (verdict.outcome !== EGRESS_OUTCOME.released) {
     process.stderr.write(`error: ${verdict.detail}\n`);
     return 1;
@@ -983,6 +1131,7 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
     return 1;
   }
   process.stdout.write(`exported: ${output}\n`);
+  process.stderr.write(declared.notice());
   return 0;
 }
 
@@ -1113,12 +1262,14 @@ async function cmdIndex(argv: string[]): Promise<number> {
   const [
     { listVaultPages, writeFrontmatter },
     { BRAIN_INDEX_REL },
-    { pathIsInside, vaultRelative },
+    { BRAIN_ROOT_REL, lookAtDirectory },
+    { assertOutsideCore, pathIsInside, vaultRelative },
     { assertVaultIdentityForWrite },
     { CLI_TRANSPORT_REACH },
   ] = await Promise.all([
     import("../core/vault.ts"),
     import("../core/brain/paths.ts"),
+    import("../core/fs/index.ts"),
     import("../core/path-safety.ts"),
     import("../core/brain/vault-identity.ts"),
     import("./transport-reach.ts"),
@@ -1132,6 +1283,19 @@ async function cmdIndex(argv: string[]): Promise<number> {
   }
   if (pages.length === 0) {
     process.stdout.write(`no markdown pages found in vault: ${vault}\n`);
+    return 0;
+  }
+  // The index is a file of the `Brain/` tree, and a vault without that
+  // folder keeps its brain in the store. Creating the folder for the index
+  // would make every machine of this vault that has no switch record of its
+  // own read as one with file memory (`store-only.ts`), its records in the
+  // store set aside. Only a folder that is not there counts: a failed look
+  // goes on to the write, which names its own error.
+  if (lookAtDirectory(resolve(vault, BRAIN_ROOT_REL)) === "absent") {
+    process.stdout.write(
+      `no index written: ${vault} has no ${BRAIN_ROOT_REL}/ folder. A brain kept in the brain ` +
+        `store has no ${BRAIN_INDEX_REL}; a search finds the pages without one.\n`,
+    );
     return 0;
   }
   const lines: string[] = [
@@ -1152,6 +1316,8 @@ async function cmdIndex(argv: string[]): Promise<number> {
     // `Brain/_INDEX.md` is a vault write: the guard refuses it on a frozen
     // vault, a wrong store and a vault a migration is moving.
     assertVaultIdentityForWrite(vault);
+    assertOutsideCore(vault, indexPath);
+    assertPageNotLocked(indexPath);
     writeFrontmatter(indexPath, { title: "Index", type: "index" }, lines.join("\n"));
   } catch (exc) {
     process.stderr.write(`error: failed to write index: ${(exc as Error).message ?? exc}\n`);
@@ -1191,7 +1357,7 @@ export async function loadMcpSharedOps(): Promise<McpSharedOps> {
   const shared = await import("./mcp-shared.ts");
   return {
     control: shared.control,
-    ensurePrivateFolder: shared.ensurePrivateFolder,
+    SHARED_NOT_SERVED_EXIT: shared.SHARED_NOT_SERVED_EXIT,
     privateFolder: shared.privateFolder,
     SHARED_CODE_ROOT: shared.SHARED_CODE_ROOT,
     watchServicePaths: shared.watchServicePaths,
@@ -1209,8 +1375,17 @@ export async function loadMcpSharedOps(): Promise<McpSharedOps> {
  */
 export async function loadMcpAssembly() {
   const { MCP_ASSEMBLY } = await import("../mcp/server.ts");
+  MCP_ASSEMBLY.rememberPackagePaths();
   return MCP_ASSEMBLY;
 }
+
+const MCP_READ_ONLY_ENV = "OPEN_SECOND_BRAIN_MCP_READ_ONLY";
+/** The only values that leave the server writing: a slip closes and does not open. */
+const NOT_READ_ONLY: ReadonlyArray<string> = Object.freeze(["", "0", "false"]);
+
+/** Whether the environment of the caller asks for a server that only reads. */
+const readOnlyByEnvironment = (): boolean =>
+  !NOT_READ_ONLY.includes(callerEnv()[MCP_READ_ONLY_ENV] ?? "");
 
 export async function resolveMcpLaunch(
   argv: string[],
@@ -1224,6 +1399,7 @@ export async function resolveMcpLaunch(
     repo: { type: "string" },
     scope: { type: "string" },
     "writer-only": { type: "boolean" },
+    "read-only": { type: "boolean" },
     "tool-profile": { type: "string" },
     "host-target": { type: "string" },
     harness: { type: "string" },
@@ -1238,6 +1414,9 @@ export async function resolveMcpLaunch(
     "max-tools": { type: "string" },
   });
 
+  const readOnlyFlag = Boolean(flags["read-only"]);
+  const readOnly = readOnlyFlag || readOnlyByEnvironment();
+
   // The server of a dream session (change `dream-launched-agent`): an exact
   // profile reachable only by this flag, never by the config key, and
   // only for a live run the dream worker made. The executor is compared
@@ -1246,6 +1425,13 @@ export async function resolveMcpLaunch(
   if (toolProfileFlag !== undefined) {
     const { DREAM_EXECUTOR_PROFILE, serveDreamExecutor } = await import("../mcp/dream-executor.ts");
     if (toolProfileFlag === DREAM_EXECUTOR_PROFILE) {
+      if (readOnly) {
+        err(
+          `o2b mcp: a dream session writes its answers, so its server refuses ` +
+            `${readOnlyFlag ? "--read-only" : MCP_READ_ONLY_ENV}\n`,
+        );
+        return 2;
+      }
       const dreamConfigPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
       const dreamVault = normalizeFlagString(flags["vault"] as string | undefined) ?? null;
       return {
@@ -1272,6 +1458,20 @@ export async function resolveMcpLaunch(
   }
   if (writerOnly && explicitScope !== TOOL_SCOPE.writer) {
     err(`o2b mcp: --writer-only conflicts with --scope ${explicitScope}\n`);
+    return 2;
+  }
+
+  // The two flags name two servers. The variable is no contradiction: it
+  // reaches every server of a session, and a writer server under it keeps
+  // its reading forms.
+  let writerFlag: string | null = null;
+  if (writerOnly) writerFlag = "--writer-only";
+  else if (explicitScope === TOOL_SCOPE.writer) writerFlag = "--scope writer";
+  else if (explicitScope === undefined && toolProfileFlag?.trim() === TOOL_SCOPE.writer) {
+    writerFlag = "--tool-profile writer";
+  }
+  if (readOnlyFlag && writerFlag !== null) {
+    err(`o2b mcp: --read-only conflicts with ${writerFlag}\n`);
     return 2;
   }
 
@@ -1405,6 +1605,7 @@ export async function resolveMcpLaunch(
       vault: flags["vault"] as string | undefined,
       config,
       scope,
+      readOnly,
       serverName,
       json: Boolean(flags["json"]),
       capabilityWindow,
@@ -1421,6 +1622,7 @@ export async function resolveMcpLaunch(
   return {
     kind: "serve",
     scope,
+    readOnly,
     serverName,
     capabilityWindow,
     hostTarget,
@@ -1434,6 +1636,60 @@ export async function resolveMcpLaunch(
     vault,
     repoRoot,
   };
+}
+
+/** The tool surface a server started this way shows. */
+async function toolSurfaceOf(
+  launch: Pick<
+    Extract<McpLaunch, { kind: "serve" }>,
+    "scope" | "serverName" | "capabilityWindow" | "hostTarget"
+  > & { readonly readOnly?: boolean },
+) {
+  const { shownToolSurface } = await import("../mcp/tools.ts");
+  const { scope, serverName, capabilityWindow: window, hostTarget } = launch;
+  return shownToolSurface({ scope, serverName, window, hostTarget }, launch.readOnly === true);
+}
+
+const CONFIG_FLAG = "--config";
+
+/**
+ * The tools a server of this version lists when it is started as
+ * `o2b mcp <args>` in `env` and in the folder `cwd`, or null when it refuses that start. Every
+ * setting is read from `env`, the config file it names included, a relative
+ * one below `cwd`, and the environment of this process stays as it is.
+ */
+async function expectedTools(
+  args: ReadonlyArray<string>,
+  env: Readonly<Record<string, string>>,
+  cwd: string,
+): Promise<ReadonlyArray<string> | null> {
+  const machine = processDirsEnv();
+  // A program takes its home folder from the environment it is started in.
+  const home = env[machine.platform === "win32" ? "USERPROFILE" : "HOME"] || machine.home;
+  const config = resolve(cwd, configPathFromEnv({ ...machine, home, env }));
+  const own = args.map((arg, at) => {
+    // An empty value names no file in either form.
+    if (args[at - 1] === CONFIG_FLAG) return arg === "" ? arg : resolve(cwd, arg);
+    const inline = arg.startsWith(`${CONFIG_FLAG}=`) ? arg.slice(CONFIG_FLAG.length + 1) : "";
+    return inline === "" ? arg : `${CONFIG_FLAG}=${resolve(cwd, inline)}`;
+  });
+  const connection = { id: "connection-check", env: { ...env }, cwd };
+  const listed = async (): Promise<ReadonlyArray<string> | null> => {
+    try {
+      // The file of the arguments counts over that of the environment.
+      const launch = await resolveMcpLaunch([CONFIG_FLAG, config, ...own], () => {});
+      if (typeof launch === "number" || launch.kind !== "serve") return null;
+      const { tools } = await toolSurfaceOf(launch);
+      return tools.filter((tool) => tool.hidden !== true).map((tool) => tool.name);
+    } catch (exc) {
+      // A server started this way ends with the same words.
+      const refusals = [CliError, ConfigReadError, NoVaultConfiguredError];
+      if (refusals.some((refusal) => exc instanceof refusal)) return null;
+      throw exc;
+    }
+  };
+  // The `--config` of the command running now is none of the server's.
+  return runInConnection(connection, () => withCommandLineConfig(undefined, listed));
 }
 
 async function cmdMcp(argv: string[]): Promise<number> {
@@ -1453,11 +1709,29 @@ async function cmdMcp(argv: string[]): Promise<number> {
     const { cmdMcpShared } = await import("./mcp-shared.ts");
     return await cmdMcpShared(argv.slice(1), { loadMcpAssembly, resolveMcpLaunch });
   }
+  // The HTTP server as a service of this user's service manager: routed
+  // before flag parsing for the same reason.
+  if (argv[0] === "http") {
+    const { cmdMcpHttp } = await import("./mcp-http.ts");
+    return await cmdMcpHttp(argv.slice(1), { resolveMcpLaunch, runMcpServer });
+  }
   const launch = await resolveMcpLaunch(argv);
   if (typeof launch === "number") return launch;
   if (launch.kind !== "serve") return await launch.run();
+  return await runMcpServer(launch);
+}
+
+/**
+ * Serve a resolved launch until it ends. `onListening` runs once an HTTP
+ * server is bound; when it throws, the server is closed and the error goes on.
+ */
+async function runMcpServer(
+  launch: Extract<McpLaunch, { kind: "serve" }>,
+  onListening?: (handle: HttpServerHandle) => void,
+): Promise<number> {
   const {
     scope,
+    readOnly,
     serverName,
     capabilityWindow,
     hostTarget,
@@ -1499,11 +1773,15 @@ async function cmdMcp(argv: string[]): Promise<number> {
     // answer to the first `tools/list`, a 10 s timer, or - added back for
     // a client that reaches neither - the server's normal end of input
     // (below), where the verb also waits for the hand-off to complete.
+    //
+    // A server started only to see whether it answers, and one that only
+    // reads, leave the vault as it is: none of the moments starts anything.
+    const onlyAnswers = startedForCheck();
     let vaultRefreshStarted = false;
     let vaultRefresh: Promise<void> = Promise.resolve();
     let vaultRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const startVaultRefresh = (): void => {
-      if (scope !== "full" || vault === null) return;
+      if (scope !== "full" || vault === null || onlyAnswers || readOnly) return;
       if (vaultRefreshStarted) return;
       vaultRefreshStarted = true;
       clearTimeout(vaultRefreshTimer);
@@ -1555,7 +1833,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
         process.stderr.write(
           "o2b mcp: mcp_tokens_required is on, but no agent token is minted for this server yet; " +
             "credential-less requests are not refused until one exists " +
-            "(mint one with `o2b mcp token mint --agent <name>`)\n",
+            "(the owner mints one with `o2b mcp token mint --agent <name> --as-owner`)\n",
         );
       }
       const handle = await http.startHttp(
@@ -1564,6 +1842,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
         { host, port, apiKey, faultCounts: () => faults.counts() },
         {
           scope,
+          readOnly,
           serverName,
           capabilityWindow,
           hostTarget,
@@ -1586,6 +1865,12 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // because the listeners are process-global.
       const signals = installMcpSignalDrain({ close: () => handle.close() });
       try {
+        try {
+          onListening?.(handle);
+        } catch (err) {
+          await handle.close();
+          throw err;
+        }
         // `closed` rather than `resolve`: this module imports `resolve` from
         // `node:path`, and shadowing it here hid that import inside the closure.
         await new Promise<void>((closed) => handle.server.once("close", closed));
@@ -1625,6 +1910,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
         },
         {
           scope,
+          readOnly,
           serverName,
           capabilityWindow,
           hostTarget,
@@ -1706,6 +1992,8 @@ export async function runMcpProbe(args: {
   vault: string | undefined;
   config: string;
   scope: ToolScope;
+  /** Absent for a caller that counts the tools of a plain server. */
+  readOnly?: boolean;
   serverName: string;
   json: boolean;
   capabilityWindow: RuntimeCapabilityWindow | undefined;
@@ -1722,13 +2010,7 @@ export async function runMcpProbe(args: {
     return 1;
   }
   try {
-    const { evaluateToolSurface } = await import("../mcp/tools.ts");
-    const evaluated = evaluateToolSurface({
-      scope: args.scope,
-      serverName: args.serverName,
-      window: args.capabilityWindow,
-      hostTarget: args.hostTarget,
-    });
+    const evaluated = await toolSurfaceOf(args);
     if (args.json) {
       process.stdout.write(
         JSON.stringify(
@@ -1781,7 +2063,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
   // Loaded before the first removal, so a run that removed a service can report it.
-  const { planUninstall, renderPlan } = await import("./uninstall.ts");
+  const { networkServerUninstall, planUninstall, renderPlan } = await import("./uninstall.ts");
+  const network = await networkServerUninstall(Boolean(flags["apply-local"]), processDirsEnv());
   // The shared MCP processes of this install go first, with their sockets,
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
@@ -1816,7 +2099,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   // is removed under it, and the run exits non-zero.
   const plan = planUninstall({
     configPath: config,
-    applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
+    applyLocal:
+      Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true && !network.stillRuns,
   });
   process.stdout.write(renderPlan(plan));
   if (shared !== null) {
@@ -1824,7 +2108,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     process.stdout.write(`${describeSharedUpdate(shared)}\n`);
   }
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
-  let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
+  for (const line of network.lines) process.stdout.write(`${line}\n`);
+  let returnCode = watch?.serviceStillRuns === true || network.stillRuns ? 1 : 0;
   if (flags["remove-cli"]) {
     const { renderUninstallResult, uninstallCli } = await import("./install-cli.ts");
     const result = uninstallCli();
@@ -1893,6 +2178,8 @@ async function cmdToolCall(argv: string[]): Promise<number> {
     {
       reach: CLI_TRANSPORT_REACH,
       guardWorkspaceDir: shellFolder,
+      // The bridge would be the way round a server that only reads.
+      readOnly: readOnlyByEnvironment(),
       ...(toolName === "brain_pulse" ? { workspaceDir: shellFolder } : {}),
     },
   );
@@ -2016,7 +2303,7 @@ interface PrintedConfig {
 async function printedConfig(given: string): Promise<PrintedConfig | undefined> {
   const path = resolve(given);
   if (path === resolve(configPathFromEnv(processDirsEnv()))) return undefined;
-  const { shellWord, windowsShellWords } = await import("../core/shell-quote.ts");
+  const { shellWord, windowsShellWords } = await import("../core/text/index.ts");
   if (process.platform !== "win32") {
     const word = shellWord(path);
     return {
@@ -2111,7 +2398,24 @@ async function asCommandLine(
 
 /** Run one command line, under the config it names. */
 export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
-  return await asCommandLine(command, rest, () => routeCommand(command, rest));
+  const code = await asCommandLine(command, rest, () => routeCommand(command, rest));
+  sayUnlinkedPointer(rest);
+  return code;
+}
+
+/**
+ * Tell the person at the terminal, once per link, that the link to a brain
+ * this folder came with is not followed. Only a terminal: an agent's shell,
+ * a script and a hook read no such line, for its names come from the project.
+ */
+function sayUnlinkedPointer(rest: ReadonlyArray<string>): void {
+  if (process.stderr.isTTY !== true) return;
+  try {
+    const line = unlinkedPointerNotice(givenConfigPath(rest) || defaultConfigPath(), process.cwd());
+    if (line !== null) process.stderr.write(`note: ${line}\n`);
+  } catch {
+    // A config that cannot be read is the command's own finding.
+  }
 }
 
 /**
@@ -2122,7 +2426,10 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
  * A handler that lives in another file is imported in its own `case`, so
  * the command loads that file's graph and none of its siblings'.
  */
-async function routeCommand(command: string, rest: string[]): Promise<number> {
+async function routeCommand(command: string, given: string[]): Promise<number> {
+  // An owner's verb goes on only when something shows that the owner makes the call.
+  const rest = ownerCall(command, given);
+  if (typeof rest === "number") return rest;
   try {
     switch (command) {
       case "status":
@@ -2135,6 +2442,7 @@ async function routeCommand(command: string, rest: string[]): Promise<number> {
         ).cmdSetup(rest, {
           cmdInit: (argv) => asCommandLine("init", argv, () => cmdInit(argv, runCommandLine)),
           runMcpProbe,
+          expectedTools,
           runMain: runCommandLine,
         });
       case "doctor":
@@ -2150,7 +2458,7 @@ async function routeCommand(command: string, rest: string[]): Promise<number> {
       case "install-cli":
         return await cmdInstallCli(rest);
       case "install":
-        return await (await import("./install/install.ts")).cmdInstall(rest);
+        return await (await import("./install/install.ts")).cmdInstall(rest, { expectedTools });
       case "bootstrap":
         return await (await import("./bootstrap/run.ts")).cmdBootstrap(rest);
       case "update":
@@ -2215,9 +2523,14 @@ async function routeCommand(command: string, rest: string[]): Promise<number> {
     }
     if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
     if (exc instanceof StoreClockDamagedError) return reportDamagedClock(exc, rest);
-    if (exc instanceof ViewPageWriteError) {
-      // A write whose target turned out to be a page of the human view: the
-      // page stands as it was, and the message names it.
+    if (
+      exc instanceof ViewPageWriteError ||
+      exc instanceof LockedPageError ||
+      exc instanceof UnreadablePageError
+    ) {
+      // A write whose target turned out to be a page of the human view, one
+      // its owner locked or one that cannot be read: the page stands as it
+      // was, and the message names it and says what to do.
       process.stderr.write(`error: ${exc.message}\n`);
       return 1;
     }

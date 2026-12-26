@@ -45,8 +45,8 @@ const REPO = join(import.meta.dir, "..", "..", "..");
 const RULE_SENTENCES =
   "Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, " +
   "material failure, published task or pull request, changed decision or comparable outcome " +
-  "the owner should know without opening the chat: one line, result first, then what it " +
-  "concerns. Use replaces when updating open notices on the same subject; keep all facts " +
+  "the owner should know without opening the chat: one short line, result first, rest " +
+  "in details. Use replaces when updating open notices on the same subject; keep all facts " +
   "still true and unrelated outcomes separate. Routine progress (edits, commits, green " +
   "checks, retries) goes to work lines, never a notice. An outcome that also needs the owner's " +
   "decision is one ask led by the result, not a notice.";
@@ -141,7 +141,7 @@ describe("the definition (design D1)", () => {
       "published task or pull request",
       "changed decision",
       "or comparable outcome the owner should know without opening the chat",
-      "one line, result first, then what it concerns",
+      "one short line, result first, rest in details",
       "Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate.",
       "Routine progress (edits, commits, green checks, retries) goes to work lines, never a notice",
       "An outcome that also needs the owner's decision is one ask led by the result, not a notice",
@@ -337,8 +337,8 @@ describe("the tool and its kind (design D4)", () => {
 
   test("summary, deadline and key say what a notice needs", () => {
     expect(changeProperties["summary"]!.description).toBe(
-      "raise, edit: one line, at most 400; a notice leads with the " +
-        "result, then what it concerns.",
+      "raise, edit: one line, at most 120: only the essence, result first. No quotations, " +
+        "addresses or lists of names: they go to details.",
     );
     expect(changeProperties["deadline"]!.description).toBe(
       "raise, edit (not notice): YYYY-MM-DD (null clears).",

@@ -39,6 +39,14 @@ import {
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../src/core/install/json-merge.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
+import {
+  HELD_AT_MOST_MS,
+  HELD_STRETCH_MS,
+  heldByUnanswering,
+} from "../../helpers/unanswering-program.ts";
+
+const mkTemp = tempDirs();
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
@@ -223,3 +231,19 @@ describe("the wait is bounded", () => {
     expect(outcome.reason).toContain("SIGTERM");
   });
 });
+
+test.skipIf(process.platform === "win32")(
+  "a host that does not answer holds a process that serves others for one stretch",
+  () => {
+    const held = heldByUnanswering(mkTemp("o2b-host-probe-"), "codex", (program) =>
+      createHostProbeRunner(HOST_PROBE_TIMEOUT_MS).run(program, [], {
+        PATH: process.env["PATH"] ?? "",
+      }),
+    );
+    expect(held.answer.stderr).toBe(
+      `killed by SIGTERM; the probe is capped at ${HELD_STRETCH_MS} ms`,
+    );
+    expect(held.heldMs).toBeLessThan(HELD_AT_MOST_MS);
+  },
+  20_000,
+);

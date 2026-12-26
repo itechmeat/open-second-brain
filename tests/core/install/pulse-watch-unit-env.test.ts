@@ -22,7 +22,14 @@ import {
   pulseWatchUnitPlace,
 } from "../../../src/core/pages/pulse/watch-unit.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
-import { machineDirs, noManager, RecordingRunner, unitInput } from "./fixtures/pulse-watch-unit.ts";
+import {
+  FakeLaunchd,
+  machineDirs,
+  noManager,
+  RecordingRunner,
+  SteppedClock,
+  unitInput,
+} from "./fixtures/pulse-watch-unit.ts";
 
 const mkTemp = tempDirs();
 
@@ -114,7 +121,9 @@ describe("a start that fails on its configuration", () => {
     const unit = readFileSync(linux.path!, "utf8");
     expect(unit).toContain("Restart=on-failure\n");
     expect(unit).toContain(`RestartPreventExitStatus=${PULSE_WATCH_CONFIG_EXIT}\n`);
-    const mac = keepPulseWatchUnit(unitInput(machineDirs(mkTemp, "darwin"), new RecordingRunner()));
+    const mac = keepPulseWatchUnit(
+      unitInput(machineDirs(mkTemp, "darwin"), new FakeLaunchd(new SteppedClock())),
+    );
     expect(readFileSync(mac.path!, "utf8")).toContain(
       "<key>ThrottleInterval</key>\n  <integer>60</integer>",
     );

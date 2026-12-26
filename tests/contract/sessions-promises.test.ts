@@ -1,5 +1,5 @@
 /**
- * The five promises of `core/brain/sessions`, in the order of its contract
+ * The six promises of `core/brain/sessions`, in the order of its contract
  * page (`docs/modules/core/brain/sessions.md`), one `describe` each. Every
  * call reaches the module through its door and names its vault, its host
  * and its instant. Expected values come from the session fixtures and from
@@ -36,6 +36,10 @@ import {
   getAdapter,
   IMPORT_WRITE_MODE,
   importSession,
+  minedPrompt,
+  minedWords,
+  shownLines,
+  shownText,
   readSessionDetectHead,
   recordSessionImports,
   SessionImportError,
@@ -381,6 +385,47 @@ describe("5. Vaults do not affect each other", () => {
   });
 });
 
+describe("6. only the person's words are mined", () => {
+  const link = (name: string): string => `https://${name}.example/a`;
+
+  test("a host block, an inserted turn and a brief give nothing; the typed text is read with its secrets hidden", () => {
+    const block = `<system-reminder>\nsee ${link("host")}\n</system-reminder>`;
+    expect(minedWords({ role: "user", text: `see ${link("mine")}\n${block}` })).toBe(
+      `see ${link("mine")}\n`,
+    );
+    expect(minedPrompt(block)).toBeNull();
+    expect(minedWords({ role: "user", text: link("host"), inserted: true })).toBeNull();
+    expect(minedWords({ role: "user", text: link("host"), sidechain: true })).toBeNull();
+    expect(minedPrompt("password=example-value and tabs")).toBe("password=***REDACTED*** and tabs");
+  });
+
+  test("an import writes what the person typed and nothing of the host's", async () => {
+    const vault = freshVault();
+    const log = join(mkTemp("o2b-sessions-promises-logs-"), "words.jsonl");
+    const row = { parentUuid: null, sessionId: "words", entrypoint: "cli", type: "user" };
+    const text = `see ${link("mine")}\n<system-reminder>\nsee ${link("host")}\n</system-reminder>`;
+    writeFileSync(
+      log,
+      `${JSON.stringify({ ...row, uuid: "u-0", message: { role: "user", content: text } })}\n`,
+    );
+    const result = await importSession(vault, log, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
+    expect(result.facts_extracted).toBe(1);
+    const written = signalNames(vault)
+      .map((name) => readFileSync(join(brainDirs(vault).inbox, name), "utf8"))
+      .join("\n");
+    expect(written).toContain(link("mine"));
+    expect(written).not.toContain(link("host"));
+  });
+});
+
 describe("the pinned instant", () => {
   test("an applied import stamps its signals at the whole second and calendar day of `now`", async () => {
     const vault = freshVault();
@@ -425,5 +470,52 @@ describe("the pinned instant", () => {
         });
     });
     expect(stamps).toEqual([NOW_SECOND]);
+  });
+});
+
+describe("7. a card shows only lines that need no hiding", () => {
+  const nothingLeftOut = (): boolean => false;
+  const said = (text: string) => ({ role: "user", text }) as const;
+
+  test("each line in the parts its private regions leave, one with a secret left out whole", () => {
+    const text = [
+      "<system-reminder>\nfrom the host\n</system-reminder>fix <private>the hidden</private> the port",
+      "password: example-value and more",
+      "then <private>two",
+      "lines</private> the tests",
+    ].join("\n");
+    expect(shownLines(said(text), nothingLeftOut)).toEqual([
+      ["fix ", " the port"],
+      ["then ", " the tests"],
+    ]);
+  });
+
+  test("a line that is hidden in one place is shown in none", () => {
+    const text = "password=\nexample-value\nfix the port\nexample-value\nfix the port";
+    expect(shownLines(said(text), nothingLeftOut)).toEqual([
+      ["password="],
+      ["fix the port"],
+      ["fix the port"],
+    ]);
+  });
+
+  test("a turn nobody typed and a message the boundary leaves out show nothing", () => {
+    const text = "fix the port";
+    expect(shownLines(said(text), nothingLeftOut)).toEqual([["fix the port"]]);
+    for (const mark of [{ inserted: true }, { sidechain: true }, { agentId: "a-1" }] as const) {
+      expect(shownLines({ ...said(text), ...mark }, nothingLeftOut)).toEqual([]);
+    }
+    expect(shownLines({ role: "assistant", text }, nothingLeftOut)).toEqual([]);
+    // The boundary is asked about the text as it was received.
+    const received = `${text}\n<system-reminder>host</system-reminder>`;
+    expect(shownLines(said(received), (asked) => asked === received)).toEqual([]);
+  });
+
+  test("a text shown beside a request loses its secrets and its private regions", () => {
+    expect(shownText("fix the port")).toBe("fix the port");
+    const shown = shownText("fix password: example-value <private>the hidden</private>");
+    expect(shown).toStartWith("fix ");
+    expect(shown).not.toContain("example-value");
+    expect(shown).not.toContain("the hidden");
   });
 });

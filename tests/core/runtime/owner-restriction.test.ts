@@ -84,6 +84,22 @@ describe.skipIf(IS_WINDOWS)("the calls that restrict a path on Windows", () => {
     expect(calls()).toEqual(["/inheritance:r", "list", "/reset", "/inheritance:r"]);
   });
 
+  test("a reset that fails is reported with what the second restriction achieved", () => {
+    tools(["x host\\me:(F)", "  Everyone:(R)"]);
+    const file = join(dir, system32Tool("icacls.exe"));
+    writeFileSync(file, `${readFileSync(file, "utf8")}[ "$1" != /reset ]\n`);
+    const spy = spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      expect(restrictToOwner(join(dir, "four"), "file", "win32")).toBe(false);
+      const warning = spy.mock.calls.map(([text]) => String(text)).join("");
+      expect(warning).toContain("may still have them");
+      expect(warning).not.toContain("inherited ACL");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(calls()).toEqual(["/inheritance:r", "list", "/reset", "/inheritance:r"]);
+  });
+
   test("a path whose entries cannot be listed is reported and never reset", () => {
     tools([]);
     rmSync(join(dir, "listing"));

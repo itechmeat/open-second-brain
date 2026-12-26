@@ -48,6 +48,7 @@ import { deviceLocalStateRoot } from "../../core/state/layout.ts";
 import { isPathInside, isPathInsideResolved } from "../../core/fs/index.ts";
 import { resolveConfiguredStoreRoot, storesStateDir } from "../../core/store/store-paths.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
+import { withoutPrivateParts } from "../../core/redactor.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { contextReach, contextVault, type ServerContext } from "../tool-contract.ts";
 import { vaultRelativeSafe } from "./shared.ts";
@@ -198,9 +199,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * `result` with every string that is an absolute path under one of this
- * machine's roots named by {@link reportedPath} at `reach` (see the module
- * header). At local reach the result is returned as it is.
+ * `result` as the caller at `reach` may see it: no string holds the text of a
+ * `<private>` region, and every absolute path under one of this machine's roots
+ * is named by {@link reportedPath} (see the module header). At local reach the
+ * result is returned as it is.
  */
 export function pathsForCaller<T>(
   result: T,
@@ -208,7 +210,8 @@ export function pathsForCaller<T>(
   reach: TransportReach,
   configPath?: string,
 ): T {
-  if (reach === TRANSPORT_REACH.local || exposesHostPaths(configPath)) return result;
+  if (reach === TRANSPORT_REACH.local) return result;
+  const pathsStay = exposesHostPaths(configPath);
   let roots: string[] | null = null;
   let mention: RegExp | null = null;
   const named = new Map<string, string>();
@@ -220,9 +223,11 @@ export function pathsForCaller<T>(
     named.set(path, out);
     return out;
   };
-  const name = (value: string): string => {
-    const json = jsonText(value);
+  const name = (raw: string): string => {
+    const json = jsonText(raw);
     if (json !== null) return json;
+    const value = /private/i.test(raw) ? withoutPrivateParts(raw) : raw;
+    if (pathsStay) return value;
     if (isAbsolute(value) && !/[\r\n]/.test(value)) {
       if (rootsNow().some((root) => isPathInside(value, root, process.platform))) {
         // The vault root itself: a field never reads as missing.
@@ -267,6 +272,29 @@ export function pathsForCaller<T>(
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
   };
   return walk(result) as T;
+}
+
+/** What keeps a path from being read as one: white space, quotation marks and unseen characters. */
+const LINE_CHANGES_RE = /[\s"'\p{Cc}\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu;
+
+/**
+ * Whether `text`, which lost its unseen characters, holds a root
+ * {@link pathsForCaller} would look for, wherever it stands: also joined to a
+ * word, or with other white space and quotation marks, where that rule leaves
+ * it as it is. Never at local reach, nor when the operator lets host paths be
+ * shown.
+ */
+export function holdsDeviceRoot(
+  text: string,
+  vault: string | null,
+  reach: TransportReach,
+  configPath?: string,
+): boolean {
+  if (reach === TRANSPORT_REACH.local || exposesHostPaths(configPath)) return false;
+  const spelled = (path: string): string =>
+    foldCase(toPosix(path)).replace(LINE_CHANGES_RE, "").replace(/\/+$/, "");
+  const held = spelled(text);
+  return callerRoots(vault, configPath).some((root) => held.includes(spelled(root)));
 }
 
 /** The indent of a JSON text: the whitespace that opens its second line, if any. */

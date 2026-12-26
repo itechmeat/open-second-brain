@@ -36,7 +36,11 @@ import type { ResolvedDecisionModelConfig } from "../decision-model/index.ts";
 import type { DecisionProvider, DecisionResponse } from "../decision-model/index.ts";
 import { RECALL_INJECT_QUESTIONS } from "../decision-model/questions.ts";
 import { runDecision } from "../decision-model/run.ts";
-import { buildCandidateState, mayLeaveMachine } from "../decision-model/state.ts";
+import {
+  buildCandidateState,
+  decisionTextLeavesMachine,
+  mayLeaveMachine,
+} from "../decision-model/state.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
 import { sendableVisibility } from "../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
@@ -94,11 +98,12 @@ function isActiveVaultNote(note: RecallCandidate): boolean {
 
 function defaultResolvePage(
   vault: string,
+  leavesMachine: boolean,
 ): NonNullable<RecallInjectDecisionFilterOptions["resolvePage"]> {
   const cache: FrontmatterCache = new Map();
   return (note) => {
     if (!isActiveVaultNote(note)) return { visibility: null, privateRegions: null };
-    const visibility = sendableVisibility(vault, note.path, cache);
+    const visibility = sendableVisibility(vault, note.path, cache, leavesMachine);
     if (!mayLeaveMachine(visibility)) return { visibility, privateRegions: null };
     let privateRegions: ReadonlyArray<string> | null;
     try {
@@ -122,7 +127,9 @@ export function createRecallInjectDecisionFilter(
   const configured = decisionModelModeFor(cfg, "recall_inject");
   if (configured === "off" || cfg === null || cfg === undefined) return null;
   const mode: RecallInjectFilterMode = configured;
-  const resolvePage = opts.resolvePage ?? defaultResolvePage(opts.vault);
+  const resolvePage =
+    opts.resolvePage ??
+    defaultResolvePage(opts.vault, decisionTextLeavesMachine({ config: cfg, env: opts.env }));
 
   return {
     mode,

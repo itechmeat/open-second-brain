@@ -178,6 +178,21 @@ describe("openDecision", () => {
     expect(dup.existingId).toBe("open-which-http-client-for-the-ingest-lane");
   });
 
+  test("the decision takes a visibility the frontmatter reader cannot take from its question", () => {
+    const { id } = openDecision(vault, baseInput());
+    const question = join(decisionsDir(vault), `${id}.md`);
+    const text = readFileSync(question, "utf8");
+    writeFileSync(question, text.replace("---\n", '---\n"visibility": private\n'));
+    const { decision } = resolveOpenDecision(vault, id, {
+      choice: "undici",
+      actor: "tester",
+      now: T1,
+    });
+    const page = readFileSync(join(decisionsDir(vault), `${decision}.md`), "utf8");
+    expect(page).toContain("\nvisibility:");
+    expect(page).toContain("private");
+  });
+
   test("the same wording parks again once its twin has resolved", () => {
     const first = openDecision(vault, baseInput());
     resolveOpenDecision(vault, first.id, { choice: "bun's fetch", actor: "tester", now: T1 });

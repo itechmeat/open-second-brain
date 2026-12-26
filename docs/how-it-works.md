@@ -138,13 +138,17 @@ stateDiagram-v2
     Confirmed --> Quarantine: dream (violated_count ≥ applied_count<br/>AND applied_count > low_max_applied)
     Quarantine --> Confirmed: dream (applied_count > violated_count)
     Quarantine --> Retired_Quarantine: dream (one further violated)
-    Confirmed --> Retired_Stale: dream (last_evidence_at<br/>older than stale_evidence_days)
+    Confirmed --> Retired_Stale: dream (last use and last confirmation<br/>older than stale_evidence_days)
     Confirmed --> Retired_Rebutted: dream (≥candidate_threshold<br/>opposite-sign signals collected)
     Confirmed --> Retired_Superseded: dream (one apply-evidence with<br/>result: outdated)
     Quarantine --> Retired_Superseded: dream (one apply-evidence with<br/>result: outdated)
     Confirmed --> Retired_UserRejected: o2b brain reject
     Quarantine --> Retired_UserRejected: o2b brain reject
     Unconfirmed --> Retired_UserRejected: o2b brain reject
+    Retired_Stale --> Confirmed: the owner, o2b brain rules restore --apply
+    Retired_Stale --> Quarantine: the owner, o2b brain rules restore --apply<br/>(it was in quarantine)
+    Retired_Expired --> Confirmed: the owner, o2b brain rules restore --apply
+    Retired_Expired --> Unconfirmed: the owner, o2b brain rules restore --apply<br/>(the owner had moved its deadline)
     Retired_Expired --> [*]
     Retired_Stale --> [*]
     Retired_Rebutted --> [*]
@@ -238,9 +242,9 @@ Two important properties of this flow:
 Four independent paths land a signal in `Brain/inbox/`:
 
 - **Live** - the agent calls `brain_feedback` (MCP) or `o2b brain feedback` (CLI) the moment the rule is formulated. This is the path the end-to-end sequence above documents.
-- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside.
+- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside. What a marker makes has the visibility of its note, and is private inside a `<private>` region.
 - **Session import** - `o2b brain import-session <path>` reads a Claude Code / Codex CLI / Hermes session JSONL and extracts both `@o2b` markers from message text and replays of `brain_feedback` tool-use calls. Useful when MCP was not available at recording time or the agent did not make the call live. Since v1.50.0 the same verb also sweeps the machine: `--status` reports per-runtime coverage over the session roots this build declares, `--discover` lists the logs that have never been imported, and `--discover --all` imports them through the same code path a named path takes. A content-digest ledger under `<vault>/.open-second-brain/` keeps a re-run from re-parsing a log whose bytes have not changed.
-- **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which captures the payload in-process through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb), handing an event that needs the signal dedup index to a detached worker. `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs are captured immediately through the same signal dedup hash, while SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations append non-blocking lifecycle audit/log rows. The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
+- **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which writes the event into an outbox of this device and returns. A detached worker captures it a moment later through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb): `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs through the same signal dedup hash, SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations as lifecycle audit/log rows. See [How an event survives](#how-an-event-survives). The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
 
 Session capture is role-filterable (since v0.37.0): `session_capture_roles`
 in the config (comma-separated subset of `user,assistant,system,tool,meta`)
@@ -256,7 +260,15 @@ regardless of the capture boundary. And when `session_handoff` is `"true"`
 `Brain/handoffs/<date>-<scope>.md` - request, completed work, changed files,
 learned context, next steps - extracted from the recorded transcript by
 deterministic regex (`o2b brain handoff <session-file>` is the manual
-equivalent). Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
+equivalent; its session id is the one the log names, unless `--session-id`
+says another). A handoff and a session digest written in a repository also
+record the project and the state of the checkout: the repository as the
+project's name with a short hash of its remote, the branch as a hash, the
+commit id and the device. Neither a branch name nor a host, an owner or a
+path of a remote is stored, the state of the checkout (not the project)
+is part of neither the content hash nor the dedupe key of a digest and is
+not shown in an answer about one, and below local reach none is recorded. A page
+derived again keeps the state it was written with. Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
 current-intention chains live at `Brain/intentions/<scope>.md`
 (`o2b brain intention set|show|list|move`, MCP `brain_intention`): every
 update bumps `version` and appends the superseded text to an in-file history
@@ -279,6 +291,27 @@ are both explicit.
 When coding work happens in a project directory that is not the vault itself, add a pointer snippet to your project's `CLAUDE.md` or `AGENTS.md` so the agent knows where to read preferences from. The canonical snippet, the rules for multi-device Syncthing setups, and the `o2b brain set-primary` invocation are in [`cross-project-pointer.md`](cross-project-pointer.md).
 
 A vault shared across hosts has one dream owner: one agent installation on one device, recorded in the brain store and shown by `o2b dream owner` (MCP `brain_dream_owner`). The installation that creates the brain becomes it; `o2b dream owner --here` moves it (on another device as a request the owner's device releases the next time it looks). On every other device a live dream pass is refused with `dream_not_owner` before anything is asked or written, and a dry run still answers. A brain from before the dream owner has no owner record and runs as before: a live pass from any device, with the non-fatal `non-primary-dream-run` warning when a declared `primary_agent` differs from the caller, until it is adopted with `o2b dream owner --here`. The walkthrough is in [`cross-project-pointer.md`](cross-project-pointer.md).
+
+### Whose words are mined
+
+Facts, and the markers and mentions of a user turn, are taken from what the person wrote. An import also reads the agent's own turns for markers and mentions, never for facts. Hosts put more into a user turn than the person's words: reminders, the output of a command, the text of a skill, notifications of background tasks, and the memory Open Second Brain itself injected. Such a block is recognised by its tag at the start of a line and is left out with its content, in an imported transcript, in a live prompt, in the capture of an interrupted session and in the handoff note. A turn that is a host's prompt as a whole, or the brief a session wrote for its sub-agent, gives nothing. The arguments you type behind a slash command and text you paste count as yours. A tag you mention inside a sentence changes nothing.
+
+Credentials, one-time codes and login links are hidden before a user turn is mined, so a marker or fact that held one is stored without it. A fact whose own text is hidden, such as a link with a token, is no longer stored. The searchable record of a session keeps whole turns as before, with sign-in secrets hidden. Facts stored before this rule are not cleaned.
+
+### How an event survives
+
+The hook writes one file per event into `capture-outbox` in this device's state folder, starts a worker and returns, so no host has to wait for a capture. The file holds only what the capture reads, with credentials hidden before it is written, and the few settings that choose the brain and the session. [Words you declared](cli-reference.md#words-you-declare-to-be-hidden) are hidden in the rows a capture writes and stay in this file, because a rule keeps them. It is never synchronised, and it never holds the rest of your environment or the content of a file an agent wrote.
+
+An event leaves the outbox when its capture is complete:
+
+1. While the store is busy, read-only, full or out of reach, the event waits, and the next hook run tries again. So does an event of a vault the store is not bound to, while less than half of the outbox is taken; beyond that its capture counts as failed (step 3), and room stays for the events of the bound vault.
+2. When a worker is killed, the next one repeats the event. Nothing is stored twice: facts and signals are recognised by their content, and the line in the log by the event's id.
+3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text. Doctor also says how old the oldest is, and names waiting events once one has waited for more than ten minutes, longer than any capture takes.
+4. Waiting and parked events are kept for 14 days, 256 of each at most. When a worker cannot be started, the hook captures the event itself, and one the store refuses waits. When no file can be kept (the outbox is full, the event is larger than 1 MiB), the hook tries once: what the store refuses then is lost, and only a refused signal, fact or log line is counted as a skipped write.
+
+At the end of a session the same worker writes the handoff note when it is on, ends the session's lines on the pulse board and promotes knowledge gaps when that is on. So a host that stops its end hooks early, as Codex does after 3 seconds, loses none of them once the event is written. A session that ends and is resumed at once keeps its lines. `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` turns the hand-over off: the hook then does all of it before it returns, with one try as above, and no card comes from the work itself, because a host would wait for git.
+
+How long the first start of Bun takes on a Windows machine is outside of this. If that alone passes the host's limit, the line of the session's end is missing; the prompts were captured one by one before it.
 
 ## The dream pass in detail
 
@@ -470,7 +503,9 @@ Defaults from `_brain.yaml`:
 - `medium_min: 0.40`, `high_min: 0.75` — the band thresholds on the
   numeric `confidence_value` (see below); nothing else sets the band.
 - `stale_evidence_days: 90` (under `retire`) — the age of the last
-  evidence at which freshness reaches `0`.
+  evidence at which freshness reaches `0`. The pass retires a confirmed
+  rule as `stale-no-evidence` once that many days have gone by since the
+  last use or the confirmation, whichever is later.
 - `low_max_applied: 2` — does not set the band: a confirmed rule with
   two or fewer applications stays out of quarantine, and the doctor's
   `low-evidence-confirmed` warning lists it once it has been confirmed
@@ -559,7 +594,8 @@ flowchart LR
   scoped rule files are entries of the store's `standing-rule` lane,
   imported by the migration byte for byte, and every reader reads them
   there, also while a legacy `Brain/` is still on disk; the operator
-  changes them with `o2b brain standing-rules set|clear` (CLI only, see
+  changes them with `o2b brain standing-rules set|clear` (CLI only, refused
+  in an agent's shell, see
   [`brain-store.md`](brain-store.md)).
 - **SessionStart hook** (`startup | resume | clear | compact`) injects
   the body as `additionalContext` so the agent sees current rules at
@@ -654,7 +690,27 @@ flowchart LR
   with an operator rules file still speaks even when the memory layer
   is down, and a rules file that cannot be read is stated rather than
   skipped. The hook emits nothing at all only when there are NEITHER
-  standing rules NOR memory. A `subagent-inject` carrier
+  standing rules NOR memory. One process can ask for no memory in its
+  prompts: with `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` in its
+  environment no hook puts memory into a prompt (digest, topic heads,
+  pinned context, boards, notices, recall, briefs, the reminder after a
+  write), and the MCP server answers `initialize` without `instructions`.
+  The tools stay as they are, so the model asks when it needs something.
+  The operator's own rule files are still delivered, and so are the gates,
+  the line that says a session is outdated, the answer to an owner's reply
+  on the pulse board and the three checks at the end of a turn
+  (`stop_guardrail_enabled: "false"`, `pulse_ask_check_enabled: "false"`
+  and `quote_check_enabled: "false"` turn those off). Nothing held back is marked as
+  shown: the next session without the variable still announces it. Any
+  other value changes nothing. It is a variable and no setting, because it
+  is about one run (an evaluation, a job with a fixed prompt), not about
+  the machine. Set it for the host process, whose hooks and MCP server
+  inherit it; a host that filters the environment of its MCP server has to
+  pass it on (Codex: name it in the server's `env_vars`; a host whose
+  server entry has an `env` block: write it there as well), else the hooks
+  are silent and the instructions still arrive. The prompt text of the
+  Hermes and OpenClaw plugins does not take this route and is not covered.
+  A `subagent-inject` carrier
   closes the one gap this session-start event cannot: a delegated
   sub-agent turn never saw the SessionStart payload, so the carrier
   delivers the same composition - the operator standing-rules block,
@@ -708,25 +764,27 @@ Since v1.70.0 the operator can also write rules that hold for one
 project, one harness or one machine, one file per scope value, beside
 the vault-wide `Brain/standing-rules.md`:
 
-| File                                           | Matches when                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------- |
-| `Brain/standing-rules/project/<key>.md`        | the session runs in the project whose key is `<key>`                   |
-| `Brain/standing-rules/harness/<harness id>.md` | the MCP server was launched for that harness                           |
-| `Brain/standing-rules/host/<device id>.md`     | the session runs on the device with that id                            |
+| File                                           | Matches when                                         |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| `Brain/standing-rules/project/<key>.md`        | the session runs in the project whose key is `<key>` |
+| `Brain/standing-rules/harness/<harness id>.md` | the MCP server was launched for that harness         |
+| `Brain/standing-rules/host/<device id>.md`     | the session runs on the device with that id          |
 
 The scope identity is resolved by the server from facts the operator
 or the packager wrote, never from anything a caller names about itself:
 
 - **Project:** the one project rule (see [topics.md](topics.md), "A
   project's identity"): the nearest `.o2b-vault.json` pointer found from
-  the workspace directory (the pointer `o2b brain project link` writes),
-  by its `project` field or its basename, else the git repository the
+  the workspace directory (the pointer `o2b brain project link` writes,
+  where this machine holds the link), by its `project` field or its
+  basename, else the git repository the
   directory is in, by its network remote's repository name or its main
   folder. The hook uses the
   payload's `cwd` (else its own working directory), the MCP server the
   directory it was started in.
   Only a pointer that names the vault serving the session counts: a
-  pointer naming another vault, or one that cannot be read, is skipped
+  pointer naming another vault, one that cannot be read, or one that only
+  came with the project is skipped
   and the walk continues upward. A folder under no such pointer and in
   no repository matches no project file.
 - **Harness:** the `--harness <id>` option of `o2b mcp`, falling back to
@@ -797,44 +855,133 @@ every write path that refuses `Brain/standing-rules.md` refuses any path
 inside `Brain/standing-rules/` too, compared as written and after
 resolving symbolic links, and nothing generates or rewrites the files.
 
+### Where the project stands
+
+A session that starts, or is cleared, in a folder of a project gets one
+more fenced block, delivered by a hook of its own (`session-resume`), at
+most 1200 characters long. It takes nothing from the digest above. A
+resumed session and one after a compaction still hold their own history
+and get none. The block holds, each only when known:
+
+1. the project and the branch;
+2. the newest handoff or session digest of the project, one written on the
+   present branch first: its time and agent, its request and up to three
+   next steps. Before them stands what has changed since it was written:
+   the same commit or both ids, another branch, another device, files it
+   names that are gone. A record without a stored checkout state gets no
+   such line, and the line never says why something changed;
+3. instead of 2, when the newest session of the project on this device
+   left neither, that session's last five notes and decisions as they were
+   recorded. When no end is recorded, the block says when the session was
+   last seen, and shows it only after 30 minutes without an event, for it
+   may still be running;
+4. the five newest commit subjects of the checkout; in a project linked
+   to a folder inside a repository, of the commits that touch that folder.
+
+The project is the one every record is filed under: the project link of
+the folder, else the repository. A folder that has neither gets no block,
+and records that name no project are left out, as are handoffs and digests
+known to be of another repository of the same name; notes and decisions
+are told apart by the project's name alone. Handoffs and digests marked
+private, and everything in the private partition, are never shown; a
+session that left only such a record is not shown by its notes either, and
+once you mark a handoff private, no other handoff or digest of its session
+is shown, in another project too. What names a private page, by a link or by
+its path, is left out as well, also when you marked the page after the note
+was written. Not recognised are a title or a file name alone, a path that
+starts inside the vault's folders or writes `Brain` in another letter case,
+the path of a rule's page in a brain store, and a path with blanks that does
+not end in `.md`. With a brain store, a note that names a page of it by its
+place, such as `Brain/decisions/...`, is shown only when that page was
+written in this month or the last. Notes and decisions join a session by
+the stamp of the session that wrote them, so those of a host that names no
+session to its MCP server are not shown (`OPEN_SECOND_BRAIN_SESSION_ID`
+gives them one). Sign-in codes, login links and the passwords, keys and
+tokens a text names as such are hidden in what the block shows, in a commit
+subject and in a record an older release stored too.
+
+The hook reads the newest part of the log and of the ledgers, of the
+present and the previous month (on a vault without a store: seven days of
+the log and the newest handoff pages), shows nothing recorded more than
+30 days ago, and stops after 1.2 seconds
+(`OPEN_SECOND_BRAIN_PROJECT_RESUME_BUDGET_MS` sets another limit): a part
+that was not read in time is left out, and without knowing whether the
+last session left a handoff or digest the block shows no notes of it. A
+session that ended a moment ago is shown as ended also while its end still
+waits to be captured. With handoff notes on (`session_handoff`) the start
+waits for the note of such a session, half a second at most and beside the
+limit above; with them off it does not wait. The block
+is on by default; `project_resume_enabled: "false"` in the machine config
+(environment `OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED`) turns it off. A
+child session (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`), an automated run
+(`CI`) and a process with deferred prompt memory get no block.
+
+### What became of a staged write
+
+A note or source page an agent writes can wait for the operator's review
+(`write_approval`, a permissions document). With
+`write_approval.report_settled: "true"` in the machine config (environment
+`OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED`, default off) the agent
+hears of the verdict: its next session start on the same device, a resumed
+one too, begins with a line such as
+`Settled: note "Notes/Plan.md", staged 2026-06-10, was rejected: too long`.
+A start reports the three oldest and the number of the rest, which later
+starts report. While a write waits, nothing is said about it.
+
+Staging then leaves one small file in this device's state folder
+(`stores/pending-interest/`), and the start that reports the write deletes
+it once the line is written. Of two sessions that start together one
+reports. A start that is stopped in between leaves the report to a later
+one, a minute later at the earliest, so a report can come twice and none is
+lost. A write that is private, or became private while it waited, is
+reported without its path and its reason; so is one whose page is no
+longer in its place or whose rejection names a private page. The same
+secrets are hidden in a reason. Pages staged in bulk while a
+source is taken apart are not reported, and an entry nobody settles in 90
+days is forgotten at the agent's next start. While the reports are off, or
+when that agent starts here no more, its files stay until you delete the
+folder. The reports use the switches of the hook above, except
+`project_resume_enabled`: a child session, an automated run and deferred
+prompt memory get none, and take none.
+
 ## CLI / MCP surface
 
 The same operations are reachable through two channels. Read columns
 are mirrored in MCP; destructive operations are CLI-only by design.
 
-| Operation                  | CLI verb                                                                | MCP tool               | Side effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------- | ----------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bootstrap layer            | `o2b brain init`                                                        | —                      | creates `Brain/` skeleton                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Record taste signal        | `o2b brain feedback`                                                    | `brain_feedback`       | writes signal + log event (sanitised)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Consolidation pass         | `o2b brain dream`                                                       | `brain_dream`          | mutates preferences/retired, atomic snapshot, regenerates `Brain/active.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Record application         | `o2b brain apply-evidence`                                              | `brain_apply_evidence` | appends log event; `result ∈ {applied, violated, outdated}`; artifact supports `[[file:120-145]]` ranges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Record milestone           | `o2b brain note <text>`                                                 | `brain_note`           | appends one `note` log event to `Brain/log/<today>.md` plus the JSONL sidecar. Multi-line collapses to one line. CLI mirror exists for cron / shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Pin current-task context   | — (use MCP)                                                             | `brain_pinned_context` | writes/appends/clears `Brain/pinned.md`; transient context, not a learned preference                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Pull active context        | — (use MCP)                                                             | `brain_context`        | read-only; returns `Brain/active.md` body, pinned context + counts. Always-loaded on the writer MCP server so runtimes without a `SessionStart` hook (Aider, raw Claude API) can fetch it at session start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Render summary             | `o2b brain digest [--window Nd]`                                        | `brain_brief` (`view=digest`) | read-only; includes `top_applied`, `top_referenced`, and `agent_summary` sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Pre-dream intent review    | `o2b brain intent-review`                                               | `brain_intent_review`  | read-only; classifies active signal clusters as ready, needing evidence, or conflicted before the next `dream`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Lifecycle retention review | `o2b brain retention`                                                   | `brain_retention`      | read-only; recommends keep / improve / park / prune for retired preferences and processed signals; no artifact is deleted or moved                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Monthly synthesis          | `o2b brain monthly`                                                     | `brain_brief` (`view=monthly`) | read-only; month-level counters for events, status transitions, retirements, contradictions, and neglected areas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Inspect state              | `o2b brain query`                                                       | `brain_query`          | read-only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Computed backlinks         | `o2b brain backlinks <id>`                                              | `brain_backlinks`      | read-only; inverted reference map across `preferences/`, `retired/`, `log/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Validate invariants        | `o2b brain doctor`                                                      | `brain_doctor`         | read-only; structural lints + semantic-health findings; `--remediate [--dry-run]` applies auto-safe content-hash re-stamps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Semantic health            | `o2b brain health`                                                      | `brain_health`         | read-only; contradictions, concept gaps, stale claims + clean/watch/investigate verdict                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Preference edit-history    | `o2b brain history <slug>`                                              | — (CLI-only)           | read-only; one entry per content mutation (principle / scope / status before -> after)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Full-text search           | `o2b search "<query>"`                                                  | `brain_search`         | FTS5 + optional semantic; write-classified MCP tool (persists access and opt-in reinforce/telemetry ledgers under `Brain/search/`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Manage search index        | `o2b search index \| reindex \| status \| check`                        | — (CLI-only)           | builds / inspects `<vault>/.open-second-brain/brain.sqlite`. `search check` ends with a `recommendations:` block on missing pieces (key, sqlite-vec, first reindex)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Cron template for reindex  | `o2b search reindex --cron-template [--interval N]`                     | CLI-only               | prints a watchdog script and crontab recipe to stdout; `--format systemd` prints a systemd timer recipe (writes nothing)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Operational snapshot       | `o2b status`                                                            | `second_brain_status`  | read-only; `brain.*` + `search.*` blocks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Retire manually            | `o2b brain reject`                                                      | — (CLI-only)           | requires `--reason "<text>"`; subsequent signals on the same topic are suppressed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Merge near-duplicate prefs | `o2b brain merge <keep> <drop>`                                         | — (CLI-only)           | folds `evidenced_by` and counters into `keep`; `drop` retires with reason `merged-into`; surfaced as candidates in the digest (`brain_brief` with `view=digest`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Toggle pin                 | `o2b brain pin / unpin`                                                 | — (CLI-only)           | flips `pinned` field; regenerates `Brain/active.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Protect Brain/             | `o2b brain protect / unprotect`                                         | — (CLI-only)           | machine-enforced deny rules for `claudecode` / `codex` runtimes; sidecar manifest at `.open-second-brain/protect.lock.json`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Restore snapshot           | `o2b brain rollback`                                                    | — (CLI-only)           | overwrites Brain/ from snapshot; from v0.10.6 aborts on drift unless `--force-rollback`, see [Snapshots and rollback](#snapshots-and-rollback)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Upgrade managed files      | `o2b brain upgrade`                                                     | — (CLI-only)           | migrates the two release-owned files (`Brain/_brain.yaml`, `Brain/_BRAIN.md`) forward and repairs `principle` frontmatter in `Brain/preferences/` corrupted by leaked tool-call fragments or escaped quote chains. `_brain.yaml` is text-merged additively (user values, comments, and ordering preserved); `_BRAIN.md` is byte-compared and overwritten, unless the synced copy comes from a newer release. `--dry-run` prints a per-file plan; `--check` exits 2 on pending updates (CI-friendly); `--apply --yes` applies the plan it showed: a file edited after the plan was read is refused before the `upgrade-<ts>` snapshot, and again at each write, instead of being overwritten. After a plugin update the MCP server and the `SessionStart` hook run the same upgrade in a detached worker, off the start-up path, and back off after a failure (see `docs/updating.md`). |
-| Export active prefs        | `o2b brain export --format json\|llms-txt`                              | — (CLI-only)           | read-only dump of `confirmed \| unconfirmed \| quarantine` preferences from `Brain/preferences/`. `--out <path>` writes a file (refuses to overwrite without `--force`); default sink is stdout. Retired and signal artifacts are deliberately excluded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Export a transcript corpus | `o2b brain export --format transcripts-jsonl --transcripts <file\|dir>` | — (CLI-only)           | since v1.50.0: one JSON object per line, one per CONVERSATION, built from recorded session logs. Reads no vault. Messages carry role, text and the NAMES of the tools a turn called, never the tool inputs. `--runtime` filters by adapter; `--since`/`--until` select whole conversations by their start. Guarded record by record; a secret-shaped identifier refuses the whole export and writes nothing. Full contract in [`cli-reference.md`](cli-reference.md).                                                                                                                                                                                                                                                     |
-| Force-directed explorer    | `o2b brain explorer [--port \| --export]`                               | — (CLI-only)           | live HTTP on `127.0.0.1` (default `:7777`) or single-file HTML at `<path>`; renders preferences + retired as a graph; zero backend. Keyboard-accessible `<ul role="listbox">` mirror of visible nodes (ArrowUp/Down/Home/End/Enter/Escape); layout + filter state persisted to `localStorage` under `o2b-explorer-layout:<vault_basename>`; "Reset layout" button clears the key.                                                                                                                                                                                                                                                                                                                                         |
-| Import Claude memory       | `o2b brain import-claude-memory`                                        | — (CLI-only)           | imports `metadata.type=feedback` entries from a Claude Code memory directory into `Brain/preferences/`. `--dry-run` prints a per-file plan; `--apply --yes` takes an `import-claude-memory-<ts>` snapshot before writing. Sidecar manifest `Brain/.imports/claude-memory.json` keys idempotency on body sha256. `UPDATE` preserves the eight evidence-related frontmatter fields. `CONFLICT` (existing pref outside the manifest) lands the safe writes and exits 2.                                                                                                                                                                                                                                                      |
-| Daily discipline report    | `o2b discipline report`                                                 | — (CLI-only)           | renders a deterministic plain Markdown report comparing per-agent brain-events vs runtime-agnostic activity (git/mtime/vault delta) plus a complexity-to-thinking ratio; doctor reports the daily verdict as advice. `alert` fires when taste events (`feedback`+`apply_evidence`) are zero while activity is non-zero, or when structural churn grows much faster than recorded thinking. The 1.x installer is removed; doctor names the Hermes jobs it left. |
+| Operation                  | CLI verb                                                                | MCP tool                       | Side effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bootstrap layer            | `o2b brain init`                                                        | —                              | creates `Brain/` skeleton                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Record taste signal        | `o2b brain feedback`                                                    | `brain_feedback`               | writes signal + log event (sanitised)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Consolidation pass         | `o2b brain dream`                                                       | `brain_dream`                  | mutates preferences/retired, atomic snapshot, regenerates `Brain/active.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Record application         | `o2b brain apply-evidence`                                              | `brain_apply_evidence`         | appends log event; `result ∈ {applied, violated, outdated}`; artifact supports `[[file:120-145]]` ranges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Record milestone           | `o2b brain note <text>`                                                 | `brain_note`                   | appends one `note` log event to `Brain/log/<today>.md` plus the JSONL sidecar. Multi-line collapses to one line. CLI mirror exists for cron / shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Pin current-task context   | — (use MCP)                                                             | `brain_pinned_context`         | writes/appends/clears `Brain/pinned.md`; transient context, not a learned preference                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Pull active context        | — (use MCP)                                                             | `brain_context`                | read-only; returns `Brain/active.md` body, pinned context + counts. Always-loaded on the writer MCP server so runtimes without a `SessionStart` hook (Aider, raw Claude API) can fetch it at session start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Render summary             | `o2b brain digest [--window Nd]`                                        | `brain_brief` (`view=digest`)  | read-only; includes `top_applied`, `top_referenced`, and `agent_summary` sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Pre-dream intent review    | `o2b brain intent-review`                                               | `brain_intent_review`          | read-only; classifies active signal clusters as ready, needing evidence, or conflicted before the next `dream`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Lifecycle retention review | `o2b brain retention`                                                   | `brain_retention`              | read-only; recommends keep / improve / park / prune for retired preferences and processed signals; no artifact is deleted or moved                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Monthly synthesis          | `o2b brain monthly`                                                     | `brain_brief` (`view=monthly`) | read-only; month-level counters for events, status transitions, retirements, contradictions, and neglected areas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Inspect state              | `o2b brain query`                                                       | `brain_query`                  | read-only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Computed backlinks         | `o2b brain backlinks <id>`                                              | `brain_backlinks`              | read-only; inverted reference map across `preferences/`, `retired/`, `log/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Validate invariants        | `o2b brain doctor`                                                      | `brain_doctor`                 | read-only; structural lints + semantic-health findings; `--remediate [--dry-run]` applies auto-safe content-hash re-stamps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Semantic health            | `o2b brain health`                                                      | `brain_health`                 | read-only; contradictions, concept gaps, stale claims + clean/watch/investigate verdict                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Preference edit-history    | `o2b brain history <slug>`                                              | — (CLI-only)                   | read-only; one entry per content mutation (principle / scope / status before -> after)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Full-text search           | `o2b search "<query>"`                                                  | `brain_search`                 | FTS5 + optional semantic; write-classified MCP tool (persists access and opt-in reinforce/telemetry ledgers under `Brain/search/`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Manage search index        | `o2b search index \| reindex \| status \| check`                        | — (CLI-only)                   | builds / inspects `<vault>/.open-second-brain/brain.sqlite`. `search check` ends with a `recommendations:` block on missing pieces (key, sqlite-vec, first reindex)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Cron template for reindex  | `o2b search reindex --cron-template [--interval N]`                     | CLI-only                       | prints a watchdog script and crontab recipe to stdout; `--format systemd` prints a systemd timer recipe (writes nothing)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Operational snapshot       | `o2b status`                                                            | `second_brain_status`          | read-only; `brain.*` + `search.*` blocks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Retire manually            | `o2b brain reject`                                                      | — (CLI-only)                   | requires `--reason "<text>"`; subsequent signals on the same topic are suppressed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Merge near-duplicate prefs | `o2b brain merge <keep> <drop>`                                         | — (CLI-only)                   | folds `evidenced_by` and counters into `keep`; refused when only `drop` holds a number, date or name, unless `--drop-details` accepts it; `drop` retires with reason `merged-into`; surfaced as candidates in the digest (`brain_brief` with `view=digest`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Toggle pin                 | `o2b brain pin / unpin`                                                 | — (CLI-only)                   | flips `pinned` field; regenerates `Brain/active.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Protect Brain/             | `o2b brain protect / unprotect`                                         | — (CLI-only)                   | machine-enforced deny rules for `claudecode` / `codex` runtimes; sidecar manifest at `.open-second-brain/protect.lock.json`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Restore snapshot           | `o2b brain rollback`                                                    | — (CLI-only)                   | overwrites Brain/ from snapshot; from v0.10.6 aborts on drift unless `--force-rollback`, see [Snapshots and rollback](#snapshots-and-rollback)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Upgrade managed files      | `o2b brain upgrade`                                                     | — (CLI-only)                   | migrates the two release-owned files (`Brain/_brain.yaml`, `Brain/_BRAIN.md`) forward and repairs `principle` frontmatter in `Brain/preferences/` corrupted by leaked tool-call fragments or escaped quote chains. `_brain.yaml` is text-merged additively (user values, comments, and ordering preserved); `_BRAIN.md` is byte-compared and overwritten, unless the synced copy comes from a newer release. `--dry-run` prints a per-file plan; `--check` exits 2 on pending updates (CI-friendly); `--apply --yes` applies the plan it showed: a file edited after the plan was read is refused before the `upgrade-<ts>` snapshot, and again at each write, instead of being overwritten. After a plugin update the MCP server and the `SessionStart` hook run the same upgrade in a detached worker, off the start-up path, and back off after a failure (see `docs/updating.md`). |
+| Export active prefs        | `o2b brain export --format json\|llms-txt`                              | — (CLI-only)                   | read-only dump of `confirmed \| unconfirmed \| quarantine` preferences from `Brain/preferences/`. `--out <path>` writes a file (refuses to overwrite without `--force`); default sink is stdout. Retired and signal artifacts are deliberately excluded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Export a transcript corpus | `o2b brain export --format transcripts-jsonl --transcripts <file\|dir>` | — (CLI-only)                   | since v1.50.0: one JSON object per line, one per CONVERSATION, built from recorded session logs. Reads no vault. Messages carry role, text and the NAMES of the tools a turn called, never the tool inputs. `--runtime` filters by adapter; `--since`/`--until` select whole conversations by their start. Guarded record by record; a secret-shaped identifier refuses the whole export and writes nothing. Full contract in [`cli-reference.md`](cli-reference.md).                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Force-directed explorer    | `o2b brain explorer [--port \| --export]`                               | — (CLI-only)                   | live HTTP on `127.0.0.1` (default `:7777`) or single-file HTML at `<path>`; renders preferences + retired as a graph; zero backend. Keyboard-accessible `<ul role="listbox">` mirror of visible nodes (ArrowUp/Down/Home/End/Enter/Escape); layout + filter state persisted to `localStorage` under `o2b-explorer-layout:<vault_basename>`; "Reset layout" button clears the key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Import Claude memory       | `o2b brain import-claude-memory`                                        | — (CLI-only)                   | imports `metadata.type=feedback` entries from a Claude Code memory directory into `Brain/preferences/`. `--dry-run` prints a per-file plan; `--apply --yes` takes an `import-claude-memory-<ts>` snapshot before writing. Sidecar manifest `Brain/.imports/claude-memory.json` keys idempotency on body sha256. `UPDATE` preserves the eight evidence-related frontmatter fields. `CONFLICT` (existing pref outside the manifest) lands the safe writes and exits 2.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Daily discipline report    | `o2b discipline report`                                                 | — (CLI-only)                   | renders a deterministic plain Markdown report comparing per-agent brain-events vs runtime-agnostic activity (git/mtime/vault delta) plus a complexity-to-thinking ratio; doctor reports the daily verdict as advice. `alert` fires when taste events (`feedback`+`apply_evidence`) are zero while activity is non-zero, or when structural churn grows much faster than recorded thinking. The 1.x installer is removed; doctor names the Hermes jobs it left.                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Operations that change the **protected set** (`pin`, `unpin`,
 `reject`, `rollback`) and the **index lifecycle** (`search index`,
@@ -1254,6 +1401,10 @@ through `src/core/redactor.ts` plus a
 - Inputs that sanitise down to empty fall into the existing "missing
   field" error branch, so the writer never persists a placeholder
   signal.
+- Words you declare yourself (`o2b brain redaction add`) are not masked
+  here: the brain keeps them, and exports, calls of a decision model and the
+  activity rows hide them
+  ([which places](cli-reference.md#words-you-declare-to-be-hidden)).
 
 **Doctor lints** (`o2b brain doctor`, `brain_doctor` MCP). All are pure
 functions over the on-disk Brain state — no LLM, no network. The first
@@ -1423,6 +1574,18 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   `signature.ts` kernel canonicalises `<provider>:<model>:<dimension>`
   and prices it; `embedding_cost_gate_usd` refuses an over-budget run
   unless `--force-cost`.
+- **Private text stays here.** A provider on another machine gets what a
+  remote reader may read: no private page, no page whose visibility
+  cannot be told, no log, digest, list of notes or store record, no
+  `<private>` region, and no page that repeats one of these, such as a
+  tension or a pledge. A reranker and a decision model on another machine
+  follow it too. The rule stands at the one place that sends page text and asks
+  the page itself, again right before each batch. Such chunks are not
+  pending, are not priced and are reported as a count. In a hybrid search
+  they take the semantic share from their own keyword score, so a missing
+  vector does not push them down. A loopback endpoint and the `local`
+  provider get every page. See
+  [Private text and embeddings](cli-reference.md#private-text-and-embeddings).
 - **Embedding spend (v1.72.0).** A price quote names its source:
   `builtin` (the frozen table; the local embedder is builtin and free),
   `operator` (the `embedding_price_model` / `embedding_price_usd_per_mtok`
@@ -1577,12 +1740,15 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   text, a query is embedded. It applies the caller's reach and the
   price gate before any provider exists (a caller that is not local,
   under a positive `embedding_cost_gate_usd`, on an unpriced model, is
-  refused), then fits the query, instruction prefix included, to the
+  refused), then takes of a query of 500 characters or more, or of one
+  longer than the window, the last question, else the last sentence,
+  else the end, and fits that part, instruction prefix included, to the
   effective input window: `embedding_input_window_tokens`, then the
   curated model table, then unknown, which cuts nothing. The cut is at a
   code-point boundary under the ceiling token estimate, so it never sends
-  more than the window and treats every language alike. A refused or cut
-  query is disclosed by trail code (`semantic-cost-unpriced`,
+  more than the window and treats every language alike; the end is kept.
+  A refused, shortened or cut query is disclosed by trail code
+  (`semantic-cost-unpriced`, `semantic-query-shortened`,
   `semantic-query-truncated`, and `semantic-query-empty-fit` when the
   instruction prefix alone fills the window). A refused answer is never
   cached; a cut one is cached under a key that carries the effective
@@ -1622,9 +1788,15 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   cannot be counted is kept while that count cannot be read, because it
   may be the only copy of stored embeddings a keyword-only rebuild
   cannot compute again - no later rebuild removes it either; a parked
-  index that can be read is kept only while it holds more stored
-  embeddings than the live index, and a verified rebuild removes it once
-  the index that rebuild builds holds as many as it does. `o2b search
+  index that can be read is kept only while no other index that passes
+  its check, live or parked, holds at least as many stored embeddings,
+  and a verified rebuild removes it once one does. The same rule decides
+  when both names are held and the swap needs one of them, before the
+  new index counts; when neither may go, the rebuild is refused before
+  it builds. While both stay, `o2b search status` names the set-aside
+  that frees a name, as the end line of the rebuild does; it scans the
+  indexes for that only when both names are taken and both can be
+  counted. `o2b search
   status` reports a parked index the live index outweighs as one the
   rule does not keep, without promising the next rebuild removes it: a
   keyword-only rebuild builds none, and may keep it again. The step that
@@ -1682,21 +1854,28 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   leaves the record for that writer. A lease loss during a file-set move
   stops the next rename and names any stranded paths; a parked set is not
   restored over an occupied live path. When both `.bak` and `.old` are
-  taken by indexes no verified rebuild may remove (one whose stored
-  embeddings cannot be counted, one richer in them than the live index),
+  taken and neither may go (its stored embeddings cannot be counted, or
+  no other index that passes its check, live or parked, holds as many),
   the rebuild refuses with `INDEX_LOCKED` and removes neither; the
-  message names the unreadable parked file and the `o2b search
-  set-aside` command that moves it aside, after which the next
-  rebuild parks the live index at the freed name. That refusal is
-  decided before the build whenever it can be: the parked names and
-  their readability are known up front, so the operator gets the answer
-  without a full build and no staging index of the full size is written
-  for a build that could not be swapped in. The preflight refuses only
-  what the swap would refuse: a live index that fails its integrity
-  check is left to the swap, which puts the parked `.old` back over it
-  and frees the name it needs, and whether a removal succeeds stays at
-  the swap too. A staging index a late refusal leaves behind is the one
-  a later resumed rebuild uses. When the check after the swap cannot complete (on
+  message names the unreadable parked files, or both files when both can
+  be read, and the `o2b search set-aside` command that moves one aside,
+  after which the next rebuild parks the live index at the freed name.
+  That refusal is decided before the build, by the plan the swap follows,
+  so the answer comes without a full build and no staging index of the
+  full size is written for a build that could not be swapped in. The
+  plan judges a live index that fails its integrity check by the same
+  rule: a parked index, `.old` or `.bak`, takes its place, which frees
+  the name, only when that one passes its check and holds at least as
+  many stored embeddings. Three things only the swap can know: whether a
+  removal succeeds, whether a search holds a damaged live index open (it
+  is waited for, up to 30 seconds), and whether the live index is moved
+  away during that wait. Then the rebuild is refused at the swap and names
+  the step that helps. It changes neither parked index, unless the removal
+  of one fails part way: that one can then be left without its log, and so
+  without its newest entries. A removal starts only while another index
+  that passed its check holds at least as many stored embeddings. A staging
+  index a late refusal leaves behind is not used again: the next rebuild
+  starts afresh, with `search_resume_reindex` too. When the check after the swap cannot complete (on
   POSIX a search still holding the renamed file keeps its log beside
   it), the rebuild still succeeds: it says so on stderr and in
   `swap_unverified` of `o2b search reindex --json`, names where the
@@ -1718,14 +1897,14 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   when it does. An index on an older schema is upgraded in place by the
   read that meets it - the command line and the MCP server the same way
   - and the background heal still runs for an index that owes a repair
-  beyond that upgrade (entity rows of the older rule, chunks of older
-  rules): it upgrades the schema, re-plans and repairs, so such an index
-  ends current on both counts. On a brain store of 400,000 records the index takes
-  517 MB; `o2b search status` and the migration's dry run estimate the
-  size and build time from 401 bytes per store record, 1,777 bytes per
-  indexed document, 0.15 ms per record and 20 ms per note file. The
-  migration's dry run counts no note files, so its estimate leaves out
-  their build time: add 20 ms per note file to it.
+    beyond that upgrade (entity rows of the older rule, chunks of older
+    rules): it upgrades the schema, re-plans and repairs, so such an index
+    ends current on both counts. On a brain store of 400,000 records the index takes
+    517 MB; `o2b search status` and the migration's dry run estimate the
+    size and build time from 401 bytes per store record, 1,777 bytes per
+    indexed document, 0.15 ms per record and 20 ms per note file. The
+    migration's dry run counts no note files, so its estimate leaves out
+    their build time: add 20 ms per note file to it.
 - **Embedding model fingerprint.** Model + dimension are recorded in
   the index. Changing either drops the `embeddings` and `chunk_vec`
   tables on next open, logs one line, and preserves `chunks` and
@@ -1781,7 +1960,8 @@ volunteers.
 Workspace reach: a `.o2b-vault.json` pointer file written by
 `o2b brain project link` binds any project directory (repo, monorepo
 package, worktree) to its owning vault; `resolveVault` walks up from
-the working directory and honours the nearest pointer after the
+the working directory and follows the nearest pointer linked on this
+machine (one that came with the project counts as absent) after the
 `VAULT_DIR` env override and before the profile chain, so commands run
 from a linked tree resolve the right Brain with zero per-command
 flags. External vaults attach as read-only recall sources
@@ -1907,7 +2087,10 @@ shape) surface draft ADR candidates under
 `Brain/decisions/candidates/` with matched-signal provenance. A
 candidate's identity is its commit sha: re-runs never duplicate, and
 an existing file is never touched, so operator curation owns the
-draft from the moment it exists.
+draft from the moment it exists. The digest note says how private a
+repository is: mark it `visibility: private`, and new drafts are private
+too. A list of decisions `o2b brain architect` writes for the first time
+takes the same mark; one that is open leaves the private drafts out.
 
 Architecture knowledge gets the same treatment via `o2b brain
 architect <project-path>`: a scanner that uses the built-in runtime
@@ -1991,7 +2174,7 @@ The Brain core stays deterministic - no LLM ever runs inside it. The write-sessi
 
 A calling agent opens a session and receives a JSON envelope: what to generate (`prompt`), what shape it must satisfy (`schema_hints`), and what already occupies the target (`existing` with byte length, content hash, and first heading). The agent generates and submits; the Brain validates fail-closed. A failing submit returns machine-readable `{code, path, message}` errors plus a compact correction prompt - and the session keeps its state, so the agent fixes and resubmits without losing the target, the schema, or its attempt budget (default 3, then terminal `failed`). A clean submit commits atomically, or parks at `needs-review` when the session was opened with the operator gate. Sessions are plain JSON files under `Brain/.sessions/write/` with lazy TTL: they survive process restarts, sync with the vault, and expire on read instead of by daemon.
 
-Three rules are enforced at the commit boundary, not by convention: `create` intent never overwrites an existing file, `merge` appends a session-stamped delimited section without touching existing bytes, and a target outside the agent page lanes (`sources/`, `reports/`, `distillations/`, `notes/`, `decisions/panels/` under `Brain/`) is refused before a session even opens, then again at commit against where the bytes actually land. Every terminal transition - committed, failed, abandoned, approved - lands exactly one `write-session` audit event in the Brain log.
+Three rules are enforced at the commit boundary, not by convention: `create` intent never overwrites an existing page, `merge` appends a session-stamped delimited section without touching existing bytes, and a target outside the agent page lanes (`sources/`, `reports/`, `distillations/`, `notes/`, `decisions/panels/` under `Brain/`) is refused before a session even opens, then again at commit against where the bytes actually land. The committed page is a page of its lane: a record of the brain store on a machine whose brain is there, a file under `Brain/` elsewhere, and in both cases the lists and the search find it. Where the store holds no page but a file an earlier release left lies at the target, the file may be the only copy of its text: unless the store certainly took that text in before, the commit is refused with `target-unsettled`, nothing is written, and the same submit goes on once `o2b brain migrate-store` has settled the file. On a store machine a path that no record can have, such as a lane folder in another letter case, is refused with `target-unnamed`. Every terminal transition - committed, failed, abandoned, approved - lands exactly one `write-session` audit event in the Brain log.
 
 The decision panel is the first consumer of the kernel: persona steps (operator-curated personas, or the built-in technical / strategic / risk / user-experience set; a custom persona is a note under `Brain/personas/` before the store switch and a store record after it, curated with `o2b brain panel persona-set` and `persona-remove`) walk in declared order, the synthesis step sees every accepted answer, and the committed decision note under `Brain/decisions/panels/` records who argued what through which lens. The Brain contributes sequencing, validation, and the commit; every word of analysis comes from the calling agent.
 
@@ -2122,6 +2305,31 @@ names the same condition (and which the retrieval trust gate excludes
 under `search_trust_gate_mode: enforce` or the legacy
 `search_trust_gate_enabled: true`; `shadow` only measures).
 
+## What a page says about its source
+
+A summary or a distillation stands in for a document, so Open Second Brain says
+where the two part. Five things do that, none of them with a model.
+
+- **One document, one page.** The path of a file in the vault is evened out
+  before it names a page, so every way to write it leads to the same summary
+  and the same distillation. A write session cannot add a second summary page,
+  and forgetting the document finds what was written under any spelling.
+- **When it was written.** An agent may give the date of the source
+  (`event_time`). The page keeps it beside the day it was taken in, so a search
+  over that month finds an article of an earlier year.
+- **Read in full.** An agent may say how many lines it read (`lines_read`).
+  Fewer than the file has, and nothing is stored; the next batch plan still
+  offers a file that is new or has changed.
+- **What was left out.** For a source with marked blocks a distillation answers
+  which share of them its claims cite, and names the blocks that no claim
+  cites.
+- **What changed since.** The page keeps the digest of the file it was written
+  from. The hygiene scan names pages whose source has changed or is gone, two
+  pages of one source, and how many pages carry no digest yet.
+
+The checks only report or refuse. None rewrites a page, merges two, or marks a
+claim as wrong. See "Source ingest" in `docs/mcp.md`.
+
 ## Non-Markdown sources (since v1.69.0)
 
 Ingest used to be text only: a file that was not Markdown or plain text
@@ -2182,13 +2390,34 @@ terminal. One limit of the chunk alignment remains, and it loses no
 content: a single row longer than one group's token budget forms a
 group of its own and can still be split across search chunks.
 
+In a table that lists settings, a row whose name cell names a credential
+has its value replaced. Such a table has a column headed as a value, or
+exactly two columns, the first of them the name; two columns whose
+second heading says that it holds something else, such as `note` or
+`type`, are no such table. The archived copy of the source has the same
+cells replaced, and the columns headed by a credential name. A column of
+counts (`tokens`) and a short value under a name that only ends in `key`
+stay readable there. So does a value in a list of settings that reads as a
+switch, as empty or as a decimal number, whatever its name says; a column
+headed by a credential name is replaced whole.
+
+One-time codes and login links are taken out of the summary, the derived
+section and the archived copy of every ingested source, whatever its
+format. They are recognised by patterns, from the words around a code and
+the form of a link, so one in a form the patterns do not know stays. The
+address a source is known by stays on the page as it was given.
+
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
-pairs, JSON entries, Bearer tokens, JWTs, private regions and URL
-userinfo. It does not redact a bare vendor token (an access key with a
+pairs, JSON entries, Bearer tokens, JWTs, login cookies (a `Cookie:` or
+`Set-Cookie:` header, curl's `-b` and `--cookie`), the keys of password
+share links, private regions and URL userinfo. It does not redact a bare vendor token (an access key with a
 vendor prefix and nothing naming it), a base64 or other high-entropy
-blob, a PEM block inside a quoted multi-line cell, or a credential-like
-value under a header that does not name a credential. Bare tokens are
+blob, a PEM block inside a quoted multi-line cell, a credential-like
+value that neither its header nor its row names, or the value of a named
+setting in a table that is read as no list of settings: one with a column
+for each environment (`setting,dev,prod`), or with a second heading such as
+`note`. Bare tokens are
 left on purpose, because a token pass would also erase order ids, SKUs
 and hashes. Such a value reaches the summary page, full-text search and
 the embeddings, as it already sits in the source file in the vault.
@@ -2200,8 +2429,8 @@ the page already had a `visibility`, it gets the audience both the
 operator and the source allow; when they share none, the page is
 withheld below local reach.
 
-A Markdown or text source gets nothing new: its page is byte for byte
-what it was.
+A Markdown or text source gets no derived section: its page holds the
+summary with its provenance and links, and nothing copied from the source.
 
 ## Brain store dual writes (phase 1 trial)
 
@@ -2263,6 +2492,10 @@ Records of a page whose frontmatter reserves it as private go to the store's
 `private` partition. The rule is the one search and remote reads use: a
 `visibility` that includes `private`, or an informal marker such as
 `access: private`, `confidentiality: secret` or `sensitivity: confidential`.
+A key that is nearly `visibility` closes nothing, so creating or updating a note
+with one is refused, in a write session too, and the page lint names a page that
+has one, such as an imported page, which is not refused
+([the rule](cli-reference.md#a-misspelled-visibility-key)).
 A page that exists but cannot be read counts as private. The apply-evidence
 log event, the audit rows and the edit-history rows about a private
 preference follow it into `private`.
@@ -2352,7 +2585,9 @@ These are invariants of the system, not configuration to enable.
   checks `Host` and `Origin` on every request against DNS rebinding,
   and refuses a non-loopback `--host` without `--api-key` (or
   `OPEN_SECOND_BRAIN_MCP_API_KEY`). Shutdown drains in-flight calls,
-  see [mcp.md](mcp.md#shutdown-and-draining-since-v1500).
+  see [mcp.md](mcp.md#shutdown-and-draining-since-v1500). With
+  `--read-only` it refuses every call that writes, see
+  [mcp.md](mcp.md#a-server-that-only-reads).
 - **Guarded injected context.** Automatically surfaced Brain context
   passes a prompt-injection guard. With `guardrails.untrusted_source_delimiting`
   enabled in `_brain.yaml`, the context pack (`brain_context_pack`) wraps
@@ -2433,7 +2668,9 @@ flowchart LR
 
 `o2b brain init` creates the legacy `Brain/` tree only on a machine that
 has not switched to the store; on a switched machine it writes the store
-and refuses `--primary-agent`. On such a legacy tree, `Brain/_brain.yaml` defaults are sensible for most uses; tune them in
+and refuses `--primary-agent`. Where the vault has no `Brain/` folder and its
+store holds records or is used by another machine, it creates nothing and names
+`o2b init --vault`, which connects the machine to the store. On such a legacy tree, `Brain/_brain.yaml` defaults are sensible for most uses; tune them in
 place when real usage reveals different timing. `Brain/_BRAIN.md` is
 the per-vault contract for agents — agents read it at the top of any
 session that interacts with this vault, and `o2b brain init --force`

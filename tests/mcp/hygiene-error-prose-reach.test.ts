@@ -17,10 +17,12 @@
  *      operator's own surface loses no detail.
  *   3. The failure itself is honest at both reaches: the row names the
  *      finding, and the message says the retired copy is not on disk.
+ *   4. A refusal over the pages that link to a copy names below local
+ *      reach only those the caller may read.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -30,6 +32,7 @@ import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 
 let tmp: string;
 let vault: string;
@@ -138,4 +141,52 @@ describe("brain_hygiene error rows at the caller's reach", () => {
     expect(errors[0]!.message).toContain(vault);
     expect(errors[0]!.message).not.toContain("<vault>");
   });
+
+  const page = (visibility: string, mark = ""): string =>
+    `---\nvisibility: ${visibility}\n${mark}---\n\nSee [[src-a]] and [[src-b]].\n`;
+
+  test.skipIf(IS_WINDOWS)(
+    "a retirement kept back by locked pages names those the caller may read",
+    async () => {
+      mkdirSync(join(vault, "Brain", "extra"));
+      for (const [name, visibility] of [
+        ["reserved", "private"],
+        ["shown", "team"],
+      ] as const) {
+        writeFileSync(join(vault, `${name}.md`), page(visibility, "locked: true\n"));
+        symlinkSync(`../../${name}.md`, join(vault, "Brain", "extra", `${name}.md`));
+      }
+      const id = await retireFindingId();
+      const [remote] = await applyRetire(TRANSPORT_REACH.remote, id);
+      expect(remote!.message).toContain("PAGE_LOCKED");
+      expect(remote!.message).toContain("Brain/extra/shown.md, a page that is not named here");
+      expect(remote!.message).not.toContain("reserved");
+      const [local] = await applyRetire(TRANSPORT_REACH.local, id);
+      expect(local!.message).toContain("Brain/extra/reserved.md, Brain/extra/shown.md");
+    },
+  );
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a retirement kept back by links it could not rewrite names those the caller may read",
+    async () => {
+      const folder = join(vault, "Brain", "extra");
+      mkdirSync(folder);
+      writeFileSync(join(folder, "reserved.md"), page("private"));
+      writeFileSync(join(folder, "shown.md"), page("team"));
+      const id = await retireFindingId();
+      chmodSync(folder, 0o555);
+      try {
+        const [remote] = await applyRetire(TRANSPORT_REACH.remote, id);
+        expect(remote!.message).toContain("left some file(s) unwritten");
+        expect(remote!.message).toContain("Brain/extra/shown.md (");
+        expect(remote!.message).toContain("; a page that is not named here");
+        expect(remote!.message).not.toContain("reserved");
+        const [local] = await applyRetire(TRANSPORT_REACH.local, id);
+        expect(local!.message).toContain("left 2 file(s) unwritten");
+        expect(local!.message).toContain("Brain/extra/reserved.md (");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+    },
+  );
 });

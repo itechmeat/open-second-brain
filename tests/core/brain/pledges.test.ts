@@ -332,6 +332,12 @@ test("addPledge inherits an informal privacy marker from the source", () => {
   expect(parseFrontmatter(page.path)[0]["visibility"]).toEqual([REMOTE_DENY_VISIBILITY_TOKEN]);
 });
 
+test("addPledge inherits a visibility the frontmatter reader cannot take", () => {
+  writeFileSync(join(vault, SOURCE_REL), `---\n"visibility": private\n---\n\n${SOURCE_TEXT}`);
+  const page = addPledge(vault, cite(["Grace will review the incident timeline"]));
+  expect(parseFrontmatter(page.path)[0]["visibility"]).toEqual([REMOTE_DENY_VISIBILITY_TOKEN]);
+});
+
 test("evidence containment forgives presentation, never wording", () => {
   // The shared comparator strips Markdown emphasis and line markers, so a
   // quote over a list item or emphasis passes; wording and word boundaries

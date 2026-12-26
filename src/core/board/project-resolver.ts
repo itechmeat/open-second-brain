@@ -58,7 +58,12 @@ import { basename, dirname, join, resolve } from "node:path";
 import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
 import { scopedRuleKey } from "../text/index.ts";
 import type { TransportReach } from "../paths/index.ts";
-import { requireBoardHost, type BoardHost, type RepositoryLayoutView } from "../paths/index.ts";
+import {
+  linkConfigPaths,
+  requireBoardHost,
+  type BoardHost,
+  type RepositoryLayoutView,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readBoardFold, requireBoardStoreSource, type BoardStoreSource } from "./read.ts";
 import { isPathInside } from "../fs/index.ts";
@@ -87,7 +92,7 @@ export type ResolveBoardProjectOptions = BoardHeldProject & {
    */
   readonly homeDir: string;
   /** The host, whose git reader names the repository of a directory. */
-  readonly boardHost: Pick<BoardHost, "repositoryLayout">;
+  readonly boardHost: Pick<BoardHost, "environment" | "repositoryLayout">;
   /** The wall-clock budget of the git runs; the host's own when absent. */
   readonly timeoutMs?: number;
   /** The temp roots that are no project (`project-identity.ts`; the system ones when absent). */
@@ -238,12 +243,17 @@ export function resolveBoardProject(
   vault: string | null,
   options: ResolveBoardProjectOptions,
 ): BoardProjectResolution | null {
-  const host = requireBoardHost(options.boardHost, "resolveBoardProject", ["repositoryLayout"]);
+  const host = requireBoardHost(options.boardHost, "resolveBoardProject", [
+    "environment",
+    "repositoryLayout",
+  ]);
   if (options.heldProject === undefined) {
     requireBoardStoreSource(options.source, "resolveBoardProject", ["look"]);
   }
   if (vault === null || options.reach !== "local" || privateWithheld()) return null;
+  const env = host.environment();
   const pointed = projectPlaceOf(dir, vault, {
+    configPaths: linkConfigPaths({ platform: process.platform, home: options.homeDir, env }),
     homeDir: options.homeDir,
     ...(options.tempRoots !== undefined ? { tempRoots: options.tempRoots } : {}),
   });

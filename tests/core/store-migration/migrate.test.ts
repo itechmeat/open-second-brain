@@ -239,15 +239,17 @@ describe("runMigration", () => {
     const byKey = bench.byKey();
     for (const [key, records] of byKey) expect([key, records.length]).toEqual([key, 1]);
     // Every item the fixture plants (legacy-vault.ts), by its own key; the
-    // malformed dev-b line 2 is archived, not imported. The one key beyond
-    // them is the run's own log row of today (the snapshot audit).
+    // malformed dev-b line 2 is archived, not imported. The keys beyond
+    // them are the run's own log rows of today: its snapshot, and its import.
     const runOwn = [...byKey.keys()].filter(
       (k) =>
-        /^Brain\/log\/\d{4}-\d{2}-\d{2}\.dev-a\.jsonl#1$/.test(k) &&
+        /^Brain\/log\/\d{4}-\d{2}-\d{2}\.dev-a\.jsonl#[12]$/.test(k) &&
         !k.startsWith("Brain/log/2026-11-01."),
     );
-    expect(runOwn).toHaveLength(1);
-    expect([...byKey.keys()].filter((k) => k !== runOwn[0]).toSorted()).toEqual(FIXTURE_ITEM_KEYS);
+    expect(runOwn).toHaveLength(2);
+    expect([...byKey.keys()].filter((k) => !runOwn.includes(k)).toSorted()).toEqual(
+      FIXTURE_ITEM_KEYS,
+    );
     expect(byKey.get("Brain/inbox/2026-11-01-tabs.md")?.[0]?.kind).toBe("signal");
     expect(byKey.get("Brain/log/2026-11-01.dev-b.jsonl#3")?.[0]?.kind).toBe("log-event");
     expect(byKey.get("Brain/standing-rules.md")?.[0]?.body["authority"]).toBe("human");

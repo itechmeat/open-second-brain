@@ -23,6 +23,7 @@
  */
 
 import { PULSE_OUTSIDE_GROUP, PULSE_QUOTE_MAX, type PulseAuthority } from "./constants.ts";
+import { OWNER_STATEMENT_FLAG } from "../store/constants.ts";
 import { PULSE_NAME_MAX, pulseTrimName } from "../store/setting-grammar.ts";
 import { pulseNameRefusal } from "./name-rule.ts";
 import type { ChangeRefusal, PulseChangeInput } from "./change-context.ts";
@@ -88,7 +89,10 @@ export function planName(
     typeof ctx.projectLetters === "string";
   const projectTarget = projectOnBoard ? ctx.projectLetters! : null;
   if (ctx.authority !== "agent") {
-    return refuse("name", "the owner names a project with o2b brain pulse name");
+    return refuse(
+      "name",
+      `the owner names a project with o2b brain pulse name <project> ${OWNER_STATEMENT_FLAG} -- <name>`,
+    );
   }
   const raw = change["name"];
   const name = typeof raw === "string" ? pulseTrimName(raw) : "";

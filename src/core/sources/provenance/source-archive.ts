@@ -65,6 +65,7 @@ import {
   removeLanePage,
 } from "../../store/lane-pages.ts";
 import { lanePagesInStore } from "../../store/lane-entry-store.ts";
+import { withPrivateShown } from "../../store/caller-reach.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
 /**
@@ -134,6 +135,9 @@ export function isArchiveVerification(value: unknown): value is ArchiveVerificat
 
 /** Frontmatter key of the archive digest stamped on a summary page. */
 export const SOURCE_ARCHIVE_HASH_KEY = "source_archive_hash";
+
+/** The archive digest a page's fields state, whatever it is. */
+export const citedArchive = (meta: FrontmatterMap): unknown => meta[SOURCE_ARCHIVE_HASH_KEY];
 
 /** Frontmatter key of the archived entry's byte count, beside the digest. */
 export const SOURCE_ARCHIVE_BYTES_KEY = "source_archive_bytes";
@@ -382,11 +386,85 @@ function walkStampedPages(
 export function sourceArchiveCitingPages(vault: string, hash: string): ReadonlyArray<string> {
   const pages: string[] = [];
   walkStampedPages(vault, (root, rel, meta) => {
-    if (meta[SOURCE_ARCHIVE_HASH_KEY] === hash) {
-      pages.push(posix.join(root, rel.split("\\").join("/")));
-    }
+    if (meta[SOURCE_ARCHIVE_HASH_KEY] === hash) pages.push(pageOfRoot(root, rel));
   });
   return pages.toSorted();
+}
+
+const pageOfRoot = (root: string, rel: string): string =>
+  posix.join(root, rel.split("\\").join("/"));
+
+/**
+ * One archive entry a source cleanup takes with it (answer trust, Task C4),
+ * reported as its own kind beside the page entries - the hash and the
+ * vault-relative path, never a host path.
+ */
+export interface ArchiveCleanupEntry {
+  readonly hash: string;
+  readonly path: string;
+}
+
+/**
+ * The archive digests stamped on the pages among `derived`, sorted: a summary
+ * page carries one, also where it still waits to be taken in.
+ * Read BEFORE a confirmed deletion runs: once the pages are gone their
+ * stamps are gone with them, and the entry orphan decision needs them.
+ */
+export function stampedArchiveHashes(
+  vault: string,
+  derived: ReadonlyArray<{ readonly path: string }>,
+): ReadonlyArray<string> {
+  const hashes = new Set<string>();
+  for (const { path } of derived) {
+    if (!lanePageExists(vault, join(vault, path))) continue;
+    const [meta] = parseLanePage(vault, join(vault, path));
+    const value = meta[SOURCE_ARCHIVE_HASH_KEY];
+    if (isArchiveHash(value)) hashes.add(value);
+  }
+  return [...hashes].toSorted();
+}
+
+/**
+ * Which of the stamped entries a deletion orphans: an entry goes
+ * only when EVERY page citing it is in the deleted set - removing a source
+ * whose summary shares an entry with another source's page (identical
+ * bytes, content-addressed dedup) leaves the entry standing. Vacuously
+ * true when no citing page remains: the hash got here from the plan's own
+ * pages, so an empty citation list means the last citing page is exactly
+ * what this run deleted. A page the caller may not read is not in the
+ * deleted set, so a hidden citation keeps the entry too: the fail-safe
+ * direction. An entry that is not there is in neither answer.
+ */
+export function orphanedArchiveEntries(
+  vault: string,
+  hashes: ReadonlyArray<string>,
+  deletedPaths: ReadonlySet<string>,
+): ReadonlyArray<ArchiveCleanupEntry> {
+  return archivesCited(vault, hashes, deletedPaths).flatMap(({ hash, path, by }) =>
+    by.length === 0 ? [{ hash, path }] : [],
+  );
+}
+
+/** The stamped entries that are there, each with the pages outside `deletedPaths` that cite it. */
+export function archivesCited(
+  vault: string,
+  hashes: ReadonlyArray<string>,
+  deletedPaths: ReadonlySet<string>,
+): ReadonlyArray<ArchiveCleanupEntry & { readonly by: ReadonlyArray<string> }> {
+  const held = hashes.filter((hash) => lanePageExists(vault, sourceArchivePath(vault, hash)));
+  if (held.length === 0) return [];
+  const by = new Map<unknown, string[]>(held.map((hash) => [hash, []]));
+  withPrivateShown(() =>
+    walkStampedPages(vault, (root, rel, meta) => {
+      const page = pageOfRoot(root, rel);
+      if (!deletedPaths.has(page)) by.get(meta[SOURCE_ARCHIVE_HASH_KEY])?.push(page);
+    }),
+  );
+  return held.map((hash) => ({
+    hash,
+    path: sourceArchiveEntryRel(hash),
+    by: by.get(hash)!.toSorted(),
+  }));
 }
 
 /**

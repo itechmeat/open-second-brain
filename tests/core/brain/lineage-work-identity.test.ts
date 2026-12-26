@@ -32,11 +32,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type { DegradationNotice } from "../../../src/core/integrity/degradation.ts";
 import { CRUTCH_ABSTENTION, resolveCrutchLineage } from "../../../src/core/audit/lineage/crutch.ts";
@@ -268,6 +270,23 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
     const stored = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
     writeFileSync(path, JSON.stringify({ ...stored, worktree: WORKTREE_B }), "utf8");
     expect(readWorkIdentityMarker(tmp, WORKTREE_A)).toBeNull();
+  });
+
+  test("a marker behind a link into a key folder is neither written nor removed", () => {
+    recordWorkIdentityMarker(tmp, WORKTREE_A, { workId: WORK_ID });
+    const file = workIdentityMarkerPath(tmp, WORKTREE_A);
+    const folder = dirname(file);
+    mkdirSync(join(tmp, ".ssh"));
+    renameSync(folder, join(tmp, ".ssh", "markers"));
+    symlinkSync(join(tmp, ".ssh", "markers"), folder, "junction");
+    const kept = join(tmp, ".ssh", "markers", basename(file));
+    const before = readFileSync(kept, "utf8");
+    expect(() => recordWorkIdentityMarker(tmp, WORKTREE_A, { workId: "w-other" })).toThrow(
+      "lies in a version control or key folder",
+    );
+    expect(clearWorkIdentityMarker(tmp, WORKTREE_A)).toBe(false);
+    expect(readFileSync(kept, "utf8")).toBe(before);
+    expect(readdirSync(join(tmp, ".ssh", "markers"))).toEqual([basename(file)]);
   });
 
   test("the marker lives under the Brain state directory, not in the note tree", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { collectImports, type ImportFacts } from "../../scripts/boundaries/imports.ts";
 import type { EdgeKind, ImportForm, LoadingForm } from "../../scripts/boundaries/types.ts";

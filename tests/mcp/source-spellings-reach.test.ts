@@ -155,6 +155,28 @@ describe("the page a source resolves to decides, whatever its spelling", () => {
     expect(await shownOf(pair.withoutEntry, refs)).toEqual(["[[plan]]"]);
   });
 
+  test("so is one of them that lies at the root of the vault", async () => {
+    pair = privateEntryPair(
+      { "plan.md": notePage("Text.") },
+      { "Archive/plan.md": notePage("Text.", { reserved: true }) },
+    );
+    const names = [
+      "[[plan]]",
+      "[[Plan#Part]]",
+      "[[plan.md]]",
+      "[it](plan.md)",
+      "[it](./plan.md)",
+      "plan",
+    ];
+    // The path of the open page is that page alone.
+    const paths = ["plan.md", "[[Archive/../plan]]"];
+    const refs = [...names, ...paths].map((id) => ({ id }));
+    for (const f of [pair.withEntry, pair.withoutEntry]) record(f, refs);
+    expect(await shownOf(pair.withEntry, refs)).toEqual(paths);
+    expect(await shownOf(pair.withoutEntry, refs)).toEqual([...names, ...paths]);
+    expect(await shownOf(pair.withEntry, refs, true)).toEqual([...names, ...paths]);
+  });
+
   test("a deleted note is not judged by a rule that shares its file name", async () => {
     pair = privateEntryPair({ "Brain/preferences/pref-tabs.md": preferencePage("pref-tabs") }, {});
     const f = pair.withEntry;

@@ -16,6 +16,8 @@ import {
   toolBrainTruth,
 } from "./knowledge-truth-tools.ts";
 import {
+  NOTE_LINKS_LIMIT,
+  NOTE_LINKS_LIMIT_MAX,
   toolBrainBridges,
   toolBrainClusters,
   toolBrainDeepSynthesis,
@@ -23,6 +25,7 @@ import {
   toolBrainForesight,
   toolBrainIdeaDiscovery,
   toolBrainMocAudit,
+  toolBrainNoteLinks,
 } from "./knowledge-lane-tools.ts";
 
 export const KNOWLEDGE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
@@ -111,6 +114,29 @@ export const KNOWLEDGE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     },
     handler: toolBrainBridges,
     previewBudget: MCP_PREVIEW_BUDGET,
+  },
+  {
+    name: "brain_note_links",
+    kind: "read",
+    description:
+      "The notes linked to a note, with directions, or with `to` the shortest chain of links between two notes, at most 6 steps, a link followed either way. Shows the links the search index resolves. Name a note by its path, or by its file name when only one note has it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "The note, relative to the vault." },
+        to: { type: "string", description: "The note the chain leads to." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: NOTE_LINKS_LIMIT_MAX,
+          description: `Most rows returned without \`to\` (default ${NOTE_LINKS_LIMIT}); \`total\` counts all.`,
+        },
+      },
+      required: ["path"],
+      additionalProperties: false,
+    },
+    // No preview budget: the reason stands in `PREVIEW_BUDGET_EXEMPT` (registry-guard.ts).
+    handler: toolBrainNoteLinks,
   },
   {
     name: "brain_clusters",

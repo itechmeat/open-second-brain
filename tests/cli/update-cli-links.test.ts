@@ -26,6 +26,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { describeCliLinks } from "../../src/cli/launcher.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,
@@ -159,6 +160,7 @@ describe("o2b update from the installed cache folder", () => {
       expect(links.entries.map((e) => [e.name, e.outcome])).toEqual([
         ["o2b", "moved"],
         ["o2b-hook", "moved"],
+        ["o2b-mcp", "moved"],
         ["vault-log", "moved"],
       ]);
       expect(links.entries[0]?.target).toBe(join(machine.launcherDir, "o2b"));
@@ -177,7 +179,7 @@ describe("o2b update from the installed cache folder", () => {
       expect(run.code).toBe(0);
       const line = run.stdout.split("\n").find((l) => l.startsWith("cli links:")) ?? "";
       expect(line).toBe(
-        `cli links: pointer set (${installed}); o2b moved, o2b-hook moved, vault-log moved`,
+        `cli links: pointer set (${installed}); o2b moved, o2b-hook moved, o2b-mcp moved, vault-log moved`,
       );
     },
     SPAWN_MS,
@@ -229,6 +231,11 @@ describe("o2b update from the installed cache folder", () => {
 });
 
 describe("o2b update from a checkout", () => {
+  test("the line of a step with no entries ends after the pointer", () => {
+    const report = { pointer: "not-plugin-cache", root: null, entries: [], reason: null } as const;
+    expect(describeCliLinks(report)).toBe("cli links: pointer not-plugin-cache");
+  });
+
   test(
     "cli_links says not-plugin-cache and nothing is written",
     async () => {

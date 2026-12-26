@@ -5,19 +5,10 @@
  * side of the same discipline is `safe-fs.ts`.
  */
 
-import {
-  type BigIntStats,
-  closeSync,
-  constants,
-  fstatSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  type Stats,
-} from "node:fs";
+import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
-import { sameDevIno } from "../fs/index.ts";
+import { ensureFolderForOwner, makeFolderForOwner, openForOwner, sameDevIno } from "../fs/index.ts";
 import { StoreUnsafePathError } from "./errors.ts";
 import {
   firstLinkedFolder,
@@ -74,14 +65,14 @@ export function ensureStoreDir(partitionRoot: string, dir: string): void {
   }
   const vaultFolders = vaultStoreFolders(dirname(partitionRoot), [partitionRoot]);
   assertNoVaultStoreLink(vaultFolders);
-  mkdirSync(partitionRoot, { recursive: true, mode: STORE_DIR_MODE });
+  ensureFolderForOwner(partitionRoot, STORE_DIR_MODE);
   assertNoVaultStoreLink(vaultFolders);
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep)) {
     current = join(current, part);
     assertRealDirectory(current);
     try {
-      mkdirSync(current, { mode: STORE_DIR_MODE });
+      makeFolderForOwner(current, dirname(partitionRoot), STORE_DIR_MODE);
     } catch (err) {
       if (errnoCode(err) !== "EEXIST") throw err;
     }
@@ -104,19 +95,20 @@ function assertNameIsOpenedFile(path: string, opened: BigIntStats): void {
 
 /**
  * Open the shard at `path` for appending (read and append, created with
- * mode `0600` when new). Its directory must already have been made by
+ * mode `0600` when new, for the owner of the store at `root`). Its directory must already have been made by
  * {@link ensureStoreDir}. Throws {@link StoreUnsafePathError} for a
  * symlink, a non-regular file or a file with more than one link.
  */
-export function openShardForAppend(path: string): number {
+export function openShardForAppend(path: string, root: string): number {
   const before = lstatOrNull(path);
   if (before?.isSymbolicLink() === true) throw new StoreUnsafePathError(path, "is a symbolic link");
   let fd: number;
   try {
-    fd = openSync(
+    fd = openForOwner(
       path,
       constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | NO_FOLLOW,
       STORE_FILE_MODE,
+      root,
     );
   } catch (err) {
     if (errnoCode(err) === "ELOOP") throw new StoreUnsafePathError(path, "is a symbolic link");

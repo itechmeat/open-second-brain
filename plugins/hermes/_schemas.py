@@ -663,9 +663,10 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                            'required': ['session_id', 'turn_start', 'turn_end', 'text'],
                            'additionalProperties': False}},
     {   'name': 'brain_query',
-        'description': 'Read-only lookup: one preference + its evidence trail, all artifacts '
-                       'under a topic, or every log event after a timestamp. Exactly one of '
-                       '`preference`, `topic`, `since` must be supplied.',
+        'description': 'Read-only lookup by one selector: `preference` (with its evidence), '
+                       '`ids` (up to 20 memories), `topic` (all under it) or `since` (log '
+                       'events). Of several, the first in that order that finds something is '
+                       'applied; `selector` in the answer names the ignored ones.',
         'inputSchema': {   'type': 'object',
                            'properties': {   'preference': {   'type': 'string',
                                                                'description': 'Preference id '
@@ -674,6 +675,15 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                               'look up with '
                                                                               'its evidence '
                                                                               'trail.'},
+                                             'ids': {   'type': 'array',
+                                                        'items': {'type': 'string'},
+                                                        'maxItems': 20,
+                                                        'description': 'Up to 20 ids '
+                                                                       '(`pref-...`, '
+                                                                       '`ret-...`, `sig-...`), '
+                                                                       'one row each in order; '
+                                                                       'a missing one is '
+                                                                       '`found: false`.'},
                                              'topic': {   'type': 'string',
                                                           'description': 'Topic slug to '
                                                                          'aggregate signals + '

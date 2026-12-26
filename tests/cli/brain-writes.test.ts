@@ -441,6 +441,16 @@ describe("o2b brain writes revert", () => {
     expect(res.stdout).toContain("drift");
   });
 
+  test("a note its owner locked is refused with what to do about it", async () => {
+    seedTwoUpdatesByA();
+    const locked = "---\nlocked: true\n---\nmine\n";
+    seedNote({ target: TARGET, bytes: locked, agent: "claude", at: "2026-03-04T04:00:00Z" });
+    const res = await runCli(["brain", "writes", "revert", "--agent", "claude"], { env: env() });
+    expect(res.stdout).toContain(`refuse  ${TARGET}  PAGE_LOCKED`);
+    expect(res.stdout).toContain("take the line `locked: true` out");
+    expect(readFileSync(join(vault, TARGET), "utf8")).toBe(locked);
+  });
+
   test("--apply restores the bytes and names the snapshot it took", async () => {
     seedTwoUpdatesByA();
     const plan = await runCli(["brain", "writes", "revert", "--agent", "claude", "--json"], {

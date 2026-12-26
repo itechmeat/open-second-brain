@@ -14,4 +14,4 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd)
 # shellcheck source=./_bun-precheck.sh
 . "$SCRIPT_DIR/_bun-precheck.sh"
 
-exec bun run "$REPO_ROOT/src/cli/main.ts" append-event "$@"
+exec bun run "${O2B_BUN_FLAGS[@]}" "$REPO_ROOT/src/cli/main.ts" append-event "$@"

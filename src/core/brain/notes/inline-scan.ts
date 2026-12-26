@@ -44,21 +44,24 @@
 
 import type { RuleCallerPort, RulesSignalsGroup } from "../../rules/index.ts";
 import { readFileSync } from "node:fs";
-import { isViewPageText } from "../../fs-atomic.ts";
+import { isLockedPage, isViewPageText, LockedPageError } from "../../fs-atomic.ts";
 import {
   requirePolicyOperations,
   requireDeviceIdReader,
   type DeviceIdReader,
   type PlatformDirsEnv,
+  REMOTE_DENY_VISIBILITY_TOKEN,
   isoDateAt,
   isoSecondAt,
+  remoteDenyVisibilityTokens,
 } from "../../paths/index.ts";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "../../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
-import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
+import { discoverMarkersDetailed, isFeedbackMarker, type ParsedMarker } from "./inline.ts";
+import { insideWithheldSkill, parseFrontmatterText } from "../../vault.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import {
   FACT_MARKER_POLICY_MEMBERS,
@@ -189,6 +192,23 @@ async function unconfirmedWindowDays(vault: string, configPath: string): Promise
   }
 }
 
+/**
+ * The visibility of what a marker in a note with this text says: the note's own,
+ * and `private` for a marker that touches a private region or stands in a note
+ * whose visibility cannot be told or in a file of a private skill. What the
+ * scan writes inherits it.
+ */
+function markerVisibility(
+  content: string,
+  ofPrivateSkill: boolean,
+): (marker: ParsedMarker) => ReadonlyArray<string> {
+  const reserved = [REMOTE_DENY_VISIBILITY_TOKEN];
+  const own = ofPrivateSkill
+    ? reserved
+    : remoteDenyVisibilityTokens(parseFrontmatterText(content)[0]);
+  return (marker) => (marker.inPrivateRegion === true ? reserved : own);
+}
+
 export async function scanInline(
   vault: string,
   opts: ScanInlineOptions,
@@ -212,6 +232,7 @@ export async function scanInline(
   /** Per-file exact-hash drop counts, persisted once at the end of the run. */
   const dedupBySource: IngestDedupSourceCount[] = [];
 
+  const inPrivateSkill = insideWithheldSkill(vault);
   let scanned = 0;
   let found = 0;
   let created = 0;
@@ -315,8 +336,19 @@ export async function scanInline(
       }
       continue;
     }
+    // Nor can a marker be consumed on a page its owner locked.
+    if (isLockedPage(filePath, content)) {
+      if (discovery.markers.some((m) => isFeedbackMarker(m) || ROUTED_MARKER_KINDS.has(m.kind))) {
+        errors.push({
+          path: filePath,
+          message: `markers are not consumed: ${new LockedPageError(filePath).message}`,
+        });
+      }
+      continue;
+    }
     const vaultRelSource = relative(vault, filePath).split(sep).join("/");
 
+    const visibilityAt = markerVisibility(content, inPrivateSkill(filePath));
     const rewriteOps: RewriteOp[] = [];
 
     // Feedback markers become inbox signals. Loop markers are live-derived
@@ -361,6 +393,7 @@ export async function scanInline(
           vault,
           {
             topic: marker.topic,
+            visibility: visibilityAt(marker),
             signal: marker.signal,
             agent: marker.agent ?? opts.agent,
             principle: marker.principle,
@@ -403,19 +436,20 @@ export async function scanInline(
     // preview: it counts what would be written and reports what would be
     // refused, and writes nothing. Reporting neither, while queueing the
     // writes for the next real run, would be a preview of nothing.
-    const routeCtx = {
+    const routeCtx = (marker: ParsedMarker) => ({
+      visibility: visibilityAt(marker),
       sourceRef: `[[${vaultRelSource}]]`,
       now,
       platformDirsEnv: opts.platformDirsEnv,
       policy: opts.policy,
       skillProposals: opts.skillProposals,
       unconfirmedWindowDays: windowDays,
-    };
+    });
     for (const marker of routedMarkers) {
       try {
         const routed = opts.dryRun
-          ? previewCaptureMarker(vault, marker, routeCtx)
-          : routeCaptureMarker(vault, marker, routeCtx, opts.configPath);
+          ? previewCaptureMarker(vault, marker, routeCtx(marker))
+          : routeCaptureMarker(vault, marker, routeCtx(marker), opts.configPath);
         if (routed.outcome === "suppressed") {
           // The destination stored nothing, so the marker is the only copy
           // of what the author declared: consuming it would destroy that
@@ -445,7 +479,17 @@ export async function scanInline(
 
     if (rewriteOps.length > 0 && !opts.dryRun) {
       try {
-        await rewriteMarkers(filePath, rewriteOps);
+        const applied = await rewriteMarkers(filePath, rewriteOps);
+        for (const op of rewriteOps) {
+          if (applied.has(op)) continue;
+          errors.push({
+            path: filePath,
+            message:
+              `${op.marker.kind} marker at line ${op.marker.originLine} was stored as ${op.signalId}, ` +
+              "but the note changed during the scan and the marker is not marked as done: " +
+              "the next scan reads it again",
+          });
+        }
       } catch (err) {
         errors.push({
           path: filePath,

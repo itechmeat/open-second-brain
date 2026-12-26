@@ -77,6 +77,12 @@ export interface DeadWeightOptions {
    * page and every record.
    */
   readonly includePath?: (rel: string) => boolean;
+  /**
+   * Whether the caller may see a record. One it may not see is not folded at
+   * all, also where it names an open page beside the withheld one. Absent, every
+   * record is.
+   */
+  readonly recordShown?: ((record: ContinuityRecord) => boolean) | undefined;
 }
 
 export interface DeadWeightReport {
@@ -170,6 +176,7 @@ function foldRecords(
   });
   const include = opts.includePath;
   for (const record of records) {
+    if (opts.recordShown?.(record) === false) continue;
     const visible: string[] = [];
     for (const raw of surfacedPaths(record)) {
       const path = normalizeSurfaced(vault, raw);

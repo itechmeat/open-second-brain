@@ -1,0 +1,9 @@
+[mcp_servers.open-second-brain]
+command = "/opt/bun/bin/bun"
+args = ["run", "/opt/open-second-brain/src/cli/main.ts", "mcp", "--vault", "/srv/brain"]
+env = { VAULT_AGENT_NAME = "grok-tester" }
+
+[mcp_servers.open-second-brain-writer]
+command = "/opt/bun/bin/bun"
+args = ["run", "/opt/open-second-brain/src/cli/main.ts", "mcp", "--writer-only", "--vault", "/srv/brain"]
+env = { VAULT_AGENT_NAME = "grok-tester" }

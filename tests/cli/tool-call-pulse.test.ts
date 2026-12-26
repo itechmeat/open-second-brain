@@ -18,7 +18,7 @@ import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { runsPulseToolWrite } from "../../hooks/lib/detect.ts";
-import { shellWord } from "../../src/core/shell-quote.ts";
+import { shellWord } from "../../src/core/text/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { LINES_SPOKEN_TEXT, SPOKEN_TEXT } from "../core/pulse/fixtures/change-text.ts";

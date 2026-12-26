@@ -1055,6 +1055,7 @@ describe("iterative knob resolution", () => {
           sessionFocus: null,
           tuned: null,
           planHash: "plan-hash-stable",
+          semanticLaneQuery: null,
         });
         if (probe.slot === null) throw new Error("cache probe returned no slot");
         return probe.slot.key;

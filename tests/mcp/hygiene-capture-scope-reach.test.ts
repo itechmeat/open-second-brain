@@ -29,9 +29,18 @@ import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";
 import { RESEARCH_TOOLS } from "../../src/mcp/brain/research-tools.ts";
+import { hashBytes } from "../../src/core/sources/ingest/content-manifest.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import {
+  type Pages,
+  PRIVATE_LINE,
+  privateEntryPair,
+  type PrivateEntryPair,
+  remoteAnswers,
+  toolAnswer,
+} from "../helpers/private-entry-pair.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const WITHHELD_SOURCE = "Notes/withheld.md";
@@ -49,7 +58,7 @@ beforeEach(() => {
   bootstrapBrain(vault, { configPath });
   ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   mkdirSync(join(vault, "Notes"), { recursive: true });
-  writeFileSync(join(vault, WITHHELD_SOURCE), "---\nvisibility: private\n---\nbody\n");
+  writeFileSync(join(vault, WITHHELD_SOURCE), "body\n");
 });
 
 afterEach(() => {
@@ -69,13 +78,17 @@ async function hygieneLineAt(reach: TransportReach): Promise<string | undefined>
   return res.problems.find((problem) => problem.code === "hygiene-findings")?.detail;
 }
 
-/** Write a report citing only `source`, and return its path. */
+/**
+ * Write a report citing only `source`, and return its path. The withheld source
+ * is marked afterwards: a report that cites a private page is private itself.
+ */
 async function reportCiting(title: string, source: string): Promise<string> {
   const res = (await research(ctx, {
     title,
     sources: [source],
     findings: [{ statement: "A point", sources: [source] }],
   })) as Record<string, unknown>;
+  writeFileSync(join(vault, WITHHELD_SOURCE), "---\nvisibility: private\n---\nbody\n");
   return res["report_path"] as string;
 }
 
@@ -95,6 +108,18 @@ describe("brain_hygiene capture-scope at the caller's reach", () => {
 
     expect(await flaggedAt(TRANSPORT_REACH.remote)).toEqual([absent, withheld].toSorted());
     expect(await flaggedAt(TRANSPORT_REACH.local)).toEqual([absent]);
+  });
+
+  test("the evidence of a finding names neither a withheld page nor an absent one", async () => {
+    await reportCiting("Withheld", WITHHELD_SOURCE);
+    await reportCiting("Absent", ABSENT_SOURCE);
+    const scan = { mode: "scan", detectors: [CAPTURE_SCOPE_DETECTOR_ID] };
+    const remote = (await hygiene({ ...ctx, reach: TRANSPORT_REACH.remote }, scan)) as {
+      findings: ReadonlyArray<{ evidence: Record<string, unknown> }>;
+    };
+    expect(remote.findings.map(({ evidence }) => evidence["sources"])).toEqual([[], []]);
+    const local = await hygiene({ ...ctx, reach: TRANSPORT_REACH.local }, scan);
+    expect(JSON.stringify(local)).toContain(ABSENT_SOURCE);
   });
 
   test("the status snapshot counts a withheld citation as an absent one", async () => {
@@ -323,5 +348,101 @@ describe("brain_hygiene archive_get", () => {
     );
     expect(res["archive"]).toBe("verified");
     expect(res["content"]).toBe("fetchable bytes\n");
+  });
+});
+
+describe("brain_hygiene freshness of sources at the caller's reach", () => {
+  const FRESHNESS = { mode: "scan", detectors: ["freshness"] };
+  const PRIVATE_NOTE = `---\n${PRIVATE_LINE}\n---\n\n`;
+
+  // A fixture of a pair points the process at its own configuration.
+  const savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+  let pair: PrivateEntryPair | undefined;
+
+  afterEach(() => {
+    if (savedConfig === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    else process.env["OPEN_SECOND_BRAIN_CONFIG"] = savedConfig;
+    pair?.remove();
+    pair = undefined;
+  });
+
+  /** Two pages of one kind about `source`: one with the digest of `text`, one without a digest. */
+  function pagesAbout(source: string, text: string, name = "about"): Pages {
+    const page = (lines: ReadonlyArray<string>): string =>
+      ["---", "kind: brain-source", ...lines, "---", "", "A summary.", ""].join("\n");
+    const digest = hashBytes(Buffer.from(text, "utf8"));
+    return {
+      [`Brain/sources/${name}.md`]: page([
+        `source_path: ${source}`,
+        `source_content_hash: ${digest}`,
+      ]),
+      [`Brain/sources/${name}-old.md`]: page([`source_path: ./${source}`]),
+    };
+  }
+
+  const inspect = (fixtures: PrivateEntryPair, local = false): Promise<string> =>
+    toolAnswer(fixtures.withEntry, "brain_hygiene", FRESHNESS, local);
+
+  test.each([
+    ["is private as a whole", "Notes/closed.md", (text: string) => `${PRIVATE_NOTE}${text}\n`],
+    [
+      "holds a private part",
+      "Notes/closed.txt",
+      (text: string) => `Open.\n<private>${text}</private>\n`,
+    ],
+  ])(
+    "a source that %s gets one answer, changed, unchanged or absent",
+    async (_, source, textOf) => {
+      const pages = pagesAbout(source, textOf("first"));
+      const unchanged = { ...pages, [source]: textOf("first") };
+      const changed = { [source]: textOf("a longer second") };
+
+      pair = privateEntryPair(unchanged, changed);
+      for (const [tool, args] of [
+        ["brain_hygiene", FRESHNESS],
+        ["brain_hygiene", { mode: "scan" }],
+        ["brain_status", {}],
+      ] as const) {
+        const { withEntry, withoutEntry } = await remoteAnswers(pair, tool, args);
+        expect(withEntry).toBe(withoutEntry);
+      }
+      expect(await inspect(pair, true)).toContain("has changed since the page was made");
+      pair.remove();
+
+      pair = privateEntryPair(pages, changed);
+      const { withEntry, withoutEntry } = await remoteAnswers(pair, "brain_hygiene", FRESHNESS);
+      expect(withEntry).toBe(withoutEntry);
+      expect(await toolAnswer(pair.withoutEntry, "brain_hygiene", FRESHNESS, true)).toContain(
+        "is missing",
+      );
+    },
+  );
+
+  test("a changed open source is named without a digest, and only readable pages count", async () => {
+    const source = "Notes/open.txt";
+    const pages = { ...pagesAbout(source, "first\n"), [source]: "second\n" };
+    const reserved = Object.fromEntries(
+      Object.entries(pagesAbout(source, "first\n", "reserved")).map(([rel, text]) => [
+        rel,
+        text.replace("---\n", `---\n${PRIVATE_LINE}\n`),
+      ]),
+    );
+    pair = privateEntryPair(pages, reserved);
+    const { withEntry, withoutEntry } = await remoteAnswers(pair, "brain_hygiene", FRESHNESS);
+    expect(withEntry).toBe(withoutEntry);
+    expect(withEntry).not.toMatch(/[0-9a-f]{64}/);
+    expect(withEntry).not.toContain("not_checked");
+
+    const { findings } = JSON.parse(withEntry) as {
+      findings: ReadonlyArray<{ targets: string[]; evidence: Record<string, unknown> }>;
+    };
+    expect(findings.map(({ targets }) => targets)).toEqual([
+      ["Brain/sources/about.md"],
+      ["Brain/sources/about-old.md", "Brain/sources/about.md"],
+      [],
+    ]);
+    expect(findings[0]!.evidence).toEqual({ source });
+    expect(findings[2]!.evidence).toEqual({ without_digest: 1 });
+    expect(await inspect(pair, true)).toContain('"source_digest"');
   });
 });

@@ -35,6 +35,7 @@ import { statSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
+import { isPrivatePageFile } from "../../store/dual-write-records.ts";
 import { renderStub } from "../wikilink.ts";
 import type { CreateNoteIfExists } from "../../paths/index.ts";
 import {
@@ -46,10 +47,12 @@ import {
 import { resolveNoteTarget as resolveNoteTitle } from "./note-title-resolver.ts";
 import {
   type PlatformDirsEnv,
+  REMOTE_DENY_VISIBILITY_TOKEN,
   requirePolicyOperations,
   NoteTitleResolutionError,
   ScaffoldStubError,
 } from "../../paths/index.ts";
+import type { StagedWritePort } from "./pending/settlement.ts";
 
 export { ScaffoldStubError } from "../../paths/index.ts";
 
@@ -93,6 +96,8 @@ export interface ScaffoldStubInput {
    * every note may be read.
    */
   readonly readable?: (rel: string) => boolean;
+  /** Hears of a stub the review gate staged, forwarded to `createNote`. */
+  readonly onStaged?: StagedWritePort | undefined;
 }
 
 export interface ScaffoldStubResult {
@@ -272,6 +277,11 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
     sources.map((source) => withoutSuffix(source)),
     {},
   );
+  // The stub names its sources, and its title is a word of theirs: it is
+  // private when one of them is.
+  if (sources.some((source) => isPrivatePageFile(join(vault, source), vault))) {
+    frontmatter["visibility"] = REMOTE_DENY_VISIBILITY_TOKEN;
+  }
 
   if (input.apply !== true) {
     // The path is still resolved by the caller's next call, not guessed
@@ -291,6 +301,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
     platformDirsEnv: input.platformDirsEnv,
     warn: input.warn,
     ...(input.ifExists !== undefined ? { ifExists: input.ifExists } : {}),
+    onStaged: input.onStaged,
   });
   return Object.freeze({
     target,

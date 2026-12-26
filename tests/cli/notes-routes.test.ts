@@ -75,6 +75,7 @@ const BASE_FIGURES = {
 
 const RULES_DOOR = "src/core/rules/open.ts";
 const SIGNAL_READER = "src/core/rules/signal.ts";
+const INGEST = "src/core/sources/ingest/ingest.ts";
 const DECISION_LEDGER = "src/core/brain/policy/permissions/ledger.ts";
 
 function expectWithinPin(name: keyof typeof HEAD_PINS, files: number): void {
@@ -162,6 +163,7 @@ describe("the routes that load the operations of the notes files at their demand
     expect(trace.exitCode).toBe(0);
     expect(JSON.parse(trace.stdout)).toMatchObject({ ok: true, status: "needs-review" });
     console.log(`brain session submit: ${trace.files.length} files`);
+    expect(trace.files).not.toContain(INGEST);
     expectWithinPin("sessionSubmit", trace.files.length);
   });
 
@@ -173,7 +175,23 @@ describe("the routes that load the operations of the notes files at their demand
     expect(trace.exitCode).toBe(0);
     expect(JSON.parse(trace.stdout)).toMatchObject({ ok: true });
     console.log(`brain session approve: ${trace.files.length} files`);
+    expect(trace.files).not.toContain(INGEST);
     expectWithinPin("sessionApprove", trace.files.length);
+  });
+
+  test("brain session loads the ingest only for a text that calls itself a source page", () => {
+    const f = newFixture();
+    const { id, body } = openedSession(f);
+    const text = "---\nkind: brain-source\nsource_path: Articles/pin.md\n---\n# Route pin\n";
+    writeFileSync(body, text, "utf8");
+    for (const args of [
+      ["submit", id, "--file", body],
+      ["approve", id],
+    ]) {
+      const trace = run(f, ["brain", "session", ...args, "--json"]);
+      expect([args[0], trace.exitCode]).toEqual([args[0], 0]);
+      expect([args[0], trace.files.includes(INGEST)]).toEqual([args[0], true]);
+    }
   });
 
   test("brain panel submit loads within its pinned figure", () => {
@@ -187,6 +205,7 @@ describe("the routes that load the operations of the notes files at their demand
     expect(trace.exitCode).toBe(0);
     expect(JSON.parse(trace.stdout)).toMatchObject({ status: "needs-llm-step" });
     console.log(`brain panel submit: ${trace.files.length} files`);
+    expect(trace.files).not.toContain(INGEST);
     expectWithinPin("panelSubmit", trace.files.length);
   });
 

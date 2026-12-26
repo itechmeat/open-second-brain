@@ -1,8 +1,21 @@
 export { normalizeCitationName, parseCitations } from "./citation-markers.ts";
 export type { CitationMarker, CitationParseResult, MalformedCitation } from "./citation-markers.ts";
-export { closedFencedSpans, endsInsideOpenFence, fencedLineMask } from "./fenced-lines.ts";
+export {
+  closedFencedSpans,
+  endsInsideOpenFence,
+  fencedLineMask,
+  HEADING_LINE_RE,
+  headingBreadcrumb,
+  headingMark,
+  headingsAt,
+  headingSections,
+  nonProseSpans,
+  noteSections,
+  sectionsNamed,
+} from "./fenced-lines.ts";
+export type { HeadingMark, HeadingSection } from "./fenced-lines.ts";
 export type { FrontmatterMap, FrontmatterValue } from "./frontmatter.ts";
-export { nearestName } from "./nearest-name.ts";
+export { editDistance, nearestName } from "./nearest-name.ts";
 export {
   QUOTE_VARIANT_FOLD_TARGET,
   QUOTE_VARIANT_FOLD_TARGET_DOUBLE,
@@ -26,6 +39,11 @@ export {
   titleSlug,
 } from "./slug.ts";
 export {
+  cmdWord,
+  shellQuote,
+  shellWord,
+  vaultCommand,
+  windowsShellWords,
   CODEC_ESC,
   CODEC_ESC_LITERAL,
   CODEC_VERSION,
@@ -85,6 +103,7 @@ export {
   sortByProvenanceTrust,
   CONTEXT_GUARD_PLACEHOLDER,
   maskPromptInjection,
+  personWords,
 } from "./untrusted-source.ts";
 export type {
   ContextGuardSource,
@@ -95,9 +114,16 @@ export type {
 } from "./untrusted-source.ts";
 export {
   ENTITY_QUOTE_VARIANT_COLLISION_COMMAND,
+  MCP_SHARED_SERVER,
+  MCP_SHARED_SERVER_ENV,
   WRITE_REFUSAL_NEXT_COMMAND,
+  automatedRun,
   brainSettingKey,
+  mcpSharedServerWanted,
   normalizeSchemaToken,
+  onOffWord,
+  sharedForwarderPath,
+  sharedWatchWanted,
   splitCompoundSchemaKey,
 } from "./shared-names.ts";
 export {

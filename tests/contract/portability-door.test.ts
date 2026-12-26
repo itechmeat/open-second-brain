@@ -11,7 +11,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { PORTABILITY_GROUP_FILES } from "../helpers/portability-groups.ts";
@@ -100,6 +100,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "listLinkedProjects",
       "registerLinkedProject",
       "removeVaultPointer",
+      "restoreVaultPointer",
       "unregisterLinkedProject",
       "writeVaultPointer",
     ],
@@ -131,7 +132,9 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/paths/index.ts": [
     "LOCAL_ORIGIN",
     "UNCONFIRMED_WINDOW_DAYS_DEFAULT",
+    "projectsRegistryPath",
     "readProfilesRegistry",
+    "readProjectsRegistry",
     "resolveActiveProfileVault",
     "resolvePointerVault",
   ],
@@ -143,7 +146,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 45;
+const MEMBER_COUNT = 46;
 const TYPE_COUNT = 20;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["probeOriginReach", "stripOkfMachinery"] as const;

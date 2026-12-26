@@ -1,0 +1,330 @@
+{
+  "version": 1,
+  "schedule": "named-and-the-text-is-there",
+  "initial": "unread",
+  "maxSteps": 12,
+  "steps": ["read", "call", "takeLock", "save", "compare", "release"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "holder": 0,
+        "idx": 0,
+        "last": {
+          "act": "init",
+          "names": false,
+          "text": "none",
+          "who": 0
+        },
+        "page": "base",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    },
+    {
+      "action": "read",
+      "picks": {
+        "w": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "holder": 0,
+        "idx": 1,
+        "last": {
+          "act": "read",
+          "names": false,
+          "text": "none",
+          "who": 1
+        },
+        "page": "base",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "base",
+            "lost": "none",
+            "names": false,
+            "phase": "read",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    },
+    {
+      "action": "call",
+      "picks": {
+        "w": 1,
+        "names": true
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "holder": 0,
+        "idx": 2,
+        "last": {
+          "act": "call",
+          "names": true,
+          "text": "none",
+          "who": 1
+        },
+        "page": "base",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "base",
+            "known": "base",
+            "lost": "none",
+            "names": true,
+            "phase": "called",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    },
+    {
+      "action": "takeLock",
+      "picks": {
+        "w": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "holder": 1,
+        "idx": 3,
+        "last": {
+          "act": "takeLock",
+          "names": false,
+          "text": "none",
+          "who": 1
+        },
+        "page": "base",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "base",
+            "known": "base",
+            "lost": "none",
+            "names": true,
+            "phase": "holding",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    },
+    {
+      "action": "save",
+      "picks": {
+        "text": "one"
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "holder": 1,
+        "idx": 4,
+        "last": {
+          "act": "save",
+          "names": false,
+          "text": "one",
+          "who": 0
+        },
+        "page": "one",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "base",
+            "known": "base",
+            "lost": "none",
+            "names": true,
+            "phase": "holding",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    },
+    {
+      "action": "compare",
+      "picks": {
+        "w": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "holder": 1,
+        "idx": 5,
+        "last": {
+          "act": "compare",
+          "names": false,
+          "text": "none",
+          "who": 1
+        },
+        "page": "one",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "base",
+            "known": "base",
+            "lost": "none",
+            "names": true,
+            "phase": "leaving",
+            "result": "refused",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    },
+    {
+      "action": "release",
+      "picks": {
+        "w": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "holder": 0,
+        "idx": 6,
+        "last": {
+          "act": "release",
+          "names": false,
+          "text": "none",
+          "who": 1
+        },
+        "page": "one",
+        "writers": {
+          "1": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "base",
+            "known": "base",
+            "lost": "none",
+            "names": true,
+            "phase": "done",
+            "result": "refused",
+            "saved": false,
+            "wrote": false
+          },
+          "2": {
+            "afterOther": false,
+            "atKnown": false,
+            "before": "none",
+            "known": "none",
+            "lost": "none",
+            "names": false,
+            "phase": "new",
+            "result": "none",
+            "saved": false,
+            "wrote": false
+          }
+        }
+      }
+    }
+  ]
+}

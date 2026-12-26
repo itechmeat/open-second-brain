@@ -45,16 +45,20 @@ How the service gets started:
    been absent at every check for ten minutes stops with code 78. The plan
    `o2b install --target <t>` shows before it acts names the unit and its
    listener; a run that names its config with `--config` leaves the
-   machine's unit alone. The installer says the service runs only once it
-   answered within a few seconds, else that it is not running yet, with the
-   reason when the service manager gives one. The next run removes the unit
+   machine's unit alone. On Linux the unit carries `KillMode=process`: work a
+   session started in the background (an index run, a store migration, the
+   nightly pass) goes on when the service ends or is restarted. The
+   installer says the service runs only once it answered within a few
+   seconds, else that it is not running yet, with the reason when the
+   service manager gives one. The next run removes the unit
    once the machine neither writes the Markdown page nor serves the web
    page (with its enable link, also when the service manager cannot be
    asked), and `o2b uninstall --apply-local` removes the unit first and then
    stops the store's service (asked to end, killed after ten seconds; a
    service that still runs, or a process that may be it and whose start
    identity cannot be confirmed, which gets no signal, keeps the
-   configuration folder and the command exits 1); `o2b uninstall --target <t>` leaves both, which are
+   configuration folder and the command exits 1; on macOS so does an agent
+   whose end launchd does not confirm, with the command to run first); `o2b uninstall --target <t>` leaves both, which are
    machine-wide. A machine whose user service manager does not answer
    (no systemd user session, no launchd domain for the user) gets no unit
    and no error.
@@ -63,7 +67,11 @@ How the service gets started:
    start hook of a main session starts the service in the background when
    no service answers for the store, and does not wait for it; a child
    session, a subagent and an automated run (`CI` set) start nothing. It
-   never opens a browser tab.
+   never opens a browser tab. The same holds where an automated run is the
+   first session of a [shared server](mcp.md#shared-server-behind-open_second_brain_shared_server-off-by-default):
+   that process never starts the service, and the start hook of a later
+   session of yours does. A host without that hook gets no service from this
+   process; `o2b brain pulse open` starts one.
    Two sessions that start at once may each start one; the second finds the
    first and ends by itself, so one service per store and machine remains.
 3. **`o2b brain pulse open`.** It starts the service when none runs, waits
@@ -140,8 +148,11 @@ same. The browser computes none of them itself:
    you named after yourself keeps its name), the host that runs it, its
    process id, the version it
    runs and the installed one, and since when its process runs (or, when
-   that is unknown, since when it was first refused) (board JSON
-   `outdated_server_list`). The host is the name the server's client gave
+   that is unknown, since when it was refused) (board JSON
+   `outdated_server_list`). Sessions that share one server process are one
+   server here, and the row names the session that was refused last: after you
+   restart it, another session of that process takes its place at its next
+   refused call. The host is the name the server's client gave
    in its handshake ("Claude Code", "Codex"); for a server of 2.6.2 or
    earlier, whose mark holds none of these facts, they are read from the
    process table on Linux (the parent program's name, the working folder
@@ -183,13 +194,22 @@ same. The browser computes none of them itself:
    renumber a list that does not count by one); a bulleted list for lines
    that start with `-`, `*` or `•`; a blank line between blocks; an
    ordered block of one item is a paragraph, since a list needs two items
-   ("1. 5 May 2026" reads as written). A text of one line that counts its
+   ("1. 5 May 2026" reads as written), unless its number goes on from, or
+   into, a numbered list of two or more, with a code block or a text
+   between them. A text of one line that counts its
    options inline with at least three markers of one spelling ("... 1)
    first 2) second 3) third") is shown as a numbered list too, when the
    text before the first marker introduces it and the
-   options do not just pass the markers. Nothing else in the details
-   renders: emphasis, links, headings
-   and tags stay text. Then the block of news: one heading "News: N" with
+   options do not just pass the markers. The details also hold lists
+   inside items, tables, code blocks, quotes, small headings, bold,
+   italic, inline code and links, by the rules in
+   [mcp.md](mcp.md#the-details-of-an-item); a wide table and a long line
+   of code scroll in a box of their own, which the keyboard reaches, never
+   the page. A link opens in a new tab, says so to a screen reader and
+   leaves the item open, shows its whole address as a tooltip,
+   keeps the keyboard focus across a live update, and names its host in
+   brackets when its words hold anything that reads as another. Everything else in the details,
+   HTML and images among it, stays text. Then the block of news: one heading "News: N" with
    the count of the project's open notices, the five most recently raised
    notices under it, each with its kind's icon, its summary, its agent
    and since when, and the rest behind one line "N more" that opens on a
@@ -246,9 +266,11 @@ one, a group an earlier version wrote and "Outside projects". The page
 puts it in a text node marked `dir="auto"`, never as markup.
 
 The page's fixed words are English and the page is `lang="en"`; every text
-an agent wrote is shown exactly as stored, inserted as text and never as
-markup, so a summary that holds HTML, Markdown or an address is shown as
-those characters and runs or loads nothing. Such a text is marked
+an agent wrote is inserted as text and never as markup, so a summary that
+holds HTML, Markdown or an address is shown as those characters and runs
+or loads nothing. The details alone are formatted: the page builds the
+elements itself and takes one thing from the record besides text, the
+address of a link. Such a text is marked
 `dir="auto"` and `lang=""`: the board has no language, an agent writes in
 the language it speaks with the user, so the page does not claim English
 for it (change pulse-writing-language). Times are shown in the
@@ -371,7 +393,8 @@ machine's page, the Markdown page, `o2b brain pulse` and the tool show
 the projects it names first, then the others in their order of first
 appearance (a new project goes to the end), then "Outside projects"
 unless it is named. `o2b brain pulse order` sets the same order from a
-terminal. Only records with the owner's authority set the order: a
+terminal ([the owner's commands](cli-reference.md#the-owners-commands)
+says how it runs without one). Only records with the owner's authority set the order: a
 record any other authority wrote is ignored. A machine still on an older
 release keeps its own order until it is updated.
 

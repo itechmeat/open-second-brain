@@ -36,7 +36,8 @@ import {
 } from "./types.ts";
 
 const DETECTORS: Readonly<Record<HygieneDetectorId, HygieneDetector>> = Object.freeze({
-  conflicts: (vault, ctx) => detectConflicts(vault, ctx.operations, ctx.visible),
+  conflicts: (vault, ctx) =>
+    detectConflicts(vault, ctx.operations, ctx.sourceVisible ?? ctx.visible),
   dedup: (vault, ctx) => detectDedup(vault, ctx),
   "document-dedup": (vault, ctx) => detectDocumentDedup(vault, ctx, { configPath: ctx.configPath }),
   freshness: (vault, ctx) => detectFreshness(vault, ctx),
@@ -83,6 +84,8 @@ export interface RunHygieneScanOptions {
   readonly readable?: (rel: string) => boolean;
   /** Handed to every detector; see `HygieneDetectorContext.visible`. */
   readonly visible?: (ref: string) => boolean;
+  /** Handed to every detector; see `HygieneDetectorContext.sourceVisible`. */
+  readonly sourceVisible?: (source: string) => boolean;
   /** The machine configuration whose store the rule subjects' counts read. */
   readonly configPath: string;
 }
@@ -108,6 +111,7 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
         operations: opts.operations,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
         ...(opts.visible !== undefined ? { visible: opts.visible } : {}),
+        ...(opts.sourceVisible !== undefined ? { sourceVisible: opts.sourceVisible } : {}),
       });
       counts[id] = detected.length;
       findings.push(...detected);

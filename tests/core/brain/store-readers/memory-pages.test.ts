@@ -4,7 +4,8 @@
  * writers leave on an unswitched one.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   legacyMemoryPage,
@@ -43,6 +44,19 @@ function view(pages: ReadonlyArray<MemoryPage>, vault: string) {
     return { name: p.name, rel: p.rel, path: p.path.slice(vault.length), meta: rest };
   });
 }
+
+test("a page file that cannot be read holds nothing, and stops no reader", () => {
+  useEnv(twins.legacy);
+  const { vault } = twins.legacy;
+  // Nothing reads a folder as a file, whoever runs the test.
+  const path = join(brainDirs(vault).inbox, "sig-2026-01-01-folder.md");
+  mkdirSync(path, { recursive: true });
+  try {
+    expect(legacyMemoryPage(vault, "inbox", "sig-2026-01-01-folder.md").read()).toEqual([{}, ""]);
+  } finally {
+    rmdirSync(path);
+  }
+});
 
 describe("storeMemoryPages", () => {
   test("is null on an unswitched machine", () => {

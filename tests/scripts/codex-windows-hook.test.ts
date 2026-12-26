@@ -29,12 +29,24 @@
  * it read (as text and as hex) and a fixed non-ASCII sentence, then exits
  * 3. The project folder the hook runs in holds a planted `o2b-hook.cmd`,
  * `o2b-hook.ps1` and `o2b-hook.exe`.
+ *
+ * The last test prints how long the session capture itself takes at a
+ * session's end, where Codex gives a hook three seconds. The figure of the
+ * Windows job is read in its log; no time is a gate.
  */
 
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import {
+  holdWorkerLock,
+  makeCaptureMachine,
+  runHook as runCaptureHook,
+  seenByHost,
+  SILENT,
+} from "../hooks/fixtures/capture-machine.ts";
+import { waitingIn } from "../core/delivery/fixtures/outbox.ts";
 import { codexWindowsHookCommand } from "../../scripts/sync-plugin-mirrors.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
@@ -383,6 +395,32 @@ describe.skipIf(!IS_WINDOWS)(
     });
   },
 );
+
+test("the session capture at a session's end: its time is printed, and every end is kept", async () => {
+  const machine = makeCaptureMachine("store");
+  // A worker that runs already: what is measured is the hook, and no start of a worker.
+  const release = holdWorkerLock(machine);
+  try {
+    const times: number[] = [];
+    for (let run = 1; run <= 5; run++) {
+      // oxlint-disable-next-line no-await-in-loop -- one end after the other, as a host sends them
+      const ended = await runCaptureHook(machine, {
+        hook_event_name: "SessionEnd",
+        session_id: `session-${run}`,
+        reason: "exit",
+      });
+      expect(seenByHost(ended)).toEqual(SILENT);
+      times.push(Math.round(ended.ms));
+    }
+    console.log(
+      `session-capture at a session's end on ${process.platform}: ${times.join(", ")} ms`,
+    );
+    expect(waitingIn(machine.outbox)).toHaveLength(times.length);
+  } finally {
+    release();
+    machine.cleanup();
+  }
+});
 
 test("the sample text holds letters of two and of three UTF-8 bytes that Windows-1252 leaves undefined", () => {
   expect(TWO_BYTE.map((ch) => Buffer.byteLength(ch))).toEqual([2, 2, 2]);

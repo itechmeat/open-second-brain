@@ -41,7 +41,7 @@
 import { existsSync } from "node:fs";
 import { join, posix, win32 } from "node:path";
 
-import { cliArgs, launcherCommand } from "./payload.ts";
+import { cliArgs, launcherCommand, runScriptIndex } from "./payload.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -86,6 +86,8 @@ export type CommandProbeVerdict =
 export interface CommandProbeOutcome {
   readonly verdict: CommandProbeVerdict;
   readonly detail: string;
+  /** The word that is `absent`, as the entry writes it. */
+  readonly missing?: string;
 }
 
 export interface CommandProbeContext {
@@ -138,10 +140,7 @@ export function probeCommandResolvability(
   if (stripped.length < args.length) {
     const launcher = win.prefix[win.prefix.length - 1]!;
     const inner = probeLauncherWord(launcher, stripped, ctx);
-    return {
-      verdict: inner.verdict,
-      detail: `cmd /d /c launcher '${launcher}': ${inner.detail}`,
-    };
+    return { ...inner, detail: `cmd /d /c launcher '${launcher}': ${inner.detail}` };
   }
   return probeLauncherWord(command, args, ctx);
 }
@@ -176,6 +175,7 @@ function probeLauncherWord(
   return {
     verdict: COMMAND_PROBE_VERDICT.absent,
     detail: `${leg.detail}; script argument '${script}' does not exist`,
+    missing: script,
   };
 }
 
@@ -193,6 +193,7 @@ function probeWord(word: string, ctx: ResolvedContext): CommandProbeOutcome {
     return {
       verdict: COMMAND_PROBE_VERDICT.absent,
       detail: `path '${word}' does not exist`,
+      missing: word,
     };
   }
   return probeBareName(word, ctx);
@@ -274,14 +275,14 @@ function bareNameExtensions(ctx: ResolvedContext): ReadonlyArray<string> {
 }
 
 /**
- * The script file a resolved runner would launch: `args[1]` of
- * `<runner> run <script>` when it is path-form. A bare word (`bun run dev`)
- * names a package script the runner resolves itself - not a file this
- * probe can judge - so it is left unchecked.
+ * The script file a resolved runner would launch: the script of
+ * `<runner> run [flags] <script>` when it is path-form. A bare word
+ * (`bun run dev`) names a package script the runner resolves itself - not a
+ * file this probe can judge - so it is left unchecked.
  */
 function runnerScriptArgument(args: ReadonlyArray<string>, ctx: ResolvedContext): string | null {
-  const second = args[1];
-  if (args[0] !== RUNNER_RUN_WORD || typeof second !== "string") return null;
-  if (!isPathForm(second, ctx.platform)) return null;
-  return second;
+  const script = args[runScriptIndex(args)];
+  if (args[0] !== RUNNER_RUN_WORD || typeof script !== "string") return null;
+  if (!isPathForm(script, ctx.platform)) return null;
+  return script;
 }

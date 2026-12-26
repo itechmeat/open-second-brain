@@ -211,7 +211,12 @@ describe("packContext tailTrim trim and keep rules", () => {
     // ones, not the restating ones.
     expect(r.items.map((i) => i.id)).toEqual(["pref-a", "pref-b", "pref-c", "pref-d"]);
     const drop = r.skipped.find((s) => s.reason === "tail-trim");
-    expect(drop).toEqual({ id: "pref-e", tokens: expect.any(Number), reason: "tail-trim" });
+    expect(drop).toEqual({
+      id: "pref-e",
+      path: join(vault, "Brain", "preferences", "pref-e.md"),
+      tokens: expect.any(Number),
+      reason: "tail-trim",
+    });
     expect(drop!.tokens).toBeGreaterThan(0);
     expect(r.tailTrim).toEqual({
       dropped: 1,
@@ -536,9 +541,59 @@ describe("packContext tailTrim rescue", () => {
       "pref-p5",
       "pref-p6",
     ]);
-    expect(r.skipped).toEqual([{ id: "pref-p4", tokens: expect.any(Number), reason: "tail-trim" }]);
+    expect(r.skipped).toEqual([
+      {
+        id: "pref-p4",
+        path: join(vault, "Brain", "preferences", "pref-p4.md"),
+        tokens: expect.any(Number),
+        reason: "tail-trim",
+      },
+    ]);
+    // Both pages over the budget were delivered after all, so the budget
+    // left nothing out; what the trim dropped has its own reason.
+    expect(r.truncated).toBe(false);
+    expect(r).not.toHaveProperty("minimumBudget");
     expect(r.tailTrim).toEqual({ dropped: 1, keptByQueryTerms: 0, rescued: 2, tokensSaved: 0 });
     expect(r.tokensUsed).toBeLessThanOrEqual(8);
+  });
+
+  test("a rescue takes back the skip of its own page, not of another one with the same id", () => {
+    // The walk and the trim of the test above; p6 is replaced by a page
+    // that names the id of p5 and is too large for the freed budget.
+    const stem = "alpha beta gamma delta";
+    writePref("p1", { principle: stem, created_at: "2026-05-06T00:00:00Z" });
+    writePref("p2", { principle: stem, created_at: "2026-05-05T00:00:00Z", body: "x1 x2 x3 x4" });
+    writePref("p3", { principle: stem, created_at: "2026-05-04T00:00:00Z", body: "y1 y2 y3 y4" });
+    writePref("p4", {
+      principle: `${stem}-partial`,
+      created_at: "2026-05-03T00:00:00Z",
+      body: "z1 z2",
+    });
+    writePref("p5", { principle: stem, created_at: "2026-05-02T00:00:00Z", body: "z1" });
+    const twin = join(vault, "Brain", "retired", "twin.md");
+    writeFileSync(
+      twin,
+      [
+        "---",
+        "id: pref-p5",
+        "topic: a b",
+        `principle: ${stem}`,
+        "tier: core",
+        "created_at: 2026-05-01T00:00:00Z",
+        "---",
+        "",
+        "z".repeat(80),
+      ].join("\n"),
+    );
+    const r = packWithHost(vault, { maxTokens: 8, query: stem, tailTrim: true });
+    expect(r.tailTrim?.rescued).toBe(1);
+    expect(r.items.map((i) => i.path)).not.toContain(twin);
+    expect(r.skipped.map((s) => [s.path, s.reason])).toEqual([
+      [twin, "over-budget"],
+      [join(vault, "Brain", "preferences", "pref-p4.md"), "tail-trim"],
+    ]);
+    expect(r.truncated).toBe(true);
+    expect(packWithHost(vault, { maxTokens: r.minimumBudget!, query: stem }).skipped).toEqual([]);
   });
 
   test("an over-budget candidate below the restatement bar keeps its over-budget skip", () => {
@@ -609,6 +664,26 @@ describe("packContext tailTrim rescue", () => {
 });
 
 describe("packContext tailTrim telemetry and receipts", () => {
+  test("what the budget left out stays in the report: the stored records keep their members", () => {
+    writePref("a", { principle: "p", created_at: "2026-05-02T00:00:00Z", body: "x".repeat(80) });
+    writePref("b", { principle: "p", created_at: "2026-05-01T00:00:00Z", body: "x".repeat(80) });
+    const r = packWithHost(vault, {
+      maxTokens: 30,
+      receipt: { trigger: "context_pack", host: "tail-trim-test" },
+      telemetry: { host: "tail-trim-test", channel: RECALL_CHANNEL.cli },
+    });
+    expect(r.truncated).toBe(true);
+    const receipt = listContextReceipts(vault)[0]!.payload;
+    expect(receipt["budget"]).toEqual({ max_tokens: 30, tokens_used: r.tokensUsed });
+    expect(receipt["skipped_count"]).toBe(1);
+    const telemetry = listRecallTelemetry(vault, { mode: "context_pack" })[0]!.payload;
+    for (const text of [JSON.stringify(receipt), JSON.stringify(telemetry)]) {
+      expect(text).not.toContain("truncated");
+      expect(text).not.toContain("minimum");
+      expect(text).not.toContain("pref-b");
+    }
+  });
+
   test("the trim counters ride the receipt budget and the telemetry metadata, and the gap surfaces", () => {
     writePartialTailVault();
     const r = packWithHost(vault, {

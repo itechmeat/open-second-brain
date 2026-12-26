@@ -42,6 +42,9 @@ import {
   type SurfaceReport,
   type SyncCopyReport,
 } from "../../../core/store-migration/index.ts";
+import { BRAIN_ROOT_REL } from "../../../core/fs/index.ts";
+import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
+import { PENDING_BLOB_QUARANTINE_AGE_TEXT } from "../../../core/store/shard-quarantine.ts";
 import { openRules } from "../../../core/rules/index.ts";
 import { openTopics } from "../../../core/topics/index.ts";
 import { openView } from "../../../core/view/index.ts";
@@ -55,6 +58,8 @@ import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { failWith, writeJson } from "../../output.ts";
 import {
   cohortLines,
+  renderKeptPrivate,
+  renderOlder,
   runForceReleaseGate,
   runRemoveLegacy,
   runRollback,
@@ -246,30 +251,38 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
   if (outcome.mode === "migration") return renderMigration(outcome);
   if (outcome.mode === "waiting") {
     const { wait } = outcome;
-    if (wait.marker === true) {
-      return (
-        [
-          `Device ${outcome.device} waits for the vault identity marker the first migration ` +
-            `(${wait.firstMachines.join(", ")}) gave this vault; nothing was written.`,
-          "Run the migration again once sync delivers it. If this vault is not the one those " +
-            "devices migrated, give it its own marker with `o2b brain init` first.",
-        ].join("\n") + "\n"
-      );
+    const written =
+      outcome.began === true
+        ? "no memory was imported, only this machine's connection or the settings of the vault"
+        : "nothing was written";
+    if (wait.files !== undefined) {
+      return [
+        `Device ${outcome.device} waits and still works from its files; what it could import is in the store.`,
+        outcome.reason,
+        ...wait.files.map((path) => `  ${path}`),
+        outcome.advice,
+        "",
+      ].join("\n");
+    }
+    if (wait.missing.length === 0) {
+      return `Device ${outcome.device} waits; ${written}.\n${outcome.reason}\n${outcome.advice}\n`;
     }
     const lines = [
       `Device ${outcome.device} waits for the brain store files of the first migration ` +
-        `(${wait.firstMachines.join(", ")}); nothing was written.`,
+        `(${wait.firstMachines.join(", ")}); ${written}.`,
       `missing or short shards (${wait.missing.length}):`,
       ...wait.missing.map((m) => `  ${m}`),
     ];
     if (wait.skipped.length > 0) {
       lines.push(`partitions this machine does not hold, skipped: ${wait.skipped.join(", ")}`);
     }
-    lines.push("Run the migration again once sync delivers them, or pass --wait <seconds>.");
+    lines.push(outcome.advice, "`--wait <seconds>` keeps looking for them.");
     return lines.join("\n") + "\n";
   }
   const lines = [
-    `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
+    outcome.connected === true
+      ? `Device ${outcome.device} now uses the brain store; the vault had nothing in ${BRAIN_ROOT_REL}/ to migrate.`
+      : `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
     `imported: ${outcome.imported} item(s) in ${outcome.passes} pass(es)`,
     `devices still on the legacy layout: ${
       outcome.pending_evidence
@@ -277,6 +290,9 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
         .join(", ") || "none"
     }`,
     ...cohortLines(outcome),
+    ...renderOlder(outcome.older_than_store),
+    ...renderKeptPrivate(outcome.kept_private),
+    ...renderWaiting(outcome),
   ];
   if (outcome.settings !== null) {
     lines.push(
@@ -307,7 +323,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
     lines.push(
       `${PERMISSIONS_DOCUMENT_REL} of this vault holds deny rules the stored permissions document ` +
         "does not; the stored document stays and the vault is not bound. Reconcile them " +
-        "(o2b brain permissions show, o2b brain settings set permissions.document) and run " +
+        `(o2b brain permissions show, o2b brain settings set permissions.document <yaml> ${OWNER_STATEMENT_FLAG}) and run ` +
         "the command again",
     );
   }
@@ -364,6 +380,28 @@ export function renderSyncCopies(report: SyncCopyReport, archive: string | null)
   return out;
 }
 
+/** The files an import left for a later one, and how to go on without the text they wait for. */
+function renderWaiting({
+  waiting_for_store: waiting = [],
+  missing_texts: missing = [],
+}: Extract<MigrateStoreOutcome, { mode: "transition" }>): string[] {
+  if (waiting.length === 0) return [];
+  return [
+    `${waiting.length} file(s) wait: the store has a record that has not arrived in full, and it ` +
+      "may be a later one of the same page. Let sync finish, then run the command again:",
+    ...waiting.map((path) => `  ${path}`),
+    ...(missing.length > 0
+      ? [
+          `Where a text is lost for good, give its record up on this machine once it is ${PENDING_BLOB_QUARANTINE_AGE_TEXT} ` +
+            "old, and run the command again:",
+          ...missing.map(
+            ({ shard, offset }) => `  o2b store shard quarantine ${shard} --offset ${offset}`,
+          ),
+        ]
+      : []),
+  ];
+}
+
 /** The migration result as text. */
 export function renderMigration(result: MigrationResult): string {
   const out = [
@@ -385,6 +423,8 @@ export function renderMigration(result: MigrationResult): string {
   out.push(
     `unparseable items kept in the backup: ${result.unparseable} (${result.unparseable_archive})`,
     ...renderSyncCopies(result.sync_copies, result.sync_copies_archive),
+    ...renderOlder(result.older_than_store),
+    ...renderKeptPrivate(result.kept_private),
   );
   if (result.vault_files_kept.length > 0) {
     out.push(

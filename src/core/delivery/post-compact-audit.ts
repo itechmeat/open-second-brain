@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
+import { stripSignInSecrets } from "../redactor.ts";
 import { sanitizePreCompactText } from "./pre-compact-extract.ts";
 import { appendPinnedContext, readPinnedContext } from "./pinned.ts";
 
@@ -91,6 +92,7 @@ export interface AnchorVerdict {
   readonly anchor: string;
   readonly status: AnchorStatus;
   readonly source: AnchorSource;
+  /** Words of the anchor as it was written, a one-time code included: to compare with, not to show or store. */
   readonly probes: ReadonlyArray<string>;
 }
 
@@ -156,7 +158,7 @@ function runAudit(
     return emptyResult(false, false, null, errors);
   }
 
-  const summaryHash = hash(split.summaryBody);
+  const summaryHash = hash(stripSignInSecrets(split.summaryBody));
   const dedupeKey = `${input.sessionId}:${summaryHash}`;
   if (findExistingAudit(vault, dedupeKey) !== null) {
     // The same compaction was already audited for this session. Re-running
@@ -182,7 +184,7 @@ function runAudit(
     verdicts.push({ anchor: anchor.text, status, source: anchor.source, probes: anchor.probes });
   }
 
-  const drifted = verdicts.filter((v) => v.status === "drifted").map((v) => v.anchor);
+  const drifted = [...new Set(verdicts.filter((v) => v.status === "drifted").map((v) => v.anchor))];
   const survived = verdicts.filter((v) => v.status === "survived").length;
   const absent = verdicts.filter((v) => v.status === "absent").length;
   const reminderBlock = drifted.length > 0 ? buildReminderBlock(drifted, summaryHash) : null;
@@ -294,9 +296,11 @@ function collectAnchors(
   const push = (text: string, source: AnchorSource): void => {
     const clean = sanitizePreCompactText(text.trim());
     if (clean.length === 0) return;
-    const key = clean.toLowerCase();
+    // Two lines that differ only in a code are two anchors; their verdicts read alike.
+    const key = text.trim().toLowerCase();
     if (seen.has(key)) return;
-    const probes = deriveProbes(clean);
+    // From the text as written: the conversation it is looked for in is not cleaned.
+    const probes = deriveProbes(text);
     if (probes.length === 0) return; // un-probeable line (punctuation/separator only)
     seen.add(key);
     anchors.push({ text: clean, source, probes });

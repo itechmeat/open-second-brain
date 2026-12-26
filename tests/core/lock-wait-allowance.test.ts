@@ -17,8 +17,14 @@ import { join } from "node:path";
 
 import {
   armLockWaitAllowance,
+  armSynchronousStretch,
+  eventLoopTurn,
   LOCK_WAIT_RESERVE_MS,
   lockWaitAllowanceLeft,
+  spendingArchiveCommand,
+  spendingSynchronousCommand,
+  spendLockWait,
+  synchronousWaitLimitMs,
   withLockWaitReserve,
 } from "../../src/core/lock-wait-allowance.ts";
 import {
@@ -181,6 +187,75 @@ describe("a process's one lock wait budget", () => {
     } finally {
       locks.release();
     }
+  });
+});
+
+describe("the wait budget of one stretch, in a process that serves several callers", () => {
+  test("is shared by everything between two turns of the event loop, and whole after the next", async () => {
+    const locks = heldLocks();
+    try {
+      const clock = fakeClock();
+      disarm = armSynchronousStretch(300);
+      expect(waitOf(locks.a, clock)).toBeGreaterThanOrEqual(300);
+      expect(waitOf(locks.b, clock)).toBe(0);
+      // A step of the same turn is no turn.
+      await Promise.resolve();
+      expect(lockWaitAllowanceLeft()).toBe(0);
+      await eventLoopTurn();
+      expect(lockWaitAllowanceLeft()).toBe(300);
+      expect(waitOf(locks.b, clock)).toBeGreaterThanOrEqual(300);
+    } finally {
+      locks.release();
+    }
+  });
+
+  test("a synchronous command gets what is left of it and a third of it at least, until one more is spent; never a limit of none", async () => {
+    disarm = armSynchronousStretch(300);
+    expect(spendingSynchronousCommand(60_000, (ms) => ms)).toBeLessThanOrEqual(300);
+    expect(spendingSynchronousCommand(20, (ms) => ms)).toBe(20);
+    spendingSynchronousCommand(60_000, () => Bun.sleepSync(40));
+    expect(lockWaitAllowanceLeft()).toBeLessThanOrEqual(260);
+    spendLockWait(300);
+    // A lock took it all: a healthy program still gets its time.
+    expect(spendingSynchronousCommand(60_000, (ms) => ms)).toBeGreaterThan(90);
+    spendingSynchronousCommand(60_000, () => Bun.sleepSync(320));
+    expect(spendingSynchronousCommand(60_000, (ms) => ms)).toBe(1);
+    expect(synchronousWaitLimitMs(5_000)).toBe(300);
+    expect(synchronousWaitLimitMs(100)).toBe(100);
+    await eventLoopTurn();
+    expect(lockWaitAllowanceLeft()).toBe(300);
+  });
+
+  test("the programs of a recovery point share five allowances of their own, whole after the next turn", async () => {
+    disarm = armSynchronousStretch(100);
+    const first = spendingArchiveCommand(60_000, (ms) => (Bun.sleepSync(200), ms));
+    const second = spendingArchiveCommand(60_000, (ms) => ms);
+    expect([first, second <= 300, second > 0]).toEqual([500, true, true]);
+    expect(lockWaitAllowanceLeft()).toBe(100);
+    expect(spendingArchiveCommand(50, (ms) => ms)).toBe(50);
+    await eventLoopTurn();
+    expect(spendingArchiveCommand(60_000, (ms) => ms)).toBe(500);
+  });
+
+  test("a process without it, a hook with its one sum included, keeps a command's own limit", () => {
+    expect(spendingSynchronousCommand(60_000, (ms) => ms)).toBe(60_000);
+    disarm = armLockWaitAllowance(200);
+    expect(spendingSynchronousCommand(60_000, (ms) => ms)).toBe(60_000);
+    expect(synchronousWaitLimitMs(5_000)).toBe(5_000);
+    expect(lockWaitAllowanceLeft()).toBe(200);
+  });
+
+  test("an allowance armed before it stays, and a disarm before the turn leaves none", async () => {
+    disarm = armLockWaitAllowance(200);
+    armSynchronousStretch(3_000)();
+    expect(lockWaitAllowanceLeft()).toBe(200);
+    disarm();
+    disarm = armSynchronousStretch(300);
+    spendLockWait(100);
+    disarm();
+    disarm = null;
+    await eventLoopTurn();
+    expect(lockWaitAllowanceLeft()).toBeNull();
   });
 });
 

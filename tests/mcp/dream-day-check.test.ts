@@ -25,6 +25,7 @@ import {
 } from "../../src/core/dream/trigger/record.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { CONNECTION_CHECK_ENV, CONNECTION_CHECK_ON } from "../../src/core/runtime/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
 
@@ -110,6 +111,19 @@ describe("the dream day check of an MCP server", () => {
     await call(s);
     await call(s);
     expect(calls).toEqual([{ notes: false }]);
+  });
+
+  test("a server started only to see whether it answers looks at no day, whatever it is asked", async () => {
+    process.env[CONNECTION_CHECK_ENV] = CONNECTION_CHECK_ON;
+    let s: MCPServer;
+    try {
+      s = server();
+    } finally {
+      delete process.env[CONNECTION_CHECK_ENV];
+    }
+    await initialize(s);
+    await call(s);
+    expect(calls).toEqual([]);
   });
 
   test("the check is given the config the server read at its start", async () => {

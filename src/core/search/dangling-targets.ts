@@ -19,9 +19,12 @@
  */
 
 import type { SearchConfigOperations } from "./types.ts";
-import { dirname } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-import { REDACTION_PLACEHOLDER } from "../redactor.ts";
+import { REDACTION_PLACEHOLDER, privateRegionSpans } from "../redactor.ts";
+import { privateWithheld } from "../store/caller-reach.ts";
+import type { OpenNames, openNamesOf } from "./open-links.ts";
 import { requireNextStep } from "../answers/next-step.ts";
 import type { DanglingLinkTarget } from "../brain/wikilink.ts";
 import {
@@ -246,14 +249,19 @@ async function visibleTargets(
   scope: string | null,
   readable: ((rel: string) => boolean) | undefined,
 ): Promise<ReadonlyArray<DanglingLinkTarget>> {
-  if (scope === null && readable === undefined) return targets;
+  const linked = privateWithheld()
+    ? openLinksOf(vault, (await import("./open-links.ts")).openNamesOf)
+    : null;
+  if (scope === null && readable === undefined && linked === null) return targets;
   const { ownerScopeView } = await import("../sources/owner-scope-view.ts");
   const view = scope === null ? null : ownerScopeView(vault, scope);
   const kept: DanglingLinkTarget[] = [];
   for (const target of targets) {
     const sources = target.sources.filter(
       (source) =>
-        (view === null || view.visible(source)) && (readable === undefined || readable(source)),
+        (view === null || view.visible(source)) &&
+        (readable === undefined || readable(source)) &&
+        (linked === null || linked(source, target.target)),
     );
     if (sources.length === 0) continue;
     kept.push(
@@ -263,6 +271,33 @@ async function visibleTargets(
     );
   }
   return Object.freeze(kept);
+}
+
+/**
+ * Whether a page names a link target outside its private regions. The index
+ * holds the links of a whole page, so a page that has such a region is read
+ * again; one that cannot be read names nothing.
+ */
+function openLinksOf(
+  vault: string,
+  namesOf: typeof openNamesOf,
+): (rel: string, target: string) => boolean {
+  const pages = new Map<string, OpenNames | "whole" | "unreadable">();
+  const read = (rel: string): OpenNames | "whole" | "unreadable" => {
+    let text: string;
+    try {
+      text = readFileSync(join(vault, rel), "utf8");
+    } catch {
+      return "unreadable";
+    }
+    return privateRegionSpans(text).length === 0 ? "whole" : namesOf(text);
+  };
+  return (rel, target) => {
+    let names = pages.get(rel);
+    if (names === undefined) pages.set(rel, (names = read(rel)));
+    if (typeof names === "string") return names === "whole";
+    return names.wikilinks.has(target) || names.markdownLinks.has(target);
+  };
 }
 
 /**

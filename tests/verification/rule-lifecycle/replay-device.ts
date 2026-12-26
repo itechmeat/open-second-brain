@@ -4,6 +4,7 @@
  * and copied between them, and the model record identities mapped to the
  * store records the door writes.
  */
+import { setSystemTime } from "bun:test";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -26,6 +27,20 @@ export const T1 = new Date("2026-11-02T10:00:00.000Z");
 export const T2 = new Date("2026-11-03T10:00:00.000Z");
 export const DAY = 86_400_000;
 
+/**
+ * The clock of every replayed device. Two stores that have not seen each
+ * other order their records by the wall clock alone, so each turn of a
+ * device starts one second after the turn before it: a step of the
+ * machine's clock cannot turn the order of the trace around.
+ * `replayTrace` gives the real clock back, and a test that makes a device
+ * itself does so after it.
+ */
+let clock = T2.getTime() + DAY;
+function tick(): void {
+  clock += 1_000;
+  setSystemTime(new Date(clock));
+}
+
 export interface LocatedRecord {
   readonly partition: "shared" | "private";
   readonly record: StoreRecord;
@@ -39,6 +54,8 @@ export interface PrefWriteOptions {
   readonly slug?: string;
   readonly evidence?: number;
   readonly created?: string;
+  readonly status?: "confirmed" | "unconfirmed";
+  readonly until?: string;
 }
 
 export class Device {
@@ -50,6 +67,7 @@ export class Device {
   readonly seenIds = new Set<string>();
 
   constructor(prefix: string, device: string, ids: ReplayIds) {
+    tick();
     this.env = makeStoreEnv(prefix, { dualWrite: false, legacyTree: false, device });
     switchDevice(this.env.storeRoot, device);
     this.device = device;
@@ -60,6 +78,7 @@ export class Device {
   }
 
   activate(): void {
+    tick();
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = this.env.configPath;
     process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = this.env.storeRoot;
     process.env["O2B_DEVICE_ID"] = this.device;
@@ -89,7 +108,11 @@ export class Device {
     this.activate();
     const result = rules.writePreference(
       this.env.vault,
-      this.prefInput(slug, principle, opts.topic ?? "shared-topic", opts.scope),
+      {
+        ...this.prefInput(slug, principle, opts.topic ?? "shared-topic", opts.scope),
+        ...(opts.status !== undefined ? { status: opts.status } : {}),
+        ...(opts.until !== undefined ? { unconfirmed_until: opts.until } : {}),
+      },
       {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -104,7 +127,7 @@ export class Device {
 
   retire(
     slug: string,
-    reason: "stale-no-evidence" | "user-rejected",
+    reason: "stale-no-evidence" | "expired-unconfirmed" | "user-rejected",
     authority: "agent" | "model" | "human" = "agent",
     now = T2,
   ): void {
@@ -325,6 +348,8 @@ export interface PrefObservation {
   readonly wordsWinner: string;
   readonly reason: string;
   readonly principle: string;
+  readonly deadline: string;
+  readonly deadlineWinner: string;
   readonly subject: string;
   readonly subjectAuth: string;
   readonly subjectWinner: string;
@@ -391,6 +416,16 @@ export function observePref(
           ? state.fields["retired_reason"]
           : "-",
     principle: state === undefined ? "" : String(state.fields["topic"] ?? ""),
+    // A deadline means something only while the rule is on trial.
+    deadline:
+      state?.fields["status"] === "unconfirmed"
+        ? String(state.fields["unconfirmed_until"] ?? "-")
+        : "-",
+    deadlineWinner:
+      state?.fields["status"] === "unconfirmed"
+        ? (modelIds.get(winnerOf(state, "unconfirmed_until")) ??
+          winnerOf(state, "unconfirmed_until"))
+        : "-",
     subject: subjectValue,
     subjectAuth: subject?.authority ?? "none",
     subjectWinner:

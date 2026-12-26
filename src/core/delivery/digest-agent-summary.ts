@@ -111,7 +111,9 @@ export function computeAgentSummary(
 
     seenPrefs.add(key);
 
-    const confirmedAt = field("preferences", `${prefId}.md`, "confirmed_at");
+    // A restored trial holds the time of its restore there and is not confirmed.
+    const isTrial = field("preferences", `${prefId}.md`, "status") === "unconfirmed";
+    const confirmedAt = isTrial ? null : field("preferences", `${prefId}.md`, "confirmed_at");
     const retiredAt = field("retired", `${prefId.replace("pref-", "ret-")}.md`, "retired_at");
 
     if (confirmedAt && isInWindow(confirmedAt, since, until)) {

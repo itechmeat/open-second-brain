@@ -185,7 +185,6 @@ src/core/store/freeze-gate.ts
 src/core/store/fresh-switch.ts
 src/core/store/lane-entry-store.ts
 src/core/store/lane-pages.ts
-src/core/store/legacy-tree.ts
 src/core/store/local-lock.ts
 src/core/store/partition-leave.ts
 src/core/store/process-lock.ts

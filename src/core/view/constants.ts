@@ -145,8 +145,16 @@ export const VIEW_HELD_EDITS_DIR = "held-edits";
 export const VIEW_PAGE_STATS_FILE = "page-stats.json";
 /** Device-local file: when the last automatic pass (a hook) started. */
 export const VIEW_AUTO_PASS_FILE = "last-auto-pass.json";
-/** The session-start hook runs a pass at most this often. */
+/** The session-start hook starts a pass at most this often. */
 export const VIEW_AUTO_PASS_INTERVAL_MS = 60 * 60 * 1000;
+/**
+ * The time limits of the pass a session start runs in a process of its
+ * own: it stops between pages at the budget and ends at the ceiling, both
+ * inside the minute after which another process takes the view's lock for
+ * abandoned (`STORE_LOCK_STALE_MS` in `store/local-lock.ts`).
+ */
+export const VIEW_WORKER_BUDGET_MS = 40_000;
+export const VIEW_WORKER_CEILING_MS = 50_000;
 /**
  * The time budget of the render at the end of a dream pass. The pass
  * stops between pages once it runs out, and the rest wait for the next

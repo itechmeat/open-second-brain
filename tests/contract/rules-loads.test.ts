@@ -54,6 +54,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   vaultMap: ["./gates/role-tokens.ts"],
   documentDeny: ["./write-disposition.ts"],
+  evidenceFigures: ["./confidence.ts"],
   editHistory: ["./lifecycle/edit-history.ts"],
   subjects: [
     "./rule-subject.ts",
@@ -102,6 +103,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   mirror: ["./shared-namespace.ts"],
   prefilter: ["./extract-signals-prefilter.ts"],
+  restore: ["./restore.ts"],
   retrieval: ["./trust/retrieval-gate.ts", "./trust/retrieval-receipts.ts"],
   recordReads: [
     "./memory-pages.ts",
@@ -153,6 +155,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./extract-signals.ts",
     "./gates/durability.ts",
   ],
+  restoreReads: ["./evidence-read.ts", "./evidence.ts", "./preference-store.ts"],
   diagnosticReads: [
     "./active-budget-pressure.ts",
     "./capture-boundary.ts",
@@ -162,6 +165,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./lessons-promotion.ts",
     "./memory-page-records.ts",
     "./memory-pages.ts",
+    "./preference-store.ts",
     "./preference.ts",
     "./rule-subject-store.ts",
     "./rule-subject-summary.ts",

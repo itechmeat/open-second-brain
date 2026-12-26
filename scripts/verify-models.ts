@@ -11,7 +11,8 @@
  * input error found before the checker started. `--self-test` copies
  * the sample, points its invariant at the control's model and exits 0
  * only when all three checks then FAIL. The rules are in
- * `docs/verification.md`.
+ * `docs/verification.md`. `--only <protocol>.<number>` runs one part of
+ * a list whose checks name their part.
  */
 
 import { readFileSync } from "node:fs";

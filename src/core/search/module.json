@@ -170,6 +170,10 @@
       "until": "core/graph claims this file and the import uses its door"
     },
     {
+      "imports": "core/lock-wait-allowance.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
       "imports": "core/math.ts",
       "until": "core/text claims this file and the import uses its door"
     },
@@ -188,10 +192,6 @@
     {
       "imports": "core/scope-key.ts",
       "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/shell-quote.ts",
-      "until": "core/text claims this file and the import uses its door"
     },
     {
       "imports": "core/sources/owner-scope-view.ts",
@@ -250,6 +250,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/fold.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/index-location.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -287,6 +291,10 @@
     },
     {
       "imports": "core/store/removal-backlog.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/repair-records.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

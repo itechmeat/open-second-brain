@@ -40,7 +40,7 @@ import {
   type CronRecipeSpec,
   type RecipeFormat,
 } from "./cron-recipe.ts";
-import { shellQuote } from "../core/shell-quote.ts";
+import { shellQuote } from "../core/text/index.ts";
 import { CODEGRAPH_CLI } from "../core/project-history/partner/codegraph.ts";
 import { GRAPH_HEALTH_CODES } from "../core/project-history/partner/codegraph-health.ts";
 

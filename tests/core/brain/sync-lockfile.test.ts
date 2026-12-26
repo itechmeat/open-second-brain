@@ -392,6 +392,9 @@ describe("every module that takes a lock is under a scanned root", () => {
     ["core/commitments/pledge-intake.ts", "Brain"],
     ["core/commitments/pledges.ts", "Brain"],
     ["core/rules/preference-txn.ts", "Brain"],
+    // the lock of the transaction above, held by the restore of a rule; it
+    // runs on a switched machine only, where that lock is device-local state
+    ["core/rules/restore.ts", "Brain"],
     ["core/search/query-demand.ts", "Brain"],
     ["core/audit/receipts/compact.ts", "Brain"],
     ["core/rules/session-mining-ledger.ts", ".open-second-brain"],

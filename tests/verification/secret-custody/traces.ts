@@ -7,7 +7,14 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 
-import { MAX_STEPS, rawKindOf, SCHEDULES, type Schedule } from "./schedules.ts";
+import {
+  MAX_STEPS,
+  claimedAccessOf,
+  rawKindOf,
+  SCHEDULES,
+  wantedAccessOf,
+  type Schedule,
+} from "./schedules.ts";
 import {
   ACTION_TAKEN,
   NONDET_PICKS,
@@ -59,15 +66,23 @@ export function inventoryRefusals(schedules: ReadonlyArray<Schedule>): string[] 
   return refusals;
 }
 
-function expectedPicks(step: Schedule["steps"][number]): Record<string, string> {
-  const expected: Record<string, string> = {};
+function expectedPicks(step: Schedule["steps"][number]): Record<string, string | number> {
+  const expected: Record<string, string | number> = {};
   if (step.who !== "-") expected["c"] = step.who;
   if (step.vault !== "-") expected["v"] = step.vault;
   if (step.act === "requestInvoke") {
     expected["a"] = step.key;
     expected["r"] = rawKindOf(step.n);
   }
-  if (step.act === "requestAuth") expected["k"] = step.key;
+  if (step.act === "limit") {
+    expected["a"] = step.key;
+    expected["e"] = step.n;
+  }
+  if (step.act === "requestAuth") {
+    expected["k"] = step.key;
+    expected["w"] = wantedAccessOf(step.n);
+    expected["q"] = claimedAccessOf(step.n);
+  }
   return expected;
 }
 

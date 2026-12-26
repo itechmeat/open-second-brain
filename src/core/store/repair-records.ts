@@ -50,7 +50,7 @@ export interface RepairProvenance {
 }
 
 /** The repair provenance `record` carries, or `null`. */
-export function repairOf(record: StoreRecord): RepairProvenance | null {
+export function repairOf(record: Pick<StoreRecord, "body">): RepairProvenance | null {
   const raw = record.body["repair"];
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;

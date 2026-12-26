@@ -121,9 +121,17 @@ export const RETRIEVAL_DEGRADATION = Object.freeze({
    */
   semanticCostUnpriced: "semantic-cost-unpriced",
   /**
-   * The query was cut to the effective embedding input window, so the
-   * semantic lane searched a prefix of what the caller sent.
+   * The query was long, so it was embedded by its last question, its last
+   * sentence or its end instead of whole; the keyword lane searched all of
+   * it. `detail.queryChars` is its length and `detail.embeddedChars` the
+   * length of the text that was sent, both in code points. The lane ran.
+   */
+  semanticQueryShortened: "semantic-query-shortened",
+  /**
+   * The effective embedding input window cut the text that was to be
+   * embedded, so the semantic lane searched only the end of it.
    * `detail.windowTokens` is the window it was fitted to. The lane ran.
+   * `semantic-query-shortened` beside it carries the lengths.
    */
   semanticQueryTruncated: "semantic-query-truncated",
   /**
@@ -247,6 +255,7 @@ export const RETRIEVAL_DEGRADATION_CODES: ReadonlyArray<RetrievalDegradationCode
   RETRIEVAL_DEGRADATION.semanticVecExtensionUnavailable,
   RETRIEVAL_DEGRADATION.semanticCapabilityBlocked,
   RETRIEVAL_DEGRADATION.semanticCostUnpriced,
+  RETRIEVAL_DEGRADATION.semanticQueryShortened,
   RETRIEVAL_DEGRADATION.semanticQueryTruncated,
   RETRIEVAL_DEGRADATION.semanticQueryEmptyFit,
   RETRIEVAL_DEGRADATION.semanticProviderUnavailable,

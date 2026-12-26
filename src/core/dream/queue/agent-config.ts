@@ -13,7 +13,8 @@
  *    take (a session that meets it is followed by another while work and
  *    time last);
  *  - `dream_agent_batch` (default {@link DREAM_AGENT_BATCH}): how many
- *    items one take hands the session and one answer call may carry; `1`
+ *    items one take hands the session at most (its answer also has a size
+ *    limit, `src/mcp/dream-executor.ts`) and one answer call may carry; `1`
  *    is the one-item protocol (one take, one answer per item);
  *  - `dream_agent_private` (default on): whether the session is shown
  *    items of the private partition.

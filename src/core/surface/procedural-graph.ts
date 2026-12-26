@@ -23,6 +23,7 @@ import {
 } from "../store/lane-pages.ts";
 import { lanePagesInStore } from "../store/lane-entry-store.ts";
 import { BRAIN_PROCEDURAL_MEMORY_REL } from "../brain/path-constants.ts";
+import { SKILL_PROPOSAL_KIND } from "../vault.ts";
 
 export type ProceduralGraphNodeKind = "procedure" | "skill" | "runbook" | "proposal" | "entity";
 export type ProceduralGraphEdgeKind =
@@ -310,7 +311,7 @@ function listProposals(vault: string): ProceduralGraphNode[] {
       // See the "Why most readers keep the two-tuple form" section in
       // src/core/vault.ts for where the condition IS reported.
       const [fm] = parseLanePage(vault, absPath);
-      if (fm["kind"] !== "brain-skill-proposal") continue;
+      if (fm["kind"] !== SKILL_PROPOSAL_KIND) continue;
       const id = typeof fm["id"] === "string" ? fm["id"] : `proposal-${basename(name, ".md")}`;
       out.push({
         id,

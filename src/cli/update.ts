@@ -3,10 +3,12 @@
  *
  * Exit codes:
  *   0  all targets updated or up-to-date
- *   1  runtime error
+ *   1  runtime error, or the pulse watch service ran under its unit before
+ *      the update and does not run after it
  *   2  usage error
  *   3  drift detected after update
- *   4  user-modified-block conflict (use `--force` to override)
+ *   4  a registration changed by hand was kept (use `--force` to override);
+ *      this one goes before 3 and 1
  *
  * After the update, the store migration step (change auto-store-migration)
  * runs the migration in the foreground when one is available, with
@@ -35,7 +37,7 @@
  * left as it is with one line; then the upkeep of the unit (design
  * D10.1): installed while the machine needs the service, removed when it
  * does not; one line of the text and the `pulse_watch_unit` field of
- * `--json`, never the exit code.
+ * `--json`.
  *
  * Then an older watch service its unit runs (design D7.6): restarted only
  * when the unit is this product's, active, runs the process the store's
@@ -43,28 +45,49 @@
  * update's (none counts as older); `restarted` only once the new state
  * names this update's version. Every other case is left as it is with one
  * line saying what was found and what the owner can run; the line and
- * the `pulse_watch_restart` field of `--json`, never the exit code.
+ * the `pulse_watch_restart` field of `--json`.
+ *
+ * The two steps change the exit code in one case: the service ran under
+ * its unit before both and does not run after them. Then a line on
+ * stderr names the command that starts it, as the `pulse_watch_lost` field
+ * of `--json` does (`null` otherwise), and the run ends with 1. A
+ * service stopped because the machine needs it no more is no such case.
  *
  * Last, the machine config's permissions (POSIX only): a regular file that
  * grants group or other users any access keeps only its owner's read and
  * write bits, so the step never widens a mode and never creates the file;
- * a symbolic link, a missing file, a dry run and Windows are reported as
- * `skipped` and left alone. One `machine config permissions:` line of the
- * text and the `machine_config_permissions` field of `--json` (`status`
- * `ok`, `changed`, `skipped` or `error`, `path`, `reason`), never the
- * exit code.
+ * a symbolic link, a missing file and Windows are reported as `skipped`
+ * and left alone, and so is a file a dry run would narrow. A file whose
+ * owner cannot read it is narrowed too, with the command that makes it
+ * readable; a file of another user, and one whose file system kept the old
+ * mode, are an `error`. One `machine config permissions:` line of the text
+ * and the `machine_config_permissions` field of `--json` (`status` `ok`,
+ * `changed`, `skipped` or `error`, `path`, `reason`), never the exit code.
+ * When the config cannot be read, the run ends with that error (exit 1),
+ * and this step still runs, with its line on stderr.
  */
 
 import { MissingOperationError } from "../core/paths/index.ts";
 import { parseFlags } from "./argparse.ts";
-import { constants, closeSync, fchmodSync, fstatSync, lstatSync, openSync } from "node:fs";
+import {
+  chmodSync,
+  constants,
+  closeSync,
+  existsSync,
+  fchmodSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  type Stats,
+} from "node:fs";
+import { join } from "node:path";
 import {
   cliLinksReportOf,
   describeCliLinks,
   keepLauncher,
   type CliLinksReport,
 } from "./launcher.ts";
-import { defaultConfigPath, resolveVault } from "../core/config.ts";
+import { defaultConfigPath, resolveMcpSharedServer, resolveVault } from "../core/config.ts";
 import { defaultRegistry } from "../core/install/registry.ts";
 import "../core/install/adapters/aider.ts";
 import "../core/install/adapters/codex.ts";
@@ -77,7 +100,7 @@ import "../core/install/adapters/kiro.ts";
 import "../core/install/adapters/opencode.ts";
 import "../core/install/adapters/pi.ts";
 
-import { runUpdate } from "../core/install/update.ts";
+import { InstallRecordError, runUpdate } from "../core/install/update.ts";
 import type { UpdateResult, UpdateTargetResult } from "../core/install/index.ts";
 import { storeMigrationHost, storeMigrationSite } from "./store-migration-host.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
@@ -101,8 +124,12 @@ import {
   sharedUpdateStep,
   type SharedUpdateReport,
 } from "./shared-update.ts";
-import { isWindows } from "../core/runtime/index.ts";
+import { isWindows, processDirsEnv } from "../core/runtime/index.ts";
+import { platformWord } from "../core/shell-quote.ts";
+import { shellWord } from "../core/text/index.ts";
+import { sharedForwarderPath, sharedWatchWanted } from "../core/text/index.ts";
 import type { PlatformDirsEnv } from "../core/paths/index.ts";
+import { openPages } from "../core/pages/index.ts";
 
 interface ParsedUpdateArgs {
   readonly target: string | null;
@@ -118,13 +145,42 @@ export interface MachineConfigPermissions {
   readonly reason: string;
 }
 
+/** What {@link restrictMachineConfigPermissions} takes besides the file; each has the process's own by default. */
+export interface MachineConfigPermissionOptions {
+  /** Say what a real run would do and change nothing. */
+  readonly dryRun?: boolean;
+  readonly euid?: number | undefined;
+  readonly fchmod?: (fd: number, mode: number) => void;
+  readonly chmod?: (path: string, mode: number) => void;
+}
+
+/** Permission to open the file was refused. */
+const isRefused = (error: unknown): boolean =>
+  ["EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "");
+
+/** The descriptor of the file at `path`; `null` when it was refused and the caller changes it by its path. */
+function openedConfig(path: string, byPathWhenRefused: boolean): number | null {
+  try {
+    return openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch (error) {
+    if (byPathWhenRefused && isRefused(error)) return null;
+    throw error;
+  }
+}
+
 /**
  * Narrow group and other bits without following a symbolic link: the file
- * keeps only its owner's read and write bits, which never widens it.
+ * keeps only its owner's read and write bits, which never widens it. The
+ * file is changed through its descriptor. One its owner cannot open is
+ * changed by its path, after a second look that it is still the same
+ * file; never by the superuser, for whom a file that was exchanged in
+ * between could be anyone's. The mode is read back: a file system without
+ * modes accepts the change and keeps the old one.
  */
 export function restrictMachineConfigPermissions(
   path: string,
   source: Pick<PlatformDirsEnv, "platform"> = process,
+  options: MachineConfigPermissionOptions = {},
 ): MachineConfigPermissions {
   if (isWindows(source)) {
     return { status: "skipped", path, reason: "POSIX permissions do not apply on Windows" };
@@ -138,16 +194,53 @@ export function restrictMachineConfigPermissions(
     const mode = before.mode & 0o777;
     if ((mode & 0o077) === 0) return { status: "ok", path, reason: "already private" };
 
-    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const { euid = process.geteuid?.(), fchmod = fchmodSync, chmod = chmodSync } = options;
+    if (before.uid !== euid && euid !== 0) {
+      return {
+        status: "error",
+        path,
+        reason: `the file belongs to user ${before.uid}, who alone can narrow it`,
+      };
+    }
+    if (options.dryRun === true) {
+      return {
+        status: "skipped",
+        path,
+        reason: "dry run; a real run would remove group and other permissions",
+      };
+    }
+
+    const same = (now: Stats): boolean =>
+      now.dev === before.dev && now.ino === before.ino && now.isFile();
+    const fd = openedConfig(path, euid !== 0);
     try {
-      const opened = fstatSync(fd);
-      if (opened.dev !== before.dev || opened.ino !== before.ino || !opened.isFile()) {
+      const look = (): Stats => (fd === null ? lstatSync(path) : fstatSync(fd));
+      if (!same(look())) {
         return { status: "skipped", path, reason: "path changed during inspection" };
       }
-      fchmodSync(fd, mode & 0o600);
-      return { status: "changed", path, reason: "removed group and other permissions" };
+      const narrowed = mode & 0o600;
+      if (fd === null) chmod(path, narrowed);
+      else fchmod(fd, narrowed);
+      const after = look();
+      if (!same(after)) return { status: "error", path, reason: "path changed during the change" };
+      if ((after.mode & 0o777) !== narrowed) {
+        return {
+          status: "error",
+          path,
+          reason:
+            `the file still has mode ${(after.mode & 0o777).toString(8)} after the change; its ` +
+            "file system probably keeps no permissions",
+        };
+      }
+      return {
+        status: "changed",
+        path,
+        reason:
+          "removed group and other permissions" +
+          (fd === null ? `; its owner cannot read it: run \`chmod 600 ${shellWord(path)}\`` : ""),
+      };
     } finally {
-      closeSync(fd);
+      if (fd !== null) closeSync(fd);
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -214,6 +307,7 @@ function renderResult(
   }: Pick<StoreMigrationGroupsOf<"update">, "describeUpdateStoreMigration">,
   watchUnit: PulseWatchUnitResult,
   watchRestart: PulseWatchRestart,
+  watchLost: string | null,
   cliLinks: CliLinksReport | null,
   machineConfigPermissions: MachineConfigPermissions,
   sharedMcp: SharedUpdateReport,
@@ -227,6 +321,7 @@ function renderResult(
           store_migration: storeMigration,
           pulse_watch_unit: watchUnit,
           pulse_watch_restart: watchRestart,
+          pulse_watch_lost: watchLost,
           cli_links: cliLinks,
           machine_config_permissions: machineConfigPermissions,
           shared_mcp: sharedMcp,
@@ -245,6 +340,9 @@ function renderResult(
     if (t.hint) process.stdout.write(`\n   hint: ${t.hint}`);
     if (t.postNotes && t.postNotes.length > 0) {
       for (const note of t.postNotes) process.stdout.write(`\n   → ${note}`);
+    }
+    for (const copy of t.copies ?? []) {
+      process.stdout.write(`\n   copy of the file as it was: ${copy}`);
     }
     process.stdout.write("\n");
   }
@@ -287,10 +385,15 @@ async function cliLinksStep(): Promise<CliLinksReport> {
 
 /**
  * Start the watch service of this machine's store again, detached, as a
- * session start would: the shared process of an older version that ran it
- * has just handed over. Its pid, or `null` when it could not start.
+ * session start would, so shared or by itself by the switch of this shell
+ * and machine (a forwarder is looked for below `root`): the shared process
+ * of an older version that ran it has just handed over. Where the
+ * installer's unit is on this machine, that process was the unit's, which may
+ * carry a switch of its own. There the start is always shared, since the
+ * unit takes its place only from a shared one when it starts again. Its pid,
+ * or `null` when it could not start.
  */
-async function startWatchAgain(configPath: string): Promise<number | null> {
+export async function startWatchAgain(configPath: string, root: string): Promise<number | null> {
   try {
     const { openPulseStore } = await (await import("../core/pulse/index.ts")).openPulse().call();
     const { spawnPulseWatch } = await import("../core/pages/pulse/watch.ts");
@@ -298,14 +401,28 @@ async function startWatchAgain(configPath: string): Promise<number | null> {
     const { HOST_PULSE_LAUNCH } = await import("../core/maintenance/detached-launcher.ts");
     const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
     if (opened.store === null) return null;
-    // As the shared process that ran it, whatever this shell's switch says.
-    return spawnPulseWatch(opened.store, configPath, HOST_PULSE_LAUNCH, {
-      shared: true,
-    });
+    const { pulseWatchUnitInstalled } = await openPages().unit();
+    const shared =
+      pulseWatchUnitInstalled(processDirsEnv()) ||
+      sharedWatchWanted(process.env, resolveMcpSharedServer(configPath), () => {
+        const path = sharedForwarderPath(process.platform, process.arch);
+        return path !== null && existsSync(join(root, ...path));
+      });
+    return spawnPulseWatch(opened.store, configPath, HOST_PULSE_LAUNCH, { shared });
   } catch (err) {
     if (err instanceof MissingOperationError) process.stderr.write(`warning: ${err.message}\n`);
     return null;
   }
+}
+
+/** How a host that works with another brain is written again, or taken back. */
+function otherBrainHint(target: string, brain: string, vault: string): string {
+  const install = (of: string) =>
+    `\`o2b install --target ${target} --vault ${platformWord(of)} --apply\``;
+  return (
+    `${install(brain)} writes it again for that brain, with --force also what was changed by hand; ` +
+    `${install(vault)} moves it to this one`
+  );
 }
 
 export async function cmdUpdate(argv: string[]): Promise<number> {
@@ -317,7 +434,19 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const env = await buildEnv();
+  let env: InstallEnv;
+  try {
+    env = await buildEnv();
+  } catch (error) {
+    // A config this run cannot read ends it here, and group or others may still read it.
+    const permissions = restrictMachineConfigPermissions(defaultConfigPath(), process, {
+      dryRun: args.dryRun,
+    });
+    if (permissions.status !== "ok") {
+      process.stderr.write(`${describeMachineConfigPermissions(permissions)}\n`);
+    }
+    throw error;
+  }
   if (!env.vault) {
     process.stderr.write("error: vault not configured. Set VAULT_DIR or run `o2b init`.\n");
     return 2;
@@ -336,11 +465,23 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   const migrationHost = await storeMigrationHost();
   const sharedModule = await import("./mcp-shared.ts");
   await loadSharedUpdateStep(process.env);
-  const result = runUpdate(defaultRegistry, env, {
-    dryRun: args.dryRun,
-    force: args.force,
-    target: args.target,
-  });
+  let updated: ReturnType<typeof runUpdate>;
+  try {
+    updated = runUpdate(defaultRegistry, env, {
+      dryRun: args.dryRun,
+      force: args.force,
+      target: args.target,
+    });
+  } catch (error) {
+    if (!(error instanceof InstallRecordError)) throw error;
+    process.stderr.write(`error: ${error.message}\n`);
+    return 1;
+  }
+  const result: UpdateResult = {
+    targets: updated.targets.map((t) =>
+      t.brain === undefined ? t : { ...t, hint: otherBrainHint(t.target, t.brain, env.vault) },
+    ),
+  };
 
   const storeMigration = migrationStep.updateStoreMigration(env.vault, {
     host: migrationHost,
@@ -366,7 +507,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
       env: process.env,
       running: OPEN_SECOND_BRAIN_VERSION,
       dryRun: args.dryRun,
-      startWatch: () => startWatchAgain(configPath),
+      startWatch: () => startWatchAgain(configPath, sharedModule.SHARED_CODE_ROOT),
     },
     {
       control: sharedModule.control,
@@ -382,16 +523,15 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     dryRun: args.dryRun,
     running: OPEN_SECOND_BRAIN_VERSION,
+    shellWord,
   });
   const watchUnit = watch.unit;
   const watchRestart = watch.restart;
-  const machineConfigPermissions = args.dryRun
-    ? {
-        status: "skipped" as const,
-        path: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
-        reason: "dry run",
-      }
-    : restrictMachineConfigPermissions(env.env["OPEN_SECOND_BRAIN_CONFIG"]!);
+  const machineConfigPermissions = restrictMachineConfigPermissions(
+    env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+    process,
+    { dryRun: args.dryRun },
+  );
 
   renderResult(
     result,
@@ -399,33 +539,45 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     migrationStep,
     watchUnit,
     watchRestart,
+    watch.lost,
     cliLinks,
     machineConfigPermissions,
     sharedMcp,
     args.json,
   );
 
+  if (watch.lost !== null) process.stderr.write(`error: pulse watch service: ${watch.lost}\n`);
+
+  if (result.targets.some((t) => t.kind === "user-modified-block")) return 4;
+
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();
     const verifyResults: VerifyResult[] = [];
+    let unseen = false;
+    const elsewhere = new Set(
+      result.targets.filter((t) => t.brain !== undefined).map((t) => t.target),
+    );
     for (const adapter of targets) {
-      if (adapter.detect(env).status === "installed") {
-        verifyResults.push(adapter.verify(env));
+      // Left with another brain on purpose, so it is not compared with this one.
+      if (elsewhere.has(adapter.target)) continue;
+      try {
+        if (adapter.detect(env).status === "installed") verifyResults.push(adapter.verify(env));
+      } catch (exc) {
+        if (exc instanceof MissingOperationError) throw exc;
+        // The others are still compared.
+        const why = (exc as Error).message;
+        process.stderr.write(`error: ${adapter.target} could not be compared: ${why}\n`);
+        unseen = true;
       }
     }
-    const drift = verifyResults.some((r) => r.status === "drift");
-    if (drift) {
+    if (verifyResults.some((r) => r.status === "drift")) {
       process.stderr.write(
         "\nwarning: drift detected after update. Run `o2b install --check` for details.\n",
       );
       return 3;
     }
+    if (unseen) return 1;
   }
 
-  const hasError = result.targets.some((t) => t.status === "error");
-  if (hasError) {
-    const hasUserModifiedBlock = result.targets.some((t) => t.kind === "user-modified-block");
-    return hasUserModifiedBlock ? 4 : 1;
-  }
-  return 0;
+  return watch.lost !== null || result.targets.some((t) => t.status === "error") ? 1 : 0;
 }

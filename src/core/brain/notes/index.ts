@@ -22,10 +22,13 @@ export type {
   NotesPageIdsGroup,
   NotesPendingGroup,
   NotesPromptPrefixGroup,
+  NotesPartEditGroup,
+  NotesReadGroup,
   NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesScaffoldGroup,
   NotesSessionGroup,
+  NotesSettlementGroup,
   NotesWalkGroup,
   NotesWritebackContractGroup,
 } from "./open.ts";
@@ -58,6 +61,13 @@ export type {
   WikilinkRetargetPolicy,
 } from "./note-walk.ts";
 export type { PendingViewGuard } from "./pending/pending-lanes.ts";
+export type {
+  SettledRow,
+  SettledWrite,
+  StagedWrite,
+  StagedWritePort,
+} from "./pending/settlement.ts";
+export type { NotePart, ReadNotePartInput } from "./read-note.ts";
 export type { LogRecord, LogSnapshot, UnreadableLogDay } from "./record-reads.ts";
 export type { NoteRevertEntry, NoteRevertSelector } from "./revert.ts";
 export type { ScaffoldStubInput, ScaffoldStubResult } from "./scaffold-stub.ts";
@@ -84,6 +94,16 @@ export type {
 export type { WriteDestinationRow } from "./write-destinations.ts";
 export type { NoteWriteRecord } from "./write-log.ts";
 export type { WritePathAdvisoryField } from "./write-path-advisory.ts";
-export type { SessionSubmitPolicy, WriteSessionRequestReason } from "./write-session/engine.ts";
+export type {
+  SessionBindingPolicy,
+  SessionSubmitPolicy,
+  SourcePageClaim,
+  SourcePageLookup,
+  WriteSessionRequestReason,
+} from "./write-session/engine.ts";
 export type { WriteSessionEnvelope, WriteSessionIntent } from "./write-session/types.ts";
-export type { WritebackContractFinding, WritebackContractShadow } from "./writeback-contract.ts";
+export type {
+  ClaudeCodeInstructionRow,
+  WritebackContractFinding,
+  WritebackContractShadow,
+} from "./writeback-contract.ts";

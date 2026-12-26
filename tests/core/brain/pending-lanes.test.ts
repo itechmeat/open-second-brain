@@ -33,6 +33,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -244,6 +245,59 @@ describe("stageForReview", () => {
     });
     expect(applied.path).toBe(join(vault, "Notes/Foo.MD"));
     expect(readFileSync(applied.path, "utf8")).toBe(bytes);
+  });
+
+  test("a note an earlier release staged for a key folder is not applied, a preview included", () => {
+    enableNotes();
+    mkdirSync(join(vault, "deep", ".ssh"), { recursive: true });
+    symlinkSync(join(vault, "deep", ".ssh"), join(vault, "keys"), "junction");
+    // The name alone refuses, wherever the folder leads.
+    mkdirSync(join(vault, "Shown"));
+    symlinkSync(join(vault, "Shown"), join(vault, "deep", ".kube"), "junction");
+    for (const target of ["deep/.ssh/x.md", "deep/.GIT/x.md", "keys/x.md", "deep/.kube/x.md"]) {
+      const staged = stageForReview(vault, "notes", target, () => "bytes");
+      for (const dryRun of [true, false]) {
+        expect(() =>
+          applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+            policy: testRulePolicy,
+            viewGuard: testViewGuard(),
+            dryRun,
+          }),
+        ).toThrow(/version control or key folder/);
+      }
+      expect(existsSync(join(vault, ...target.split("/")))).toBe(false);
+      expect(existsSync(staged.path)).toBe(true);
+    }
+  });
+
+  test("a staged note whose folder became a link into Brain is not applied", () => {
+    enableNotes();
+    mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
+    const staged = stageForReview(vault, "notes", "topic/pref-x.md", () => "bytes");
+    symlinkSync(join(vault, "Brain", "preferences"), join(vault, "topic"), "junction");
+    for (const dryRun of [true, false]) {
+      expect(() =>
+        applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+          viewGuard: testViewGuard(),
+          dryRun,
+        }),
+      ).toThrow(/Brain machinery root/);
+    }
+    expect(existsSync(join(vault, "Brain", "preferences", "pref-x.md"))).toBe(false);
+    expect(existsSync(staged.path)).toBe(true);
+  });
+
+  test("a target whose folder became a file is refused by its id", () => {
+    enableNotes();
+    const staged = stageForReview(vault, "notes", "topic/x.md", () => "bytes");
+    writeFileSync(join(vault, "topic"), "a file now");
+    expect(() =>
+      applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      }),
+    ).toThrow(new RegExp(`pending id ${JSON.stringify(staged.pendingId)} decodes to "topic/x.md"`));
   });
 
   test("compound markdown suffixes round-trip exactly too", () => {

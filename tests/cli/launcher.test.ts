@@ -38,6 +38,10 @@ const PINNED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     linux: "d834da64c8eae559b8316caf2c5fc5460340b7450def2a3e79d54b62b27a5176",
     win32: "c2f20f1d105f21d03080ebe80bd234fdc33f373a1167ed295bf544d98719905a",
   },
+  "o2b-mcp": {
+    linux: "8eba9dbf01137b106d150581a17bb8d236b0c89312a7e417d7123f7f1c53ff02",
+    win32: "68c92cb9a5b8c676454bf1ee221d208a1bf2db8b791d4682f2ba8c922d8f4ea3",
+  },
   "vault-log": {
     linux: "08fd29462eae2e81cc064893121cb38d81788604c303ee642dbd327b1b09b1b6",
     win32: "89ce200fc7fe4b8d98944b96f18a815b4bcc3883d8d657c508e7c73d6ed9697e",

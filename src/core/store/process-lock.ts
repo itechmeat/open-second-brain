@@ -24,7 +24,7 @@
  *    {@link STORE_LOCK_STALE_MS}.
  *
  *   One lock rules age out entirely ({@link ProcessLockOptions.unknownHolderIsLive},
- *   the anticipatory refresh queue's worker): there a live pid whose start
+ *   the locks of the capture outbox): there a live pid whose start
  *   identity cannot be read counts as held for as long as it runs. An
  *   unreadable record keeps the age rule under that option too.
  *
@@ -50,10 +50,19 @@ import {
   lockWaitAllowanceLeft,
   lockWaitAllowanceNote,
   spendLockWait,
+  withLockWaitReserve,
 } from "../lock-wait-allowance.ts";
 import { processAlive } from "../runtime/process-alive.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
-import { holderLiveness, type HolderProbes } from "./holder-liveness.ts";
+import {
+  HOLDER_SUFFIX,
+  holderLiveness,
+  type HolderProbes,
+  parseHolder,
+  type ProcessLockHolder,
+  processLockHolderSeen,
+  type ProcessLockHolderSeen,
+} from "./holder-liveness.ts";
 import { STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
@@ -62,37 +71,13 @@ const HOLDER_PROBES: HolderProbes = {
   identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
 };
 
-/** Suffix of the holder file beside the lock target. */
-const HOLDER_SUFFIX = ".holder";
-
 /** Upper bound of one sleep between attempts. */
 const RETRY_SLEEP_MAX_MS = 100;
-
-interface ProcessLockHolder {
-  readonly pid: number;
-  readonly started: string | null;
-  readonly at: number;
-  readonly token: string;
-}
 
 type HolderSeen =
   | { readonly kind: "absent" }
   | { readonly kind: "record"; readonly holder: ProcessLockHolder }
   | { readonly kind: "unreadable"; readonly mtimeMs: number };
-
-/** What the holder file of a lock says, for a caller that judges it itself: no record, a record, or one that cannot be read. */
-export type ProcessLockHolderSeen =
-  | { readonly kind: "absent" }
-  | {
-      readonly kind: "record";
-      readonly holder: {
-        readonly pid: number;
-        /** The holder's start identity as it recorded it; null when it recorded none. */
-        readonly started: string | null;
-        readonly at: number;
-      };
-    }
-  | { readonly kind: "unreadable" };
 
 export interface ProcessLockOptions {
   /** What the refusal calls the lock ("dream pass lock"). */
@@ -114,26 +99,13 @@ export interface ProcessLockOptions {
   readonly unknownHolderIsLive?: true;
 }
 
-let ownStartIdentity: string | null | undefined;
+let ownStartIdentity: string | null = null;
 
-/** This process's start identity, read once per process. */
-function selfIdentity(): string | null {
-  if (ownStartIdentity === undefined) ownStartIdentity = processStartIdentity(process.pid);
-  return ownStartIdentity;
-}
-
-function parseHolder(text: string): ProcessLockHolder | null {
-  try {
-    const v = JSON.parse(text) as Record<string, unknown>;
-    const { pid, started, at, token } = v;
-    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
-    if (typeof at !== "number" || typeof token !== "string") return null;
-    if (started !== null && typeof started !== "string") return null;
-    return { pid, started, at, token };
-  } catch {
-    return null;
-  }
-}
+/**
+ * This process's start identity, read once. A look that was cut short leaves
+ * none, so the next lock asks again; what cannot be read at all its reader keeps.
+ */
+const selfIdentity = (): string | null => (ownStartIdentity ??= processStartIdentity(process.pid));
 
 function readHolder(path: string): HolderSeen {
   let text: string;
@@ -189,9 +161,13 @@ export function acquireProcessLock(
   const budgetMs = options.budgetMs ?? resolveLockWaitBudgetMs();
   const unknownHolderIsLive = options.unknownHolderIsLive === true;
   const holderPath = `${lockTarget}${HOLDER_SUFFIX}`;
+  // Read once, and before the mutex: it can cost an external query, which each
+  // try would ask again where it has no answer, and a process that holds the
+  // mutex meanwhile without a record looks like none to the others.
+  const identity = selfIdentity();
   const record = (): ProcessLockHolder => ({
     pid: process.pid,
-    started: selfIdentity(),
+    started: identity,
     at: now(),
     token: randomBytes(16).toString("hex"),
   });
@@ -218,7 +194,7 @@ export function acquireProcessLock(
     );
     if ("token" in answer) {
       const token = answer.token;
-      return () => {
+      const remove = (): void =>
         withLocalLock(
           lockTarget,
           () => {
@@ -227,6 +203,16 @@ export function acquireProcessLock(
           },
           budgetMs,
         );
+      return () => {
+        // The record names a process that may live on, so a release is not
+        // refused for what the work before it waited.
+        try {
+          remove();
+        } catch (err) {
+          const busy = (err as NodeJS.ErrnoException).code === "ELOCKED";
+          if (!busy || lockWaitAllowanceLeft() === null) throw err;
+          withLockWaitReserve(remove);
+        }
       };
     }
     const waited = Date.now() - started;
@@ -271,29 +257,7 @@ export function processLockHeld(lockTarget: string, now: () => number = Date.now
   return !abandoned(seen, now(), false);
 }
 
-/**
- * What the holder file of the lock named by `lockTarget` says, read only
- * and without judging it: no record (`absent`), a record (its pid, its
- * start identity as it recorded it, and when it was taken), or a record
- * that cannot be read. Never throws and takes nothing: for a path that
- * must stay cheap (a hook's, where the holder's exact check can cost an
- * external query) and leaves the judgement to its caller or a worker.
- * Unknown is reported as what it is.
- */
+/** {@link processLockHolderSeen} with this process's look at the file. */
 export function readProcessLockHolder(lockTarget: string): ProcessLockHolderSeen {
-  let text: string;
-  try {
-    text = readFileSync(`${lockTarget}${HOLDER_SUFFIX}`, "utf8");
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "ENOENT"
-      ? { kind: "absent" }
-      : { kind: "unreadable" };
-  }
-  const holder = parseHolder(text);
-  return holder === null
-    ? { kind: "unreadable" }
-    : {
-        kind: "record",
-        holder: { pid: holder.pid, started: holder.started, at: holder.at },
-      };
+  return processLockHolderSeen(lockTarget, (path) => readFileSync(path, "utf8"));
 }

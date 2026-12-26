@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { nestedCommand } from "../../src/cli/command-manifest.ts";
 import { readExcerptSection } from "../../src/core/sources/provenance/capture-scope.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../src/core/brain/path-constants.ts";
+import { hashFile } from "../../src/core/sources/ingest/content-manifest.ts";
 import { PAYLOAD_UNPARSEABLE_MESSAGE } from "../../src/core/brain/payload-json.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -255,7 +256,7 @@ describe("o2b brain distill - quote check and capture scope", () => {
       { env },
     );
     expect(res.returncode).toBe(0);
-    expect(res.stdout.trimEnd()).toEndWith(" [quotes verified:1 unquoted:0]");
+    expect(res.stdout.trimEnd()).toEndWith(" [quotes verified:1 unquoted:0] [blocks cited:1/1]");
   });
 
   test("--json carries capture_scope and quotes", async () => {
@@ -282,6 +283,51 @@ describe("o2b brain distill - quote check and capture scope", () => {
     expect(out.quotes.verified_in_block).toBe(1);
     expect(out.quotes.unquoted).toBe(1);
     expect(out.quotes.findings).toHaveLength(1);
+  });
+
+  test("a source with marked blocks adds their share to the human line and to --json", async () => {
+    const blocks = Array.from({ length: 10 }, (_, at) => `Paragraph ${at}. ^b${at}\n`);
+    writeFileSync(join(vault, "Articles", "marked.md"), blocks.join("\n"), "utf8");
+    const claims = JSON.stringify([
+      ...["b0", "b1", "b2", "b3"].map((block) => ({ text: `About ${block}.`, block })),
+      { text: "About nothing there.", block: "nowhere" },
+    ]);
+    const args = ["brain", "distill", "Articles/marked.md", "--claims", claims, "--vault", vault];
+    const human = await runCli(args, { env });
+    expect(human.returncode).toBe(0);
+    const [page] = distillationPages();
+    expect(human.stdout).toBe(
+      `distilled 5 claim(s) -> ${BRAIN_DISTILLATIONS_REL}/${page} [blocks cited:4/10]\n`,
+    );
+    const json = await runCli([...args, "--json"], { env });
+    expect(json.returncode).toBe(0);
+    expect((JSON.parse(json.stdout) as { coverage: unknown }).coverage).toEqual({
+      blocks: 10,
+      cited: 4,
+      percent: 40,
+      uncited: ["b4", "b5", "b6", "b7", "b8", "b9"],
+      uncited_total: 6,
+      unknown: ["nowhere"],
+    });
+  });
+
+  test("--json of a source without marked blocks is the one of before", async () => {
+    const claims = JSON.stringify([{ text: "A claim.", block: "b1" }]);
+    const res = await runCli(
+      ["brain", "distill", "Articles/src.md", "--claims", claims, "--vault", vault, "--json"],
+      { env },
+    );
+    expect(res.returncode).toBe(0);
+    const [page] = distillationPages();
+    expect(JSON.parse(res.stdout)).toStrictEqual({
+      ok: true,
+      distillation_path: `${BRAIN_DISTILLATIONS_REL}/${page}`,
+      created: true,
+      claim_count: 1,
+      source_hash: hashFile(join(vault, "Articles", "src.md")),
+      trust: "trusted",
+      capture_scope: "full-local",
+    });
   });
 
   test("a clean trusted run keeps its human line exactly", async () => {

@@ -24,6 +24,8 @@ import type {
 export interface RequestIdentity {
   readonly agent: string;
   readonly via: "token" | "shared-key";
+  /** Set for a token whose stored record allows reading only, never for any other caller. */
+  readonly readOnly?: true;
 }
 
 /** The vault, config and checkout a server is built for. */
@@ -81,6 +83,8 @@ export interface McpAssembly<R extends TransportRuntime = TransportRuntime> {
     vault: string | null,
     reach: TransportReach,
   ): JsonRpcResponse;
+  /** Remember the shipped paths of the code just loaded: the first server may come much later. */
+  rememberPackagePaths(): void;
 }
 
 /** The two error answers a transport builds itself. */

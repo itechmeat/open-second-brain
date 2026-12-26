@@ -28,6 +28,7 @@ import { dirname, join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
+import { CoreFolderError } from "../../path-safety.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 
 import { fnv1aHex } from "../feedback.ts";
@@ -54,11 +55,11 @@ export const CO_ACCESS_MIN_COUNT = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function activationDir(vault: string | null): string {
-  return join(activationRoot(vault), ACTIVATION_EVENTS_DIR);
+  return activationPath(vault, ACTIVATION_EVENTS_DIR);
 }
 
 export function activationStatePath(vault: string | null): string {
-  return join(activationRoot(vault), ACTIVATION_STATE_FILE);
+  return activationPath(vault, ACTIVATION_STATE_FILE);
 }
 
 const ACTIVATION_EVENTS_DIR = "activation";
@@ -67,13 +68,14 @@ const ACTIVATION_STATE_FILE = "activation-state.json";
 const ACTIVATION_SEARCH_DIR = "search";
 
 /**
- * The folder both live in: `Brain/search/` on a legacy machine, else this
- * machine's state for the vault (`state/machine-state.ts`): the switched
- * machine's device-local folder, or one folder per bare vault, so two bare
- * vaults on one machine never boost each other's paths.
+ * A path below the folder both live in: `Brain/search/` on a legacy machine,
+ * else this machine's state for the vault (`state/machine-state.ts`): the
+ * switched machine's device-local folder, or one folder per bare vault, so two
+ * bare vaults on one machine never boost each other's paths. The builder
+ * judges the whole path, so a link of any part of it is seen.
  */
-function activationRoot(vault: string | null): string {
-  return machineStatePath(vault, BRAIN_ROOT_REL, ACTIVATION_SEARCH_DIR);
+function activationPath(vault: string | null, ...names: string[]): string {
+  return machineStatePath(vault, BRAIN_ROOT_REL, ACTIVATION_SEARCH_DIR, ...names);
 }
 
 /**
@@ -83,15 +85,16 @@ function activationRoot(vault: string | null): string {
  */
 export function recordAccessEvent(vault: string | null, event: ActivationAccessEvent): string {
   if (vault !== null) assertVaultIdentityForWrite(vault);
-  const dir = activationDir(vault);
-  mkdirSync(dir, { recursive: true });
   const bounded: ActivationAccessEvent = {
     ts: event.ts,
     queryHash: event.queryHash,
     paths: event.paths.slice(0, ACCESS_EVENT_PATHS_CAP),
   };
   const body = JSON.stringify(bounded, null, 2) + "\n";
-  const file = join(dir, `${bounded.ts}-${fnv1aHex(body)}.json`);
+  const file = activationPath(vault, ACTIVATION_EVENTS_DIR, `${bounded.ts}-${fnv1aHex(body)}.json`);
+  // Judged before the event is written: a refused state leaves no event behind.
+  activationStatePath(vault);
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
   writeActivationState(vault, computeActivationState(loadAccessEvents(vault)));
   return file;
@@ -99,7 +102,13 @@ export function recordAccessEvent(vault: string | null, event: ActivationAccessE
 
 /** Load all retained access events, sorted by ts then filename. */
 export function loadAccessEvents(vault: string | null): ActivationAccessEvent[] {
-  const dir = activationDir(vault);
+  let dir: string;
+  try {
+    dir = activationDir(vault);
+  } catch (err) {
+    if (err instanceof CoreFolderError) return [];
+    throw err;
+  }
   let files: string[];
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".json"));
@@ -251,10 +260,8 @@ export function readActivationState(vault: string | null): ActivationState | nul
  * "off" when no derived file exists, else a hash of its content.
  */
 export function activationStateFingerprint(vault: string | null): string {
-  const path = activationStatePath(vault);
-  if (!existsSync(path)) return "off";
   try {
-    return fnv1aHex(readFileSync(path, "utf8"));
+    return fnv1aHex(readFileSync(activationStatePath(vault), "utf8"));
   } catch {
     return "off";
   }
@@ -283,6 +290,8 @@ export function sweepActivationEvents(
   const cutoff = opts.nowMs - retentionDays * DAY_MS;
 
   const dir = activationDir(vault);
+  // Judged before the first removal: a refused state leaves every event.
+  activationStatePath(vault);
   let files: string[];
   try {
     files = readdirSync(dir)
@@ -305,11 +314,21 @@ export function sweepActivationEvents(
 
   fresh.sort((a, b) => a.ts - b.ts || a.f.localeCompare(b.f));
   const overflow = fresh.length > maxEvents ? fresh.slice(0, fresh.length - maxEvents) : [];
-  const keep = fresh.slice(Math.max(0, fresh.length - maxEvents));
 
+  const skipped: Array<{ name: string; reason: string }> = [];
   for (const x of [...expired, ...overflow]) {
-    rmSync(join(dir, x.f), { force: true });
+    try {
+      rmSync(activationPath(vault, ACTIVATION_EVENTS_DIR, x.f), { force: true });
+    } catch (err) {
+      // Each event by itself: one that cannot go does not end the pass.
+      skipped.push({ name: x.f, reason: (err as Error).message });
+    }
   }
+  const removed = expired.length + overflow.length - skipped.length;
   writeActivationState(vault, computeActivationState(loadAccessEvents(vault)));
-  return Object.freeze({ removed: expired.length + overflow.length, kept: keep.length });
+  return Object.freeze({
+    removed,
+    kept: files.length - removed,
+    ...(skipped.length > 0 ? { skipped: Object.freeze(skipped) } : {}),
+  });
 }

@@ -9,10 +9,13 @@
  */
 
 import {
+  forwarderBinaryOf,
   loadSharedListener,
   loadSharedLock,
+  loadSharedProtocol,
   loadSharedWatchModule,
   pathsBeside,
+  prepareSharedFolder,
   privateFolder,
   SHARED_GC_TIMER_ENV,
   SHARED_STAND_IN_ENV,
@@ -23,7 +26,7 @@ import {
 } from "../core/serving/index.ts";
 import { searchConfigOperations } from "./helpers.ts";
 import type { McpAssembly, TransportRuntime } from "../core/serving/index.ts";
-import { mkdirSync, unlinkSync } from "node:fs";
+import { realpathSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,13 +34,28 @@ import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts"
 import { MissingOperationError } from "../core/paths/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { parseFlags } from "./argparse.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../core/runtime/index.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 export { privateFolder };
 
-/** The code root this CLI runs from (`<root>/src/cli/mcp-shared.ts`). */
-export const SHARED_CODE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+/**
+ * The code root this CLI runs from (`<root>/src/cli/mcp-shared.ts`). On
+ * Windows in the one form the system has for it, as the forwarder names it: a
+ * short name, a link or other letters would split one install in two.
+ */
+export const SHARED_CODE_ROOT = codeRoot();
+
+function codeRoot(): string {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  if (process.platform !== "win32") return root;
+  try {
+    return realpathSync.native(root);
+  } catch {
+    return root; // a drive that cannot say it: every command still runs
+  }
+}
 
 function pathsFor(flags: Record<string, unknown>, argv: string[]): SharedPaths {
   const socket = flags["socket"] as string | undefined;
@@ -64,6 +82,19 @@ function stamp(line: string): string {
   return `${new Date().toISOString()} ${line}\n`;
 }
 
+/**
+ * The exit code of a start that cannot serve on this machine (the folder, no
+ * locks, no address): the forwarder then runs its session as a process of its own at once
+ * (`native/forward`), without trying again.
+ */
+export const SHARED_NOT_SERVED_EXIT = 2;
+
+/**
+ * The exit code of a start that waited in vain for the place of a process
+ * that answers nobody: the forwarder may try again within its time.
+ */
+export const SHARED_NO_PLACE_EXIT = 3;
+
 /** The exit code of a held process (the watch service's) that handed over and served its last session. */
 export const SHARED_HANDED_OVER_EXIT = 75;
 
@@ -76,19 +107,51 @@ export interface RunSharedOptions {
   readonly configPath: string;
   readonly watch: SharedWatchFlag;
   /**
-   * When another shared process holds the lock, ask it to hand over and
-   * take its place (the watch service's start); else exit 0 at once.
+   * When a process a session started serves already, ask it to hand over
+   * and take its place (the watch service's start); else exit 0.
    */
   readonly takeOver: boolean;
   /** One line of the process log, without its time stamp. */
   readonly log: (line: string) => void;
+  /**
+   * What this process inherited, as the forwarder that started it read it (its
+   * line of JSON). Absent for a start of another kind (the watch service's),
+   * which asks the installed forwarder.
+   */
+  readonly surroundings?: string;
+}
+
+/** The longest wait for the forwarder's answer about what this process inherited. */
+const SURROUNDINGS_MS = 5000;
+
+/**
+ * What this process inherited, by the installed forwarder run as its child: a
+ * child inherits the same, and the program that reads a session's facts is the
+ * one that reads these. Empty without an answer, and then no session is served.
+ */
+async function askInherited(): Promise<string> {
+  const program = forwarderBinaryOf(SHARED_CODE_ROOT);
+  if (program === null) return "";
+  try {
+    const child = Bun.spawn([program, "--surroundings"], {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: SURROUNDINGS_MS,
+      windowsHide: true,
+    });
+    const text = await new Response(child.stdout).text();
+    return (await child.exited) === 0 ? text : "";
+  } catch {
+    return ""; // none is installed, or it cannot run here
+  }
 }
 
 /**
  * Run the shared process on `paths` until it stops: the lock, the server,
  * the watch module, the signal drain. Exit codes: 0 stopped (or another
- * process holds the lock and `takeOver` is off); 2 not served (the folder
- * or `flock`); 78 a held watch module that cannot run on this machine's
+ * process serves already); {@link SHARED_NOT_SERVED_EXIT};
+ * {@link SHARED_NO_PLACE_EXIT}; 78 a held watch module that cannot run on this machine's
  * configuration; {@link SHARED_HANDED_OVER_EXIT} a held process that
  * handed over and served its last session (its unit starts it again).
  */
@@ -121,11 +184,20 @@ export interface McpSharedOps {
     socketPath: string,
     request: object,
   ) => Promise<Record<string, unknown> | null>;
-  readonly ensurePrivateFolder: (dir: string) => boolean;
+  readonly SHARED_NOT_SERVED_EXIT: number;
   readonly privateFolder: (dir: string) => boolean;
   readonly SHARED_CODE_ROOT: string;
   readonly watchServicePaths: (configPath: string) => SharedPaths;
   readonly runSharedProcess: (opts: RunSharedOptions) => Promise<number>;
+}
+
+/** Take what belongs to one session out of this process; the answer puts it back. */
+function dropSession(): () => void {
+  const taken = SHARED_SESSION_ONLY_ENV.map((name) => [name, process.env[name]] as const);
+  for (const [name] of taken) delete process.env[name];
+  return () => {
+    for (const [name, value] of taken) if (value !== undefined) process.env[name] = value;
+  };
 }
 
 export async function runSharedProcess(
@@ -137,37 +209,36 @@ export async function runSharedProcess(
   delete process.env[SHARED_GC_TIMER_ENV];
   const standIn = process.env[SHARED_STAND_IN_ENV] === "1";
   delete process.env[SHARED_STAND_IN_ENV];
-  if (!privateFolder(paths.dir)) {
-    log(`server: ${paths.dir} is not a folder only this user can enter; not serving`);
-    return 2;
+  const problem = await prepareSharedFolder(paths.dir);
+  if (problem !== null) {
+    log(`server: ${problem}; not serving`);
+    return SHARED_NOT_SERVED_EXIT;
   }
-  const { takeSharedLock } = await loadSharedLock();
-  let lock = await takeSharedLock(paths.lock);
-  if (lock === "held" && opts.takeOver) {
-    const answer = await control(paths.socket, { o2b_control: "handover" });
-    log(
-      answer === null
-        ? "server: the process that holds the lock does not answer; waiting for its lock"
-        : `server: pid ${String(answer["pid"])} (${String(answer["version"])}) handed over; ` +
-            `it serves its ${String(answer["connections"])} session(s) until they end`,
-    );
-    const end = Date.now() + 5000;
-    while (lock === "held" && Date.now() < end) {
-      // oxlint-disable-next-line no-await-in-loop -- waiting for the old process to let go
-      await Bun.sleep(50);
-      // oxlint-disable-next-line no-await-in-loop
-      lock = await takeSharedLock(paths.lock);
-    }
-  }
-  if (lock === "held") {
-    log("server: another shared server holds the lock; exiting");
+  const asService = standIn ? "stand-in" : "yes";
+  const { takePlace } = await loadSharedLock();
+  const place = await takePlace({
+    lockPath: paths.lock,
+    ask: (request, timeoutMs) => sharedControlRequest(paths.socket, request, timeoutMs),
+    watchService: opts.takeOver ? asService : "no",
+    log,
+  });
+  if (place.kind === "answered") {
+    log(`server: pid ${String(place.pid)} serves already; exiting`);
     return 0;
   }
-  if (lock === "unavailable") {
-    log("server: no flock on this platform; not serving");
-    return 2;
+  if (place.kind === "late") {
+    log("server: another process has the place and answers nobody; exiting");
+    return SHARED_NO_PLACE_EXIT;
   }
-  const held = lock;
+  if (place.kind === "unavailable") {
+    log(`server: no lock can be taken: ${place.cause}; not serving`);
+    return SHARED_NOT_SERVED_EXIT;
+  }
+  const held = place.lock;
+  // It serves every session from here on, and is none of them. A start that
+  // cannot serve after all leaves its caller as it was: the watch service
+  // then runs by itself.
+  const restoreSession = dropSession();
   try {
     // Holding the lock, no other shared server for this key listens, so a
     // socket file left here is a dead one's or one that handed over.
@@ -180,10 +251,13 @@ export async function runSharedProcess(
     const faults = installMcpFaultGuard();
     try {
       const { loadMcpAssembly, resolveMcpLaunch } = ops;
-      const { startSharedServer } = await loadSharedListener();
+      const { startSharedServer, SharedAddressError } = await loadSharedListener();
+      const { readSurroundings } = await loadSharedProtocol();
       const { installMcpSignalDrain } = await import("./mcp-drain.ts");
-      const { setOriginChannel, ORIGIN_CHANNEL } = await import("../core/origin-channel.ts");
+      const { isOriginChannel, ORIGIN_CHANNEL, originChannelStamp, setOriginChannel } =
+        await import("../core/origin-channel.ts");
       const { pulseWatchModule, WatchModuleConfigError } = await loadSharedWatchModule();
+      const callersChannel = originChannelStamp();
       setOriginChannel(ORIGIN_CHANNEL.mcpTool);
       const ownEnv = { ...process.env };
       const idleExitS = resolveMcpSharedIdleExitS(configPath, (raw) =>
@@ -193,6 +267,10 @@ export async function runSharedProcess(
         opts.watch === "off"
           ? undefined
           : pulseWatchModule({ mode: opts.watch, configPath, env: ownEnv, log });
+      const surroundings = readSurroundings(opts.surroundings ?? (await askInherited()));
+      if (surroundings === null) {
+        log("server: what this process inherited is not known; every session gets its own server");
+      }
       let handle: Awaited<ReturnType<typeof startSharedServer>>;
       try {
         handle = await startSharedServer({
@@ -204,6 +282,7 @@ export async function runSharedProcess(
           idleExitMs: idleExitS * 1000,
           log,
           ownEnv,
+          surroundings,
           resolveLaunch: resolveMcpLaunch,
           held: opts.watch === "held",
           standIn,
@@ -237,6 +316,12 @@ export async function runSharedProcess(
           },
         });
       } catch (err) {
+        if (err instanceof SharedAddressError) {
+          log(`server: no session can reach ${paths.socket}: ${err.message}; not serving`);
+          restoreSession();
+          if (isOriginChannel(callersChannel)) setOriginChannel(callersChannel);
+          return SHARED_NOT_SERVED_EXIT;
+        }
         if (!(err instanceof WatchModuleConfigError)) throw err;
         log(`server: the watch service cannot run here: ${err.message}`);
         try {
@@ -300,6 +385,7 @@ async function serve(flags: Record<string, unknown>, ops: McpAssemblyOps): Promi
     log(`server: --watch ${JSON.stringify(watchFlag)} is not held, auto or off`);
     return 2;
   }
+  const surroundings = flags["surroundings"];
   return await runSharedProcess(
     {
       paths: pathsBeside(resolve(socketFlag)),
@@ -307,6 +393,7 @@ async function serve(flags: Record<string, unknown>, ops: McpAssemblyOps): Promi
       watch: watchFlag,
       takeOver: watchFlag === "held",
       log,
+      ...(typeof surroundings === "string" ? { surroundings } : {}),
     },
     ops,
   );
@@ -324,6 +411,7 @@ export async function cmdMcpShared(argv: string[], ops: McpAssemblyOps): Promise
     socket: { type: "string" },
     config: { type: "string" },
     watch: { type: "string" },
+    surroundings: { type: "string" },
     json: { type: "boolean" },
   });
   if (sub === "serve") return await serve(flags, ops);
@@ -350,6 +438,9 @@ export async function cmdMcpShared(argv: string[], ops: McpAssemblyOps): Promise
           `handed over ${yes(answer["handed_over"])}, ` +
           `watch module ${typeof watch?.state === "string" ? watch.state : "none"}`,
         `connections ${connections.length}, served ${String(answer["served_total"])}, refused ${String(answer["refused_total"])}`,
+        ...((answer["refusals"] as Array<Record<string, unknown>> | undefined) ?? []).map(
+          (r) => `  refused ${String(r["at"])} ${String(r["reason"])}: ${String(r["message"])}`,
+        ),
         ...connections.map((c) =>
           `  ${String(c["id"])} scope ${String(c["scope"])} harness ${String(c["harness"] ?? "-")} cwd ${String(c["cwd"])} ${String(c["transport"] ?? "")}`.trimEnd(),
         ),
@@ -361,14 +452,4 @@ export async function cmdMcpShared(argv: string[], ops: McpAssemblyOps): Promise
     "usage: o2b mcp shared <serve|status|drain|handover> [--socket <path>] [--config <path>]\n",
   );
   return 2;
-}
-
-/** Make the socket folder: 0700, this user's (the forwarder does the same). */
-export function ensurePrivateFolder(dir: string): boolean {
-  try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-  } catch {
-    return false;
-  }
-  return privateFolder(dir);
 }

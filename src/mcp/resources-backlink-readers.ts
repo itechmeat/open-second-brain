@@ -6,7 +6,7 @@
 
 import type { BacklinkRef } from "../core/brain/link-graph/index.ts";
 import { normaliseWikilinkTarget } from "../core/brain/wikilink.ts";
-import { recordRefs } from "../core/brain/log-events-at-reach.ts";
+import { recordShown } from "../core/brain/log-events-at-reach.ts";
 import { deliveryRelForBrainArtifact, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
@@ -39,11 +39,12 @@ export function readBacklinks(
   const index = policy.buildBacklinkIndex(ctx.vault, view.ownerScope, {
     policy,
     withholdsPrivate: view.refs.withholdsPrivate === true,
+    refs: view.refs,
   });
   // Every spelling the target answers to across its retirement: a
   // retired reserved record is otherwise asked as `pref-x`, which names
-  // no page once `ret-x` is the one on disk.
-  const targetVisible = view.refs.row(...recordRefs(target));
+  // no page once `ret-x` is the one on disk. `recordShown` picks the page.
+  const targetVisible = recordShown(view.refs, target);
   const refs = targetVisible
     ? (index.get(target) ?? []).filter((ref) => view.refs.visible(ref.source))
     : [];

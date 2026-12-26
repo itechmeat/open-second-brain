@@ -1,7 +1,9 @@
 #!/usr/bin/env -S bun
 import { defaultConfigPath } from "../src/core/config.ts";
 /**
- * SessionEnd hook: the end of a session's work lines on the pulse board.
+ * The end of a session's work lines on the pulse board: a part of the end
+ * of a session, started by the worker of `session-capture.ts`, or by the
+ * host itself where an older hooks file names it.
  *
  * Work lines are kept per project and session (design D11). When a main
  * session ends, this hook appends one `pulse-session-end` record naming
@@ -16,19 +18,23 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *      hooks share (`sessionStamp`): `OPEN_SECOND_BRAIN_SESSION_ID` when it
  *      is set, else the payload's `session_id`. No identity: nothing.
  *   3. The project is resolved from the payload `cwd`, as the server
- *      resolves it from its launch folder; its id is read from the
+ *      resolves it from its launch folder, or is the one the worker
+ *      recorded when that folder is gone; its id is read from the
  *      board's snapshot, refreshed within the hooks' lock budget.
  *
  * Guarantees:
  *   - IT WRITES ONLY THE END RECORD: the one record a hook writes, of the
  *     one kind. A second end record of one session changes nothing.
  *   - BOUNDED: every store lock it takes waits at most the hooks' lock
- *     budget (250 ms); a lock held longer is given up and audited, and the
- *     session's block then leaves by the four-hour rule.
+ *     budget (250 ms); a lock held longer is given up and audited. The
+ *     worker then runs the end again; behind a host's own start the
+ *     session's block leaves by the four-hour rule.
  *   - FAIL-OPEN: it prints nothing (a session end carries no context) and
  *     never blocks the end. No store, or a machine not on it: nothing. Any
  *     other failure is one line in the device-local hook audit (the
- *     vault's hook audit when no store can be inspected).
+ *     vault's hook audit when no store can be inspected, none when no
+ *     vault is known either), and for the worker an exit code as well
+ *     (`lib/session-end-part.ts`).
  */
 
 import { sessionStamp } from "../src/core/text/index.ts";
@@ -41,8 +47,14 @@ import {
   noteMissingPulseOperation,
 } from "../src/core/maintenance/pulse-operations.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
+import { resolveHookTarget, targetOfWaitingEvent } from "./lib/hook-vault.ts";
+import { armProcessCeiling } from "./lib/process-ceiling.ts";
+import {
+  answerFailure,
+  endPartCeiling,
+  goneProjectIn,
+  runsAsEndPart,
+} from "./lib/session-end-part.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
@@ -67,10 +79,11 @@ function audit(vault: string | null, action: string, details: Record<string, unk
 }
 
 async function main(): Promise<void> {
-  armHookLockWait("end");
+  // No host waits for a part the worker started: only the short wait of each lock counts.
+  if (!runsAsEndPart()) armHookLockWait("end");
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({
-    ceilingMs: resolveHookCeilingMs(),
+    ...endPartCeiling(),
     onExpire: () => audit(auditVault, "hook_ceiling_exceeded", {}),
   });
   try {
@@ -88,18 +101,24 @@ async function main(): Promise<void> {
     });
     if (session === null) return;
 
-    const target = resolveHookTarget();
+    const target = runsAsEndPart() ? targetOfWaitingEvent() : resolveHookTarget();
     if (target === null) return;
     const vault = target.hasVault ? target.vault : null;
     auditVault = vault;
     try {
-      const { pulseEarlierProjectOf, pulseProjectOf, pulseSessionEnd } = await openPulse().call();
+      const { pulseEarlierProjectOf, pulseGoneProjectOf, pulseProjectOf, pulseSessionEnd } =
+        await openPulse().call();
       const cwd =
         typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
+      const gone = goneProjectIn(payload);
       pulseSessionEnd({
         caller: {
-          project: pulseProjectOf(cwd, vault, PULSE_HOST_FACTS),
-          earlier: pulseEarlierProjectOf(cwd, vault, PULSE_HOST_FACTS),
+          ...(gone === undefined
+            ? {
+                project: pulseProjectOf(cwd, vault, PULSE_HOST_FACTS),
+                earlier: pulseEarlierProjectOf(cwd, vault, PULSE_HOST_FACTS),
+              }
+            : pulseGoneProjectOf(gone, vault, PULSE_HOST_FACTS)),
           session,
           authority: "agent",
         },
@@ -111,12 +130,12 @@ async function main(): Promise<void> {
       audit(vault, "pulse_session_end", {
         error: err instanceof Error ? err.message : String(err),
       });
+      await answerFailure(err);
     }
   } finally {
     disarm();
   }
 }
 
-main().catch(() => {
-  // Never crash the runtime; the session ends whatever this hook does.
-});
+// Never crash the runtime; the session ends whatever this hook does.
+main().catch(answerFailure);

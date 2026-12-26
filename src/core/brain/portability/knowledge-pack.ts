@@ -48,11 +48,10 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, type Dirent } from "node:fs";
 import { join, posix, relative } from "node:path";
 
-import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
+import { assertPageNotLocked, atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import { EXCLUDED_DIRS, parseFrontmatterText } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { pageVisibility } from "../../paths/index.ts";
-import { hasPrivacyDenyMarker } from "../../paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import {
   omittedPageReferenceMatcher,
   readContentClass,
@@ -86,7 +85,7 @@ import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import { classifyRecoverability } from "../../paths/index.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath, retiredPath } from "../paths.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { closedToWriters, ensureInsideVault } from "../../path-safety.ts";
 import type { ViewFolderGuardPort } from "./graph.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
@@ -95,6 +94,8 @@ import {
   buildOkfSubsetBundle,
   collectOkfPages,
   importOkfBundle,
+  KNOWLEDGE_PACK_MANIFEST_FILENAME,
+  KNOWLEDGE_PACK_PREFERENCES_FILENAME,
   OKF_MANIFEST_FILENAME,
   OKF_PRODUCER,
   OKF_REVIEW_REL,
@@ -114,6 +115,7 @@ import {
 } from "./pack-stamp.ts";
 import {
   PREFERENCE_RESTORE_MEMBERS,
+  preferenceSlugOfId,
   restorePreferences,
   type PreferenceRestoreFailureRecord,
   type PreferenceRestorePolicy,
@@ -168,10 +170,6 @@ const KNOWLEDGE_PACK_KINDS: ReadonlyArray<string> = spellingsOf("knowledgePackKi
  * and one uninstall key, and a pack built before it still verifies.
  */
 const KNOWLEDGE_PACK_DIGEST_KIND = SHORT_NAME_SPELLINGS.knowledgePackKind.released;
-/** Bundle-relative filename of the pack manifest. Not itself hashed: it holds the hashes. */
-export const KNOWLEDGE_PACK_MANIFEST_FILENAME = "knowledge-pack.json";
-/** Bundle-relative filename of the carried preference rows. */
-export const KNOWLEDGE_PACK_PREFERENCES_FILENAME = "preferences.json";
 /** Agent recorded on the audit line when the caller supplies none. */
 export const KNOWLEDGE_PACK_DEFAULT_AGENT = "knowledge-pack";
 
@@ -451,7 +449,7 @@ export function selectKnowledgePack(
     }
     const codes = exportWarnings(page.body, page.path);
     if (codes.length > 0) warnings.push({ kind: "page", id: page.path, reasons: codes });
-    pages.push({ ...page, frontmatter: stripOkfMachinery(page.frontmatter) });
+    pages.push({ ...page, frontmatter: stripOkfMachinery(page.frontmatter), locked: false });
   }
 
   const unmatched = selection.filter((raw) => !matched.has(raw));
@@ -519,13 +517,10 @@ function preferenceOwner(vault: string, id: string, policy: PackReadPort): strin
 }
 
 function pageBlockReason(page: OkfPage): KnowledgePackBlockReason | null {
-  if (pageVisibility(page.frontmatter).length > 0) return "visibility";
-  // An informal privacy marker (`access: private` and its siblings) denies
-  // a remote read just as the reserved token does
-  // (paths/privacy-markers.ts), so a marker-only page - which declares no
-  // `visibility:` at all - is blocked under the same reason rather than
-  // shipped with its body.
-  if (hasPrivacyDenyMarker(page.frontmatter)) return "visibility";
+  // Any declared token, an informal privacy marker (`access: private` and its
+  // siblings), and a declaration that cannot be read for certain: the same
+  // verdict a remote read is denied by (paths/privacy-markers.ts).
+  if (remoteDenyVisibilityTokens(page.frontmatter).length > 0) return "visibility";
   const owner = page.frontmatter["owner"];
   if (typeof owner === "string" && owner.trim() !== "") return "owner";
   // The reserved class joins the operator-set scopes: a page stamped
@@ -917,16 +912,14 @@ function rowText(row: unknown): {
   text: string;
 } {
   const r = asRecord(row) ?? {};
-  const id = typeof r["id"] === "string" ? r["id"] : "(no id)";
+  const rawId = typeof r["id"] === "string" ? r["id"] : "(no id)";
+  const slug = preferenceSlugOfId(rawId);
+  const id = slug === null ? rawId : `pref-${slug}`;
   const topic = typeof r["topic"] === "string" ? r["topic"] : null;
   const status = typeof r["status"] === "string" ? r["status"] : null;
   const principle = typeof r["principle"] === "string" ? r["principle"] : "";
   const body = typeof r["body"] === "string" ? r["body"] : "";
   return { id, topic, status, text: body === "" ? principle : `${principle}\n${body}` };
-}
-
-function slugOf(id: string): string | null {
-  return id.startsWith("pref-") && id.length > 5 ? id.slice(5) : null;
 }
 
 function safePreferencePath(vault: string, slug: string): string | null {
@@ -950,7 +943,7 @@ function preferenceConflicts(
   id: string,
   policy: PackReadPort,
 ): KnowledgePackConflict[] {
-  const slug = slugOf(id);
+  const slug = preferenceSlugOfId(id);
   if (slug === null) return [];
   const live = safePreferencePath(vault, slug);
   if (live !== null && policy.memoryPageNamed(vault, "preferences", `${id}.md`) !== null) {
@@ -1400,7 +1393,9 @@ export type KnowledgePackKeptReason =
    * changes, or the machine config that names the folder cannot be read;
    * `detail` of the entry says which.
    */
-  | "view_page";
+  | "view_page"
+  /** The page is locked by its owner, or cannot be read; `detail` says which. */
+  | "locked";
 
 export interface KnowledgePackUninstallPlan {
   readonly name: string;
@@ -1411,15 +1406,16 @@ export interface KnowledgePackUninstallPlan {
   readonly kept: ReadonlyArray<{
     readonly entry: KnowledgePackInstalledEntry;
     readonly reason: KnowledgePackKeptReason;
-    /** The refusal of a `view_page` entry, in words. */
+    /** The refusal of a `view_page` or `locked` entry, in words. */
     readonly detail?: string;
   }>;
   /** Paths actually removed this run (empty on a dry run). */
   readonly deleted: ReadonlyArray<string>;
   /**
-   * Preferences a confirmed run found but could not remove (the removal
-   * refused the path, for example a link leaving the vault, or the entry
-   * was already gone). Left in place and not counted as removed.
+   * Entries a confirmed run found but could not remove (the removal
+   * refused the path, for example a link leaving the vault, the owner locked
+   * the page since the plan, or the entry was already gone). Left in place
+   * and not counted as removed.
    */
   readonly refused: ReadonlyArray<string>;
   readonly snapshotRunId: string | null;
@@ -1484,6 +1480,14 @@ export function uninstallKnowledgePack(
     opts.policy.viewFolderRefusalWith(vault, path, "a pack uninstall", opts.platformDirsEnv, {
       configPath: opts.configPath,
     });
+  const lockRefusal = (path: string): string | null => {
+    try {
+      assertPageNotLocked(join(vault, path));
+      return null;
+    } catch (err) {
+      return (err as Error).message;
+    }
+  };
   const remove: KnowledgePackInstalledEntry[] = [];
   const kept: {
     entry: KnowledgePackInstalledEntry;
@@ -1500,8 +1504,10 @@ export function uninstallKnowledgePack(
       kept.push({ entry, reason: "edited" });
     } else {
       const detail = entry.kind === "page" ? viewRefusal(entry.path) : null;
-      if (detail === null) remove.push(entry);
-      else kept.push({ entry, reason: "view_page", detail });
+      const locked = entry.kind === "page" ? lockRefusal(entry.path) : null;
+      if (detail !== null) kept.push({ entry, reason: "view_page", detail });
+      else if (locked !== null) kept.push({ entry, reason: "locked", detail: locked });
+      else remove.push(entry);
     }
   }
 
@@ -1535,6 +1541,12 @@ export function uninstallKnowledgePack(
     BRAIN_SNAPSHOT_REASON.knowledgePackUninstall,
     () => {
       for (const entry of remove) {
+        // A rule of the store is no file, so its place on disk is not asked.
+        const stored = entry.kind === "preference" && fold !== null;
+        if (!stored && closedToWriters(vault, join(vault, entry.path))) {
+          refused.push(entry.path);
+          continue;
+        }
         if (entry.kind === "preference") {
           if (foldStale) {
             refused.push(entry.path);
@@ -1549,6 +1561,10 @@ export function uninstallKnowledgePack(
             continue;
           }
         } else {
+          if (lockRefusal(entry.path) !== null) {
+            refused.push(entry.path);
+            continue;
+          }
           rmSync(ensureInsideVault(join(vault, entry.path), vault), { force: true });
         }
         deleted.push(entry.path);

@@ -70,6 +70,8 @@ export interface RenderDigestOptions {
    * output is byte-identical to a vault without the gate.
    */
   readonly agentScope?: string;
+  /** Gives a rule the figures this reader may see; absent, the stored ones are shown. */
+  readonly ruleShown?: import("../rules/index.ts").RuleShown;
   /** The store pages that would sit in one legacy folder; supplied by the caller. */
   readonly storePagesIn: import("../rules/index.ts").RulesPagesGroup["storePagesIn"];
   /**

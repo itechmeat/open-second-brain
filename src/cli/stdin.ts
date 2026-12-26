@@ -19,11 +19,12 @@
  * the y/N prompt, then fails with `ReadableStream is locked` instead of
  * seeing the empty pipe the drained stdin is. A second call still refuses
  * (`Bun.stdin`'s body is single-consumption), exactly as before.
+ *
+ * The bytes are decoded once, all together: a pipe cuts them anywhere, also
+ * inside a character, and each half decoded by itself is lost.
  */
 export async function readStdinText(): Promise<string> {
-  let text = "";
-  for await (const chunk of Bun.stdin.stream()) {
-    text += typeof chunk === "string" ? chunk : Buffer.from(chunk as Uint8Array).toString("utf8");
-  }
-  return text;
+  const chunks: Buffer[] = [];
+  for await (const chunk of Bun.stdin.stream()) chunks.push(Buffer.from(chunk as Uint8Array));
+  return Buffer.concat(chunks).toString("utf8");
 }

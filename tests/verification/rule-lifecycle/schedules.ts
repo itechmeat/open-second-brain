@@ -13,6 +13,8 @@ export const RULE_ROWS = [
   "chainTip",
   "stateOnly",
   "strikeGate",
+  "stateAsOne",
+  "restoreMatches",
 ] as const;
 
 export type RuleRow = (typeof RULE_ROWS)[number];
@@ -25,6 +27,8 @@ export const MAX_STEPS: Readonly<Record<RuleRow, number>> = {
   chainTip: 3,
   stateOnly: 3,
   strikeGate: 3,
+  stateAsOne: 3,
+  restoreMatches: 5,
 };
 
 export type ScheduledAct = "deliver";
@@ -50,6 +54,8 @@ const DEFAULT_INITIAL: Readonly<Record<RuleRow, string>> = {
   chainTip: "d2",
   stateOnly: "base",
   strikeGate: "write-now",
+  stateAsOne: "base",
+  restoreMatches: "late-use",
 };
 
 const deliverTo = (record: string, reader = 1): ScheduledStep => ({
@@ -94,6 +100,9 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("retiredStays", "limitC", ["retire-agent", "merge-stale"]),
   schedule("retiredStays", "merge-owner", ["owner-reject", "merge-stale"]),
   schedule("retiredStays", "merge-owner-before", ["merge-stale", "owner-reject"]),
+  schedule("retiredStays", "restore", ["restore"], "retired"),
+  schedule("retiredStays", "restore-owner", ["owner-reject", "restore"]),
+  schedule("retiredStays", "restore-late-reject", ["retire-agent", "restore", "owner-reject"]),
   schedule("ownerWins", "status-left", ["owner-status", "pass-retire-agent"]),
   schedule("ownerWins", "status-right", ["pass-retire-agent", "owner-status"]),
   schedule("ownerWins", "words-left", ["owner-words", "agent-words"]),
@@ -109,6 +118,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     deliverTo("pass-retire-agent"),
   ]),
   schedule("ownerWins", "create-new", ["pass-retire-agent", "create"]),
+  schedule("ownerWins", "restore", ["owner-words", "pass-retire-agent", "restore"]),
   schedule("mergeOnce", "left", ["mergeA-shared", "mergeA-private", "mergeA-complete"]),
   schedule("mergeOnce", "right", ["mergeA-shared", "retryA"]),
   schedule("mergeOnce", "witness", ["mergeA-private", "retryA"]),
@@ -170,4 +180,26 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     ["strike-a-30", "strike-a-30t", "feedback-plain"],
     "write-later",
   ),
+  schedule("stateAsOne", "return", ["owner-reject", "owner-return", "pass-late"]),
+  schedule("stateAsOne", "return-first", ["owner-return", "owner-reject"]),
+  schedule("stateAsOne", "return-late-reject", ["owner-return", "pass-late", "owner-reject"]),
+  schedule("stateAsOne", "return-trial", ["owner-reject", "owner-return", "trial"]),
+  schedule(
+    "stateAsOne",
+    "return-deadline",
+    ["owner-return", "trial", "owner-deadline"],
+    "owner-rejected",
+  ),
+  schedule("stateAsOne", "deadline", ["trial", "owner-deadline", "trial-refresh"]),
+  schedule("stateAsOne", "expired", ["trial", "pass-late"]),
+  schedule("stateAsOne", "restore", ["trial", "pass-late", "owner-restore"]),
+  schedule("restoreMatches", "left", ["preview", "apply", "write"]),
+  schedule("restoreMatches", "right", ["preview", "owner-reject", "apply"]),
+  schedule("restoreMatches", "retired-again", ["preview", "retire-again", "apply", "write"]),
+  schedule("restoreMatches", "outdated", ["preview", "outdated-use", "apply"]),
+  schedule("restoreMatches", "lock-reject", ["preview", "apply", "owner-reject", "write"]),
+  schedule("restoreMatches", "lock-retired", ["preview", "apply", "retire-again", "write"]),
+  schedule("restoreMatches", "stopped", ["preview", "apply", "write-half", "apply", "write"]),
+  schedule("restoreMatches", "later-use", ["preview", "late-use", "preview"], "no-use"),
+  schedule("restoreMatches", "rejected", ["preview", "apply"], "owner-rejected"),
 ];

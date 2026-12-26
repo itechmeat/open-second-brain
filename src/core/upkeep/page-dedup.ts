@@ -31,6 +31,7 @@ import type {
   WikilinkRetargetPolicy,
 } from "../brain/notes/index.ts";
 import { normalizeForDedup } from "../text/index.ts";
+import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
 export interface PageRecord {
@@ -296,7 +297,8 @@ export interface MergePageResult {
  * same arguments leaves the merged-into pointer in place and yields
  * `wikilinksUpdated: 0` on the second call.
  *
- * Raises `MergeChainError` rather than writing when the secondary
+ * Raises when the canonical is private and the secondary is not, and
+ * `MergeChainError` rather than writing when the secondary
  * already points at a different canonical, or when the canonical
  * already resolves back through the secondary. Neither is reachable
  * from {@link findDuplicateCandidates} any more, which is the point: a
@@ -311,6 +313,16 @@ export function mergePage(
 ): MergePageResult {
   // Before the pointer lands: a policy value that cannot rewrite the links refuses the merge whole.
   requirePolicyOperations(policy, PAGE_MERGE_POLICY_MEMBERS, "mergePage");
+  // The pointer and the rewritten links would name a private page on open ones.
+  if (
+    logRefsNamePrivatePage(vault, [canonicalId]) &&
+    !logRefsNamePrivatePage(vault, [secondaryId])
+  ) {
+    throw new Error(
+      `nothing was merged, because ${canonicalId} is private and ${secondaryId} is not: ` +
+        `mark ${secondaryId} \`visibility: private\` as well, or remove one of the two`,
+    );
+  }
   // Also before it: a page that cannot be read may link to the secondary.
   const [unread] = policy.retargetWikilinks(vault, configPath, [{ from: secondaryId }], {
     policy,

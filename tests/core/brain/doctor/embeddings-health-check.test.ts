@@ -27,6 +27,7 @@ import {
   EMBEDDINGS_BACKLOG_CODE,
   EMBEDDINGS_CENSUS_UNRECORDED_CODE,
   EMBEDDINGS_HEALTH_UNMEASURED_CODE,
+  EMBEDDING_TEXT_WITHHELD_CODE,
   embeddingsHealthCheck,
   makeEmbeddingsHealthCheck,
   type EmbeddingsHealthProbe,
@@ -105,6 +106,7 @@ function run(
   probe: EmbeddingsHealthProbe = () => snapshot(),
   now: Date = NOW,
   configOverride: string | null = null,
+  caller: Pick<Partial<DoctorCheckContext>, "withholdsPrivate"> = {},
 ): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
@@ -117,11 +119,44 @@ function run(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       searchOperations,
+      ...caller,
     } as unknown as DoctorCheckContext,
     { issues, uncertain },
   );
   return { issues, uncertain };
 }
+
+describe("text kept from a provider on another machine", () => {
+  const withheld = {
+    pages: 3,
+    records: 1,
+    chunks: 9,
+    reasons: { private: 2, unreadable: 1 },
+    detail: "3 page(s) and 1 brain store record(s) stay out of embedding",
+  };
+  const kept = () =>
+    snapshot({ census: { verdict: "measured", pending: 0, chunks: 10, withheld } });
+
+  test("is advice with the count, and no backlog", () => {
+    const result = run(kept);
+    expect(result.issues).toEqual([]);
+    expect(result.uncertain.map((entry) => entry.code)).toEqual([EMBEDDING_TEXT_WITHHELD_CODE]);
+    expect(result.uncertain[0]!.message).toContain(withheld.detail);
+  });
+
+  test("is not told to a caller on another machine", () => {
+    expect(run(kept, NOW, null, { withholdsPrivate: true }).uncertain).toEqual([]);
+  });
+
+  test("cannot be worked out there from a backlog either", () => {
+    const census = { verdict: "measured", pending: 2, chunks: 41 } as const;
+    const message = (caller: { withholdsPrivate?: boolean }): string =>
+      run(() => snapshot({ census }), NOW, null, caller).issues[0]!.message;
+    expect(message({})).toContain("2 of 41 indexed chunk(s) have no vector");
+    expect(message({ withholdsPrivate: true })).toContain("2 indexed chunk(s) have no vector");
+    expect(message({ withholdsPrivate: true })).not.toContain("41");
+  });
+});
 
 function backlog(result: RunResult): ReadonlyArray<DoctorIssue> {
   return result.issues.filter((i) => i.code === EMBEDDINGS_BACKLOG_CODE);

@@ -4,7 +4,7 @@
  *
  *  - Each planning fault, injected by itself, leaves the `plan` job's
  *    default (`verified=false mode=full`), and every complete job runs:
- *    four Linux and ten Windows shards, Python, shared MCP and macOS.
+ *    six Linux and ten Windows shards, Python, shared MCP and macOS.
  *  - A plan lost after the test jobs started starts the complete recovery
  *    pass, and the required checks pass only on its complete results.
  *  - A real test failure is never retried away, and an incomplete or
@@ -34,7 +34,7 @@ import {
   type Oracle,
   type RunResult,
 } from "../helpers/workflow-harness.ts";
-import type { Plan } from "../../scripts/test-selection/plan.ts";
+import { PLATFORM_SLICES, type Plan } from "../../scripts/test-selection/plan.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 2);
 
@@ -239,7 +239,7 @@ describe.skipIf(!POSIX)("a planning fault runs everything", () => {
     test(fault.name, async () => {
       const run = await plannedWith(fault);
       expect(run.jobs.get("plan")!.outputs).toMatchObject({ verified: "false", mode: "full" });
-      expect(run.jobs.get("validate-tests")!.instances).toHaveLength(4);
+      expect(run.jobs.get("validate-tests")!.instances).toHaveLength(6);
       expect(run.jobs.get("windows-tests")!.instances).toHaveLength(10);
       for (const id of PRIMARY)
         expect({ id, r: run.jobs.get(id)!.result }).toEqual({ id, r: "success" });
@@ -300,7 +300,7 @@ async function deliver(options: {
             uploads: {
               [`recovery-${platform}-timings-${shard}`]: {
                 [`${platform}-timings.json`]: timingsUpload(
-                  nativeShard(WORKSPACE_TESTS, shard, platform === "linux" ? 4 : 10),
+                  nativeShard(WORKSPACE_TESTS, shard, PLATFORM_SLICES[platform]),
                 ),
               },
             },
@@ -332,7 +332,7 @@ describe.skipIf(!POSIX)("a plan lost after dispatch", () => {
     });
     for (const id of RECOVERY)
       expect({ id, r: run.jobs.get(id)!.result }).toEqual({ id, r: "success" });
-    expect(run.jobs.get("recover-linux")!.instances).toHaveLength(4);
+    expect(run.jobs.get("recover-linux")!.instances).toHaveLength(6);
     expect(run.jobs.get("recover-windows")!.instances).toHaveLength(10);
     for (const id of ["validate", "windows"]) {
       const job = run.jobs.get(id)!;

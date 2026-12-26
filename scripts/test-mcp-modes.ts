@@ -38,7 +38,10 @@ export const MCP_TEST_AREA = ["tests/mcp"];
  * The `bun test` arguments of one row: its preload, the flags passed
  * through, then the test files passed through (each as `./<path>`, so a
  * path never matches another by substring) or, when none is, the whole
- * area. A flag that takes a value is written `--flag=value`.
+ * area. A flag that takes a value is written `--flag=value`. Each file
+ * gets its own modules, also when `--parallel` is not passed: in one shared
+ * registry Bun evaluates the importers of a mocked module again for the
+ * next file, and a module that registers itself on load refuses that.
  */
 export function rowArguments(
   row: (typeof MCP_TEST_MODES)[number],
@@ -50,7 +53,7 @@ export function rowArguments(
     files.length === 0
       ? MCP_TEST_AREA
       : files.map((path) => (path.startsWith("./") ? path : `./${path}`));
-  return ["test", ...row.preload, ...flags, ...targets];
+  return ["test", ...row.preload, "--isolate", ...flags, ...targets];
 }
 
 function main(): number {

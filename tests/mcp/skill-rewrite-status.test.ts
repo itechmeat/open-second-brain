@@ -268,4 +268,8 @@ function seedBenchmark(): void {
     readFileSync(join(FIXTURE_DIR, "spec.json"), "utf8"),
     "utf8",
   );
+  // A rewrite is of a skill that is there, and that this reader may read.
+  const skill = join(vault, "Brain", "skills", "example-skill");
+  mkdirSync(skill, { recursive: true });
+  writeFileSync(join(skill, "SKILL.md"), "---\nname: example-skill\nversion: 3\n---\n\nBody.\n");
 }

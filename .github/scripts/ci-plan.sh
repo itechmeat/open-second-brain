@@ -10,7 +10,7 @@
 #
 #   verified        true only when every check below passed
 #   mode            none, affected or full
-#   linux_slices    1..4 for a verified affected plan, else 0
+#   linux_slices    1..6 for a verified affected plan, else 0
 #   windows_slices  1..10 for a verified affected plan, else 0
 #   python          true or false
 #   mcp_shared      true or false
@@ -78,7 +78,7 @@ for flag in "$python" "$mcp" "$macos"; do
   case "$flag" in true | false) ;; *) fallback "an auxiliary flag is '$flag'" ;; esac
 done
 if [ "$mode" = "affected" ]; then
-  case "$linux" in [1-4]) ;; *) fallback "affected with $linux Linux slices" ;; esac
+  case "$linux" in [1-6]) ;; *) fallback "affected with $linux Linux slices" ;; esac
   case "$windows" in [1-9] | 10) ;; *) fallback "affected with $windows Windows slices" ;; esac
 else
   [ "$linux" = "0" ] && [ "$windows" = "0" ] || fallback "a $mode plan carries slices"

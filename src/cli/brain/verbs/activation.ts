@@ -100,9 +100,12 @@ export async function cmdBrainActivation(argv: string[]): Promise<number> {
       maxEvents,
     });
     if (asJson) {
-      okJson({ removed: outcome.removed, kept: outcome.kept });
+      okJson({ ...outcome });
     } else {
       ok(`activation sweep: removed ${outcome.removed}, kept ${outcome.kept}`);
+      for (const { name, reason } of outcome.skipped ?? []) {
+        ok(`  left as it is: ${name} (${reason})`);
+      }
     }
     return 0;
   } catch (exc) {

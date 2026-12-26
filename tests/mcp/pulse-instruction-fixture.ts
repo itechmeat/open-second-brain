@@ -28,6 +28,12 @@ export const CORE_CUT = 2048;
 export const GUARD_CUT = 4096;
 
 /**
+ * Where the tail ends at the latest in the writer scope of a vault with a
+ * purpose: its last hints stand in the schema of `brain_pulse` as well.
+ */
+export const TAIL_LIMIT_WITH_PURPOSE = 4239;
+
+/**
  * The longest agent name the pins hold for. The product has no length rule
  * for the name, so the bound is stated here.
  */
@@ -41,7 +47,7 @@ export const SHORT_AGENT = "pin-agent";
 
 /** The four sentences of the notice rule (design D1; the second is design D9.3, shortened as D9.3 point 1 orders). */
 export const NOTICE_RULE_SENTENCES: ReadonlyArray<string> = [
-  "Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one line, result first, then what it concerns.",
+  "Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one short line, result first, rest in details.",
   "Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate.",
   "Routine progress (edits, commits, green checks, retries) goes to work lines, never a notice.",
   "An outcome that also needs the owner's decision is one ask led by the result, not a notice.",
@@ -69,7 +75,7 @@ export const SHELL_RULE =
 
 /** The owner-command rule of the tail (design D10.2 point 1). */
 export const OWNER_COMMAND_RULE =
-  "When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in.";
+  "When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in, with --as-owner before any -- (never yours to type).";
 
 /** The core: what an agent does every day. */
 export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
@@ -157,15 +163,26 @@ export const GUARDING_SENTENCES: ReadonlyArray<GuardingSentence> = [
   ...BOARD_GUARD_SENTENCES.map((text) => ({ text, scopes: BOARD_SCOPES })),
 ];
 
-/** The instructions of `scope` for `agent`, with every tool or under `window`. */
+/** A purpose of the longest length the handshake shows. */
+export const LONG_PURPOSE = "p".repeat(110);
+
+/** The paragraph that shows {@link LONG_PURPOSE}. */
+export const PURPOSE_PARAGRAPH = `Vault purpose, in the owner's words: "${LONG_PURPOSE}"`;
+
+/**
+ * The instructions of `scope` for `agent`, with every tool or under `window`,
+ * and with `purpose` when the vault names one.
+ */
 export function renderInstructions(
   scope: ToolScope,
   agent: string,
   window?: RuntimeCapabilityWindow,
+  purpose?: string,
 ): string {
   return buildInstructions({
     agent,
     scope,
+    purpose,
     capabilities: evaluateToolCapabilities(buildToolTable(scope), {
       scope,
       serverName: "open-second-brain-test",
@@ -225,18 +242,22 @@ export function coreProblems(scope: string, text: string): OffsetProblem[] {
 
 /**
  * Every pin `text`, the instructions of `scope`, breaks: the core past
- * 2048; a guarding sentence the scope renders past 4096; the tail past 4096
- * in the writer scope; and, where the task board is rendered, its four
+ * 2048; a guarding sentence the scope renders past 4096; the tail past
+ * `tailLimit` in the writer scope; and, where the task board is rendered, its four
  * guarding sentences anywhere but right after its first sentence.
  */
-export function offsetProblems(scope: ToolScope, text: string): OffsetProblem[] {
+export function offsetProblems(
+  scope: ToolScope,
+  text: string,
+  tailLimit: number = GUARD_CUT,
+): OffsetProblem[] {
   const problems: OffsetProblem[] = [...coreProblems(scope, text)];
   for (const guard of GUARDING_SENTENCES) {
     if (!guard.scopes.includes(scope)) continue;
     problems.push(...pin(scope, text, guard.text, guard.text, GUARD_CUT));
   }
   if (scope === TOOL_SCOPE.writer) {
-    problems.push(...pin(scope, text, TAIL_NAME, PULSE_TAIL, GUARD_CUT));
+    problems.push(...pin(scope, text, TAIL_NAME, PULSE_TAIL, tailLimit));
   }
   if (BOARD_SCOPES.includes(scope)) {
     // The place, not the offset: each of the four is pinned to the cut above.

@@ -81,6 +81,7 @@ import { brainConfigPath } from "../../paths.ts";
 import { loadBrainConfig } from "../load.ts";
 import { brainSettingsFromStore } from "../load.ts";
 import type { PolicyReadMemo } from "../read-memo.ts";
+import { inVaultCore } from "../vault-scope/defaults.ts";
 import { DIAGNOSTIC_SIGNALS } from "../signals/registry.ts";
 import { stampKey } from "../../../fs/index.ts";
 import { realVaultRelative, toPosix } from "../../../path-safety.ts";
@@ -316,6 +317,8 @@ export class GovernedPathWriteRefusedError extends Error {
  *    notes; everything else there is owned by the Brain's own writers.
  *    Checked on the caller's spelling AND on where the bytes actually
  *    land, so a vault note that is a symlink into `Brain/` is refused.
+ *    The folders of the fixed core (`vault-scope/defaults.ts`) hold no
+ *    notes either and are refused the same way.
  *    Holds whether or not a write binding is declared.
  * 3. The operator's declared write binding (`write_binding.path_prefixes`)
  *    admits the target before any byte is read. Absent declaration the
@@ -382,7 +385,7 @@ export function governCallerNamedWritePath(
 /**
  * Wall 2 of {@link governCallerNamedWritePath} for one vault-relative
  * POSIX path: the refusal message, or `null` when the path names a
- * Markdown note outside Brain machinery.
+ * Markdown note outside Brain machinery and the fixed core of the scope.
  */
 function callerNamedTargetRefusal(relPath: string): string | null {
   if (!relPath.toLowerCase().endsWith(".md")) {
@@ -393,6 +396,9 @@ function callerNamedTargetRefusal(relPath: string): string | null {
       `${relPath} is Brain machinery; under ${BRAIN_ROOT_REL}/ this surface writes only the ` +
       `page lanes (${BRAIN_PAGE_LANES_REL.map((lane) => `${lane}/`).join(", ")})`
     );
+  }
+  if (inVaultCore(relPath)) {
+    return `${relPath} lies in the fixed core of the vault scope, where no note is written`;
   }
   return null;
 }

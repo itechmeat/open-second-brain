@@ -39,15 +39,24 @@
  */
 
 import { existsSync, statfsSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
+import { brainConfigPath } from "../brain/paths.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
-import { legacyLogSeed } from "../brain/vault-seed.ts";
-import { readMigrationGate, recordMigrationGateProgress } from "../migration-gate.ts";
+import { legacyLogSeed } from "../brain/log-jsonl.ts";
+import { appendLogEvent, endTornLogLine, isEntryLogged } from "../brain/log.ts";
+import {
+  asMigrationGateHolder,
+  readMigrationGate,
+  readMigrationGateState,
+  recordMigrationGateProgress,
+} from "../migration-gate.ts";
+import { BRAIN_ROOT_REL, lookAtDirectory } from "../fs/index.ts";
+import { errorMessage } from "../strings.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
-import { deviceSwitchedHere, recordSwitchMarker } from "../store/store-only.ts";
+import { deviceSwitchedHere, recordSwitchMarker, refuseDeadTreeLink } from "../store/store-only.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { partitionDir } from "../store-engine/index.ts";
 import { stateDirsOf } from "../store/store-paths.ts";
@@ -57,6 +66,8 @@ import {
   archiveUnparseable,
   backupVaultMismatch,
   journalScopeFor,
+  knownVaultId,
+  markerWait,
   backupUsable,
   readMigrationBackup,
   takeMigrationBackups,
@@ -69,7 +80,9 @@ import {
   type BrainSettingsImport,
 } from "./brain-settings.ts";
 import { migrationCatalogue } from "./catalogue.ts";
-import { waitForCut, type CutWait } from "./later.ts";
+import { acquireTransitionImportLock } from "./transition.ts";
+import { waitForFirstMachine } from "./later.ts";
+import { loggedMigrationRuns, otherDeviceMigrationMarks, ownTornShards } from "./auto-probe.ts";
 import {
   carryFreezeToDevice,
   dropDeviceFreeze,
@@ -84,6 +97,7 @@ import {
   type ConvertHooks,
   type VerificationGap,
 } from "./convert.ts";
+import { DESTINATION_KIND } from "./destinations.ts";
 import { checkMigrationPlan } from "./dry-run.ts";
 import { retainedSyncCopies, type SyncCopyReport } from "./sync-leftovers.ts";
 import { IncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
@@ -96,6 +110,7 @@ import {
   type Journal,
   closeRunRecords,
   migrationDir,
+  readLeftFiles,
   readMigrationState,
   unseenHeldShards,
   writeMigrationState,
@@ -104,8 +119,11 @@ import {
 import {
   cohortBody,
   ownSwitchLacksCut,
-  hasCohortRecord,
+  cohortRecordDue,
   latestOwnSwitch,
+  MigrationWaitingError,
+  mustWait,
+  type CutWait,
   standingDoneRecords,
   MIGRATION_DONE_KIND,
   migrationDoneBody,
@@ -118,7 +136,8 @@ import {
   MIGRATION_STREAM,
   type PartitionCut,
 } from "../store/switch-facts.ts";
-import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { lacksText, settleEarly } from "./import-batch.ts";
+import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,
   MigrationGateBusyError,
@@ -139,28 +158,82 @@ import {
   type DeviceTokenPlacement,
   type StoreMigrationHost,
 } from "./migration-host.ts";
-import { MissingOperationError, requireMembers, UNCONFIGURED_AGENT_NAME } from "../paths/index.ts";
+import {
+  BRAIN_LOG_EVENT_KIND,
+  isoSecond,
+  MissingOperationError,
+  requireMembers,
+  UNCONFIGURED_AGENT_NAME,
+} from "../paths/index.ts";
 import { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 import type { GatePlace, MigrationSite, StatePlace } from "./place.ts";
 import { FALLBACK_AGENT_NAME } from "../store/constants.ts";
 
 export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
-/** The most passes the final delta pass may take before the run gives up. */
-export const MIGRATION_MAX_PASSES = 20;
+/** What this machine waits for before it may take itself for a first or a later one. */
+function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
+  endOwnTornLines(vault, store.device);
+  return waitForFirstMachine(store, options.waitMs ?? 0, () => {
+    const noRunHere = readMigrationState(migrationDir(store)).kind === "absent";
+    return loggedMigrationRuns(vault).map((run) =>
+      run.device === store.device ? { ...run, noRunHere } : run,
+    );
+  });
+}
 
 /**
- * The devices whose standing migration named its vault by an identity
- * marker, when `vault` has none: a later machine of that vault waits for
- * the marker to arrive by sync rather than mint a second one.
+ * End the line a crash of this machine cut in its own log. Another machine
+ * cannot tell such a line from one that sync is still writing, and waits for
+ * the rest of it; two machines that both crashed there would wait for each
+ * other for ever.
  */
-function markedElsewhere(store: StoreHandle, vault: string): string[] {
-  if (readVaultIdentity(vault) !== null) return [];
-  const devices = standingDoneRecords(store)
-    .filter((r) => r.device !== store.device && typeof r.body["vault_id"] === "string")
-    .map((r) => r.device);
-  return [...new Set(devices)].toSorted();
+function endOwnTornLines(vault: string, device: string): void {
+  for (const shard of ownTornShards(vault, device)) {
+    try {
+      endTornLogLine(vault, shard);
+    } catch {
+      // A log that cannot be written now is ended by a later try.
+    }
+  }
 }
+
+/**
+ * Say in the log of `vault` that run `runId` of `device` begins to import
+ * ({@link loggedMigrationRuns}). A line that cannot be written stops the run
+ * when its snapshot is in the log, which then says that nothing was imported.
+ * Where that is not there either, no other machine learns of the run from
+ * the log, and it goes on as it did when the snapshot could not be logged.
+ */
+function logImport(vault: string, device: string, runId: string, snapshot: string): void {
+  try {
+    asMigrationGateHolder(vault, () =>
+      appendLogEvent(vault, {
+        timestamp: isoSecond(new Date()),
+        eventType: BRAIN_LOG_EVENT_KIND.storeMigrationImport,
+        body: { run_id: runId, snapshot },
+      }),
+    );
+  } catch (error) {
+    // Only the day page lacks it; the machines read the log's rows.
+    if (isEntryLogged(error)) return;
+    const { marks, incomplete } = otherDeviceMigrationMarks(vault, "");
+    if (incomplete !== null || marks.some((mark) => mark.device === device)) {
+      throw new Error(
+        `the log in ${join(vault, BRAIN_ROOT_REL, "log")} cannot be written ` +
+          `(${errorMessage(error)}). Nothing was imported; run the migration again once it can be`,
+        { cause: error },
+      );
+    }
+    process.stderr.write(
+      `warning: the log of the vault does not say that migration '${runId}' imports: ` +
+        `${errorMessage(error)}.\n`,
+    );
+  }
+}
+
+/** The most passes the final delta pass may take before the run gives up. */
+export const MIGRATION_MAX_PASSES = 20;
 
 /**
  * An automatic call ({@link MigrationOptions.automatic}) met a device that
@@ -173,24 +246,6 @@ export class MigrationSwitchedError extends Error {
     super(
       `device ${device} switched to the brain store while the automatic migration was ` +
         "starting; a vault configured after the switch is imported by the manual command",
-    );
-  }
-}
-
-/** A later machine whose store does not hold the first machine's whole cut yet. */
-export class MigrationWaitingError extends Error {
-  override readonly name = "MigrationWaitingError";
-  constructor(readonly wait: CutWait) {
-    super(
-      wait.marker === true
-        ? `waiting for the vault identity marker the first migration ` +
-            `(${wait.firstMachines.join(", ")}) gave this vault to arrive by sync; if this is ` +
-            "another vault, give it its own marker with `o2b brain init`, then run the " +
-            "migration again"
-        : `waiting for the brain store files of the first migration (${wait.firstMachines.join(", ")}) ` +
-            `to arrive by sync: ${wait.missing.length} shard(s) are missing or short (` +
-            `${wait.missing.slice(0, 5).join(", ")}${wait.missing.length > 5 ? ", ..." : ""}); ` +
-            "run the migration again once they arrive",
     );
   }
 }
@@ -341,6 +396,10 @@ export interface MigrationResult {
   readonly device_tokens: DeviceTokenPlacement | null;
   /** What the sync tool's conflict copies and temp files became (`sync-leftovers.ts`). */
   readonly sync_copies: SyncCopyReport;
+  /** As `TransitionResult.older_than_store` (`transition.ts`). */
+  readonly older_than_store?: ReadonlyArray<string>;
+  /** As `TransitionResult.kept_private`. */
+  readonly kept_private?: ReadonlyArray<string>;
   /** The backup folder the kept conflict copies are in; null when none was kept. */
   readonly sync_copies_archive: string | null;
 }
@@ -494,16 +553,113 @@ function finishSwitch(
   // `o2b init` makes the creating machine own a new one: without an owner
   // no session ever starts a pass. A claim that fails leaves the switch
   // done; the session start then names the command that binds it.
-  if (first) claimDreamOwnerAfterSwitch(store, agent, host);
+  if (first) claimDreamOwnerOfFirst(store, agent, host);
   return claim.claimed ? store.device : claim.writer;
 }
 
-/** The dream owner claim of the first migrating machine, when its agent is named. */
-function claimDreamOwnerAfterSwitch(
+/** What {@link finishSwitch} claims for the first machine; what is claimed already stays. */
+function claimForFirst(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
+  host.claimViewWriter(store, { agent });
+  claimDreamOwnerOfFirst(store, agent, host);
+}
+
+/**
+ * Refuse a vault whose folder is not there. It may be on a disk that is not
+ * mounted, with memory this machine has not migrated, and a store that lies
+ * in it is gone with it.
+ */
+export function refuseMissingVault(vault: string): void {
+  if (lookAtDirectory(vault) !== "absent") return;
+  throw new MigrationRefusedError(
+    `the vault folder ${vault} is not there, so it cannot be told what it holds; nothing was ` +
+      "changed. Mount or restore it, or point the machine config at the vault, then try again",
+  );
+}
+
+/** Whether `Brain/` holds no file, or only pages the release generates again. */
+function holdsNothingToMigrate(vault: string, host: StoreMigrationHost): boolean {
+  // Its settings are to be migrated, and no brain is read twice to say so.
+  if (existsSync(brainConfigPath(vault))) return false;
+  const plan = checkMigrationPlan(vault, { preferenceText: host.preferenceText });
+  const { surfaces, kept, in_folders = [] } = plan.sync_copies;
+  return (
+    plan.ok &&
+    surfaces.length + kept.length + in_folders.length === 0 &&
+    plan.surfaces.every((s) => !s.present || s.destination.to === DESTINATION_KIND.drop)
+  );
+}
+
+/**
+ * Switch this machine without a migration run, and say whether it did: the
+ * vault has no `Brain/` folder, or one with nothing to migrate in it, so
+ * there is nothing to import and nothing to back up. A run would write its
+ * snapshot, its log and an identity marker into `Brain/`, and a machine that
+ * receives them by sync and has not recorded its switch would go back to
+ * file memory, with the records of the store out of sight (`store-only.ts`).
+ *
+ * Left to the run: a vault another device's migration is on record for,
+ * which waits for that device's files or for the marker, unless the tree of
+ * every such vault has left and the whole cut is here; a run of this machine
+ * to resume; and a migration gate that is not free.
+ *
+ * Refused: a `Brain` link whose target is not there. The folder may be on a
+ * disk that is not mounted, with memory this machine has not migrated.
+ */
+export function switchWithoutRun(
+  vault: string,
+  options: MigrationOptions,
   store: StoreHandle,
   agent: string,
   host: StoreMigrationHost,
-): void {
+): boolean {
+  const tree = join(vault, BRAIN_ROOT_REL);
+  try {
+    refuseDeadTreeLink(vault);
+  } catch (error) {
+    throw new MigrationRefusedError((error as Error).message);
+  }
+  const holdsSomething = (): boolean =>
+    lookAtDirectory(tree) !== "absent" && !holdsNothingToMigrate(vault, host);
+  /** Whether this machine is a later one, or null when the run decides. */
+  const look = (waitMs: number): { readonly later: boolean } | null => {
+    if (readMigrationGateState(options.at.dirs).kind !== "none" || holdsSomething()) return null;
+    if (mustWait(firstMachine(vault, store, { ...options, waitMs }))) return null;
+    const later = standingDoneRecords(store).length > 0;
+    const marker = markerWait(vault, store);
+    // With nothing to import, an id only the marks name holds up nothing.
+    const settled =
+      marker === null ? !later : marker.markerLeft === true || marker.fromMarks === true;
+    return settled ? { later } : null;
+  };
+  if (readMigrationGateState(options.at.dirs).kind !== "none") return false;
+  if (preflight(store, options)?.phase === "in-progress") return false;
+  if (look(options.waitMs ?? 0) === null) return false;
+  requireDreamOwnerClaim(store, agent, host);
+  // One of two starts at once records the switch; the other finds it here.
+  const release = acquireTransitionImportLock(migrationDir(store), options.at);
+  try {
+    if (deviceSwitchedHere(store, store.device)) return true;
+    // Sync may have brought files or records meanwhile, or a run closed the gate.
+    const now = look(0);
+    if (now === null) return false;
+    // The claims come before the switch: a call stopped in between makes them
+    // again, and one stopped after the switch has nothing left to claim.
+    if (!now.later) claimForFirst(store, agent, host);
+    settingsRecord(
+      store,
+      agent,
+      DEVICE_SWITCHED_KIND,
+      deviceSwitchedBody(knownVaultId(vault, store), store.device),
+    );
+    finishSwitch(vault, options.at, store, agent, false, host);
+  } finally {
+    release();
+  }
+  return true;
+}
+
+/** The dream owner claim of the first migrating machine, when its agent is named. */
+function claimDreamOwnerOfFirst(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
   if (!namedAgent(agent)) return;
   try {
     host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
@@ -662,7 +818,23 @@ interface BeforeGate {
   readonly plan: ReturnType<typeof checkMigrationPlan>;
   readonly later: boolean;
   readonly ownDone: string | null;
-  readonly wait: ReturnType<typeof waitForCut> | null;
+  readonly wait: CutWait | null;
+  /** The id of the vault as this machine knows it ({@link knownVaultId}), for the marker it may lack. */
+  readonly vaultId: string | null;
+}
+
+/**
+ * Wait on while a text is missing that held files up at the last run: a run
+ * would take its backups and read the whole vault to say the same once more.
+ */
+function waitForTexts(vault: string, store: StoreHandle): void {
+  const { waiting: files } = readLeftFiles(migrationDir(store), vault);
+  if (files.length > 0 && lacksText(store)) throw waitingForTexts(files, store);
+}
+
+function waitingForTexts(files: ReadonlyArray<string>, store: StoreHandle): MigrationWaitingError {
+  const wait = { missing: [], skipped: [], firstMachines: [], files };
+  return new MigrationWaitingError(wait, store.storeId);
 }
 
 function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions): BeforeGate {
@@ -687,23 +859,32 @@ function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions
     );
   }
   // A later machine (design D11 "Later machines"): another device already
-  // finished; wait until this copy of the store holds its whole cut. This
-  // device's own completion (a resumed run that recorded it) keeps it first.
+  // finished; wait until this copy of the store holds its whole cut, or, when
+  // only its import marks are here, until its completion is. This device's
+  // own completion (a resumed run that recorded it) keeps it first.
   const ownDone = ownDoneRecord(store);
+  const wait = ownDone === null ? firstMachine(vault, store, options) : null;
+  if (wait !== null && mustWait(wait)) throw new MigrationWaitingError(wait, store.storeId);
+  waitForTexts(vault, store);
   const later = ownDone === null && standingDoneRecords(store).length > 0;
-  const wait = later ? waitForCut(store, options.waitMs ?? 0) : null;
-  if (wait !== null && wait.missing.length > 0) throw new MigrationWaitingError(wait);
-  if (wait !== null) {
-    const marked = markedElsewhere(store, vault);
-    if (marked.length > 0) {
-      throw new MigrationWaitingError({ ...wait, firstMachines: marked, marker: true });
-    }
+  const marker = markerWait(vault, store);
+  // Sync may still bring the marker while the tree it lies in is there. Once
+  // the tree has left, the known id stands in for it, on the operator's
+  // command alone: only a person says that what lies in the vault now is to
+  // be migrated. Where no migration stands, the known id is enough.
+  const stands =
+    marker?.markerKnown === true &&
+    (!later || (marker.markerLeft === true && options.automatic !== true));
+  if (marker !== null && !stands) {
+    const noTree = lookAtDirectory(join(vault, BRAIN_ROOT_REL)) === "absent";
+    throw new MigrationWaitingError({ ...marker, ...(noTree ? { noTree } : {}) }, store.storeId);
   }
   checkDisk(
     store.deviceStateDir,
     plan.surfaces.reduce((sum, s) => sum + s.bytes, 0),
   );
-  return { previous, plan, later, ownDone, wait };
+  const vaultId = knownVaultId(vault, store);
+  return { previous, plan, later, ownDone, wait: later ? wait : null, vaultId };
 }
 
 /**
@@ -815,6 +996,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     updated_at: now,
     backed_up: resuming ? previous!.backed_up : false,
     ...(resuming && previous!.freeze !== undefined ? { freeze: previous!.freeze } : {}),
+    ...(resuming && previous!.import_logged === true ? { import_logged: true } : {}),
   };
   const save = (next: Partial<MigrationState>): void => {
     state = { ...state, ...next, updated_at: new Date().toISOString() };
@@ -888,7 +1070,10 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // Minted from what every machine of the vault holds alike, so a store
     // another machine created before this marker existed is the one this
     // marker leads to (`init-store.ts`).
-    const vaultId = writeVaultIdentity(vault, { seed: legacyLogSeed(vault) }).vault_id;
+    const vaultId = writeVaultIdentity(vault, {
+      id: checked.vaultId,
+      seed: legacyLogSeed(vault),
+    }).vault_id;
     // The run is on record once it holds the gate: a run refused by a
     // gate another run holds leaves no interrupted run behind. A run
     // killed in between leaves a gate no state names; the gate's run id
@@ -913,7 +1098,14 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));
     options.hooks?.afterBackup?.();
-    if (!hasCohortRecord(store)) {
+    // The log can reach another machine before the store files do. It says
+    // that this run imports before there is anything of it to wait for.
+    const snapshot = backup?.snapshot ?? null;
+    if (state.import_logged !== true && snapshot !== null) {
+      backupStep(() => logImport(vault, store.device, state.run_id, snapshot));
+      save({ import_logged: true });
+    }
+    if (cohortRecordDue(store, later)) {
       settingsRecord(store, agent, MIGRATION_COHORT_KIND, cohortBody(vaultId, cohort));
     }
 
@@ -950,6 +1142,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       // starts from what this migration's final pass read.
       incremental: recordReads,
       scratch,
+      left: new LeftFileNotes(dir, vault),
       onJournaled: (items: number): void => {
         counts = { journaled: counts!.journaled + items, planned: counts!.planned };
         progress();
@@ -977,6 +1170,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       gcHint();
       last = convertPass(ctx);
     }
+    const early = settleEarly(store, ctx.left);
     if (options.refuseUnparseable === true && last.unparseable.length > 0) {
       const listed = last.unparseable
         .slice(0, 10)
@@ -987,6 +1181,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         "would keep them only in its backup archive";
       save({ phase: "failed", reason });
       throw new MigrationRefusedError(`${reason}; this machine was not switched`);
+    }
+    // The verification would call them lost. They wait for a record of another
+    // machine that sync is still bringing (`import-batch.ts`).
+    const waits = last.waits.toSorted();
+    ctx.left.setWaiting(waits);
+    if (waits.length > 0) {
+      const waiting = waitingForTexts(waits, store);
+      save({ phase: "failed", reason: waiting.message });
+      throw waiting;
     }
     const archive = archiveUnparseable(vault, dir, last.problems);
     progress(`verifying ${imported} imported item(s)`);
@@ -1021,9 +1224,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         syncArchive === null ? null : new Set(syncArchive.copies.map((c) => c.path)),
       ),
       sync_copies_archive: syncArchive?.dir ?? null,
+      ...ctx.left.report(),
+    };
+    // The result of an automatic run is read by nobody.
+    const named = (): void => {
+      if (options.automatic !== true) ctx.left.named();
     };
     if (gaps.length > 0) {
       save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });
+      named();
       return {
         ok: false,
         ...base,
@@ -1114,9 +1323,11 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       devices: legacyDevices(store, [...last.devices]),
       converged: true,
       heldBack: 0,
+      waits: early,
     });
     const viewWriter = finishSwitch(vault, at, store, agent, !later, host, options.hooks);
     save({ phase: "done" });
+    named();
     return {
       ok: true,
       ...base,

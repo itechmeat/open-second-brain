@@ -5,13 +5,13 @@
  * refresh worker's): a live pid whose start identity cannot be read
  * counts as held, while an unreadable RECORD keeps the age rule.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { acquireProcessLock, readProcessLockHolder } from "../../../src/core/store/process-lock.ts";
 import { STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
-import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
+import * as processIdentity from "../../../src/core/runtime/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;
@@ -51,6 +51,27 @@ function refused(take: () => unknown): boolean {
   return false;
 }
 
+describe("the own start identity of a taker", () => {
+  // The first test of the file: a process reads its own identity once.
+  test("is read once, before the mutex around the holder's record is taken", () => {
+    const target = lockTarget();
+    const { processStartIdentity } = processIdentity;
+    const seen: string[][] = [];
+    const reading = spyOn(processIdentity, "processStartIdentity").mockImplementation((pid) => {
+      // Reading it can cost an external query. In the mutex, that wait kept
+      // every other process out of a lock no record named a holder of.
+      seen.push(readdirSync(dirname(target)));
+      return processStartIdentity(pid);
+    });
+    try {
+      for (let taken = 0; taken < 2; taken++) acquireProcessLock(target)();
+      expect(seen).toEqual([[]]);
+    } finally {
+      reading.mockRestore();
+    }
+  });
+});
+
 describe("acquireProcessLock with unknownHolderIsLive", () => {
   test("a live pid whose start identity cannot be read counts as held, however old", () => {
     const target = lockTarget();
@@ -62,7 +83,11 @@ describe("acquireProcessLock with unknownHolderIsLive", () => {
     // The record then names the taker, with this process's own identity.
     expect(readProcessLockHolder(target)).toEqual({
       kind: "record",
-      holder: { pid: process.pid, started: processStartIdentity(process.pid), at: now },
+      holder: {
+        pid: process.pid,
+        started: processIdentity.processStartIdentity(process.pid),
+        at: now,
+      },
     });
 
     writeHolder(target, { pid: process.pid, started: null, at: now - 10 * STORE_LOCK_STALE_MS });
@@ -109,7 +134,7 @@ describe("acquireProcessLock with unknownHolderIsLive", () => {
     const target = lockTarget();
     writeHolder(target, {
       pid: process.pid,
-      started: processStartIdentity(process.pid),
+      started: processIdentity.processStartIdentity(process.pid),
       at: Date.now() - 10 * STORE_LOCK_STALE_MS,
     });
     expect(refused(() => acquireProcessLock(target, { budgetMs: 20 }))).toBe(true);
@@ -131,7 +156,7 @@ describe("acquireProcessLock with a holder whose identity is incomplete", () => 
   // Only Linux records an identity a part of which can be missing: the boot
   // id, hidden in some containers. Where this process reads none itself
   // there is none to hide from its record, and nothing to reproduce.
-  const own = processStartIdentity(process.pid);
+  const own = processIdentity.processStartIdentity(process.pid);
   const ownParts = own === null ? null : /^linux:([^:]+):(\d+)$/.exec(own);
   test.skipIf(ownParts === null)(
     "a live holder whose record lacks the boot id this side reads is unknown, so a young record keeps the lock",
@@ -178,10 +203,14 @@ describe("readProcessLockHolder", () => {
     const target = lockTarget();
     expect(readProcessLockHolder(target)).toEqual({ kind: "absent" });
     const at = Date.now() - 5_000;
-    writeHolder(target, { pid: process.pid, started: processStartIdentity(process.pid), at });
+    writeHolder(target, {
+      pid: process.pid,
+      started: processIdentity.processStartIdentity(process.pid),
+      at,
+    });
     expect(readProcessLockHolder(target)).toEqual({
       kind: "record",
-      holder: { pid: process.pid, started: processStartIdentity(process.pid), at },
+      holder: { pid: process.pid, started: processIdentity.processStartIdentity(process.pid), at },
     });
     // A holder that recorded no identity says so as null, for a caller
     // that judges a live pid by it (the anticipatory queue's hook check).

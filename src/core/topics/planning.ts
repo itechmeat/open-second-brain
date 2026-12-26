@@ -46,7 +46,7 @@ import {
 } from "./decide-questions.ts";
 import { join } from "node:path";
 
-import { shellWord } from "../shell-quote.ts";
+import { shellWord } from "../text/index.ts";
 import {
   appendedBeforeFailure,
   appendRecord,

@@ -275,21 +275,19 @@ test.skipIf(!VEC_LOADABLE)("--apply --path embeds only the scoped chunks", async
 });
 
 test.skipIf(!VEC_LOADABLE).each([
-  ["", []],
-  ["", ["--apply"]],
-  ["   ", ["--apply"]],
-  ["./", ["--apply"]],
+  ["", [], "--path was given without a value"],
+  ["", ["--apply"], "--path was given without a value"],
+  ["   ", ["--apply"], "--path was given without a value"],
+  ["./", ["--apply"], 'path prefix is empty: "./" [INVALID_INPUT]'],
 ] as const)(
-  "an empty --path %p exits INVALID_INPUT and embeds nothing (%p)",
-  async (prefix, extra) => {
+  "an empty --path %p with %p is refused as invalid input and embeds nothing (%p)",
+  async (prefix, extra, says) => {
     await seed();
     const config = await cliConfig();
     const before = await planVectorBackfill(semanticConfig());
     const run = await backfillCli(config, ["--path", prefix, ...extra]);
     expect(run.returncode).toBe(2);
-    expect(run.stderr).toContain("[INVALID_INPUT]");
-    expect(run.stderr).toContain("path prefix is empty");
-    expect(run.stderr).toContain(JSON.stringify(prefix));
+    expect(run.stderr).toContain(says);
     const after = await planVectorBackfill(semanticConfig());
     expect(after.pending).toBe(before.pending);
   },

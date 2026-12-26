@@ -22,7 +22,7 @@
 import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
 import { envOrConfig, parseBool, parseFloat01 } from "../../validate.ts";
 import { jaccard, tokenise } from "../../text/index.ts";
-import { buildEntityIndex } from "./index-builder.ts";
+import { buildEntityIndex, heldApart, isPrivateEntity } from "./index-builder.ts";
 import { normalizeEntityName } from "./canonical.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { providerProducesVectors } from "../../egress/provider-vectors.ts";
@@ -73,6 +73,8 @@ export interface EntitySemanticDedupResult {
 export interface EntityDedupEmbedder {
   readonly name: string;
   readonly producesVectors?: boolean;
+  /** True when what `embed` gets stays on this machine; absent counts as leaving it. */
+  readonly textStaysOnMachine?: boolean;
   embed(texts: ReadonlyArray<string>): Promise<number[][]>;
 }
 
@@ -213,6 +215,14 @@ function activeEntities(vault: string, keep?: (entity: BrainEntity) => boolean):
   return entities.slice(0, ENTITY_DEDUP_CANDIDATE_CAP);
 }
 
+/**
+ * Whether a provider on another machine may get the name of `entity`: its page
+ * is neither reserved nor held in the private partition, and says so clearly.
+ */
+function nameMayLeave(vault: string, entity: BrainEntity): boolean {
+  return !isPrivateEntity(vault, entity);
+}
+
 /** True when a and b already reference each other by canonical name / alias. */
 function alreadyLinked(a: BrainEntity, b: BrainEntity): boolean {
   const aNames = new Set([a.name, ...a.aliases].map(normalizeEntityName));
@@ -228,8 +238,9 @@ interface Pairing {
 
 /**
  * Enumerate comparable pairs: same category, distinct entities, not
- * already linked by an alias. Cross-category pairs are excluded — aliases
- * resolve within a category, so a cross-category "match" is noise.
+ * already linked by an alias, not held apart by a person. Cross-category
+ * pairs are excluded: aliases resolve within a category, so a
+ * cross-category "match" is noise.
  */
 function comparablePairs(entities: ReadonlyArray<BrainEntity>): Pairing[] {
   const byCategory = new Map<string, BrainEntity[]>();
@@ -244,7 +255,7 @@ function comparablePairs(entities: ReadonlyArray<BrainEntity>): Pairing[] {
       for (let j = i + 1; j < bucket.length; j++) {
         const a = bucket[i]!;
         const b = bucket[j]!;
-        if (alreadyLinked(a, b)) continue;
+        if (alreadyLinked(a, b) || heldApart(a, b)) continue;
         pairs.push({ a, b });
       }
     }
@@ -363,7 +374,9 @@ export async function detectEntityAliasCandidates(
 
   if (provider === null || !providerProducesVectors(provider)) return lexical();
 
-  const entities = activeEntities(vault);
+  const entities = activeEntities(vault).filter(
+    (entity) => provider.textStaysOnMachine === true || nameMayLeave(vault, entity),
+  );
   const pairs = comparablePairs(entities);
   if (pairs.length === 0) return Object.freeze({ method: "embedding" as const, candidates: [] });
 

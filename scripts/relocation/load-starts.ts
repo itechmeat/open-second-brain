@@ -17,7 +17,7 @@
  * one `Promise.all`, such a call is listed as {@link StartFacts.unread}.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** The begin of an import, or a call of a function that may begin some. */
 export interface Start {

@@ -133,7 +133,7 @@ No traced command, tool, hook or worker SHALL load more files than on the base o
 
 ### Requirement: OpenClaw reaches no further program start
 
-The entry of OpenClaw SHALL reach exactly the files that import `node:child_process` on the base, and no door of install, runtime, maintenance, project history or serving.
+The entry of OpenClaw SHALL reach exactly the files that import `node:child_process` on the base, and no door of install, runtime, maintenance, project history or serving. It SHALL import no foreign function interface. One file, the reader of a process's start time, MAY ask the runtime for that interface by name, and SHALL work without it, as under Node, which has none.
 
 #### Scenario: A launcher check takes the runtime door
 

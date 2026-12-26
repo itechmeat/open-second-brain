@@ -18,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { homeConfig, linkProject } from "../helpers/link-project.ts";
 import {
   emitContextReceipt,
   RECEIPT_ITEM_SCOPED_RULES,
@@ -79,7 +79,7 @@ function vaultFor(
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(project, { recursive: true });
   if (shape.active !== false) writeFileSync(join(vault, "Brain", "active.md"), ACTIVE_BODY, "utf8");
-  writeVaultPointer(project, vault);
+  linkProject(project, vault, homeConfig(configHome));
   if (shape.constitution === true) {
     writeFileSync(join(vault, "Brain", "standing-rules.md"), "Never force-push to main.", "utf8");
   }

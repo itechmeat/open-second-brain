@@ -27,15 +27,23 @@ describe("the environment of a detached start of the watch service", () => {
     });
   });
 
-  test("the switch in the starting environment makes it a shared start too", () => {
-    const env = pulseWatchSpawnEnv({ OPEN_SECOND_BRAIN_SHARED_SERVER: "on" }, {});
-    expect(env?.["O2B_PULSE_WATCH_STAND_IN"]).toBe("1");
-    expect(env?.["BUN_GC_TIMER_DISABLE"]).toBe("1");
+  test("the caller's answer decides, whatever the variable holds, and is written as the word on", () => {
+    for (const said of [undefined, "1", "ono"]) {
+      const env = pulseWatchSpawnEnv({ OPEN_SECOND_BRAIN_SHARED_SERVER: said }, { shared: true });
+      expect(env).toEqual({
+        OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
+        BUN_GC_TIMER_DISABLE: "1",
+        O2B_PULSE_WATCH_STAND_IN: "1",
+      });
+    }
+    expect(
+      pulseWatchSpawnEnv({ OPEN_SECOND_BRAIN_SHARED_SERVER: "on" }, { shared: false }),
+    ).toBeNull();
   });
 
   test("a start of the service of its own changes nothing but the config it read", () => {
-    expect(pulseWatchSpawnEnv({ PATH: "/bin" }, {})).toBeNull();
-    expect(pulseWatchSpawnEnv({ PATH: "/bin" }, { configPath: "/c.yaml" })).toEqual({
+    expect(pulseWatchSpawnEnv({ PATH: "/bin" }, { shared: false })).toBeNull();
+    expect(pulseWatchSpawnEnv({ PATH: "/bin" }, { configPath: "/c.yaml", shared: false })).toEqual({
       PATH: "/bin",
       OPEN_SECOND_BRAIN_CONFIG: "/c.yaml",
     });

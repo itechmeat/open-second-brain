@@ -400,7 +400,7 @@ describe("no silent move of live 2.2.0 items into Outside projects (change pulse
         "(2 open, 1 answered)",
         "into Outside projects for good",
         "Nothing was written",
-        "o2b brain pulse adopt zz <project>",
+        "o2b brain pulse adopt zz <project> --as-owner",
         "adopt zz q",
       ])
         expect(message, words).toContain(words);

@@ -36,6 +36,7 @@ import {
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 
+import { spendingSynchronousCommand } from "../../lock-wait-allowance.ts";
 import { openPulse } from "../../pulse/index.ts";
 
 /** The wake signal, loaded with this file: the listener and its callers are synchronous. */
@@ -73,12 +74,17 @@ function isPipe(path: string): boolean {
   }
 }
 
+/** How long `mkfifo` may take. */
+const MAKE_PIPE_TIMEOUT_MS = 5_000;
+
 /** Make the pipe at `path`, replacing whatever else is there; `false` when it cannot be made. */
 function makePipe(path: string): boolean {
   if (isPipe(path)) return true;
   try {
     rmSync(path, { force: true });
-    const made = spawnSync("mkfifo", ["-m", "600", path], { stdio: "ignore", timeout: 5000 });
+    const made = spendingSynchronousCommand(MAKE_PIPE_TIMEOUT_MS, (timeout) =>
+      spawnSync("mkfifo", ["-m", "600", path], { stdio: "ignore", timeout }),
+    );
     return made.status === 0 && isPipe(path);
   } catch {
     return false;

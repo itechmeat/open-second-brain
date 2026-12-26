@@ -36,16 +36,12 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sha256Hex } from "../../integrity/index.ts";
-import {
-  COST_GATE_KEY,
-  formatEstimatedUsd,
-  planEmbeddingSpend,
-  priceSpendPlan,
-} from "../embedding-spend.ts";
+import { COST_GATE_KEY, formatEstimatedUsd, priceSpendPlan } from "../embedding-spend.ts";
 import { makeProvider } from "../embeddings/provider.ts";
 import {
   indexVault,
   embeddingPhaseOperations,
+  planEmbeddingSpend,
   runEmbeddingPhase,
   type EmbeddingPhaseTally,
 } from "../indexer.ts";

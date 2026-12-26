@@ -10,6 +10,7 @@ import type { ArtifactRefView } from "../../brain/artifact-ref-view.ts";
 import {
   isOperatorRuleItem,
   isRuleOnlyInjection,
+  receiptItemWithheld,
 } from "../../audit/continuity/operator-rule-receipts.ts";
 import { normalizeEntityName } from "../entities/canonical.ts";
 import type { EntityKeep } from "../entities/index-builder.ts";
@@ -136,7 +137,7 @@ export function claimEventsReport(
  * `sample_id` what `brain_context_receipts` refuses to say directly. A
  * rule-only receipt renders as the unknown-id answer; a mixed receipt
  * keeps its non-rule items; and a receipt item whose recorded path
- * names a page the caller may not read at its reach leaves the items
+ * or id names a page the caller may not read at its reach leaves the items
  * under the same visibility rule the event rows of this report are
  * gated by.
  *
@@ -155,13 +156,14 @@ export function claimProvenanceForPage(
   requireContextPackLedgerReads(ledgers);
   if (!page.some((event) => event.sample_id !== undefined)) return null;
   const local = reach === TRANSPORT_REACH.local;
+  const itemHidden = receiptItemWithheld(view.visible);
   const options: ClaimProvenanceOptions = {
     ...(local ? {} : { exclude: isRuleOnlyInjection }),
     ...(view.filtersNothing
       ? {}
       : {
           excludeItem: (item: unknown): boolean =>
-            (!local && isOperatorRuleItem(item)) || itemPathHidden(item, view),
+            (!local && isOperatorRuleItem(item)) || itemHidden(item),
         }),
   };
   const index = loadClaimProvenanceIndex(vault, ledgers);
@@ -170,15 +172,4 @@ export function claimProvenanceForPage(
       ? null
       : resolveClaimProvenanceFromIndex(index, event.sample_id, event.ts, options),
   );
-}
-
-/**
- * A receipt item whose recorded path names a page the caller may not
- * read at its reach. An item with no path names no page and stays; an
- * extensionless or wikilink spelling resolves through the same
- * reference grammar the event-row gate uses.
- */
-export function itemPathHidden(item: unknown, view: ArtifactRefView): boolean {
-  const path = (item as { path?: unknown } | null)?.path;
-  return typeof path === "string" && path !== "" && !view.visible(path);
 }

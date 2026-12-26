@@ -6,7 +6,7 @@
  */
 import { posix } from "node:path";
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** The name an import declaration takes when it binds no name of its own: a whole module. */
 export const WHOLE_MODULE = "*";

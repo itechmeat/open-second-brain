@@ -109,6 +109,26 @@ describe("head_select masks", () => {
     expect(call["topic_ids"]).toEqual(["(withheld)", ids[1], ids[2]]);
     // relevant_0 asked about the first included head (Topic 1), not the withheld one.
     expect(call["probabilities"]).toEqual([null, 0.9, 0.2]);
+
+    // A model on this machine gets the private head too, unless a proxy stands before it.
+    const proxied = { ...process.env, HTTP_PROXY: "http://proxy.example:3128", NO_PROXY: "" };
+    for (const [env, asked] of [
+      [{}, 3],
+      [proxied, 2],
+    ] as const) {
+      const at = new FakeDecisionProvider({ answer: () => 0.9 });
+      await runHeadSelect({
+        protectToOwner: restrictToOwner,
+        config: { ...cfg, baseUrl: "http://127.0.0.1:9/v1", providers: undefined } as never,
+        heads,
+        request: { project: "o2b", branch: null },
+        remainingMs: 5000,
+        provider: at,
+        env,
+        resolveSecret: resolveNamedSecret,
+      });
+      expect(Object.keys(at.requests[0]!.questions)).toHaveLength(asked);
+    }
   });
 
   test("under enforce a head with an invalid answer keeps its fallback place and is not dropped", async () => {

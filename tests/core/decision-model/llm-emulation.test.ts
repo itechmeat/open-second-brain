@@ -90,6 +90,7 @@ const REQUEST: DecisionRequest = {
 
 function provider(): LlmEmulationDecisionProvider {
   return new LlmEmulationDecisionProvider({
+    declaredList: undefined,
     env: process.env,
     name: "llm-emulation",
     baseUrl: `${server.url}/v1`,
@@ -198,6 +199,7 @@ describe("llm-emulation adapter", () => {
     // about to send, so its egress scan carries it as a resolved literal.
     const quiet = fakeCredential("quiet-key-", "gamma-delta");
     const leaked = new LlmEmulationDecisionProvider({
+      declaredList: undefined,
       env: process.env,
       name: "llm-emulation",
       baseUrl: `${server.url}/v1`,

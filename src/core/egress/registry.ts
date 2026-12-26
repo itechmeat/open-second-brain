@@ -274,9 +274,13 @@ export const EGRESS_SITES = Object.freeze({
     module: "src/core/search/embeddings/openai-compat.ts",
     redaction: R.unscannedNetworkPayload,
     reason:
-      "the largest and most continuous egress in this product: every indexed chunk BODY " +
-      "is POSTed verbatim to whichever endpoint the operator configured, for every " +
-      "reindex, and nothing scans it. It is declared unscanned rather than wired to the " +
+      "the largest and most continuous egress in this product: the BODY of every indexed " +
+      "chunk that may leave the machine is POSTed to whichever endpoint the operator " +
+      "configured, and nothing scans it for secrets. An endpoint on another machine gets " +
+      "no text of a private page, of a page whose visibility cannot be told, of the logs, " +
+      "digests and store records, of a `<private>` region, or of a page that repeats one of " +
+      "these: the indexer leaves those out " +
+      "before it asks for a vector. A loopback endpoint gets every chunk. It is declared unscanned rather than wired to the " +
       "guard because redaction here would corrupt the thing being built - a vector " +
       "computed over a placeholder is a vector for the placeholder, so the chunk would " +
       "come back unfindable while the index reported success, which is a silent failure " +
@@ -292,8 +296,8 @@ export const EGRESS_SITES = Object.freeze({
     module: "src/core/search/embeddings/zeroentropy.ts",
     redaction: R.unscannedNetworkPayload,
     reason:
-      "the same chunk bodies as the OpenAI-compatible provider, to a second vendor's " +
-      "embed endpoint under the same operator-configured base URL. Listed separately " +
+      "the same chunk bodies as the OpenAI-compatible provider, private text left out the " +
+      "same way, to a second vendor's embed endpoint under the same operator-configured base URL. Listed separately " +
       "rather than folded into one 'embedding' entry because the census keys on the " +
       "module, and a provider that stops being reachable from the resolver would " +
       "otherwise leave a declaration covering a path nobody can find.",

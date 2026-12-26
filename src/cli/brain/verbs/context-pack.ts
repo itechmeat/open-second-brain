@@ -195,6 +195,8 @@ export async function cmdBrainContextPack(argv: string[]): Promise<number> {
         ...(i.referenceHint !== undefined ? { reference_hint: i.referenceHint } : {}),
       })),
       skipped: report.skipped,
+      ...(report.truncated !== undefined ? { truncated: report.truncated } : {}),
+      ...(report.minimumBudget !== undefined ? { minimum_budget: report.minimumBudget } : {}),
       ...(report.receiptId ? { receipt_id: report.receiptId } : {}),
       ...(report.telemetryId ? { telemetry_id: report.telemetryId } : {}),
       ...(report.lanes ? { lanes: report.lanes } : {}),
@@ -207,7 +209,11 @@ export async function cmdBrainContextPack(argv: string[]): Promise<number> {
     process.stdout.write(`budget source: ${maxTokensSource}\n`);
   }
   process.stdout.write(`pages included: ${report.items.length}\n`);
-  process.stdout.write(`pages skipped: ${report.skipped.length}\n\n`);
+  process.stdout.write(`pages skipped: ${report.skipped.length}\n`);
+  if (report.minimumBudget !== undefined) {
+    process.stdout.write(`budget that holds all: ${report.minimumBudget} tokens\n`);
+  }
+  process.stdout.write("\n");
   if (report.receiptId) process.stdout.write(`receipt: ${report.receiptId}\n`);
   for (const i of report.items) {
     process.stdout.write(`[${i.tier}] ${i.epistemic} ${i.id} (${i.tokens} tokens)\n`);

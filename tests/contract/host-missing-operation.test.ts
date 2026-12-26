@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "b
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openMaintenance } from "../../src/core/maintenance/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
@@ -118,11 +118,10 @@ const SETTING_ENTRIES: ReadonlyArray<{ name: string; call: () => Promise<unknown
   ...INSTALL_FORMS.map((argv) => ({
     name: `the install command with ${argv.join(" ") || "no flag"}`,
     call: async () =>
-      (await import("../../src/cli/install/install.ts")).cmdInstall([
-        ...argv,
-        "--config",
-        configPath,
-      ]),
+      (await import("../../src/cli/install/install.ts")).cmdInstall(
+        [...argv, "--config", configPath],
+        { expectedTools: neverCalled },
+      ),
   })),
   {
     name: "the removal of a target",
@@ -153,7 +152,12 @@ const SETTING_ENTRIES: ReadonlyArray<{ name: string; call: () => Promise<unknown
     call: async () =>
       (await import("../../src/cli/setup.ts")).cmdSetup(
         ["--target", "cursor", "--config", configPath],
-        { cmdInit: neverCalled, runMcpProbe: neverCalled, runMain: neverCalled },
+        {
+          cmdInit: neverCalled,
+          runMcpProbe: neverCalled,
+          expectedTools: neverCalled,
+          runMain: neverCalled,
+        },
       ),
   },
   {
@@ -580,6 +584,7 @@ describe("every caller", () => {
     expect([...new Set(callers.map(({ path }) => path))].toSorted()).toEqual([
       "src/cli/aider.ts",
       "src/cli/bootstrap/run.ts",
+      "src/cli/dispatch.ts",
       "src/cli/install/init-interactive.ts",
       "src/cli/install/install.ts",
       "src/cli/install/uninstall-target.ts",

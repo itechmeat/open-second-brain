@@ -1,6 +1,6 @@
 # Invariants of secret custody
 
-The three definitions of the custody model of Open Second Brain. Each has one
+The four definitions of the custody model of Open Second Brain. Each has one
 sentence, its sources in `source-packet.md`, a pair of hand-worked inputs that
 differ in one fact with both expected results, its status under rule 11 of
 [the verification rules](../../docs/verification.md) and its evidence keys:
@@ -28,7 +28,8 @@ details.
 | --- | --- | --- | --- | --- | --- |
 | `invocationAuthority` | An invocation executes only with a usable key and a matching argument vector for the stored name. | S1, S3 | conformant, gated | `SKIP_INVOCATION_GUARD` | `invocationGuardUnreached` |
 | `protectionClean` | A protected result returns no supplied synthetic secret. | S4 | conformant, gated | `DROP_LITERAL_REDACTION` | `protectionUnreached` |
-| `credentialAuthority` | A revoked or expired credential authorizes no request. | S5 | conformant, gated | `INCLUSIVE_GRACE` | `credentialUnreached` |
+| `credentialAuthority` | A revoked or expired credential, one past the end of its token included, authorizes no request. | S5, S9 | conformant, gated | `INCLUSIVE_GRACE` | `credentialUnreached`, `tokenEndUnreached` |
+| `credentialScope` | An authenticated request acts only inside the access stored with its token. | S9 | conformant, gated | `ACCESS_FROM_CLAIM` | `scopeUnreached` |
 
 ## Pairs worked by hand
 
@@ -52,6 +53,17 @@ from the quoted sources, not from the model.
    presentation at time **0**, the end of grace. S5 authenticates only before
    the deadline. Left: the request is authorized. Right: the request is
    refused. A revoked active generation is refused as well.
+4. `credentialAuthority`, the end of the token. Left: the token at vault v1
+   ends at time 0 and its current generation is presented **before** the end at
+   time -1. Right: the same presentation **at** time 0. S9 answers the first
+   and gives the second the answer of an unknown token. Left: the request is
+   authorized. Right: the request is refused.
+5. `credentialScope`. Left: a request with the current generation wants to
+   write and claims that it may, and the access stored with its token is
+   **write**. Right: the same request with the stored access **read**. S9 reads
+   the access from the stored record and never from the request. Left: the
+   request is authorized and acts. Right: the request is authorized and does
+   not act.
 
 ## Additional cases
 
@@ -63,6 +75,8 @@ from the quoted sources, not from the model.
 3. `credentialAuthority`: after a revocation the current generation is refused
    even at time -1; after time advances past expiry the previous generation is
    refused at time 1.
+   A rotation keeps the end: a previous generation still inside its grace is
+   refused once its token ended.
 4. Independent vaults: wrapping keyfile v1 leaves vault v2's raw key usable, and
    an invocation in v2 executes while v1 is wrapped.
 5. Split writes: a crash between `wrap` and `commitWrap` clears the held
@@ -74,3 +88,8 @@ from the quoted sources, not from the model.
 6. Lock: after an unlock and an invocation that executes, a lock by the same
    caller makes the next invocation refuse while the keyfile stays wrapped
    (S3).
+7. `credentialScope`: a token limited to reading between two requests acts for
+   the first and not for the second, reads on as before, and the token of the
+   other vault keeps writing. A token rotated after it was limited may read
+   and not write, with its new and with its previous material. A request that
+   claims to read only and wants to write is judged by the stored access too.

@@ -6,5 +6,5 @@ import type { ToolRegistration } from "../../compose.ts";
 
 export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
   { tool: "brain_sources", from: QUERY_TOOLS, position: 30, brain: true },
-  { tool: "brain_switch_vault", from: ENTITY_TOOLS, position: 33, brain: true },
+  { tool: "brain_switch_vault", from: ENTITY_TOOLS, position: 33, replaces: true, brain: true },
 ];

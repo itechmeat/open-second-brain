@@ -32,7 +32,8 @@ import {
   resolveAppendShardId,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
-import { shardedFileName } from "../paths/index.ts";
+import { assertOutsideCore } from "../path-safety.ts";
+import { readerRequestRuns, shardedFileName } from "../paths/index.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
@@ -136,7 +137,8 @@ const METRIC_APPEND_LOCK_WAIT_MS = 1_000;
 
 /**
  * Append one run-level metric record to the surface's JSONL file.
- * Creates `Brain/metrics/` on first write.
+ * Creates `Brain/metrics/` on first write. The work of a request that may
+ * only read leaves no record.
  */
 export function appendMetric(vault: string | null, input: AppendMetricInput): void {
   assertSurface(input.surface);
@@ -145,6 +147,7 @@ export function appendMetric(vault: string | null, input: AppendMetricInput): vo
       `invalid run_at '${input.runAt}': expected ISO-8601 UTC (YYYY-MM-DDTHH:MM:SSZ)`,
     );
   }
+  if (readerRequestRuns()) return;
   const record: MetricRecord = {
     schema: METRICS_SCHEMA_VERSION,
     surface: input.surface,
@@ -176,6 +179,7 @@ function appendLegacyMetric(vault: string, record: MetricRecord): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const path = surfacePath(vault, record.surface);
+  assertOutsideCore(vault, path);
   mkdirSync(dirname(path), { recursive: true });
   // The same per-file lock the continuity appender holds: a bare O_APPEND
   // write interleaves with other APPENDS, but a shard REWRITE (the receipt

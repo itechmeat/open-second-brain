@@ -138,13 +138,13 @@ describe("continuity record envelope", () => {
       .digest("hex")
       .slice(0, 16);
 
-    expect(buildContinuityRecord(INPUT).id).toBe(`ctn_20260614093000_${digest}`);
+    expect(buildContinuityRecord(INPUT, null).id).toBe(`ctn_20260614093000_${digest}`);
   });
 
   test("the dry-run builder agrees with the append path", () => {
     // `buildContinuityRecord` exists so a caller can predict the write.
     // A field threaded into one path and not the other would break that.
-    expect({ ...buildContinuityRecord(INPUT) }).toEqual({ ...GOLDEN_RECORD });
+    expect({ ...buildContinuityRecord(INPUT, null) }).toEqual({ ...GOLDEN_RECORD });
   });
 
   test("the read-model surfaces the envelope with no extra declaration on it", () => {

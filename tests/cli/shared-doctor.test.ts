@@ -13,17 +13,21 @@ import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
 import { control, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
-import { privateFolder } from "../../src/core/serving/index.ts";
+import {
+  forwarderBinaryOf,
+  privateFolder,
+  sharedServerWanted,
+} from "../../src/core/serving/index.ts";
 
 const SHARED_OPS = { control, privateFolder, SHARED_CODE_ROOT };
-import { checkSharedMcp, forwarderBinaryOf } from "../../src/cli/shared-doctor.ts";
+import { checkSharedMcp } from "../../src/cli/shared-doctor.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import { takeSharedLock, type SharedLock } from "../../src/core/serving/shared/lock.ts";
 import {
   startSharedServer,
   type SharedServerHandle,
 } from "../../src/core/serving/shared/server.ts";
-import { helloFor, openShared } from "../helpers/shared-client.ts";
+import { helloFor, openShared, TEST_SURROUNDINGS } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
@@ -39,8 +43,10 @@ afterEach(async () => {
 });
 
 function setup(): { run: string; root: string; config: string; env: Record<string, string> } {
-  const base = mkTemp("o2b-shared-doctor-");
-  const run = join(base, "run");
+  const base = mkTemp("sd-");
+  // The runtime folder itself: a socket name with a process id is close to
+  // the longest a socket may have.
+  const run = base;
   mkdirSync(join(run, "open-second-brain"), { recursive: true });
   chmodSync(join(run, "open-second-brain"), 0o700);
   const root = join(base, "root");
@@ -68,7 +74,8 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       },
       SHARED_OPS,
     );
-    expect(noBinary.message).toContain("is not there");
+    expect(noBinary.message).toContain("mode: a process per session (the switch is on, but ");
+    expect(noBinary.message).toContain("is not there or not executable");
     const binary = forwarderBinaryOf(s.root);
     if (binary !== null) {
       mkdirSync(join(binary, ".."), { recursive: true });
@@ -88,6 +95,49 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     }
   });
 
+  test("the mode follows the words of the switch, and names the setting that turns it off", async () => {
+    const s = setup();
+    const binary = forwarderBinaryOf(s.root)!;
+    mkdirSync(join(binary, ".."), { recursive: true });
+    writeFileSync(binary, "#!/bin/sh\n");
+    chmodSync(binary, 0o755);
+    const mode = async (value: string | undefined, setting: string): Promise<string> => {
+      writeFileSync(s.config, `mcp_shared_server: ${setting}\n`);
+      const env = { ...s.env, OPEN_SECOND_BRAIN_SHARED_SERVER: value };
+      const { message } = await checkSharedMcp(
+        { configPath: s.config, env, root: s.root },
+        SHARED_OPS,
+      );
+      return message.split(";")[0]!;
+    };
+    for (const value of ["TRUE", "yes", "1 "]) {
+      expect(await mode(value, "off")).toStartWith("mode: shared");
+    }
+    for (const value of ["off", "0", "No"]) {
+      expect(await mode(value, "on")).toContain("OPEN_SECOND_BRAIN_SHARED_SERVER is not on");
+    }
+    // Without a word in the variable the default counts, and the setting only turns it off.
+    const byDefault = sharedServerWanted({});
+    expect(await mode(undefined, "on")).toContain(byDefault ? "mode: shared" : "is not on");
+    expect(await mode(undefined, "off")).toContain(byDefault ? "mcp_shared_server" : "is not on");
+  });
+
+  test("names a value of the setting that is no word, since sharing then stays on", async () => {
+    const s = setup();
+    const message = async (setting: string): Promise<string> => {
+      writeFileSync(s.config, `mcp_shared_server: ${setting}\n`);
+      const env = { ...s.env, OPEN_SECOND_BRAIN_SHARED_SERVER: undefined };
+      const check = await checkSharedMcp({ configPath: s.config, env, root: s.root }, SHARED_OPS);
+      expect(check.ok).toBe(true);
+      return check.message;
+    };
+    expect(await message("disabled")).toContain(
+      'mcp_shared_server "disabled" in the machine config is ignored: it takes on or off',
+    );
+    expect(await message("off")).not.toContain("is ignored");
+    expect(await message("on")).not.toContain("is ignored");
+  });
+
   test("names the process: pid, version, sessions, held, watch module", async () => {
     const s = setup();
     const paths = sharedPaths({
@@ -98,7 +148,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       env: s.env,
     });
     const lock = await takeSharedLock(paths.lock);
-    if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
+    if (lock.kind !== "taken") throw new Error(`lock ${lock.kind}`);
     locks.push(lock);
     const handle = await startSharedServer({
       assembly: MCP_ASSEMBLY,
@@ -109,6 +159,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       idleExitMs: 60_000,
       log: () => {},
       ownEnv: { ...process.env },
+      surroundings: TEST_SURROUNDINGS,
       resolveLaunch: resolveMcpLaunch,
       held: true,
       watch: {
@@ -123,6 +174,26 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     expect(check.ok).toBe(true);
     expect(check.message).toContain(`shared process pid ${process.pid}, version ${SERVER_VERSION}`);
     expect(check.message).toContain("0 session(s), held by the watch service, watch module on");
+    expect(check.message).not.toContain("refused");
+
+    // A machine whose sessions are refused must not read as shared.
+    const refused = await openShared(
+      paths.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: SERVER_VERSION,
+        argv: ["--config", s.config],
+        cwd: "/",
+        env: { ...process.env, TZ: "Etc/GMT+11" },
+      }),
+    );
+    expect(refused.reply["o2b_refused"]).toBe("environment");
+    await refused.close();
+    const after = await checkSharedMcp({ configPath: s.config, env: s.env }, SHARED_OPS);
+    expect(after.message).toContain(
+      "1 connection(s) refused (a refused session runs as a process of its own; the last at ",
+    );
+    expect(after.message).toContain("TZ");
   });
 
   test("an older process that handed over and still serves a session: named with the restart, its lock not a leftover", async () => {
@@ -136,7 +207,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       env: s.env,
     });
     const lock = await takeSharedLock(paths.lock);
-    if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
+    if (lock.kind !== "taken") throw new Error(`lock ${lock.kind}`);
     locks.push(lock);
     const handle = await startSharedServer({
       assembly: MCP_ASSEMBLY,
@@ -147,6 +218,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       idleExitMs: 60_000,
       log: () => {},
       ownEnv: { ...process.env, ...s.env },
+      surroundings: TEST_SURROUNDINGS,
       resolveLaunch: resolveMcpLaunch,
       releaseLock: () => lock.release(),
     });
@@ -203,7 +275,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       env: s.env,
     });
     const lock = await takeSharedLock(paths.lock);
-    if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
+    if (lock.kind !== "taken") throw new Error(`lock ${lock.kind}`);
     const handle = await startSharedServer({
       assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
@@ -213,6 +285,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       idleExitMs: 50,
       log: () => {},
       ownEnv: { ...process.env },
+      surroundings: TEST_SURROUNDINGS,
       resolveLaunch: resolveMcpLaunch,
     });
     expect(await handle.done).toBe("idle");

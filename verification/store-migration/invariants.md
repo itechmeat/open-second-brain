@@ -91,8 +91,9 @@ difference.
    record in the store.
 5. `laterMachineWaitsForCut`. Left: the later machine's store copy holds
    the first machine's whole cut. Right: the cut is **missing one
-   shard**. The later machine waits and writes nothing until its copy
-   holds the cut (S5). Left: the migration runs as a later machine.
+   shard**, or the records the first machine imported are here and its
+   **completion record is not**. The later machine waits and writes
+   nothing until its copy holds the cut (S5). Left: the migration runs as a later machine.
    Right: `MigrationWaitingError`, reported as `waiting`, no record
    written.
 6. `removalAfterVerifiedCopy`. Left: every imported record is in the

@@ -20,7 +20,7 @@
  * Options for a bounded or substituted replay: `--repo <dir>` (the checkout
  * with history, default the working directory), `--temp <dir>` (default
  * `RUNNER_TEMP` or the system temp directory), `--bun-version <x.y.z>`
- * (default 1.4.4), `--per-command-ms`, `--total-ms`, `--disk-bytes`,
+ * (default 1.5.0), `--per-command-ms`, `--total-ms`, `--disk-bytes`,
  * `--install-command <json argv>|none`, `--test-command <json argv with
  * {file} and {report}>` and `--api-fixture <json file>` (a read-only answer
  * per request path, for a run without network access).
@@ -42,7 +42,7 @@ import { scheduledVerdict, shouldAudit } from "./test-selection/audit/verdict.ts
 import { parseFlags } from "./test-selection-evidence.ts";
 
 /** The runner version CI pins. */
-export const CI_BUN_VERSION = "1.4.4";
+export const CI_BUN_VERSION = "1.5.0";
 
 function required(flags: Map<string, string>, name: string): string {
   const value = flags.get(name);

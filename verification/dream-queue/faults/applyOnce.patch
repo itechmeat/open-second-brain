@@ -1,0 +1,24 @@
+--- a/src/core/dream/queue/queue.ts
++++ b/src/core/dream/queue/queue.ts
+@@ -1537,16 +1537,16 @@
+             continue;
+           }
+         }
+-        const effects = operation.apply(item, item.answer, {
+-          ...step.context,
+-          ...(boardReads !== undefined ? { boardReads } : {}),
+-        });
+         step.write(item.partition, DREAM_WORK_APPLIED_KIND, {
+           item: item.id,
+           generation: item.answer.generation,
+           lease_token: item.answer.lease_token,
+           receipt: item.answer.receipt,
+-          effects,
++          effects: [],
++        });
++        operation.apply(item, item.answer, {
++          ...step.context,
++          ...(boardReads !== undefined ? { boardReads } : {}),
+         });
+         applied.push(item.id);
+       } catch (err) {
