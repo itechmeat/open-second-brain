@@ -101,8 +101,10 @@ export interface AnsweredProbe {
   readonly command: string;
   /** O2B server names the host reported. */
   readonly registered: ReadonlyArray<string>;
-  /** O2B server names it did not report. Empty is the clean answer. */
+  /** O2B server names of the seat it did not report. Empty is the clean answer. */
   readonly missing: ReadonlyArray<string>;
+  /** O2B server names it reported and the seat does not hold: the writer of a program that only reads. */
+  readonly surplus?: ReadonlyArray<string>;
 }
 
 /** The probe could not run, and this is why. */
@@ -289,9 +291,14 @@ function firstLine(text: string): string {
  *
  * Total: a target with no declared probe gets {@link UndeclaredProbe}
  * rather than a thrown error, because "nothing to ask" is the answer the
- * majority of rows legitimately have.
+ * majority of rows legitimately have. `names` are the servers the seat of
+ * the host holds.
  */
-export function probeHost(target: InstallTargetId, env: InstallEnv): HostProbeOutcome {
+export function probeHost(
+  target: InstallTargetId,
+  env: InstallEnv,
+  names: ReadonlyArray<string> = O2B_SERVER_KEYS,
+): HostProbeOutcome {
   const spec = RUNTIME_FACTS[target].hostProbe;
   if (spec === null) return { kind: HOST_PROBE_RESULT.notDeclared };
   const command = hostProbeCommand(spec);
@@ -315,11 +322,13 @@ export function probeHost(target: InstallTargetId, env: InstallEnv): HostProbeOu
     };
   }
   const registered = registeredNames(run.stdout);
+  const surplus = registered.filter((key) => !names.includes(key));
   return {
     kind: HOST_PROBE_RESULT.answered,
     command,
     registered,
-    missing: O2B_SERVER_KEYS.filter((key) => !registered.includes(key)),
+    missing: names.filter((key) => !registered.includes(key)),
+    ...(surplus.length > 0 && { surplus }),
   };
 }
 
@@ -333,15 +342,23 @@ export function probeHost(target: InstallTargetId, env: InstallEnv): HostProbeOu
 export function handshakeNote(outcome: HostProbeOutcome): string {
   switch (outcome.kind) {
     case HOST_PROBE_RESULT.answered:
-      return outcome.missing.length === 0
-        ? `\`${outcome.command}\` reports both O2B servers registered`
-        : `\`${outcome.command}\` does not report: ${outcome.missing.join(", ")}`;
+      return answerNote(outcome);
     case HOST_PROBE_RESULT.binaryMissing:
     case HOST_PROBE_RESULT.probeFailed:
       return `host probe skipped: ${outcome.reason}`;
     case HOST_PROBE_RESULT.notDeclared:
       return NO_HANDSHAKE_NOTE;
   }
+}
+
+function answerNote({ command, registered, missing, surplus = [] }: AnsweredProbe): string {
+  if (missing.length > 0) return `\`${command}\` does not report: ${missing.join(", ")}`;
+  if (surplus.length > 0) {
+    return `\`${command}\` still reports ${surplus.join(", ")}, which a read-only seat does not have`;
+  }
+  return registered.length === O2B_SERVER_KEYS.length
+    ? `\`${command}\` reports both O2B servers registered`
+    : `\`${command}\` reports the one O2B server of a read-only seat registered`;
 }
 
 /**
@@ -352,7 +369,10 @@ export function handshakeNote(outcome: HostProbeOutcome): string {
  * same over-claim as the blanket `ok`, pointed the other way.
  */
 export function probeRefutes(outcome: HostProbeOutcome): boolean {
-  return outcome.kind === HOST_PROBE_RESULT.answered && outcome.missing.length > 0;
+  return (
+    outcome.kind === HOST_PROBE_RESULT.answered &&
+    (outcome.missing.length > 0 || outcome.surplus !== undefined)
+  );
 }
 
 /** The verdict a refuting probe earns, and the repair that matches it. */

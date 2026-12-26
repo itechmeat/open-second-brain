@@ -27,6 +27,8 @@ setup
   flag --config string
   flag --apply boolean
   flag --yes boolean
+  flag --read-only boolean
+  flag --allow-writes boolean
   flag --json boolean
 doctor
   runnable
@@ -61,6 +63,7 @@ mcp
   flag --repo string
   flag --scope string
   flag --writer-only boolean
+  flag --read-only boolean
   flag --tool-profile string
   flag --host-target string
   flag --harness string
@@ -142,6 +145,7 @@ mcp http start
   flag --repo string
   flag --scope string
   flag --writer-only boolean
+  flag --read-only boolean
   flag --tool-profile string
   flag --allow-tool string-array
   flag --disable-tool string-array
@@ -170,6 +174,7 @@ mcp http serve
   flag --repo string
   flag --scope string
   flag --writer-only boolean
+  flag --read-only boolean
   flag --tool-profile string
   flag --allow-tool string-array
   flag --disable-tool string-array
@@ -194,6 +199,8 @@ install
   flag --apply boolean
   flag --check boolean
   flag --yes boolean
+  flag --read-only boolean
+  flag --allow-writes boolean
   flag --json boolean
   flag --friction boolean
   flag --base string
@@ -1370,6 +1377,26 @@ brain lessons refresh-blocks
   flag --force boolean
   flag --vault string
   flag --json boolean inherited
+brain redaction
+  summary Words the owner declares to be hidden in exports and stored rows
+  flag --json boolean inherited
+brain redaction list
+  summary Show the declared patterns and which cannot be used
+  flag --config string
+  flag --json boolean
+brain redaction add
+  summary Declare one pattern, with its exceptions
+  flag --except string-array
+  flag --config string
+  flag --json boolean
+brain redaction remove
+  summary Remove one pattern by its number
+  flag --config string
+  flag --json boolean
+brain redaction check
+  summary Show what the list hides in a text
+  flag --config string
+  flag --json boolean
 decision-model
   summary Inspect the optional decision-model feature (off unless enabled with a key)
   flag --json boolean inherited

@@ -145,6 +145,19 @@ describe("grok adapter - apply", () => {
     expect(entry?.owned_paths).toContain(hooksPath());
   });
 
+  test("the record of a seat that is narrowed names the one server that is left", () => {
+    apply();
+    // The hooks were edited by hand and are kept, so only the tables are recorded.
+    writeFileSync(hooksPath(), `${readFileSync(hooksPath(), "utf8")}\n`);
+    const reading = { ...env(), seat: "read-only" as const };
+    const narrow = () =>
+      grokAdapter.apply(grokAdapter.plan(payload(), reading), payload(), reading, applyOpts());
+    expect(narrow).toThrow(/by hand|hand-edited/);
+    const entry = readManifest(vault).installs["grok"];
+    expect(entry).toMatchObject({ read_only: true, owned_keys: ["open-second-brain"] });
+    expect(entry?.owned_paths).toContain(hooksPath());
+  });
+
   test("preserves pre-existing config.toml content", () => {
     mkdirSync(grokDir(), { recursive: true });
     writeFileSync(configPath(), '[cli]\ninstaller = "internal"\n');

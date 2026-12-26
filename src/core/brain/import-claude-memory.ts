@@ -264,6 +264,13 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
         });
         return;
       }
+      // A page closed to writers is named, in a dry run too; the others are
+      // written.
+      const refusal = storeOnly ? null : refusalOfWriters(opts.vault, prefFile);
+      if (refusal !== null) {
+        skipped.push({ basename: entryKey, reason: refusal });
+        return;
+      }
       // Render BEFORE any plan row exists. A render that refuses THIS entry -
       // a name whose slug fails the one shared tag rule, e.g. a purely
       // numeric memory name (t_11ee559f) - is a per-entry data problem like a
@@ -400,14 +407,6 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
     mkdirSync(join(opts.vault, BRAIN_PREFERENCES_REL), { recursive: true });
   }
   for (const { plan, body: freshBody, sha256, slug } of filesToWrite) {
-    // A page closed to writers is named and stays; the others are written.
-    const refusal = storeOnly
-      ? null
-      : refusalOfWriters(opts.vault, preferencePath(opts.vault, slug));
-    if (refusal !== null) {
-      skipped.push({ basename: plan.basename, reason: refusal });
-      continue;
-    }
     let finalBody = freshBody;
     if (plan.action === "UPDATE") {
       // Preserve evidence fields by merging frontmatter: the page, or the

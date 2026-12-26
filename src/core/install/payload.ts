@@ -8,7 +8,7 @@
  * than a stored hash.
  */
 
-import type { McpPayload, McpServerEntry } from "./types.ts";
+import type { McpServerEntry, WritingPayload } from "./types.ts";
 import type { InstallOrigin } from "./origin.ts";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -115,7 +115,10 @@ export const WINDOWS_LAUNCHER_ENV: Readonly<Record<string, string>> = Object.fre
  * caller per process that already owns the process tree), and the token
  * authenticates the HTTP transport's hand-configured clients instead.
  */
-export function buildPayload(cfg: PayloadConfig, platform: string = process.platform): McpPayload {
+export function buildPayload(
+  cfg: PayloadConfig,
+  platform: string = process.platform,
+): WritingPayload {
   if (typeof cfg.vault !== "string") {
     throw new PayloadError("buildPayload: vault must be a string");
   }

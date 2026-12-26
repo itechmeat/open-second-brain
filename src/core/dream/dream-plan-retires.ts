@@ -113,6 +113,7 @@ function recordRetire(
 ): void {
   if (isPinned(pref)) {
     plan.retainPinned.push({
+      slug,
       preference: renderPrefLink({
         id: pref.id,
         principle: pref.principle,

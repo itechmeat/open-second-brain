@@ -400,6 +400,15 @@ export function viewPageOmissionNotice(paths: ReadonlyArray<string>): string {
   );
 }
 
+/** The stderr line naming the files of an earlier export that stay in the folder, or nothing. */
+export function leftFromEarlierExportNotice(paths: ReadonlyArray<string>): string {
+  if (paths.length === 0) return "";
+  return (
+    `note: ${paths.length} file(s) that this export did not write stay in the folder ` +
+    `unchanged, as an earlier export leaves them: ${paths.join(", ")}\n`
+  );
+}
+
 /** A file name a file system may open as a Markdown page: ignored characters, trailing dots and streams included. */
 const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
 

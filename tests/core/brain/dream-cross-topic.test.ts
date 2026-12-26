@@ -24,7 +24,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -51,7 +60,8 @@ import {
 import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
-import { pageVisibility } from "../../../src/core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, pageVisibility } from "../../../src/core/paths/index.ts";
+import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { tombstone } from "../../../src/core/rules/lifecycle/tombstone.ts";
@@ -190,6 +200,7 @@ function plan(
     refresh?: RefreshResult;
     retired?: RetiredRecord[];
     retireSlugs?: string[];
+    staying?: string[];
     tombstonedPaths?: string[];
     corruptedPaths?: string[];
   } = {},
@@ -212,6 +223,7 @@ function plan(
     ledger: opts.ledger ?? null,
     now: opts.now ?? NOW,
     plan: planState,
+    ...(opts.staying && { staying: opts.staying }),
   });
   return { result, plan: planState };
 }
@@ -551,6 +563,14 @@ describe("planCrossTopicRules", () => {
       [rec("pref-a", "Alpha", P_ALPHA), rec("pref-b", "Beta", P_BETA)],
       { retireSlugs: ["a"] },
     );
+    expect(result.fired).toBe(false);
+    expect(planState.crossTopicRules).toHaveLength(0);
+  });
+
+  test("a source whose time is over is not eligible either where its page is closed", () => {
+    const sources = [rec("pref-a", "Alpha", P_ALPHA), rec("pref-b", "Beta", P_BETA)];
+    expect(plan(sources).result.fired).toBe(true);
+    const { result, plan: planState } = plan(sources, { staying: ["a"] });
     expect(result.fired).toBe(false);
     expect(planState.crossTopicRules).toHaveLength(0);
   });
@@ -923,6 +943,42 @@ describe("dream pass wiring (end to end)", () => {
     expect(
       existsSync(retiredDir) ? readdirSync(retiredDir).filter((f) => f.endsWith(".md")) : [],
     ).toEqual([]);
+  });
+
+  /** Move the page of `pref-<slug>` into a key folder, where no writer follows its link. */
+  function closePage(vault: string, slug: string, change = (page: string) => page): void {
+    const page = join(vault, "Brain", "preferences", `pref-${slug}.md`);
+    const moved = join(vault, ".ssh", `${slug}.md`);
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(moved, change(readFileSync(page, "utf8")));
+    rmSync(page);
+    symlinkSync(moved, page);
+  }
+
+  test.each([
+    ["used of late is a source, whatever its page says", true],
+    ["not used for long is none", false],
+  ])("a rule whose page is closed and that was %s", (_name, used) => {
+    const vault = makeVault(`closed-${used}`, ENABLED);
+    seedPair(vault);
+    closePage(vault, "beta", (page) =>
+      page.replaceAll("2026-07-17T00:00:00Z", "2025-01-01T00:00:00Z"),
+    );
+    if (used) {
+      appendLogEvent(vault, {
+        timestamp: "2026-07-18T10:00:00Z",
+        eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,
+        body: { preference: "[[pref-beta]]", artifact: "[[n-1]]", result: "applied" },
+      });
+    }
+    const { cross_topic_rules, retired } = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_E2E,
+      configPath: defaultConfigPath(),
+    });
+    expect(retired).toEqual([]);
+    const slug = expectedSlug("pref-alpha", "pref-beta");
+    expect(cross_topic_rules ?? []).toEqual(used ? [`pref-${slug}`] : []);
   });
 
   test("a restricted source's promoted rule is not public (finding 63)", () => {

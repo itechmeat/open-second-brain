@@ -425,6 +425,22 @@ describe("o2b setup", () => {
     },
   );
 
+  testWithSelftest("asks the server here with the rights of the seat", async () => {
+    const choices = ["--no-vault", "--agent-name", "Setup Test", "--timezone", "UTC"];
+    const asked: Array<boolean | undefined> = [];
+    for (const seat of [["--read-only"], []]) {
+      // oxlint-disable-next-line no-await-in-loop -- both runs ask over one machine
+      await runSetupInProcess(
+        ["--target", "generic", ...choices, ...seat, "--apply", "--yes", "--json"],
+        async ({ readOnly }) => {
+          asked.push(readOnly);
+          return 0;
+        },
+      );
+    }
+    expect(asked).toEqual([true, false]);
+  });
+
   testWithSelftest(
     SELFTEST_AVAILABLE
       ? "a host whose connection cannot be tried is set up only when the server answers here"

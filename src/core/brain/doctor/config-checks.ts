@@ -15,6 +15,7 @@ import {
   BRAIN_CONFIG_SUPPORTED_VERSIONS,
   BrainConfigError,
   broadRootOf,
+  DECLARED_PATTERNS_SETTING,
   MissingOperationError,
   STORE_SET_ASIDE_CODE,
   type PlatformDirsEnv,
@@ -24,13 +25,14 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainConfigPath } from "../paths.ts";
-import type { DoctorCheck } from "./check.ts";
+import type { DoctorCheck, StoreSideDoctorCheck } from "./check.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import {
   describeStoreSetAside,
   RESTORE_SETTINGS_FIRST,
   storeSetAside,
 } from "../../store/store-only.ts";
+import { NO_LIST_ENTRY, readDeclaredList } from "../../redactor.ts";
 import { platformWord } from "../../shell-quote.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
@@ -167,6 +169,58 @@ function configAbsence(cfgPath: string): DoctorIssue | null {
     };
   }
 }
+
+/** Rising numbers in words, a run of them as its two ends: `2-4, 7`. */
+function inRanges(numbers: ReadonlyArray<number>): string {
+  const runs: Array<[first: number, last: number]> = [];
+  for (const number of numbers) {
+    const run = runs.at(-1);
+    if (run !== undefined && run[1] === number - 1) run[1] = number;
+    else runs.push([number, number]);
+  }
+  return runs.map(([first, last]) => (first === last ? `${first}` : `${first}-${last}`)).join(", ");
+}
+
+/** The code of {@link declaredPatternCheck}. */
+export const REDACTION_PATTERN_UNUSABLE_CODE = "redaction-pattern-unusable";
+
+/**
+ * The owner's list of words to hide holds an entry that is not used. The
+ * finding names entries by their number and never prints one: the list says
+ * what is sensitive. Below local reach not even the numbers are given.
+ */
+export const declaredPatternCheck: StoreSideDoctorCheck = {
+  failSoft: true,
+  run(ctx, { issues }) {
+    let text: string | undefined;
+    try {
+      text = ctx.host.discoverConfig(ctx.configPath).data[DECLARED_PATTERNS_SETTING];
+    } catch {
+      // A configuration that cannot be read is a finding of its own.
+      return;
+    }
+    const { rules, findings } = readDeclaredList(text);
+    const numbers = [...new Set(findings.map(({ entry }) => entry))];
+    if (numbers.length === 0) return;
+    let which: string;
+    if (withholdsPrivate(ctx)) which = "a declared pattern cannot be used in full. ";
+    else if (numbers.includes(NO_LIST_ENTRY)) {
+      which = "the list of declared patterns is no list, so no declared word is hidden. ";
+    } else {
+      let others = "";
+      if (rules.length === 0) others = "No declared word is hidden; ";
+      else if (rules.some(({ entry }) => !numbers.includes(entry))) {
+        others = "Every other one is in use; ";
+      }
+      which = `declared patterns that cannot be used in full: entry ${inRanges(numbers)}. ${others}`;
+    }
+    issues.push({
+      severity: "warning",
+      code: REDACTION_PATTERN_UNUSABLE_CODE,
+      message: `${which}\`o2b brain redaction list\` says why`,
+    });
+  },
+};
 
 /**
  * v0.10.9 hygiene lint, extended in v1.46.0: surface declared entries

@@ -1,5 +1,6 @@
 /**
- * What a token that may only read may call.
+ * What a token that may only read may call, and what a server started to
+ * read only answers to anyone.
  *
  * A tool registered as `read` runs, unless {@link READ_CALLS} names an
  * argument of it that asks for a record and the call carries it. A tool
@@ -14,20 +15,20 @@
  *
  * What runs changes no page, no record of the brain store and no
  * configuration; a handler that keeps a record by itself keeps none when
- * `requestIdentity.readOnly` is set. `tests/mcp/token-access-reads.test.ts`
- * and `tests/mcp/token-access-read-tools.test.ts` run every declared call
- * and every tool registered as `read` against a real brain and compare the
- * bytes. An operation that may write in some
- * configuration is left out, and so are the tools a read token never
- * reaches at all: the one that uses stored secrets and the one that changes
- * which vault is served.
+ * `readerRequestRuns()` holds. `tests/mcp/token-access-reads.test.ts`,
+ * `tests/mcp/token-access-read-tools.test.ts` and
+ * `tests/mcp/read-only-server.test.ts` run every declared call and every
+ * tool registered as `read` against a real brain and compare the bytes. An
+ * operation that may write in some configuration is left out, and so are the
+ * tools a read token never reaches at all: the one that uses stored secrets
+ * and the one that changes which vault is served.
  *
- * The server loads this module on the first request of such a token, so a
- * server that holds none never does. It loads no other file: the server
+ * The server loads this module on the first request that may only read, so
+ * a server that never gets one never does. It loads no other file: the server
  * turns a refusal into the error of the protocol.
  */
 
-import type { ToolDefinition } from "./tool-contract.ts";
+import type { ToolCapabilityReport, ToolDefinition } from "./tool-contract.ts";
 
 /**
  * One declared tool: every call of it reads, or the calls that select a
@@ -164,28 +165,90 @@ export function callAccess(
   return { reads: false, operation: namedOperation(args, [entry.by]) };
 }
 
-/** What the refusal of a call says and carries beside its code. */
-export interface TokenRefusal {
+/** Why a caller may only read, as its refusals word it, and the code they carry. */
+export interface ReadOnlyCause<Code extends string> {
+  readonly code: Code;
+  readonly reason: string;
+}
+
+/** The reason of a token that may only read, whichever server it reaches. */
+export const TOKEN_READS_ONLY = "the token presented may only read";
+/** The reason of a server started to read only, whoever asks. */
+export const SERVER_READS_ONLY = "this server was started to read only";
+
+/** What the refusal of a call says and carries. */
+export interface TokenRefusal<Code extends string> {
   readonly message: string;
-  readonly data: { readonly tool: string; readonly operation?: string };
+  readonly data: { readonly code: Code; readonly tool: string; readonly operation?: string };
 }
 
 /** The refusal of a call that is no read, naming the tool and the operation, or `null`. */
-export function tokenRefusal(
+export function tokenRefusal<Code extends string>(
   tool: Pick<ToolDefinition, "name" | "kind">,
   args: Readonly<Record<string, unknown>>,
-): TokenRefusal | null {
+  cause: ReadOnlyCause<Code>,
+): TokenRefusal<Code> | null {
   const access = callAccess(tool, args);
   if (access.reads) return null;
   const { operation } = access;
   const call = operation === null ? tool.name : `${tool.name} ${operation}`;
   return {
-    message: `${call}: refused, the token presented may only read and this call may write`,
-    data: { tool: tool.name, ...(operation === null ? {} : { operation }) },
+    message: `${call}: refused, ${cause.reason} and this call may write`,
+    data: {
+      code: cause.code,
+      tool: tool.name,
+      ...(operation === null ? {} : { operation }),
+    },
+  };
+}
+
+/** Whether any call of `tool` reads. */
+const hasReadingForm = (tool: Pick<ToolDefinition, "name" | "kind">): boolean =>
+  tool.kind === "read" || Object.hasOwn(READ_CALLS, tool.name);
+
+/** The tools of a server and its report of them. */
+export interface ServedSurface {
+  readonly tools: ReadonlyArray<ToolDefinition>;
+  readonly report: ToolCapabilityReport;
+}
+
+/**
+ * `surface` as a server started to read only offers it: the tools with at
+ * least one reading form, the others withheld in the report with the reason.
+ */
+export function readingSurface(surface: ServedSurface): ServedSurface {
+  const { report } = surface;
+  const tools = surface.tools.filter(hasReadingForm);
+  const kept = new Set(tools.map((tool) => tool.name));
+  const advertised = tools.filter((tool) => tool.hidden !== true).length;
+  const { host_ceiling: ceiling } = report;
+  return {
+    tools,
+    report: {
+      ...report,
+      available_tool_count: tools.length,
+      advertised_tool_count: advertised,
+      host_ceiling:
+        ceiling.max_tools === null
+          ? ceiling
+          : { ...ceiling, within_ceiling: advertised <= ceiling.max_tools },
+      available: report.available.filter((entry) => kept.has(entry.name)),
+      withheld: [
+        ...report.withheld,
+        ...report.available
+          .filter((entry) => !kept.has(entry.name))
+          .map(({ name }) => ({ name, reason: SERVER_READS_ONLY })),
+      ],
+    },
   };
 }
 
 /** The sentence of the handshake for the holder of such a token; `code` is the one of the refusal. */
 export const readTokenNote = (code: string): string =>
   `The token of this connection may only read: a call that writes is refused with ${code}, so do ` +
+  "not retry it.";
+
+/** The same sentence of a server started to read only, for whoever connects to it. */
+export const readServerNote = (code: string): string =>
+  `This server was started to read only: a call that writes is refused with ${code}, so do ` +
   "not retry it.";

@@ -59,7 +59,7 @@ describe("buildForgetPlan", () => {
 
 describe("PayloadRegistry", () => {
   test("externalizes oversized payloads and retrieves bounded pages", () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 40 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 40, declared: undefined });
     const payload = `data:image/png;base64,${"A".repeat(80)}`;
 
     const result = registry.externalizeOversized(`before ${payload} after`);
@@ -76,7 +76,7 @@ describe("PayloadRegistry", () => {
   });
 
   test("externalizes data URIs without consuming markdown delimiters", () => {
-    const registry = new PayloadRegistry({ vault, maxInlineChars: 40 });
+    const registry = new PayloadRegistry({ vault, maxInlineChars: 40, declared: undefined });
     const payload = `data:image/png;base64,${"A".repeat(80)}`;
 
     const result = registry.externalizeOversized(`![diagram](${payload})`);

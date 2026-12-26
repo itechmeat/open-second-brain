@@ -24,6 +24,7 @@ import { MISREAD_COMMANDS } from "./fixtures/misread-commands.ts";
 import {
   COMPUTED_FORMS,
   OWNER_COMMANDS,
+  OWNER_VALUES,
   SHELL_FORMS,
   spelled,
   WRITTEN_FORMS,
@@ -326,12 +327,24 @@ describe("a verb with a word the shell computes is the program's to refuse", () 
     const written = WRITTEN_FORMS[0]![1];
     for (const words of OWNER_COMMANDS) {
       for (const at of [...words.keys()].slice(1)) {
+        if (OWNER_VALUES.has(words[at]!)) continue;
         const command = spelled(
           words,
           words.map((_, n) => (n === at ? form : written)),
         );
         expect(runsPulseWrite(command), command).toBe(false);
       }
+    }
+  });
+
+  test.each(COMPUTED_FORMS)("but not a value of it written as %s", (_name, form) => {
+    const written = WRITTEN_FORMS[0]![1];
+    const valued = OWNER_COMMANDS.filter((words) => words.some((word) => OWNER_VALUES.has(word)));
+    expect(valued).toHaveLength(OWNER_VALUES.size);
+    for (const words of valued) {
+      const forms = words.map((word) => (OWNER_VALUES.has(word) ? form : written));
+      const command = spelled(words, forms);
+      expect(runsPulseWrite(command), command).toBe(true);
     }
   });
 

@@ -106,6 +106,7 @@ const NEW_TOKENS = [
   "session_id_required",
   "unknown_argument",
   "token_read_only",
+  "server_read_only",
   "brain_artifact_unparseable",
   "argument_forbidden",
   "quote_unverified",
@@ -155,6 +156,7 @@ const TYPE_ONLY_MEMBERS = [
   "blank_overwrite_refused",
   "private_parts_held",
   "reserved_frontmatter_key",
+  "misspelled_visibility_key",
   "owner_write_refused",
   "duplicate_target",
   "too_many_operations",
@@ -233,7 +235,7 @@ describe("TOOL_ERROR_CODES", () => {
     expect(new Set(TOOL_ERROR_CODES).size).toBe(TOOL_ERROR_CODES.length);
   });
 
-  test("is exactly the imported vocabularies plus the 27 new tokens", () => {
+  test("is exactly the imported vocabularies plus the 28 new tokens", () => {
     const expected = new Set<string>([
       ...NEW_TOKENS,
       ...SEARCH_ERROR_CODES,

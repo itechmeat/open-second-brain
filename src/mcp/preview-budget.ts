@@ -13,8 +13,7 @@
  */
 
 import { MigrationInProgressError } from "../core/migration-gate.ts";
-import { redactRawOutput } from "../core/redactor.ts";
-import type { StoredArtifact } from "./artifact-store.ts";
+import { type StoredArtifact, storedResultText } from "./artifact-store.ts";
 
 /**
  * Shared default preview budget in characters (v0.18.0). Roughly ~500
@@ -59,10 +58,7 @@ function migrationPreview(
     full_chars: serialized.length,
     // Redacted as the artifact store redacts what it parks, so this preview
     // shows what the normal over-budget preview would.
-    bytes_preview: redactRawOutput(serialized, {
-      maxInput: Number.POSITIVE_INFINITY,
-      redactInfra: true,
-    }).slice(0, budget),
+    bytes_preview: storedResultText(serialized).slice(0, budget),
     note:
       "Result truncated to protect context. The full payload could not be stored: " +
       // The refusal may name a host path (a damaged gate's file): put

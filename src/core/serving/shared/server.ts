@@ -97,6 +97,7 @@ export type ServedLaunch = Extract<McpLaunch, { kind: "serve" }>;
  */
 export interface SharedServerRuntime extends TransportRuntime {
   readonly scope: ServedLaunch["scope"];
+  readonly readOnly: ServedLaunch["readOnly"];
   readonly serverName: ServedLaunch["serverName"];
   readonly capabilityWindow: ServedLaunch["capabilityWindow"];
   readonly hostTarget: ServedLaunch["hostTarget"];
@@ -617,6 +618,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
               { vault: served.vault, configPath: served.config, repoRoot: served.repoRoot },
               {
                 scope: served.scope,
+                readOnly: served.readOnly,
                 serverName: served.serverName,
                 capabilityWindow: served.capabilityWindow,
                 hostTarget: served.hostTarget,
@@ -678,6 +680,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
             const refresh = opts.onFirstToolsList;
             const key = served.vault;
             if (refresh === undefined || served.scope !== "full" || key === null) return;
+            // A session that only reads leaves the refresh to the next one that writes.
+            if (served.readOnly) return;
             if (refreshingVaults.has(key)) {
               opts.log(`${context.id}: vault refresh skipped, another session's runs`);
               return;

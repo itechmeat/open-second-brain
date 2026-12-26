@@ -1,6 +1,12 @@
+import { makeTestVault } from "../../helpers/test-vault.ts";
+import { defaultConfigPath, discoverConfig, setConfigJsonValue } from "../../../src/core/config.ts";
+import {
+  DECLARED_PATTERNS_SETTING,
+  SecretReferenceError,
+  SecretStoreLockedError,
+} from "../../../src/core/paths/index.ts";
 import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Decision-model config resolution: the feature is active only when it is
  * explicitly enabled AND the named key variable is set; everything else is
@@ -18,9 +24,7 @@ import {
 } from "../../../src/core/decision-model/config.ts";
 import { setSecret, secretsDir } from "../../../src/core/brain/secrets/store.ts";
 import { clearHeldKey, wrapKeyfile } from "../../../src/core/brain/secrets/envelope.ts";
-import { SecretStoreLockedError } from "../../../src/core/paths/index.ts";
 import { loadOrCreateKey } from "../../../src/core/brain/secrets/crypto.ts";
-import { SecretReferenceError } from "../../../src/core/paths/index.ts";
 import { makeDecisionProvider } from "../../../src/core/decision-model/provider.ts";
 import { buildDecisionModelCheck } from "../../../src/core/decision-model/diagnostics.ts";
 import type { DecisionRequest } from "../../../src/core/decision-model/contract.ts";
@@ -745,4 +749,67 @@ describe("decision-model provider factory through the custody store", () => {
       ),
     ).toThrow(SecretStoreLockedError);
   });
+});
+
+test("a decision model sees no declared word, and its choice comes back under the asker's name", async () => {
+  const brain = makeTestVault("o2b-declared-model-");
+  setConfigJsonValue(DECLARED_PATTERNS_SETTING, [{ pattern: "acme*" }], brain.configPath);
+  const server = await startFakeSystemOne();
+  try {
+    server.setReply(({ body }) => {
+      const { pick } = body["questions"] as Record<string, { criteria: Record<string, unknown> }>;
+      const [first, second] = Object.keys(pick!.criteria);
+      const choice = {
+        type: "choice",
+        choice: first,
+        probabilities: { [first!]: 0.9, [second!]: 0.1 },
+      };
+      return { json: { model: "fake", answers: { pick: choice } } };
+    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        env: { FAKE_DECISION_KEY_VAR: FAKE_DECISION_KEY },
+        config: {
+          ...discoverConfig(brain.configPath).data,
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: server.url,
+          decision_model_id: "fake-model-1",
+          decision_model_env_key: "FAKE_DECISION_KEY_VAR",
+        },
+        markSource: null,
+        protectToOwner: restrictToOwner,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: null,
+        vault: null,
+      },
+      brain.configPath,
+    );
+    const env = { FAKE_DECISION_KEY_VAR: FAKE_DECISION_KEY };
+    const configured = makeDecisionProvider(cfg, env, restrictToOwner, resolveNamedSecret)!;
+    const answer = await configured.decide(
+      {
+        use: "rerank",
+        state: { query: "who is Acme" },
+        questions: {
+          pick: {
+            type: "choice",
+            instructions: "Which client does Acme mean",
+            criteria: { "acme corp": "Acme itself", other: null },
+          },
+        },
+      },
+      { timeoutMs: 2000 },
+    );
+    expect(JSON.stringify(server.requests)).not.toMatch(/acme/i);
+    const pick = answer.answers["pick"]!;
+    expect(pick).toMatchObject({
+      valid: true,
+      value: "acme corp",
+      probabilities: { "acme corp": 0.9, other: 0.1 },
+    });
+  } finally {
+    await server.close();
+    brain.cleanup();
+  }
 });

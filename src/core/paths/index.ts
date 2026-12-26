@@ -67,11 +67,14 @@ export {
   hasPrivacyDenyMarker,
   hasPrivacyMarkerKey,
   markerDenyTokens,
+  MISSPELLED_VISIBILITY_KEY_CODE,
+  misspelledVisibilityKey,
   plainVisibilityTokens,
   PRIVACY_DENY_MARKER_VALUES,
   PRIVACY_MARKER_KEYS,
   remoteDenyVisibilityTokens,
 } from "./privacy-markers.ts";
+export type { MisspelledVisibilityKey } from "./privacy-markers.ts";
 export { SCOPED_RULE_AXES, SCOPED_RULE_AXIS, isScopedRuleAxis } from "./scoped-rule-axis.ts";
 export type { ScopedRuleAxis } from "./scoped-rule-axis.ts";
 export {
@@ -181,6 +184,7 @@ export {
   commandLineConfig,
   configPathFromEnv,
   ConfigReadError,
+  DECLARED_PATTERNS_SETTING,
   discoverConfigAt,
   expandTilde,
   operationConfigPath,

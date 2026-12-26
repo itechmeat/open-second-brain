@@ -274,6 +274,15 @@ describe("brain_create_note", () => {
     );
     expect(readFileSync(join(vault, "Notes/Once.md"), "utf8")).toContain("first");
   });
+
+  test("a misspelled visibility key is refused by its code and names both keys", async () => {
+    const slip = { path: "Notes/Slip.md", frontmatter: { visiblity: "private" }, content: "x" };
+    await expect(handler(ctx, slip)).rejects.toMatchObject({
+      message: expect.stringMatching(/"visiblity".*did you mean "visibility"\?/),
+      data: { code: "misspelled_visibility_key" },
+    });
+    expect(existsSync(join(vault, "Notes/Slip.md"))).toBe(false);
+  });
 });
 
 /**

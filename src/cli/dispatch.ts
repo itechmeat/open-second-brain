@@ -50,6 +50,7 @@ import type { HarnessId } from "../core/paths/index.ts";
 
 import { ConfigReadError } from "../core/paths/index.ts";
 import {
+  declaredListSource,
   configuredVaultKey,
   defaultConfigPath,
   discoverConfig,
@@ -68,7 +69,7 @@ import {
   withCommandLineConfig,
   withConfigFile,
 } from "../core/paths/index.ts";
-import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
+import { EGRESS_OUTCOME, declaredForExport, redactForEgress } from "../core/egress/guard.ts";
 // The named-secret resolver fills `config.ts`'s port
 // (`installNamedSecretResolver`), which `resolveInstallationSecret` and
 // `resolveTelegramBotToken` go through wherever a `$secret:` reference is
@@ -88,7 +89,12 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { callerCwd, runInConnection, startedForCheck } from "../core/runtime/connection-context.ts";
+import {
+  callerCwd,
+  callerEnv,
+  runInConnection,
+  startedForCheck,
+} from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
@@ -1094,11 +1100,16 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
     output: { type: "string", required: true },
   });
   const result = discoverConfig(flags["config"] as string | undefined);
-  const verdict = redactForEgress("config-export", {
-    config_path: String(result.path),
-    config_exists: result.exists,
-    config: result.data as Record<string, unknown>,
-  });
+  const declared = declaredForExport(declaredListSource(flags["config"] as string | undefined));
+  const verdict = redactForEgress(
+    "config-export",
+    {
+      config_path: String(result.path),
+      config_exists: result.exists,
+      config: result.data as Record<string, unknown>,
+    },
+    { declared: declared.hide },
+  );
   if (verdict.outcome !== EGRESS_OUTCOME.released) {
     process.stderr.write(`error: ${verdict.detail}\n`);
     return 1;
@@ -1120,6 +1131,7 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
     return 1;
   }
   process.stdout.write(`exported: ${output}\n`);
+  process.stderr.write(declared.notice());
   return 0;
 }
 
@@ -1366,6 +1378,14 @@ export async function loadMcpAssembly() {
   return MCP_ASSEMBLY;
 }
 
+const MCP_READ_ONLY_ENV = "OPEN_SECOND_BRAIN_MCP_READ_ONLY";
+/** The only values that leave the server writing: a slip closes and does not open. */
+const NOT_READ_ONLY: ReadonlyArray<string> = Object.freeze(["", "0", "false"]);
+
+/** Whether the environment of the caller asks for a server that only reads. */
+const readOnlyByEnvironment = (): boolean =>
+  !NOT_READ_ONLY.includes(callerEnv()[MCP_READ_ONLY_ENV] ?? "");
+
 export async function resolveMcpLaunch(
   argv: string[],
   err: (text: string) => void = (text) => {
@@ -1378,6 +1398,7 @@ export async function resolveMcpLaunch(
     repo: { type: "string" },
     scope: { type: "string" },
     "writer-only": { type: "boolean" },
+    "read-only": { type: "boolean" },
     "tool-profile": { type: "string" },
     "host-target": { type: "string" },
     harness: { type: "string" },
@@ -1392,6 +1413,9 @@ export async function resolveMcpLaunch(
     "max-tools": { type: "string" },
   });
 
+  const readOnlyFlag = Boolean(flags["read-only"]);
+  const readOnly = readOnlyFlag || readOnlyByEnvironment();
+
   // The server of a dream session (change `dream-launched-agent`): an exact
   // profile reachable only by this flag, never by the config key, and
   // only for a live run the dream worker made. The executor is compared
@@ -1400,6 +1424,13 @@ export async function resolveMcpLaunch(
   if (toolProfileFlag !== undefined) {
     const { DREAM_EXECUTOR_PROFILE, serveDreamExecutor } = await import("../mcp/dream-executor.ts");
     if (toolProfileFlag === DREAM_EXECUTOR_PROFILE) {
+      if (readOnly) {
+        err(
+          `o2b mcp: a dream session writes its answers, so its server refuses ` +
+            `${readOnlyFlag ? "--read-only" : MCP_READ_ONLY_ENV}\n`,
+        );
+        return 2;
+      }
       const dreamConfigPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
       const dreamVault = normalizeFlagString(flags["vault"] as string | undefined) ?? null;
       return {
@@ -1426,6 +1457,20 @@ export async function resolveMcpLaunch(
   }
   if (writerOnly && explicitScope !== TOOL_SCOPE.writer) {
     err(`o2b mcp: --writer-only conflicts with --scope ${explicitScope}\n`);
+    return 2;
+  }
+
+  // The two flags name two servers. The variable is no contradiction: it
+  // reaches every server of a session, and a writer server under it keeps
+  // its reading forms.
+  let writerFlag: string | null = null;
+  if (writerOnly) writerFlag = "--writer-only";
+  else if (explicitScope === TOOL_SCOPE.writer) writerFlag = "--scope writer";
+  else if (explicitScope === undefined && toolProfileFlag?.trim() === TOOL_SCOPE.writer) {
+    writerFlag = "--tool-profile writer";
+  }
+  if (readOnlyFlag && writerFlag !== null) {
+    err(`o2b mcp: --read-only conflicts with ${writerFlag}\n`);
     return 2;
   }
 
@@ -1559,6 +1604,7 @@ export async function resolveMcpLaunch(
       vault: flags["vault"] as string | undefined,
       config,
       scope,
+      readOnly,
       serverName,
       json: Boolean(flags["json"]),
       capabilityWindow,
@@ -1575,6 +1621,7 @@ export async function resolveMcpLaunch(
   return {
     kind: "serve",
     scope,
+    readOnly,
     serverName,
     capabilityWindow,
     hostTarget,
@@ -1590,20 +1637,16 @@ export async function resolveMcpLaunch(
   };
 }
 
-/** The tool surface of a server started this way. */
+/** The tool surface a server started this way shows. */
 async function toolSurfaceOf(
   launch: Pick<
     Extract<McpLaunch, { kind: "serve" }>,
     "scope" | "serverName" | "capabilityWindow" | "hostTarget"
-  >,
+  > & { readonly readOnly?: boolean },
 ) {
-  const { evaluateToolSurface } = await import("../mcp/tools.ts");
-  return evaluateToolSurface({
-    scope: launch.scope,
-    serverName: launch.serverName,
-    window: launch.capabilityWindow,
-    hostTarget: launch.hostTarget,
-  });
+  const { shownToolSurface } = await import("../mcp/tools.ts");
+  const { scope, serverName, capabilityWindow: window, hostTarget } = launch;
+  return shownToolSurface({ scope, serverName, window, hostTarget }, launch.readOnly === true);
 }
 
 const CONFIG_FLAG = "--config";
@@ -1687,6 +1730,7 @@ async function runMcpServer(
 ): Promise<number> {
   const {
     scope,
+    readOnly,
     serverName,
     capabilityWindow,
     hostTarget,
@@ -1729,14 +1773,14 @@ async function runMcpServer(
     // a client that reaches neither - the server's normal end of input
     // (below), where the verb also waits for the hand-off to complete.
     //
-    // A server started only to see whether it answers leaves the vault as
-    // it is: none of the three starts anything.
+    // A server started only to see whether it answers, and one that only
+    // reads, leave the vault as it is: none of the moments starts anything.
     const onlyAnswers = startedForCheck();
     let vaultRefreshStarted = false;
     let vaultRefresh: Promise<void> = Promise.resolve();
     let vaultRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const startVaultRefresh = (): void => {
-      if (scope !== "full" || vault === null || onlyAnswers) return;
+      if (scope !== "full" || vault === null || onlyAnswers || readOnly) return;
       if (vaultRefreshStarted) return;
       vaultRefreshStarted = true;
       clearTimeout(vaultRefreshTimer);
@@ -1797,6 +1841,7 @@ async function runMcpServer(
         { host, port, apiKey, faultCounts: () => faults.counts() },
         {
           scope,
+          readOnly,
           serverName,
           capabilityWindow,
           hostTarget,
@@ -1864,6 +1909,7 @@ async function runMcpServer(
         },
         {
           scope,
+          readOnly,
           serverName,
           capabilityWindow,
           hostTarget,
@@ -1945,6 +1991,8 @@ export async function runMcpProbe(args: {
   vault: string | undefined;
   config: string;
   scope: ToolScope;
+  /** Absent for a caller that counts the tools of a plain server. */
+  readOnly?: boolean;
   serverName: string;
   json: boolean;
   capabilityWindow: RuntimeCapabilityWindow | undefined;
@@ -2129,6 +2177,8 @@ async function cmdToolCall(argv: string[]): Promise<number> {
     {
       reach: CLI_TRANSPORT_REACH,
       guardWorkspaceDir: shellFolder,
+      // The bridge would be the way round a server that only reads.
+      readOnly: readOnlyByEnvironment(),
       ...(toolName === "brain_pulse" ? { workspaceDir: shellFolder } : {}),
     },
   );

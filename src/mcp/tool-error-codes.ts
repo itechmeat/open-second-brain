@@ -159,6 +159,8 @@ export const TOOL_ERROR_CODE = Object.freeze({
   unknownArgument: "unknown_argument",
   /** A call that writes, made with a token that may only read. */
   tokenReadOnly: "token_read_only",
+  /** A call that writes, made to a server started to read only. */
+  serverReadOnly: "server_read_only",
   /** A Brain artifact file could not be parsed (`BrainParseError`). */
   brainArtifactUnparseable: "brain_artifact_unparseable",
   /** An argument that belongs to another action of the same tool. */
@@ -238,6 +240,7 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
   "blank_overwrite_refused",
   PRIVATE_PARTS_HELD_CODE,
   "reserved_frontmatter_key",
+  "misspelled_visibility_key",
   "owner_write_refused",
   "duplicate_target",
   "too_many_operations",
@@ -255,6 +258,7 @@ const CREATE_NOTE_CODES = exhaustiveMembers<CreateNoteErrorCode>()([
   "exists",
   "outside_vault",
   "invalid_document",
+  "misspelled_visibility_key",
   "invalid_template",
   "write_binding",
   "config_invalid",

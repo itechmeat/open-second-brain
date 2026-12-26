@@ -86,7 +86,7 @@ describe("a server whose prompt memory is deferred", () => {
     const deferred = await handshake(e, "deferred", reader);
     expect("instructions" in deferred.initialize).toBe(false);
     const plain = await handshake(e, undefined, reader);
-    expect(plain.initialize["instructions"]).toEndWith(
+    expect(plain.initialize["instructions"]).toStartWith(
       readTokenNote(TOOL_ERROR_CODE.tokenReadOnly),
     );
   });

@@ -34,9 +34,16 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
-import { redactForEgress } from "../egress/guard.ts";
+import { declaredForModelCall, redactForEgress } from "../egress/guard.ts";
 import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
-import { CHOICE_MAX_OPTIONS, questionLimitViolation, validateAnswer } from "./answers.ts";
+import {
+  answerAsAsked,
+  questionsAsSent,
+  type SentQuestions,
+  CHOICE_MAX_OPTIONS,
+  questionLimitViolation,
+  validateAnswer,
+} from "./answers.ts";
 import {
   DecisionProviderError,
   type DecideOptions,
@@ -65,6 +72,8 @@ export { MAX_REPLY_BYTES } from "./transport.ts";
 export const SYSTEMONE_EGRESS_SITE = "decision-model-systemone";
 
 export interface SystemOneEndpoint {
+  /** The text of the owner's declared patterns, hidden from every request. */
+  readonly declaredList: string | undefined;
   readonly name: string;
   readonly baseUrl: string;
   readonly model: string;
@@ -144,13 +153,17 @@ export class SystemOneDecisionProvider implements DecisionProvider {
     // into the vault text the state and questions are built from - a
     // quiet string the shape passes cannot see. No key, no literal pass
     // (byte-identical to the bare guard).
+    const hide = declaredForModelCall(this.endpoint.declaredList);
     const verdict = redactForEgress(
       SYSTEMONE_EGRESS_SITE,
       {
         state: req.state,
         questions: req.questions,
       },
-      this.endpoint.apiKey ? { resolvedLiterals: [this.endpoint.apiKey] } : {},
+      {
+        declared: hide,
+        ...(this.endpoint.apiKey ? { resolvedLiterals: [this.endpoint.apiKey] } : {}),
+      },
     );
     if (verdict.outcome !== "released") {
       throw new DecisionProviderError(
@@ -158,10 +171,11 @@ export class SystemOneDecisionProvider implements DecisionProvider {
         "decision request refused by the egress guard; nothing was sent",
       );
     }
+    const sent = questionsAsSent(req.questions, verdict.payload.questions, hide);
     const body = JSON.stringify({
       model: this.model,
       state: verdict.payload.state,
-      questions: this.wireQuestions(verdict.payload.questions),
+      questions: this.wireQuestions(sent.questions),
     });
     const stateHash = sha256Hex(JSON.stringify(verdict.payload.state));
 
@@ -170,7 +184,7 @@ export class SystemOneDecisionProvider implements DecisionProvider {
       opts,
       (status) => decisionHttpError(status, this.endpoint.envKey),
     );
-    return this.parse(json, req, stateHash);
+    return this.parse(json, req, sent, stateHash);
   }
 
   /** One HTTP attempt. Throws on transport failure; returns the status otherwise. */
@@ -201,14 +215,22 @@ export class SystemOneDecisionProvider implements DecisionProvider {
     return readAttempt(response, signal, timeoutMs);
   }
 
-  private parse(json: unknown, req: DecisionRequest, stateHash: string): DecisionResponse {
+  private parse(
+    json: unknown,
+    req: DecisionRequest,
+    sent: SentQuestions<DecisionRequest["questions"]>,
+    stateHash: string,
+  ): DecisionResponse {
     if (!isRecord(json) || !isRecord(json["answers"])) {
       throw new DecisionProviderError("invalid_reply", "decision reply has no answers map");
     }
     const rawAnswers = json["answers"];
     const answers: Record<string, DecisionAnswer> = {};
-    for (const [id, question] of Object.entries(req.questions)) {
-      answers[id] = validateAnswer(question, this.canonicalAnswer(rawAnswers[id]));
+    for (const id of Object.keys(req.questions)) {
+      answers[id] = answerAsAsked(
+        sent.names.get(id),
+        validateAnswer(sent.questions[id]!, this.canonicalAnswer(rawAnswers[id])),
+      );
     }
     const model = answeringModel(json["model"], this.model);
     return Object.freeze({

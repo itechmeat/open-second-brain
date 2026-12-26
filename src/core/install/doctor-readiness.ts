@@ -137,6 +137,7 @@ import type {
   WritebackContractFinding,
   WritebackContractShadow,
 } from "../brain/notes/index.ts";
+import { InstallRecordError } from "./types.ts";
 import type { InstallAdapter, InstallBlockReader, InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
@@ -855,7 +856,11 @@ export async function probeRuntimeAdapterWiring(opts: ReadinessOptions): Promise
   if (targets.length === 0) {
     return { status: READINESS_STATUS.fail, detail: "no runtime adapters registered" };
   }
-  const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
+  // A seat of its own: the recorded one would be a read of the install record.
+  const env: InstallEnv = {
+    ...installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader())),
+    seat: "writing",
+  };
   let payload;
   try {
     payload = buildPayload({
@@ -870,6 +875,7 @@ export async function probeRuntimeAdapterWiring(opts: ReadinessOptions): Promise
       detail: `MCP payload failed to build: ${(err as Error).message}`,
     };
   }
+  const unread: string[] = [];
   for (const target of targets) {
     const adapter = defaultRegistry.get(target);
     if (!adapter) {
@@ -879,11 +885,23 @@ export async function probeRuntimeAdapterWiring(opts: ReadinessOptions): Promise
       adapter.plan(payload, env);
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
+      // A host asked through its own command line plans by the record. A damaged
+      // one is told by the probe of the installed hosts and is no fault of the wiring.
+      if (err instanceof InstallRecordError) {
+        unread.push(target);
+        continue;
+      }
       return {
         status: READINESS_STATUS.fail,
         detail: `adapter '${target}' failed to plan: ${(err as Error).message}`,
       };
     }
+  }
+  if (unread.length > 0) {
+    return {
+      status: READINESS_STATUS.unknown,
+      detail: `the install record cannot be read, so no plan was made for: ${unread.join(", ")}`,
+    };
   }
   return {
     status: READINESS_STATUS.pass,

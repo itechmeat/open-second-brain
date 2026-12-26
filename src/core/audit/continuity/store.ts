@@ -30,6 +30,8 @@ import {
   LOCK_WAIT_INTERACTIVE_MS,
 } from "../../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
+import { declaredListSource } from "../../config.ts";
+import { type DeclaredList, hideDeclaredInRow, readDeclaredList } from "../../redactor.ts";
 import { safeContinuityPayload } from "./redaction.ts";
 import { CLIP_PROTECTED_PAYLOAD_KEYS, CONTINUITY_SCHEMA_VERSION } from "./types.ts";
 import type {
@@ -173,7 +175,7 @@ export function appendContinuityRecord(
   vault: string | null,
   input: AppendContinuityRecordInput,
 ): ContinuityRecord {
-  return appendRecord(vault, buildContinuityRecord(input));
+  return appendRecord(vault, buildRecord(input, declaredWordsOf(vault)));
 }
 
 /**
@@ -183,8 +185,19 @@ export function appendContinuityRecord(
  * trust it byte-for-byte predicts the real write. Used by the dry-run
  * extraction preview (C2 / t_2c6cf3e2).
  */
-export function buildContinuityRecord(input: AppendContinuityRecordInput): ContinuityRecord {
-  return buildRecord(input);
+export function buildContinuityRecord(
+  input: AppendContinuityRecordInput,
+  vault: string | null,
+): ContinuityRecord {
+  return continuityRecordBuilder(vault)(input);
+}
+
+/** {@link buildContinuityRecord} for many records, which reads the settings once. */
+export function continuityRecordBuilder(
+  vault: string | null,
+): (input: AppendContinuityRecordInput) => ContinuityRecord {
+  const words = declaredWordsOf(vault);
+  return (input) => buildRecord(input, words);
 }
 
 /**
@@ -214,8 +227,9 @@ export function appendContinuityRecords(
   // Phase 1 — build + validate ALL records before any disk mutation.
   // buildRecord sanitises payloads; the month prefix is checked here, so a
   // malformed createdAt aborts the batch with nothing written.
+  const build = continuityRecordBuilder(vault);
   const built = inputs.map((input) => {
-    const record = buildRecord(input);
+    const record = build(input);
     const month = record.createdAt.slice(0, 7);
     if (!MONTH_RE.test(month)) throw new Error(`invalid continuity month: ${month}`);
     return record;
@@ -583,12 +597,15 @@ export function appendContinuitySourceInvalidation(
 ): ContinuityRecord {
   return appendRecord(
     vault,
-    buildRecord({
-      kind: "source_invalidation",
-      createdAt: input.createdAt,
-      sourceRefs: [input.source],
-      payload: { reason: input.reason },
-    }),
+    buildRecord(
+      {
+        kind: "source_invalidation",
+        createdAt: input.createdAt,
+        sourceRefs: [input.source],
+        payload: { reason: input.reason },
+      },
+      declaredWordsOf(vault),
+    ),
   );
 }
 
@@ -665,6 +682,47 @@ export function paginateContinuityRecords(
   return Object.freeze({ records: Object.freeze(records), nextCursor: next });
 }
 
+/** The owner's declared words and the judge of rows, each read at most once for one operation. */
+interface DeclaredWords {
+  readonly list: DeclaredList;
+  readonly judge: () => RowPrivacyJudge;
+}
+
+function declaredWordsOf(vault: string | null): DeclaredWords {
+  let judge: RowPrivacyJudge | undefined;
+  return {
+    list: readDeclaredList(declaredListSource().text),
+    judge: () => (judge ??= rowPrivacyJudge(vault)),
+  };
+}
+
+/**
+ * `payload` with the owner's declared words hidden, and whether a row with it
+ * would lose what kept it private: the words of a row decide who may read it.
+ * The text of a memory a host handed over stays: a rule is made from it, and a
+ * rule keeps its words.
+ */
+function withoutDeclaredWords(
+  kind: ContinuityRecordKind,
+  payload: ContinuityRecord["payload"],
+  words: DeclaredWords,
+): {
+  readonly payload: ContinuityRecord["payload"];
+  readonly hidden: boolean;
+  readonly keepPrivate: boolean;
+} {
+  let shown = hideDeclaredInRow(payload, words.list);
+  if (shown !== payload && kind === "host_memory_write") {
+    shown = Object.freeze({ ...shown, content: payload["content"] });
+  }
+  const fields = Object.keys(payload);
+  if (fields.every((field) => shown[field] === payload[field])) {
+    return { payload, hidden: false, keepPrivate: false };
+  }
+  const judge = words.judge();
+  return { payload: shown, hidden: true, keepPrivate: judge(payload) && !judge(shown) };
+}
+
 function buildRecord(
   input:
     | AppendContinuityRecordInput
@@ -674,14 +732,16 @@ function buildRecord(
         readonly sourceRefs: ReadonlyArray<ContinuitySourceRef>;
         readonly payload: Readonly<Record<string, unknown>>;
       },
+  words: DeclaredWords,
 ): ContinuityRecord {
   assertCanonicalCreatedAt(input.createdAt);
   const payloadResult = safeContinuityPayload(input.payload ?? {});
+  const declared = withoutDeclaredWords(input.kind, payloadResult.payload, words);
   const sourceRefs = Object.freeze([...(input.sourceRefs ?? [])]);
   // `schema` and `originChannel` both stay OUT of recordId(): identical
   // records must keep identical dedup ids across the version-stamp
   // transition, and across the channel that happened to append them.
-  const id = recordId(input.kind, input.createdAt, sourceRefs, payloadResult.payload);
+  const id = recordId(input.kind, input.createdAt, sourceRefs, declared.payload);
   return Object.freeze({
     schema: CONTINUITY_SCHEMA_VERSION,
     id,
@@ -693,9 +753,12 @@ function buildRecord(
     kind: input.kind,
     createdAt: input.createdAt,
     sourceRefs,
-    payload: payloadResult.payload,
-    private: payloadResult.private || ("private" in input && input.private === true),
-    redacted: payloadResult.redacted,
+    payload: declared.payload,
+    private:
+      payloadResult.private ||
+      declared.keepPrivate ||
+      ("private" in input && input.private === true),
+    redacted: payloadResult.redacted || declared.hidden,
   });
 }
 

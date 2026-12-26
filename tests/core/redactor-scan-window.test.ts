@@ -42,7 +42,11 @@ describe("content that quotes the truncation marker cannot suppress the refusal"
     const poisoned = SCAN_TRUNCATED_MARKER + `${TAIL_SECRET} `.repeat(60_000);
     expect(poisoned.length).toBeGreaterThan(MAX_REDACTOR_INPUT);
 
-    const verdict = redactForEgress("brain-bank-export", { note: poisoned });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { note: poisoned },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedScanTruncated);
   });
 
@@ -55,7 +59,11 @@ describe("content that quotes the truncation marker cannot suppress the refusal"
     // The marker is ordinary text below the window: refusing here would
     // make any note about the redactor unexportable.
     const quoted = `a note about ${SCAN_TRUNCATED_MARKER} and what it means`;
-    const verdict = redactForEgress("brain-bank-export", { note: quoted });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { note: quoted },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload).toEqual({ note: quoted });
@@ -65,20 +73,32 @@ describe("content that quotes the truncation marker cannot suppress the refusal"
 
 describe("the window boundary is unchanged", () => {
   test("exactly one window releases", () => {
-    const verdict = redactForEgress("brain-bank-export", { note: "a".repeat(MAX_REDACTOR_INPUT) });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { note: "a".repeat(MAX_REDACTOR_INPUT) },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
   });
 
   test("one byte more refuses", () => {
-    const verdict = redactForEgress("brain-bank-export", {
-      note: "a".repeat(MAX_REDACTOR_INPUT + 1),
-    });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      {
+        note: "a".repeat(MAX_REDACTOR_INPUT + 1),
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedScanTruncated);
   });
 
   test("the ceiling is per string leaf, not per document", () => {
     const leaf = "a".repeat(600 * 1024);
-    const verdict = redactForEgress("brain-bank-export", { one: leaf, two: leaf, three: leaf });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { one: leaf, two: leaf, three: leaf },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
   });
 });

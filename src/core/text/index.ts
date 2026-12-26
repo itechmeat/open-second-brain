@@ -15,7 +15,7 @@ export {
 } from "./fenced-lines.ts";
 export type { HeadingMark, HeadingSection } from "./fenced-lines.ts";
 export type { FrontmatterMap, FrontmatterValue } from "./frontmatter.ts";
-export { nearestName } from "./nearest-name.ts";
+export { editDistance, nearestName } from "./nearest-name.ts";
 export {
   QUOTE_VARIANT_FOLD_TARGET,
   QUOTE_VARIANT_FOLD_TARGET_DOUBLE,

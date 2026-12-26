@@ -86,6 +86,14 @@ The sidecar manifest at
 `<vault>/.open-second-brain/protect.lock.json` records exactly the
 `permissions.deny` / `permissions.allow` entries Open Second Brain owns.
 
+## A session that may only read (optional)
+
+The plugin registers its two servers itself, so `o2b install --read-only` does
+not apply here. With `OPEN_SECOND_BRAIN_MCP_READ_ONLY=1` in the environment the
+servers start with, both refuse every call that writes. The hooks go on
+recording the session, a nightly pass that starts from it goes on writing, and an agent with a shell can still run other commands
+([what that does not stop](../docs/cli-reference.md#a-host-that-may-only-read)).
+
 ## Update
 
 ```bash

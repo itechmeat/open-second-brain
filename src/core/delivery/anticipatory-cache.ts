@@ -22,7 +22,7 @@ import type { PackStampReads, SearchConfigOperations, SearchGroupsOf } from "../
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { resolveModelContextWindowEnvTokens } from "../config.ts";
+import { declaredListSource, resolveModelContextWindowEnvTokens } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StampTokens } from "../integrity/index.ts";
 import { pruneAnticipatoryCache } from "./anticipatory-prune.ts";
@@ -46,6 +46,7 @@ import {
 import { loadBrainConfig, loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
+import { hideDeclaredInText, readDeclaredList } from "../redactor.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
   MissingOperationError,
@@ -630,7 +631,14 @@ export async function refreshAnticipatoryCache(
       },
       bundleReads,
     );
-    const signal = input.signalText?.trim();
+    // The file may lie in the vault and be synced, so the owner's words go.
+    const signal =
+      input.signalText === undefined
+        ? undefined
+        : hideDeclaredInText(
+            input.signalText.trim(),
+            readDeclaredList(declaredListSource(configPath).text),
+          );
     const cache: CacheFile = {
       schema: ANTICIPATORY_SCHEMA_VERSION,
       root_session_id: rootId,

@@ -1,6 +1,10 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { importClaudeMemory, ConflictsError } from "../../../core/brain/import-claude-memory.ts";
+import {
+  ConflictsError,
+  type ConflictsPartialProgress,
+  importClaudeMemory,
+} from "../../../core/brain/import-claude-memory.ts";
 import {
   getMemoryBackend,
   resolveMemoryBackend,
@@ -16,6 +20,15 @@ const VALUE_FLAGS: ReadonlySet<string> = new Set([
   "--backend",
   "--approval-digest",
 ]);
+
+/** What an apply wrote, left out and took a snapshot of. */
+function sayApplied(done: ConflictsPartialProgress): void {
+  process.stdout.write(
+    `applied: ${done.applied.length}; unchanged: ${done.skippedUnchanged.length}; skipped: ${done.skipped.length}\n`,
+  );
+  for (const s of done.skipped) process.stdout.write(`  SKIP  ${s.basename}: ${s.reason}\n`);
+  if (done.snapshotRunId) process.stdout.write(`snapshot: ${done.snapshotRunId}\n`);
+}
 
 export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number> {
   const config = defaultConfigPath();
@@ -175,10 +188,7 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
       for (const s of res.skipped) process.stdout.write(`  SKIP  ${s.basename}: ${s.reason}\n`);
       if (res.conflicts.length > 0) process.stdout.write(`conflicts: ${res.conflicts.length}\n`);
     } else {
-      process.stdout.write(
-        `applied: ${res.applied.length}; unchanged: ${res.skippedUnchanged.length}; skipped: ${res.skipped.length}\n`,
-      );
-      if (res.snapshotRunId) process.stdout.write(`snapshot: ${res.snapshotRunId}\n`);
+      sayApplied(res);
     }
     return 0;
   } catch (err) {
@@ -188,6 +198,11 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
         process.stderr.write(
           `  ${c.prefId} already exists in Brain but is not in Brain/.imports/claude-memory.json\n`,
         );
+      // What had no conflict was written before the refusal.
+      if (err.partial !== null && asJson) {
+        const partial = { mode, ...err.partial, conflicts: err.conflicts };
+        process.stdout.write(JSON.stringify(partial, null, 2) + "\n");
+      } else if (err.partial !== null) sayApplied(err.partial);
       return 2;
     }
     process.stderr.write(`o2b brain import-claude-memory: ${(err as Error).message}\n`);

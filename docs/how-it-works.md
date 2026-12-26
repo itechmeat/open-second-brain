@@ -296,7 +296,7 @@ Credentials, one-time codes and login links are hidden before a user turn is min
 
 ### How an event survives
 
-The hook writes one file per event into `capture-outbox` in this device's state folder, starts a worker and returns, so no host has to wait for a capture. The file holds only what the capture reads, with credentials hidden before it is written, and the few settings that choose the brain and the session. It is never synchronised, and it never holds the rest of your environment or the content of a file an agent wrote.
+The hook writes one file per event into `capture-outbox` in this device's state folder, starts a worker and returns, so no host has to wait for a capture. The file holds only what the capture reads, with credentials hidden before it is written, and the few settings that choose the brain and the session. [Words you declared](cli-reference.md#words-you-declare-to-be-hidden) are hidden in the rows a capture writes and stay in this file, because a rule keeps them. It is never synchronised, and it never holds the rest of your environment or the content of a file an agent wrote.
 
 An event leaves the outbox when its capture is complete:
 
@@ -1395,6 +1395,10 @@ through `src/core/redactor.ts` plus a
 - Inputs that sanitise down to empty fall into the existing "missing
   field" error branch, so the writer never persists a placeholder
   signal.
+- Words you declare yourself (`o2b brain redaction add`) are not masked
+  here: the brain keeps them, and exports, calls of a decision model and the
+  activity rows hide them
+  ([which places](cli-reference.md#words-you-declare-to-be-hidden)).
 
 **Doctor lints** (`o2b brain doctor`, `brain_doctor` MCP). All are pure
 functions over the on-disk Brain state — no LLM, no network. The first
@@ -2482,6 +2486,10 @@ Records of a page whose frontmatter reserves it as private go to the store's
 `private` partition. The rule is the one search and remote reads use: a
 `visibility` that includes `private`, or an informal marker such as
 `access: private`, `confidentiality: secret` or `sensitivity: confidential`.
+A key that is nearly `visibility` closes nothing, so creating or updating a note
+with one is refused, in a write session too, and the page lint names a page that
+has one, such as an imported page, which is not refused
+([the rule](cli-reference.md#a-misspelled-visibility-key)).
 A page that exists but cannot be read counts as private. The apply-evidence
 log event, the audit rows and the edit-history rows about a private
 preference follow it into `private`.
@@ -2571,7 +2579,9 @@ These are invariants of the system, not configuration to enable.
   checks `Host` and `Origin` on every request against DNS rebinding,
   and refuses a non-loopback `--host` without `--api-key` (or
   `OPEN_SECOND_BRAIN_MCP_API_KEY`). Shutdown drains in-flight calls,
-  see [mcp.md](mcp.md#shutdown-and-draining-since-v1500).
+  see [mcp.md](mcp.md#shutdown-and-draining-since-v1500). With
+  `--read-only` it refuses every call that writes, see
+  [mcp.md](mcp.md#a-server-that-only-reads).
 - **Guarded injected context.** Automatically surfaced Brain context
   passes a prompt-injection guard. With `guardrails.untrusted_source_delimiting`
   enabled in `_brain.yaml`, the context pack (`brain_context_pack`) wraps

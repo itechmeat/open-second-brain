@@ -18,7 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -42,11 +42,21 @@ import {
   payloadForHost,
   writtenToolProfile,
   ownCommand,
+  ownEntries,
+  readsOnly,
+  READ_ONLY_FLAG,
+  serversOf,
 } from "../../../src/core/install/payload-host.ts";
 import { buildPayload } from "../../../src/core/install/payload.ts";
-import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/paths/index.ts";
+import {
+  INSTALL_TARGET_IDS,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
+  type InstallTargetId,
+} from "../../../src/core/paths/index.ts";
 import type { ApplyOpts, InstallEnv } from "../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
+import { manifestOf, put } from "./fixtures/host-files.ts";
 
 let vault: string;
 let home: string;
@@ -229,5 +239,126 @@ describe("a command is ours by the program and what stands behind it", () => {
     ["/home/u/bin/bunny", false],
   ])("%s", (command, ours) => {
     expect(ownCommand(command, ARGS)).toBe(ours);
+  });
+
+  test.each([
+    ["behind mcp", ["mcp", READ_ONLY_FLAG, "--vault", "/srv/brain"], true],
+    ["at the end", ["mcp", "--vault", "/srv/brain", READ_ONLY_FLAG], true],
+    ["before mcp", [READ_ONLY_FLAG, "mcp", "--vault", "/srv/brain"], false],
+    ["beside a flag of the user", ["mcp", READ_ONLY_FLAG, "--verbose"], false],
+  ])("the flag of a seat that only reads, %s", (_name, args, ours) => {
+    expect(ownCommand("o2b", args)).toBe(ours);
+  });
+});
+
+describe("the seat of a program", () => {
+  const OF_VAULT = () => ["--vault", vault];
+  const payload = (origin?: InstallEnv["origin"], platform = "linux") =>
+    buildPayload({ vault, agent_name: "claude-vps", timezone: "UTC", origin }, platform);
+  const record = (read_only?: true): void => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const kiro = {
+      target: "kiro",
+      applied_at: "2026-08-16T12:00:00.000Z",
+      operation: "json-merge",
+      config_path: join(home, ".kiro", "settings.json"),
+      ...(read_only && { read_only }),
+    };
+    put(manifestOf(vault), JSON.stringify({ schema_version: 1, installs: { kiro } }));
+  };
+  const written = (over: Partial<InstallEnv> = {}, ...registered: string[][]) =>
+    payloadForHost("kiro", payload(), { ...installEnv(), ...over }, () =>
+      registered.map((args) => ({ command: "o2b", args })),
+    );
+
+  test("a writing one holds the two entries of before", () => {
+    const { full, writer } = written();
+    expect(full.args).toEqual(["mcp", ...OF_VAULT(), HOST_TARGET_FLAG, "kiro"]);
+    expect(writer!.args).toEqual(["mcp", "--writer-only", ...OF_VAULT(), HOST_TARGET_FLAG, "kiro"]);
+    expect(serversOf({ full, writer })).toEqual([
+      [O2B_KEY_FULL, full],
+      [O2B_KEY_WRITER, writer!],
+    ]);
+  });
+
+  test("a reading one holds one entry, which names the flag", () => {
+    const narrow = written({ seat: "read-only" });
+    expect(narrow.writer).toBeNull();
+    expect(narrow.full).toEqual({
+      ...payload().full,
+      args: ["mcp", READ_ONLY_FLAG, ...OF_VAULT(), HOST_TARGET_FLAG, "kiro"],
+    });
+    expect(serversOf(narrow)).toEqual([[O2B_KEY_FULL, narrow.full]]);
+  });
+
+  test.each([
+    ["cmd of Windows", undefined, "win32", ["/d", "/c", "o2b"]],
+    [
+      "Bun on the installed package",
+      { kind: "registry", root: "/opt/open-second-brain", version: "2.7.0" } as const,
+      "linux",
+      null,
+    ],
+  ])("the flag stands behind mcp in a command of %s", (_name, origin, platform, head) => {
+    const canonical = payload(origin, platform);
+    const env: InstallEnv = { ...installEnv(), seat: "read-only" };
+    const { args } = payloadForHost("kiro", canonical, env).full;
+    const at = args.indexOf("mcp");
+    expect(args[at + 1]).toBe(READ_ONLY_FLAG);
+    expect(args.filter((arg) => arg === READ_ONLY_FLAG)).toHaveLength(1);
+    expect(args.slice(0, at)).toEqual(head ?? canonical.full.args.slice(0, at));
+  });
+
+  test("the record tells it to a run that names none, and a named one wins", () => {
+    record(true);
+    expect(written().writer).toBeNull();
+    expect(written({ seat: "writing" }).writer).not.toBeNull();
+    record();
+    expect(written().writer).not.toBeNull();
+    expect(written({ seat: "read-only" }).writer).toBeNull();
+  });
+
+  test("an entry of ours in the file tells it where the record does not", () => {
+    const reading = ["mcp", READ_ONLY_FLAG, "--vault", "/srv/another"];
+    expect(written({}, reading).writer).toBeNull();
+    record();
+    expect(written({}, reading).writer).toBeNull();
+    expect(written({ seat: "writing" }, reading).writer).not.toBeNull();
+    // Another program with such a flag, and an entry of ours without it, tell nothing.
+    expect(written({}, ["serve", READ_ONLY_FLAG], ["mcp"]).writer).not.toBeNull();
+    // Nor does the flag as the value of another one.
+    expect(written({}, ["mcp", "--vault", READ_ONLY_FLAG]).writer).not.toBeNull();
+  });
+
+  test("readsOnly gives the answer the payload follows", () => {
+    expect(readsOnly("kiro", installEnv())).toBe(false);
+    record(true);
+    expect(readsOnly("kiro", installEnv())).toBe(true);
+    expect(readsOnly("cursor", installEnv())).toBe(false);
+    expect(readsOnly("kiro", { ...installEnv(), seat: "writing" })).toBe(false);
+  });
+
+  test("the hash of an update is over the entries of the seat, without host dimensions too", () => {
+    const env: InstallEnv = { ...installEnv(), seat: "read-only" };
+    expect(payloadAsWritten("kiro", payload(), env)).toEqual(
+      payloadForHost("kiro", payload(), env),
+    );
+    const { full, writer } = payloadAsWritten("generic", payload(), env);
+    expect(writer).toBeNull();
+    expect(full.args).toEqual(["mcp", READ_ONLY_FLAG, ...OF_VAULT()]);
+  });
+
+  test("the entries of either seat are ours together, any other set is not", () => {
+    const [writing, reading] = [written(), written({ seat: "read-only" })];
+    const entries = (...of: ReadonlyArray<readonly [string, object | null]>) =>
+      ownEntries(Object.fromEntries(of) as Parameters<typeof ownEntries>[0]);
+    expect(entries(...serversOf(writing))).toBe(true);
+    expect(entries(...serversOf(reading))).toBe(true);
+    expect(entries()).toBe(false);
+    expect(entries([O2B_KEY_FULL, writing.full])).toBe(false);
+    expect(entries([O2B_KEY_WRITER, writing.writer])).toBe(false);
+    expect(entries([O2B_KEY_FULL, reading.full], [O2B_KEY_WRITER, writing.writer])).toBe(false);
+    const foreign = { ...writing.writer!, command: "/home/u/bin/with-proxy" };
+    expect(entries([O2B_KEY_FULL, writing.full], [O2B_KEY_WRITER, foreign])).toBe(false);
   });
 });

@@ -296,7 +296,7 @@ describe("received text is stored without sign-in secrets", () => {
     const turn = { role: "user" as const, text, turnId: "t", timestamp: "2026-08-16T12:00:00Z" };
     const kept = [
       buildHandoffNote([turn], { sessionId: "s", agent: "a", now: NOW }),
-      sanitizePayloadText(text),
+      sanitizePayloadText(text, undefined),
       JSON.stringify(safeContinuityPayload({ note: text })),
     ];
     for (const out of kept) {
@@ -382,7 +382,7 @@ describe("received text is stored without sign-in secrets", () => {
   test("an activity row and a stored session payload", () => {
     for (const text of [
       JSON.stringify(safeContinuityPayload({ text: MESSAGE }).payload),
-      sanitizePayloadText(MESSAGE),
+      sanitizePayloadText(MESSAGE, undefined),
     ]) {
       expect(text).not.toContain(CODE);
       expect(text).not.toContain(LINK_VALUE);

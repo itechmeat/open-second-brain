@@ -132,7 +132,7 @@ export function commandLineConfig(): CommandLineConfig | undefined {
 }
 
 /** The verbs of `o2b brain` a next step names that take `--config`. */
-const BRAIN_VERBS_WITH_CONFIG: ReadonlySet<string> = new Set(["claims", "init"]);
+const BRAIN_VERBS_WITH_CONFIG: ReadonlySet<string> = new Set(["claims", "init", "redaction"]);
 
 /** Whether `command`, a printed `o2b` command line, takes `--config`. */
 export function takesConfigFlag(command: string): boolean {
@@ -224,6 +224,82 @@ export function parseSimpleYaml(text: string): Record<string, string> {
   return data;
 }
 
+/** The setting that holds the owner's list of words to hide, a JSON array. */
+export const DECLARED_PATTERNS_SETTING = "secret_patterns";
+
+const ITEM_RE = /^-(?:\s|$)/;
+const BRACKET_RE = /^[[{]/;
+/** A line of a list in brackets that reads as a key: the end of one, a word in quotes. */
+const IN_BRACKETS_RE = /^[\]}"']/;
+const ENTRY_FIELD_RE = /^(["']?)(?:pattern|except)\1\s*:/;
+const DOCUMENT_MARK_RE = /^(?:---|\.\.\.)$/;
+const EMPTY_VALUE_RE = /^(?:""|'')?$/;
+const EMPTY_LIST_RE = /^\[\s*\]$/;
+
+/** Whether `key` names the list, in quotes too. */
+const isListKey = (key: string): boolean =>
+  key.replace(/^(["'])(.*)\1$/, "$2") === DECLARED_PATTERNS_SETTING;
+
+/** How many more brackets `line` opens than it closes, those in double quotes left out. */
+function bracketsOpened(line: string): number {
+  let opened = 0;
+  for (const sign of line.replace(/"(?:[^"\\]|\\.?)*(?:"|$)/g, "")) {
+    if (sign === "[" || sign === "{") opened += 1;
+    else if (sign === "]" || sign === "}") opened -= 1;
+  }
+  return opened;
+}
+
+/**
+ * `text` with the owner's list of words to hide on one line, whatever lines it
+ * was written on. {@link parseSimpleYaml} skips a line without a key, so words
+ * below the key would be shown and the next write would drop them: up to the
+ * next key every line it skips is part of the list, and so are the items,
+ * brackets and fields of an entry that it takes for keys. Two values of the
+ * key are joined too, so that neither is passed over. Every other line stays.
+ */
+function withListOnOneLine(text: string): string {
+  if (!text.includes(DECLARED_PATTERNS_SETTING)) return text;
+  const lines: string[] = [];
+  const pieces: string[] = [];
+  let keyAt = -1;
+  let keyDepth = 0;
+  // Whether the lines at hand stand below the key, and what the list lacks there.
+  let below = false;
+  let noEntry = false;
+  let brackets = 0;
+  const take = (piece: string): void => {
+    pieces.push(piece);
+    noEntry &&= EMPTY_LIST_RE.test(piece);
+    brackets = Math.max(0, brackets + bracketsOpened(piece));
+  };
+  for (const written of text.split(/\r?\n/)) {
+    const line = written.trim();
+    const colon = line.indexOf(":");
+    const depth = written.length - written.trimStart().length;
+    const deeper = depth > keyDepth;
+    const ofList =
+      colon <= 0 ||
+      ITEM_RE.test(line) ||
+      (BRACKET_RE.test(line) && (noEntry || brackets > 0)) ||
+      (IN_BRACKETS_RE.test(line) && brackets > 0) ||
+      (ENTRY_FIELD_RE.test(line) && (deeper || brackets > 0));
+    if (line === "" || line.startsWith("#") || DOCUMENT_MARK_RE.test(line)) lines.push(written);
+    else if (below && ofList) take(line);
+    else if (colon > 0 && isListKey(line.slice(0, colon).trim())) {
+      const value = line.slice(colon + 1).trim();
+      [below, noEntry, brackets, keyDepth] = [true, true, 0, depth];
+      if (!EMPTY_VALUE_RE.test(value)) take(value);
+      if (keyAt < 0) keyAt = lines.push("") - 1;
+    } else {
+      lines.push(written);
+      if (!deeper) below = false;
+    }
+  }
+  if (keyAt >= 0) lines[keyAt] = `${DECLARED_PATTERNS_SETTING}: ${pieces.join(" ")}`;
+  return lines.join("\n");
+}
+
 /** What {@link discoverConfigAt} found at one explicit path. */
 export interface ConfigFileDiscovery {
   readonly path: string;
@@ -270,7 +346,7 @@ export function discoverConfigAt(path: string): ConfigFileDiscovery {
   if (!stat.isFile()) {
     throw new ConfigReadError(path, "path exists but is not a regular file");
   }
-  return { path, exists: true, data: parseSimpleYaml(readConfigText(path)) };
+  return { path, exists: true, data: parseSimpleYaml(withListOnOneLine(readConfigText(path))) };
 }
 
 function statConfigPath(resolved: string): Stats | undefined {

@@ -15,6 +15,9 @@
  *
  *   - {@link validateArtifact} for the error-severity codes, so a strict
  *     create and a linted update agree on what a valid document is.
+ *   - a frontmatter key that nearly names one by which a page is closed
+ *     ({@link misspelledVisibilityKey}): it names pages written by hand or
+ *     brought in by an import, which no write refused.
  *   - merged-link, resolved through the canonical-id resolver rather than
  *     through a vault-wide merge map (see `lint-consolidate.ts`).
  *   - broken Brain-artifact wikilink against `collectAllBasenames`, the
@@ -95,7 +98,7 @@ import { textAtReach } from "../store/lane-reach-guard.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { ROUTE_STAGE, timeStageSync } from "../answers/route-scope.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
-import { parseFrontmatterText } from "../vault.ts";
+import { misspelledKeyOfBody, parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
 import type {
@@ -139,6 +142,8 @@ import {
   requirePolicyOperations,
   LINT_CONSOLIDATE_KIND,
   MissingOperationError,
+  MISSPELLED_VISIBILITY_KEY_CODE,
+  misspelledVisibilityKey,
   VALID_FROM_KEY,
 } from "../paths/index.ts";
 import { PAGE_LINT_MAX_FINDINGS } from "../sources/distill/quote-verdict.ts";
@@ -688,7 +693,14 @@ function lintOnePage(
     schemaType,
     vocabulary: ctx.vocabulary,
   })) {
+    // Asked below of the fields, which a page with CRLF line ends has as well.
+    if (violation.code === MISSPELLED_VISIBILITY_KEY_CODE) continue;
     out.push(finding("error", violation.code, page, violation.path, violation.message));
+  }
+  const misspelled = misspelledVisibilityKey(meta) ?? misspelledKeyOfBody(body);
+  if (misspelled !== null) {
+    const { key, message } = misspelled;
+    out.push(finding("error", MISSPELLED_VISIBILITY_KEY_CODE, page, key, message));
   }
   for (const target of distinctLinkTargets(raw)) {
     // A link outside the Brain id space is user prose or a cross-layer

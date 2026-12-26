@@ -20,6 +20,9 @@ import type {
 } from "./types.ts";
 import { readManifest, recordEntry } from "./manifest.ts";
 
+/** What {@link runUpdate} throws where it cannot read the install record. */
+export { InstallRecordError } from "./types.ts";
+
 export interface UpdateTargetResult {
   readonly target: string;
   readonly status: "applied" | "up-to-date" | "skipped" | "would-apply" | "error";
@@ -280,10 +283,18 @@ export function runUpdate(
     // hash of the first is blind to every change in the second, which is
     // how "up-to-date, payload unchanged" was reported for a target whose
     // `install.tool_profile` had just changed in `_brain.yaml` and whose
-    // `--check` was simultaneously reporting drift.
+    // `--check` was simultaneously reporting drift. The seat is one of
+    // them: a read-only one keeps its one entry through every update.
     let currentHash: string;
     try {
-      currentHash = computePayloadHash(payloadAsWritten(adapter.target, payload, env));
+      currentHash = computePayloadHash(
+        payloadAsWritten(
+          adapter.target,
+          payload,
+          env,
+          () => adapter.registeredCommands?.(env) ?? [],
+        ),
+      );
     } catch (exc) {
       if (exc instanceof MissingOperationError) throw exc;
       results.push({

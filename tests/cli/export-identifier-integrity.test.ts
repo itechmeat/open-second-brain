@@ -136,9 +136,13 @@ describe("a secret-shaped filename is refused, never merged", () => {
 
 describe("the guard never rewrites an identifier", () => {
   test("a path leaf carrying a long mixed run comes back verbatim", () => {
-    const verdict = redactForEgress("brain-okf-export", {
-      files: [{ path: `concepts/${BUILD_ID}.md`, contents: "body" }],
-    });
+    const verdict = redactForEgress(
+      "brain-okf-export",
+      {
+        files: [{ path: `concepts/${BUILD_ID}.md`, contents: "body" }],
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.files[0]!.path).toBe(`concepts/${BUILD_ID}.md`);
@@ -146,10 +150,14 @@ describe("the guard never rewrites an identifier", () => {
   });
 
   test("a record id under an `id` key is not a token", () => {
-    const verdict = redactForEgress("brain-continuity-export", {
-      id: "ctn_20260815120000_a1b2c3d4e5f6a7b8",
-      session_id: "sess-2026-08-15-alpha7",
-    });
+    const verdict = redactForEgress(
+      "brain-continuity-export",
+      {
+        id: "ctn_20260815120000_a1b2c3d4e5f6a7b8",
+        session_id: "sess-2026-08-15-alpha7",
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.id).toBe("ctn_20260815120000_a1b2c3d4e5f6a7b8");
@@ -160,7 +168,11 @@ describe("the guard never rewrites an identifier", () => {
     // The export -> import path this branch built: a false positive here
     // is not a mangled copy, it is a corrupted restore.
     const body = `see [[Brain/artifacts/${DIGEST}.json]] and container ${UUID}`;
-    const verdict = redactForEgress("brain-bank-export", { body, alias: UUID, digest: DIGEST });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { body, alias: UUID, digest: DIGEST },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.body).toBe(body);
@@ -177,10 +189,14 @@ describe("the guard never rewrites an identifier", () => {
     // signal id on one dangling wikilink - the merge the identifier rule
     // exists to prevent, arriving through the payload pass instead.
     const body = `evidence: [[${SIGNAL_ID}]]`;
-    const verdict = redactForEgress("brain-bank-export", {
-      body,
-      evidenced_by: [`[[${SIGNAL_ID}]]`],
-    });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      {
+        body,
+        evidenced_by: [`[[${SIGNAL_ID}]]`],
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.body).toBe(body);
@@ -191,9 +207,13 @@ describe("the guard never rewrites an identifier", () => {
   test("a token wearing a signal prefix is still redacted", () => {
     // The carve-out is the signal-id SHAPE, not the prefix: a date and a
     // lowercase slug. A vendor token behind `sig-` matches neither.
-    const verdict = redactForEgress("brain-bank-export", {
-      body: `sig-${VENDOR_TOKEN} and sig-2026-08-16-Zq7Xb2Kd9Lm4Np6Rt8Vw1Yc9`,
-    });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      {
+        body: `sig-${VENDOR_TOKEN} and sig-2026-08-16-Zq7Xb2Kd9Lm4Np6Rt8Vw1Yc9`,
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.body).not.toContain(VENDOR_TOKEN);
@@ -204,9 +224,13 @@ describe("the guard never rewrites an identifier", () => {
     // The one thing removed from an identifier, and not a collapse: the
     // authority is not part of what the identifier identifies, so the
     // reference still resolves to the same resource afterwards.
-    const verdict = redactForEgress("brain-continuity-export", {
-      source_path: "https://admin:hunter2@db.example.com/x",
-    });
+    const verdict = redactForEgress(
+      "brain-continuity-export",
+      {
+        source_path: "https://admin:hunter2@db.example.com/x",
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.source_path).toBe(`https://${REDACTION_PLACEHOLDER}@db.example.com/x`);
@@ -214,7 +238,11 @@ describe("the guard never rewrites an identifier", () => {
 
   test("a real token in a value position is still redacted", () => {
     // The complement: identifier handling must not become a hole.
-    const verdict = redactForEgress("brain-bank-export", { body: `paste ${VENDOR_TOKEN} here` });
+    const verdict = redactForEgress(
+      "brain-bank-export",
+      { body: `paste ${VENDOR_TOKEN} here` },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.payload.body).toBe(`paste ${REDACTION_PLACEHOLDER} here`);
@@ -223,25 +251,37 @@ describe("the guard never rewrites an identifier", () => {
 
 describe("a mapping key is scanned, and reported rather than rewritten", () => {
   test("a vendor-prefixed key name refuses the export", () => {
-    const verdict = redactForEgress("brain-okf-export", {
-      manifest: { pages: [{ producer_meta: { [`x-${VENDOR_TOKEN}`]: "harmless" } }] },
-    });
+    const verdict = redactForEgress(
+      "brain-okf-export",
+      {
+        manifest: { pages: [{ producer_meta: { [`x-${VENDOR_TOKEN}`]: "harmless" } }] },
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedSecretIdentifier);
     if (verdict.outcome === EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(verdict.detail).toContain("producer_meta");
   });
 
   test("a high-entropy key name refuses too - the value pass caught only one half", () => {
-    const verdict = redactForEgress("brain-okf-export", {
-      producer_meta: { "x-Zq7Xb2Kd9Lm4Np6Rt8Vw1Yc9": "harmless" },
-    });
+    const verdict = redactForEgress(
+      "brain-okf-export",
+      {
+        producer_meta: { "x-Zq7Xb2Kd9Lm4Np6Rt8Vw1Yc9": "harmless" },
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.refusedSecretIdentifier);
   });
 
   test("an ordinary key name is untouched", () => {
-    const verdict = redactForEgress("brain-okf-export", {
-      producer_meta: { "x-notion-id": UUID, "x-source": "import" },
-    });
+    const verdict = redactForEgress(
+      "brain-okf-export",
+      {
+        producer_meta: { "x-notion-id": UUID, "x-source": "import" },
+      },
+      { declared: "not-applied" },
+    );
     expect(verdict.outcome).toBe(EGRESS_OUTCOME.released);
     if (verdict.outcome !== EGRESS_OUTCOME.released) throw new Error("unreachable");
     expect(Object.keys(verdict.payload.producer_meta)).toEqual(["x-notion-id", "x-source"]);

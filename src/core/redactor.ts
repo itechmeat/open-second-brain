@@ -3492,7 +3492,7 @@ function isOpaque(value: string): boolean {
 
 /** Whether a part of a link is random: a hexadecimal number there is a public address or a digest. */
 function isOpaqueInLink(part: string): boolean {
-  return !part.startsWith("0x") && isOpaque(part);
+  return !/^0x[0-9a-fA-F]+$/.test(part) && isOpaque(part);
 }
 
 /** A segment or field name of a link in one spelling: `resetPassword`, `reset_password`, `reset-password`. */
@@ -4513,8 +4513,11 @@ export function redactStructured(
     for (const [key, child] of Object.entries(source)) {
       // The key is reported by POSITION, never by name: the name is the
       // secret in this case.
-      if (keyNameCarriesSecret(key)) record(`${location === "" ? "" : location}#${index}`);
-      const childLocation = location === "" ? key : `${location}.${key}`;
+      const position = `${location}#${index}`;
+      const keyIsSecret = keyNameCarriesSecret(key);
+      if (keyIsSecret) record(position);
+      const named = location === "" ? key : `${location}.${key}`;
+      const childLocation = keyIsSecret ? position : named;
       out[key] = walk(
         cookiesHidden(key, child),
         childLocation,
@@ -4634,6 +4637,1092 @@ export function redactStructured(
     truncated,
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted()),
   };
+}
+
+// ----- Words the owner declares ---------------------------------------------
+
+/*
+ * A declared pattern describes words in a small notation instead of a regular
+ * expression, so its cost is known before it runs. The step over these words
+ * is no part of `scanRawOutput`: it runs on the finished result of the built-in
+ * rules, so it can only hide more, and a caller that asks whether the built-in
+ * rules changed a text is not misled by it.
+ */
+
+/** The bounds of a declared list. */
+export const DECLARED_LIMITS = Object.freeze({
+  patterns: 50,
+  exceptions: 16,
+  patternLength: 100,
+  words: 4,
+  listLength: 2000,
+  /** Letters or digits of a pattern that stand for themselves. */
+  fixed: 3,
+  /** The same for a pattern in ideographs, where two make a name. */
+  fixedIdeographs: 2,
+});
+
+/** Why an entry of the list, or a part of one, is not used. */
+export type DeclaredProblem =
+  | "not_a_list"
+  | "not_an_entry"
+  | "exception_unusable"
+  | "empty"
+  | "too_long"
+  | "too_many_words"
+  | "character"
+  | "star_place"
+  | "word_start"
+  | "too_few_fixed"
+  | "too_many_patterns"
+  | "too_many_exceptions"
+  | "list_too_long";
+
+/** The number that stands for the list as a whole. */
+export const NO_LIST_ENTRY = 0;
+
+/** An entry by its number, counted from 1, or {@link NO_LIST_ENTRY}. */
+export interface DeclaredFinding {
+  readonly entry: number;
+  readonly problem: DeclaredProblem;
+}
+
+/** One entry as it is stored. */
+export interface DeclaredEntry {
+  readonly pattern: string;
+  readonly except?: ReadonlyArray<string>;
+}
+
+/** What stands between two of the characters that part a word. */
+interface DeclaredPart {
+  /** `*` before the fixed piece. */
+  readonly lead: boolean;
+  readonly head: string;
+  /** The second fixed piece of `head*tail`. */
+  readonly tail: string | null;
+  /** `*` after the fixed piece. */
+  readonly trail: boolean;
+}
+
+interface DeclaredPattern {
+  readonly parts: ReadonlyArray<DeclaredPart>;
+  /** What stands behind each part but the last: one character, or a space. */
+  readonly joints: ReadonlyArray<string>;
+  /** The longest piece without `#`: a text that lacks it holds no match. */
+  readonly anchor: string;
+}
+
+interface DeclaredRule {
+  readonly entry: number;
+  readonly pattern: DeclaredPattern;
+  readonly except: ReadonlyArray<DeclaredPattern>;
+}
+
+/** The usable entries of a list, and what is wrong with the others. */
+export interface DeclaredList {
+  readonly rules: ReadonlyArray<DeclaredRule>;
+  readonly findings: ReadonlyArray<DeclaredFinding>;
+}
+
+export const NO_DECLARED_LIST: DeclaredList = Object.freeze({
+  rules: Object.freeze([]),
+  findings: Object.freeze([]),
+});
+
+/** The characters that part a word and stand for themselves. */
+const JOINT_CHARS = ".@+'&";
+const PATTERN_CHARS_RE = /^[\p{L}\p{M}\p{N}_\-.@+'&#* ]+$/u;
+/**
+ * How no word begins. A space is a `-` or `_` of the text too, so a word that
+ * began with one could begin in two places, and a `*` alone in any.
+ */
+const NO_WORD_START_RE = /^\*?(?:[_-]|$)/;
+const FIXED_CHAR_RE = /[\p{L}\p{N}]/gu;
+const IDEOGRAPH_RE = /\p{Ideographic}/u;
+
+const UPPER_LETTER_RE = /\p{Changes_When_Lowercased}/gu;
+/** A lower-case letter that has another one of its own, such as a final form. */
+const FOLDS_FURTHER_RE = /\p{Changes_When_Casefolded}/gu;
+
+/** `letter` in the form `fold` gives, unless that is longer. */
+const asLong = (letter: string, fold: (letter: string) => string): string => {
+  const folded = fold(letter);
+  return folded.length === letter.length ? folded : letter;
+};
+
+/**
+ * The form texts and patterns are compared in, the same for a letter alone
+ * and in a word. It is as long as the composed text, so that no letter makes
+ * a comparison cost more than its place.
+ */
+function foldedForm(text: string): string {
+  const composed = text.normalize("NFC");
+  const lower = composed.toLowerCase();
+  const small =
+    lower.length === composed.length
+      ? lower
+      : composed.replace(UPPER_LETTER_RE, (one) => asLong(one, (letter) => letter.toLowerCase()));
+  return small
+    .replace(FOLDS_FURTHER_RE, (one) => asLong(one, (letter) => letter.toUpperCase().toLowerCase()))
+    .replaceAll("\u2019", "'");
+}
+
+const NO_LETTERS: DeclaredPart = Object.freeze({
+  lead: false,
+  head: "",
+  tail: null,
+  trail: false,
+});
+
+function readPart(source: string): DeclaredPart | null {
+  if (source === "") return null;
+  // An ideograph stands in no run, so a `*` beside one would take nothing.
+  if (source.includes("*") && IDEOGRAPH_RE.test(source)) return null;
+  const lead = source.startsWith("*");
+  const trail = source.length > 1 && source.endsWith("*");
+  const inner = source.slice(lead ? 1 : 0, trail ? -1 : undefined);
+  const pieces = inner.split("*");
+  if (pieces.length === 1) return { lead, head: inner, tail: null, trail };
+  const [head, tail] = pieces;
+  if (pieces.length > 2 || lead || trail || !head || !tail) return null;
+  return { lead: false, head, tail, trail: false };
+}
+
+/** The pattern of `source`, or the reason it is none. */
+function compilePattern(source: string, exception: boolean): DeclaredPattern | DeclaredProblem {
+  const folded = foldedForm(source).trim();
+  if (folded === "") return "empty";
+  if (folded.length > DECLARED_LIMITS.patternLength) return "too_long";
+  if (!PATTERN_CHARS_RE.test(folded)) return "character";
+  const words = folded.split(/ +/u);
+  if (words.length > DECLARED_LIMITS.words) return "too_many_words";
+  if (!exception) {
+    const fixed = folded.match(FIXED_CHAR_RE)?.length ?? 0;
+    const least = IDEOGRAPH_RE.test(folded)
+      ? DECLARED_LIMITS.fixedIdeographs
+      : DECLARED_LIMITS.fixed;
+    if (fixed < least) return "too_few_fixed";
+  }
+  const parts: DeclaredPart[] = [];
+  const joints: string[] = [];
+  for (const [k, word] of words.entries()) {
+    if (NO_WORD_START_RE.test(word)) return "word_start";
+    if (k > 0) joints.push(" ");
+    let from = 0;
+    for (let i = 0; i <= word.length; i += 1) {
+      if (i < word.length && !JOINT_CHARS.includes(word[i]!)) continue;
+      // `&` between two names is a word without letters.
+      const part = k > 0 && word === "&" ? NO_LETTERS : readPart(word.slice(from, i));
+      if (part === null) return word.includes("*") ? "star_place" : "character";
+      parts.push(part);
+      if (i < word.length) joints.push(word[i]!);
+      from = i + 1;
+    }
+  }
+  const pieces = parts.flatMap((part) => [part.head, part.tail ?? ""]);
+  const anchor = pieces
+    .flatMap((piece) => piece.split("#"))
+    .reduce((longest, piece) => (piece.length > longest.length ? piece : longest), "");
+  return { parts, joints, anchor };
+}
+
+/** Whether two patterns are written differently only where the matcher sees no difference. */
+export const samePattern = (a: string, b: string): boolean => {
+  const [one, other] = [a, b].map((source) => foldedForm(source).trim().replace(/ +/g, " "));
+  return one === other;
+};
+
+/** The reason `pattern` cannot be declared, or null. */
+export function declaredPatternProblem(pattern: string, exception = false): DeclaredProblem | null {
+  const compiled = compilePattern(pattern, exception);
+  return typeof compiled === "string" ? compiled : null;
+}
+
+function readEntry(value: unknown): DeclaredEntry | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { pattern, except } = value as Record<string, unknown>;
+  if (typeof pattern !== "string") return null;
+  if (except === undefined) return { pattern };
+  if (!Array.isArray(except)) return null;
+  return { pattern, except: except as ReadonlyArray<string> };
+}
+
+/** Whether the value of the setting is no list at all: it is missing or empty. */
+export const declaresNothing = (text: string | undefined): boolean => (text ?? "").trim() === "";
+
+/**
+ * The list a configuration value holds. It never throws: an entry that cannot
+ * be used is left out and named by its number, and an exception that cannot
+ * be used is left out of its entry, which then hides more and not less.
+ */
+export function readDeclaredList(text: string | undefined): DeclaredList {
+  if (declaresNothing(text)) return NO_DECLARED_LIST;
+  let entries: unknown;
+  try {
+    entries = JSON.parse(text ?? "");
+  } catch {
+    entries = null;
+  }
+  if (!Array.isArray(entries)) {
+    return { rules: [], findings: [{ entry: NO_LIST_ENTRY, problem: "not_a_list" }] };
+  }
+  const rules: DeclaredRule[] = [];
+  const findings: DeclaredFinding[] = [];
+  let length = 0;
+  for (const [index, value] of entries.entries()) {
+    const entry = index + 1;
+    // Nothing behind a limit is in use, so every such entry is named.
+    if (entry > DECLARED_LIMITS.patterns || length > DECLARED_LIMITS.listLength) {
+      const many = entry > DECLARED_LIMITS.patterns;
+      findings.push({ entry, problem: many ? "too_many_patterns" : "list_too_long" });
+      continue;
+    }
+    const read = readEntry(value);
+    if (read === null) {
+      findings.push({ entry, problem: "not_an_entry" });
+      continue;
+    }
+    const pattern = compilePattern(read.pattern, false);
+    if (typeof pattern === "string") {
+      findings.push({ entry, problem: pattern });
+      continue;
+    }
+    length += read.pattern.length;
+    if (length > DECLARED_LIMITS.listLength) {
+      findings.push({ entry, problem: "list_too_long" });
+      continue;
+    }
+    const except: DeclaredPattern[] = [];
+    const given = read.except ?? [];
+    if (given.length > DECLARED_LIMITS.exceptions) {
+      findings.push({ entry, problem: "too_many_exceptions" });
+    }
+    for (const source of given.slice(0, DECLARED_LIMITS.exceptions)) {
+      const exception = typeof source === "string" ? compilePattern(source, true) : "not_an_entry";
+      const fits =
+        typeof exception !== "string" && length + source.length <= DECLARED_LIMITS.listLength;
+      if (fits) {
+        except.push(exception);
+        length += source.length;
+      } else {
+        findings.push({ entry, problem: "exception_unusable" });
+      }
+    }
+    rules.push({ entry, pattern, except });
+  }
+  return { rules, findings };
+}
+
+/** What a character is to a match. */
+const WORD_CLASS = 1;
+const RUN_CLASS = 2;
+const DIGIT_CLASS = 4;
+const IDEOGRAPH_CLASS = 8;
+
+function classOf(ch: string): number {
+  if (ch === "_" || ch === "-") return RUN_CLASS;
+  if (/\p{Nd}/u.test(ch)) return WORD_CLASS | RUN_CLASS | DIGIT_CLASS;
+  // No part of a run: without spaces a `*` would take the rest of the sentence.
+  if (IDEOGRAPH_RE.test(ch)) return WORD_CLASS | IDEOGRAPH_CLASS;
+  return /[\p{L}\p{M}\p{N}]/u.test(ch) ? WORD_CLASS | RUN_CLASS : 0;
+}
+
+const ASCII_CLASSES: ReadonlyArray<number> = Object.freeze(
+  Array.from({ length: 0x80 }, (_, code) => classOf(String.fromCharCode(code))),
+);
+
+/** What a declared placeholder looks like, numbered or not. */
+const DECLARED_PLACEHOLDER_PATTERN = "\\(redacted(?:-\\d+)?\\)";
+/** The note of a cut scan, whole or its first words alone: a text that quotes them goes on behind. */
+const SCAN_TRUNCATED_PATTERN = [SCAN_TRUNCATED_MARKER.trim(), SCAN_TRUNCATED_SENTINEL]
+  .map((note) => note.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"))
+  .join("|");
+/** The reference to a stored payload (`brain/payload-registry.ts`), which a reader follows. */
+const PAYLOAD_REFERENCE_PATTERN =
+  "(?:\\[payload: )?o(?:sb|2b)-payload://[a-f0-9]{64}(?: chars=\\d+\\])?";
+/** Spans that hold no words: what is hidden already, a cut scan, a reference to a payload, and base64. */
+const WORDLESS_RE = new RegExp(
+  `${PLACEHOLDER_PATTERN}|${PRIVATE_PLACEHOLDER_PATTERN}|${DECLARED_PLACEHOLDER_PATTERN}|` +
+    `${PAYLOAD_REFERENCE_PATTERN}|` +
+    `${SCAN_TRUNCATED_PATTERN}|data:[^\\s,"']{0,200};base64,[a-z0-9+/=]*`,
+  "gi",
+);
+/** White space, also as JSON writes it. */
+const WHITE_SPACE_RE = /(?:\s|\\[nrt])+/gu;
+/** Marks of emphasis, of which this many may stand on each side of a space. */
+const EMPHASIS = "*_~`";
+const EMPHASIS_REACH = 3;
+/** Each word may lie behind that many runs of marks, so this many runs are in question at once. */
+const RUNS_KEPT = DECLARED_LIMITS.words * EMPHASIS_REACH;
+/** The end of a colour code, as it is or as JSON writes it. */
+const COLOUR_END_RE = /(?:\x1b|\\u001b|\\x1b)\[[0-9;]{0,16}m$/i;
+const COLOUR_CODE_REACH = 24;
+/** The letters behind a backslash that write a control character. */
+const ESCAPE_LETTERS = "nrtbfv";
+
+/**
+ * A character written as percent-encoded bytes, or by its number in JSON. No
+ * encoder writes a plain letter or digit so, and `5%4711` holds none. Two
+ * backslashes write one, so a `u` behind them begins no number.
+ */
+const WRITTEN_CHAR_RE =
+  /%(?:[0-2][0-9a-f]|3[a-f]|40|[57][b-f]|60)|%[cd][0-9a-f]%[89ab][0-9a-f]|%e[0-9a-f](?:%[89ab][0-9a-f]){2}|%f[0-4](?:%[89ab][0-9a-f]){3}|\\(?:\\|u[0-9a-f]{4})/gi;
+
+/** The character that `written`, a match of {@link WRITTEN_CHAR_RE}, stands for; itself when it is none. */
+function writtenChar(written: string): string {
+  if (written === "\\\\") return written;
+  if (written.startsWith("\\")) return String.fromCharCode(Number.parseInt(written.slice(2), 16));
+  try {
+    return decodeURIComponent(written);
+  } catch {
+    return written;
+  }
+}
+
+/** `text` with every written character ({@link WRITTEN_CHAR_RE}) in its place. */
+const readCharacters = (text: string): string => text.replace(WRITTEN_CHAR_RE, writtenChar);
+
+/** `text` as {@link readCharacters} gives it, and where each of its places begins and ends in `text`. */
+function charactersWithPlaces(text: string): {
+  readonly read: string;
+  readonly from: ReadonlyArray<number>;
+  readonly to: ReadonlyArray<number>;
+} {
+  let read = "";
+  const from: number[] = [];
+  const to: number[] = [];
+  let done = 0;
+  const copyUntil = (end: number): void => {
+    read += text.slice(done, end);
+    for (; done < end; done += 1) {
+      from.push(done);
+      to.push(done + 1);
+    }
+  };
+  for (const { 0: written, index } of text.matchAll(WRITTEN_CHAR_RE)) {
+    copyUntil(index);
+    const char = writtenChar(written);
+    done = index + written.length;
+    read += char;
+    for (let k = 0; k < char.length; k += 1) {
+      from.push(index);
+      to.push(done);
+    }
+  }
+  copyUntil(text.length);
+  return { read, from, to };
+}
+
+/** A text in the form it is compared in, with the way back to its characters. */
+interface FoldedText {
+  readonly text: string;
+  readonly classes: Uint8Array;
+  readonly start: (at: number) => number;
+  readonly end: (at: number) => number;
+}
+
+/**
+ * A letter or digit with the marks on it, or one other character: a mark
+ * behind a quote or behind an escape of JSON takes neither with it.
+ */
+const CLUSTER_RE = /(?<=\\)[nrtbfv]|[\p{L}\p{N}]\p{M}*|\p{M}+|[^\p{L}\p{N}\p{M}]/gu;
+
+/** The first letter or mark that another one can be composed with to a new one. */
+const FIRST_COMPOSING = 0x300;
+
+/** Whether `next` is a part of the letter `held` begins: some letters are written in parts that are letters too. */
+function composes(held: string, next: string): boolean {
+  if (held.charCodeAt(0) < FIRST_COMPOSING || next.charCodeAt(0) < FIRST_COMPOSING) return false;
+  const apart = held.normalize("NFC").length + next.normalize("NFC").length;
+  return (held + next).normalize("NFC").length < apart;
+}
+
+function foldText(source: string): FoldedText {
+  let text = foldedForm(source);
+  let start = (at: number): number => at;
+  let end = (at: number): number => at;
+  // The form is as long as the composed text, so of that it keeps each place.
+  if (text.length !== source.length || source.normalize("NFC") !== source) {
+    const from: number[] = [];
+    const to: number[] = [];
+    let folded = "";
+    const add = (cluster: string, index: number): void => {
+      const form = foldedForm(cluster);
+      folded += form;
+      for (let k = 0; k < form.length; k += 1) {
+        from.push(index);
+        to.push(index + cluster.length);
+      }
+    };
+    let held = "";
+    let at = 0;
+    for (const { 0: cluster, index } of source.matchAll(CLUSTER_RE)) {
+      if (composes(held, cluster)) {
+        held += cluster;
+        continue;
+      }
+      add(held, at);
+      held = cluster;
+      at = index;
+    }
+    add(held, at);
+    text = folded;
+    start = (at) => from[at]!;
+    end = (at) => to[at - 1]!;
+  }
+  text = text.replace(WORDLESS_RE, (span) => "\0".repeat(span.length));
+  const classes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      classes[i] = ASCII_CLASSES[code]!;
+      continue;
+    }
+    const ch = String.fromCodePoint(text.codePointAt(i)!);
+    const kind = classOf(ch);
+    classes[i] = kind;
+    if (ch.length === 2) classes[(i += 1)] = kind;
+  }
+  return { text, classes, start, end };
+}
+
+interface DeclaredSpan {
+  readonly from: number;
+  readonly to: number;
+  readonly entry: number;
+}
+
+/** What is known of the places of one run, looked at from its end down to `low`. */
+interface RunSearch {
+  readonly to: number;
+  low: number;
+  /** The last place that ends the match, and the end it gives; -1 as long as there is none. */
+  at: number;
+  end: number;
+}
+
+/** For each part of a pattern the runs it was looked for in: by where it ends, and by where its piece stands. */
+type Known = ReadonlyArray<{ readonly ends: RunSearch[]; readonly pieces: RunSearch[] }>;
+
+/** Looks for patterns in one text and counts the characters it compares, with one for each space. */
+class DeclaredScan {
+  compared = 0;
+  private readonly text: string;
+  private readonly classes: Uint8Array;
+  private runEnds: Int32Array | null = null;
+  private spaceEnds: Int32Array | null = null;
+
+  /** `endsEscape` tells whether the letter at a place of `folded` ends an escape of JSON. */
+  constructor(
+    folded: FoldedText,
+    private readonly endsEscape: (at: number) => boolean,
+  ) {
+    this.text = folded.text;
+    this.classes = folded.classes;
+  }
+
+  /** Whether `piece` stands at `at`; `#` is any digit. */
+  private stands(piece: string, at: number): boolean {
+    if (at < 0 || at + piece.length > this.text.length) return false;
+    for (let k = 0; k < piece.length; k += 1) {
+      this.compared += 1;
+      const wanted = piece[k]!;
+      const here = this.text[at + k]!;
+      if (wanted === "#" ? (this.classes[at + k]! & DIGIT_CLASS) === 0 : wanted !== here) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether a match may lie between `at - 1` and `at`. */
+  private border(at: number): boolean {
+    if (at <= 0 || at >= this.text.length) return true;
+    const before = this.classes[at - 1]!;
+    const after = this.classes[at]!;
+    if ((before & WORD_CLASS) === 0 || (after & WORD_CLASS) === 0) return true;
+    if (((before | after) & IDEOGRAPH_CLASS) !== 0) return true;
+    const last = this.text[at - 1]!;
+    if (ESCAPE_LETTERS.includes(last) && this.text[at - 2] === "\\") return true;
+    return (
+      last === "m" && COLOUR_END_RE.test(this.text.slice(Math.max(0, at - COLOUR_CODE_REACH), at))
+    );
+  }
+
+  /** The end of the run of letters, digits, `_` and `-` that `at` stands in. */
+  private runEnd(at: number): number {
+    this.runEnds ??= this.endsOfRuns();
+    return this.runEnds[at] ?? at;
+  }
+
+  /** For each place the end of its run; the place itself where it stands in none. */
+  private endsOfRuns(): Int32Array {
+    const ends = new Int32Array(this.classes.length);
+    for (let at = ends.length - 1; at >= 0; at -= 1) {
+      const inRun = (this.classes[at]! & RUN_CLASS) !== 0;
+      const goesOn = inRun && at + 1 < ends.length && (this.classes[at + 1]! & RUN_CLASS) !== 0;
+      ends[at] = goesOn ? ends[at + 1]! : at + (inRun ? 1 : 0);
+    }
+    return ends;
+  }
+
+  /** The end of the white space that `at` stands in, which is `at` where it stands in none. */
+  private spaceEnd(at: number): number {
+    if (this.spaceEnds === null) {
+      this.spaceEnds = new Int32Array(this.text.length);
+      for (const { 0: space, index } of this.text.matchAll(WHITE_SPACE_RE)) {
+        const end = index + space.length;
+        // The letter of an escape is no place where white space goes on.
+        for (let k = index; k < end; k += this.text[k] === "\\" ? 2 : 1) this.spaceEnds[k] = end;
+      }
+    }
+    // Zero stands for a place in none.
+    return Math.max(at, this.spaceEnds[at] ?? 0);
+  }
+
+  /** How many marks of emphasis stand from `at` on, `most` at most. */
+  private marks(at: number, most: number): number {
+    let count = 0;
+    while (count < most && at + count < this.text.length) {
+      if (!EMPHASIS.includes(this.text[at + count]!)) break;
+      count += 1;
+    }
+    return count;
+  }
+
+  /**
+   * Where the next word begins behind a space of a pattern at `at`, or -1:
+   * white space, one `-`, `_` or the `+` of a query, with marks of emphasis.
+   */
+  private overSpace(at: number): number {
+    let end = -1;
+    for (let lead = this.marks(at, EMPHASIS_REACH); lead >= 0 && end < 0; lead -= 1) {
+      const place = at + lead;
+      const space = this.spaceEnd(place);
+      if (space > place) end = space;
+      else if (place < this.text.length && "-_+".includes(this.text[place]!)) end = place + 1;
+    }
+    return end < 0 ? -1 : end + this.marks(end, EMPHASIS_REACH);
+  }
+
+  /** Whether the letter at `at` belongs to an escape: a second backslash ahead of the first ends one. */
+  private escaped(at: number): boolean {
+    if (this.text[at - 1] !== "\\" || !ESCAPE_LETTERS.includes(this.text[at]!)) return false;
+    let from = at - 1;
+    while (this.text[from - 1] === "\\") from -= 1;
+    this.compared += at - from;
+    return (at - from) % 2 === 1;
+  }
+
+  /**
+   * The last place in `[from, to]` for which `ends` gives an end of the
+   * match, and that end. `to` is the end of a run. What was learnt of a run is
+   * kept, so that no place of it is asked twice for one part of a pattern.
+   */
+  private lastIn(
+    kept: RunSearch[],
+    from: number,
+    to: number,
+    ends: (at: number) => number,
+  ): { readonly at: number; readonly end: number } | null {
+    let search = kept.find((one) => one.to === to);
+    if (search === undefined) {
+      search = { to, low: to + 1, at: -1, end: -1 };
+      if (kept.unshift(search) > RUNS_KEPT) kept.pop();
+    }
+    while (search.at < 0 && search.low > from) {
+      search.low -= 1;
+      this.compared += 1;
+      const end = ends(search.low);
+      if (end >= 0) Object.assign(search, { at: search.low, end });
+    }
+    return search.at >= from ? search : null;
+  }
+
+  /** Where the match goes on behind part `k`, which ends at `at`, and ends; -1 when it does not. */
+  private behind(pattern: DeclaredPattern, k: number, at: number, known: Known): number {
+    if (k === pattern.joints.length) return at;
+    const joint = pattern.joints[k]!;
+    if (joint !== " ") {
+      return this.text[at] === joint ? this.endOf(pattern, k + 1, at + 1, known) : -1;
+    }
+    const next = this.overSpace(at);
+    if (next < 0) return -1;
+    // Where the white space ends is known, so a space costs one look.
+    this.compared += 1;
+    return this.endOf(pattern, k + 1, next, known);
+  }
+
+  /**
+   * Where a match of the parts from `k` on that begins at `at` ends, or -1. A
+   * `*` takes as much of its run as the rest of the pattern leaves it: a space
+   * of a pattern is also a `-` or `_`, so the next word may stand in the run.
+   */
+  private endOf(pattern: DeclaredPattern, k: number, at: number, known: Known): number {
+    const { lead, head, tail, trail } = pattern.parts[k]!;
+    if (!lead && !trail && tail === null) {
+      const end = at + head.length;
+      return this.stands(head, at) && this.border(end) ? this.behind(pattern, k, end, known) : -1;
+    }
+    const to = this.runEnd(at);
+    const { ends, pieces } = known[k]!;
+    if (!lead && !this.stands(head, at)) return -1;
+    const from = lead ? at : at + head.length;
+    const piece = lead ? head : (tail ?? "");
+    const open = trail || piece === "";
+    if (!open) {
+      return (
+        this.lastIn(ends, from, to, (place) => {
+          const end = place + piece.length;
+          return end <= to && this.stands(piece, place) && this.border(end)
+            ? this.behind(pattern, k, end, known)
+            : -1;
+        })?.end ?? -1
+      );
+    }
+    // Ahead of a space the run may end the part anywhere, else where it ends itself.
+    const lowest = pattern.joints[k] === " " ? from : to;
+    const last = this.lastIn(ends, lowest, to, (place) => this.behind(pattern, k, place, known));
+    if (last === null) return -1;
+    if (piece === "") return last.end;
+    // `*piece*` holds its piece somewhere before the place it ends at.
+    const held = this.lastIn(pieces, from, to, (place) =>
+      place + piece.length <= last.at && this.stands(piece, place) ? place : -1,
+    );
+    return held === null ? -1 : last.end;
+  }
+
+  /** Every match of `pattern`, in order. */
+  matches(pattern: DeclaredPattern): Array<{ from: number; to: number }> {
+    const found: Array<{ from: number; to: number }> = [];
+    const { text, classes } = this;
+    if (!text.includes(pattern.anchor)) return found;
+    const known = pattern.parts.map(() => ({ ends: [], pieces: [] }));
+    const first = pattern.parts[0]!;
+    const wide = first.lead || first.trail || first.tail !== null;
+    let at = 0;
+    while (at < text.length) {
+      const starts = (classes[at]! & (RUN_CLASS | IDEOGRAPH_CLASS)) !== 0;
+      if (!starts || !this.border(at)) {
+        at += 1;
+        continue;
+      }
+      // The letter of an escape of JSON begins no word. Elsewhere it may, as
+      // in a path of Windows, and only a `*` at the beginning leaves it.
+      if (text[at - 1] === "\\" && ESCAPE_LETTERS.includes(text[at]!) && this.endsEscape(at)) {
+        at += 1;
+        continue;
+      }
+      const escaped = first.lead && this.escaped(at);
+      let from = escaped ? at + 1 : at;
+      let to = this.endOf(pattern, 0, from, known);
+      if (escaped && to <= from) {
+        from = at;
+        to = this.endOf(pattern, 0, from, known);
+      }
+      if (to > from) {
+        found.push({ from, to });
+        at = to;
+        continue;
+      }
+      // A part with `*` reaches the same end from every place of its run, so
+      // the first place where its fixed piece stands answers for the run.
+      // An ideograph stands in no run: there the next place is asked, and the
+      // piece is not compared a second time.
+      const run = wide && (classes[at]! & RUN_CLASS) !== 0;
+      const next = run && (first.lead || this.stands(first.head, at)) ? this.runEnd(at) : 0;
+      at = Math.max(at + 1, next);
+    }
+    return found;
+  }
+}
+
+/** Whether `text` is an object or an array of JSON. A path in quotes alone reads as a string of it, and is none. */
+function isJson(text: string): boolean {
+  if (!/^\s*[[{]/.test(text)) return false;
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tells of a letter in `text` whether it ends an escape of JSON: a backslash
+ * that is written as one stands before it and none ahead of that takes it, and
+ * the text is JSON or its line is. Each line is read once for all patterns.
+ */
+function escapesIn(text: string): (at: number) => boolean {
+  let whole: boolean | null = null;
+  let line = { from: 0, to: -1 };
+  const known = new Map<number, boolean>();
+  return (at) => {
+    let first = at;
+    while (text[first - 1] === "\\") first -= 1;
+    if ((at - first) % 2 === 0) return false;
+    whole ??= isJson(text);
+    if (whole) return true;
+    if (at < line.from || at > line.to) {
+      const next = text.indexOf("\n", at);
+      line = { from: text.lastIndexOf("\n", at - 1) + 1, to: next < 0 ? text.length : next };
+    }
+    let json = known.get(line.from);
+    if (json === undefined) {
+      json = isJson(text.slice(line.from, line.to));
+      known.set(line.from, json);
+    }
+    return json;
+  };
+}
+
+/** The places in `text` the rules of `list` hide, and what it cost to find them. */
+export function declaredSpans(
+  text: string,
+  list: DeclaredList,
+): { readonly spans: ReadonlyArray<DeclaredSpan>; readonly compared: number } {
+  if (list.rules.length === 0 || text === "") return { spans: [], compared: 0 };
+  // Read as a link reads it, so that a link to a page is met where the page is.
+  const places = text.search(WRITTEN_CHAR_RE) < 0 ? null : charactersWithPlaces(text);
+  const folded = foldText(places?.read ?? text);
+  const start = (at: number): number => places?.from[folded.start(at)] ?? folded.start(at);
+  const end = (at: number): number => places?.to[folded.end(at) - 1] ?? folded.end(at);
+  const endsEscape = escapesIn(text);
+  const scan = new DeclaredScan(folded, (at) => endsEscape(start(at)));
+  const spans: DeclaredSpan[] = [];
+  for (const rule of list.rules) {
+    const found = scan.matches(rule.pattern);
+    if (found.length === 0) continue;
+    const freed = rule.except.map((pattern) => scan.matches(pattern));
+    const next = freed.map(() => 0);
+    for (const match of found) {
+      const free = freed.some((spansOf, k) => {
+        while (next[k]! < spansOf.length && spansOf[next[k]!]!.to < match.to) next[k]! += 1;
+        const around = spansOf[next[k]!];
+        return around !== undefined && around.from <= match.from;
+      });
+      if (free) continue;
+      spans.push({
+        from: start(match.from),
+        to: end(match.to),
+        entry: rule.entry,
+      });
+    }
+  }
+  spans.sort((a, b) => a.from - b.from || b.to - a.to);
+  return { spans, compared: scan.compared };
+}
+
+/** A bare number or word of JSON around a place, and what may stand beside it there. */
+const JSON_LITERAL_RE = /^(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null)$/i;
+const LITERAL_REACH = 40;
+const LITERAL_CHAR_RE = /[\w.+-]/;
+
+/** The first place from `at` on, in steps of `step`, whose character `passes` does not take. */
+function skip(text: string, at: number, step: 1 | -1, passes: RegExp, most = text.length): number {
+  let place = at;
+  for (let k = 0; k < most && place >= 0 && place < text.length; k += 1) {
+    if (!passes.test(text[place]!)) break;
+    place += step;
+  }
+  return place;
+}
+
+/**
+ * `span` widened to the bare JSON value it lies in, or null when it lies in
+ * none. A word in brackets is no JSON value, so there it needs quotes.
+ */
+function bareJsonValue(
+  text: string,
+  span: { from: number; to: number },
+): { from: number; to: number } | null {
+  const from = skip(text, span.from - 1, -1, LITERAL_CHAR_RE, LITERAL_REACH) + 1;
+  const to = skip(text, span.to, 1, LITERAL_CHAR_RE, LITERAL_REACH);
+  if (!JSON_LITERAL_RE.test(text.slice(from, to))) return null;
+  const before = skip(text, from - 1, -1, /\s/);
+  const isValue =
+    text[before] === "," ||
+    text[before] === "[" ||
+    (text[before] === ":" && text[skip(text, before - 1, -1, /\s/)] === '"');
+  const after = text[skip(text, to, 1, /\s/)];
+  return isValue && (after === "," || after === "}" || after === "]") ? { from, to } : null;
+}
+
+/** `text` with the words of `list` replaced by what `placeholderFor` gives for each spelling. */
+function hideDeclaredWords(
+  text: string,
+  list: DeclaredList,
+  placeholderFor: (spelling: string) => string,
+  spans: ReadonlyArray<DeclaredSpan> = declaredSpans(text, list).spans,
+): string {
+  if (spans.length === 0) return text;
+  let out = "";
+  let done = 0;
+  for (let k = 0; k < spans.length; k += 1) {
+    let { from, to } = spans[k]!;
+    while (k + 1 < spans.length && spans[k + 1]!.from < to) {
+      k += 1;
+      to = Math.max(to, spans[k]!.to);
+    }
+    if (from < done) continue;
+    const bare = bareJsonValue(text, { from, to });
+    if (bare !== null && bare.from >= done) ({ from, to } = bare);
+    const placeholder = placeholderFor(text.slice(from, to));
+    out += text.slice(done, from) + (bare === null ? placeholder : `"${placeholder}"`);
+    done = to;
+  }
+  return out + text.slice(done);
+}
+
+/** What stands for a declared word in a stored text. */
+export const DECLARED_PLACEHOLDER = "(redacted)";
+
+/** The name of a field: a single plain word, which the program may have defined. */
+const FIELD_NAME_RE = /^[\p{L}\p{M}\p{N}_-]+$/u;
+
+/** A value as it may leave, and what became of the declared words in it. */
+export interface DeclaredExport<T> {
+  readonly value: T;
+  readonly hidden: boolean;
+  /** The names of fields seen so far that hold a declared word and were left as they are. */
+  readonly fieldNames: number;
+}
+
+/** Hides the declared words of everything one command sends out. */
+export type DeclaredExporter = <T>(value: T) => DeclaredExport<T>;
+
+const NUMBERED_RE = /\(redacted-(\d+)(?:\)|%29|\\u0029)/g;
+
+/** Add the numbers of the placeholders that stand in `node` already to `found`. */
+function placeholderNumbers(node: unknown, found: Set<string>): void {
+  if (typeof node === "string") {
+    for (const [, number] of node.matchAll(NUMBERED_RE)) found.add(number!);
+  } else if (Array.isArray(node)) {
+    for (const item of node) placeholderNumbers(item, found);
+  } else if (typeof node === "object" && node !== null && isPlainContainer(node)) {
+    for (const [key, child] of Object.entries(node)) {
+      placeholderNumbers(key, found);
+      placeholderNumbers(child, found);
+    }
+  }
+}
+
+/**
+ * An exporter for one command. Each spelling gets one number for as long as
+ * the exporter lives, so two pages keep two names and a link still meets its
+ * page. A spelling with written characters, as in an encoded link, gets the
+ * number of what it reads as and a placeholder that is written so too: it
+ * leads to the same page and is no second page of that name. A number that
+ * stands in `value` already, as in a page that came from an earlier export,
+ * is given to no word.
+ */
+export function declaredExporter(list: DeclaredList): DeclaredExporter {
+  const numbers = new Map<string, number>();
+  const present = new Set<string>();
+  let last = 0;
+  const written = new Map<string, string>();
+  const fieldNames = new Set<string>();
+  const numberOf = (name: string): number => {
+    const known = numbers.get(name);
+    if (known !== undefined) return known;
+    do last += 1;
+    while (present.has(String(last)));
+    numbers.set(name, last);
+    return last;
+  };
+  const placeholderFor = (spelling: string): string => {
+    const read = readCharacters(spelling);
+    if (read === spelling) return `(redacted-${numberOf(spelling)})`;
+    const shown = `(redacted-${numberOf(read)}${spelling.includes("%") ? "%29" : "\\u0029"}`;
+    if (!written.has(shown)) written.set(shown, spelling);
+    // A second way to write the same name is a name of its own.
+    return written.get(shown) === spelling ? shown : `(redacted-${numberOf(`\0${spelling}`)})`;
+  };
+  return <T>(value: T): DeclaredExport<T> => {
+    if (list.rules.length === 0) return { value, hidden: false, fieldNames: 0 };
+    placeholderNumbers(value, present);
+    let hidden = false;
+    const hide = (text: string): string => {
+      const out = hideDeclaredWords(text, list, placeholderFor);
+      if (out !== text) hidden = true;
+      return out;
+    };
+    const walk = (node: unknown): unknown => {
+      if (typeof node === "string") return hide(node);
+      if (typeof node === "number") {
+        const text = String(Math.abs(node));
+        const { spans } = declaredSpans(text, list);
+        const whole = spans.some((span) => span.from === 0 && span.to === text.length);
+        if (!whole) return node;
+        hidden = true;
+        return placeholderFor(text);
+      }
+      if (Array.isArray(node)) return node.map(walk);
+      if (typeof node !== "object" || node === null || !isPlainContainer(node)) return node;
+      const taken = new Set<string>();
+      return Object.fromEntries(
+        Object.entries(node).map(([key, child]) => {
+          let name = key;
+          if (!FIELD_NAME_RE.test(key)) name = hide(key);
+          else if (declaredSpans(key, list).spans.length > 0) fieldNames.add(key);
+          while (taken.has(name)) name += "'";
+          taken.add(name);
+          return [name, walk(child)];
+        }),
+      );
+    };
+    return { value: walk(value) as T, hidden, fieldNames: fieldNames.size };
+  };
+}
+
+/** How far from a word the name of a page around it is looked for. */
+const PAGE_NAME_REACH = 300;
+const LINK_BEFORE_RE = /\[\[[^[\]\n|]*$/;
+const LINK_AFTER_RE = /^[^[\]\n]*\]\]/;
+const PATH_AFTER_RE = /^[^\s"'`()<>[\]|]*\.md(?![\p{L}\p{N}_])/iu;
+
+/** Whether `span` lies in what names a page: the target of a link, or a path to a note. */
+function namesPage(text: string, span: { readonly from: number; readonly to: number }): boolean {
+  const before = text.slice(Math.max(0, span.from - PAGE_NAME_REACH), span.from);
+  const after = text.slice(span.to, span.to + PAGE_NAME_REACH);
+  return (
+    (LINK_BEFORE_RE.test(before) && LINK_AFTER_RE.test(after)) ||
+    PATH_AFTER_RE.test(after) ||
+    /\.md$/i.test(text.slice(span.from, span.to))
+  );
+}
+
+/** A piece of a text, from its first place to the one behind its last. */
+interface TextArea {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The declared words of a text that is to be stored; the names of pages in it are none. */
+const storedSpans = (text: string, list: DeclaredList): ReadonlyArray<DeclaredSpan> =>
+  declaredSpans(text, list).spans.filter((span) => !namesPage(text, span));
+
+/**
+ * `text` as it may be stored. The names of pages in it stay, for the page a
+ * text names decides who may read it. A stored text is scanned without the rules for
+ * bare tokens and addresses, which an export has: a declared word in the
+ * middle of a token would cut it into pieces no later scan finds. So what
+ * stands around a declared word, up to the next white space, is first given
+ * the scan of an export; an id elsewhere in the text stays. Only there a word
+ * is hidden: that scan moves what stands around a name further from it, and a
+ * name that no longer reads as one has a token around it that was not scanned.
+ */
+export function hideDeclaredInText(text: string, list: DeclaredList): string {
+  const spans = storedSpans(text, list);
+  if (spans.length === 0) return text;
+  let scanned = "";
+  let done = 0;
+  const areas: TextArea[] = [];
+  for (const span of spans) {
+    if (span.to <= done) continue;
+    let { from, to } = span;
+    while (from > done && !/\s/.test(text[from - 1]!)) from -= 1;
+    while (to < text.length && !/\s/.test(text[to]!)) to += 1;
+    from = Math.max(from, done);
+    const around = redactRawOutput(text.slice(from, to), {
+      maxInput: Number.POSITIVE_INFINITY,
+      redactTokens: true,
+      redactUrlCredentials: true,
+    });
+    scanned += text.slice(done, from) + around;
+    areas.push({ from: scanned.length - around.length, to: scanned.length });
+    done = to;
+  }
+  scanned += text.slice(done);
+  let area = 0;
+  const inAreas = storedSpans(scanned, list).filter((span) => {
+    while (area < areas.length && areas[area]!.to <= span.from) area += 1;
+    return area < areas.length && areas[area]!.from < span.to;
+  });
+  return hideDeclaredWords(scanned, list, () => DECLARED_PLACEHOLDER, inAreas);
+}
+
+/**
+ * Fields of a stored row that name something, by the last word of their name.
+ * They stay as they are, so that a row points at what it pointed at and is
+ * recognised when it comes again.
+ */
+const ROW_NAME_RE =
+  /(?:^|[_-])(?:key|keys|hash|hashes|digest|sha256|ref|refs|agent|agents|skill|skills|tool|tools|project|page|pages|file|files|target|targets|source|sources|link|links|at|date|cursor)$/i;
+/** Fields that hold one of a few words a reader compares. With white space in it the text is prose. */
+const ROW_WORD_RE =
+  /(?:^|[_-])(?:schema|kind|type|status|state|event|action|scope|role|channel|model)$/i;
+
+/** A text that is one path: without white space, or with an ending of a file. */
+const isOnePath = (text: string): boolean =>
+  isPathLikeValue(text) && (!/\s/.test(text) || /\.[A-Za-z0-9]{1,8}$/.test(text));
+
+/** The id of a record with its digest, by which a later read compares it. */
+const RECORD_DIGEST_RE = /^[^\s:]+:[0-9a-f]{64}$/;
+
+const isReference = (text: string): boolean => isOnePath(text) || RECORD_DIGEST_RE.test(text);
+
+/** Fields that hold what somebody wrote, where a line that begins with a command reads like a path. */
+const ROW_PROSE_RE =
+  /(?:^|[_-])(?:(?:text|content|note|message|prompt|signal|title|description|reason|principle)s?|body|summar(?:y|ies)|quer(?:y|ies))$/i;
+
+/** Which texts under `key` stay: every one, one without white space, or a path or digest alone. */
+function keptUnder(key: string): (text: string) => boolean {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+  if (ROW_NAME_RE.test(words) || isIdentifierKeyName(key)) return () => true;
+  if (ROW_WORD_RE.test(words)) return (text) => !/\s/.test(text) || isOnePath(text);
+  if (ROW_PROSE_RE.test(words)) return (text) => !/\s/.test(text) && isReference(text);
+  return isReference;
+}
+
+/** Whether `node` is a pair whose name declares a credential, in a list or outside one, and `hidden` is not. */
+function namesSecretNoMore(node: object, hidden: object): boolean {
+  const byLastWords = (name: unknown): boolean => typeof name === "string" && keyHidesValue(name);
+  return [undefined, byLastWords].some(
+    (declares) =>
+      siblingPairDeclaresSecret(node, declares) && !siblingPairDeclaresSecret(hidden, declares),
+  );
+}
+
+/**
+ * `value` as it may be stored in a row: the declared words are hidden in its
+ * texts, while its keys, numbers, paths and the fields that name something
+ * stay, and so does a text of which `kept` says that hiding takes away what
+ * the row needs. The value itself is returned when nothing was hidden.
+ */
+export function hideDeclaredInRow<T>(
+  value: T,
+  list: DeclaredList,
+  kept: (text: string, hidden: string) => boolean = () => false,
+): T {
+  if (list.rules.length === 0) return value;
+  const walk = (node: unknown, stays: (text: string) => boolean): unknown => {
+    if (typeof node === "string") {
+      if (stays(node)) return node;
+      const hidden = hideDeclaredInText(node, list);
+      return hidden !== node && kept(node, hidden) ? node : hidden;
+    }
+    if (Array.isArray(node)) {
+      const items = node.map((item) => walk(item, stays));
+      return items.some((item, k) => item !== node[k]) ? Object.freeze(items) : node;
+    }
+    if (typeof node !== "object" || node === null || !isPlainContainer(node)) return node;
+    let changed = false;
+    const entries = Object.entries(node).map(([key, child]): [string, unknown] => {
+      const shown = walk(child, keptUnder(key));
+      if (shown !== child) changed = true;
+      return [key, shown];
+    });
+    if (!changed) return node;
+    // An export reads such a name to know that the value is a credential, and
+    // finds it no more where a word in the name is hidden.
+    const hidden = Object.fromEntries(entries);
+    if (hidden["value"] !== null && namesSecretNoMore(node, hidden)) {
+      hidden["value"] = REDACTION_PLACEHOLDER;
+    }
+    return Object.freeze(hidden);
+  };
+  return walk(value, isOnePath) as T;
 }
 
 // ----- Text-field normaliser ------------------------------------------------

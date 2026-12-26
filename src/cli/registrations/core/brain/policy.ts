@@ -93,6 +93,34 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
       [flag("vault", "string"), flag("apply", "boolean")],
     ),
   },
+  {
+    parent: "brain",
+    position: 170,
+    node: command(
+      "redaction",
+      "Words the owner declares to be hidden in exports and stored rows",
+      [],
+      [
+        command("list", "Show the declared patterns and which cannot be used", [
+          flag("config", "string"),
+          flag("json", "boolean"),
+        ]),
+        command("add", "Declare one pattern, with its exceptions", [
+          flag("except", "string-array"),
+          flag("config", "string"),
+          flag("json", "boolean"),
+        ]),
+        command("remove", "Remove one pattern by its number", [
+          flag("config", "string"),
+          flag("json", "boolean"),
+        ]),
+        command("check", "Show what the list hides in a text", [
+          flag("config", "string"),
+          flag("json", "boolean"),
+        ]),
+      ],
+    ),
+  },
   { parent: "", position: 22, node: command("vault", "Vault scope and profile verbs", []) },
   { parent: "vault", position: 0, node: command("status", "Show vault policy walk summary") },
   { parent: "vault", position: 1, node: command("inspect", "Inspect one vault-relative path") },

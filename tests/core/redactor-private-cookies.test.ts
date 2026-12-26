@@ -91,7 +91,7 @@ describe("a member that is no path with its region is none without it", () => {
     `~/notes: Cookie: sid=${LOGIN} <private>ask ${WORDS}@example.com</private>`,
     `${TOKEN}/x<private>${WORDS} b</private>`,
   ])("%s", (body) => {
-    const verdict = redactForEgress("brain-bank-export", { body });
+    const verdict = redactForEgress("brain-bank-export", { body }, { declared: "not-applied" });
     expect(verdict.outcome).toBe("released");
     const text = JSON.stringify(verdict);
     expect(text).toContain("***REDACTED***");

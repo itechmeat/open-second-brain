@@ -20,6 +20,8 @@ import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import * as hosts from "../fixtures/host-files.ts";
+import { describeSeat } from "../fixtures/seat-law.ts";
+import { copilotCommandLine } from "../fixtures/seat-programs.ts";
 
 let vault: string;
 let home: string;
@@ -126,6 +128,83 @@ function namesOf(calls: ReadonlyArray<ReadonlyArray<string>>, action: string): s
 
 /** Both server names, sorted: the assertions below compare name SETS. */
 const BOTH_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER].toSorted();
+
+describe("a copilot CLI that does not do or say what it is asked", () => {
+  const reading = () => ({ ...env(), seat: "read-only" as const });
+  const apply = (of: ReturnType<typeof env>) =>
+    copilotCliAdapter.apply(copilotCliAdapter.plan(payload(), of), payload(), of, applyOpts());
+
+  test("a writer it keeps ends the install of a read-only seat with its name", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    apply(env());
+    setCopilotRunner({
+      ...host.runner,
+      run: (args, of) =>
+        args[1] === "remove" && args[2] === O2B_KEY_WRITER
+          ? { exitCode: 3, stdout: "", stderr: "refused" }
+          : host.runner.run(args, of),
+    });
+    expect(() => apply(reading())).toThrow(`still has ${O2B_KEY_WRITER}`);
+  });
+
+  test("the same where it refuses to register, and the file gets the one server", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    host.runner.run(["mcp", "add", O2B_KEY_WRITER], env());
+    const refused = { exitCode: 3, stdout: "", stderr: "refused" };
+    setCopilotRunner({ ...host.runner, run: () => refused });
+    expect(() => apply(reading())).toThrow(`still has ${O2B_KEY_WRITER}`);
+    expect(Object.keys(JSON.parse(readFileSync(fallbackFile(), "utf8")).mcpServers)).toEqual([
+      O2B_KEY_FULL,
+    ]);
+  });
+
+  test("a read-only seat it does not tell about is no silent success", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner({ ...host.runner, list: () => ({ ok: false, names: [] }) });
+    apply(reading());
+    expect(stderrBuf.join("")).toContain(`copilot mcp remove ${O2B_KEY_WRITER}`);
+  });
+
+  test("the answer that chose the seat is the one the warning speaks of", () => {
+    const host = fakeCopilotHost();
+    let asked = 0;
+    const list = () => ((asked += 1) === 1 ? { ok: false, names: [] } : host.runner.list(env()));
+    setCopilotRunner({ ...host.runner, list });
+    copilotCliAdapter.apply({ target: "copilot-cli", steps: [], postNotes: [] }, payload(), env(), {
+      ...applyOpts(),
+    });
+    expect(stderrBuf.join("")).toContain("install again with --read-only");
+  });
+
+  test("without a list and a record the install says that the host may write", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner({ ...host.runner, list: () => ({ ok: false, names: [] }) });
+    apply(env());
+    expect(stderrBuf.join("")).toContain("install again with --read-only");
+    stderrBuf = [];
+    apply(reading());
+    expect(stderrBuf.join("")).not.toContain("--read-only");
+  });
+
+  test("an uninstall names the server of which nobody can tell", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    apply(reading());
+    setCopilotRunner({
+      ...host.runner,
+      list: () => ({ ok: false, names: [] }),
+      run: (args, of) =>
+        args[2] === O2B_KEY_WRITER
+          ? { exitCode: 3, stdout: "", stderr: "refused" }
+          : host.runner.run(args, of),
+    });
+    const { removed_keys, skipped } = copilotCliAdapter.uninstall(env(), applyOpts());
+    expect(removed_keys).toEqual([O2B_KEY_FULL]);
+    expect(skipped).toEqual([[O2B_KEY_WRITER, expect.stringContaining("did not say what it has")]]);
+  });
+});
 
 describe("copilot-cli adapter — happy path via CLI subprocess", () => {
   test("apply calls `copilot mcp remove` + `copilot mcp add` for both names", () => {
@@ -403,11 +482,13 @@ describe("copilot-cli adapter — verify", () => {
     const runner: CopilotRunner = {
       available: () => true,
       run: () => ({ exitCode: 0, stdout: "", stderr: "" }),
-      list: () => ({ ok: true, names: ["open-second-brain"] }),
+      list: () => ({ ok: true, names }),
     };
+    let names: string[] = [];
     setCopilotRunner(runner);
     const p = payload();
     copilotCliAdapter.apply(copilotCliAdapter.plan(p, env()), p, env(), applyOpts());
+    names = ["open-second-brain"];
     expect(copilotCliAdapter.verify(env()).status).toBe("drift");
   });
 
@@ -627,3 +708,5 @@ test.skipIf(IS_WINDOWS)("the command line is looked for on the search path as it
     process.env["PATH"] = path;
   }
 });
+
+describeSeat(copilotCommandLine(setCopilotRunner, setHostProbeRunner));

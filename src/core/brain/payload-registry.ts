@@ -47,7 +47,12 @@ import { existsSync, mkdirSync, readFileSync, utimesSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import { redactRawOutput, stripPrivateAndSignIn } from "../redactor.ts";
+import {
+  hideDeclaredInText,
+  readDeclaredList,
+  redactRawOutput,
+  stripPrivateAndSignIn,
+} from "../redactor.ts";
 import { payloadPath, payloadsDir } from "../state/machine-state-paths.ts";
 import { acquireLockSyncWithRetry } from "./sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -64,6 +69,8 @@ export interface PayloadRegistryOptions {
   readonly maxTextChars?: number;
   /** Head preview kept inline beside a whole-text placeholder. */
   readonly previewChars?: number;
+  /** The text of the owner's declared patterns, hidden in what is stored; a reader stores nothing. */
+  readonly declared: string | undefined;
 }
 
 export interface ExternalizedPayload {
@@ -160,12 +167,13 @@ export function payloadRefFor(sha256: string): string {
 /**
  * The sanitisation every stored payload goes through: private regions
  * out, one-time codes and login links out, then the redactor with no scan-window cap (a payload is exactly
- * the content that is too large for the default window).
+ * the content that is too large for the default window), then the words the owner declared.
  */
-export function sanitizePayloadText(text: string): string {
-  return redactRawOutput(stripPrivateAndSignIn(text), {
+export function sanitizePayloadText(text: string, declared: string | undefined): string {
+  const scanned = redactRawOutput(stripPrivateAndSignIn(text), {
     maxInput: Number.POSITIVE_INFINITY,
   });
+  return hideDeclaredInText(scanned, readDeclaredList(declared));
 }
 
 export class PayloadRegistry {
@@ -173,9 +181,11 @@ export class PayloadRegistry {
   private readonly maxInlineChars: number;
   private readonly maxTextChars: number | undefined;
   private readonly previewChars: number;
+  private readonly declared: string | undefined;
 
   constructor(opts: PayloadRegistryOptions) {
     this.vault = opts.vault;
+    this.declared = opts.declared;
     this.maxInlineChars = Math.max(1, opts.maxInlineChars);
     this.maxTextChars =
       opts.maxTextChars === undefined ? undefined : Math.max(1, opts.maxTextChars);
@@ -193,7 +203,7 @@ export class PayloadRegistry {
       return Object.freeze({ text, payloads: Object.freeze([]) });
     }
     const payloads: ExternalizedPayload[] = [];
-    let output = sanitizePayloadText(text);
+    let output = sanitizePayloadText(text, this.declared);
     output = this.replaceMatches(output, DATA_URI_RE, payloads);
     output = this.replaceMatches(output, BASE64_RUN_RE, payloads);
     if (this.maxTextChars !== undefined && output.length > this.maxTextChars) {
@@ -259,7 +269,7 @@ export class PayloadRegistry {
     // Sanitised again at the write itself, so no caller can land
     // unredacted bytes here by skipping `externalizeOversized`. Both
     // passes are idempotent on already-sanitised text.
-    const stored = sanitizePayloadText(text);
+    const stored = sanitizePayloadText(text, this.declared);
     const sha256 = sha256Hex(stored);
     const ref = payloadRefFor(sha256);
     const placeholder = `[payload: ${ref} chars=${stored.length}]`;

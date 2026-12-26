@@ -94,6 +94,8 @@ import {
   buildOkfSubsetBundle,
   collectOkfPages,
   importOkfBundle,
+  KNOWLEDGE_PACK_MANIFEST_FILENAME,
+  KNOWLEDGE_PACK_PREFERENCES_FILENAME,
   OKF_MANIFEST_FILENAME,
   OKF_PRODUCER,
   OKF_REVIEW_REL,
@@ -168,10 +170,6 @@ const KNOWLEDGE_PACK_KINDS: ReadonlyArray<string> = spellingsOf("knowledgePackKi
  * and one uninstall key, and a pack built before it still verifies.
  */
 const KNOWLEDGE_PACK_DIGEST_KIND = SHORT_NAME_SPELLINGS.knowledgePackKind.released;
-/** Bundle-relative filename of the pack manifest. Not itself hashed: it holds the hashes. */
-export const KNOWLEDGE_PACK_MANIFEST_FILENAME = "knowledge-pack.json";
-/** Bundle-relative filename of the carried preference rows. */
-export const KNOWLEDGE_PACK_PREFERENCES_FILENAME = "preferences.json";
 /** Agent recorded on the audit line when the caller supplies none. */
 export const KNOWLEDGE_PACK_DEFAULT_AGENT = "knowledge-pack";
 

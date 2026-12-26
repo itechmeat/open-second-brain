@@ -28,6 +28,7 @@ import { parseFlags } from "./argparse.ts";
 import { defaultConfigPath } from "../core/config.ts";
 import { requireVault } from "./helpers.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
+import { refusalOfWriters } from "../core/path-safety.ts";
 import { buildPayload } from "../core/install/payload.ts";
 import { buildInstallEnv } from "../core/install/env.ts";
 import {
@@ -87,6 +88,12 @@ async function cmdAiderWrap(argv: string[]): Promise<number> {
   });
 
   const sidecarPath = resolveAiderSidecarPath(env, {});
+  // A link in the vault may lead our folder into that of version control or of keys.
+  const refusal = refusalOfWriters(vault, sidecarPath);
+  if (refusal !== null) {
+    process.stderr.write(`error: ${refusal}\n`);
+    return 1;
+  }
   const aiderBin = flags["aider-bin"] as string;
   const chatHistoryPath = resolve(
     (flags["chat-history"] as string | undefined) ?? join(env.cwd, ".aider.chat.history.md"),

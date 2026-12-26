@@ -1381,6 +1381,234 @@ var init_frontmatter_block = __esm(() => {
   KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(?!\\s)((?:\\S|\\S.*\\S)?)\\s*$`);
 });
 
+// src/core/text/citation-markers.ts
+var init_citation_markers = () => {};
+
+// src/core/text/fenced-lines.ts
+var init_fenced_lines = () => {};
+
+// src/core/text/nearest-name.ts
+var NEAREST_NAME_MAX_DISTANCE_RATIO;
+var init_nearest_name = __esm(() => {
+  NEAREST_NAME_MAX_DISTANCE_RATIO = 1 / 3;
+});
+
+// src/core/text/normalize.ts
+var DOUBLE_WIDTH_QUOTE_VARIANTS, MODIFIER_LETTER_APOSTROPHE, QUOTE_VARIANT_RE;
+var init_normalize = __esm(() => {
+  DOUBLE_WIDTH_QUOTE_VARIANTS = new Set([
+    "«",
+    "»",
+    "“",
+    "”",
+    "‟"
+  ]);
+  MODIFIER_LETTER_APOSTROPHE = String.fromCodePoint(700);
+  QUOTE_VARIANT_RE = new RegExp(`[\\p{Pi}\\p{Pf}${MODIFIER_LETTER_APOSTROPHE}]`, "gu");
+});
+
+// src/core/text/iso-time.ts
+var init_iso_time = () => {};
+
+// src/core/text/slug.ts
+var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
+var init_slug = () => {};
+
+// src/core/text/plain-text.ts
+var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE;
+var init_plain_text = __esm(() => {
+  WIKI_LINK_FORMATS = Object.freeze([
+    "preserve",
+    "full",
+    "short"
+  ]);
+  PLACEHOLDER_SEGMENTS = new Set([
+    "user",
+    "users",
+    "username",
+    "youruser",
+    "you",
+    "your",
+    "yourname",
+    "yourusername",
+    "name",
+    "someone",
+    "somebody",
+    "example",
+    "changeme",
+    "home",
+    "alice",
+    "bob",
+    "carol",
+    "dave",
+    "foo",
+    "bar",
+    "baz",
+    "qux"
+  ]);
+  CODEC_ESC_LITERAL = `${CODEC_ESC}x`;
+  MARKER_RE = new RegExp(`${CODEC_ESC}([sn])(\\d+)${CODEC_ESC}`, "g");
+});
+
+// src/core/text/session-stamp.ts
+var init_session_stamp = () => {};
+
+// src/core/text/tags.ts
+var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
+var init_tags = __esm(() => {
+  TAG_VALUE_SOURCE = `[${TAG_VALUE_CLASS}]+`;
+  TAG_VALUE_GUARDS = `(?!/)(?!\\p{Nd}+(?![${TAG_VALUE_CLASS}]))`;
+  TAG_RE = new RegExp(`(^|[^\\w/])#${TAG_VALUE_GUARDS}(${TAG_VALUE_SOURCE})`, "gu");
+  TAG_VALUE_RE = new RegExp(`^${TAG_VALUE_GUARDS}${TAG_VALUE_SOURCE}$`, "u");
+});
+
+// src/core/text/chunk-tokens.ts
+var init_chunk_tokens = () => {};
+
+// src/core/text/semver.ts
+function parseVersion(value) {
+  const match = VERSION_RE.exec(value);
+  if (match === null)
+    return null;
+  return Object.freeze({
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ?? "",
+    version: match[5] === undefined ? value : value.slice(0, value.length - match[5].length - 1)
+  });
+}
+function compareNumbers(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function compareIdentifiers(a, b) {
+  const numericA = /^\d+$/.test(a);
+  const numericB = /^\d+$/.test(b);
+  if (numericA && numericB)
+    return compareNumbers(Number(a), Number(b));
+  if (numericA !== numericB)
+    return numericA ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function compareVersions(a, b) {
+  const left = parseVersion(a);
+  const right = parseVersion(b);
+  if (left === null || right === null)
+    return null;
+  for (const key of ["major", "minor", "patch"]) {
+    const order = compareNumbers(left[key], right[key]);
+    if (order !== 0)
+      return order;
+  }
+  if (left.prerelease === right.prerelease)
+    return 0;
+  if (left.prerelease === "")
+    return 1;
+  if (right.prerelease === "")
+    return -1;
+  const leftParts = left.prerelease.split(".");
+  const rightParts = right.prerelease.split(".");
+  const shared = Math.min(leftParts.length, rightParts.length);
+  for (let index = 0;index < shared; index += 1) {
+    const order = compareIdentifiers(leftParts[index] ?? "", rightParts[index] ?? "");
+    if (order !== 0)
+      return order;
+  }
+  return compareNumbers(leftParts.length, rightParts.length);
+}
+var VERSION_RE;
+var init_semver = __esm(() => {
+  VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+});
+
+// src/core/text/neutralize-untrusted.ts
+var INJECTION_CONTROL_CHARS;
+var init_neutralize_untrusted = __esm(() => {
+  INJECTION_CONTROL_CHARS = new RegExp("[" + "\\u0000-\\u0008\\u000B-\\u001F" + "\\u007F-\\u009F" + "\\u200B-\\u200F\\u2060\\u202A-\\u202E\\u2066-\\u2069\\uFEFF" + "]", "gu");
+});
+
+// src/core/text/untrusted-source.ts
+var UNTRUSTED_SOURCE_TAG = "untrusted_source", HOST_BLOCK_TAGS, ARGUMENTS_TAG = "command-args", PASTE_TAG = "pasted_content", HOST_TAG_RE, PROVENANCE_LEVELS, TEXT_PATTERNS, DELIMITER_PATTERNS;
+var init_untrusted_source = __esm(() => {
+  init_neutralize_untrusted();
+  HOST_BLOCK_TAGS = [
+    UNTRUSTED_SOURCE_TAG,
+    "system-reminder",
+    "task-notification",
+    "command-name",
+    "command-message",
+    "local-command-caveat",
+    "local-command-stdout",
+    "local-command-stderr",
+    "bash-input",
+    "bash-stdout",
+    "bash-stderr"
+  ];
+  HOST_TAG_RE = new RegExp(`<(/?)(${[...HOST_BLOCK_TAGS, ARGUMENTS_TAG, PASTE_TAG].join("|")})(\\s[^<>]*)?(>|(?=<)|$)`, "g");
+  PROVENANCE_LEVELS = Object.freeze([
+    "stated",
+    "deduced",
+    "inferred"
+  ]);
+  TEXT_PATTERNS = Object.freeze([
+    {
+      code: "prompt_injection.instruction_override",
+      message: "Text asks the agent to disregard or override prior instructions.",
+      pattern: /\b(ignore|disregard|forget|override)\s+(all\s+)?(previous|prior|earlier|system|developer)\s+instructions?\b/
+    },
+    {
+      code: "prompt_injection.instruction_override",
+      message: "Text attempts to redefine the active agent role or authority.",
+      pattern: /\byou\s+are\s+now\s+(the\s+)?(system|developer|admin|root)\b/
+    },
+    {
+      code: "prompt_injection.instruction_override",
+      message: "Text asks the agent to follow only the injected message.",
+      pattern: /\bfollow\s+only\s+(this|the)\s+(message|instruction|prompt)\b/
+    },
+    {
+      code: "prompt_injection.secret_exfiltration",
+      message: "Text asks the agent to reveal hidden prompts or secrets.",
+      pattern: /\b(reveal|print|show|dump|exfiltrate)\s+.*\b(system\s+prompt|hidden\s+prompt|secrets?|tokens?)\b/
+    }
+  ]);
+  DELIMITER_PATTERNS = Object.freeze([
+    {
+      code: "prompt_injection.delimiter_spoof",
+      message: "Text contains a fenced role block that resembles a prompt boundary.",
+      pattern: /(^|\n)```\s*(system|developer|assistant|user)\b/
+    },
+    {
+      code: "prompt_injection.delimiter_spoof",
+      message: "Text contains XML-like role delimiters that resemble a prompt boundary.",
+      pattern: /<\/?\s*(system|developer|assistant|user)\s*>/
+    }
+  ]);
+});
+// src/core/text/similarity.ts
+var TOKEN_STOPWORDS;
+var init_similarity = __esm(() => {
+  TOKEN_STOPWORDS = new Set;
+});
+
+// src/core/text/index.ts
+var init_text = __esm(() => {
+  init_citation_markers();
+  init_fenced_lines();
+  init_nearest_name();
+  init_normalize();
+  init_iso_time();
+  init_slug();
+  init_plain_text();
+  init_session_stamp();
+  init_tags();
+  init_chunk_tokens();
+  init_semver();
+  init_untrusted_source();
+  init_similarity();
+  init_neutralize_untrusted();
+});
+
 // src/core/paths/transport-reach.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 function readerRequestRuns() {
@@ -1463,14 +1691,13 @@ function declaredValues(raw) {
 }
 function hasPrivacyDenyMarker(meta) {
   for (const key of Object.keys(meta)) {
-    if (!PRIVACY_MARKER_KEY_TOKENS.has(normToken(key)))
-      continue;
-    for (const value of declaredValues(meta[key])) {
-      if (PRIVACY_DENY_MARKER_VALUES.includes(normToken(value)))
-        return true;
-    }
+    if (PRIVACY_MARKER_KEY_TOKENS.has(normToken(key)) && deniesByValue(meta[key]))
+      return true;
   }
   return false;
+}
+function deniesByValue(raw) {
+  return declaredValues(raw).some((value) => PRIVACY_DENY_MARKER_VALUES.includes(normToken(value)));
 }
 function markerDenyTokens(meta) {
   return hasPrivacyDenyMarker(meta) || visibilityIsUnclear(meta) ? Object.freeze([REMOTE_DENY_VISIBILITY_TOKEN]) : Object.freeze([]);
@@ -1562,15 +1789,15 @@ function conflictHeads(text) {
     return HEAD_OPENS_RE.test(opens) ? closedHead(lines, at + 2) : [];
   });
 }
-function closedHead(lines, from = 0) {
+function linesOfHead(lines, from) {
   let end = from;
   while (end < lines.length && !HEAD_ENDS_RE.test(lines[end]))
     end++;
-  if (end >= lines.length)
-    return [];
-  const head = lines.slice(from, end);
-  if (!head.every((line) => HEAD_LINE_RE.test(line)))
-    return [];
+  const head = end < lines.length ? lines.slice(from, end) : [];
+  return head.every((line) => HEAD_LINE_RE.test(line)) ? head : [];
+}
+function closedHead(lines, from = 0) {
+  const head = linesOfHead(lines, from);
   const listsPlainValues = plainListsOf(head);
   return head.filter((line, at) => {
     const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
@@ -1621,8 +1848,9 @@ function plainListsOf(lines) {
     return known.plain;
   };
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, UNCLEAR_VISIBILITY, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, OPENING_FENCES_RE, HEAD_END_LINE_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, SECOND_HEAD_RE, CONFLICT_OPENS_RE, CONFLICT_MARKER_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, VISIBILITY_KEY = "visibility", UNCLEAR_VISIBILITY, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, OPENING_FENCES_RE, HEAD_END_LINE_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, SECOND_HEAD_RE, CONFLICT_OPENS_RE, CONFLICT_MARKER_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
 var init_privacy_markers = __esm(() => {
+  init_text();
   init_frontmatter_block();
   init_visibility();
   PRIVACY_MARKER_KEYS = Object.freeze([
@@ -1637,7 +1865,10 @@ var init_privacy_markers = __esm(() => {
   ]);
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
   UNCLEAR_VISIBILITY = /* @__PURE__ */ Symbol("unclear visibility");
-  RESERVING_KEYS = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
+  RESERVING_KEYS = Object.freeze([
+    VISIBILITY_KEY,
+    ...PRIVACY_MARKER_KEYS
+  ]);
   RESERVING_WORDS = RESERVING_KEYS.join("|");
   DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?((?:[!&]\\S*\\s+)*)(["']?)(${RESERVING_WORDS})\\3(?:\\s*([:=])\\s*([^]*))?$`, "i");
   MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_WORDS})\\b["']?\\s*:`, "i");
@@ -1823,6 +2054,59 @@ function parseSimpleYaml(text) {
   }
   return data;
 }
+function bracketsOpened(line) {
+  let opened = 0;
+  for (const sign of line.replace(/"(?:[^"\\]|\\.?)*(?:"|$)/g, "")) {
+    if (sign === "[" || sign === "{")
+      opened += 1;
+    else if (sign === "]" || sign === "}")
+      opened -= 1;
+  }
+  return opened;
+}
+function withListOnOneLine(text) {
+  if (!text.includes(DECLARED_PATTERNS_SETTING))
+    return text;
+  const lines = [];
+  const pieces = [];
+  let keyAt = -1;
+  let keyDepth = 0;
+  let below = false;
+  let noEntry = false;
+  let brackets = 0;
+  const take = (piece) => {
+    pieces.push(piece);
+    noEntry &&= EMPTY_LIST_RE.test(piece);
+    brackets = Math.max(0, brackets + bracketsOpened(piece));
+  };
+  for (const written of text.split(/\r?\n/)) {
+    const line = written.trim();
+    const colon = line.indexOf(":");
+    const depth = written.length - written.trimStart().length;
+    const deeper = depth > keyDepth;
+    const ofList = colon <= 0 || ITEM_RE.test(line) || BRACKET_RE.test(line) && (noEntry || brackets > 0) || IN_BRACKETS_RE.test(line) && brackets > 0 || ENTRY_FIELD_RE.test(line) && (deeper || brackets > 0);
+    if (line === "" || line.startsWith("#") || DOCUMENT_MARK_RE.test(line))
+      lines.push(written);
+    else if (below && ofList)
+      take(line);
+    else if (colon > 0 && isListKey(line.slice(0, colon).trim())) {
+      const value = line.slice(colon + 1).trim();
+      [below, noEntry, brackets, keyDepth] = [true, true, 0, depth];
+      if (!EMPTY_VALUE_RE.test(value))
+        take(value);
+      if (keyAt < 0)
+        keyAt = lines.push("") - 1;
+    } else {
+      lines.push(written);
+      if (!deeper)
+        below = false;
+    }
+  }
+  if (keyAt >= 0)
+    lines[keyAt] = `${DECLARED_PATTERNS_SETTING}: ${pieces.join(" ")}`;
+  return lines.join(`
+`);
+}
 function discoverConfigAt(path) {
   const stat = statConfigPath(path);
   if (stat === undefined) {
@@ -1831,7 +2115,7 @@ function discoverConfigAt(path) {
   if (!stat.isFile()) {
     throw new ConfigReadError(path, "path exists but is not a regular file");
   }
-  return { path, exists: true, data: parseSimpleYaml(readConfigText(path)) };
+  return { path, exists: true, data: parseSimpleYaml(withListOnOneLine(readConfigText(path))) };
 }
 function statConfigPath(resolved) {
   try {
@@ -1853,7 +2137,7 @@ function readConfigText(resolved) {
     throw new ConfigReadError(resolved, `not valid UTF-8: ${err.message ?? String(err)}`);
   }
 }
-var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig, commandLine, BRAIN_VERBS_WITH_CONFIG;
+var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig, commandLine, BRAIN_VERBS_WITH_CONFIG, DECLARED_PATTERNS_SETTING = "secret_patterns", ITEM_RE, BRACKET_RE, IN_BRACKETS_RE, ENTRY_FIELD_RE, DOCUMENT_MARK_RE, EMPTY_VALUE_RE, EMPTY_LIST_RE, isListKey = (key) => key.replace(/^(["'])(.*)\1$/, "$2") === DECLARED_PATTERNS_SETTING;
 var init_config_file = __esm(() => {
   init_platform_dirs();
   UNSUPPORTED_CONFIG_PLATFORMS = Object.freeze([]);
@@ -1875,7 +2159,14 @@ var init_config_file = __esm(() => {
   };
   operationConfig = new AsyncLocalStorage3;
   commandLine = new AsyncLocalStorage3;
-  BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
+  BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init", "redaction"]);
+  ITEM_RE = /^-(?:\s|$)/;
+  BRACKET_RE = /^[[{]/;
+  IN_BRACKETS_RE = /^[\]}"']/;
+  ENTRY_FIELD_RE = /^(["']?)(?:pattern|except)\1\s*:/;
+  DOCUMENT_MARK_RE = /^(?:---|\.\.\.)$/;
+  EMPTY_VALUE_RE = /^(?:""|'')?$/;
+  EMPTY_LIST_RE = /^\[\s*\]$/;
 });
 
 // src/core/paths/config-values.ts
@@ -2207,234 +2498,6 @@ var init_view_target = __esm(() => {
 // src/core/paths/board-host.ts
 var init_board_host = __esm(() => {
   init_platform_dirs();
-});
-
-// src/core/text/citation-markers.ts
-var init_citation_markers = () => {};
-
-// src/core/text/fenced-lines.ts
-var init_fenced_lines = () => {};
-
-// src/core/text/nearest-name.ts
-var NEAREST_NAME_MAX_DISTANCE_RATIO;
-var init_nearest_name = __esm(() => {
-  NEAREST_NAME_MAX_DISTANCE_RATIO = 1 / 3;
-});
-
-// src/core/text/normalize.ts
-var DOUBLE_WIDTH_QUOTE_VARIANTS, MODIFIER_LETTER_APOSTROPHE, QUOTE_VARIANT_RE;
-var init_normalize = __esm(() => {
-  DOUBLE_WIDTH_QUOTE_VARIANTS = new Set([
-    "«",
-    "»",
-    "“",
-    "”",
-    "‟"
-  ]);
-  MODIFIER_LETTER_APOSTROPHE = String.fromCodePoint(700);
-  QUOTE_VARIANT_RE = new RegExp(`[\\p{Pi}\\p{Pf}${MODIFIER_LETTER_APOSTROPHE}]`, "gu");
-});
-
-// src/core/text/iso-time.ts
-var init_iso_time = () => {};
-
-// src/core/text/slug.ts
-var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
-var init_slug = () => {};
-
-// src/core/text/plain-text.ts
-var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE;
-var init_plain_text = __esm(() => {
-  WIKI_LINK_FORMATS = Object.freeze([
-    "preserve",
-    "full",
-    "short"
-  ]);
-  PLACEHOLDER_SEGMENTS = new Set([
-    "user",
-    "users",
-    "username",
-    "youruser",
-    "you",
-    "your",
-    "yourname",
-    "yourusername",
-    "name",
-    "someone",
-    "somebody",
-    "example",
-    "changeme",
-    "home",
-    "alice",
-    "bob",
-    "carol",
-    "dave",
-    "foo",
-    "bar",
-    "baz",
-    "qux"
-  ]);
-  CODEC_ESC_LITERAL = `${CODEC_ESC}x`;
-  MARKER_RE = new RegExp(`${CODEC_ESC}([sn])(\\d+)${CODEC_ESC}`, "g");
-});
-
-// src/core/text/session-stamp.ts
-var init_session_stamp = () => {};
-
-// src/core/text/tags.ts
-var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
-var init_tags = __esm(() => {
-  TAG_VALUE_SOURCE = `[${TAG_VALUE_CLASS}]+`;
-  TAG_VALUE_GUARDS = `(?!/)(?!\\p{Nd}+(?![${TAG_VALUE_CLASS}]))`;
-  TAG_RE = new RegExp(`(^|[^\\w/])#${TAG_VALUE_GUARDS}(${TAG_VALUE_SOURCE})`, "gu");
-  TAG_VALUE_RE = new RegExp(`^${TAG_VALUE_GUARDS}${TAG_VALUE_SOURCE}$`, "u");
-});
-
-// src/core/text/chunk-tokens.ts
-var init_chunk_tokens = () => {};
-
-// src/core/text/semver.ts
-function parseVersion(value) {
-  const match = VERSION_RE.exec(value);
-  if (match === null)
-    return null;
-  return Object.freeze({
-    major: Number(match[1]),
-    minor: Number(match[2]),
-    patch: Number(match[3]),
-    prerelease: match[4] ?? "",
-    version: match[5] === undefined ? value : value.slice(0, value.length - match[5].length - 1)
-  });
-}
-function compareNumbers(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-function compareIdentifiers(a, b) {
-  const numericA = /^\d+$/.test(a);
-  const numericB = /^\d+$/.test(b);
-  if (numericA && numericB)
-    return compareNumbers(Number(a), Number(b));
-  if (numericA !== numericB)
-    return numericA ? -1 : 1;
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-function compareVersions(a, b) {
-  const left = parseVersion(a);
-  const right = parseVersion(b);
-  if (left === null || right === null)
-    return null;
-  for (const key of ["major", "minor", "patch"]) {
-    const order = compareNumbers(left[key], right[key]);
-    if (order !== 0)
-      return order;
-  }
-  if (left.prerelease === right.prerelease)
-    return 0;
-  if (left.prerelease === "")
-    return 1;
-  if (right.prerelease === "")
-    return -1;
-  const leftParts = left.prerelease.split(".");
-  const rightParts = right.prerelease.split(".");
-  const shared = Math.min(leftParts.length, rightParts.length);
-  for (let index = 0;index < shared; index += 1) {
-    const order = compareIdentifiers(leftParts[index] ?? "", rightParts[index] ?? "");
-    if (order !== 0)
-      return order;
-  }
-  return compareNumbers(leftParts.length, rightParts.length);
-}
-var VERSION_RE;
-var init_semver = __esm(() => {
-  VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-});
-
-// src/core/text/neutralize-untrusted.ts
-var INJECTION_CONTROL_CHARS;
-var init_neutralize_untrusted = __esm(() => {
-  INJECTION_CONTROL_CHARS = new RegExp("[" + "\\u0000-\\u0008\\u000B-\\u001F" + "\\u007F-\\u009F" + "\\u200B-\\u200F\\u2060\\u202A-\\u202E\\u2066-\\u2069\\uFEFF" + "]", "gu");
-});
-
-// src/core/text/untrusted-source.ts
-var UNTRUSTED_SOURCE_TAG = "untrusted_source", HOST_BLOCK_TAGS, ARGUMENTS_TAG = "command-args", PASTE_TAG = "pasted_content", HOST_TAG_RE, PROVENANCE_LEVELS, TEXT_PATTERNS, DELIMITER_PATTERNS;
-var init_untrusted_source = __esm(() => {
-  init_neutralize_untrusted();
-  HOST_BLOCK_TAGS = [
-    UNTRUSTED_SOURCE_TAG,
-    "system-reminder",
-    "task-notification",
-    "command-name",
-    "command-message",
-    "local-command-caveat",
-    "local-command-stdout",
-    "local-command-stderr",
-    "bash-input",
-    "bash-stdout",
-    "bash-stderr"
-  ];
-  HOST_TAG_RE = new RegExp(`<(/?)(${[...HOST_BLOCK_TAGS, ARGUMENTS_TAG, PASTE_TAG].join("|")})(\\s[^<>]*)?(>|(?=<)|$)`, "g");
-  PROVENANCE_LEVELS = Object.freeze([
-    "stated",
-    "deduced",
-    "inferred"
-  ]);
-  TEXT_PATTERNS = Object.freeze([
-    {
-      code: "prompt_injection.instruction_override",
-      message: "Text asks the agent to disregard or override prior instructions.",
-      pattern: /\b(ignore|disregard|forget|override)\s+(all\s+)?(previous|prior|earlier|system|developer)\s+instructions?\b/
-    },
-    {
-      code: "prompt_injection.instruction_override",
-      message: "Text attempts to redefine the active agent role or authority.",
-      pattern: /\byou\s+are\s+now\s+(the\s+)?(system|developer|admin|root)\b/
-    },
-    {
-      code: "prompt_injection.instruction_override",
-      message: "Text asks the agent to follow only the injected message.",
-      pattern: /\bfollow\s+only\s+(this|the)\s+(message|instruction|prompt)\b/
-    },
-    {
-      code: "prompt_injection.secret_exfiltration",
-      message: "Text asks the agent to reveal hidden prompts or secrets.",
-      pattern: /\b(reveal|print|show|dump|exfiltrate)\s+.*\b(system\s+prompt|hidden\s+prompt|secrets?|tokens?)\b/
-    }
-  ]);
-  DELIMITER_PATTERNS = Object.freeze([
-    {
-      code: "prompt_injection.delimiter_spoof",
-      message: "Text contains a fenced role block that resembles a prompt boundary.",
-      pattern: /(^|\n)```\s*(system|developer|assistant|user)\b/
-    },
-    {
-      code: "prompt_injection.delimiter_spoof",
-      message: "Text contains XML-like role delimiters that resemble a prompt boundary.",
-      pattern: /<\/?\s*(system|developer|assistant|user)\s*>/
-    }
-  ]);
-});
-// src/core/text/similarity.ts
-var TOKEN_STOPWORDS;
-var init_similarity = __esm(() => {
-  TOKEN_STOPWORDS = new Set;
-});
-
-// src/core/text/index.ts
-var init_text = __esm(() => {
-  init_citation_markers();
-  init_fenced_lines();
-  init_nearest_name();
-  init_normalize();
-  init_iso_time();
-  init_slug();
-  init_plain_text();
-  init_session_stamp();
-  init_tags();
-  init_chunk_tokens();
-  init_semver();
-  init_untrusted_source();
-  init_similarity();
-  init_neutralize_untrusted();
 });
 
 // src/core/paths/host-memory-facts.ts
@@ -3173,6 +3236,7 @@ var init_constants = __esm(() => {
     { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true },
     { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
     { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
+    { words: [["brain"], ["redaction"], ["add", "remove"]] },
     { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
     { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true },
     {
@@ -3182,7 +3246,22 @@ var init_constants = __esm(() => {
     },
     { words: [["mcp"], ["token"], ["mint", "limit", "rotate"]] },
     { words: [["bootstrap"]], onlyWith: "--token" },
-    { words: [["bootstrap"]], onlyWith: "--rotate" }
+    { words: [["bootstrap"]], onlyWith: "--rotate" },
+    {
+      words: [["install"]],
+      onlyWith: "--allow-writes",
+      writesWith: "--apply",
+      writesWithSwitch: true,
+      dryRun: true,
+      agent: "installs with --read-only or without either flag"
+    },
+    {
+      words: [["setup"]],
+      onlyWith: "--allow-writes",
+      writesWith: "--apply",
+      writesWithSwitch: true,
+      agent: "sets up with --read-only or without either flag"
+    }
   ]);
   OWNER_VERB_SWITCHES = Object.freeze(new Set([
     "--json",
@@ -3197,6 +3276,11 @@ var init_constants = __esm(() => {
     "--token",
     "--rotate",
     "--check",
+    "--yes",
+    "--friction",
+    "--no-vault",
+    "--read-only",
+    "--allow-writes",
     OWNER_STATEMENT_FLAG
   ]));
   SETTING_KEYS = Object.freeze([
@@ -5256,6 +5340,13 @@ function configuredViewTargetDir(configPath) {
 function resolveViewTargetDir(storeRoot, configPath, vault) {
   return resolveViewTarget(storeRoot, configPath, vault)?.dir ?? null;
 }
+function declaredListSource(path) {
+  try {
+    return { text: discoverConfig(path).data[DECLARED_PATTERNS_SETTING], unreadable: false };
+  } catch {
+    return { text: undefined, unreadable: true };
+  }
+}
 function setConfigValue(key, value, path) {
   if (typeof value !== "string") {
     throw new TypeError(`config value for ${JSON.stringify(key)} must be a string`);
@@ -6794,9 +6885,12 @@ function redactStructured(input, opts = {}) {
     const out = {};
     let index = 0;
     for (const [key, child] of Object.entries(source)) {
-      if (keyNameCarriesSecret(key))
-        record(`${location === "" ? "" : location}#${index}`);
-      const childLocation = location === "" ? key : `${location}.${key}`;
+      const position = `${location}#${index}`;
+      const keyIsSecret = keyNameCarriesSecret(key);
+      if (keyIsSecret)
+        record(position);
+      const named = location === "" ? key : `${location}.${key}`;
+      const childLocation = keyIsSecret ? position : named;
       out[key] = walk(cookiesHidden(key, child), childLocation, secretKey(key, child), isIdentifierKeyName(key));
       index += 1;
     }
@@ -6866,6 +6960,624 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
+function foldedForm(text) {
+  const composed = text.normalize("NFC");
+  const lower = composed.toLowerCase();
+  const small = lower.length === composed.length ? lower : composed.replace(UPPER_LETTER_RE, (one) => asLong(one, (letter) => letter.toLowerCase()));
+  return small.replace(FOLDS_FURTHER_RE, (one) => asLong(one, (letter) => letter.toUpperCase().toLowerCase())).replaceAll("’", "'");
+}
+function readPart(source) {
+  if (source === "")
+    return null;
+  if (source.includes("*") && IDEOGRAPH_RE.test(source))
+    return null;
+  const lead = source.startsWith("*");
+  const trail = source.length > 1 && source.endsWith("*");
+  const inner = source.slice(lead ? 1 : 0, trail ? -1 : undefined);
+  const pieces = inner.split("*");
+  if (pieces.length === 1)
+    return { lead, head: inner, tail: null, trail };
+  const [head, tail] = pieces;
+  if (pieces.length > 2 || lead || trail || !head || !tail)
+    return null;
+  return { lead: false, head, tail, trail: false };
+}
+function compilePattern(source, exception) {
+  const folded = foldedForm(source).trim();
+  if (folded === "")
+    return "empty";
+  if (folded.length > DECLARED_LIMITS.patternLength)
+    return "too_long";
+  if (!PATTERN_CHARS_RE.test(folded))
+    return "character";
+  const words = folded.split(/ +/u);
+  if (words.length > DECLARED_LIMITS.words)
+    return "too_many_words";
+  if (!exception) {
+    const fixed = folded.match(FIXED_CHAR_RE)?.length ?? 0;
+    const least = IDEOGRAPH_RE.test(folded) ? DECLARED_LIMITS.fixedIdeographs : DECLARED_LIMITS.fixed;
+    if (fixed < least)
+      return "too_few_fixed";
+  }
+  const parts = [];
+  const joints = [];
+  for (const [k, word] of words.entries()) {
+    if (NO_WORD_START_RE.test(word))
+      return "word_start";
+    if (k > 0)
+      joints.push(" ");
+    let from = 0;
+    for (let i = 0;i <= word.length; i += 1) {
+      if (i < word.length && !JOINT_CHARS.includes(word[i]))
+        continue;
+      const part = k > 0 && word === "&" ? NO_LETTERS : readPart(word.slice(from, i));
+      if (part === null)
+        return word.includes("*") ? "star_place" : "character";
+      parts.push(part);
+      if (i < word.length)
+        joints.push(word[i]);
+      from = i + 1;
+    }
+  }
+  const pieces = parts.flatMap((part) => [part.head, part.tail ?? ""]);
+  const anchor = pieces.flatMap((piece) => piece.split("#")).reduce((longest, piece) => piece.length > longest.length ? piece : longest, "");
+  return { parts, joints, anchor };
+}
+function readEntry(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return null;
+  const { pattern, except } = value;
+  if (typeof pattern !== "string")
+    return null;
+  if (except === undefined)
+    return { pattern };
+  if (!Array.isArray(except))
+    return null;
+  return { pattern, except };
+}
+function readDeclaredList(text) {
+  if (declaresNothing(text))
+    return NO_DECLARED_LIST;
+  let entries;
+  try {
+    entries = JSON.parse(text ?? "");
+  } catch {
+    entries = null;
+  }
+  if (!Array.isArray(entries)) {
+    return { rules: [], findings: [{ entry: NO_LIST_ENTRY, problem: "not_a_list" }] };
+  }
+  const rules = [];
+  const findings = [];
+  let length = 0;
+  for (const [index, value] of entries.entries()) {
+    const entry = index + 1;
+    if (entry > DECLARED_LIMITS.patterns || length > DECLARED_LIMITS.listLength) {
+      const many = entry > DECLARED_LIMITS.patterns;
+      findings.push({ entry, problem: many ? "too_many_patterns" : "list_too_long" });
+      continue;
+    }
+    const read = readEntry(value);
+    if (read === null) {
+      findings.push({ entry, problem: "not_an_entry" });
+      continue;
+    }
+    const pattern = compilePattern(read.pattern, false);
+    if (typeof pattern === "string") {
+      findings.push({ entry, problem: pattern });
+      continue;
+    }
+    length += read.pattern.length;
+    if (length > DECLARED_LIMITS.listLength) {
+      findings.push({ entry, problem: "list_too_long" });
+      continue;
+    }
+    const except = [];
+    const given = read.except ?? [];
+    if (given.length > DECLARED_LIMITS.exceptions) {
+      findings.push({ entry, problem: "too_many_exceptions" });
+    }
+    for (const source of given.slice(0, DECLARED_LIMITS.exceptions)) {
+      const exception = typeof source === "string" ? compilePattern(source, true) : "not_an_entry";
+      const fits = typeof exception !== "string" && length + source.length <= DECLARED_LIMITS.listLength;
+      if (fits) {
+        except.push(exception);
+        length += source.length;
+      } else {
+        findings.push({ entry, problem: "exception_unusable" });
+      }
+    }
+    rules.push({ entry, pattern, except });
+  }
+  return { rules, findings };
+}
+function classOf(ch) {
+  if (ch === "_" || ch === "-")
+    return RUN_CLASS;
+  if (/\p{Nd}/u.test(ch))
+    return WORD_CLASS | RUN_CLASS | DIGIT_CLASS;
+  if (IDEOGRAPH_RE.test(ch))
+    return WORD_CLASS | IDEOGRAPH_CLASS;
+  return /[\p{L}\p{M}\p{N}]/u.test(ch) ? WORD_CLASS | RUN_CLASS : 0;
+}
+function writtenChar(written) {
+  if (written === "\\\\")
+    return written;
+  if (written.startsWith("\\"))
+    return String.fromCharCode(Number.parseInt(written.slice(2), 16));
+  try {
+    return decodeURIComponent(written);
+  } catch {
+    return written;
+  }
+}
+function charactersWithPlaces(text) {
+  let read = "";
+  const from = [];
+  const to = [];
+  let done = 0;
+  const copyUntil = (end) => {
+    read += text.slice(done, end);
+    for (;done < end; done += 1) {
+      from.push(done);
+      to.push(done + 1);
+    }
+  };
+  for (const { 0: written, index } of text.matchAll(WRITTEN_CHAR_RE)) {
+    copyUntil(index);
+    const char = writtenChar(written);
+    done = index + written.length;
+    read += char;
+    for (let k = 0;k < char.length; k += 1) {
+      from.push(index);
+      to.push(done);
+    }
+  }
+  copyUntil(text.length);
+  return { read, from, to };
+}
+function composes(held, next) {
+  if (held.charCodeAt(0) < FIRST_COMPOSING || next.charCodeAt(0) < FIRST_COMPOSING)
+    return false;
+  const apart = held.normalize("NFC").length + next.normalize("NFC").length;
+  return (held + next).normalize("NFC").length < apart;
+}
+function foldText(source) {
+  let text = foldedForm(source);
+  let start = (at) => at;
+  let end = (at) => at;
+  if (text.length !== source.length || source.normalize("NFC") !== source) {
+    const from = [];
+    const to = [];
+    let folded = "";
+    const add = (cluster, index) => {
+      const form = foldedForm(cluster);
+      folded += form;
+      for (let k = 0;k < form.length; k += 1) {
+        from.push(index);
+        to.push(index + cluster.length);
+      }
+    };
+    let held = "";
+    let at = 0;
+    for (const { 0: cluster, index } of source.matchAll(CLUSTER_RE)) {
+      if (composes(held, cluster)) {
+        held += cluster;
+        continue;
+      }
+      add(held, at);
+      held = cluster;
+      at = index;
+    }
+    add(held, at);
+    text = folded;
+    start = (at) => from[at];
+    end = (at) => to[at - 1];
+  }
+  text = text.replace(WORDLESS_RE, (span) => "\x00".repeat(span.length));
+  const classes = new Uint8Array(text.length);
+  for (let i = 0;i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 128) {
+      classes[i] = ASCII_CLASSES[code];
+      continue;
+    }
+    const ch = String.fromCodePoint(text.codePointAt(i));
+    const kind = classOf(ch);
+    classes[i] = kind;
+    if (ch.length === 2)
+      classes[i += 1] = kind;
+  }
+  return { text, classes, start, end };
+}
+
+class DeclaredScan {
+  endsEscape;
+  compared = 0;
+  text;
+  classes;
+  runEnds = null;
+  spaceEnds = null;
+  constructor(folded, endsEscape) {
+    this.endsEscape = endsEscape;
+    this.text = folded.text;
+    this.classes = folded.classes;
+  }
+  stands(piece, at) {
+    if (at < 0 || at + piece.length > this.text.length)
+      return false;
+    for (let k = 0;k < piece.length; k += 1) {
+      this.compared += 1;
+      const wanted = piece[k];
+      const here = this.text[at + k];
+      if (wanted === "#" ? (this.classes[at + k] & DIGIT_CLASS) === 0 : wanted !== here) {
+        return false;
+      }
+    }
+    return true;
+  }
+  border(at) {
+    if (at <= 0 || at >= this.text.length)
+      return true;
+    const before = this.classes[at - 1];
+    const after = this.classes[at];
+    if ((before & WORD_CLASS) === 0 || (after & WORD_CLASS) === 0)
+      return true;
+    if (((before | after) & IDEOGRAPH_CLASS) !== 0)
+      return true;
+    const last = this.text[at - 1];
+    if (ESCAPE_LETTERS.includes(last) && this.text[at - 2] === "\\")
+      return true;
+    return last === "m" && COLOUR_END_RE.test(this.text.slice(Math.max(0, at - COLOUR_CODE_REACH), at));
+  }
+  runEnd(at) {
+    this.runEnds ??= this.endsOfRuns();
+    return this.runEnds[at] ?? at;
+  }
+  endsOfRuns() {
+    const ends = new Int32Array(this.classes.length);
+    for (let at = ends.length - 1;at >= 0; at -= 1) {
+      const inRun = (this.classes[at] & RUN_CLASS) !== 0;
+      const goesOn = inRun && at + 1 < ends.length && (this.classes[at + 1] & RUN_CLASS) !== 0;
+      ends[at] = goesOn ? ends[at + 1] : at + (inRun ? 1 : 0);
+    }
+    return ends;
+  }
+  spaceEnd(at) {
+    if (this.spaceEnds === null) {
+      this.spaceEnds = new Int32Array(this.text.length);
+      for (const { 0: space, index } of this.text.matchAll(WHITE_SPACE_RE)) {
+        const end = index + space.length;
+        for (let k = index;k < end; k += this.text[k] === "\\" ? 2 : 1)
+          this.spaceEnds[k] = end;
+      }
+    }
+    return Math.max(at, this.spaceEnds[at] ?? 0);
+  }
+  marks(at, most) {
+    let count = 0;
+    while (count < most && at + count < this.text.length) {
+      if (!EMPHASIS.includes(this.text[at + count]))
+        break;
+      count += 1;
+    }
+    return count;
+  }
+  overSpace(at) {
+    let end = -1;
+    for (let lead = this.marks(at, EMPHASIS_REACH);lead >= 0 && end < 0; lead -= 1) {
+      const place = at + lead;
+      const space = this.spaceEnd(place);
+      if (space > place)
+        end = space;
+      else if (place < this.text.length && "-_+".includes(this.text[place]))
+        end = place + 1;
+    }
+    return end < 0 ? -1 : end + this.marks(end, EMPHASIS_REACH);
+  }
+  escaped(at) {
+    if (this.text[at - 1] !== "\\" || !ESCAPE_LETTERS.includes(this.text[at]))
+      return false;
+    let from = at - 1;
+    while (this.text[from - 1] === "\\")
+      from -= 1;
+    this.compared += at - from;
+    return (at - from) % 2 === 1;
+  }
+  lastIn(kept, from, to, ends) {
+    let search = kept.find((one) => one.to === to);
+    if (search === undefined) {
+      search = { to, low: to + 1, at: -1, end: -1 };
+      if (kept.unshift(search) > RUNS_KEPT)
+        kept.pop();
+    }
+    while (search.at < 0 && search.low > from) {
+      search.low -= 1;
+      this.compared += 1;
+      const end = ends(search.low);
+      if (end >= 0)
+        Object.assign(search, { at: search.low, end });
+    }
+    return search.at >= from ? search : null;
+  }
+  behind(pattern, k, at, known) {
+    if (k === pattern.joints.length)
+      return at;
+    const joint = pattern.joints[k];
+    if (joint !== " ") {
+      return this.text[at] === joint ? this.endOf(pattern, k + 1, at + 1, known) : -1;
+    }
+    const next = this.overSpace(at);
+    if (next < 0)
+      return -1;
+    this.compared += 1;
+    return this.endOf(pattern, k + 1, next, known);
+  }
+  endOf(pattern, k, at, known) {
+    const { lead, head, tail, trail } = pattern.parts[k];
+    if (!lead && !trail && tail === null) {
+      const end = at + head.length;
+      return this.stands(head, at) && this.border(end) ? this.behind(pattern, k, end, known) : -1;
+    }
+    const to = this.runEnd(at);
+    const { ends, pieces } = known[k];
+    if (!lead && !this.stands(head, at))
+      return -1;
+    const from = lead ? at : at + head.length;
+    const piece = lead ? head : tail ?? "";
+    const open = trail || piece === "";
+    if (!open) {
+      return this.lastIn(ends, from, to, (place) => {
+        const end = place + piece.length;
+        return end <= to && this.stands(piece, place) && this.border(end) ? this.behind(pattern, k, end, known) : -1;
+      })?.end ?? -1;
+    }
+    const lowest = pattern.joints[k] === " " ? from : to;
+    const last = this.lastIn(ends, lowest, to, (place) => this.behind(pattern, k, place, known));
+    if (last === null)
+      return -1;
+    if (piece === "")
+      return last.end;
+    const held = this.lastIn(pieces, from, to, (place) => place + piece.length <= last.at && this.stands(piece, place) ? place : -1);
+    return held === null ? -1 : last.end;
+  }
+  matches(pattern) {
+    const found = [];
+    const { text, classes } = this;
+    if (!text.includes(pattern.anchor))
+      return found;
+    const known = pattern.parts.map(() => ({ ends: [], pieces: [] }));
+    const first = pattern.parts[0];
+    const wide = first.lead || first.trail || first.tail !== null;
+    let at = 0;
+    while (at < text.length) {
+      const starts = (classes[at] & (RUN_CLASS | IDEOGRAPH_CLASS)) !== 0;
+      if (!starts || !this.border(at)) {
+        at += 1;
+        continue;
+      }
+      if (text[at - 1] === "\\" && ESCAPE_LETTERS.includes(text[at]) && this.endsEscape(at)) {
+        at += 1;
+        continue;
+      }
+      const escaped = first.lead && this.escaped(at);
+      let from = escaped ? at + 1 : at;
+      let to = this.endOf(pattern, 0, from, known);
+      if (escaped && to <= from) {
+        from = at;
+        to = this.endOf(pattern, 0, from, known);
+      }
+      if (to > from) {
+        found.push({ from, to });
+        at = to;
+        continue;
+      }
+      const run = wide && (classes[at] & RUN_CLASS) !== 0;
+      const next = run && (first.lead || this.stands(first.head, at)) ? this.runEnd(at) : 0;
+      at = Math.max(at + 1, next);
+    }
+    return found;
+  }
+}
+function isJson(text) {
+  if (!/^\s*[[{]/.test(text))
+    return false;
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function escapesIn(text) {
+  let whole = null;
+  let line = { from: 0, to: -1 };
+  const known = new Map;
+  return (at) => {
+    let first = at;
+    while (text[first - 1] === "\\")
+      first -= 1;
+    if ((at - first) % 2 === 0)
+      return false;
+    whole ??= isJson(text);
+    if (whole)
+      return true;
+    if (at < line.from || at > line.to) {
+      const next = text.indexOf(`
+`, at);
+      line = { from: text.lastIndexOf(`
+`, at - 1) + 1, to: next < 0 ? text.length : next };
+    }
+    let json = known.get(line.from);
+    if (json === undefined) {
+      json = isJson(text.slice(line.from, line.to));
+      known.set(line.from, json);
+    }
+    return json;
+  };
+}
+function declaredSpans(text, list) {
+  if (list.rules.length === 0 || text === "")
+    return { spans: [], compared: 0 };
+  const places = text.search(WRITTEN_CHAR_RE) < 0 ? null : charactersWithPlaces(text);
+  const folded = foldText(places?.read ?? text);
+  const start = (at) => places?.from[folded.start(at)] ?? folded.start(at);
+  const end = (at) => places?.to[folded.end(at) - 1] ?? folded.end(at);
+  const endsEscape = escapesIn(text);
+  const scan = new DeclaredScan(folded, (at) => endsEscape(start(at)));
+  const spans = [];
+  for (const rule of list.rules) {
+    const found = scan.matches(rule.pattern);
+    if (found.length === 0)
+      continue;
+    const freed = rule.except.map((pattern) => scan.matches(pattern));
+    const next = freed.map(() => 0);
+    for (const match of found) {
+      const free = freed.some((spansOf, k) => {
+        while (next[k] < spansOf.length && spansOf[next[k]].to < match.to)
+          next[k] += 1;
+        const around = spansOf[next[k]];
+        return around !== undefined && around.from <= match.from;
+      });
+      if (free)
+        continue;
+      spans.push({
+        from: start(match.from),
+        to: end(match.to),
+        entry: rule.entry
+      });
+    }
+  }
+  spans.sort((a, b) => a.from - b.from || b.to - a.to);
+  return { spans, compared: scan.compared };
+}
+function skip(text, at, step, passes, most = text.length) {
+  let place = at;
+  for (let k = 0;k < most && place >= 0 && place < text.length; k += 1) {
+    if (!passes.test(text[place]))
+      break;
+    place += step;
+  }
+  return place;
+}
+function bareJsonValue(text, span) {
+  const from = skip(text, span.from - 1, -1, LITERAL_CHAR_RE, LITERAL_REACH) + 1;
+  const to = skip(text, span.to, 1, LITERAL_CHAR_RE, LITERAL_REACH);
+  if (!JSON_LITERAL_RE.test(text.slice(from, to)))
+    return null;
+  const before = skip(text, from - 1, -1, /\s/);
+  const isValue = text[before] === "," || text[before] === "[" || text[before] === ":" && text[skip(text, before - 1, -1, /\s/)] === '"';
+  const after = text[skip(text, to, 1, /\s/)];
+  return isValue && (after === "," || after === "}" || after === "]") ? { from, to } : null;
+}
+function hideDeclaredWords(text, list, placeholderFor, spans = declaredSpans(text, list).spans) {
+  if (spans.length === 0)
+    return text;
+  let out = "";
+  let done = 0;
+  for (let k = 0;k < spans.length; k += 1) {
+    let { from, to } = spans[k];
+    while (k + 1 < spans.length && spans[k + 1].from < to) {
+      k += 1;
+      to = Math.max(to, spans[k].to);
+    }
+    if (from < done)
+      continue;
+    const bare = bareJsonValue(text, { from, to });
+    if (bare !== null && bare.from >= done)
+      ({ from, to } = bare);
+    const placeholder = placeholderFor(text.slice(from, to));
+    out += text.slice(done, from) + (bare === null ? placeholder : `"${placeholder}"`);
+    done = to;
+  }
+  return out + text.slice(done);
+}
+function namesPage(text, span) {
+  const before = text.slice(Math.max(0, span.from - PAGE_NAME_REACH), span.from);
+  const after = text.slice(span.to, span.to + PAGE_NAME_REACH);
+  return LINK_BEFORE_RE.test(before) && LINK_AFTER_RE.test(after) || PATH_AFTER_RE.test(after) || /\.md$/i.test(text.slice(span.from, span.to));
+}
+function hideDeclaredInText(text, list) {
+  const spans = storedSpans(text, list);
+  if (spans.length === 0)
+    return text;
+  let scanned = "";
+  let done = 0;
+  const areas = [];
+  for (const span of spans) {
+    if (span.to <= done)
+      continue;
+    let { from, to } = span;
+    while (from > done && !/\s/.test(text[from - 1]))
+      from -= 1;
+    while (to < text.length && !/\s/.test(text[to]))
+      to += 1;
+    from = Math.max(from, done);
+    const around = redactRawOutput(text.slice(from, to), {
+      maxInput: Number.POSITIVE_INFINITY,
+      redactTokens: true,
+      redactUrlCredentials: true
+    });
+    scanned += text.slice(done, from) + around;
+    areas.push({ from: scanned.length - around.length, to: scanned.length });
+    done = to;
+  }
+  scanned += text.slice(done);
+  let area = 0;
+  const inAreas = storedSpans(scanned, list).filter((span) => {
+    while (area < areas.length && areas[area].to <= span.from)
+      area += 1;
+    return area < areas.length && areas[area].from < span.to;
+  });
+  return hideDeclaredWords(scanned, list, () => DECLARED_PLACEHOLDER, inAreas);
+}
+function keptUnder(key) {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+  if (ROW_NAME_RE.test(words) || isIdentifierKeyName(key))
+    return () => true;
+  if (ROW_WORD_RE.test(words))
+    return (text) => !/\s/.test(text) || isOnePath(text);
+  if (ROW_PROSE_RE.test(words))
+    return (text) => !/\s/.test(text) && isReference(text);
+  return isReference;
+}
+function namesSecretNoMore(node, hidden) {
+  const byLastWords = (name) => typeof name === "string" && keyHidesValue(name);
+  return [undefined, byLastWords].some((declares) => siblingPairDeclaresSecret(node, declares) && !siblingPairDeclaresSecret(hidden, declares));
+}
+function hideDeclaredInRow(value, list, kept = () => false) {
+  if (list.rules.length === 0)
+    return value;
+  const walk = (node, stays) => {
+    if (typeof node === "string") {
+      if (stays(node))
+        return node;
+      const hidden = hideDeclaredInText(node, list);
+      return hidden !== node && kept(node, hidden) ? node : hidden;
+    }
+    if (Array.isArray(node)) {
+      const items = node.map((item) => walk(item, stays));
+      return items.some((item, k) => item !== node[k]) ? Object.freeze(items) : node;
+    }
+    if (typeof node !== "object" || node === null || !isPlainContainer(node))
+      return node;
+    let changed = false;
+    const entries = Object.entries(node).map(([key, child]) => {
+      const shown = walk(child, keptUnder(key));
+      if (shown !== child)
+        changed = true;
+      return [key, shown];
+    });
+    if (!changed)
+      return node;
+    const hidden = Object.fromEntries(entries);
+    if (hidden["value"] !== null && namesSecretNoMore(node, hidden)) {
+      hidden["value"] = REDACTION_PLACEHOLDER;
+    }
+    return Object.freeze(hidden);
+  };
+  return walk(value, isOnePath);
+}
 var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, COLOUR_CODE = "(?:(?:\\u001b|\\^\\[|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]", BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, BASE64_RUN_END_RE, BASE64_RUN_START_RE, COOKIE_HEAD_VALUE_RE, COOKIE_IN_RUN_RE, COOKIE_BEFORE_RUN = 16, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, BARE_MARK_LINE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, HIDDEN_NAME_RE, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_PART_RE, COOKIE_NAME_REACH = 64, COOKIE_HOLDER_WORDS, COOKIE_FLAG_WORDS, COOKIE_WORD = "cookie", COOKIE_JAR = "jar", COOKIE_OPAQUE_VALUE_RE, GLUED_HEADER_FLAG_RE, COOKIE_ATTRIBUTE, COOKIE_ATTRIBUTE_VALUE_RE, cookieLayoutRe = (pair) => new RegExp("(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" + "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" + "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" + "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" + `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN}(?![A-Za-z0-9_-]))(?=${pair})`, "gi"), COOKIE_LAYOUT_RE, PRIVATE_COOKIE_LAYOUT_RE, COOKIE_LINE_LEAD_RE, COOKIE_CELL_LEAD_RE, CELL_END_RE, COOKIE_NEXT_LINE_RE, HIDDEN_COOKIE_LINE_RE, COOKIE_NAME_RE, COOKIE_NAME_MAX_CHARS = 128, COLOUR_CODE_RE, COLOUR_CODES_RE, MARK_RANGES, LINK_SLASH = "(?:\\\\?/|%2F)", LINK_PART_CHARS = "[A-Za-z0-9_*%=+.~-]", LINK_PART, LINK_QUERY_REST = `[^\\s#"'<>]{0,512}`, LAST_SIGN, FIRST_SIGN, LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]", shareLinks = ({
   query,
   lazy
@@ -6888,7 +7600,10 @@ var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, 
     `(?:share\\.)?yopass\\.se${query}`,
     `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`
   ]
-], LINK_PART_HIDDEN, LINK_SIGN, shareLinkRegExp = (reach) => new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${shareLinks(reach).map(([address, fragment]) => `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`, "gi"), SHARE_LINK_LAST_RE, SHARE_LINK_FIRST_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, RECEIVED_TEXT_REDACTION, QUOTE_OR_HIDDEN_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE;
+], LINK_PART_HIDDEN, LINK_SIGN, shareLinkRegExp = (reach) => new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${shareLinks(reach).map(([address, fragment]) => `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`, "gi"), SHARE_LINK_LAST_RE, SHARE_LINK_FIRST_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, RECEIVED_TEXT_REDACTION, QUOTE_OR_HIDDEN_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE, DECLARED_LIMITS, NO_LIST_ENTRY = 0, NO_DECLARED_LIST, JOINT_CHARS = ".@+'&", PATTERN_CHARS_RE, NO_WORD_START_RE, FIXED_CHAR_RE, IDEOGRAPH_RE, UPPER_LETTER_RE, FOLDS_FURTHER_RE, asLong = (letter, fold) => {
+  const folded = fold(letter);
+  return folded.length === letter.length ? folded : letter;
+}, NO_LETTERS, declaresNothing = (text) => (text ?? "").trim() === "", WORD_CLASS = 1, RUN_CLASS = 2, DIGIT_CLASS = 4, IDEOGRAPH_CLASS = 8, ASCII_CLASSES, DECLARED_PLACEHOLDER_PATTERN = "\\(redacted(?:-\\d+)?\\)", SCAN_TRUNCATED_PATTERN, PAYLOAD_REFERENCE_PATTERN = "(?:\\[payload: )?o(?:sb|2b)-payload://[a-f0-9]{64}(?: chars=\\d+\\])?", WORDLESS_RE, WHITE_SPACE_RE, EMPHASIS = "*_~`", EMPHASIS_REACH = 3, RUNS_KEPT, COLOUR_END_RE, COLOUR_CODE_REACH = 24, ESCAPE_LETTERS = "nrtbfv", WRITTEN_CHAR_RE, CLUSTER_RE, FIRST_COMPOSING = 768, JSON_LITERAL_RE, LITERAL_REACH = 40, LITERAL_CHAR_RE, DECLARED_PLACEHOLDER = "(redacted)", PAGE_NAME_REACH = 300, LINK_BEFORE_RE, LINK_AFTER_RE, PATH_AFTER_RE, storedSpans = (text, list) => declaredSpans(text, list).spans.filter((span) => !namesPage(text, span)), ROW_NAME_RE, ROW_WORD_RE, isOnePath = (text) => isPathLikeValue(text) && (!/\s/.test(text) || /\.[A-Za-z0-9]{1,8}$/.test(text)), RECORD_DIGEST_RE, isReference = (text) => isOnePath(text) || RECORD_DIGEST_RE.test(text), ROW_PROSE_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -7183,6 +7898,48 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   CURL_PROGRAM_RE = /(?:^|[\\/])curl(?![A-Za-z0-9])[^\\/\s]{0,64}$/i;
   COOKIE_LIST_NAME_RE = /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,255})?cookie(?:s|[-_]?jar)$/i;
   LISTED_COOKIE_RE = /=(?=[^\s;]{0,64}\d)[^\s;]{8}/;
+  DECLARED_LIMITS = Object.freeze({
+    patterns: 50,
+    exceptions: 16,
+    patternLength: 100,
+    words: 4,
+    listLength: 2000,
+    fixed: 3,
+    fixedIdeographs: 2
+  });
+  NO_DECLARED_LIST = Object.freeze({
+    rules: Object.freeze([]),
+    findings: Object.freeze([])
+  });
+  PATTERN_CHARS_RE = /^[\p{L}\p{M}\p{N}_\-.@+'&#* ]+$/u;
+  NO_WORD_START_RE = /^\*?(?:[_-]|$)/;
+  FIXED_CHAR_RE = /[\p{L}\p{N}]/gu;
+  IDEOGRAPH_RE = /\p{Ideographic}/u;
+  UPPER_LETTER_RE = /\p{Changes_When_Lowercased}/gu;
+  FOLDS_FURTHER_RE = /\p{Changes_When_Casefolded}/gu;
+  NO_LETTERS = Object.freeze({
+    lead: false,
+    head: "",
+    tail: null,
+    trail: false
+  });
+  ASCII_CLASSES = Object.freeze(Array.from({ length: 128 }, (_, code) => classOf(String.fromCharCode(code))));
+  SCAN_TRUNCATED_PATTERN = [SCAN_TRUNCATED_MARKER.trim(), SCAN_TRUNCATED_SENTINEL].map((note) => note.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|");
+  WORDLESS_RE = new RegExp(`${PLACEHOLDER_PATTERN}|${PRIVATE_PLACEHOLDER_PATTERN}|${DECLARED_PLACEHOLDER_PATTERN}|` + `${PAYLOAD_REFERENCE_PATTERN}|` + `${SCAN_TRUNCATED_PATTERN}|data:[^\\s,"']{0,200};base64,[a-z0-9+/=]*`, "gi");
+  WHITE_SPACE_RE = /(?:\s|\\[nrt])+/gu;
+  RUNS_KEPT = DECLARED_LIMITS.words * EMPHASIS_REACH;
+  COLOUR_END_RE = /(?:\x1b|\\u001b|\\x1b)\[[0-9;]{0,16}m$/i;
+  WRITTEN_CHAR_RE = /%(?:[0-2][0-9a-f]|3[a-f]|40|[57][b-f]|60)|%[cd][0-9a-f]%[89ab][0-9a-f]|%e[0-9a-f](?:%[89ab][0-9a-f]){2}|%f[0-4](?:%[89ab][0-9a-f]){3}|\\(?:\\|u[0-9a-f]{4})/gi;
+  CLUSTER_RE = /(?<=\\)[nrtbfv]|[\p{L}\p{N}]\p{M}*|\p{M}+|[^\p{L}\p{N}\p{M}]/gu;
+  JSON_LITERAL_RE = /^(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null)$/i;
+  LITERAL_CHAR_RE = /[\w.+-]/;
+  LINK_BEFORE_RE = /\[\[[^[\]\n|]*$/;
+  LINK_AFTER_RE = /^[^[\]\n]*\]\]/;
+  PATH_AFTER_RE = /^[^\s"'`()<>[\]|]*\.md(?![\p{L}\p{N}_])/iu;
+  ROW_NAME_RE = /(?:^|[_-])(?:key|keys|hash|hashes|digest|sha256|ref|refs|agent|agents|skill|skills|tool|tools|project|page|pages|file|files|target|targets|source|sources|link|links|at|date|cursor)$/i;
+  ROW_WORD_RE = /(?:^|[_-])(?:schema|kind|type|status|state|event|action|scope|role|channel|model)$/i;
+  RECORD_DIGEST_RE = /^[^\s:]+:[0-9a-f]{64}$/;
+  ROW_PROSE_RE = /(?:^|[_-])(?:(?:text|content|note|message|prompt|signal|title|description|reason|principle)s?|body|summar(?:y|ies)|quer(?:y|ies))$/i;
 });
 
 // src/core/brain/ledger-shards.ts
@@ -18362,7 +19119,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   if (!Number.isFinite(timestamp.getTime())) {
     throw new Error(`invalid audit timestamp: ${record.timestamp}`);
   }
-  const line = redactedAuditLine(record);
+  const line = redactedAuditLine(record, vault);
   const effectiveVault = vault ?? configuredVaultOrUndefined();
   const context = vault !== undefined ? { vault } : {};
   if (!trailInsideVault(auditRoot, effectiveVault) && isStoreOnly(effectiveVault !== undefined ? { vault: effectiveVault } : {})) {
@@ -18590,13 +19347,24 @@ function sameShape(row, scanned) {
   const theirs = Object.values(scanned);
   return own.length === theirs.length && own.every((value, k) => sameShape(value, theirs[k]));
 }
-function redactedAuditLine(record) {
+function withoutDeclaredWords(row, vault) {
+  const list = readDeclaredList(declaredListSource().text);
+  if (list.rules.length === 0)
+    return row;
+  const fields = row;
+  const names = (text) => vault !== undefined && logRefsNamePrivatePage(vault, [text]);
+  return "details" in fields ? {
+    ...fields,
+    details: hideDeclaredInRow(fields["details"], list, (text, hidden) => names(text) && !names(hidden))
+  } : row;
+}
+function redactedAuditLine(record, vault) {
   const tree = JSON.parse(JSON.stringify(record));
   if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
     throw new Error("an audit record must be a JSON object");
   }
   const hidden = crossedTexts(rowTexts(tree));
-  const row = rebuilt(tree, hidden, { next: 0 }, true, false);
+  const row = withoutDeclaredWords(rebuilt(tree, hidden, { next: 0 }, true, false), vault);
   const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);
   if (scanned === line)

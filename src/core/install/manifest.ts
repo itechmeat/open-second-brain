@@ -31,6 +31,7 @@ import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import { installOrigin } from "./origin.ts";
 import type { InstallEnv, ManifestEntry, OtherBrain } from "./types.ts";
+import { InstallRecordError } from "./types.ts";
 import {
   machineStatePath,
   machineStatePathIn,
@@ -54,34 +55,46 @@ export function readManifest(vault: string): Manifest {
   return readManifestAt(manifestPath(vault));
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
 function readManifestAt(path: string): Manifest {
   if (!existsSync(path)) {
     return { schema_version: 1, installs: {} };
   }
-  const raw = readFileSync(path, "utf8");
+  const unusable = (what: string, cause: unknown): InstallRecordError =>
+    new InstallRecordError(`install manifest ${what}: ${path} (${(cause as Error).message})`, {
+      cause,
+    });
+  let raw: string;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (e) {
+    throw unusable("cannot be read", e);
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (e) {
-    throw new Error(
-      `install manifest is corrupted JSON: ${path}\n` + `Original error: ${(e as Error).message}`,
-      { cause: e },
-    );
+    throw unusable("is corrupted JSON", e);
   }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(`install manifest is not an object: ${path}`);
-  }
-  const obj = parsed as Record<string, unknown>;
+  if (!isRecord(parsed)) throw new InstallRecordError(`install manifest is not an object: ${path}`);
+  const obj = parsed;
   const sv = obj["schema_version"];
   if (typeof sv !== "number" || !SUPPORTED_SCHEMA_VERSIONS.has(sv)) {
-    throw new Error(
+    throw new InstallRecordError(
       `install manifest schema_version ${sv} not supported (expected one of ${Array.from(SUPPORTED_SCHEMA_VERSIONS).join(", ")}): ${path}`,
     );
   }
+  const recorded = obj["installs"] ?? {};
+  if (!isRecord(recorded) || !Object.values(recorded).every(isRecord)) {
+    throw new InstallRecordError(`install manifest has an invalid "installs" section: ${path}`);
+  }
   const installs = Object.fromEntries(
-    Object.entries((obj["installs"] ?? {}) as Record<string, ManifestEntry>).map(
-      ([target, entry]) => [target, entry.origin ? entry : { ...entry, origin: LEGACY_ORIGIN }],
-    ),
+    Object.entries(recorded as Record<string, ManifestEntry>).map(([target, entry]) => [
+      target,
+      entry.origin ? entry : { ...entry, origin: LEGACY_ORIGIN },
+    ]),
   );
   return { schema_version: 1, installs };
 }

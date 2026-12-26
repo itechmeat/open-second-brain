@@ -46,7 +46,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { sourceLinksShown } from "./reach-events.ts";
-import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { readerRequestRuns, TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
   coerceAgentScope,
@@ -265,7 +265,7 @@ export async function toolBrainContextPack(
   // continuity records. Fail-open as ever - a log write never breaks the
   // pack. A token that may only read leaves no record, whatever the
   // setting says.
-  if (adequacy !== undefined && query !== undefined && ctx.requestIdentity?.readOnly !== true) {
+  if (adequacy !== undefined && query !== undefined && !readerRequestRuns()) {
     emitGatedTelemetry(resolveRecallGateTelemetry(ctx.configPath ?? undefined), () =>
       recordRecallAdequacyDemand(ctx.vault, { query, verdict: adequacy }),
     );

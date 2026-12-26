@@ -19,12 +19,17 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { anticipatoryCachePath } from "../../src/core/delivery/anticipatory-cache.ts";
 import { CAPTURE_OUTBOX_MAX_ENTRIES } from "../../src/core/delivery/anticipatory-queue.ts";
+import { setConfigJsonValue } from "../../src/core/config.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
-import { DREAM_RUN_ENV, dreamSessionLine } from "../../src/core/paths/index.ts";
+import {
+  DECLARED_PATTERNS_SETTING,
+  DREAM_RUN_ENV,
+  dreamSessionLine,
+} from "../../src/core/paths/index.ts";
 import { clockFilePath } from "../../src/core/store/clock-store.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
@@ -120,6 +125,26 @@ describe("the hand-over", () => {
       expect(readdirSync(at.temp)).toEqual([]);
     });
   }
+
+  test("a word the owner declared stays in the rule a prompt sets, and in no row beside it", async () => {
+    const at = machine("vault");
+    setConfigJsonValue(DECLARED_PATTERNS_SETTING, [{ pattern: "acme*" }], at.configPath);
+    expect(seenByHost(await runHook(at, prompt(`call Acme now\n${marker("acme")}`)))).toEqual(
+      SILENT,
+    );
+    expect(await waitFor(() => settled(at))).toBe(true);
+    expect(topics(at)).toEqual(["acme"]);
+    expect(outboxText(at)).toBe("");
+    const files = readdirSync(at.vault, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile())
+      .map((file) => join(file.parentPath, file.name));
+    const holding = (word: RegExp) =>
+      files.filter((file) => word.test(readFileSync(file, "utf8"))).map((file) => basename(file));
+    expect(holding(/UserPromptSubmit/)).not.toEqual([]);
+    expect(holding(/"signal"/)).toEqual([expect.stringMatching(/^s1-/)]);
+    // The signal the rule is made from is the only file with the word.
+    expect(holding(/acme/i)).toEqual([expect.stringMatching(/^sig-/)]);
+  });
 
   test("the hook writes the entry and starts one worker, and captures nothing itself", async () => {
     const at = machine();

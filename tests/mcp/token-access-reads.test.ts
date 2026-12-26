@@ -30,6 +30,11 @@ import {
   type Args,
   type Seeded,
 } from "../helpers/token-access-brain.ts";
+import {
+  DECLARED_ABSENT as NOTHING_SEEDED,
+  DECLARED_CALLS as CALLS,
+  RESOURCE_ADDRESSES as ADDRESSES,
+} from "../helpers/token-access-calls.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // A brain is built on disk for each test, which a loaded machine makes slow.
@@ -38,8 +43,6 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const READ_NOTE = readTokenNote("token_read_only");
 
 const seededBrain = seededBrains();
-
-const DAY = "2026-12-20";
 
 /** Freezes the vault of `h` as its operator does. */
 async function freeze(h: McpHarness): Promise<void> {
@@ -50,96 +53,6 @@ async function freeze(h: McpHarness): Promise<void> {
   });
   (await policy.freeze()).freezeVault({ agent: "@operator", reason: "test" });
 }
-
-/** The reads whose record the seed does not hold; their answer says so. */
-const NOTHING_SEEDED = new Map([
-  ["brain_skill_proposals evidence", "skill proposal not found"],
-  ["brain_tension show", "no tension"],
-]);
-
-/** One call that reads, by `<tool> <operation>`; the ids come from the seed. */
-const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
-  "brain_analytics timeline": () => ({ view: "timeline" }),
-  "brain_analytics belief_evolution": () => ({ view: "belief_evolution", topic: RULE }),
-  "brain_analytics concept_synthesis": () => ({ view: "concept_synthesis", id: `pref-${RULE}` }),
-  "brain_analytics dedup": () => ({ view: "dedup" }),
-  "brain_bridges list": () => ({ operation: "list" }),
-  "brain_brief monthly": () => ({ view: "monthly", month: "2026-12" }),
-  "brain_brief today": () => ({ view: "today" }),
-  "brain_claims current": () => ({}),
-  "brain_claims at": () => ({ operation: "at", at: DAY }),
-  "brain_claims history": () => ({ operation: "history", id: `pref-${RULE}` }),
-  "brain_claims replaced": () => ({ operation: "replaced", id: `pref-${RULE}` }),
-  "brain_claims contests": () => ({ operation: "contests", id: `pref-${RULE}` }),
-  "brain_clusters list": () => ({ operation: "list" }),
-  brain_context: () => ({}),
-  "brain_context_pack_outcome list": () => ({ operation: "list" }),
-  "brain_context_pack_outcome summary": () => ({ operation: "summary" }),
-  "brain_dead_ends list": () => ({ operation: "list" }),
-  "brain_decision show": () => ({ action: "show", slug: "use-lattice-widgets" }),
-  "brain_decision list": () => ({ action: "list" }),
-  "brain_decision compare": () => ({
-    action: "compare",
-    slugs: ["use-lattice-widgets", "use-plain-widgets"],
-  }),
-  "brain_decision similar": () => ({ action: "similar", title: "Use lattice widgets" }),
-  "brain_decision history": () => ({ action: "history" }),
-  "brain_decision recall": () => ({ action: "recall", prompt: "lattice widgets" }),
-  "brain_decision list_open": () => ({ action: "list_open" }),
-  "brain_decision show_open": ({ open }) => ({ action: "show_open", id: open }),
-  brain_deep_synthesis: () => ({ topic: "lattice widgets" }),
-  "brain_generation_reports list": () => ({ action: "list" }),
-  "brain_generation_reports summary": () => ({ action: "summary" }),
-  "brain_hygiene archive_get": () => ({ mode: "archive_get", hash: "a".repeat(64) }),
-  brain_idea_discovery: () => ({}),
-  "brain_intention show": () => ({ operation: "show", scope: "widgets" }),
-  "brain_intention list": () => ({ operation: "list" }),
-  "brain_labels show": () => ({ operation: "show", path: "notes/lattice.md" }),
-  "brain_lifecycle tip": () => ({ action: "tip", id: `pref-${RULE}` }),
-  "brain_lifecycle curator": () => ({ action: "curator" }),
-  "brain_maintenance status": () => ({ operation: "status" }),
-  "brain_obligation list": () => ({ operation: "list" }),
-  "brain_obligation show": () => ({ operation: "show", slug: "count-widgets" }),
-  "brain_pinned_context read": () => ({}),
-  "brain_pledge list": () => ({ operation: "list" }),
-  "brain_pledge show": () => ({ operation: "show", slug: "deliver-widgets" }),
-  "brain_procedural_graph show": () => ({ operation: "show" }),
-  "brain_procedural_graph hints": () => ({ operation: "hints" }),
-  "brain_procedural_memory list": () => ({ operation: "list" }),
-  "brain_pulse read": () => ({ op: "read", scope: "all" }),
-  "brain_receipts scan": () => ({}),
-  "brain_recurrence list": () => ({ operation: "list" }),
-  "brain_recurrence show": () => ({ operation: "show", content_hash: "b".repeat(64) }),
-  "brain_rules unclassified": () => ({ action: "unclassified" }),
-  "brain_scaffold_stub list": () => ({ action: "list" }),
-  brain_search: () => ({ query: "lattice widgets", record_access: true, telemetry: true }),
-  "brain_session_summary get": () => ({ operation: "get", session_id: "sess-1" }),
-  "brain_session_summary list": () => ({ operation: "list" }),
-  "brain_settings get": () => ({ action: "get", name: "primary_agent" }),
-  "brain_settings list": () => ({ action: "list" }),
-  "brain_skill_proposals list": () => ({ operation: "list" }),
-  "brain_skill_proposals evidence": () => ({ operation: "evidence", slug: "lattice" }),
-  "brain_skill_proposals usage": () => ({ operation: "usage" }),
-  "brain_skill_proposals page_candidates": () => ({ operation: "page_candidates" }),
-  "brain_tension list": () => ({ action: "list" }),
-  "brain_tension show": () => ({ action: "show", slug: "no-such-tension" }),
-  "brain_tiers check": () => ({ operation: "check" }),
-  "brain_token_impact list": () => ({ operation: "list" }),
-  "brain_token_impact summary": () => ({ operation: "summary" }),
-  "brain_topic list": () => ({ action: "list" }),
-  "brain_topic show": ({ topic }) => ({ action: "show", topic, held: true }),
-  "brain_topic review": () => ({ action: "review" }),
-  "brain_trigger list": () => ({ operation: "list" }),
-  "brain_trigger history": () => ({ operation: "history" }),
-  "brain_truth slots": () => ({ operation: "slots" }),
-  "brain_truth conflicts": () => ({ operation: "conflicts" }),
-  "brain_truth aggregate": () => ({ operation: "aggregate", entity: "widget", action: "ships" }),
-  "brain_truth collisions": () => ({ operation: "collisions" }),
-  "brain_truth events": () => ({ operation: "events" }),
-  "brain_tune status": () => ({ operation: "status" }),
-  "brain_write_session status": ({ session }) => ({ op: "status", session_id: session }),
-  "brain_write_session list": () => ({ op: "list" }),
-};
 
 /**
  * Every declared read of `server` as the keys of {@link CALLS} name it. A
@@ -289,15 +202,6 @@ test("a search with a token that may only read answers and records no use, one t
 
 describe("the resources of a token that may only read", () => {
   const DIGESTS = ["active.md", "lessons.md"];
-
-  /** One address for every template the server lists. */
-  const ADDRESSES: Readonly<Record<string, (seeded: Seeded) => string>> = {
-    "o2b://preference/{id}": () => `o2b://preference/pref-${RULE}`,
-    "o2b://rule-topic/{slug}": () => `o2b://rule-topic/${RULE}`,
-    "o2b://topic/{id}": ({ topic }) => `o2b://topic/${topic}`,
-    "o2b://log/{date}": () => `o2b://log/${new Date().toISOString().slice(0, 10)}`,
-    "o2b://backlinks/{id}": () => `o2b://backlinks/pref-${RULE}`,
-  };
 
   const textOf = async (
     server: MCPServer,
@@ -450,7 +354,7 @@ test("the handshake tells a token that may only read so, in one sentence more", 
   };
   const read = await greet(READER);
   const written = await greet(WRITER);
-  expect(String(read["instructions"])).toContain(READ_NOTE);
+  expect(String(read["instructions"]).startsWith(READ_NOTE)).toBe(true);
   expect(JSON.stringify(written)).not.toContain(READ_NOTE);
-  expect(String(read["instructions"]).startsWith(String(written["instructions"]))).toBe(true);
+  expect(String(read["instructions"]).endsWith(String(written["instructions"]))).toBe(true);
 });

@@ -2,11 +2,13 @@ import { closeSync, fsyncSync, mkdirSync, openSync, writeFileSync } from "node:f
 import { basename, join } from "node:path";
 
 import {
+  REDACTION_PLACEHOLDER,
   endsWithLabel as redactorEndsWithLabel,
+  hideDeclaredInRow,
   keyHidesValue,
   labelEnding,
   privateRegionSpans,
-  REDACTION_PLACEHOLDER,
+  readDeclaredList,
   redactRawOutput,
 } from "../redactor.ts";
 import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
@@ -23,7 +25,7 @@ import { isStoreOnly } from "../store/store-only.ts";
 import { isPathInsideResolved } from "../fs/index.ts";
 import { assertOutsideCore } from "../path-safety.ts";
 import { routeWrite } from "../store/store-write.ts";
-import { resolveVault } from "../config.ts";
+import { declaredListSource, resolveVault } from "../config.ts";
 // The one value this module reads at module-evaluation time is declared in
 // the leaf `path-constants.ts` and re-exported by `ledger-shards.ts` (see
 // that constant's docblock for the import cycle that motivated the move).
@@ -111,7 +113,7 @@ export function appendAuditRecord(
   if (!Number.isFinite(timestamp.getTime())) {
     throw new Error(`invalid audit timestamp: ${record.timestamp}`);
   }
-  const line = redactedAuditLine(record);
+  const line = redactedAuditLine(record, vault);
   // A trail outside the vault is device-local (the store's hook audit,
   // design D14 item 1): a store-only machine keeps writing it as a file,
   // since it is no part of the legacy tree and no other machine reads it.
@@ -531,6 +533,30 @@ function sameShape(row: unknown, scanned: unknown): boolean {
 }
 
 /**
+ * `row` with the owner's declared words hidden in its details, the only part
+ * a caller writes in words; its other fields say who did what to which page.
+ * A text that names a private page of `vault` by such a word stays: the page
+ * decides who may read the row, now and when it is moved to a store.
+ */
+function withoutDeclaredWords(row: unknown, vault: string | undefined): unknown {
+  const list = readDeclaredList(declaredListSource().text);
+  if (list.rules.length === 0) return row;
+  const fields = row as Record<string, unknown>;
+  const names = (text: string): boolean =>
+    vault !== undefined && logRefsNamePrivatePage(vault, [text]);
+  return "details" in fields
+    ? {
+        ...fields,
+        details: hideDeclaredInRow(
+          fields["details"],
+          list,
+          (text, hidden) => names(text) && !names(hidden),
+        ),
+      }
+    : row;
+}
+
+/**
  * The audit row as written: one JSON line with every credential hidden.
  *
  * The record is first made the plain JSON tree its row is (`toJSON`
@@ -549,13 +575,13 @@ function sameShape(row: unknown, scanned: unknown): boolean {
  * included); else the line stands, every crossing reading already
  * resolved in it.
  */
-function redactedAuditLine(record: AuditRecord): string {
+function redactedAuditLine(record: AuditRecord, vault: string | undefined): string {
   const tree = JSON.parse(JSON.stringify(record)) as unknown;
   if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
     throw new Error("an audit record must be a JSON object");
   }
   const hidden = crossedTexts(rowTexts(tree));
-  const row = rebuilt(tree, hidden, { next: 0 }, true, false);
+  const row = withoutDeclaredWords(rebuilt(tree, hidden, { next: 0 }, true, false), vault);
   const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);
   if (scanned === line) return line;

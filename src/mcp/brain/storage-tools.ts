@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../core/config.ts";
+import { readerRequestRuns } from "../../core/paths/index.ts";
 /**
  * `brain_storage`: the storage report as a tool. The report itself - one
  * measured-or-refused answer shared with `o2b brain storage` - is built by
@@ -29,7 +30,7 @@ async function toolBrainStorage(
       reach: contextReach(ctx),
       policy: settings,
       platformDirsEnv: processDirsEnv(),
-      ...(ctx.requestIdentity?.readOnly === true ? { unrecorded: true } : {}),
+      ...(readerRequestRuns() ? { unrecorded: true } : {}),
     },
     ctx.configPath ?? defaultConfigPath(),
   );

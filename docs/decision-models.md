@@ -479,10 +479,13 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
   sent, and these fields pass the same private-region checks as the text.
 - **Redaction.** The whole request body passes the shared egress guard
   (`redactForEgress`, registry id `decision-model-systemone`). Secret-shaped
-  strings are redacted; a body the guard refuses is not sent at all. Nothing
-  else is rewritten: e-mail addresses, home paths and names inside a
-  non-private note are sent as they are. Mark such text `<private>` or the
-  page `visibility: private` if it must stay on the machine.
+  strings are redacted, and so are the words you declared with
+  `o2b brain redaction add`, for a model on this machine too; an answer that
+  names a hidden option is read back as the option it stands for. A body the
+  guard refuses is not sent at all. Nothing else is rewritten: e-mail
+  addresses, home paths and names inside a non-private note are sent as they
+  are. Declare such a word, mark the text `<private>` or the page
+  `visibility: private` if it must stay on the machine.
 - **Retention depends on the processor.** TypeSafe states it does not train on
   requests or responses, keeps data "as long as reasonably necessary" on
   standard accounts, and offers zero retention only by enterprise

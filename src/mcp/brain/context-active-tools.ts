@@ -40,7 +40,7 @@ import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
 import { GATE_MODE } from "../../core/integrity/index.ts";
-import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { readerRequestRuns, TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
 import { withoutPrivateParts } from "../../core/redactor.ts";
 import {
@@ -247,7 +247,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   let counts: BrainContextCounts = EMPTY_CONTEXT_COUNTS;
   let error: string | undefined;
   const policy = await openRulePolicy();
-  const readOnly = ctx.requestIdentity?.readOnly === true;
+  const readOnly = readerRequestRuns();
   try {
     // The SHARED file is regenerated unscoped, always. `active.md` is one
     // file for the whole vault - injected into every agent's SessionStart
@@ -604,10 +604,9 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
       try {
         // A token that may only read mints no id into the configuration:
         // without one no host file can match, as with the id opted out.
-        const deviceId =
-          ctx.requestIdentity?.readOnly === true
-            ? (readDeviceId(ctx.configPath) ?? "")
-            : resolveDeviceId(ctx.configPath ?? undefined);
+        const deviceId = readerRequestRuns()
+          ? (readDeviceId(ctx.configPath) ?? "")
+          : resolveDeviceId(ctx.configPath ?? undefined);
         return { kind: "resolved", deviceId };
       } catch (err) {
         if (err instanceof ConfigReadError) return { kind: "unreadable" };

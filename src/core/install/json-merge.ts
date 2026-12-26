@@ -20,7 +20,7 @@
 import { hostFileExists, readHostFile } from "../fs-atomic.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../paths/index.ts";
 import type { WrittenPart } from "./manifest.ts";
-import { ownEntry, plainEntry, sortedJson, type PlainEntry } from "./payload-host.ts";
+import { ownEntries, plainEntry, serversOf, sortedJson, type PlainEntry } from "./payload-host.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
 
 export class JsonMergeError extends Error {
@@ -109,7 +109,7 @@ export function plainEntries(
 /** The entries of `payload` as `form` writes them. */
 export function writtenEntries(payload: McpPayload, form: EntryForm): Record<string, Block> {
   const serialize = form.serializeEntry ?? serializeEntry;
-  return { [O2B_KEY_FULL]: serialize(payload.full), [O2B_KEY_WRITER]: serialize(payload.writer) };
+  return Object.fromEntries(serversOf(payload).map(([name, entry]) => [name, serialize(entry)]));
 }
 
 const textOf = (entries: Readonly<Record<string, PlainEntry>>): string =>
@@ -117,8 +117,8 @@ const textOf = (entries: Readonly<Record<string, PlainEntry>>): string =>
 
 /**
  * Our entries in `block` for the rule of a hand edit (`editedByHand` in
- * `manifest.ts`), their hash kept under `name`. Both must be there, and
- * be ones a version of ours can have written, to count as ours unrecorded.
+ * `manifest.ts`), their hash kept under `name`. Unrecorded they count as
+ * ours when they are the entries of a seat ({@link ownEntries}).
  */
 export function entriesPart(
   name: string,
@@ -131,8 +131,7 @@ export function entriesPart(
     name,
     present: textOf(present),
     next: textOf(plainEntries(writtenEntries(payload, form), form)),
-    ours: () =>
-      Object.keys(present).length === OUR_KEYS.length && Object.values(present).every(ownEntry),
+    ours: () => ownEntries(present),
   };
 }
 
@@ -155,9 +154,11 @@ export function mergeMcpServers(
   const { present, next } = entriesPart("", block, payload, opts);
   if (present === next) return current;
   const merged = { ...block };
-  for (const [key, entry] of Object.entries(writtenEntries(payload, opts))) {
+  const entries = writtenEntries(payload, opts);
+  for (const [key, entry] of Object.entries(entries)) {
     merged[key] = entryOver(merged[key], entry, opts);
   }
+  for (const key of OUR_KEYS) if (!Object.hasOwn(entries, key)) delete merged[key];
   return serialized({ ...root, [topKey]: merged }, current);
 }
 
