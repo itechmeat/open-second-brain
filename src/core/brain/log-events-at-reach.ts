@@ -247,6 +247,7 @@ function addNames(names: TextNames, text: string): void {
     if (WHOLE_ID_RE.test(name)) names.ids.add(name.replace(PAGE_EXT_RE, ""));
   };
   addWhole(text);
+  if (isRecordId(text)) names.destinations.add(text);
   if (text.includes("[[")) {
     for (const [part] of text.matchAll(TO_LINK_END_RE)) {
       const open = part.indexOf("[[");
@@ -416,12 +417,15 @@ function pageShown(refs: ArtifactRefView, page: string): boolean {
 function calledShown(refs: ArtifactRefView, target: string): boolean {
   const { pages } = refs;
   if (refs.withholdsPrivate !== true || pages === undefined) return true;
-  const isRulePage = (rel: string): boolean => {
-    if (!isRecordId(target) || !rel.startsWith(BRAIN_PREFIX)) return false;
-    const page = rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
-    return pages.lives(stripBrainIdPrefix(target)).some(({ name }) => name === page);
-  };
-  return notesCalled(pages, target).every((rel) => isRulePage(rel) || refs.visible(rel));
+  const called = notesCalled(pages, target);
+  if (called.length === 0) return true;
+  const id = target.replace(PAGE_EXT_RE, "");
+  const lives = isRecordId(id) ? pages.lives(stripBrainIdPrefix(id)) : [];
+  const own = new Set(lives.map(({ name }) => name));
+  const isRulePage = (rel: string): boolean =>
+    rel.startsWith(BRAIN_PREFIX) &&
+    own.has(rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, ""));
+  return called.every((rel) => isRulePage(rel) || refs.visible(rel));
 }
 
 /**

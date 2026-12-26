@@ -59,6 +59,9 @@ const marksOf = (kind: string, texts: ReadonlyArray<string>) =>
 const ARTIFACTS = marksOf("a", [...LINKS, ...NAMES]);
 /** The second of the artifacts one event lists. */
 const LISTED = marksOf("l", ["Quarry", "[[Cavern]]", "Notes/deep/Cavern"]);
+/** The rule an event is about, by its id alone. */
+const RULES = marksOf("p", ["pref-QUARRIED", "ret-SPENT", "pref-quarried"]);
+const OPEN_RULES = marksOf("q", ["pref-shared"]);
 const SENTENCES = marksOf("s", LINKS);
 const RECALLS = marksOf("r", [...LINKS, ...NAMES]);
 const OPEN_ARTIFACTS = marksOf("x", OPEN);
@@ -99,6 +102,13 @@ describe("a private note named by its name, below local reach", () => {
         timestamp,
         eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,
         body: { preference: "[[pref-shared]]", artifact: ["Notes/Meadow.md", text], agent: mark },
+      });
+    }
+    for (const { text, mark } of [...RULES, ...OPEN_RULES]) {
+      appendLogEvent(vault, {
+        timestamp,
+        eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,
+        body: { preference: text, artifact: "Notes/Meadow.md", agent: mark },
       });
     }
     for (const { text, mark } of [...ARTIFACTS, ...OPEN_ARTIFACTS]) {
@@ -174,8 +184,8 @@ describe("a private note named by its name, below local reach", () => {
         : kind === "rule"
           ? [ARTIFACTS, OPEN_ARTIFACTS]
           : [
-              [...ARTIFACTS, ...LISTED, ...SENTENCES],
-              [...OPEN_ARTIFACTS, ...OPEN_LISTED, ...OPEN_SENTENCES],
+              [...ARTIFACTS, ...LISTED, ...RULES, ...SENTENCES],
+              [...OPEN_ARTIFACTS, ...OPEN_LISTED, ...OPEN_RULES, ...OPEN_SENTENCES],
             ];
     test(`${name} leaves out what names it, and nothing else`, async () => {
       const answer = await ask(TRANSPORT_REACH.remote);

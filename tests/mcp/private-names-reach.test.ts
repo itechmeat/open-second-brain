@@ -1376,6 +1376,27 @@ describe("on page files", () => {
     expect(diff).not.toContain(HIDDEN);
   });
 
+  test("a link to the page of a rule is judged by the rule of its time", async () => {
+    const at = brain("files");
+    usedAgain(at, [true, false], true);
+    const links = ["[it](pref-again.md)", "[[pref-again.md]]", "[[pref-again]]", "pref-again"];
+    for (const [day, word] of [
+      [2, HIDDEN],
+      [6, "shown"],
+    ] as const) {
+      for (const link of links) {
+        const timestamp = dayOf(day).replace("T00:00", "T00:02");
+        const body = { text: `read ${link}, the ${word} one` };
+        appendLogEvent(at.vault, { timestamp, eventType: BRAIN_LOG_EVENT_KIND.note, body });
+      }
+    }
+    const { events } = await query(at, REMOTE, { since: "2026-05-01" });
+    const notes = events.filter((row: { body: { text?: string } }) => row.body.text !== undefined);
+    expect(notes.map((row: { body: { text: string } }) => row.body.text)).toEqual(
+      links.map((link) => `read ${link}, the shown one`),
+    );
+  });
+
   test("a path in a sentence is judged with the spaces of its name", async () => {
     const at = brain("files");
     pageAt(at, `Brain/entities/The ${HIDDEN} plan.md`, true);
