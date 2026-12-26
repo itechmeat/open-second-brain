@@ -48,7 +48,7 @@ A stored secret SHALL start a command only where its variable, its list of allow
 
 ### Requirement: The confirmation is the owner's and stays on this machine
 
-`o2b brain secret confirm <name>` SHALL confirm one stored secret as it stands and print its variable and its allowed commands. It SHALL be refused where nothing shows that the owner makes the call. `o2b brain secret list` and `brain_secrets` SHALL say of each secret whether it is confirmed here. The record SHALL lie in the state folder of this machine, never in a vault or a brain store, and hold no value of a secret. Where that folder lies inside the vault, nothing SHALL be confirmed.
+`o2b brain secret confirm <name>` SHALL confirm one stored secret as it stands and print its variable and its allowed commands. It SHALL be refused where nothing shows that the owner makes the call. `o2b brain secret list` and `brain_secrets` SHALL say of each secret whether it is confirmed here. The record SHALL lie in the state folder of this machine, never in a vault or a brain store, and hold no value of a secret. Where that folder lies inside either, nothing SHALL be confirmed.
 
 #### Scenario: The owner confirms
 
@@ -86,7 +86,7 @@ Secrets that only this machine can have stored SHALL count as confirmed without 
 
 ### Requirement: A secret never takes a variable that steers a program
 
-A secret SHALL NOT be stored, imported, confirmed or used under an environment variable that decides what a shell, a loader or a runtime loads or starts, whatever its case. The refusal SHALL name the variable and the call that stores the secret under another one. A name that belongs to a family by its beginning alone and ends as a credential does (`_TOKEN`, `_PASSWORD`, `_KEY`, `_SECRET`) SHALL be taken. A secret an earlier version stored under such a variable stays listed and can be removed.
+A secret SHALL NOT be stored, imported, confirmed or used under an environment variable that decides what a shell, a loader or a runtime loads or starts, whatever its case. The refusal SHALL name the variable and, outside `set`, the call that stores the secret under another one. A name of such a family that ends as a credential does (`_TOKEN`, `_PASSWORD`, `_KEY`, `_SECRET`) SHALL be taken.
 
 #### Scenario: Setting one
 
@@ -107,6 +107,7 @@ A secret SHALL NOT be stored, imported, confirmed or used under an environment v
 
 - **WHEN** a stored secret names such a variable
 - **THEN** it cannot be confirmed and starts nothing
+- **AND** it stays listed and can be removed
 
 ### Requirement: Commands with a secret run at local reach only
 

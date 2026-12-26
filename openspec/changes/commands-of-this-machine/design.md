@@ -13,7 +13,7 @@ Every setting whose value reaches the start of a process:
 | `dream_agent_command`, `dream_agent_fallbacks` | Machine configuration or environment | Machine alone | The same |
 | `board_open_command` | Machine configuration or environment | Machine alone | The same |
 
-The other programs that are started are fixed names (`git`, `tar`, `codegraph`, the client of a host), this install itself, or the command a host of this machine has registered.
+The other programs that are started are fixed names (`git`, `tar`, `codegraph`, the client of a host), this install itself, or the command a host of this machine has registered. The plugin of one host takes the name of the hook program from `O2B_HOOK_BIN`, a variable of this machine's environment alone.
 
 A field of the brain has a third way in beside its own line: a record of the whole block `hygiene`. The home of a single field is not asked there. So the command is not filtered at each way in; the settings of a brain no longer hold it at all.
 
@@ -69,7 +69,7 @@ A stored secret carries three things that decide what starts: the list of comman
 
 **Which vault the calls name.** A refusal names two calls for the owner to type. They carry `--vault` with the path wherever the vault is not the one the configuration of this machine names, also where a variable or the link of a project chose it, since the owner types them in another session. A tool server compares with the configuration of the account and not with a file of its own.
 
-**A state folder inside the vault.** Nothing can be confirmed there. `set` still stores the secret, since a setting may read it, and says that no command can be started with it.
+**A state folder inside the vault or the brain store.** Nothing can be confirmed there. `set` still stores the secret, since a setting may read it, and says that no command can be started with it.
 
 **What an existing user meets.** The place says whether a store can only be this machine's own: the state lies outside the vault, the vault holds no folder of secrets, nothing in the state was copied from a vault (the seeding of a bare vault and the taking over of its secrets each leave a mark), and no migration brought it. A mark of a seeding counts whatever it lists: an earlier version could take the secrets over after it, without a mark of that. Then its secrets work on without a step. A store in a vault cannot be told from one that arrived with it, whatever its dates say, so each secret there needs one confirmation. The refusal names the call.
 

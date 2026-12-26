@@ -85,14 +85,16 @@ You have something to do only when you set this command on purpose, or when
 1. Run `o2b brain doctor`. It names a line of the brain that sets
    `hygiene.resolver_cmd`, and the line `brain_hygiene_resolver_cmd` of this
    machine's configuration, with the file and the line number.
-2. If you want the command to run, look at what it names, then type it once on
-   each machine that should run it:
-   `o2b brain settings set hygiene.resolver_cmd "<command>"`. A command with
-   arguments is one text, so keep the quotes. A machine whose configuration has
-   the line already needs nothing.
-3. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
+2. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
    The move of a machine to the brain store could write one in an earlier
    version, and it looks like a line written by hand.
+3. If you want the command to run, look at what the doctor names, then type it
+   once on each machine that should run it:
+   `o2b brain settings set hygiene.resolver_cmd "<command>"`. A command with
+   arguments is one text, so keep the quotes. A machine whose configuration has
+   the line you want already needs nothing. Where the configuration holds
+   another command, the call fails, names the line and writes nothing: change or
+   delete that line first.
 4. When every machine is done, the line in `Brain/_brain.yaml` can go.
 
 Until then contested facts wait for review, and `o2b brain hygiene` says so.
@@ -103,7 +105,8 @@ Details: [Commands a setting names](cli-reference.md#commands-a-setting-names).
 The commands a stored secret may be handed to, the variable it is handed in and
 its stored value are confirmed on each machine now. You have something to do
 only when you use `o2b brain secret run` or the tool `brain_secrets` with `run`,
-and your secrets lie in the vault or came from one:
+and your secrets lie in the vault, or this machine ever took any of its state
+over from one:
 
 1. Run `o2b brain secret list`. It shows each secret with its variable, its
    allowed commands and `confirmed here: yes` or `no`.
@@ -124,15 +127,17 @@ confirm it again on every other machine that shares the vault and runs commands
 with it. A vault that moved to another folder asks again too. `$secret:`
 references in the configuration work as before. The record is a file of the
 machine, `confirmed-secrets.json` in the state folder, and goes with no vault,
-store or backup. Where the state folder itself lies inside the vault, for
-example when your home folder is the vault, nothing can be confirmed and no
-command can be started with a secret; `o2b brain secret set` says so. Move the
-state folder out with `XDG_STATE_HOME` (`LOCALAPPDATA` on Windows).
+store or backup. Where the state folder itself lies inside the vault or the
+brain store, for example when your home folder is the vault, nothing can be
+confirmed and no command can be started with a secret; `o2b brain secret set`
+says so. Move the state folder out with `XDG_STATE_HOME` (`LOCALAPPDATA` on
+Windows).
 
 A secret in a variable that steers a shell, a loader or a runtime cannot be
 confirmed or used. These are single names such as `PATH`, `HOME`, `PAGER`,
 `NODE_OPTIONS` and `TAR_OPTIONS`; names that begin with `LD_`, `DYLD_`, `BASH_`,
-`BUN_`, `GIT_`, `NPM_CONFIG_`, `PERL5`, `PYTHON` or `XDG_`, unless they end in
+`BUN_`, `CARGO_BUILD_`, `CARGO_TARGET_`, `COR_PROFILER`, `CORECLR_`, `GIT_`,
+`LUA_INIT`, `NPM_CONFIG_`, `PERL5`, `PYTHON` or `XDG_`, unless they end in
 `_TOKEN`, `_PASSWORD`, `_KEY` or `_SECRET`; and names that end in `_ASKPASS`,
 `_CMD`, `_COMMAND`, `_PAGER`, `_EDITOR` or `_BROWSER`. Store it under another
 variable with `o2b brain secret set <name> --env-var <OTHER>`, and give the value
