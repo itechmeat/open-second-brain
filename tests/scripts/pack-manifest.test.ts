@@ -123,7 +123,8 @@ describe("package manifest checks", () => {
     }
     // Windows has no execute bit: a chmod there sets only the read-only
     // flag, and its tar lists every file as -rw-rw-rw-, so each binary a
-    // tarball made there carries is refused for a release.
+    // tarball made there carries is refused for a release. A file whose name
+    // ends in .exe is a program there, and listed as one.
     const windows = process.platform === "win32";
     const notExecutable = (path: string): string =>
       `release binary not an executable file (${windows ? "-rw-rw-rw-" : "-rw-r--r--"}): ${path}`;
@@ -135,13 +136,15 @@ describe("package manifest checks", () => {
         .map(notExecutable),
       `release binary not packed: ${OPTIONAL_PACKED_PATHS[last]}`,
     ]);
-    // All five, executable: the release check passes (on Windows none is).
+    // All five, executable: the release check passes (on Windows only the .exe is).
     chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[2]!), 0o755);
     mkdirSync(join(pkg, OPTIONAL_PACKED_PATHS[last]!, ".."), { recursive: true });
     writeFileSync(join(pkg, OPTIONAL_PACKED_PATHS[last]!), "binary");
     chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[last]!), 0o755);
     expect(checkTarball(pack("release.tgz"), manifest, { release: true })).toEqual(
-      windows ? OPTIONAL_PACKED_PATHS.map(notExecutable) : [],
+      windows
+        ? OPTIONAL_PACKED_PATHS.filter((path) => !path.endsWith(".exe")).map(notExecutable)
+        : [],
     );
   });
 

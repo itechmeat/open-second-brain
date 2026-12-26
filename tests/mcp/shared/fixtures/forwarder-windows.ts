@@ -20,6 +20,7 @@ import { dirname, join } from "node:path";
 
 import { fnv1a64Hex } from "../../../../src/core/serving/index.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
+import { machineJob } from "./forwarder-windows-outside.ts";
 
 export type Frame = Record<string, unknown>;
 
@@ -47,13 +48,18 @@ function compiler(): readonly string[] | null {
 
 const found = compiler();
 /** Whether this machine can build (or was given) and run the program. */
-export const canRun = process.platform === "win32" && (BUILT_EXE !== undefined || found !== null);
+export const canBuild = process.platform === "win32" && (BUILT_EXE !== undefined || found !== null);
+/** The job in which the machine keeps what is started here. */
+export const job = canBuild ? machineJob() : { inside: false, limits: 0 };
+/** Whether a session can share here: no job of the machine keeps what a session starts. */
+export const canRun = canBuild && !job.inside;
 /** Why it cannot, for the title of what is skipped. */
 export const whyNot = skipReason();
 
 function skipReason(): string {
   if (canRun) return "";
   if (process.platform !== "win32") return " (skipped: only Windows runs the program)";
+  if (canBuild) return " (skipped: run outside of the job of this machine, see above)";
   return " (skipped: neither gcc nor zig is on this machine)";
 }
 
@@ -65,6 +71,15 @@ export async function waitFor(check: () => boolean, ms = 10_000): Promise<boolea
     await Bun.sleep(20);
   }
   return check();
+}
+
+/** End `pid` by force; it may have ended by itself meanwhile. */
+function endByForce(pid: number): void {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
 }
 
 export function alive(pid: number): boolean {
@@ -267,7 +282,7 @@ export function windowsForwarder() {
   let program = "";
 
   beforeAll(() => {
-    if (!canRun) return;
+    if (!canBuild) return;
     if (BUILT_EXE !== undefined) {
       program = BUILT_EXE;
       return;
@@ -293,7 +308,7 @@ export function windowsForwarder() {
     }
     for (const place of places.splice(0)) {
       for (const { pid } of place.commands()) {
-        if (alive(pid)) process.kill(pid, "SIGKILL");
+        endByForce(pid);
         // oxlint-disable-next-line no-await-in-loop -- its folder is removed afterwards
         await waitFor(() => !alive(pid), 5000);
       }
