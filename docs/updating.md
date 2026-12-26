@@ -81,6 +81,14 @@ scripts of yours: changed exit codes, and `--as-owner` for
 [the owner's commands](cli-reference.md#the-owners-commands). This section has
 the detail for the steps that need more than a line, in the same order.
 
+### The hooks of the Codex plugin
+
+The Codex plugin has a new hook at the session start, and fewer at the session
+end. Codex skips a new or changed hook until you have trusted it, and
+`codex exec` skips it without a word. Review and trust the Open Second Brain
+hooks after the update: `/hooks` in the Codex CLI, **Review hooks** in the
+desktop app.
+
 ### The pulse watch service
 
 **The pulse watch service gets a new unit.** On Linux, `o2b update` or
@@ -2040,6 +2048,7 @@ claude plugin update open-second-brain@open-second-brain   # then quit and start
 # Codex
 codex plugin marketplace upgrade        # git marketplaces
 codex plugin add open-second-brain@open-second-brain   # re-stage local marketplace
+# then trust changed hooks: /hooks in the Codex CLI
 
 # Hermes (server: the plugin dir is a symlink to the checkout)
 hermes plugins update open-second-brain

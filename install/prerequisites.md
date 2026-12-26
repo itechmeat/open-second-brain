@@ -25,7 +25,9 @@ o2b version
 ```
 
 Then run `o2b setup --target <host> ... --apply --yes` as
-[`install.md`](../install.md#install-from-the-registry) shows.
+[`install.md`](../install.md#install-from-the-registry) shows. To record an
+event, use `o2b brain note`: the launcher `vault-log`, which comes along,
+calls a command that no longer exists.
 
 Plugin hosts (Claude Code, Codex, Hermes, OpenClaw) also ship the launcher
 with the plugin; their install page shows how to publish it. As an
