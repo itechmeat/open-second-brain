@@ -261,7 +261,10 @@ describe("generic adapter", () => {
         run(seat);
         expect(Object.keys(servers())).toEqual(["team", FULL]);
         // Windows starts the server through cmd, so its words stand ahead of ours.
-        expect(servers()[FULL].args.join(" ")).toContain("mcp --read-only");
+        const args = servers()[FULL].args as string[];
+        const at = args.indexOf("mcp");
+        expect(at).toBeGreaterThanOrEqual(0);
+        expect(args[at + 1]).toBe("--read-only");
       }
       expect(recorded().read_only).toBe(true);
       run("writing");

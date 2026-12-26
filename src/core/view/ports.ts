@@ -138,6 +138,7 @@ export interface ViewDreamPorts extends ViewAutoPorts {
 const PAGE_FUNCTIONS = [
   "orderPulseGroups",
   "pulseDetailsBlocks",
+  "pulseDetailsSpans",
   "pulseReplaces",
   "pulseSections",
   "pulseShownDeadline",

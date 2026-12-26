@@ -472,12 +472,12 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               summary: {
                 type: "string",
                 description:
-                  "raise, edit: one line, at most 400; a notice leads with the result, then what it concerns.",
+                  "raise, edit: one line, at most 120: only the essence, result first. No quotations, addresses or lists of names: they go to details.",
               },
               details: {
                 ...nullableString,
                 description:
-                  "raise, edit: plain text, at most 1500; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears).",
+                  "raise, edit: at most 1500 (null clears). Drawn: lists, tables, [text](https://...), **bold**, `code` (names with _ or *), quotes, headings. Number options, one a line.",
               },
               waiting: {
                 type: ["string", "null"],

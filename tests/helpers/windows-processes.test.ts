@@ -46,6 +46,15 @@ describe("the running processes a test started", () => {
     expect(look(known, [[20, 10, 9n]])).toEqual([20]);
   });
 
+  test("hold one that got the number of another of them since the last look", () => {
+    const known = new Map([
+      [10, 1n],
+      [20, 2n],
+    ]);
+    expect(look(known, [[20, 10, 9n]])).toEqual([20]);
+    expect(look(known, [[30, 20, 10n]])).toEqual([30]);
+  });
+
   test("do not hold what another process started that has the number of an ended one", () => {
     const rows: Row[] = [
       [10, 7, 5n],
@@ -53,6 +62,29 @@ describe("the running processes a test started", () => {
       [30, 10, 3n],
     ];
     expect(look(new Map([[10, 1n]]), rows)).toEqual([30]);
+  });
+
+  test("do not hold a child of the other process after it has ended too", () => {
+    const known = new Map([[10, 1n]]);
+    expect(
+      look(known, [
+        [10, 7, 5n],
+        [40, 10, 6n],
+        [30, 10, 3n],
+      ]),
+    ).toEqual([30]);
+    expect(
+      look(known, [
+        [40, 10, 6n],
+        [30, 10, 3n],
+      ]),
+    ).toEqual([30]);
+  });
+
+  test("do not hold a child of the other process when it was seen before the child", () => {
+    const known = new Map([[10, 1n]]);
+    expect(look(known, [[10, 7, 5n]])).toEqual([]);
+    expect(look(known, [[40, 10, 6n]])).toEqual([]);
   });
 
   test("are found through starts that were read alone, so nothing foreign is held", () => {

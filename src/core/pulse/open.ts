@@ -85,7 +85,7 @@ export interface PulseListingGroup
       | "PULSE_STATE_DIR"
       | "PULSE_TEXT_FILE_MAX_BYTES"
     >,
-    Pick<typeof import("./details-blocks.ts"), "pulseDetailsBlocks">,
+    Pick<typeof import("./details-blocks.ts"), "pulseDetailsBlocks" | "pulseDetailsSpans">,
     Pick<typeof import("./group-order.ts"), "PULSE_OLD_ORDER_PREFIX" | "orderPulseGroups">,
     Pick<
       typeof import("./i18n.ts"),
@@ -314,6 +314,7 @@ export function openPulse(): PulseHandle {
         PULSE_STATE_DIR: constants.PULSE_STATE_DIR,
         PULSE_TEXT_FILE_MAX_BYTES: constants.PULSE_TEXT_FILE_MAX_BYTES,
         pulseDetailsBlocks: detailsBlocks.pulseDetailsBlocks,
+        pulseDetailsSpans: detailsBlocks.pulseDetailsSpans,
         PULSE_OLD_ORDER_PREFIX: groupOrder.PULSE_OLD_ORDER_PREFIX,
         orderPulseGroups: groupOrder.orderPulseGroups,
         PULSE_FIXED_LANGUAGE: i18n.PULSE_FIXED_LANGUAGE,

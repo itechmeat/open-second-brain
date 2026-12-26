@@ -85,6 +85,14 @@ export function runningDescendants(
   table: ReadonlyArray<WindowsProcess>,
   startOf: StartOf,
 ): WindowsProcess[] {
+  // A known process whose number another process has now cannot start more
+  // children; retire it after this look, which still judges the children of
+  // the old generation in `table`.
+  const replaced = new Set<number>();
+  for (const [pid, start] of known) {
+    const now = startOf(pid);
+    if (now !== null && now !== start) replaced.add(pid);
+  }
   for (let grown = true; grown;) {
     grown = false;
     for (const { pid, parent } of table) {
@@ -94,10 +102,18 @@ export function runningDescendants(
       if (start === null || start < parentStart || start === known.get(pid)) continue;
       // Another process has the parent's number now: what started after it is its own.
       const holder = startOf(parent);
-      if (holder !== null && holder !== parentStart && start >= holder) continue;
+      if (holder !== null && holder !== parentStart) {
+        replaced.add(parent);
+        if (start >= holder) continue;
+      }
       known.set(pid, start);
+      // Its number is one of them again.
+      replaced.delete(pid);
       grown = true;
     }
   }
+  // Retiring the old generation keeps the next look from adopting a child of
+  // the other process once that process has ended too.
+  for (const parent of replaced) known.delete(parent);
   return table.filter(({ pid }) => known.has(pid) && known.get(pid) === startOf(pid));
 }

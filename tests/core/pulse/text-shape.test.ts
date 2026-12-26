@@ -61,7 +61,7 @@ const MARKDOWN: ReadonlyArray<readonly [PulseTextKind, number]> = [
 
 describe("limits", () => {
   test("the limits are those of the spec", () => {
-    expect(PULSE_SUMMARY_MAX).toBe(400);
+    expect(PULSE_SUMMARY_MAX).toBe(120);
     expect(PULSE_DETAILS_MAX).toBe(1500);
     expect(PULSE_ANSWER_MAX).toBe(1500);
     expect(PULSE_MEANWHILE_MAX).toBe(200);
@@ -85,9 +85,26 @@ describe("limits", () => {
     expect(textProblem(kind, EMOJI.repeat(max + 1))?.field).toBe(kind);
   });
 
-  test("a summary of 400 emoji passes and 401 fails", () => {
-    expect(textProblem("summary", EMOJI.repeat(400))).toBeNull();
-    expect(textProblem("summary", EMOJI.repeat(401))?.field).toBe("summary");
+  test("a summary of 120 emoji passes and 121 fails", () => {
+    expect(textProblem("summary", EMOJI.repeat(120))).toBeNull();
+    expect(textProblem("summary", EMOJI.repeat(121))?.field).toBe("summary");
+  });
+
+  test("a refused long summary is told in one sentence where the rest belongs (change pulse-short-titles)", () => {
+    expect(textProblem("summary", "x".repeat(121))?.message).toBe(
+      "summary must hold 1 to 120 characters (it holds 121): keep only the essence in it and put the rest into details",
+    );
+    // An empty one has no rest, and no other field is given the advice.
+    expect(textProblem("summary", "")?.message).toBe(
+      "summary must hold 1 to 120 characters (it holds 0)",
+    );
+    expect(textProblem("meanwhile", "x".repeat(201))?.message).toBe(
+      "meanwhile must hold 1 to 200 characters (it holds 201)",
+    );
+  });
+
+  test("a quotation in a summary is no reason to refuse it: names stand in quotation marks", () => {
+    expect(textProblem("summary", 'Merged: the change "Short titles" and «Notes»')).toBeNull();
   });
 
   test.each([...ONE_LINE, ...MARKDOWN])("%s refuses an empty text and a non-string", (kind) => {
@@ -156,8 +173,8 @@ describe("a summary holds a visible character (change pulse-notices)", () => {
   );
 
   test("a summary of no character and of too many keep their refusals", () => {
-    expect(textProblem("summary", "")?.message).toContain("1 to 400");
-    expect(textProblem("summary", " ".repeat(401))?.message).toContain("1 to 400");
+    expect(textProblem("summary", "")?.message).toContain("1 to 120");
+    expect(textProblem("summary", " ".repeat(121))?.message).toContain("1 to 120");
   });
 
   test.each(["details", "answer", "meanwhile", "reason", "checkpoint", "label", "line"] as const)(

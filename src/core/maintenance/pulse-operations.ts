@@ -221,6 +221,7 @@ async function pulsePageText(): Promise<ViewPulsePageOperations> {
     PULSE_STRINGS: listing.PULSE_STRINGS,
     orderPulseGroups: listing.orderPulseGroups,
     pulseDetailsBlocks: listing.pulseDetailsBlocks,
+    pulseDetailsSpans: listing.pulseDetailsSpans,
     pulseReplaces: listing.pulseReplaces,
     pulseSections: listing.pulseSections,
     pulseShownDeadline: listing.pulseShownDeadline,

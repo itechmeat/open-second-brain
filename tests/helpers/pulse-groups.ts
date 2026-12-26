@@ -61,7 +61,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
       "PULSE_STATE_DIR",
       "PULSE_TEXT_FILE_MAX_BYTES",
     ],
-    "./details-blocks.ts": ["pulseDetailsBlocks"],
+    "./details-blocks.ts": ["pulseDetailsBlocks", "pulseDetailsSpans"],
     "./group-order.ts": ["PULSE_OLD_ORDER_PREFIX", "orderPulseGroups"],
     "./i18n.ts": ["PULSE_FIXED_LANGUAGE", "PULSE_STRINGS", "pulseGroupLabel", "pulseTokenMarks"],
     "./listing.ts": [

@@ -28,6 +28,22 @@ const first = webItem({
   last_change: change("rec-raise-1", "raised", "Which schema do we keep"),
 });
 
+/** Summaries an earlier release stored, longer than a new one may be, and what a notification shows of each. */
+export const LONG_SUMMARIES: ReadonlyArray<
+  readonly [name: string, summary: string, shown: string]
+> = [
+  // Seven times sixteen characters and the word that still fits: 117 with the ellipsis.
+  ["cut inside a word", "Le texte entier ".repeat(25).trim(), `${"Le texte entier ".repeat(7)}Le…`],
+  // Five phrases of 24 characters, the space behind the last one given to the ellipsis.
+  [
+    "cut right behind a word",
+    "Une phrase qui continue ".repeat(20).trim(),
+    `${"Une phrase qui continue ".repeat(5).trim()}…`,
+  ],
+  ["without white space", "\u00e9".repeat(400), `${"\u00e9".repeat(119)}…`],
+  ["of signs of two units", "\u{1F600}".repeat(400), `${"\u{1F600}".repeat(119)}…`],
+];
+
 const edited = (id: string, text: string, over: Partial<PulseWebItem> = {}): PulseWebItem => ({
   ...first,
   last_change: change(id, "edited", text),
@@ -504,6 +520,27 @@ const targetGroup = (items: ReadonlyArray<PulseWebItem>, displayName: string | n
  * script mirrors the `moved` body rule.
  */
 export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
+  ...LONG_SUMMARIES.map(([name, summary, body]): NotifyCase => ({
+    name: `a moved item with a summary longer than a new write may hold: ${name}`,
+    previous: webBoard([
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [{ ...first, summary }] }),
+      targetGroup([]),
+    ]),
+    next: webBoard([
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [] }),
+      targetGroup([
+        {
+          ...first,
+          summary,
+          token: "fx45",
+          last_change: change("rec-move-0", "moved", "Moved to another project by the owner."),
+        },
+      ]),
+    ]),
+    expected: ["rec-move-0"],
+    titles: ["Pulse: fx-app: moved"],
+    bodies: [body],
+  })),
   {
     name: "an open ask moved to another project",
     previous: webBoard([
@@ -545,6 +582,26 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
     expected: ["rec-move-2"],
     titles: ["Pulse: FX Service: moved"],
     bodies: ["Merged: the import fix"],
+  },
+  {
+    name: "an ask and a notice raised and moved since the page last looked",
+    previous: webBoard([targetGroup([])]),
+    next: webBoard([
+      targetGroup([
+        {
+          ...first,
+          token: "fx48",
+          last_change: change("rec-move-4", "moved", "Moved to another project by the owner."),
+        },
+        notice({
+          token: "fx49",
+          last_change: change("rec-move-5", "moved", "Moved to another project by the owner."),
+        }),
+      ]),
+    ]),
+    expected: ["rec-move-4", "rec-move-5"],
+    titles: ["Pulse: fx-app: moved", "Pulse: fx-app: moved"],
+    bodies: [first.summary, "Merged: the import fix"],
   },
   {
     name: "an item moved into Outside projects",

@@ -307,16 +307,18 @@ describe("the snapshot file", () => {
   });
 
   test("the index keeps 120 code points of a summary; the read of the item keeps the whole", () => {
-    const summary = "\u{1F600}".repeat(PULSE_SUMMARY_MAX);
-    expect(raise(summary)).toBe("al1");
+    // A summary an earlier release stored: a new write holds no more than the index keeps.
+    expect(PULSE_SUMMARY_MAX).toBe(PULSE_INDEX_SUMMARY);
+    const summary = "\u{1F600}".repeat(400);
+    appendForeignItem(handle, { project: "alpha", summary });
     refresh();
     const index = readPulseIndex(handle);
-    const [id] = index.spellings["al1"]!;
+    const [id] = index.spellings["1"]!;
     const kept = index.items[id!]!.summary;
     expect([...kept].length).toBe(PULSE_INDEX_SUMMARY);
     expect(kept.endsWith("…")).toBe(true);
     const fold = foldPulse(readPulseRecords(handle).records, { now: Date.now() });
-    expect([...itemsBySpellings(fold, ["al1"]).items[0]!.summary].length).toBe(PULSE_SUMMARY_MAX);
+    expect(itemsBySpellings(fold, ["1"]).items[0]!.summary).toBe(summary);
   });
 
   test("a retention end passing rebuilds without the item", () => {
