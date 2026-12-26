@@ -70,6 +70,25 @@ const FAIL_SPAWN = join(FIXTURES, "fail-spawn-preload.ts");
 
 const INLINE = { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" };
 const WORKER = { args: ["--worker"] };
+
+/**
+ * Run workers until `count` events wait, a few times at most. The hook before
+ * may have left a worker behind that a second one gives way to, and macOS does
+ * not show it before it has its lock, so each turn waits for the lock's end.
+ */
+async function workUntilWaiting(
+  at: CaptureMachine,
+  count: number,
+  env: Readonly<Record<string, string>>,
+): Promise<void> {
+  for (let run = 0; run < 4; run++) {
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    await processesEnded(at.env);
+    if (waitingIn(at.outbox).length <= count) return;
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    await runHook(at, null, { ...WORKER, env });
+  }
+}
 const DAY = 24 * 60 * 60_000;
 
 const machines: CaptureMachine[] = [];
@@ -452,10 +471,9 @@ describe("whose event it is", () => {
     const release = holdStoreLock(at);
     await runHook(at, prompt(marker("tabs"), "good"), { env });
     release();
-    await processesEnded(at.env);
-    await runHook(at, null, { ...WORKER, env });
-    expect(topics(at)).toEqual(["tabs"]);
     // With the event of the bound vault half was taken again: one more made room.
+    await workUntilWaiting(at, free - 2, env);
+    expect(topics(at)).toEqual(["tabs"]);
     expect(waitingIn(at.outbox)).toHaveLength(free - 2);
   });
 
@@ -498,8 +516,7 @@ describe("whose event it is", () => {
       const release = holdStoreLock(at);
       await runHook(at, prompt(marker("tabs"), "good"), { env });
       release();
-      await processesEnded(at.env);
-      await runHook(at, null, { ...WORKER, env });
+      await workUntilWaiting(at, free - 2, env);
       expect(topics(at)).toEqual(["shared", "tabs"]);
       expect(waitingIn(at.outbox)).toHaveLength(free - 2);
       // Each event of another folder is captured in a process of its own.
