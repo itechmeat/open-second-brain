@@ -17384,14 +17384,66 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
     return pageCandidate(vault, bare, scope);
   return artifactPath(vault, bare, scope, laneMatch);
 }
-function linkedNoteName(ref) {
-  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
-  if (body === undefined)
-    return "";
-  const name = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(ROW_BAR_RE, "").replace(NOTE_EXT_RE, "");
-  return ADDRESS_RE.test(name) ? "" : name;
+function unescapedLink(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
-var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, ADDRESS_RE, NOTE_EXT_RE, ROW_BAR_RE, UNLISTED_PAGE, UNLISTED_SIGNALS;
+function calledPaths(called) {
+  const given = called.trim();
+  const opened = openedFile(given);
+  const file = opened === undefined ? given : unescapedLink(opened).split("#", 1)[0];
+  const whole = file.replace(FILE_SCHEME_RE, "").replaceAll("\\", "/").replace(ROW_BAR_RE, "");
+  const placed = whole.replace(LINK_LINES_RE, "");
+  const spelled = [
+    whole,
+    placed,
+    placed.replace(LINK_LINES_RE, ""),
+    whole.replace(LINK_BLOCK_RE, "")
+  ];
+  return [...new Set(spelled.map((path) => path.trim().replace(NOTE_EXT_RE, "")))];
+}
+function notesAt(pages, path) {
+  const name = nameAt(path);
+  if (name === "" || ADDRESS_RE.test(name))
+    return [];
+  if (isBrainArtifactId(name) && pages.hasPage(name))
+    return [];
+  const places = [...isAbsolute14(path) ? [path] : [], ...name.includes("/") ? [name] : []];
+  const at = places.flatMap((place) => [`${place}${PAGE_EXT2}`, place]).find(pages.hasPath);
+  return at === undefined ? pages.notes(name) : [pages.relOf(at)];
+}
+function destinationOf(rest) {
+  let open = 0;
+  for (const { 0: mark, index } of rest.matchAll(/[()]/gu)) {
+    if (mark === "(")
+      open += 1;
+    else if (open === 0)
+      return rest.slice(0, index);
+    else
+      open -= 1;
+  }
+  return rest;
+}
+function markdownTargets(rest) {
+  const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? destinationOf(rest).trim();
+  const readings = [/\s["'(].*$/su, LAST_TITLE_RE, /\?.*$/su].map((end) => whole.replace(end, ""));
+  return [whole, ...readings].map((target) => {
+    const plain = target.split("#", 1)[0];
+    return openedFile(plain) === undefined ? unescapedLink(plain) : plain;
+  });
+}
+function linkTargets(ref) {
+  const link = ref.trim().replace(/^!/u, "");
+  const body = ANCHORED_WIKILINK_RE.exec(link)?.[1];
+  const target = body === undefined ? [] : [stripWikilinkDecoration(body)];
+  if (!link.startsWith("[") || !link.endsWith(")"))
+    return target;
+  return [...target, ...link.split("](").slice(1).flatMap(markdownTargets)];
+}
+var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", signalPageOf = (id, { state, record }) => signalRecordRel(id, state, record.body["path"]), renamedSignals, NO_FILE, PAGE_EXT2 = ".md", MEMORY_FOLDERS, nameOf = (rel) => posix16.basename(rel, PAGE_EXT2), NONE, ADDRESS_RE, NOTE_EXT_RE, ROW_BAR_RE, LINK_LINES_RE, LINK_BLOCK_RE, FILE_SCHEME_RE, LOCAL_ADDRESS_RE, openedFile = (address) => LOCAL_ADDRESS_RE.test(address) ? (/[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(address) ?? /^obsidian:\/\/vault\/[^/]+\/(.*)$/isu.exec(address))?.[1] : undefined, LINK_START_RE, nameAt = (path) => path.replace(LINK_START_RE, ""), RULE_FOLDER_RE, recordNames = (called) => calledPaths(called).map((path) => nameAt(path).replace(RULE_FOLDER_RE, "")), notesCalled = (pages, called) => calledPaths(called).flatMap((path) => notesAt(pages, path)), LAST_TITLE_RE, UNLISTED_PAGE, UNLISTED_SIGNALS;
 var init_artifact_ref_resolve = __esm(() => {
   init_path_safety();
   init_text();
@@ -17432,6 +17484,13 @@ var init_artifact_ref_resolve = __esm(() => {
   ADDRESS_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)/iu;
   NOTE_EXT_RE = /\.md$/iu;
   ROW_BAR_RE = /\/$/u;
+  LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
+  LINK_BLOCK_RE = /\^[^^/]*$/u;
+  FILE_SCHEME_RE = /^file:(?:\/\/(?:localhost)?)?(?=\/)(?:\/(?=[a-z]:))?/iu;
+  LOCAL_ADDRESS_RE = /^(?:file|obsidian):/iu;
+  LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+  RULE_FOLDER_RE = /^(?:(?:.*\/)?Brain\/)?(?:preferences|retired)\/(?=[^/]+$)/u;
+  LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
   UNLISTED_PAGE = `*${PAGE_EXT2}`;
   UNLISTED_SIGNALS = new Set(MEMORY_FOLDERS.filter((folder) => folder !== BRAIN_PREFERENCES_REL && folder !== BRAIN_RETIRED_REL).map((folder) => posix16.join(folder, UNLISTED_PAGE)));
 });
@@ -17481,7 +17540,7 @@ import { existsSync as existsSync11, statSync as statSync30 } from "node:fs";
 import { resolve as resolve27 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
-  return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION);
+  return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION) || linkTargets(trimmed).some(isPagePath);
 }
 function preferenceIdIsPrivate(vault, id, fromStore, scope, configPath) {
   if (fromStore || vault === null)
@@ -17550,16 +17609,19 @@ function batchScope(b, vault, fromStore, configPath) {
   }
   return scope;
 }
-function linkedNotes(notes, ref) {
-  const name = linkedNoteName(ref);
-  return name === "" || isBrainArtifactId(name) ? [] : notes.named(name);
+function recordLink(ref) {
+  if (!/^!?\[(?!\[)/u.test(ref.trim()))
+    return ref;
+  const id = linkTargets(ref).flatMap(recordNames).find(isBrainArtifactId);
+  return id === undefined ? ref : `[[${id}]]`;
 }
 function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath, notes = vault === null ? undefined : vaultNoteNames(vault)) {
   let guessSpared = guessed === undefined;
-  for (const ref of refs) {
-    if (ref === undefined || ref === "")
+  for (const given of refs) {
+    if (given === undefined || given === "")
       continue;
-    const isGuess = !guessSpared && ref === guessed;
+    const ref = recordLink(given);
+    const isGuess = !guessSpared && given === guessed;
     if (isGuess)
       guessSpared = true;
     const id = extractId(ref) ?? (fromStore ? preferenceIdOfPath(ref) : undefined);
@@ -17595,11 +17657,10 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
-    if (rel === null || !existsSync11(resolve27(vault, rel))) {
-      const named = notes === undefined ? [] : linkedNotes(notes, ref);
-      if (named.some((path) => isPrivatePageFile(resolve27(vault, path), vault)))
-        return true;
-    }
+    const lookup = notes === undefined ? undefined : noteLookup(vault, notes);
+    const named = lookup && linkTargets(ref).flatMap((target) => notesCalled(lookup, target));
+    if (named?.some((path) => isPrivatePageFile(resolve27(vault, path), vault)))
+      return true;
     if (rel === null)
       continue;
     const abs = resolve27(vault, rel);
@@ -17608,7 +17669,15 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
   }
   return false;
 }
-var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false;
+var PAGE_EXTENSION = ".md", isPagePath = (target) => /\.md$/iu.test(target) && !ADDRESS_RE.test(target), PREFERENCE_DIRS, batch = null, judgingOff = false, CODE_FILE_RE, noteLookup = (vault, notes) => ({
+  hasPage: () => true,
+  hasPath: (path) => {
+    const at = resolve27(vault, path);
+    return pathIsInside(at, vault) && statSync30(at, { throwIfNoEntry: false })?.isFile() === true;
+  },
+  notes: (name) => CODE_FILE_RE.test(name) ? [] : notes.named(name),
+  relOf: (path) => path
+});
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
   init_paths();
@@ -17624,6 +17693,7 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
+  CODE_FILE_RE = /\/[^/]*\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|[ch](?:c|pp)?|cs|rb|php|sh|ps1|sql|jsonc?|ya?ml|toml|lock|s?css|html?|vue|svelte|lua|txt|csv|xml)(?::L?\d+(?:-L?\d+)?)?$/iu;
 });
 
 // src/core/vault-adapter/vault-binding.ts

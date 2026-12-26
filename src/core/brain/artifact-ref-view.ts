@@ -37,11 +37,11 @@ import {
   artifactRefScope,
   type LaneRefMatch,
   laneRefMatch,
+  hiddenNotes,
   linkTargets,
   listedOnce,
   memoryRecordRel,
   type NamedPages,
-  notesCalled,
   resolveArtifactRef,
   vaultNamedPages,
   withReferenceFold,
@@ -140,12 +140,13 @@ export const UNFILTERED_ARTIFACT_REFS: ArtifactRefView = Object.freeze({
  * and a name that several notes have names all of them. Asked below local
  * reach alone. A text that is no link is not looked up: a word is no name.
  */
-const linkedNotesShown = (
+function linkedNotesShown(
   pages: NamedPages,
-  ref: string,
   visible: (rel: string) => boolean,
-): boolean =>
-  linkTargets(ref).every((target) => notesCalled(pages, target).every((rel) => visible(rel)));
+): (ref: string) => boolean {
+  const hidden = hiddenNotes(pages, visible);
+  return (ref) => linkTargets(ref).every((target) => hidden(target).length === 0);
+}
 
 /**
  * Bind one per-path rule to one vault, as a reference-shaped view.
@@ -199,7 +200,7 @@ export function artifactRefView(
     }
     let rel: string | null;
     try {
-      if (withholdsPrivate && !linkedNotesShown(pages, ref, visible)) return false;
+      if (withholdsPrivate && !linksShown(ref)) return false;
       // A shared lane entry is judged as its own page, whichever spelling
       // named it (design R3), after the memory record a bare id may also
       // name, which is judged first, as `resolveArtifactRef` does.
@@ -232,6 +233,7 @@ export function artifactRefView(
     verdicts.set(ref, verdict);
     return verdict;
   };
+  const linksShown = linkedNotesShown(pages, visible);
   return Object.freeze({
     filtersNothing: false,
     ...(withholdsPrivate ? { withholdsPrivate: true } : {}),
@@ -258,9 +260,12 @@ export function everyArtifactRefView(...views: ReadonlyArray<ArtifactRefView>): 
   const pages = live.find((v) => v.pages !== undefined)?.pages;
   // Below local reach every rule judges the notes a link names, not only the
   // one that restricts reach.
-  const named = live.some((v) => v.withholdsPrivate === true) ? pages : undefined;
+  const linksShown =
+    pages !== undefined && live.some((v) => v.withholdsPrivate === true)
+      ? linkedNotesShown(pages, shown)
+      : undefined;
   const visible = (ref: ArtifactRef): boolean =>
-    shown(ref) && (!ref || named === undefined || linkedNotesShown(named, ref, shown));
+    shown(ref) && (!ref || linksShown === undefined || linksShown(ref));
   return Object.freeze({
     filtersNothing: false,
     ...(live.some((v) => v.withholdsPrivate === true) ? { withholdsPrivate: true } : {}),

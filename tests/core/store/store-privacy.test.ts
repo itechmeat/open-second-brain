@@ -5,7 +5,8 @@
  * cannot resolve stays private. An unswitched machine keeps judging the
  * legacy pages.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -26,6 +27,7 @@ import {
 import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
+import { markdownLinksTo, wikilinksTo } from "../../helpers/note-spellings.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let env: StoreEnv | undefined;
@@ -210,11 +212,59 @@ test("a link names its note in a table row, and by a name with a dot in it", () 
   expect(logRefsNamePrivatePage(env.vault, ["[[src/cli/main.ts:12]]"])).toBe(false);
 });
 
+test("a row is private when any link in it, however it is written, leads to a private note", () => {
+  env = makeStoreEnv("o2b-store-privacy-");
+  mkdirSync(join(env.vault, "Notes", "deep"), { recursive: true });
+  const page = "---\nvisibility: [private]\n---\n\nText.\n";
+  writeFileSync(join(env.vault, "Notes", "deep", "Cavern.md"), page);
+  writeFileSync(join(env.vault, "Notes", "deep", "Meadow.md"), "Text.\n");
+  const linksTo = (path: string) => [
+    ...wikilinksTo(path),
+    ...markdownLinksTo(path),
+    `[it](obsidian://open?vault=v&file=${encodeURIComponent(path)})`,
+  ];
+  const judged = (link: string): ReadonlyArray<boolean> => [
+    logRefsNamePrivatePage(env!.vault, [link]),
+    rowNamesPrivatePage(env!.vault, { artifact: link }),
+    rowNamesPrivatePage(env!.vault, { text: `read ${link} today` }),
+  ];
+  const hidden = linksTo("Notes/deep/Cavern");
+  expect(hidden.filter((link) => judged(link).includes(false))).toEqual([]);
+  const open = [
+    ...linksTo("Notes/deep/Meadow"),
+    "[it](nowhere.md)",
+    "[it](https://a.example/b.md)",
+  ];
+  expect(open.filter((link) => judged(link).includes(true))).toEqual([]);
+});
+
+test("a link to a file of code lists no folder of the vault", () => {
+  env = makeStoreEnv("o2b-store-privacy-");
+  const { vault } = env;
+  const listed = spyOn(fs, "readdirSync");
+  const listsVault = (link: string): boolean => {
+    listed.mockClear();
+    expect(rowNamesPrivatePage(vault, { artifact: link })).toBe(false);
+    return listed.mock.calls.some(([folder]) => String(folder) === vault);
+  };
+  try {
+    for (const link of ["[[src/cli/main.ts:12-14]]", "[[src/cli/main.ts]]", "[it](src/main.ts)"]) {
+      expect(listsVault(link), link).toBe(false);
+    }
+    expect(listsVault("[[nowhere]]")).toBe(true);
+  } finally {
+    listed.mockRestore();
+  }
+});
+
 describe("with no vault", () => {
   test("a page reference cannot be judged and is private; free text names nothing", () => {
     env = makeStoreEnv("o2b-store-privacy-", { legacyTree: false, configureVault: false });
     preference("shared", "open");
     expect(rowNamesPrivatePage(null, { note: "[[Some Note]]" })).toBe(true);
+    expect(rowNamesPrivatePage(null, { note: "see [it](notes/page.md)" })).toBe(true);
+    expect(rowNamesPrivatePage(null, { note: "see [it](https://a.example/b.md)" })).toBe(false);
+    expect(rowNamesPrivatePage(null, { note: "see [it](src/main.ts)" })).toBe(false);
     expect(rowNamesPrivatePage(null, { note: "plain words" })).toBe(false);
     expect(rowNamesPrivatePage(null, { ref: "[[pref-open]]" })).toBe(false);
     expect(claimSourceIsPrivate(null, "notes/page.md")).toBe(true);

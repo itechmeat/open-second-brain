@@ -62,6 +62,7 @@ import {
   LAST_TITLE_RE,
   laneRefMatch,
   memoryPageRel,
+  openedFile,
   resolveArtifactRef,
   storeLaneEntryAt,
   withReferenceFold,
@@ -667,8 +668,7 @@ const ESCAPES_RE = /(?:%[0-9a-f]{2})+/giu;
 function looseNames(name: string, vaultName: string): ReadonlyArray<string> {
   let text = trimmed(name.replace(UNSEEN_RE, ""), WRAPPING_RE);
   if (LOCAL_ADDRESS_RE.test(text)) {
-    const query = /[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(text);
-    text = query?.[1] ?? text.replace(LOCAL_ADDRESS_RE, "/");
+    text = openedFile(text) ?? text.replace(LOCAL_ADDRESS_RE, "/");
   } else if (ADDRESS_RE.test(text)) {
     const labelled = text.replace(ADDRESS_RE, "");
     if (labelled.startsWith("//") || !/[\\/]/u.test(labelled)) return [];

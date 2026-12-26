@@ -234,6 +234,22 @@ A claim, a finding, a log row and a recall record that cite a note SHALL be show
 - **WHEN** the claims, a log row or a recall record cite the note with `.md`, a heading, a block, an alias, another letter case, a part of its folders or a Markdown link
 - **THEN** a remote reader is shown none of them, for each of these spellings alike
 
+#### Scenario: A path or an address in a sentence of a log row
+
+- **WHEN** the sentence names the note by its path with the separators of Windows, with `.MD`, or by the address that opens it in Obsidian
+- **THEN** a remote reader is not shown the row
+
+#### Scenario: A row about a rule whose id was used twice
+
+- **GIVEN** an open rule that was retired and a private rule that has its id since
+- **WHEN** a row links the id or the page of the rule, with any part of the folders
+- **THEN** a remote reader is shown the row from the time of the open rule and not the one from the time of the private rule
+
+#### Scenario: The part of the store a row goes to
+
+- **WHEN** a row whose links lead to a private note, as a wikilink or a Markdown link, is written to the store
+- **THEN** it goes to the private part, so a machine that has the shared part alone does not hold it
+
 #### Scenario: Figures worked out from recall records and log rows
 
 - **GIVEN** a recall record that cites a private note beside an open one

@@ -1413,6 +1413,11 @@ describe("on page files", () => {
       `[[./${id}]]`,
       `[[${id}:12]]`,
       `[[${id}:L3-L9|a label]]`,
+      `[[preferences/${id}]]`,
+      `[[Brain/preferences/${id}]]`,
+      `[[Brain/preferences/${id}.md]]`,
+      `[it](../preferences/${id}.md)`,
+      `[it](Brain/preferences/${encodeURIComponent(id)}.md)`,
     ];
     // Each rule of the slug has a private one after it or before it, live or retired.
     for (const [lives, all] of [
@@ -1449,13 +1454,8 @@ describe("on page files", () => {
             expect([...seen[index]!, ...used[index]!]).toEqual([]);
             continue;
           }
-          // A link that starts with a dot may be held back with the private rule
-          // that has the id today, and so may one to an id with a space in it.
-          const isPlain = (nth: number): boolean =>
-            slug === "again" ? all || nth !== 1 : all && links[nth]!.startsWith("[it]");
-          const plain = marks[index]!.filter((_, nth) => isPlain(nth));
-          expect(seen[index]).toEqual(expect.arrayContaining(plain));
-          expect(used[index]).toEqual(expect.arrayContaining(plain));
+          expect(seen[index]).toEqual(marks[index]!);
+          expect(used[index]).toEqual(marks[index]!);
         }
       });
     }

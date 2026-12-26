@@ -23,6 +23,13 @@ import { callTool, request } from "./remote-reader-fixture.ts";
 
 const reserved = true;
 const PRIVATE = ["Quarry", "Notes/deep/Cavern", "Notes/deep/Survey.draft", "Notes/ret-ro"];
+/** The addresses that open a note in Obsidian. */
+const ADDRESSES = [
+  ...["Notes%2Fdeep%2FCavern", "Cavern", "Cavern.md%23Part", "R%26D%20(old)"].map(
+    (file) => `obsidian://open?vault=v&file=${file}`,
+  ),
+  "obsidian://vault/v/Notes/deep/Cavern",
+];
 const LINKS = [
   ...PRIVATE.flatMap((path) => [...wikilinksTo(path), ...markdownLinksTo(path)]),
   // An alias, and names that an open note has too.
@@ -36,6 +43,14 @@ const LINKS = [
   // A path with its lines, as plain text.
   "Notes/deep/Cavern.md:L3-L9",
   "Notes/deep/Cavern.md:-5",
+  ...ADDRESSES.flatMap((address) => [address, `[it](${address})`]),
+  // A path as Windows writes it, with an ending in capitals, and one with spaces.
+  "Notes\\deep\\Cavern.md",
+  "Notes\\my pit plan.md",
+  "Notes/deep/Cavern.MD",
+  "Notes/deep/Cavern.MD:12",
+  "Notes/my pit plan.md",
+  "Notes/My Pit plan.MD",
   // A rule, live and retired, whose id stands in another letter case.
   "[[pref-QUARRIED]]",
   "[it](pref-QUARRIED.md)",
@@ -80,6 +95,10 @@ const OPEN = [
   "[[src/cli/main.ts:12-14]]",
   "[[Meadow.md:L3-L9]]",
   "docs/mcp.md:L3-L9",
+  "docs/mcp.MD",
+  "Notes/Meadow.MD",
+  "obsidian://open?vault=v&file=Notes%2FMeadow",
+  "[it](obsidian://open?vault=v&file=Meadow)",
   "[[nowhere]]",
 ];
 
@@ -103,11 +122,15 @@ const RULES = marksOf("p", [
   "PREF-QUARRIED|a label",
 ]);
 const OPEN_RULES = marksOf("q", ["pref-shared"]);
-const SENTENCES = marksOf("s", [...LINKS, LOGGED]);
+const SENTENCES = marksOf("s", [
+  ...LINKS,
+  LOGGED,
+  ...ADDRESSES.flatMap((address) => [`(${address}).`, `"${address}",`]),
+]);
 const RECALLS = marksOf("r", [...LINKS, ...NAMES]);
 const OPEN_ARTIFACTS = marksOf("x", OPEN);
 const OPEN_LISTED = marksOf("w", ["Meadow", "Plan.md"]);
-const OPEN_SENTENCES = marksOf("y", OPEN);
+const OPEN_SENTENCES = marksOf("y", [...OPEN, "docs\\mcp.md", "Notes\\Meadow.md"]);
 const OPEN_RECALLS = marksOf("z", OPEN);
 
 const namedIn = (answer: string, marks: ReturnType<typeof marksOf>): ReadonlyArray<string> =>
@@ -127,6 +150,8 @@ describe("a private note named by its name, below local reach", () => {
         "---\nvisibility: [private]\naliases: [The old pit, 'Size:L', 'Pit:12']\n---\n\nPrivate.\n",
       "Notes/deep/Cavern.md": notePage("Private.", { reserved }),
       "Notes/deep/Survey.draft.md": notePage("Private.", { reserved }),
+      "Notes/My Pit plan.md": notePage("Private.", { reserved }),
+      "Notes/R&D (old).md": notePage("Private.", { reserved }),
       // A note whose name has the form of an id.
       "Notes/ret-ro.md": notePage("Private.", { reserved }),
       "Brain/preferences/pref-quarried.md": notePage("Private.", { reserved }),

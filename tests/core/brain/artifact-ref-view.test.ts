@@ -17,11 +17,13 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
+  type ArtifactRef,
   artifactRefView,
   everyArtifactRefView,
 } from "../../../src/core/brain/artifact-ref-view.ts";
 import { logEntryArtifactRefs } from "../../../src/core/brain/log.ts";
 import type { BrainLogEntry } from "../../../src/core/brain/log.ts";
+import { textShown } from "../../../src/core/brain/log-events-at-reach.ts";
 import { markdownLinksTo, wikilinksTo } from "../../helpers/note-spellings.ts";
 
 const HIDDEN_ID = "pref-hidden";
@@ -323,6 +325,31 @@ describe("a link that calls a note by its name", () => {
     const view = artifactRefView(vault, isShown);
     expect(view.visible("[[Cavern]]")).toBe(true);
     expect(view.visible("[[Notes/deep/Cavern]]")).toBe(false);
+  });
+
+  test("is asked about each note of a name once, however many rows give the name", () => {
+    for (let at = 0; at < 50; at++) {
+      mkdirSync(join(vault, "Many", `d${at}`), { recursive: true });
+      writeFileSync(join(vault, "Many", `d${at}`, "index.md"), "text\n");
+    }
+    const view = belowLocal();
+    let asked = 0;
+    const visible = (ref: ArtifactRef): boolean => {
+      asked += 1;
+      return view.visible(ref);
+    };
+    const counted = Object.freeze({ ...view, visible });
+    const joined = everyArtifactRefView(counted);
+    const costOf = (read: () => unknown): number => {
+      asked = 0;
+      read();
+      return asked;
+    };
+    expect(costOf(() => joined.visible("[[index#1]]"))).toBeGreaterThan(50);
+    expect(costOf(() => joined.visible("[[index#2]]"))).toBeLessThan(10);
+    expect(costOf(() => textShown(counted, "row 1 on [it](index.md)"))).toBeGreaterThan(50);
+    expect(costOf(() => textShown(counted, "row 2 on [it](index.md)"))).toBeLessThan(10);
+    expect(costOf(() => textShown(counted, "[[index#3]]"))).toBeLessThan(10);
   });
 
   test("a link of any length is read in time that grows with it", () => {
