@@ -53,7 +53,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 
-import { assertPageNotLocked, atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  atomicWriteFileSync,
+  isLockedPage,
+  isViewPageText,
+} from "../../fs-atomic.ts";
 import {
   EXCLUDED_DIRS,
   extractWikilinks,
@@ -305,6 +310,8 @@ export interface OkfPage {
   readonly producer_meta: Readonly<Record<string, string>>;
   /** Verbatim frontmatter of the page. */
   readonly frontmatter: FrontmatterMap;
+  /** Whether the owner locked the page, as its file says and not its fields. */
+  readonly locked: boolean;
   /** Verbatim markdown body of the page. */
   readonly body: string;
 }
@@ -504,6 +511,7 @@ export function collectOkfPages(
       foreign_type: stringField(meta, FOREIGN_TYPE_KEY),
       producer_meta: producerMeta(meta),
       frontmatter: meta,
+      locked: isLockedPage(abs, raw),
       body,
     };
     if (viewPage) {
@@ -978,8 +986,11 @@ function renderOkfPageFile(
     // pair list is the one source of what must not ride through verbatim.
     if (RAW_OKF_KEYS.some(({ raw, native }) => raw === key || native === key)) continue;
     if (key === RAW_CARRY_KEY || key === RAW_LOCKED_KEY) continue;
-    carried[isLockKey(key) ? RAW_LOCKED_KEY : key] = value;
+    // A nested field is read as one of the page and would lock the copy.
+    if (isLockKey(key) && (page.locked || /^true$/i.test(String(value)))) continue;
+    carried[key] = value;
   }
+  if (page.locked) carried[RAW_LOCKED_KEY] = true;
   // The native values ride the producer namespace beside the derived
   // block: the derived status maps onto a closed enum and the derived
   // sources are re-translated from citations, so exporting them in place

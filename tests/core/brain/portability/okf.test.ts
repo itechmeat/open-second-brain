@@ -38,6 +38,7 @@ import {
   writeOkfBundle,
   type OkfPage,
 } from "../../../../src/core/brain/portability/okf.ts";
+import { isLockedPageFile } from "../../../../src/core/fs-atomic.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import type { FrontmatterValue } from "../../../../src/core/text/index.ts";
 import {
@@ -1225,6 +1226,7 @@ describe("v0.2 import acceptance", () => {
       foreign_type: null,
       producer_meta: {},
       frontmatter: { title: id, status },
+      locked: false,
       body: "body.",
     });
     const bundle = buildOkfSubsetBundle(vault, [page("Num", 42), page("Ws", "  ")]);
@@ -2022,6 +2024,28 @@ describe("a page its owner locked", () => {
     expect(() => exported(true)).toThrow("PAGE_LOCKED");
     expect(readFileSync(join(dir, "concepts/a.md"), "utf8")).toContain("one");
     expect(readFileSync(join(dir, "concepts/m.md"), "utf8")).toBe(LOCKED);
+  });
+
+  test("comes back locked however its mark is written, and a nested field locks nothing", () => {
+    const pages: ReadonlyArray<readonly [string, boolean]> = [
+      ["locked: true # by me", true],
+      ['"locked": true', true],
+      ["locked: true\nLocked: false", true],
+      ["locked: false", false],
+      ["box:\n  locked: true", false],
+    ];
+    for (const [i, [line]] of pages.entries()) note(`Notes/p${i}.md`, `---\n${line}\n---\n\nx\n`);
+    const dest = legacyVaultDir("o2b-okf-locked-");
+    try {
+      const { errors } = importOkfBundle(dest, readOkfBundle(exported()), { trusted: true });
+      expect(errors).toEqual([]);
+      for (const [i, [line, locked]] of pages.entries()) {
+        expect(isLockedPageFile(join(bundleDir(), `concepts/p${i}.md`)), line).toBe(false);
+        expect(isLockedPageFile(join(dest, `Notes/p${i}.md`)), line).toBe(locked);
+      }
+    } finally {
+      rmSync(dest, { recursive: true, force: true });
+    }
   });
 
   test("comes back locked from the owner's own bundle, and from no other", () => {

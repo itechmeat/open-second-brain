@@ -451,7 +451,7 @@ export function selectKnowledgePack(
     }
     const codes = exportWarnings(page.body, page.path);
     if (codes.length > 0) warnings.push({ kind: "page", id: page.path, reasons: codes });
-    pages.push({ ...page, frontmatter: stripOkfMachinery(page.frontmatter) });
+    pages.push({ ...page, frontmatter: stripOkfMachinery(page.frontmatter), locked: false });
   }
 
   const unmatched = selection.filter((raw) => !matched.has(raw));
