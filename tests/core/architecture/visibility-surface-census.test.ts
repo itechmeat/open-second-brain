@@ -358,6 +358,11 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
     identifiers: ["adviseIncomingFeedback", "adviseUnroutableCapture"],
   },
   { specifierIncludes: "/claims/derived-fact.ts", identifiers: ["deriveFact"] },
+  // The source tools name the pages made from a source, by path and kind.
+  {
+    specifierIncludes: "/sources/source-cleanup.ts",
+    identifiers: ["deleteBySource", "searchBySourceFile"],
+  },
   {
     specifierIncludes: "/delivery/anticipatory-cache.ts",
     identifiers: ["readAnticipatoryContext", "buildReaderAnticipatoryContext"],

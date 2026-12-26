@@ -1,0 +1,577 @@
+{
+  "version": 1,
+  "schedule": "arrived-behind-the-trace",
+  "initial": "whole",
+  "maxSteps": 11,
+  "steps": [
+    "preview",
+    "confirm",
+    "arrive",
+    "appendShared",
+    "appendPrivate",
+    "appendRules",
+    "preview"
+  ],
+  "states": [
+    {
+      "action": "init",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "arrived": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "entries": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "idx": 0,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "none",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        }
+      }
+    },
+    {
+      "action": "preview",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "preview",
+        "arrived": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "entries": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "idx": 1,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "previewed",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        }
+      }
+    },
+    {
+      "action": "confirm",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "confirm",
+        "arrived": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "entries": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "idx": 2,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "traced",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        }
+      }
+    },
+    {
+      "action": "arrive",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "arrive",
+        "arrived": {
+          "again": false,
+          "late": true,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "entries": {
+          "again": false,
+          "late": true,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "idx": 3,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "traced",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        }
+      }
+    },
+    {
+      "action": "appendShared",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "appendShared",
+        "arrived": {
+          "again": false,
+          "late": true,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "entries": {
+          "again": false,
+          "late": true,
+          "page": false,
+          "rule": true,
+          "signal": true
+        },
+        "idx": 4,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "shared",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": false,
+          "signal": false
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": false,
+          "signal": false
+        }
+      }
+    },
+    {
+      "action": "appendPrivate",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "appendPrivate",
+        "arrived": {
+          "again": false,
+          "late": true,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "entries": {
+          "again": false,
+          "late": true,
+          "page": false,
+          "rule": true,
+          "signal": false
+        },
+        "idx": 5,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "signals",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": false,
+          "signal": true
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": false,
+          "signal": true
+        }
+      }
+    },
+    {
+      "action": "appendRules",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "appendRules",
+        "arrived": {
+          "again": false,
+          "late": true,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "entries": {
+          "again": false,
+          "late": true,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "idx": 6,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "done",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "shown": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        }
+      }
+    },
+    {
+      "action": "preview",
+      "picks": {},
+      "vars": {
+        "#meta": {
+          "index": 7
+        },
+        "act": "preview",
+        "arrived": {
+          "again": false,
+          "late": true,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "confirmed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "entries": {
+          "again": false,
+          "late": true,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "idx": 7,
+        "others": {
+          "again": false,
+          "late": false,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "phase": "previewed",
+        "plan": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "removed": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        },
+        "shown": {
+          "again": false,
+          "late": true,
+          "page": false,
+          "rule": false,
+          "signal": false
+        },
+        "stopped": false,
+        "up": true,
+        "wiped": {
+          "again": false,
+          "late": false,
+          "page": true,
+          "rule": true,
+          "signal": true
+        }
+      }
+    }
+  ]
+}

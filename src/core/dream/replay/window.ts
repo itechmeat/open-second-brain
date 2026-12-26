@@ -73,7 +73,7 @@ type EvidenceOperations = Pick<
 export function readWindowEvidence(
   operations: EvidenceOperations,
   vault: string | null,
-  scan: WindowScan,
+  scan: Pick<WindowScan, "preferences" | "retired">,
   checkpoint: () => void = () => {},
 ): WindowEvidence {
   const days = operations.readEvidenceDays(vault, checkpoint);

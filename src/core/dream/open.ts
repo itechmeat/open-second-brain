@@ -26,7 +26,10 @@ export interface DreamPassGroup
 /** The operations group: the composers of what a pass, a scan and a status take from other modules. */
 export interface DreamOperationsGroup extends Pick<
   typeof import("./pass-operations.ts"),
-  "loadDreamOperations" | "loadDreamScanOperations" | "loadDreamStatusOperations"
+  | "loadDreamOperations"
+  | "loadDreamScanOperations"
+  | "loadDreamStatusOperations"
+  | "loadRestoreOperations"
 > {}
 
 /** The scan group: the scan of signals and rules. */
@@ -280,6 +283,12 @@ export interface DreamExecutorsGroup
     Pick<typeof import("./queue/constants.ts"), "RELEASE_EGRESS_REFUSED" | "RELEASE_SHADOW">,
     Pick<typeof import("./queue/decision-executor.ts"), "runDecisionExecutor"> {}
 
+/** The restore group: which rules the pass retired in error, and the run that brings them back. */
+export interface DreamRestoreGroup extends Pick<
+  typeof import("./restore-plan.ts"),
+  "RestoreNeedsStoreError" | "acceptRestore" | "applyRestore" | "planRestore"
+> {}
+
 /** The groups by the name of their method. */
 export interface DreamGroups {
   readonly pass: DreamPassGroup;
@@ -303,6 +312,7 @@ export interface DreamGroups {
   readonly diagnostics: DreamDiagnosticsGroup;
   readonly executor: DreamExecutorGroup;
   readonly executors: DreamExecutorsGroup;
+  readonly restore: DreamRestoreGroup;
 }
 
 /** The name of one group. */
@@ -346,6 +356,7 @@ export function openDream(): DreamHandle {
         loadDreamOperations: passOperations.loadDreamOperations,
         loadDreamScanOperations: passOperations.loadDreamScanOperations,
         loadDreamStatusOperations: passOperations.loadDreamStatusOperations,
+        loadRestoreOperations: passOperations.loadRestoreOperations,
       };
     },
     async scan(): Promise<DreamScanGroup> {
@@ -670,6 +681,15 @@ export function openDream(): DreamHandle {
         RELEASE_EGRESS_REFUSED: queueConstants.RELEASE_EGRESS_REFUSED,
         RELEASE_SHADOW: queueConstants.RELEASE_SHADOW,
         runDecisionExecutor: queueDecisionExecutor.runDecisionExecutor,
+      };
+    },
+    async restore(): Promise<DreamRestoreGroup> {
+      const restorePlan = await import("./restore-plan.ts");
+      return {
+        RestoreNeedsStoreError: restorePlan.RestoreNeedsStoreError,
+        acceptRestore: restorePlan.acceptRestore,
+        applyRestore: restorePlan.applyRestore,
+        planRestore: restorePlan.planRestore,
       };
     },
     async groups<K extends DreamGroupName>(...names: ReadonlyArray<K>): Promise<DreamGroupsOf<K>> {

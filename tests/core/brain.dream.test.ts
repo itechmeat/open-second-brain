@@ -279,6 +279,104 @@ describe("dream — stale-no-evidence retires confirmed pref", () => {
     expect(res.retired.map((r) => r.reason)).toContain("stale-no-evidence");
   });
 
+  // The window counts from the later of the last use and the confirmation.
+  // The default window is 90 days; the pass runs on 2026-08-01.
+  const WINDOW_CASES: ReadonlyArray<{
+    readonly what: string;
+    readonly confirmedAt: string | null;
+    readonly pinned?: true;
+    readonly outcome: "stays" | "retired" | "held by the pin";
+  }> = [
+    {
+      what: "an old use and a new confirmation",
+      confirmedAt: "2026-07-20T00:00:00Z",
+      outcome: "stays",
+    },
+    {
+      what: "an old use and a confirmation older than the window",
+      confirmedAt: "2026-05-01T00:00:00Z",
+      outcome: "retired",
+    },
+    { what: "an old use and no confirmation time", confirmedAt: null, outcome: "retired" },
+    {
+      what: "a pinned rule with an old use and an old confirmation",
+      confirmedAt: "2026-01-05T00:00:00Z",
+      pinned: true,
+      outcome: "held by the pin",
+    },
+    {
+      what: "a pinned rule with an old use and a new confirmation",
+      confirmedAt: "2026-07-20T00:00:00Z",
+      pinned: true,
+      outcome: "stays",
+    },
+  ];
+
+  function writeUsedRule(confirmedAt: string | null, pinned: boolean, overwrite = false): void {
+    writePreference(
+      vault,
+      {
+        slug: "used-once",
+        topic: "used-once",
+        principle: "A rule used once",
+        created_at: "2025-12-01T00:00:00Z",
+        unconfirmed_until: "2025-12-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: confirmedAt,
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        confidence: "low",
+        pinned,
+      },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+        overwrite,
+        ...(overwrite ? { authority: "human" as const } : {}),
+      },
+    );
+  }
+
+  function windowOutcome(): "stays" | "retired" | "held by the pin" {
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-08-01T00:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
+    if (res.retired.some((r) => r.reason === "stale-no-evidence")) return "retired";
+    expect(listPreferences()).toContain("pref-used-once.md");
+    const held = parseLogDay(vault, "2026-08-01").entries.some(
+      (e) => e.eventType === "retire" && e.body["blocked"] === "pinned",
+    );
+    return held ? "held by the pin" : "stays";
+  }
+
+  for (const { what, confirmedAt, pinned, outcome } of WINDOW_CASES) {
+    test(`the stale window: ${what}`, () => {
+      writeUsedRule(confirmedAt, pinned === true);
+      appendApplyEvidence(
+        vault,
+        { pref_id: "pref-used-once", artifact: "[[note]]", result: "applied", agent: "claude" },
+        { platformDirsEnv: processDirsEnv(), now: new Date("2026-01-10T00:00:00Z") },
+      );
+      expect(windowOutcome()).toBe(outcome);
+    });
+  }
+
+  test("the stale window starts anew when the owner confirms a rule again", () => {
+    writeUsedRule("2026-01-05T00:00:00Z", false);
+    appendApplyEvidence(
+      vault,
+      { pref_id: "pref-used-once", artifact: "[[note]]", result: "applied", agent: "claude" },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-01-10T00:00:00Z") },
+    );
+    writeUsedRule("2026-07-20T00:00:00Z", false, true);
+    expect(windowOutcome()).toBe("stays");
+  });
+
   test("superseding a retired topic uses a fresh slug so later retire does not collide", () => {
     writePreference(
       vault,

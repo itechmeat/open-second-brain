@@ -7,7 +7,7 @@
  * by the caller and keyed by vault-relative path.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 import {
@@ -23,7 +23,8 @@ import {
 import { resolveSkillsDir } from "../../config.ts";
 import { machineStateLocation } from "../../state/machine-state.ts";
 import { privateRegionSpans } from "../../redactor.ts";
-import { pathIsInside, posixRel } from "../../path-safety.ts";
+import { pathIsInside, posixRel, realVaultRelative } from "../../path-safety.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import {
   isBrainLogRel,
   isCompiledDigestRel,
@@ -276,6 +277,10 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * ingest summary; unless `asksQuotes` says that the caller asks
  * about them itself. Below local reach a page of a skill, or a rewrite of one,
  * is judged by that skill too ({@link skillKeepsPage}).
+ *
+ * Below local reach a page reached through a link inside the vault is judged
+ * at the place the link leads to as well ({@link linkedPlace}): the reader
+ * gets that file, and its path says what the spelled one does not.
  */
 export function isPathReadableAtReach(
   vault: string | null,
@@ -284,6 +289,55 @@ export function isPathReadableAtReach(
   frontmatterCache: FrontmatterCache,
   indexedTags: ReadonlyArray<string> = [],
   asksQuotes = false,
+): boolean {
+  if (!readableAt(vault, path, reach, frontmatterCache, indexedTags, asksQuotes)) return false;
+  if (vault === null || reach === TRANSPORT_REACH.local) return true;
+  const place = linkedPlace(vault, path);
+  return (
+    place === null ||
+    (place !== UNKNOWN_PLACE && readableAt(vault, place, reach, frontmatterCache, [], asksQuotes))
+  );
+}
+
+/** The answer of {@link linkedPlace} for a path that cannot be followed: no place judged open. */
+const UNKNOWN_PLACE = Symbol("unknown place");
+
+/**
+ * The vault-relative place the page at `path` leads to through links inside
+ * the vault, or `null` when that is the path itself or lies outside the
+ * vault, where the rules of its own path are all there is. A file of the
+ * brain has its place under `Brain/`, also where that is itself a link to
+ * another folder of the vault.
+ */
+export function linkedPlace(vault: string, path: string): string | null | typeof UNKNOWN_PLACE {
+  const rel = posixRel(path);
+  try {
+    const real = realVaultRelative(vault, rel);
+    const place = real === null ? null : underBrain(vault, real);
+    return place === rel ? null : place;
+  } catch {
+    return UNKNOWN_PLACE;
+  }
+}
+
+/** The real place `real` by its name under `Brain/` when that is a link to a folder it lies in. */
+function underBrain(vault: string, real: string): string {
+  const brain = lstatSync(join(vault, BRAIN_ROOT_REL), { throwIfNoEntry: false });
+  if (brain?.isSymbolicLink() !== true) return real;
+  const folder = realVaultRelative(vault, BRAIN_ROOT_REL);
+  return folder !== null && real.startsWith(`${folder}/`)
+    ? `${BRAIN_ROOT_REL}${real.slice(folder.length)}`
+    : real;
+}
+
+/** {@link isPathReadableAtReach} for the path as it is spelled. */
+function readableAt(
+  vault: string | null,
+  path: string,
+  reach: TransportReach,
+  frontmatterCache: FrontmatterCache,
+  indexedTags: ReadonlyArray<string>,
+  asksQuotes: boolean,
 ): boolean {
   if (vault !== null && !pathIsInside(join(vault, path), vault)) return false;
   if (reach !== TRANSPORT_REACH.local && (namesNotesUnsaid(path) || isStoreRecordPath(path))) {
@@ -427,13 +481,29 @@ function givesQuotes(vault: string, path: string, cache: FrontmatterCache): bool
  * is assumed of a caller that does not say: a page whose visibility cannot be
  * told is `null` then, the notes it repeats are held to the same, and so are a
  * page the product compiles from notes it does not mark ({@link namesNotesUnsaid})
- * and a page a withheld skill keeps ({@link skillKeepsPage}).
+ * and a page a withheld skill keeps ({@link skillKeepsPage}). A page behind a
+ * link is then judged at the place it leads to as well ({@link linkedPlace}).
  */
 export function sendableVisibility(
   vault: string | null,
   path: string,
   cache: FrontmatterCache,
   leavesMachine = true,
+): ReadonlyArray<string> | null {
+  const own = sendableAt(vault, path, cache, leavesMachine);
+  if (own === null || vault === null || !leavesMachine) return own;
+  const place = linkedPlace(vault, path);
+  if (place === null) return own;
+  const linked = place === UNKNOWN_PLACE ? null : sendableAt(vault, place, cache, leavesMachine);
+  return linked === null ? null : [...new Set([...own, ...linked])];
+}
+
+/** {@link sendableVisibility} for the path as it is spelled. */
+function sendableAt(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+  leavesMachine: boolean,
 ): ReadonlyArray<string> | null {
   if (leavesMachine && namesNotesUnsaid(path)) return null;
   const entry = readCachedFrontmatterEntry(cache, vault, path);

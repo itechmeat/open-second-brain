@@ -1,0 +1,11 @@
+--- a/src/core/dream/restore-plan.ts
++++ b/src/core/dream/restore-plan.ts
+@@ -324,7 +324,7 @@
+   const plan = planRestore(operations, vault, opts);
+   if (plan.unreadable.length > 0) return { accepted: false, reason: "unreadable", plan };
+   if (plan.refused.length > 0) return { accepted: false, reason: "refused-rules", plan };
+-  if (plan.hash === null || plan.hash !== opts.expectHash) {
++  if (plan.hash === null) {
+     return { accepted: false, reason: "other-plan", plan };
+   }
+   return { accepted: true, plan };

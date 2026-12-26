@@ -4,7 +4,7 @@
  * may not see, by no line, number, heading, count or checksum.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -325,33 +325,47 @@ test("a memory that lives in the store is read by its page, and an old file does
   }
 });
 
-test("a switched machine answers for a page below Brain from its store alone", async () => {
-  const lane = makeLaneEnv("store", "read-note-lane-");
-  try {
-    const { vault, env } = lane;
-    const held = "Brain/entities/ann.md";
-    const missing = ["entities/bob", "preferences/pref-gone", "My Notes/x"].map(
-      (name) => `Brain/${name}.md`,
-    );
-    writeLanePage(vault, join(vault, held), { title: "Ann" }, "new words\n");
-    // The files of the tree the machine left behind.
-    for (const path of [held, ...missing]) {
-      mkdirSync(dirname(join(vault, path)), { recursive: true });
-      writeFileSync(join(vault, path), "---\ntitle: x\n---\nold words\n");
-    }
-    const target = { vault, configPath: env.configPath };
-    for (const server of [
-      new MCPServer(target, { reach: TRANSPORT_REACH.local }),
-      new MCPServer(target),
-    ]) {
-      const { content } = await read(server, { path: held });
-      expect(content).toContain("new words");
-      expect(content).not.toContain("old words");
-      for (const path of missing) {
-        expect(await refusal(server, { path })).toContain("target_missing");
+test.each(["a folder", "a link"])(
+  "a switched machine answers for a page below Brain from its store alone, Brain is %s",
+  async (brain) => {
+    const lane = makeLaneEnv("store", "read-note-lane-");
+    try {
+      const { vault, env } = lane;
+      if (brain === "a link") {
+        renameSync(join(vault, "Brain"), join(vault, "Memoire"));
+        symlinkSync(join(vault, "Memoire"), join(vault, "Brain"), "junction");
+        // Only the store holds this one.
+        writeLanePage(vault, join(vault, "Brain/entities/neuf.md"), { title: "N" }, "stored\n");
       }
+      const held = "Brain/entities/ann.md";
+      const missing = ["entities/bob", "preferences/pref-gone", "My Notes/x"].map(
+        (name) => `Brain/${name}.md`,
+      );
+      writeLanePage(vault, join(vault, held), { title: "Ann" }, "new words\n");
+      // The files of the tree the machine left behind.
+      for (const path of [held, ...missing]) {
+        mkdirSync(dirname(join(vault, path)), { recursive: true });
+        writeFileSync(join(vault, path), "---\ntitle: x\n---\nold words\n");
+      }
+      const target = { vault, configPath: env.configPath };
+      for (const server of [
+        new MCPServer(target, { reach: TRANSPORT_REACH.local }),
+        new MCPServer(target),
+      ]) {
+        const { content } = await read(server, { path: held });
+        expect(content).toContain("new words");
+        expect(content).not.toContain("old words");
+        for (const path of missing) {
+          expect(await refusal(server, { path })).toContain("target_missing");
+        }
+      }
+      if (brain === "a link") {
+        const here = new MCPServer(target, { reach: TRANSPORT_REACH.local });
+        const { content } = await read(here, { path: "Brain/entities/neuf.md" });
+        expect(content).toContain("stored");
+      }
+    } finally {
+      lane.cleanup();
     }
-  } finally {
-    lane.cleanup();
-  }
-});
+  },
+);

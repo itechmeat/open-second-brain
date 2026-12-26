@@ -33,6 +33,7 @@ const ROWS = [
   "stateOnly",
   "strikeGate",
   "stateAsOne",
+  "restoreMatches",
 ] as const;
 
 describe("rule lifecycle conformance replay", () => {

@@ -20,10 +20,16 @@
 
 import { join } from "node:path";
 
+import type { BrainRetiredReason } from "../brain/types.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
-import { readStoreEntities, type StorePreference } from "../store/read/store-entities.ts";
+import {
+  lookAtStoreEntities,
+  readStoreEntities,
+  type StoreEntities,
+  type StorePreference,
+} from "../store/read/store-entities.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 
@@ -52,6 +58,36 @@ export function storePreferenceEntry(
 /** Whether the fold's preference is retired. */
 export function isRetiredEntry(entry: StorePreference): boolean {
   return entry.state.fields["status"] === "retired";
+}
+
+/**
+ * Whether the store of a store-only machine holds a rule the pass retired for
+ * want of a use, so that a restore could be asked for: the one look that tells
+ * whether its plan is worth loading. A store that cannot be read answers no.
+ */
+export function holdsRuleRetiredUnused(vault: string | null, configPath: string): boolean {
+  try {
+    if (!preferencesStoreOnly(vault, configPath)) return false;
+    // The doctor asks, which writes nothing: no file of another machine is marked as seen.
+    return [...ruleEntriesOf(lookAtStoreEntities(configPath)).values()].some(
+      (entry) => isRetiredEntry(entry) && RETIRED_UNUSED.has(retiredReason(entry)),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The reasons of a retirement a later use can undo. */
+const RETIRED_UNUSED: ReadonlySet<unknown> = new Set<BrainRetiredReason>([
+  "stale-no-evidence",
+  "expired-unconfirmed",
+]);
+
+/** What the record that retired the rule says of why: the field can hold a word of another life. */
+export function retiredReason({ state }: StorePreference): unknown {
+  const record = state.history.find((each) => each.id === state.fieldWinners["status"]);
+  const said = record?.body["fields"] as Readonly<Record<string, unknown>> | undefined;
+  return { ...state.fields, ...said }["retired_reason"];
 }
 
 /**
@@ -117,8 +153,12 @@ export function preferenceLockTarget(
  * {@link storePreferenceEntry} for each.
  */
 export function storePreferenceEntries(configPath?: string): ReadonlyMap<string, StorePreference> {
+  return ruleEntriesOf(readStoreEntities(configPath));
+}
+
+function ruleEntriesOf(entities: StoreEntities | null): ReadonlyMap<string, StorePreference> {
   const found = new Map<string, StorePreference>();
-  for (const [id, entry] of readStoreEntities(configPath)?.preferences ?? []) {
+  for (const [id, entry] of entities?.preferences ?? []) {
     if (entry.state.exists && id.startsWith("pref-")) found.set(id.slice("pref-".length), entry);
   }
   return new Map([...found.keys()].toSorted().map((slug) => [slug, found.get(slug)!]));

@@ -1,6 +1,6 @@
 --- a/src/core/store-engine/clock.ts
 +++ b/src/core/store-engine/clock.ts
-@@ -49,7 +49,7 @@
+@@ -50,7 +50,7 @@
    }
    const clock = parseClock(text);
    if (clock === null) throw new StoreClockDamagedError(path);

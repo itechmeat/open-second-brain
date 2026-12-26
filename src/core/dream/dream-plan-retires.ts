@@ -4,8 +4,8 @@
  * One reason to change: when a preference has outlived its usefulness.
  * Two clocks drive it — an unconfirmed pref that ran past
  * `unconfirmed_until`, and a confirmed/quarantine pref whose last evidence
- * is older than the stale window. A pinned pref never actually retires;
- * it records a `retain-pinned` decision instead.
+ * and confirmation are both older than the stale window. A pinned pref never
+ * actually retires; it records a `retain-pinned` decision instead.
  *
  * Reads the post-refresh shape where one exists, so a pref promoted in
  * THIS run is judged on the counters this run is about to write, not the
@@ -42,59 +42,76 @@ export function planAutoRetires(
     // Already planned to retire (rebutted)? Skip.
     if (plan.retires.some((r) => r.slug === slug)) continue;
 
-    // Use the refreshed status/confirmed_at if available — a pref
-    // promoted to confirmed in THIS run should be eligible for stale
-    // retire only if its (yet-to-be-refreshed) last_evidence_at is
-    // actually old. We branch on the post-refresh shape.
-    const refreshed = refresh.updated.get(slug);
-    const effectiveStatus = refreshed ? refreshed.status : rec.pref.status;
-
-    if (effectiveStatus === BRAIN_PREFERENCE_STATUS.unconfirmed) {
-      const deadline = Date.parse(rec.pref.unconfirmed_until);
-      if (Number.isFinite(deadline) && now.getTime() > deadline) {
-        recordRetire(plan, refresh, rec.pref, slug, BRAIN_RETIRED_REASON.expiredUnconfirmed, false);
-      }
-      continue;
-    }
-
-    // Confirmed/quarantine → stale-no-evidence check. Quarantine
-    // is "still active" (design summary §20) so the time-based decay
-    // applies to it identically — a pref sitting idle with no
-    // evidence eventually retires whether confidence was healthy or
-    // probationary at the time the clock ran out.
-    if (
-      effectiveStatus !== BRAIN_PREFERENCE_STATUS.confirmed &&
-      effectiveStatus !== BRAIN_PREFERENCE_STATUS.quarantine
-    ) {
-      continue;
-    }
-
-    // Belief lifecycle suite (A4): a low-recall superseded ancestor
-    // decays on the accelerated window so it leaves the working set
-    // faster than a live memory. Non-superseded / well-used prefs keep
-    // the normal window, so a vault with no chains is byte-identical.
-    const chainDecay = isLowRecallSupersededAncestor({
-      supersededBy: rec.supersededBy,
-      appliedCount: refreshed ? refreshed.applied_count : rec.pref.applied_count,
-    });
-    const staleDays = effectiveStaleThresholdDays(chainDecay, cfg.retire.stale_evidence_days);
-
-    // Confirmed with no evidence at all? Shouldn't happen, but
-    // gate on the same staleness rule using `confirmed_at`. We
-    // measure from confirmation in that case (cheaper than a
-    // hand-crafted invariant check). An empty string counts as absent,
-    // same as a missing field.
-    const effectiveLastEvidence = refreshed
-      ? refreshed.last_evidence_at
-      : rec.pref.last_evidence_at;
-    const effectiveConfirmedAt = refreshed ? refreshed.confirmed_at : rec.pref.confirmed_at;
-    const since = effectiveLastEvidence ? effectiveLastEvidence : effectiveConfirmedAt;
-    if (!since) continue;
-
-    if (daysBetween(Date.parse(since), now.getTime()) > staleDays) {
-      recordRetire(plan, refresh, rec.pref, slug, BRAIN_RETIRED_REASON.staleNoEvidence, chainDecay);
-    }
+    // Use the refreshed shape if available — a pref promoted to confirmed
+    // in THIS run should be eligible for stale retire only if its
+    // (yet-to-be-refreshed) last_evidence_at is actually old.
+    const due = autoRetirement(
+      refresh.updated.get(slug) ?? rec.pref,
+      rec.supersededBy,
+      cfg,
+      now.getTime(),
+    );
+    if (due !== null) recordRetire(plan, refresh, rec.pref, slug, due.reason, due.chainDecay);
   }
+}
+
+/** What the clock reads of a rule. */
+export type AgingRule = Pick<
+  BrainPreference,
+  "status" | "unconfirmed_until" | "confirmed_at" | "last_evidence_at" | "applied_count"
+>;
+
+/** Why the pass retires `rule` at `nowMs` for its age, or `null` when it keeps it. */
+export function autoRetirement(
+  rule: AgingRule,
+  supersededBy: string | null,
+  cfg: BrainConfig,
+  nowMs: number,
+): { readonly reason: BrainRetiredReason; readonly chainDecay: boolean } | null {
+  if (rule.status === BRAIN_PREFERENCE_STATUS.unconfirmed) {
+    const deadline = Date.parse(rule.unconfirmed_until);
+    return Number.isFinite(deadline) && nowMs > deadline
+      ? { reason: BRAIN_RETIRED_REASON.expiredUnconfirmed, chainDecay: false }
+      : null;
+  }
+
+  // Confirmed/quarantine → stale-no-evidence check. Quarantine
+  // is "still active" (design summary §20) so the time-based decay
+  // applies to it identically — a pref sitting idle with no
+  // evidence eventually retires whether confidence was healthy or
+  // probationary at the time the clock ran out.
+  if (
+    rule.status !== BRAIN_PREFERENCE_STATUS.confirmed &&
+    rule.status !== BRAIN_PREFERENCE_STATUS.quarantine
+  ) {
+    return null;
+  }
+
+  // Belief lifecycle suite (A4): a low-recall superseded ancestor
+  // decays on the accelerated window so it leaves the working set
+  // faster than a live memory. Non-superseded / well-used prefs keep
+  // the normal window, so a vault with no chains is byte-identical.
+  const chainDecay = isLowRecallSupersededAncestor({
+    supersededBy,
+    appliedCount: rule.applied_count,
+  });
+  const staleDays = effectiveStaleThresholdDays(chainDecay, cfg.retire.stale_evidence_days);
+
+  const since = windowStart(rule);
+  return since && daysBetween(Date.parse(since), nowMs) > staleDays
+    ? { reason: BRAIN_RETIRED_REASON.staleNoEvidence, chainDecay }
+    : null;
+}
+
+/**
+ * When the stale window of a rule starts: the later of its last use and its
+ * confirmation, so a rule confirmed again has the whole window before it. An
+ * empty string counts as absent, same as a missing field.
+ */
+function windowStart(rule: AgingRule): string | null {
+  const { last_evidence_at: used, confirmed_at: confirmed } = rule;
+  if (!used) return confirmed;
+  return confirmed && Date.parse(confirmed) > Date.parse(used) ? confirmed : used;
 }
 
 /**

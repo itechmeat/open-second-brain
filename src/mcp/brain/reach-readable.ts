@@ -84,6 +84,7 @@ import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.
 import {
   isPathOwnerVisible,
   isPathReadableAtReach,
+  linkedPlace,
   quotedNotesReadable,
   rewriteShown,
   storedMemoryPageText,
@@ -1129,7 +1130,7 @@ export function readableAtContextReachOrUndefined(
       (reach === TRANSPORT_REACH.local || rewriteShown(vault, meta)) &&
       (asksQuotes || quotedNotesReadable(vault, meta, reach, cache)),
   );
-  return (rel) => {
+  const judged: ReadablePredicate = (rel) => {
     const path = resolve(root, rel);
     if (!pathIsInside(path, root)) return false;
     const page = lanePageAt(root, vault, path, configPath);
@@ -1142,6 +1143,14 @@ export function readableAtContextReachOrUndefined(
       return false;
     }
     return inVault(rel);
+  };
+  if (reach === TRANSPORT_REACH.local) return judged;
+  // The store is asked for the entry at the place a link leads to as well:
+  // the file there may be a frozen predecessor of a private one.
+  return (rel) => {
+    if (!judged(rel)) return false;
+    const place = linkedPlace(root, rel);
+    return place === null || (typeof place === "string" && judged(place));
   };
 }
 
@@ -1194,7 +1203,9 @@ export function storedPageText(ctx: ServerContext): (rel: string) => string | nu
   const cache: FrontmatterCache = new Map();
   const configPath = ctx.configPath ?? undefined;
   const root = resolve(ctx.vault);
-  return (rel) => {
+  return (asked) => {
+    const place = linkedPlace(root, asked);
+    const rel = typeof place === "string" ? place : asked;
     const path = resolve(root, rel);
     if (!underBrain(root, path)) return undefined;
     const mode = storeOnlyMode({ vault: ctx.vault, ...(configPath ? { configPath } : {}) });

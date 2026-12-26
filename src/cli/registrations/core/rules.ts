@@ -84,6 +84,11 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
           "Hold back from About me the person rules that name a project or hold machine text",
           [flag("dry-run", "boolean")],
         ),
+        command(
+          "restore",
+          "List the rules the pass retired before a use of them had arrived; --apply brings them back, as the owner",
+          [flag("apply", "boolean"), flag("expect-hash", "string")],
+        ),
       ],
     ),
   },

@@ -4,7 +4,7 @@ import {
   matchEvidenceForSlug,
   type CollectEvidenceOptions,
 } from "./evidence.ts";
-import { logDayReader } from "../audit/log-days.ts";
+import { logDayReader, storeLogDaysReport } from "../audit/log-days.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 
 export interface EvidenceDay {
@@ -16,14 +16,34 @@ export interface EvidenceDay {
 export function readEvidenceDays(
   vault: string | null,
   checkpoint: () => void = () => {},
+  configPath?: string,
 ): EvidenceDay[] {
-  const log = logDayReader(vault, { eventTypes: EVIDENCE_LOG_EVENTS });
+  const log = logDayReader(vault, {
+    eventTypes: EVIDENCE_LOG_EVENTS,
+    ...(configPath !== undefined ? { configPath } : {}),
+  });
   const days: EvidenceDay[] = [];
   for (const date of log.dates) {
     checkpoint();
     days.push({ date, entries: log.day(date).entries });
   }
   return days;
+}
+
+/**
+ * {@link readEvidenceDays} of a store, with the parts of its log that could
+ * not be read: for a caller that decides by what is not there.
+ */
+export function readStoreEvidence(
+  vault: string | null,
+  configPath: string,
+): {
+  readonly days: ReadonlyArray<EvidenceDay>;
+  readonly unreadable: ReadonlyArray<string>;
+  /** Whether a use was left out because its text has not arrived. */
+  readonly skippedPending: boolean;
+} {
+  return storeLogDaysReport(vault, { configPath, eventTypes: EVIDENCE_LOG_EVENTS });
 }
 
 /** Sorted list of `YYYY-MM-DD` log days actually on disk, newest first. */

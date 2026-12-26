@@ -1,4 +1,17 @@
-export { identityOfStats, pathIdentity, sameDevIno, sameIdentity } from "./fs-identity.ts";
+export {
+  ensureFolderForOwner,
+  fdIdentity,
+  giveMovedFile,
+  giveNewFile,
+  identityOfStats,
+  makeFolderForOwner,
+  makeFoldersForOwner,
+  openForOwner,
+  placeOfOpen,
+  pathIdentity,
+  sameDevIno,
+  sameIdentity,
+} from "./fs-identity.ts";
 export type { FileIdentity } from "./fs-identity.ts";
 export {
   RACY_WINDOW_MS,

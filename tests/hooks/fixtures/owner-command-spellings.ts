@@ -10,6 +10,8 @@
 export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "view", "accept", "--apply"],
   ["o2b", "brain", "rules", "classify"],
+  ["o2b", "brain", "rules", "restore", "--apply"],
+  ["o2b", "brain", "forget-source", "--folder", "--confirm"],
   ["o2b", "brain", "repair", "undo"],
   ["o2b", "brain", "repair", "withdraw"],
   ["o2b", "brain", "standing-rules", "set"],
