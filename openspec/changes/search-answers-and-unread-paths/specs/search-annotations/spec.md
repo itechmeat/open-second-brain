@@ -1,13 +1,12 @@
+## Purpose
+
+How the properties and the comments of notes are listed for a search, and what of them a caller on another machine is told.
+
 ## ADDED Requirements
 
 ### Requirement: The properties that can be filtered by are listed
 
-`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. The count of a value SHALL equal the number of pages the property filter of a search admits for it, except that a note that was deleted since the last refresh or cannot be read SHALL NOT be counted. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
-
-#### Scenario: Two states
-
-- **WHEN** three pages have `status: done` and two have `status: open`
-- **THEN** the counts are 3 and 2, and a search filtered by each value returns those pages
+`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
 
 #### Scenario: A smallest count
 
@@ -19,15 +18,24 @@
 - **WHEN** one of the three pages is withheld from the caller
 - **THEN** the count of `done` is 2, and nothing states that a page is missing
 
-#### Scenario: An edit before the next refresh
-
-- **WHEN** a note was edited after the last refresh of the index and the owner's machine asks
-- **THEN** the count of each value still equals the pages the filter of a search admits for it
-
 #### Scenario: A wrong argument
 
 - **WHEN** the smallest count is not a positive whole number
 - **THEN** the call is refused and names the argument
+
+### Requirement: A listed count is the count of the filter
+
+The count of a value in the list of properties SHALL equal the number of pages the property filter of a search admits for it, except that a note that was deleted since the last refresh or cannot be read SHALL NOT be counted.
+
+#### Scenario: Two states
+
+- **WHEN** three pages have `status: done` and two have `status: open`
+- **THEN** the counts are 3 and 2, and a search filtered by each value returns those pages
+
+#### Scenario: An edit before the next refresh
+
+- **WHEN** a note was edited after the last refresh of the index and the owner's machine asks
+- **THEN** the count of each value still equals the pages the filter of a search admits for it
 
 ### Requirement: A private value is not told to another machine
 

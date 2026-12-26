@@ -1,5 +1,9 @@
 # shared-process-switch
 
+## Purpose
+
+How the shared server process is switched on, and which commands never join it.
+
 ## ADDED Requirements
 
 ### Requirement: Every launcher reads the switch alike

@@ -1,5 +1,9 @@
 # Spec delta
 
+## Purpose
+
+How one document keeps one source page however its path is written, and how it is found again to be updated or forgotten.
+
 ## ADDED Requirements
 
 ### Requirement: One document has one source page

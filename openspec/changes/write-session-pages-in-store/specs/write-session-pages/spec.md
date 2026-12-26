@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+Where the page of a write session is kept, and what happens to a file that an earlier release left in the vault.
+
 ## ADDED Requirements
 
 ### Requirement: The page of a write session is a page of its lane

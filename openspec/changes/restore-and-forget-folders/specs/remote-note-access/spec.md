@@ -1,5 +1,9 @@
 # remote-note-access
 
+## Purpose
+
+What a caller on another machine may delete or overwrite of a page it cannot see whole, and which file of a linked path decides.
+
 ## ADDED Requirements
 
 ### Requirement: A part that is not shown is not deleted

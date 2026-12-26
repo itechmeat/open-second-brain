@@ -23,7 +23,7 @@ An item SHALL have one kind of `question`, `approval`, `action` or `notice`, a s
 - **THEN** the item is recorded with the details as given, and the pages draw the heading and show the image and the tag as text
 
 #### Scenario: Details with a comparison
-- **WHEN** an agent raises an item whose details hold `x<y`, `a<b and b<c`, or the two lines `Check if x<y before merging` and `Otherwise a > b fails`
+- **WHEN** an agent raises an item whose details hold `x<y`, `a<b and b<c`, `a<! b`, the two lines `Check if x<y before merging` and `Otherwise a > b fails`, or the two lines `<img` and `src=x>`
 - **THEN** the item is recorded with the details as given
 
 #### Scenario: Details with a small table
@@ -41,6 +41,14 @@ An item SHALL have one kind of `question`, `approval`, `action` or `notice`, a s
 ### Requirement: Item texts are bounded
 
 Characters SHALL be counted as Unicode code points, and a line break is any character of the board's one rule. An item text outside its limit SHALL be refused with reason `invalid` naming the field: `summary` 1 to 120, no line break; `details` 1 to 1500 (`null` in an edit clears it); `meanwhile` 1 to 200, no line break; `deadline` a calendar date `YYYY-MM-DD`; `key` 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit.
+
+#### Scenario: A line break of the board's rule
+- **WHEN** an agent raises an item whose summary, meanwhile text or work line holds U+2028, U+2029, U+0085, a vertical tab or a form feed
+- **THEN** the call is refused with reason `invalid` naming the field; a record from another machine that holds one in such a field is shown with the break collapsed on every surface
+
+#### Scenario: Details too long
+- **WHEN** details have 1501 characters
+- **THEN** the call is refused with reason `invalid` naming `details`
 
 #### Scenario: A date that does not exist
 - **WHEN** an agent raises an item with `deadline` `2026-02-30`
@@ -64,9 +72,9 @@ A `change_text` that, after both ends are trimmed, has other than 1 to 140 code 
 
 A line break SHALL be `\n`, `\r`, U+2028, U+2029, U+0085, a vertical tab or a form feed, for every one-line field: such a field SHALL be refused when it holds one at a write, and a record that holds one SHALL be shown with the break collapsed.
 
-#### Scenario: A line break of the board's rule
-- **WHEN** an agent raises an item whose summary, meanwhile text or work line holds U+2028, U+2029, U+0085, a vertical tab or a form feed
-- **THEN** the call is refused with reason `invalid` naming the field; a record from another machine that holds one in such a field is shown with the break collapsed on every surface
+#### Scenario: The page reads the same characters
+- **WHEN** the pulse page draws a one-line field and a details text that each hold one of these characters
+- **THEN** the field stands on one line with a space in the place of the break, and the details stand on two lines
 
 ### Requirement: The limit of a summary binds new writes only
 

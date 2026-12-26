@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+What a merge of two rules must name before it drops a detail that only one of them holds.
+
 ## ADDED Requirements
 
 ### Requirement: A merge names every detail it would lose

@@ -1,5 +1,9 @@
 # note-revision-guard Specification Delta
 
+## Purpose
+
+How a write names the revision of the note it is based on, so that a later text is never overwritten unseen.
+
 ## ADDED Requirements
 
 ### Requirement: A write can name the revision it is based on

@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+How two entities that look alike are recorded as different, and what respects that record.
+
 ## ADDED Requirements
 
 ### Requirement: A pair can be recorded as not the same

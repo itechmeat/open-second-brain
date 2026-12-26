@@ -1,5 +1,9 @@
 # note-write-lock Specification Delta
 
+## Purpose
+
+How several writers of one note on one machine take turns, so that no applied write is lost and a busy note is refused with nothing written.
+
 ## ADDED Requirements
 
 ### Requirement: An applied write of a note stays

@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+Which commands and settings are the owner's alone, how the program tells that the owner runs one, and what a refused caller is told.
+
 ## ADDED Requirements
 
 ### Requirement: The program checks who runs an owner's verb

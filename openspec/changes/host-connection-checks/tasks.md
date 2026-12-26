@@ -43,4 +43,4 @@ Slices 1 to 4 can be built side by side, 2 and 3 by one builder because both cha
 - [x] 7.1 The files each hook, the start of a session, the tool server and `o2b update` load are those of the base.
 - [x] 7.2 `docs/cli-reference.md`, `install.md`, `docs/catalog/setup.json` within the size of the index, the flag `json` of `doctor` in `src/cli/registrations/core/install.ts`, `CHANGELOG.md` under Unreleased.
 - [x] 7.3 The generated files by their commands.
-- [ ] 7.4 By hand: an update over ssh on a Mac with an older watch service; a setup of one real host.
+- [ ] 7.4 By hand: an update over ssh on a Mac with an older watch service; a setup of one real host. (No record of either is in the repository; the tests of the capability run both against stand-ins.)

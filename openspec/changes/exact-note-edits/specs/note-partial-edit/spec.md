@@ -1,5 +1,9 @@
 # note-partial-edit Specification Delta
 
+## Purpose
+
+How one section or one passage of a note is edited without sending the whole page.
+
 ## ADDED Requirements
 
 ### Requirement: A section can be edited by its heading

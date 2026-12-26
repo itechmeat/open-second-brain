@@ -1,5 +1,9 @@
 # rule-restore
 
+## Purpose
+
+How rules that an earlier nightly pass retired by mistake are found and brought back.
+
 ## ADDED Requirements
 
 ### Requirement: Only a retirement made without what the pass had not seen is restored

@@ -1,5 +1,9 @@
 # Spec Delta: read-only-seat
 
+## Purpose
+
+What a tool server started to read only offers and refuses, and how a host is set up with one.
+
 ## ADDED Requirements
 
 ### Requirement: A server started to read only writes nothing

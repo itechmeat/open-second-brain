@@ -31,4 +31,4 @@
 
 ## 4. Open
 
-- [ ] 4.1 Merge the change into `main`.
+- [x] 4.1 Merge the change into `main`.

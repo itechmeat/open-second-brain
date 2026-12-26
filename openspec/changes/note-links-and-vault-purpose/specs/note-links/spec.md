@@ -1,5 +1,9 @@
 # note-links
 
+## Purpose
+
+How the links between notes are listed in both directions and followed from one note to another, within what the caller may read.
+
 ## ADDED Requirements
 
 ### Requirement: Linked notes in both directions

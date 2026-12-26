@@ -1,5 +1,9 @@
 # session-checkout-state Specification Delta
 
+## Purpose
+
+What digests and handoffs record about the state of a checkout, how private that record is, and how the next session learns what has moved.
+
 ## ADDED Requirements
 
 ### Requirement: Digests and handoffs record the state of the checkout
@@ -32,7 +36,7 @@ The repository SHALL be stored as its project name with a fingerprint of its rem
 
 ### Requirement: The session start says what moved
 
-Where the block of a session start shows a digest or a handoff that records its checkout, it SHALL say before the next steps how the present checkout differs from the recorded one: the same commit, another branch, another commit, a commit this checkout does not hold, named files that are gone, or a record of another device. It SHALL look for a named file only when the record is of this device and the present branch and names the file by an absolute path. It SHALL state no cause of a difference. A record without these values SHALL lead to no such line.
+Where the block of a session start shows a digest or a handoff that records its checkout, it SHALL say before the next steps how the present checkout differs from the recorded one: the same commit, another branch, another commit, a commit this checkout does not hold, named files that are gone, or a record of another device. It SHALL state no cause of a difference. A record without these values SHALL lead to no such line.
 
 #### Scenario: Nothing moved
 - **WHEN** a digest was stamped on `main` at `abc1234` and the session starts on `main` at `abc1234`
@@ -58,13 +62,25 @@ Where the block of a session start shows a digest or a handoff that records its 
 - **WHEN** the newest digest was written outside a repository
 - **THEN** the block shows it and says nothing about the checkout
 
-### Requirement: A handoff names its session and its project
+### Requirement: A named file is looked for only where it was named
 
-`o2b brain handoff` SHALL store the session id the transcript names, unless the caller gives one. For a transcript that names none, and for the log of a subagent, which names its parent's session, it SHALL store the name of the file without its extension. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder. Where the transcript names no folder, the project and the checkout of the folder the command runs in SHALL fill a page that holds neither, and SHALL replace nothing a page holds.
+The block SHALL look for a named file only when the record is of this device and the present branch and names the file by an absolute path.
+
+#### Scenario: A record of another branch
+- **WHEN** a digest of another branch names a file by an absolute path and the file is gone
+- **THEN** the block says nothing about the file
+
+### Requirement: A handoff names its session
+
+`o2b brain handoff` SHALL store the session id the transcript names, unless the caller gives one. For a transcript that names none, and for the log of a subagent, which names its parent's session, it SHALL store the name of the file without its extension.
 
 #### Scenario: A handoff written from a transcript file
 - **WHEN** a handoff is written from a transcript that names session `s-1`
 - **THEN** its session id is `s-1`, and the digest and the events of `s-1` belong to the same session
+
+### Requirement: A handoff names its project
+
+A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder. Where the transcript names no folder, the project and the checkout of the folder the command runs in SHALL fill a page that holds neither, and SHALL replace nothing a page holds.
 
 #### Scenario: A session that ended a second time outside a repository
 - **WHEN** a session leaves a handoff from a repository and, later that day, another from a folder that is none

@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+How the state of a rule is read from its records: retirement and return, the reason shown for it, the deadline of a trial, and the repair of states that disagree.
+
 ## ADDED Requirements
 
 ### Requirement: The state of a rule is read as one thing

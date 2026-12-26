@@ -1,5 +1,9 @@
 # session-start-cost Specification Delta
 
+## Purpose
+
+What the start of a session may cost, and that a cheaper reading returns the same records.
+
 ## ADDED Requirements
 
 ### Requirement: The search for the last dream digest lists the log folder once

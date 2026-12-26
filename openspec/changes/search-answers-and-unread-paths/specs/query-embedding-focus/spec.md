@@ -1,3 +1,7 @@
+## Purpose
+
+Which part of a long query is embedded for the search by meaning, and how the shortening is reported.
+
 ## ADDED Requirements
 
 ### Requirement: A long query is embedded by its question

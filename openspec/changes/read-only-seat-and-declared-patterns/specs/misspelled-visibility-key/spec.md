@@ -1,5 +1,9 @@
 # Spec Delta: misspelled-visibility-key
 
+## Purpose
+
+How a key that is nearly `visibility` is recognised, so that a page meant to be private is not left open by a slip of spelling.
+
 ## ADDED Requirements
 
 ### Requirement: A near miss of the visibility key is refused by name

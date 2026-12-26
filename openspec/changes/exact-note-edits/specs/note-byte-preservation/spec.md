@@ -1,5 +1,9 @@
 # note-byte-preservation Specification Delta
 
+## Purpose
+
+What of a page's bytes an edit through the note tools leaves as it was.
+
 ## ADDED Requirements
 
 ### Requirement: An edit keeps the line ends of the page

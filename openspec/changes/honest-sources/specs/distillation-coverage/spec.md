@@ -1,5 +1,9 @@
 # Spec delta
 
+## Purpose
+
+What a distillation reports about the parts of its source it cites, and what is said where nothing could be counted.
+
 ## ADDED Requirements
 
 ### Requirement: A distillation reports what it cites

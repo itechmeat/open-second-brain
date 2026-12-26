@@ -47,4 +47,4 @@ One pull request.
 ## 5. Checks
 
 - [x] 5.1 Types, lint, format, the affected tests, the load pins and the command surface snapshot.
-- [ ] 5.2 The whole suite in its four parts.
+- [x] 5.2 The whole suite in its four parts. (Run whole on Linux, Windows and macOS in the complete run of the release 2.7.0.)

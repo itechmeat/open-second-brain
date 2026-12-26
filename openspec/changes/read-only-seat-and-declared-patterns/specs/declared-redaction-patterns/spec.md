@@ -1,5 +1,9 @@
 # Spec Delta: declared-redaction-patterns
 
+## Purpose
+
+How the owner declares words of their own that are hidden before a text is stored or leaves the machine, and what such a list can never weaken.
+
 ## ADDED Requirements
 
 ### Requirement: The owner declares words that are hidden

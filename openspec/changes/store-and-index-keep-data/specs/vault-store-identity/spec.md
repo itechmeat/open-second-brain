@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+How a vault and its items are recognised across machines when a brain moves into its store, so that nothing is imported twice.
+
 ## ADDED Requirements
 
 ### Requirement: One rule tells the id of a vault

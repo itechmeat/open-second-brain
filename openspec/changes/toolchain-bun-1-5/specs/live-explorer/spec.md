@@ -1,5 +1,9 @@
 # Spec Delta: live-explorer
 
+## Purpose
+
+How `o2b brain explore --live` serves its page: what it does when its port is taken, and what a visitor sees when the graph page fails.
+
 ## ADDED Requirements
 
 ### Requirement: A taken port is named and never shared

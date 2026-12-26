@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+How the time of an event given with a signal is read: exactly, or refused.
+
 ## ADDED Requirements
 
 ### Requirement: The date of a signal is taken exactly or refused

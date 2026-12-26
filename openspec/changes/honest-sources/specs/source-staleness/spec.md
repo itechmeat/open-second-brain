@@ -1,5 +1,9 @@
 # Spec delta
 
+## Purpose
+
+How a source page whose document has changed since it was read is found and reported.
+
 ## ADDED Requirements
 
 ### Requirement: A changed source is reported

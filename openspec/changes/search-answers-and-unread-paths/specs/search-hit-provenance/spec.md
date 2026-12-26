@@ -1,3 +1,7 @@
+## Purpose
+
+What a search hit says about where in its page the match stands and when its text is from.
+
 ## ADDED Requirements
 
 ### Requirement: A hit names the section of its match

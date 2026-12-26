@@ -90,7 +90,7 @@ After a restart the update SHALL read the state again and say "restarted" only w
 - **WHEN** the manager accepts the restart but the old process still runs, or the new one names the old version
 - **THEN** the update says the restart did not take and names the command to run
 
-#### Scenario: Loads that fail after the stop on macOS
+#### Scenario: A load that fails after the stop on macOS
 
 - **WHEN** the agent was booted out and no load of the bounded number goes through
 - **THEN** the line of the update says that the service is not running and names the load command

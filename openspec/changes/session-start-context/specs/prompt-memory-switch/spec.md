@@ -1,5 +1,9 @@
 # prompt-memory-switch Specification Delta
 
+## Purpose
+
+The one variable that keeps memory text out of the prompts of a process, and what stays in force beside it.
+
 ## ADDED Requirements
 
 ### Requirement: One variable keeps memory text out of the prompts of a process

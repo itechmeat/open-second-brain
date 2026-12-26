@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+How a machine whose vault is linked to a store says so, so that no command starts a second store beside the first one unnoticed.
+
 ## ADDED Requirements
 
 ### Requirement: No command hides a store behind a new folder

@@ -1,5 +1,9 @@
 # note-page-lock Specification Delta
 
+## Purpose
+
+How a page marked as locked is kept from every change by the product.
+
 ## ADDED Requirements
 
 ### Requirement: The product does not change a locked page

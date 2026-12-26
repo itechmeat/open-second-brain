@@ -124,7 +124,7 @@ A person at a terminal, in Claude Code or in Codex SHALL be told once per link t
 
 ### Requirement: A registration that is not up to date is named
 
-`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. `o2b doctor` SHALL name a host whose registration differs, SHALL count one changed by hand as a fault only while its commands lack the flags, and SHALL load the adapters of the registered hosts alone.
+`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. `o2b doctor` SHALL name a host whose registration differs, SHALL count one changed by hand as a fault only while its commands lack the flags or name a program that is proved absent, and SHALL load the adapters of the registered hosts alone.
 
 #### Scenario: A command of an earlier release
 

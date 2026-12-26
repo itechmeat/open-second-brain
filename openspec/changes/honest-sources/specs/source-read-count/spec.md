@@ -1,5 +1,9 @@
 # Spec delta
 
+## Purpose
+
+How an ingest checks the number of lines its caller says it has read.
+
 ## ADDED Requirements
 
 ### Requirement: A short read is refused

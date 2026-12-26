@@ -1,5 +1,9 @@
 # note-field-edit Specification Delta
 
+## Purpose
+
+How a single field in the head of a note is changed or removed.
+
 ## ADDED Requirements
 
 ### Requirement: A field can be removed

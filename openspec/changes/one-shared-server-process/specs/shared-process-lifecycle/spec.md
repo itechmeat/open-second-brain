@@ -1,5 +1,9 @@
 # shared-process-lifecycle
 
+## Purpose
+
+How the sessions of one user share one server process: how it starts, takes over, ends, and what a session sees when it goes away.
+
 ## ADDED Requirements
 
 ### Requirement: One process accepts sessions for one user and configuration

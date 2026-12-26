@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+What an import of a file tree does where the store already holds a text of its own: which one stays, and what becomes of the other.
+
 ## ADDED Requirements
 
 ### Requirement: An import puts no file over a later text of the store

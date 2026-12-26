@@ -1,3 +1,7 @@
+## Purpose
+
+What a refresh or a rebuild of the search index does with files it could not read, and how the status tells them from deleted ones.
+
 ## ADDED Requirements
 
 ### Requirement: A refresh keeps the notes it could not look at

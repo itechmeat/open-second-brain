@@ -1,5 +1,9 @@
 # vault-purpose
 
+## Purpose
+
+How the purpose a vault states for itself reaches an agent at the handshake, and what it may never displace.
+
 ## ADDED Requirements
 
 ### Requirement: The handshake names the purpose

@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+What an import of a rule bundle may change in a brain that already holds rules, how each carried row is reported, and who may restore with trust.
+
 ## ADDED Requirements
 
 ### Requirement: An import nobody vouched for leaves what the owner decided

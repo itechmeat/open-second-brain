@@ -23,4 +23,4 @@
 
 - [x] 4.1 Run the static checks of the workflow with Bun 1.5.0, except the Hermes plugin scan of the final state, which needs a download that was refused; it passed before section 3.
 - [x] 4.2 Run the whole suite in four shards, the Python plugin tests and the tests over the shared server with Bun 1.5.0.
-- [ ] 4.3 See the Windows and macOS jobs pass; they cannot run on the development machine.
+- [x] 4.3 See the Windows and macOS jobs pass; they cannot run on the development machine. (Seen in the complete run of the release 2.7.0.)

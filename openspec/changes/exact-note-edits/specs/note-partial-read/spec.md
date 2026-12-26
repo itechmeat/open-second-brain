@@ -1,5 +1,9 @@
 # note-partial-read Specification Delta
 
+## Purpose
+
+How a range of lines or one section of a note is read, and where a read is refused.
+
 ## ADDED Requirements
 
 ### Requirement: A range of lines can be read by path or pointer

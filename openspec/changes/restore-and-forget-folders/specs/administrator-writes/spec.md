@@ -1,10 +1,14 @@
 # administrator-writes
 
+## Purpose
+
+To whom the entries belong that the administrator of a machine writes into the brain of its owner.
+
 ## ADDED Requirements
 
 ### Requirement: What the administrator writes into a brain is the owner's
 
-A file or folder the store creates while the system's administrator runs a command on another user's brain SHALL belong to the owner of the store. The folders above the marker of a freeze SHALL stay the administrator's, so that only the administrator lifts a freeze the administrator set, and so SHALL the copy that is kept of a damaged clock, readable by the administrator alone. Nothing that existed before, and nothing whose real place is outside the owner's folder, SHALL change its owner, and no link SHALL be followed to a file or folder that is given.
+A file or folder the store creates while the system's administrator runs a command on another user's brain SHALL belong to the owner of the store. The folders above the marker of a freeze SHALL stay the administrator's, so that only the administrator lifts a freeze the administrator set, and so SHALL the copy that is kept of a damaged clock, readable by the administrator alone.
 
 #### Scenario: A freeze and its end
 
@@ -23,6 +27,10 @@ A file or folder the store creates while the system's administrator runs a comma
 - **GIVEN** the clock belongs to the administrator since an earlier freeze
 - **WHEN** the administrator freezes and unfreezes the brain once more
 - **THEN** the owner can write
+
+### Requirement: Nothing else changes its owner
+
+Nothing that existed before, and nothing whose real place is outside the owner's folder, SHALL change its owner when the administrator writes, and no link SHALL be followed to a file or folder that is given.
 
 #### Scenario: A folder swapped for a link
 

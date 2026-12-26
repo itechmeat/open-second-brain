@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+What a rebuild of the search index may cost: stored embeddings, the money for computing them again, and searches that run beside it.
+
 ## ADDED Requirements
 
 ### Requirement: A rebuild never costs the only good copy of stored embeddings

@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+How the nightly pass treats an answer of a model that arrives after its input has changed.
+
 ## ADDED Requirements
 
 ### Requirement: An accepted answer is applied only to its own input

@@ -1,5 +1,9 @@
 # Spec Delta: provider-answers
 
+## Purpose
+
+How the answer of a language model or an embedding provider is judged before it is used, so that an empty reply never counts as a result.
+
 ## ADDED Requirements
 
 ### Requirement: An empty reply is not an answer

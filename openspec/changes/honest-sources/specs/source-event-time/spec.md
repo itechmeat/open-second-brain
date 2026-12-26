@@ -1,5 +1,9 @@
 # Spec delta
 
+## Purpose
+
+How the original date of an ingested source is taken, kept and used by the search.
+
 ## ADDED Requirements
 
 ### Requirement: An ingest takes the original date

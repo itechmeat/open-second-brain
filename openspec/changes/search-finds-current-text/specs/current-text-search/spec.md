@@ -1,5 +1,9 @@
 # Spec Delta
 
+## Purpose
+
+That a search answers with the present text of a brain entry, and where an earlier text is still read as history.
+
 ## ADDED Requirements
 
 ### Requirement: A search answers with the current text of a brain entry

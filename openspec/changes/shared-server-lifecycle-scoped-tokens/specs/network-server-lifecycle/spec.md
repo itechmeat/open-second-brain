@@ -56,19 +56,35 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 
 ### Requirement: Stop drains before it forces
 
-`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments, folder and variables it was started with. It SHALL refuse a start that the installed command, the folder, the arguments, the configuration or a state folder that takes no file rule out before it stops the running server, and a restart that fails later SHALL keep those settings for the next one. Work the server started detached SHALL go on after its end.
+`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. Work the server started detached SHALL go on after its end.
 
 #### Scenario: A request in flight
 - **WHEN** a request runs while `stop` is called
 - **THEN** the request is answered, the server ends, and the port is free when the command returns
 
+### Requirement: A restart keeps how the server was started
+
+`o2b mcp http restart` SHALL stop the server as `stop` does and run it with the arguments, folder and variables it was started with. It SHALL refuse a start that the installed command, the folder, the arguments, the configuration or a state folder that takes no file rule out before it stops the running server, and a restart that fails later SHALL keep those settings for the next one.
+
+#### Scenario: A start that is ruled out in advance
+- **WHEN** the installed command is missing or the state folder takes no file, and `o2b mcp http restart` runs
+- **THEN** the restart is refused with its cause, and the running server goes on answering
+
 ### Requirement: Running is what the service manager says
 
-`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process, and SHALL show an address and a version only when the record of the server names the same one. A server that runs without such a record SHALL be shown with its process id, as one that has not said that it listens or whose record is gone, together with the command that stops it. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
+`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process, and SHALL show an address and a version only when the record of the server names the same one. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
 
 #### Scenario: A crash
 - **WHEN** the server process is killed and `status` runs
 - **THEN** it says that no background server runs and how the last one ended
+
+#### Scenario: A record of another process
+- **WHEN** the record names a process id that belongs to another living program and no unit runs
+- **THEN** `status` says that no background server runs
+
+### Requirement: A server without a record is still shown
+
+A server that runs without a record that names it SHALL be shown by `o2b mcp http status` with its process id, as one that has not said that it listens or whose record is gone, together with the command that stops it.
 
 #### Scenario: A server that never said it listens
 - **WHEN** the server was started, runs, wrote no record and could not be stopped, and `status` runs
@@ -77,7 +93,3 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 #### Scenario: The files of a running server are gone
 - **WHEN** the server runs, its state folder is removed, and `status` or `o2b doctor` runs
 - **THEN** it names the process id and `o2b mcp http stop`
-
-#### Scenario: A record of another process
-- **WHEN** the record names a process id that belongs to another living program and no unit runs
-- **THEN** `status` says that no background server runs

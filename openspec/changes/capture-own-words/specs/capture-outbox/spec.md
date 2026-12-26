@@ -1,3 +1,7 @@
+## Purpose
+
+How an event of a session is kept until its capture has succeeded, so that a slow or broken capture loses nothing and stores nothing twice.
+
 ## ADDED Requirements
 
 ### Requirement: An event leaves the outbox after its capture

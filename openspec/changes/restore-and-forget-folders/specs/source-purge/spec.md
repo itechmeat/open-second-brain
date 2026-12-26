@@ -1,16 +1,34 @@
 # source-purge
 
+## Purpose
+
+What forgetting a source, or a folder of sources, removes and keeps, and in which steps.
+
 ## ADDED Requirements
 
 ### Requirement: A forget is one write
 
-A confirmed forget SHALL append its removals together, first the archived texts no other page cites, then the signals and pages, then the rules whose signals went, with one append for each partition in each step, and SHALL then read back what is left. What it removes, reports and records SHALL be the same as before, with five exceptions, which hold for one source as for a folder:
+A confirmed forget SHALL append its removals together, first the archived texts no other page cites, then the signals and pages, then the rules whose signals went, with one append for each partition in each step, and SHALL then read back what is left. What it removes, reports and records SHALL be the same as before, apart from the two requirements that follow, which hold for one source as for a folder.
 
-1. an original that is itself a link SHALL stay with the file it leads to, and both SHALL be named;
-2. a retired rule that rests on removed signals alone SHALL go with them and be named, and one with another ground, or one the owner rejected, SHALL stay and be named;
-3. the archived text of a source that no other page cites SHALL go before the last page that cites it and be named, and one that stays SHALL be named with the reason;
-4. a source in a folder of the vault that leads to no file, and for a folder also a name that can be more than one, SHALL be named with the reason, and no file SHALL be removed for it;
-5. a rule the owner wrote or ended SHALL stay in a brain store when an agent forgets its source, and be named among what stays instead of among the failures.
+#### Scenario: Two hundred entries
+
+- **WHEN** a source with 200 entries is forgotten
+- **THEN** the store gains at most three appends for each partition concerned, and none of the entries is readable
+
+#### Scenario: A signal that could not be removed
+
+- **WHEN** the append of the private signals fails
+- **THEN** the rules that rest on them stay
+
+#### Scenario: A failed append
+
+- **WHEN** the append fails
+- **THEN** the command names what is still there and does not exit with 0
+
+### Requirement: A forget takes what rests on the source alone
+
+1. A retired rule that rests on removed signals alone SHALL go with them and be named, and one with another ground, or one the owner rejected, SHALL stay and be named.
+2. The archived text of a source that no other page cites SHALL go before the last page that cites it and be named, and one that stays SHALL be named with the reason.
 
 #### Scenario: One source with a retired rule and an archived text
 
@@ -32,6 +50,12 @@ A confirmed forget SHALL append its removals together, first the archived texts 
 - **WHEN** the archived text cannot be removed
 - **THEN** the page that cites it stays, both are named, and the command does not exit with 0
 
+### Requirement: A forget keeps what is not surely of the source
+
+1. An original that is itself a link SHALL stay with the file it leads to, and both SHALL be named.
+2. A source in a folder of the vault that leads to no file, and for a folder also a name that can be more than one, SHALL be named with the reason, and no file SHALL be removed for it.
+3. A rule the owner wrote or ended SHALL stay in a brain store when an agent forgets its source, and be named among what stays instead of among the failures.
+
 #### Scenario: A name that can be two files
 
 - **GIVEN** an entry names its source `[[Report #3]]`, and `Report.md` and `Report #3.pdf` both lie there
@@ -43,21 +67,6 @@ A confirmed forget SHALL append its removals together, first the archived texts 
 - **GIVEN** an entry names its source `[[v1.2beta]]` and the file is `v1.2beta.md`
 - **WHEN** the folder is forgotten with its originals
 - **THEN** the file stays, and the answer says that no file was found under the name and which file it can be
-
-#### Scenario: Two hundred entries
-
-- **WHEN** a source with 200 entries is forgotten
-- **THEN** the store gains at most three appends for each partition concerned, and none of the entries is readable
-
-#### Scenario: A signal that could not be removed
-
-- **WHEN** the append of the private signals fails
-- **THEN** the rules that rest on them stay
-
-#### Scenario: A failed append
-
-- **WHEN** the append fails
-- **THEN** the command names what is still there and does not exit with 0
 
 ### Requirement: A folder is a scope
 

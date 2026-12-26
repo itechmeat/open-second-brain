@@ -1,3 +1,7 @@
+## Purpose
+
+Which text of a session counts as the person's own words when signals are taken from it.
+
 ## ADDED Requirements
 
 ### Requirement: Only the person's words are mined

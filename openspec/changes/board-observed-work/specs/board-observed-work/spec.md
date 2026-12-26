@@ -1,3 +1,7 @@
+## Purpose
+
+How work an agent did on a typed request becomes a card of the task board without a call of the agent, and how narrow that permission is.
+
 ## ADDED Requirements
 
 ### Requirement: Observed work becomes a card

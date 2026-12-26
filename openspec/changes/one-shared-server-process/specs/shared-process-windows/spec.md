@@ -1,5 +1,9 @@
 # shared-process-windows
 
+## Purpose
+
+How the shared server process works on Windows: its pipe, who may reach it, and its lock.
+
 ## ADDED Requirements
 
 ### Requirement: Sessions on Windows can share one process
