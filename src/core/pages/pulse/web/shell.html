@@ -2672,8 +2672,14 @@ const DETAILS_INTRO_END = /[.:;!?…)\]}]$/u;
 const DETAILS_STARTS_WITH_DIGIT = /^\d/u;
 /* How deep lists stand in each other; a deeper line joins the last level. */
 const DETAILS_LIST_LEVELS = 4;
-/* A line of more cells starts no table, so the empty cells of short rows stay few. */
+/* A line of more cells starts no table. */
 const DETAILS_TABLE_COLUMNS = 30;
+/*
+ * How many cells the tables of one text hold together, the empty ones of
+ * short rows among them: more than 1500 characters can write out, so only
+ * short rows and a synced record of any length meet the limit.
+ */
+const DETAILS_TABLE_CELLS = 1000;
 
 /* Whether the white space before `at` stands behind a digit. */
 function detailsDigitBeforeSpace(line, at) {
@@ -2907,8 +2913,12 @@ function detailsAlignOf(cell) {
   return cell.startsWith(":") ? "left" : null;
 }
 
-/* The table whose header is line `from`, with the line behind it, or `null`. */
-function detailsTableAt(lines, from) {
+/*
+ * The table whose header is line `from`, with the line behind it, or
+ * `null`. One with more cells than there is `room` for is a paragraph of
+ * its lines as written.
+ */
+function detailsTableAt(lines, from, room) {
   const head = lines[from].trim();
   const header = from + 1 < lines.length ? detailsTableCells(head) : null;
   if (header === null || header.length > DETAILS_TABLE_COLUMNS) return null;
@@ -2923,17 +2933,24 @@ function detailsTableAt(lines, from) {
     if (head[0] === "|" && line[0] !== "|") break;
     const cells = detailsTableCells(line);
     if (cells === null) break;
+    if (header.length * (next - from) > room.cells) continue;
     const row = cells.slice(0, header.length);
     if (cells.length > header.length)
       row[header.length - 1] = cells.slice(header.length - 1).join(" | ");
     while (row.length < header.length) row.push("");
     rows.push(row);
   }
+  const cells = header.length * (next - from - 1);
+  if (cells > room.cells) {
+    const written = lines.slice(from, next).map((line) => line.trim());
+    return { block: { kind: "paragraph", lines: written }, next };
+  }
+  room.cells -= cells;
   return { block: { kind: "table", align: dashes.map(detailsAlignOf), header, rows }, next };
 }
 
 /* The blocks of `lines`; a quote inside a quote is text. */
-function detailsBlocksOf(lines, quotes) {
+function detailsBlocksOf(lines, quotes, room) {
   const blocks = [];
   const ends = detailsFenceEnds(lines);
   // What a next line may go on with: the open paragraph, or the open lists, the outermost first.
@@ -2998,7 +3015,7 @@ function detailsBlocksOf(lines, quotes) {
     }
     levels = [];
     const heading = DETAILS_HEADING_LINE.exec(line);
-    const table = code === null && heading === null ? detailsTableAt(lines, i) : null;
+    const table = code === null && heading === null ? detailsTableAt(lines, i, room) : null;
     if (code !== null) blocks.push(code);
     else if (heading !== null)
       blocks.push({ kind: "heading", marker: heading[1], text: heading[2] });
@@ -3007,7 +3024,7 @@ function detailsBlocksOf(lines, quotes) {
       for (; i < lines.length && lines[i].trim()[0] === ">"; i += 1)
         inside.push(lines[i].trim().slice(1).replace(/^\s/u, ""));
       i -= 1;
-      blocks.push({ kind: "quote", blocks: detailsBlocksOf(inside, false) });
+      blocks.push({ kind: "quote", blocks: detailsBlocksOf(inside, false, room) });
     } else if (table !== null) {
       blocks.push(table.block);
       i = table.next - 1;
@@ -3026,18 +3043,22 @@ function detailsBlocksOf(lines, quotes) {
 
 /* The details `text` as blocks, in order; none for a text of white space. */
 function detailsBlocks(text) {
-  return detailsBlocksOf(text.replace(DETAILS_LINE_BREAKS, "\n").split("\n"), true);
+  return detailsBlocksOf(text.replace(DETAILS_LINE_BREAKS, "\n").split("\n"), true, {
+    cells: DETAILS_TABLE_CELLS,
+  });
 }
 
 /* Where a code span, a link or a bare address may start. */
 const DETAILS_SPAN_START = /`+|\[|https?:\/{2}/giu;
 /* `[text](address)`; round brackets inside the address come in pairs. */
 const DETAILS_NAMED_LINK = /\[([^[\]]+)\]\(([^\s()<>"]*(?:\([^\s()<>"]*\)[^\s()<>"]*)*)\)/uy;
-/* A bare address up to white space, a quotation mark, an angle bracket or a backtick. */
-const DETAILS_BARE_ADDRESS = /[^\s\p{Z}<>"`]+/uy;
-/* Punctuation outside ASCII that ends a bare address: of a sentence, a quotation or a bracket. */
-const DETAILS_ADDRESS_END =
-  /(?![\u0000-\u007f])[\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026]/u;
+/*
+ * A bare address up to white space, a quotation mark, an angle bracket, a
+ * backtick, or punctuation outside ASCII of a sentence, a quotation or a
+ * bracket. A control character is part of it, so that the whole is refused.
+ */
+const DETAILS_BARE_ADDRESS =
+  /(?:[!#-;=?-_a-~]|(?!\s)\p{Cc}|[^\u0000-\u007f\s\p{Z}\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026])+/uy;
 /* What a bare address does not end with: the marks of the sentence around it. */
 const DETAILS_SENTENCE_MARKS = ".,;:!?'*_~";
 const DETAILS_WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -3050,7 +3071,20 @@ const DETAILS_ADDRESS_ENCODED =
   /%(?:[01][0-9a-f]|7f|c2%[89][0-9a-f]|d8%9c|e2%80%(?:8[ef]|a[89a-e])|e2%81%a[6-9]|(?![0-9a-f]{2}))/iu;
 const DETAILS_VISIBLE = /[^\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
 const DETAILS_DIRECTION_MARK = /\p{Bidi_Control}/u;
-const DETAILS_HOST_NAME = /^(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+$/u;
+/* A name with a full stop in it, a number of four parts, or the machine itself. */
+const DETAILS_HOST_NAME =
+  /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)$/u;
+const DETAILS_UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
+/* White space that is no plain space: thin ones beside a full stop look like none. */
+const DETAILS_OTHER_SPACE = /[^\P{Z} ]+/gu;
+/* What looks like a full stop between two letters, with the unusual spaces beside it: the end of a sentence, and any sign outside ASCII that ends no part of one. */
+const DETAILS_FULL_STOPS =
+  /\u00a0?(?:(?:\.|(?![\u0000-\u007f])(?:\p{Sentence_Terminal}|(?!\p{Terminal_Punctuation})[\p{Po}\p{S}]))\u00a0?)+/gu;
+/* A run of letters, digits and what stands between the parts of a host and its port. */
+const DETAILS_HOST_RUN = /[\p{L}\p{N}](?:[\p{L}\p{N}.:-]*[\p{L}\p{N}])?/gu;
+/* A host of the sixth version of the protocol. */
+const DETAILS_COLON_HOST =
+  /(?:^|[^\p{L}\p{N}:])(?=[0-9a-f:]*::|(?:[0-9a-f]+:){7})([0-9a-f:]{2,39})(?![\p{L}\p{N}])/gu;
 
 /*
  * The host a browser goes to for `address` and the one its letters say, or
@@ -3078,10 +3112,8 @@ function detailsAddressOf(address) {
   }
 }
 
-/* The address at the start of `run`, without the punctuation of the sentence around it. */
-function detailsBareAddress(run) {
-  const cut = run.search(DETAILS_ADDRESS_END);
-  const text = cut < 0 ? run : run.slice(0, cut);
+/* The address `text` starts with, without the punctuation of the sentence around it. */
+function detailsBareAddress(text) {
   // How many closing brackets of each kind nothing in the address opened.
   let round = 0;
   let square = 0;
@@ -3101,13 +3133,56 @@ function detailsBareAddress(run) {
   return text.slice(0, end);
 }
 
-/* Whether a word of `text` names a host that is neither `host` nor one above it. */
+/* The text of `spans`, without their marks. */
+function detailsTextOf(spans) {
+  return spans.map((span) => ("spans" in span ? detailsTextOf(span.spans) : span.text)).join("");
+}
+
+/*
+ * `text` as a reader sees it: no unseen character and no mark over a
+ * letter, letters of another width as the plain ones, and everything that
+ * looks like a full stop as one.
+ */
+function detailsAsSeen(text) {
+  return (
+    text
+      .replace(DETAILS_UNSEEN, "")
+      .replace(DETAILS_OTHER_SPACE, "\u00a0")
+      .replace(DETAILS_FULL_STOPS, ".")
+      .normalize("NFKD")
+      // The plain form of a sign may be one more that looks like a full stop.
+      .replace(DETAILS_FULL_STOPS, ".")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+  );
+}
+
+/*
+ * Whether the words of a link hold anything that reads as a host and is
+ * not `host`, the one the link opens, with or without `www.` before it: a
+ * DETAILS_HOST_NAME, a name before a port or behind the slashes of a
+ * scheme, or a DETAILS_COLON_HOST.
+ */
 function detailsNamesOtherHost(text, host) {
-  const own = host.replace(/:\d+$/u, "");
-  return text.split(/[^\p{L}\p{N}.-]+/u).some((word) => {
-    const name = word.replace(/\.$/u, "").toLowerCase();
-    return DETAILS_HOST_NAME.test(name) && name !== own && !own.endsWith("." + name);
-  });
+  const seen = detailsAsSeen(text);
+  const [, name, port] = /^(.*?)(?::(\d+))?$/u.exec(host);
+  const own = name.replace(/^www\./u, "");
+  const isOwn = (word) => word.replace(/^www\./u, "") === own;
+  for (const [run] of seen.matchAll(DETAILS_HOST_RUN)) {
+    const parts = run.split(":");
+    for (let i = 0; i < parts.length; i += 1) {
+      const word = parts[i].replace(/^\.|\.$/gu, "");
+      const asked = i + 1 < parts.length && /^\d{2,5}$/u.test(parts[i + 1]) ? parts[i + 1] : null;
+      if (!DETAILS_HOST_NAME.test(word) && (asked === null || !/^\p{L}[\p{L}\p{N}-]*$/u.test(word)))
+        continue;
+      if (!isOwn(word) || (asked !== null && asked !== (port ?? asked) && port !== undefined))
+        return true;
+    }
+  }
+  for (const [, word] of seen.matchAll(/:\/{2}([\p{L}\p{N}-]+)(?![\p{L}\p{N}.-])/gu))
+    if (!isOwn(word)) return true;
+  for (const [, word] of seen.matchAll(DETAILS_COLON_HOST)) if (`[${word}]` !== name) return true;
+  return false;
 }
 
 /* The named link at `at` of `line` and where it ends, or `null`. */
@@ -3120,10 +3195,12 @@ function detailsNamedLinkAt(line, at) {
   const address = detailsAddressOf(target);
   if (address === null || !DETAILS_VISIBLE.test(text) || DETAILS_DIRECTION_MARK.test(text))
     return null;
-  const misleads = address.host !== address.written || detailsNamesOtherHost(text, address.host);
+  const spans = detailsSpansOf(text, false);
+  const misleads =
+    address.host !== address.written || detailsNamesOtherHost(detailsTextOf(spans), address.host);
   const host = misleads ? address.host : null;
   return {
-    span: { kind: "link", target, bare: false, host, spans: detailsSpansOf(text, false) },
+    span: { kind: "link", target, bare: false, host, spans },
     end: at + match[0].length,
   };
 }
@@ -3319,8 +3396,9 @@ function detailsSpansOf(line, links) {
  *    detailsAddressOf takes the address. A bare one ends before the
  *    punctuation of the sentence, a closing bracket it did not open among
  *    it. The text of a link has something to see and no direction mark.
- *    When it names another host than the one the address opens, or the
- *    letters of the address do, the link carries the host.
+ *    When what is seen of it reads as another host than the one the
+ *    address opens (detailsNamesOtherHost), or the letters of the address
+ *    do, the link carries the host.
  *  - **Bold** is `**x**`, **italic** `*x*` or `_x_`. A mark opens and
  *    closes at the edge of a word only, and italic before a letter, a
  *    digit or what opens a word, so `snake_case`, `*.ts`
@@ -3363,7 +3441,25 @@ function linkNode(span, links) {
     node.setAttribute("lang", "");
     appendSpans(node, span.spans, links);
   }
+  node.appendChild(fixed("span", "spoken", " (opens in a new tab)"));
   return node;
+}
+
+/* `node`, a box that scrolls, for the keyboard and a screen reader: a stop of its own, a role and the fixed `name`. A live update gives the focus back to the same one. */
+function scrollBox(node, name, links) {
+  node.setAttribute("role", "group");
+  node.setAttribute("tabindex", "0");
+  node.setAttribute("aria-label", name);
+  links.boxes += 1;
+  return focusable(node, "box:" + links.key + ":" + links.boxes);
+}
+
+/* The name of a table: the line right before it, without its marks, or a fixed word when there is none or it is a long one. */
+function tableName(before) {
+  if (!before || (before.kind !== "heading" && before.kind !== "paragraph")) return "Table";
+  const line = before.kind === "heading" ? before.text : before.lines[before.lines.length - 1];
+  const name = detailsTextOf(detailsSpans(line));
+  return Array.from(name).length > 120 ? "Table" : name;
 }
 
 /* The spans of a line under `node`, every text of the record a text node; the host of a link whose words may name another stands behind it. */
@@ -3437,7 +3533,7 @@ function listItemNode(item, ordered, links) {
 }
 
 /* A table of the details in a box of its own, which scrolls when the table is wider. */
-function tableNode(block, links) {
+function tableNode(block, before, links) {
   const row = (tag, cells) => {
     const tr = el("tr", "");
     cells.forEach((cell, i) => {
@@ -3447,6 +3543,7 @@ function tableNode(block, links) {
     return tr;
   };
   const table = el("table", "");
+  table.setAttribute("aria-label", tableName(before));
   const head = el("thead", "");
   head.appendChild(row("th", block.header));
   table.appendChild(head);
@@ -3455,18 +3552,18 @@ function tableNode(block, links) {
     block.rows.forEach((cells) => body.appendChild(row("td", cells)));
     table.appendChild(body);
   }
-  const box = el("div", "table-box");
+  const box = scrollBox(el("div", "table-box"), "Scrollable table", links);
   box.appendChild(table);
   return box;
 }
 
-/* One block of the details as an element (change pulse-short-titles, design D7). */
-function blockNode(block, links) {
+/* One block of the details as an element, `before` the one before it (change pulse-short-titles, design D7). */
+function blockNode(block, before, links) {
   if (block.kind === "paragraph") return paragraphNode(block.lines, links);
   if (block.kind === "heading") return lineNode("h4", "", block.text, links);
-  if (block.kind === "table") return tableNode(block, links);
+  if (block.kind === "table") return tableNode(block, before, links);
   if (block.kind === "code") {
-    const pre = el("pre", "");
+    const pre = scrollBox(el("pre", ""), "Code", links);
     pre.setAttribute("lang", "");
     pre.appendChild(ltrText("code", "", block.lines.join("\n")));
     return pre;
@@ -3485,7 +3582,7 @@ function blockNode(block, links) {
 }
 
 function appendBlocks(node, blocks, links) {
-  blocks.forEach((block) => node.appendChild(blockNode(block, links)));
+  blocks.forEach((block, i) => node.appendChild(blockNode(block, blocks[i - 1], links)));
 }
 
 /*
@@ -3499,7 +3596,7 @@ function detailsNode(text, key) {
   const blocks = detailsBlocks(str(text));
   if (blocks.length === 0) return null;
   const box = el("div", "details");
-  appendBlocks(box, blocks, { key, count: 0 });
+  appendBlocks(box, blocks, { key, count: 0, boxes: 0 });
   return box;
 }
 

@@ -224,7 +224,10 @@ function expectTextOnly(b: Browser, board: PulseWebBoard): void {
     const target = link.fakeAttributes.get("href") ?? "";
     expect(target).toMatch(/^https:\/\/pulse\.example\.org\/(?:x\.png)?$/);
     expect(link.fakeAttributes.get("title")).toBe(target);
-    expect(["link", target]).toContain(link.textContent);
+    // The words behind the text are for a screen reader (change pulse-short-titles, design D7).
+    expect(["link", target].map((text) => `${text} (opens in a new tab)`)).toContain(
+      link.textContent,
+    );
     expect(link.fakeAttributes.get("rel")).toBe("noopener noreferrer");
     let holder: FakeElement | null = link;
     while (holder !== null && !holder.classList.contains("details")) holder = holder.parentNode;

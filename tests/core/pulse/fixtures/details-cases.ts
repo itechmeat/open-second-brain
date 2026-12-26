@@ -641,6 +641,45 @@ const line = (name: string, text: string, ...spans: Inside[]): LineCase => ({
   spans: inside(spans),
 });
 
+/** The end of a sentence beyond ASCII that is no compatibility form of a full stop: a browser reads the first as one. */
+export const FULL_STOP = String.fromCodePoint(0x3002);
+
+/** Texts that look like a host or an address, whatever is between their letters. */
+const LOOKALIKES: ReadonlyArray<readonly [string, string]> = [
+  ...[0x3002, 0xff0e, 0xff61, 0x2024, 0xb7, 0x387, 0x2219].map(
+    (dot) =>
+      [`a host with the dot U+${dot.toString(16)}`, `good${String.fromCodePoint(dot)}fr`] as const,
+  ),
+  ["a host with a zero width space", "good.\u200bfr"],
+  ["a host with a soft hyphen", "go\u00adod.fr"],
+  ["a host with thin spaces beside its dot", "good\u200a\u200a.\u2009fr"],
+  ["a host with a mark over a letter", "good.f\u0332r"],
+  ["a host in wide letters", `${String.fromCodePoint(0xff47)}ood.${String.fromCodePoint(0xff46)}r`],
+  ["a host behind another word", "see:good.fr"],
+  ["a mail address", "a@good.fr"],
+  ["a number for a host", "192.168.0.1"],
+  ["a number for a host and a path", "(192.168.0.1:80/x)"],
+  ["an address of the sixth version", "::1 or fe80::1"],
+  ["the machine itself", "localhost:7857"],
+  ["the machine itself in a sentence", "Open Localhost now"],
+  ["a name with a port", "router:8080"],
+  ["an address with a name alone", "https://router/x"],
+  ["the host of the link and another one", "evil.test or good.fr"],
+];
+
+/** Link texts of plain words, numbers and signs: nothing in them reads as a host. */
+const WORDS: ReadonlyArray<string> = [
+  "open the reply",
+  "Lire la suite\u2026",
+  "l\u2019été, à 12:30:45",
+  "version 2.4 and 2.4.1",
+  "50 %, 9 \u20ac, n\u00b0 5",
+  "and/or (a, b)",
+  "std::vector",
+  "Done. Next",
+  "26.12.2026",
+];
+
 /** Lines with marks (design D4, D5). */
 export const LINES_MARKED: ReadonlyArray<LineCase> = [
   line(
@@ -762,11 +801,37 @@ export const LINES_MARKED: ReadonlyArray<LineCase> = [
     link("https://evil.test/x", ["www.good.fr/login"], "evil.test"),
   ),
   line(
-    "a text that names the host or one above it",
-    "[e.fr](https://e.fr/) [e.fr](https://www.e.fr/)",
+    "a text that names the host, with www or without it",
+    "[e.fr](https://e.fr/) [e.fr](https://www.e.fr/) [www.E.fr:443/a](https://e.fr/)",
     link("https://e.fr/", ["e.fr"]),
     " ",
     link("https://www.e.fr/", ["e.fr"]),
+    " ",
+    link("https://e.fr/", ["www.E.fr:443/a"]),
+  ),
+  line(
+    "a text that names a host above the one it opens",
+    "[e.fr](https://a.e.fr/)",
+    link("https://a.e.fr/", ["e.fr"], "a.e.fr"),
+  ),
+  line(
+    "marks and code inside the name of another host",
+    "[good.**fr**/login](https://evil.test/x) [good._fr_](https://evil.test) [good.`fr`](https://evil.test)",
+    link("https://evil.test/x", ["good.", b("fr"), "/login"], "evil.test"),
+    " ",
+    link("https://evil.test", ["good.", em("_", "fr")], "evil.test"),
+    " ",
+    link("https://evil.test", ["good.", c("fr")], "evil.test"),
+  ),
+  ...LOOKALIKES.map(([name, text]) =>
+    line(name, `[${text}](https://evil.test)`, link("https://evil.test", [text], "evil.test")),
+  ),
+  ...WORDS.map((text) =>
+    line(
+      `words that name no host: ${JSON.stringify(text)}`,
+      `[${text}](https://evil.test)`,
+      link("https://evil.test", [text]),
+    ),
   ),
   line("brackets around a link", "[[a](https://e.fr)]", "[", link("https://e.fr", ["a"]), "]"),
 ];

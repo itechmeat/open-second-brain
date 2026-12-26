@@ -20,3 +20,4 @@
 
 - [x] 4.1 The snapshots, the mirrors, the bundle, the catalog, the pack list, the boundaries
 - [x] 4.2 The page seen in a browser, wide and 320 pixels, light and dark
+- [x] 4.3 The page of random text read by a CommonMark parser: no `code` element, at any depth, starts with the signs a plugin runs

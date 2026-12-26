@@ -3113,24 +3113,33 @@ of them is shown as written, never dropped.
 3. A row with vertical lines, a line of dashes with as many cells
    (`:---`, `:---:` and `---:` align a column) and further rows are a
    table; `\|` is a vertical line inside a cell. A line with a vertical
-   line and no line of dashes under it is text.
+   line and no line of dashes under it is text. A table has at most 30
+   columns, and the tables of one text have at most 1000 cells together;
+   one that goes over either is text.
 4. Lines between two lines of three backticks are a code block, lines that
    start with `> ` a quote, and `#` to `######` before a text a small
    heading.
 5. Inside a line: `**bold**`, `*italic*` or `_italic_`, code between
    backticks, `[text](address)`, and an address on its own. A mark counts
    at the edge of a word only, so `snake_case` and `*.ts` stay as written;
-   a backslash before a mark keeps it as text.
+   a backslash before a mark keeps it as text. A name that starts or ends
+   with an underscore or an asterisk belongs in backticks.
 6. A link opens an `https://` or `http://` address, on the web page in a
    new tab, and carries the whole address as its tooltip. A full stop, a
    comma or a closing bracket behind an address alone is not part of it.
    An address of more than 60 characters is shortened on the web page,
    never in its target. An address that hides where it goes (an unseen
    character, a direction mark, a backslash, a user name before `@`, an
-   encoded line break) stays text, and where the words of a link name
-   another host than the one it opens, that host stands behind it in
-   brackets.
-7. HTML, images and other schemes stay text and load nothing.
+   encoded line break) stays text, and where the words of a link hold
+   anything that reads as another host than the one it opens ("example.org",
+   "report.pdf", `localhost`, a number of four parts), the host it opens
+   stands behind it in brackets.
+   On the Markdown page `$`, `==` and square brackets inside an address
+   are percent-encoded.
+7. HTML, images and other schemes stay text and load nothing. Code that
+   starts with `=` or `$=` has these signs before it on the Markdown page,
+   and a code block that starts with them stands there line by line, since
+   a plugin of the editor would run it.
 
 A short title, and everything else in the details:
 

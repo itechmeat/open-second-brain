@@ -22,6 +22,7 @@ import {
   DETAILS_EMPTY,
   DETAILS_KEPT,
   DETAILS_SPLIT,
+  FULL_STOP,
   HOSTILE_ADDRESSES,
   LINE_CASES,
   generatedDetails,
@@ -143,6 +144,38 @@ describe("every character of the text is in exactly one block, in order", () => 
   });
 });
 
+describe("the size of a table", () => {
+  const table = (columns: number, rows: number, row = "|a".repeat(columns)): string =>
+    ["|a".repeat(columns), "|-".repeat(columns), ...Array(rows).fill(row)].join("\n");
+  const cellsOf = (blocks: ReadonlyArray<PulseDetailsBlock>): number =>
+    blocks.reduce((sum, block) => {
+      if (block.kind === "quote") return sum + cellsOf(block.blocks);
+      return block.kind === "table" ? sum + block.header.length * (block.rows.length + 1) : sum;
+    }, 0);
+
+  test("a table of 30 rows and 8 columns is one, and so is one of 1000 cells", () => {
+    expect(cellsOf(pulseDetailsBlocks(table(8, 30)))).toBe(248);
+    expect(cellsOf(pulseDetailsBlocks(table(10, 99)))).toBe(1000);
+  });
+
+  test("a table of more cells is text, whole, and what follows it is read on", () => {
+    const text = table(10, 100);
+    expect(pulseDetailsBlocks(`${text}\n\n- b`)).toEqual([
+      { kind: "paragraph", lines: text.split("\n") },
+      { kind: "unordered", items: [{ marker: "-", lines: ["b"] }] },
+    ]);
+  });
+
+  test("short rows count whole, and the tables of one text count together, those of a quote too", () => {
+    expect(cellsOf(pulseDetailsBlocks(table(30, 40, "|a")))).toBe(0);
+    const many = `${table(30, 15, "|a")}\n\n`.repeat(300);
+    expect(cellsOf(pulseDetailsBlocks(many))).toBeLessThanOrEqual(1000);
+    expect(cellsOf(pulseDetailsBlocks(many))).toBeGreaterThan(0);
+    const quoted = `${"> a\n> \n".concat(table(30, 15, "|a").replace(/^/gmu, "> "))}\n\n`;
+    expect(cellsOf(pulseDetailsBlocks(quoted.repeat(300)))).toBeLessThanOrEqual(1000);
+  });
+});
+
 describe("pulseDetailsSpans", () => {
   test.each(LINE_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
     expect(pulseDetailsSpans(c.line)).toEqual([...c.spans]);
@@ -198,6 +231,19 @@ describe("pulseDetailsSpans", () => {
  */
 describe("a long text is read in time that grows with its length", () => {
   const LENGTH = 100_000;
+
+  // Slower rules pass at that length: four times the text takes them sixteen times as long.
+  test.each([`https://a.b${FULL_STOP}`, `[a](https://e.fr)${FULL_STOP}`, "a|b\n-|-\n", "-|-\n"])(
+    "%j, over and over, at four times the length",
+    (atom) => {
+      const text = atom.repeat(Math.ceil((4 * LENGTH) / atom.length));
+      const start = performance.now();
+      for (const line of linesIn(pulseDetailsBlocks(text))) pulseDetailsSpans(line);
+      pulseDetailsSpans(text);
+      expect(performance.now() - start).toBeLessThan(2500);
+    },
+  );
+
   test.each(
     [
       "a",
@@ -213,6 +259,8 @@ describe("a long text is read in time that grows with its length", () => {
       "https://",
       "https://e.fr/) ",
       "https://e.fr/)))",
+      "[\u2009\u2009\u2009](https://e.fr)",
+      `[${":".repeat(300)}](https://e.fr) `,
       "(".repeat(50) + ")",
       "a.",
       "[a.a.a.](https://e.fr) ",

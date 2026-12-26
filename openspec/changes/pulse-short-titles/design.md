@@ -28,7 +28,7 @@ One function in one file reads a text into blocks, so no load point gains a file
 1. **Code block.** Three backticks or more, alone or with one word (the language, which is not shown), to a line of at least as many backticks. A fence with no end is written as text. The lines keep their white space, less the indent of the fence.
 2. **Heading.** One to six `#`, white space, text. All levels are drawn alike, small.
 3. **Quote.** Lines that start with `>`. The first needs white space and a character that is no digit behind it, so "> 5 MB" stays as written. A quote holds the other blocks and no further quote.
-4. **Table.** A header row with a vertical line in it, then a line of dashes with an optional colon at each end and the same count of cells, then rows until a line without a vertical line. `\|` is a vertical line inside a cell. A missing cell is empty; the text of cells too many stays in the last cell, so nothing is lost. A table has at most 30 columns; a wider one is text as written.
+4. **Table.** A header row with a vertical line in it, then a line of dashes with an optional colon at each end and the same count of cells, then rows until a line without a vertical line. `\|` is a vertical line inside a cell. A missing cell is empty; the text of cells too many stays in the last cell, so nothing is lost. A table has at most 30 columns; a wider one is text as written. The tables of one text have at most 1000 cells together, the header and the empty cells added to a short row included, and a table that goes over that is text as written: a text may arrive by sync at any length, and thirty columns over short rows would turn each few characters into thirty elements. A text within the limit of 1500 characters cannot hold that many cells, so no details an agent writes meet it.
 5. **Lists.** The flat lists keep their rules. A list line that stands at least two columns deeper than the item above it opens a list inside that item, a tab counting four columns, to four levels; a deeper line joins the fourth. A code block indented under an item belongs to it. An ordered list of one item is still text as written, at every level, unless its number goes on from, or into, an ordered list of two or more: a code block between two steps is common, and must not turn the step after it into text. Single numbered lines parted by blank lines stay as written, as before.
 6. The inline enumeration on one line keeps its guards.
 7. Reading is linear: every line is looked at a fixed number of times, the end of a fence is known from one pass from the end, and the nesting is bounded.
@@ -44,10 +44,14 @@ One function in one file reads a text into blocks, so no load point gains a file
 ### D5. Links
 
 1. `[text](address)` and a bare address, with the schemes `https` and `http` only. A title behind the address, an address in angle brackets and an image are not read.
-2. A bare address ends before white space, a quotation mark, an angle bracket and any punctuation outside ASCII; full stops, commas, other sentence marks and a closing bracket that nothing inside the address opened are not part of it.
+2. A bare address ends before white space, a quotation mark, an angle bracket, a backtick and any punctuation outside ASCII; full stops, commas, other sentence marks and a closing bracket that nothing inside the address opened are not part of it.
 3. An address is no link, and stays text, when it holds a control, format, private-use or default-ignorable character, a backslash, one of `"<>{}|^` or a backtick, a user name (`@` before the path), a percent sign in the host, a percent sign that encodes nothing, an encoded control character or direction mark, or more than 2000 characters. A link text with a direction mark, or with nothing to see, makes no link.
 4. The target is the address as written. The whole address is the link's tooltip, always.
-5. The host is written behind the link in brackets when the words may mislead: when the text names another host, and when a browser goes to another host than the letters say (letters outside ASCII, a number in another notation). A phone shows no tooltip, so this case is not left to it.
+5. The host is written behind the link in brackets when the words may mislead: when what is seen of the text holds anything that reads as a host and is not the one the link opens, and when a browser goes to another host than the letters say (letters outside ASCII, a number in another notation). A phone shows no tooltip, so this case is not left to it.
+   1. What is seen is the joined text of the parsed marks, without invisible characters and marks over letters, with letters of another width as the plain ones and with every sign outside ASCII that looks like a full stop as one.
+   2. A host is a name with a full stop in it, a number of four parts, `localhost`, a name before a port or behind the slashes of a scheme, and a number of the sixth version of the protocol.
+   3. The rule is strong on purpose: a file name ("report.pdf") and a host above the one that opens ("example.org" for `docs.example.org`) get the host as well. Only the same host, with or without `www.`, and words that hold none ("open the reply", "v1.2.3") stay alone.
+   4. Not told: a letter that is drawn like a full stop, and two parts of a name with a plain space between them.
 6. A bare address of more than 60 code points is shortened to the eye. Its host is never cut.
 7. The web page opens a link in a new tab with `rel="noopener noreferrer"`. The link stands in the item's body, outside the line that opens it, so a click does not close the item. A live update keeps the keyboard focus on it.
 
@@ -55,15 +59,20 @@ One function in one file reads a text into blocks, so no load point gains a file
 
 1. The blocks stand in the item's quote as the page's own Markdown. Text between marks is written by the page's literal rule, so what the reader did not read as a mark still forms nothing.
 2. A bare address is written as `<address>`, whole. A code block carries no language word: a plugin of the editor may run a block by its language.
-3. Inline code that starts with an equals sign, or with a dollar sign and one, has these signs written as character references before the code span, since a known plugin runs such a span as a query or a script.
+3. A known plugin takes the text of every `code` element of the page, a span or a block, trims it, and runs it as a query or a script when it starts with an equals sign, or with a dollar sign and one. So no code on the page starts with them, white space aside, at any depth and in every field:
+   1. A code span has these signs written as character references before it, a span the literal rule wrote around a fragment included (`==` of a highlight, `$=` of math), in a summary as in the details.
+   2. A code block that starts with them is written as one code span per line, each by rule 1, with an empty line where the block has one. It loses the look of a block and keeps every character.
 4. A vertical line in a cell is written as a character reference outside every code span, so no reader splits a cell inside one.
-5. In a line with marks a lone `$` or `~` is written as code when the line holds two of them, so no pair forms across the marks.
+5. In the address of a link, named or bare, a dollar sign, an equals sign behind another one and the square brackets behind the host are percent-encoded, so that the editor reads no math, highlight or embed in it. A server reads both spellings alike. A backtick, `<` and `>` make no address (D5.3). The web page keeps the address as written.
+6. In a line with marks a lone `$` or `~` is written as code when the line holds two of them, so no pair forms across the marks.
 
 ### D7. The web page
 
 1. The script builds elements from text with `createElement` and `createTextNode`. The one new address it sets is a link's target.
 2. New elements: `a`, `h4`, `blockquote`, `pre`, `code`, `strong`, `em`, `table` and its parts. The styles use the page's tokens. A link is the ink colour, underlined; the accent keeps its places.
-3. A table and a code block scroll inside a box of their own.
+3. A table and a code block scroll inside a box of their own. The box is a stop of the keyboard (`tabindex="0"`), so that it scrolls without a pointer, has the role `group` and a fixed name ("Scrollable table", "Code"), and keeps the focus across a live update.
+4. A table has a name for a screen reader: the last line of the paragraph or the heading right before it, without its marks, and "Table" where there is none or it has more than 120 characters.
+5. A link says "(opens in a new tab)" to a screen reader, in a span nobody sees.
 
 ### D8. What stays
 

@@ -34,6 +34,10 @@ One pure function SHALL read a details text as blocks: paragraphs, ordered and u
 - **WHEN** the details hold a row with vertical lines, a line of dashes of as many cells, and rows
 - **THEN** the block is a table with a header, an alignment per column and the rows, a missing cell is empty, and the text of a cell too many stands in the last cell
 
+#### Scenario: A table of too many cells
+- **WHEN** the tables of a text that arrived by sync would hold more than 1000 cells together, empty ones included
+- **THEN** a table that goes over that count is a paragraph as written, and a table of 30 rows and 8 columns alone is a table
+
 #### Scenario: Lines that are no table, quote, heading or code block
 - **WHEN** the details hold a line with one vertical line and no line of dashes under it, "> 5 MB", "#123" or a fence that no line ends
 - **THEN** each is a paragraph as written
@@ -43,12 +47,12 @@ One pure function SHALL read a details text as blocks: paragraphs, ordered and u
 - **THEN** the result is the text, apart from white space
 
 #### Scenario: A long text
-- **WHEN** a record that arrived by sync holds details of a hundred thousand characters of markers, brackets, backticks or vertical lines
+- **WHEN** a record that arrived by sync holds details of four hundred thousand characters of markers, brackets, backticks, vertical lines or addresses that touch
 - **THEN** they are read in time that grows with their length
 
 ### Requirement: The details of an item are drawn as paragraphs and lists
 
-The page SHALL draw an item's details from their blocks with real elements: `p`, `ol`, `ul`, `li`, `table` with its head and body, `pre`, `blockquote`, `h4`, `strong`, `em`, `code`, `a`, and `br` between two lines. Every text of the record SHALL be a text node; an ordered block of one item SHALL be drawn as a paragraph, unless its number goes on from, or into, an ordered list of two or more. Every paragraph, list item, heading and cell SHALL take its direction from its text, and each line of a paragraph of several SHALL isolate its own direction. A table and a code block SHALL scroll inside a box of their own. The details of an open, an answered, a closed and a replaced item SHALL be drawn alike; a summary, an answer, a meanwhile text and a work line SHALL stay literal. The page's script SHALL hold the same functions as the module, and a test SHALL hold the two to one table of cases.
+The page SHALL draw an item's details from their blocks with real elements: `p`, `ol`, `ul`, `li`, `table` with its head and body, `pre`, `blockquote`, `h4`, `strong`, `em`, `code`, `a`, and `br` between two lines. Every text of the record SHALL be a text node; an ordered block of one item SHALL be drawn as a paragraph, unless its number goes on from, or into, an ordered list of two or more. Every paragraph, list item, heading and cell SHALL take its direction from its text, and each line of a paragraph of several SHALL isolate its own direction. A table and a code block SHALL scroll inside a box of their own, which the keyboard reaches and which has a role and a name; a table SHALL have a name from the line right before it, or a fixed one. The details of an open, an answered, a closed and a replaced item SHALL be drawn alike; a summary, an answer, a meanwhile text and a work line SHALL stay literal. The page's script SHALL hold the same functions as the module, and a test SHALL hold the two to one table of cases.
 
 #### Scenario: Options written on one line
 - **WHEN** an item's details are one line with an intro, seven options written "1) ... 2) ..." up to "7) ..." and a closing sentence, and the owner opens the item
@@ -70,13 +74,17 @@ The page SHALL draw an item's details from their blocks with real elements: `p`,
 - **WHEN** the functions of the page's script and of the module read every text of the shared table of cases and a set of generated texts
 - **THEN** both give the same blocks and the same marks for each
 
+#### Scenario: A table under its title, for a screen reader
+- **WHEN** the details hold the line "**Costs** per month", a blank line and a table
+- **THEN** the table's name is "Costs per month", and its box is a stop of the keyboard named "Scrollable table"
+
 #### Scenario: A narrow screen, seen in a browser
 - **WHEN** the page is opened 320 CSS pixels wide and an item's details hold a table of six columns, a code line of two hundred characters and a list item with one unbroken word of over a hundred characters
 - **THEN** the table and the code scroll inside their boxes, the word breaks inside the item, and the page has no horizontal scroll
 
 ### Requirement: The description of details tells agents to write in lines
 
-The description of `details` in the schema of `brain_pulse` SHALL say how many characters they hold, that lists, tables, links, bold, code, quotes and small headings are formatted, and that one option stands on one line, numbered for a choice. It SHALL stay within the cap of a property description.
+The description of `details` in the schema of `brain_pulse` SHALL say how many characters they hold, that lists, tables, links, bold, code, quotes and small headings are formatted, that a name with an underscore or an asterisk belongs in backticks, and that one option stands on one line, numbered for a choice. It SHALL stay within the cap of a property description.
 
 #### Scenario: The schema
 - **WHEN** the schema of `brain_pulse` is read
@@ -113,12 +121,16 @@ One pure function SHALL read a line of the details into text, code between backt
 - **THEN** it is text as written
 
 #### Scenario: A text that names another host
-- **WHEN** a link's text names a host and its address has another, or the address has letters outside ASCII in its host
-- **THEN** the host the browser goes to stands in brackets behind the link
+- **WHEN** what is seen of a link's text holds anything that reads as a host and is not the one its address opens, whatever marks, invisible characters, other full stops or letters of another width stand in it, a number of four parts and `localhost` included, or the address has letters outside ASCII in its host
+- **THEN** the host the browser goes to stands in brackets behind the link, on both pages
+
+#### Scenario: A text that names no other host
+- **WHEN** a link's text is "open the reply", or the host its address opens
+- **THEN** nothing stands behind the link
 
 ### Requirement: A link is pressed without leaving the item
 
-A link SHALL open in a new tab with `rel="noopener noreferrer"`, SHALL be reached by the keyboard and SHALL keep the focus across a live update. A click on it SHALL NOT open or close the item. A bare address of more than 60 characters SHALL be shortened on the page, never in the target and never inside its host.
+A link SHALL open in a new tab with `rel="noopener noreferrer"`, SHALL say so to a screen reader, SHALL be reached by the keyboard and SHALL keep the focus across a live update. A click on it SHALL NOT open or close the item. A bare address of more than 60 characters SHALL be shortened on the page, never in the target and never inside its host.
 
 #### Scenario: A press on a link
 - **WHEN** the owner presses a link in the details of an opened item

@@ -4,15 +4,23 @@
 
 ### Requirement: Agent text on the page is literal
 
-Every text an agent wrote (a summary, a work line, a meanwhile text, an answer) and the group's name SHALL be written on the page as literal text, so no image, link, HTML tag, comment or heading forms from a record. The details SHALL form the blocks and marks of the requirement below and nothing else: no image, no HTML tag, no comment, no code block with a language, no inline code a plugin of the editor would run, and no link with another scheme than `https` or `http`.
+Every text an agent wrote (a summary, a work line, a meanwhile text, an answer) and the group's name SHALL be written on the page as literal text, so no image, link, HTML tag, comment or heading forms from a record. The details SHALL form the blocks and marks of the requirement below and nothing else: no image, no HTML tag, no comment, no code block with a language, no code, inline or in a block, that a plugin of the editor would run, and no link with another scheme than `https` or `http`.
 
 #### Scenario: A record that never passed the write check
 - **WHEN** a record that arrived by sync holds a summary `Pick ![](https://example.com/p.png)` and details `<img src="https://example.com/q.png">`
 - **THEN** the page shows both texts with every image opener and tag inside a code span, so opening the page loads nothing
 
 #### Scenario: Code a plugin would run
-- **WHEN** the details hold inline code that starts with an equals sign or with a dollar sign and an equals sign, or a code block whose first line names a language
-- **THEN** the code span on the page starts behind these signs, which stand before it as character references, and the code block names no language
+- **WHEN** a summary or the details hold a text that would stand on the page as code whose text, white space aside, starts with an equals sign or with a dollar sign and an equals sign: inline code, a highlight, math, or a code block, at the top, inside an item or inside a quote
+- **THEN** no `code` element of the page read by a CommonMark parser starts with these signs, they stand before the code as character references, a code block that starts with them stands as one code span per line, and every character is shown
+
+#### Scenario: A code block with a language
+- **WHEN** the details hold a code block whose first line names a language
+- **THEN** the code block on the page names none
+
+#### Scenario: An address the editor could read marks in
+- **WHEN** the details hold a link or a bare address with `[[`, `==` or a dollar sign in its path or query
+- **THEN** the page holds these signs percent-encoded in the address, and the link opens the same page
 
 ### Requirement: The details of an item are drawn as blocks inside their quote
 

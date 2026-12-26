@@ -21,6 +21,7 @@ import {
 import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pages/pulse/web-page.ts";
 import {
   DETAILS_CASES,
+  FULL_STOP,
   HOSTILE_ADDRESSES,
   LINE_CASES,
   OWNER_SHAPE,
@@ -98,7 +99,7 @@ function numberIn(li: FakeElement): string {
 }
 
 /** The attributes that tell what an element is; those of direction and language are tested below. */
-const TOLD = ["class", "href", "target", "rel", "title", "role"];
+const TOLD = ["class", "href", "target", "rel", "title", "role", "tabindex", "aria-label"];
 
 /** What stands inside `el` as one line of markup, each text of the record quoted as JSON. */
 const drawn = (el: FakeElement | undefined): string =>
@@ -112,6 +113,9 @@ const drawn = (el: FakeElement | undefined): string =>
     })
     .join("");
 
+/** What a screen reader hears behind the text of a link. */
+const NEW_TAB = '<span class=spoken>" (opens in a new tab)"</>';
+
 /** The spans of the module as {@link drawn} reads them back; an address in these cases is short. */
 const expectedSpans = (spans: ReadonlyArray<PulseDetailsSpan>): string =>
   spans
@@ -123,15 +127,19 @@ const expectedSpans = (spans: ReadonlyArray<PulseDetailsSpan>): string =>
       if (span.kind === "emphasis") return `<em>${inside}</>`;
       const { target, host } = span;
       const link = `<a href=${target} target=_blank rel=noopener noreferrer title=${target}>`;
-      return `${link}${inside}</>${host === null ? "" : `" "<span class=link-host>"(${host})"</>`}`;
+      return `${link}${inside}${NEW_TAB}</>${host === null ? "" : `" "<span class=link-host>"(${host})"</>`}`;
     })
     .join("");
 const expectedLine = (line: string): string => expectedSpans(pulseDetailsSpans(line));
 
+/** The text of `spans` without their marks. */
+const wordsIn = (spans: ReadonlyArray<PulseDetailsSpan>): string =>
+  spans.map((span) => ("spans" in span ? wordsIn(span.spans) : span.text)).join("");
+
 /** The blocks of the module as {@link drawn} reads them back. */
 const expectedDrawing = (blocks: ReadonlyArray<PulseDetailsBlock>): string =>
   blocks
-    .map((block) => {
+    .map((block, i) => {
       if (block.kind === "paragraph") {
         const lines = block.lines.map(expectedLine);
         return `<p>${lines.length === 1 ? lines[0] : lines.map((l) => `<span>${l}</>`).join("<br></>")}</>`;
@@ -140,7 +148,7 @@ const expectedDrawing = (blocks: ReadonlyArray<PulseDetailsBlock>): string =>
       if (block.kind === "quote") return `<blockquote>${expectedDrawing(block.blocks)}</>`;
       if (block.kind === "code") {
         const text = block.lines.join("\n");
-        return `<pre><code>${text === "" ? "" : JSON.stringify(text)}</></>`;
+        return `<pre role=group tabindex=0 aria-label=Code><code>${text === "" ? "" : JSON.stringify(text)}</></>`;
       }
       if (block.kind === "table") {
         const row = (tag: string, cells: ReadonlyArray<string>): string =>
@@ -151,7 +159,16 @@ const expectedDrawing = (blocks: ReadonlyArray<PulseDetailsBlock>): string =>
             })
             .join("")}</>`;
         const body = block.rows.map((cells) => row("td", cells)).join("");
-        return `<div class=table-box><table><thead>${row("th", block.header)}</>${
+        const before = blocks[i - 1];
+        const line =
+          before?.kind === "heading"
+            ? before.text
+            : before?.kind === "paragraph"
+              ? before.lines.at(-1)!
+              : "Table";
+        const name = wordsIn(pulseDetailsSpans(line));
+        const box = "<div class=table-box role=group tabindex=0 aria-label=Scrollable table>";
+        return `${box}<table aria-label=${name}><thead>${row("th", block.header)}</>${
           body === "" ? "" : `<tbody>${body}</>`
         }</></>`;
       }
@@ -361,13 +378,16 @@ describe("a link of the details", () => {
   /** The links of the page's one item with `details`. */
   const linksOf = (b: Browser): FakeElement[] =>
     elementsOf(detailsOf(b)!).filter((el) => el.tagName === "a");
+  /** The text of a link as it is seen. */
+  const seenOf = (link: FakeElement | undefined): string =>
+    link!.textContent.replace(/ \(opens in a new tab\)$/u, "");
 
   test("a long bare address is shortened to the eye alone", async () => {
     const target = `https://e.fr/${"é".repeat(100)}`;
     const b = await openWith(`See ${target}.`);
     const [link] = linksOf(b);
-    expect(link?.textContent).toBe(`https://e.fr/${"é".repeat(46)}…`);
-    expect([...link!.textContent]).toHaveLength(60);
+    expect(seenOf(link)).toBe(`https://e.fr/${"é".repeat(46)}…`);
+    expect([...seenOf(link)]).toHaveLength(60);
     expect(link?.fakeAttributes.get("href")).toBe(target);
     expect(link?.fakeAttributes.get("title")).toBe(target);
   });
@@ -375,11 +395,7 @@ describe("a link of the details", () => {
   test("its host is never cut, however long, and sixty characters are whole", async () => {
     const host = `https://${"a.".repeat(38)}fr:8080`;
     const b = await openWith(`${host}/${"x".repeat(100)} ${host} https://e.fr/${"y".repeat(47)}`);
-    expect(linksOf(b).map((el) => el.textContent)).toEqual([
-      `${host}…`,
-      host,
-      `https://e.fr/${"y".repeat(47)}`,
-    ]);
+    expect(linksOf(b).map(seenOf)).toEqual([`${host}…`, host, `https://e.fr/${"y".repeat(47)}`]);
   });
 
   test.each(HOSTILE_ADDRESSES.map(([name, address]) => [name, address] as const))(
@@ -430,6 +446,58 @@ describe("a link of the details", () => {
   });
 });
 
+describe("the boxes that scroll", () => {
+  const text = "Costs of **a week**:\n\n| a | b |\n|---|---|\n| c | d |\n\n```\nrun\n```";
+  const boxesOf = (b: Browser): FakeElement[] =>
+    elementsOf(detailsOf(b)!).filter((el) => el.fakeAttributes.get("tabindex") === "0");
+
+  test("the keyboard reaches each, and each has a role and a name; a table is named by the text before it", async () => {
+    const b = await openWith(text);
+    expect(
+      boxesOf(b).map((el) => ["role", "aria-label"].map((name) => el.fakeAttributes.get(name))),
+    ).toEqual([
+      ["group", "Scrollable table"],
+      ["group", "Code"],
+    ]);
+    const table = elementsOf(detailsOf(b)!).find((el) => el.tagName === "table")!;
+    expect(table.fakeAttributes.get("aria-label")).toBe("Costs of a week:");
+  });
+
+  test("a table with no text before it, or a long one, has a fixed name", async () => {
+    const table = "| a | b |\n|---|---|\n| c | d |";
+    for (const before of ["", `${"é".repeat(121)}\n\n`, "- a\n- b\n\n"]) {
+      const b = await openWith(`${before}${table}`);
+      const el = elementsOf(detailsOf(b)!).find((node) => node.tagName === "table")!;
+      expect(el.fakeAttributes.get("aria-label")).toBe("Table");
+    }
+  });
+
+  test("a live update leaves the focus on the same box", async () => {
+    const board = (label: string) =>
+      oneProject([
+        webItem({
+          id: "i1",
+          token: "o2b1",
+          details: text,
+          last_change: change(`c-${label}`, "edited", label),
+        }),
+      ]);
+    const b = await open(board("one"));
+    const holder = elementsOf(b.document.body).find((el) =>
+      (el.fakeAttributes.get("class") ?? "").includes("item-more"),
+    )!;
+    holder.open = true;
+    fire(holder, "toggle");
+    const before = boxesOf(b)[1]!;
+    before.focus();
+    b.board = board("two");
+    b.sources.at(-1)!.fakeEmit(9);
+    await b.flush();
+    expect(boxesOf(b)[1]).not.toBe(before);
+    expect(b.document.activeElement).toBe(boxesOf(b)[1]!);
+  });
+});
+
 /** The functions the page's script carries, cut out between its two marks and compiled alone. */
 function scriptMirror(): {
   blocks: (text: string) => PulseDetailsBlock[];
@@ -455,6 +523,27 @@ describe("the page's script holds the functions of details-blocks.ts", () => {
         text,
         blocks: pulseDetailsBlocks(text),
       });
+    }
+  });
+
+  test("and for texts of signs, dots, unseen characters and tables, the module's blocks and marks", () => {
+    const mirror = scriptMirror();
+    const atoms = ["a", "é", "good", "fr", ".", FULL_STOP, "\uff0e", "\u00b7", "\u200b", "\u200a"]
+      .concat([":", "80", "::", "1", "/", "@", "localhost", "www.", " ", "\u00a0", "**", "_", "`"])
+      .concat(["[", "](https://fr.good)", "](https://a)", "https://a.b", "\n", "|", "\n|-|-|\n"])
+      .concat([`\n${"|a".repeat(30)}\n${"|-".repeat(30)}\n${"|a\n".repeat(20)}`, "\n> "]);
+    let state = 97;
+    const next = (bound: number): number => {
+      state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+      return (state >>> 16) % bound;
+    };
+    for (let i = 0; i < 4000; i += 1) {
+      const text = Array.from({ length: 2 + next(14) }, () => atoms[next(atoms.length)]!).join("");
+      expect({ text, blocks: mirror.blocks(text) }).toEqual({
+        text,
+        blocks: pulseDetailsBlocks(text),
+      });
+      expect({ text, spans: mirror.spans(text) }).toEqual({ text, spans: pulseDetailsSpans(text) });
     }
   });
 

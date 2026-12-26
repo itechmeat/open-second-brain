@@ -204,10 +204,11 @@ same. The browser computes none of them itself:
    inside items, tables, code blocks, quotes, small headings, bold,
    italic, inline code and links, by the rules in
    [mcp.md](mcp.md#the-details-of-an-item); a wide table and a long line
-   of code scroll in a box of their own, never the page. A link opens in a
-   new tab and leaves the item open, shows its whole address as a tooltip,
+   of code scroll in a box of their own, which the keyboard reaches, never
+   the page. A link opens in a new tab, says so to a screen reader and
+   leaves the item open, shows its whole address as a tooltip,
    keeps the keyboard focus across a live update, and names its host in
-   brackets when its words name another. Everything else in the details,
+   brackets when its words hold anything that reads as another. Everything else in the details,
    HTML and images among it, stays text. Then the block of news: one heading "News: N" with
    the count of the project's open notices, the five most recently raised
    notices under it, each with its kind's icon, its summary, its agent

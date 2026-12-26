@@ -57,9 +57,16 @@
  *  - **Marks.** Bold and italic keep their author's marks, a named link is
  *    `[text](address)` and a bare one `<address>`, whole. A code block has
  *    a fence longer than any run of backticks in it and no language, since
- *    a plugin of the editor may run a block by its language. Inline code
- *    that starts with `=` or `$=` is a query or a script to a known
- *    plugin, so these signs stand before the span as character references.
+ *    a plugin of the editor may run a block by its language.
+ *  - **Code that runs.** A known plugin takes the text of every `code`
+ *    element, a span or a block, trims it, and runs it as a query or a
+ *    script when it starts with `=` or `$=`. So no code on the page starts
+ *    with them, white space aside, whoever wrote it: in a span, also one
+ *    of a fragment, these signs stand before it as character references,
+ *    and a block that starts with them is written as one span per line.
+ *  - **Addresses.** `$`, `==` and square brackets in the target of a link
+ *    are percent-encoded, so the editor reads no math, highlight or embed
+ *    in it.
  *    A vertical line in a cell is a character reference outside every
  *    span. Where a line holds marks and two or more `$` or `~`, each of
  *    these is a code span, so no pair forms across the marks.
@@ -162,8 +169,29 @@ function longestBacktickRun(fragment: string): number {
   return longest;
 }
 
+/**
+ * The start of code that is a query or a script to a plugin of the editor,
+ * which trims the text of every `code` element, a span or a block, before
+ * it looks; and what would be the start once these signs are gone.
+ */
+const RUN_SIGNS = /^(?:\s*\$?=)+/u;
+
+/**
+ * `code` as a code span, no plugin of the editor running it: the signs of
+ * {@link RUN_SIGNS} stand before the span as character references.
+ */
+function codeSpan(code: string): string {
+  const signs = RUN_SIGNS.exec(code)?.[0] ?? "";
+  const rest = code.slice(signs.length);
+  const references = signs
+    .trim()
+    .replace(WHITE_SPACE, " ")
+    .replace(/[$=]/gu, (sign) => `&#${sign.charCodeAt(0)};`);
+  return references + (rest.trim() === "" ? "" : fenced(rest));
+}
+
 /** `fragment` as one code span: its fence, its padding and the fragment. */
-function codeSpan(fragment: string): string {
+function fenced(fragment: string): string {
   const fence = "`".repeat(longestBacktickRun(fragment) + 1);
   // One space on both sides is what a reader takes away.
   const spaced = fragment.startsWith(" ") && fragment.endsWith(" ");
@@ -185,15 +213,24 @@ interface TextPlace {
 interface Piece {
   readonly text: string;
   readonly code: boolean;
-  /** Whether the record's author wrote the code, not the rule. */
-  readonly authored?: boolean;
 }
 
+/** The link and image of {@link FRAGMENTS} where no round bracket closes behind it. */
+const UNCLOSED_LINK = /!?\[(?:[^\]]*\](?:\[[^\]]*\]?)?)?/y;
+const UNCLOSED_FRAGMENTS = FRAGMENTS.map((expression) =>
+  expression.source.startsWith("!?\\[(?:") ? UNCLOSED_LINK : expression,
+);
+
 /** The first fragment at `at` in `line`, or `null`: longest at that position. */
-function fragmentAt(line: string, at: number, place: TextPlace): string | null {
+function fragmentAt(
+  line: string,
+  at: number,
+  place: TextPlace,
+  fragments: ReadonlyArray<RegExp>,
+): string | null {
   let found: string | null = null;
   const expressions = [
-    ...FRAGMENTS,
+    ...fragments,
     ...(at === 0 && place.lineStart ? LINE_START : []),
     ...(place.pairs ? [PAIRED_SIGN] : []),
   ];
@@ -213,9 +250,14 @@ function literalPieces(text: string, place: TextPlace): Piece[] {
   // Behind the last closing bracket an opening one is a fragment of its own:
   // told here, so a long run of them is not searched to its end each time.
   const closed = text.lastIndexOf("]");
+  // The same for the round bracket an address behind a text needs.
+  const addressed = text.lastIndexOf(")");
   while (at < text.length) {
     const alone = at > closed ? /^!?\[/u.exec(text.slice(at, at + 2)) : null;
-    const fragment = alone !== null ? alone[0] : fragmentAt(text, at, place);
+    const fragment =
+      alone !== null
+        ? alone[0]
+        : fragmentAt(text, at, place, at > addressed ? UNCLOSED_FRAGMENTS : FRAGMENTS);
     if (fragment === null) {
       at += 1;
       continue;
@@ -227,18 +269,6 @@ function literalPieces(text: string, place: TextPlace): Piece[] {
   }
   if (from < text.length) pieces.push({ text: text.slice(from), code: false });
   return pieces;
-}
-
-/**
- * Code the author wrote as Markdown. A span that starts with `=` or `$=`
- * is a query or a script to a plugin of the editor, so these signs stand
- * before it as character references.
- */
-function authoredSpan(code: string): string {
-  const signs = /^\$?=+/u.exec(code)?.[0] ?? "";
-  const rest = code.slice(signs.length);
-  const references = Array.from(signs, (sign) => `&#${sign.charCodeAt(0)};`).join("");
-  return references + (rest === "" ? "" : codeSpan(rest));
 }
 
 /**
@@ -255,14 +285,10 @@ function writtenLine(pieces: ReadonlyArray<Piece>, cell = false): string {
       continue;
     }
     let code = "";
-    let authored = false;
-    for (; i < pieces.length && pieces[i]!.code; i += 1) {
-      code += pieces[i]!.text;
-      authored ||= pieces[i]!.authored === true;
-    }
+    for (; i < pieces.length && pieces[i]!.code; i += 1) code += pieces[i]!.text;
     i -= 1;
     out += (cell ? code.split("|") : [code])
-      .map((part) => (part === "" ? "" : authored ? authoredSpan(part) : codeSpan(part)))
+      .map((part) => (part === "" ? "" : codeSpan(part)))
       .join("&#124;");
   }
   return out;
@@ -273,8 +299,24 @@ function renderLine(line: string): string {
   return writtenLine(literalPieces(line, { lineStart: true, pairs: false }));
 }
 
+/**
+ * `target` with what the editor could read as an embed, a highlight or
+ * math percent-encoded: every dollar sign, the equals signs behind the
+ * first of a run, and the square brackets behind the host, which may be a
+ * number in brackets.
+ */
+function quietAddress(target: string): string {
+  const host = /^[^/]+\/\/[^/?#]*/u.exec(target)?.[0].length ?? 0;
+  return target.replace(/[$[\]]|(?<==)=/gu, (sign, at: number) =>
+    at < host && sign !== "$" && sign !== "="
+      ? sign
+      : `%${sign.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 /** `target` as the address of a named link: what would read as a character reference is none. */
-const linkAddress = (target: string): string => target.replace(/&(?=#?[A-Za-z0-9]+;)/gu, "&amp;");
+const linkAddress = (target: string): string =>
+  quietAddress(target).replace(/&(?=#?[A-Za-z0-9]+;)/gu, "&amp;");
 
 /** The spans of a line as pieces: the page's own marks, and the text between them by the rule. */
 function spanPieces(spans: ReadonlyArray<DetailsSpan>, place: TextPlace): Piece[] {
@@ -282,14 +324,14 @@ function spanPieces(spans: ReadonlyArray<DetailsSpan>, place: TextPlace): Piece[
   return spans.flatMap((span, i): Piece[] => {
     const inside = { ...place, lineStart: place.lineStart && i === 0 && span.kind === "text" };
     if (span.kind === "text") return literalPieces(span.text, inside);
-    if (span.kind === "code") return [{ text: span.text, code: true, authored: true }];
+    if (span.kind === "code") return [{ text: span.text, code: true }];
     const pieces = spanPieces(span.spans, inside);
     if (span.kind !== "link") {
       const mark = own(span.kind === "strong" ? "**" : span.mark);
       return [mark, ...pieces, mark];
     }
     const host = span.host === null ? [] : literalPieces(` (${span.host})`, inside);
-    if (span.bare) return [own(`<${span.target}>`), ...host];
+    if (span.bare) return [own(`<${quietAddress(span.target)}>`), ...host];
     // A bracket and an exclamation mark at the start of a quote would open a callout.
     if (!pieces[0]!.code && pieces[0]!.text.startsWith("!"))
       pieces.splice(0, 1, own("&#33;"), own(pieces[0]!.text.slice(1)));
@@ -349,6 +391,14 @@ function blockLines(block: DetailsBlock, write: LineWriter): string[] {
     case "quote":
       return blocksLines(block.blocks, write).map((line) => (line === "" ? ">" : `> ${line}`));
     case "code": {
+      if (RUN_SIGNS.test(block.lines.join("\n"))) {
+        const last = block.lines.findLastIndex((line) => line.trim() !== "");
+        return block.lines.slice(0, last + 1).flatMap((line, i, lines) => {
+          if (line.trim() !== "") return [codeSpan(line)];
+          // One empty line between two runs of lines, none at the ends.
+          return i > 0 && lines[i - 1]!.trim() !== "" ? [""] : [];
+        });
+      }
       const longest = block.lines.reduce(
         (most, line) => Math.max(most, longestBacktickRun(line)),
         2,

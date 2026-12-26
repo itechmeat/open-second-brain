@@ -28,7 +28,9 @@ import {
   NORMALISE,
   OBSIDIAN_ONLY,
   ORDINARY,
+  RUN_BY_A_PLUGIN,
   SPLIT_CONSTRUCTS,
+  codeAPluginRuns,
   codeSpansOf,
   commonMarkHtml,
   commonMarkNodes,
@@ -46,6 +48,7 @@ import {
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import {
   DETAILS_CASES,
+  FULL_STOP,
   HOSTILE_ADDRESSES,
   LINE_CASES,
   OWNER_SHAPE,
@@ -85,7 +88,12 @@ const plainLike = (value: string): string => {
     if (block.kind === "paragraph") return { ...block, lines: block.lines.map(plainLine) };
     if (block.kind === "heading") return { ...block, text: plainLine(block.text) };
     if (block.kind === "quote") return { ...block, blocks: block.blocks.map(plain) };
-    if (block.kind === "code") return { ...block, language: "", lines: block.lines.map(() => "x") };
+    if (block.kind === "code") {
+      // Code a plugin would run is written line by line, on the plain page as well.
+      const runs = RUN_BY_A_PLUGIN.test(block.lines.join("\n"));
+      const line = (written: string) => (!runs ? "x" : written.trim() === "" ? "" : "= x");
+      return { ...block, language: "", lines: block.lines.map(line) };
+    }
     if (block.kind === "table") {
       // A row of dashes is one on the plain page as well.
       const row = (cells: ReadonlyArray<string>) =>
@@ -129,6 +137,7 @@ const checkPlain = (shown: string, kind: "single-line" | "details", text: string
     for (const line of shown === "" ? [] : shown.split("\n")) expect(line).toMatch(/^>(?: .*)?$/u);
   } else expect(formedNodes(shown)).toEqual([]);
   if (kind === "single-line" || !mayHoldDashes(text)) expect(delimiterRows(shown)).toEqual([]);
+  expect({ text, run: codeAPluginRuns(shown) }).toEqual({ text, run: [] });
   expect(outsideSpans(shown)).not.toContain("\\");
 };
 
@@ -271,6 +280,25 @@ describe("a long text is written in time that grows with its length", () => {
     renderPulseText(text, "details");
     expect(performance.now() - start).toBeLessThan(1500);
   });
+
+  // Slower rules pass at that length: four times the text takes them sixteen times as long.
+  test.each(["[a](", "![a](", "[a][", `https://a.b${FULL_STOP}`])(
+    "%j, over and over, at four times the length",
+    (atom) => {
+      const text = atom.repeat(400_000 / atom.length);
+      const start = performance.now();
+      renderPulseText(text);
+      renderPulseText(text, "details");
+      expect(performance.now() - start).toBeLessThan(2500);
+    },
+  );
+
+  test("a code block a plugin would run, of many lines parted by empty ones", () => {
+    const text = `\`\`\`\n=${"\n\nx".repeat(130_000)}\n\`\`\``;
+    const start = performance.now();
+    renderPulseText(text, "details");
+    expect(performance.now() - start).toBeLessThan(2500);
+  });
 });
 
 /** The lines the renderer writes for the details `text`. */
@@ -380,7 +408,7 @@ describe("details as blocks inside the quote (change pulse-notices, D6)", () => 
       // The one-item ordered block of the second part is a paragraph, so its
       // lines are the renderer's lines, the author's marker included.
       "> `1)` + p",
-      "> `===`",
+      "> &#61;&#61;&#61;",
       "> ```` ``` ````",
     ]);
     expect(formedNodes(shown)).toEqual([
@@ -417,6 +445,39 @@ describe("details as blocks inside the quote (change pulse-notices, D6)", () => 
     for (const text of generatedDetails(3000, 23)) {
       checkPlain(renderPulseText(text, "details"), "details", text);
     }
+  });
+
+  test("no code on the page is a query or a script to a plugin, at any depth and in either kind", () => {
+    const atoms = ["=", "$=", "$", "==", " ", "  ", "\t", "a", "|", "`", "``", "`= ", "`$=a` "]
+      .concat(["\n", "\n\n", "\n```\n", "\n  ```\n", "\n- ", "\n  - ", "\n> ", "\n1. a\n2. "])
+      .concat([
+        "\n| a | b |\n|---|---|\n| ",
+        "**",
+        "_",
+        "[a](https://e.fr/)",
+        "https://e.fr/?a== ",
+      ]);
+    let state = 41;
+    const next = (bound: number): number => {
+      state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+      return (state >>> 16) % bound;
+    };
+    let seen = 0;
+    for (let i = 0; i < 6000; i += 1) {
+      const text = Array.from({ length: 2 + next(12) }, () => atoms[next(atoms.length)]!).join("");
+      const summary = renderPulseText(text);
+      expect({ text, run: codeAPluginRuns(summary) }).toEqual({ text, run: [] });
+      const shown = renderPulseText(text, "details");
+      checkPlain(shown, "details", text);
+      if (shown.includes("&#61;")) seen += 1;
+    }
+    expect(seen).toBeGreaterThan(1000);
+  });
+
+  test("the signs of code a plugin would run stay visible, before the rest of the code", () => {
+    const html = commonMarkHtml(renderPulseText("a `= 1 + 1` and $=dv.x()$ and ==b=="));
+    expect(visibleText(html)).toBe("a `= 1 + 1` and $=dv.x()$ and ==b==");
+    expect(visibleText(commonMarkHtml(renderPulseText("`  = 1`", "details"))).trim()).toBe("= 1");
   });
 
   test.each(HOSTILE_ADDRESSES.map(([name, address]) => [name, address] as const))(

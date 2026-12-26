@@ -211,8 +211,14 @@ const INTRO_END = /[.:;!?…)\]}]$/u;
 const STARTS_WITH_DIGIT = /^\d/u;
 /** How deep lists stand in each other; a deeper line joins the last level. */
 const LIST_LEVELS = 4;
-/** A line of more cells starts no table, so the empty cells of short rows stay few. */
+/** A line of more cells starts no table. */
 const TABLE_COLUMNS = 30;
+/**
+ * How many cells the tables of one text hold together, the empty ones of
+ * short rows among them: more than 1500 characters can write out, so only
+ * short rows and a synced record of any length meet the limit.
+ */
+const TABLE_CELLS = 1000;
 
 /** A marker of an inline enumeration: where it starts, where its text starts, and its spelling. */
 interface InlineMarker {
@@ -450,11 +456,21 @@ function alignOf(cell: string): PulseDetailsAlign {
   return cell.startsWith(":") ? "left" : null;
 }
 
-/** The table whose header is line `from`, with the line behind it, or `null`. */
+/** How many cells the further tables of a text may hold. */
+interface CellRoom {
+  cells: number;
+}
+
+/**
+ * The table whose header is line `from`, with the line behind it, or
+ * `null`. One with more cells than there is `room` for is a paragraph of
+ * its lines as written.
+ */
 function tableAt(
   lines: ReadonlyArray<string>,
   from: number,
-): { block: PulseDetailsTable; next: number } | null {
+  room: CellRoom,
+): { block: PulseDetailsTable | OpenParagraph; next: number } | null {
   const head = lines[from]!.trim();
   const header = from + 1 < lines.length ? tableCells(head) : null;
   if (header === null || header.length > TABLE_COLUMNS) return null;
@@ -469,17 +485,28 @@ function tableAt(
     if (head[0] === "|" && line[0] !== "|") break;
     const cells = tableCells(line);
     if (cells === null) break;
+    if (header.length * (next - from) > room.cells) continue;
     const row = cells.slice(0, header.length);
     if (cells.length > header.length)
       row[header.length - 1] = cells.slice(header.length - 1).join(" | ");
     while (row.length < header.length) row.push("");
     rows.push(row);
   }
+  const cells = header.length * (next - from - 1);
+  if (cells > room.cells) {
+    const written = lines.slice(from, next).map((line) => line.trim());
+    return { block: { kind: "paragraph", lines: written }, next };
+  }
+  room.cells -= cells;
   return { block: { kind: "table", align: dashes.map(alignOf), header, rows }, next };
 }
 
 /** The blocks of `lines`; a quote inside a quote is text. */
-function blocksOf(lines: ReadonlyArray<string>, quotes: boolean): PulseDetailsBlock[] {
+function blocksOf(
+  lines: ReadonlyArray<string>,
+  quotes: boolean,
+  room: CellRoom,
+): PulseDetailsBlock[] {
   const blocks: OpenBlock[] = [];
   const ends = fenceEnds(lines);
   // What a next line may go on with: the open paragraph, or the open lists, the outermost first.
@@ -545,7 +572,7 @@ function blocksOf(lines: ReadonlyArray<string>, quotes: boolean): PulseDetailsBl
     }
     levels = [];
     const heading = HEADING_LINE.exec(line);
-    const table = code === null && heading === null ? tableAt(lines, i) : null;
+    const table = code === null && heading === null ? tableAt(lines, i, room) : null;
     if (code !== null) blocks.push(code);
     else if (heading !== null)
       blocks.push({ kind: "heading", marker: heading[1]!, text: heading[2]! });
@@ -554,7 +581,7 @@ function blocksOf(lines: ReadonlyArray<string>, quotes: boolean): PulseDetailsBl
       for (; i < lines.length && lines[i]!.trim()[0] === ">"; i += 1)
         inside.push(lines[i]!.trim().slice(1).replace(/^\s/u, ""));
       i -= 1;
-      blocks.push({ kind: "quote", blocks: blocksOf(inside, false) });
+      blocks.push({ kind: "quote", blocks: blocksOf(inside, false, room) });
     } else if (table !== null) {
       blocks.push(table.block);
       i = table.next - 1;
@@ -573,18 +600,20 @@ function blocksOf(lines: ReadonlyArray<string>, quotes: boolean): PulseDetailsBl
 
 /** The details `text` as blocks, in order; none for a text of white space. */
 export function pulseDetailsBlocks(text: string): PulseDetailsBlock[] {
-  return blocksOf(text.replace(LINE_BREAKS, "\n").split("\n"), true);
+  return blocksOf(text.replace(LINE_BREAKS, "\n").split("\n"), true, { cells: TABLE_CELLS });
 }
 
 /** Where a code span, a link or a bare address may start. */
 const SPAN_START = /`+|\[|https?:\/{2}/giu;
 /** `[text](address)`; round brackets inside the address come in pairs. */
 const NAMED_LINK = /\[([^[\]]+)\]\(([^\s()<>"]*(?:\([^\s()<>"]*\)[^\s()<>"]*)*)\)/uy;
-/** A bare address up to white space, a quotation mark, an angle bracket or a backtick. */
-const BARE_ADDRESS = /[^\s\p{Z}<>"`]+/uy;
-/** Punctuation outside ASCII that ends a bare address: of a sentence, a quotation or a bracket. */
-const ADDRESS_END =
-  /(?![\u0000-\u007f])[\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026]/u;
+/**
+ * A bare address up to white space, a quotation mark, an angle bracket, a
+ * backtick, or punctuation outside ASCII of a sentence, a quotation or a
+ * bracket. A control character is part of it, so that the whole is refused.
+ */
+const BARE_ADDRESS =
+  /(?:[!#-;=?-_a-~]|(?!\s)\p{Cc}|[^\u0000-\u007f\s\p{Z}\p{Terminal_Punctuation}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\u2014\u2026])+/uy;
 /** What a bare address does not end with: the marks of the sentence around it. */
 const SENTENCE_MARKS = ".,;:!?'*_~";
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -597,7 +626,20 @@ const ADDRESS_ENCODED =
   /%(?:[01][0-9a-f]|7f|c2%[89][0-9a-f]|d8%9c|e2%80%(?:8[ef]|a[89a-e])|e2%81%a[6-9]|(?![0-9a-f]{2}))/iu;
 const VISIBLE = /[^\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
 const DIRECTION_MARK = /\p{Bidi_Control}/u;
-const HOST_NAME = /^(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+$/u;
+/** A name with a full stop in it, a number of four parts, or the machine itself. */
+const HOST_NAME =
+  /^(?:(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+|\d{1,3}(?:\.\d{1,3}){3}|localhost)$/u;
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu;
+/** White space that is no plain space: thin ones beside a full stop look like none. */
+const OTHER_SPACE = /[^\P{Z} ]+/gu;
+/** What looks like a full stop between two letters, with the unusual spaces beside it: the end of a sentence, and any sign outside ASCII that ends no part of one. */
+const FULL_STOPS =
+  /\u00a0?(?:(?:\.|(?![\u0000-\u007f])(?:\p{Sentence_Terminal}|(?!\p{Terminal_Punctuation})[\p{Po}\p{S}]))\u00a0?)+/gu;
+/** A run of letters, digits and what stands between the parts of a host and its port. */
+const HOST_RUN = /[\p{L}\p{N}](?:[\p{L}\p{N}.:-]*[\p{L}\p{N}])?/gu;
+/** A host of the sixth version of the protocol. */
+const COLON_HOST =
+  /(?:^|[^\p{L}\p{N}:])(?=[0-9a-f:]*::|(?:[0-9a-f]+:){7})([0-9a-f:]{2,39})(?![\p{L}\p{N}])/gu;
 
 /**
  * The host a browser goes to for `address` and the one its letters say, or
@@ -620,10 +662,8 @@ function addressOf(address: string): { host: string; written: string } | null {
   }
 }
 
-/** The address at the start of `run`, without the punctuation of the sentence around it. */
-function bareAddress(run: string): string {
-  const cut = run.search(ADDRESS_END);
-  const text = cut < 0 ? run : run.slice(0, cut);
+/** The address `text` starts with, without the punctuation of the sentence around it. */
+function bareAddress(text: string): string {
   // How many closing brackets of each kind nothing in the address opened.
   let round = 0;
   let square = 0;
@@ -643,13 +683,56 @@ function bareAddress(run: string): string {
   return text.slice(0, end);
 }
 
-/** Whether a word of `text` names a host that is neither `host` nor one above it. */
+/** The text of `spans`, without their marks. */
+function textOf(spans: ReadonlyArray<PulseDetailsSpan>): string {
+  return spans.map((span) => ("spans" in span ? textOf(span.spans) : span.text)).join("");
+}
+
+/**
+ * `text` as a reader sees it: no unseen character and no mark over a
+ * letter, letters of another width as the plain ones, and everything that
+ * looks like a full stop as one.
+ */
+function asSeen(text: string): string {
+  return (
+    text
+      .replace(UNSEEN, "")
+      .replace(OTHER_SPACE, "\u00a0")
+      .replace(FULL_STOPS, ".")
+      .normalize("NFKD")
+      // The plain form of a sign may be one more that looks like a full stop.
+      .replace(FULL_STOPS, ".")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+  );
+}
+
+/**
+ * Whether the words of a link hold anything that reads as a host and is
+ * not `host`, the one the link opens, with or without `www.` before it: a
+ * {@link HOST_NAME}, a name before a port or behind the slashes of a
+ * scheme, or a {@link COLON_HOST}.
+ */
 function namesOtherHost(text: string, host: string): boolean {
-  const own = host.replace(/:\d+$/u, "");
-  return text.split(/[^\p{L}\p{N}.-]+/u).some((word) => {
-    const name = word.replace(/\.$/u, "").toLowerCase();
-    return HOST_NAME.test(name) && name !== own && !own.endsWith("." + name);
-  });
+  const seen = asSeen(text);
+  const [, name, port] = /^(.*?)(?::(\d+))?$/u.exec(host)!;
+  const own = name!.replace(/^www\./u, "");
+  const isOwn = (word: string): boolean => word.replace(/^www\./u, "") === own;
+  for (const [run] of seen.matchAll(HOST_RUN)) {
+    const parts = run.split(":");
+    for (let i = 0; i < parts.length; i += 1) {
+      const word = parts[i]!.replace(/^\.|\.$/gu, "");
+      const asked = i + 1 < parts.length && /^\d{2,5}$/u.test(parts[i + 1]!) ? parts[i + 1]! : null;
+      if (!HOST_NAME.test(word) && (asked === null || !/^\p{L}[\p{L}\p{N}-]*$/u.test(word)))
+        continue;
+      if (!isOwn(word) || (asked !== null && asked !== (port ?? asked) && port !== undefined))
+        return true;
+    }
+  }
+  for (const [, word] of seen.matchAll(/:\/{2}([\p{L}\p{N}-]+)(?![\p{L}\p{N}.-])/gu))
+    if (!isOwn(word!)) return true;
+  for (const [, word] of seen.matchAll(COLON_HOST)) if (`[${word}]` !== name) return true;
+  return false;
 }
 
 /** The named link at `at` of `line` and where it ends, or `null`. */
@@ -661,10 +744,11 @@ function namedLinkAt(line: string, at: number): { span: PulseDetailsLink; end: n
   const target = match[2]!;
   const address = addressOf(target);
   if (address === null || !VISIBLE.test(text) || DIRECTION_MARK.test(text)) return null;
-  const misleads = address.host !== address.written || namesOtherHost(text, address.host);
+  const spans = spansOf(text, false);
+  const misleads = address.host !== address.written || namesOtherHost(textOf(spans), address.host);
   const host = misleads ? address.host : null;
   return {
-    span: { kind: "link", target, bare: false, host, spans: spansOf(text, false) },
+    span: { kind: "link", target, bare: false, host, spans },
     end: at + match[0].length,
   };
 }
@@ -863,8 +947,9 @@ function spansOf(line: string, links: boolean): PulseDetailsSpan[] {
  *    {@link addressOf} takes the address. A bare one ends before the
  *    punctuation of the sentence, a closing bracket it did not open among
  *    it. The text of a link has something to see and no direction mark.
- *    When it names another host than the one the address opens, or the
- *    letters of the address do, the link carries the host.
+ *    When what is seen of it reads as another host than the one the
+ *    address opens ({@link namesOtherHost}), or the letters of the address
+ *    do, the link carries the host.
  *  - **Bold** is `**x**`, **italic** `*x*` or `_x_`. A mark opens and
  *    closes at the edge of a word only, and italic before a letter, a
  *    digit or what opens a word, so `snake_case`, `*.ts`
