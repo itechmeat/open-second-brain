@@ -1091,8 +1091,16 @@ export function notesCalled(
   });
 }
 
-/** A Markdown destination up to the parenthesis that closes it, two levels of its own in pairs. */
-const DESTINATION_RE = /^(?:[^()]|\((?:[^()]|\([^()]*\))*\))*/u;
+/** A Markdown destination up to the parenthesis that closes it, those of its own in pairs. */
+function destinationOf(rest: string): string {
+  let open = 0;
+  for (const { 0: mark, index } of rest.matchAll(/[()]/gu)) {
+    if (mark === "(") open += 1;
+    else if (open === 0) return rest.slice(0, index);
+    else open -= 1;
+  }
+  return rest;
+}
 
 /** The title alone, after a name that may hold a quote or a parenthesis too. */
 export const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
@@ -1100,7 +1108,7 @@ export const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
 /** What the text after the `](` of a Markdown link may call its target. */
 export function markdownTargets(rest: string): ReadonlyArray<string> {
   // An ending may be a title or a part of the name.
-  const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? DESTINATION_RE.exec(rest)![0].trim();
+  const whole = /^\s*<([^>]*)>/u.exec(rest)?.[1] ?? destinationOf(rest).trim();
   const readings = [whole, whole.replace(/\s["'(].*$/su, ""), whole.replace(LAST_TITLE_RE, "")];
   return readings.map((target) => {
     const plain = target.split("#", 1)[0]!;

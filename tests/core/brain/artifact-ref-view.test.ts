@@ -245,7 +245,7 @@ describe("a link that calls a note by its name", () => {
     "Quarry",
     "Notes/deep/Cavern",
     "Notes/deep/Survey.draft",
-    "Notes/Round (one (two))",
+    "Notes/Round (one (two (three)))",
     "Notes/ret-ro",
   ];
   const NOTES = [...NAMED.map((path) => `${path}.md`), "Archive/Plan.md"];

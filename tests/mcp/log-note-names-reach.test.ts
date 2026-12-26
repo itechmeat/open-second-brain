@@ -30,8 +30,18 @@ const LINKS = [
   "[[Plan]]",
   "[[Plan.md]]",
   "[it](Plan.md)",
+  // A rule, live and retired, whose id stands in another letter case.
+  "[[pref-QUARRIED]]",
+  "[it](pref-QUARRIED.md)",
+  "[[ret-SPENT]]",
 ];
-const NAMES = [...PRIVATE.flatMap(plainNamesOf), "the old pit", "Plan"];
+const NAMES = [
+  ...PRIVATE.flatMap(plainNamesOf),
+  "the old pit",
+  "Plan",
+  "pref-QUARRIED",
+  "ret-SPENT",
+];
 /** What names an open note, no note, or something that is none. */
 const OPEN = [
   // A path without a link is the page there alone, whatever others have its name.
@@ -74,6 +84,8 @@ describe("a private note named by its name, below local reach", () => {
       "Notes/deep/Survey.draft.md": notePage("Private.", { reserved }),
       // A note whose name has the form of an id.
       "Notes/ret-ro.md": notePage("Private.", { reserved }),
+      "Brain/preferences/pref-quarried.md": notePage("Private.", { reserved }),
+      "Brain/retired/ret-spent.md": notePage("Private.", { reserved }),
       "Archive/Plan.md": notePage("The private plan.", { reserved }),
       "Plan.md": notePage("The open plan."),
       "Notes/Meadow.md": notePage("Open."),

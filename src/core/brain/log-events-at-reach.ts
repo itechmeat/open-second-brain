@@ -409,15 +409,18 @@ function pageShown(refs: ArtifactRefView, page: string): boolean {
 /**
  * May a reader below local reach see each note that a link, or a field that
  * holds a reference and nothing else, calls `target`? See {@link notesCalled}.
- * A retired rule has its old id as an alias: {@link recordShown} judges its page.
+ * A retired rule has its old id as an alias: {@link recordShown} judges the pages
+ * it had. It asks for the id as it is written, so one in another letter case is
+ * the name of a note here.
  */
 function calledShown(refs: ArtifactRefView, target: string): boolean {
   const { pages } = refs;
   if (refs.withholdsPrivate !== true || pages === undefined) return true;
-  const isRulePage = (rel: string): boolean =>
-    isRecordId(target) &&
-    rel.startsWith(BRAIN_PREFIX) &&
-    pages.hasPage(rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, ""));
+  const isRulePage = (rel: string): boolean => {
+    if (!isRecordId(target) || !rel.startsWith(BRAIN_PREFIX)) return false;
+    const page = rel.slice(rel.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
+    return pages.lives(stripBrainIdPrefix(target)).some(({ name }) => name === page);
+  };
   return notesCalled(pages, target).every((rel) => isRulePage(rel) || refs.visible(rel));
 }
 
