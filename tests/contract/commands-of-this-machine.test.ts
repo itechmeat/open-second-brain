@@ -148,7 +148,7 @@ const TS_START = new RegExp(
   [
     String.raw`["'](node:)?child_process["']`,
     // Neither one of its harmless members nor a word of a sentence.
-    String.raw`\bBun\b(?=\s*(\?\.|\.|\[|;|,|\)|\]|\}|\n|$))(?!\s*\??\.\s*(${HARMLESS_OF_BUN})\b)`,
+    String.raw`\bBun\b(?=\s*(\?\.|!(?!=)|\.|\[|;|,|:|\)|\]|\}|\n|$))(?!\s*[?!]?\.\s*(${HARMLESS_OF_BUN})\b)`,
     // The runtime by its name as a text: `runtime["Bun"]`.
     String.raw`\[\s*["'\x60]Bun["'\x60]\s*\]`,
     String.raw`\bBun\b\s+as\b(?!\s+(unknown\s+as\s+)?\{\s*which\b)`,
@@ -167,7 +167,7 @@ const TS_START = new RegExp(
 );
 /** Any use of the module that starts processes, and the starting operations of the others. */
 const PY_START =
-  /\bsubprocess\b|\bcreate_subprocess_(exec|shell)\b|\bpty\b|\bos\.(system|exec\w*|(posix_)?spawn\w*|popen)\b|\bfrom\s+os\s+import\b[^\n]*\b(system|exec\w*|(posix_)?spawn\w*|popen)\b/;
+  /\bsubprocess\b|\bcreate_subprocess_(exec|shell)\b|\bpty\b|\bos\.(system|exec\w*|(posix_)?spawn\w*|popen)\b|\bimport\s+os\s+as\b|\bfrom\s+os\s+import\b(\s*\([^)]*|[^\n]*)\b(system|exec\w*|(posix_)?spawn\w*|popen)\b/;
 const pythonStarts = (code: string): boolean =>
   PY_START.test(code.replace(/"""[\s\S]*?"""|#.*$/gm, ""));
 
@@ -193,6 +193,8 @@ describe("what starts a process", () => {
       `(globalThis as { Bun: Runtime }).Bun.spawn([x]);`,
       `process.execve(program, words);`,
       `Bun?.spawn([x]);`,
+      `Bun!.spawn([x]);`,
+      `const { Bun: runtime } = globalThis;\nruntime.spawn([x]);`,
       `(globalThis as Host)["Bun"].spawn([x]);`,
       // A text that holds the beginning of a comment begins none.
       `const all = "*/*.jsonl";\nBun.spawn([x]);\n/** What it does. */`,
@@ -208,6 +210,8 @@ describe("what starts a process", () => {
       "await asyncio.create_subprocess_exec(program)",
       "os.posix_spawn(program, words, env)",
       "from os import path, system",
+      "from os import (\n    path,\n    system,\n)",
+      "import os as platform",
     ]) {
       expect([code, pythonStarts(code)]).toEqual([code, true]);
     }

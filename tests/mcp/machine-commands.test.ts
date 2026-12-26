@@ -66,7 +66,7 @@ test("the resolver of the configuration this server was started with runs", asyn
   expect(scanned["resolver_notice"]).toBeUndefined();
 });
 
-test("brain_settings refuses to set or unset the command and changes nothing", async () => {
+test("brain_settings refuses to get, set or unset the command and changes nothing", async () => {
   env = makeStoreEnv("o2b-command-tool-settings-", { dualWrite: false });
   const files = [env.configPath, brainConfigPath(env.vault)];
   const before = files.map((path) => readFileSync(path, "utf8"));

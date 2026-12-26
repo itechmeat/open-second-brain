@@ -18,8 +18,14 @@ import { join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import { OWNER_STATEMENT_FLAG, SETTING_SET_KIND } from "../../src/core/store/constants.ts";
+import {
+  OWNER_STATEMENT_FLAG,
+  SETTING_SET_KIND,
+  STORE_ROOT_ENV,
+} from "../../src/core/store/constants.ts";
+import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
+import { resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 import { brainTreeDigest, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -381,12 +387,19 @@ describe("the doctors name what is left", () => {
   });
 
   test("a vault given on the line is judged by the store the settings are read from", async () => {
-    const e = makeStoreEnv("o2b-command-other-vault-", { legacyTree: false });
-    env = e;
-    switchDevice(e.storeRoot);
-    inStore(e, "brain.hygiene.resolver_cmd", "./brains-secret.sh");
+    const e = makeStoreEnv("o2b-command-other-vault-", { legacyTree: false, partitions: [] });
+    // The default store, which lies in the vault, so each vault names another one.
+    delete process.env[STORE_ROOT_ENV];
+    const storeRoot = resolveConfiguredStoreRoot(e.configPath).root;
+    initStore({ root: storeRoot, partitions: ["shared", "private"] });
+    env = { ...e, storeRoot };
+    switchDevice(storeRoot);
+    inStore(env, "brain.hygiene.resolver_cmd", "./brains-secret.sh");
     const other = join(e.parent, "other");
     mkdirSync(other);
+    const itsOwn = resolveConfiguredStoreRoot(e.configPath, other).root;
+    expect(itsOwn).not.toBe(storeRoot);
+    initStore({ root: itsOwn, partitions: ["shared", "private"] });
     const plain = await cli(["doctor", "--json", "--vault", other]);
     const { checks } = JSON.parse(plain.stdout) as {
       checks: Array<{ name: string; message: string }>;
