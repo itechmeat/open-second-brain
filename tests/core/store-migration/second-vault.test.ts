@@ -281,6 +281,24 @@ describe("operator settings of vault B", () => {
   });
 });
 
+describe("the bound vault on a disk that got another number", () => {
+  test("is bound again by the command the payload gc and the doctor name for it", () => {
+    const { a } = switchedForA();
+    const kept = readFileSync(vaultBindingPath(), "utf8");
+    const { dev } = readVaultBindings()[0]!;
+    writeFileSync(
+      vaultBindingPath(),
+      JSON.stringify(JSON.parse(kept), (key, value: unknown) => (key === "dev" ? "1" : value)),
+    );
+    const outcome = migrateStore(a.vault, FAST);
+    if (outcome.mode !== "transition") throw new Error("expected the transition");
+    expect(outcome.bound).toBe(true);
+    // The settings of the bound vault are still not read again.
+    expect(outcome.settings).toBeNull();
+    expect(readVaultBindings().map((binding) => binding.dev)).toEqual([dev]);
+  });
+});
+
 describe("a migration of vault A killed after its switch record, then vault B configured", () => {
   /** What a kill right after `device-switched` leaves: the run in progress, the gate held, A unbound. */
   function interruptA(a: Machine): string {

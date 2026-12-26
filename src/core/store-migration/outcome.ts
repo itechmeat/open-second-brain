@@ -222,8 +222,10 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
       result.held_back === 0 &&
       result.waiting_for_store === undefined &&
       unseenShards.length === 0;
+    // The bound vault is bound again: its disk may have got another number,
+    // and the payload gc asks for the number of today.
     let bound = alreadyBound;
-    if (!alreadyBound && complete && !permissionsConflict) {
+    if (complete && !permissionsConflict) {
       bindVaultToStore(vault, { store, dirs: options.at.dirs });
       bound = true;
     }
