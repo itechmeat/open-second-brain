@@ -142,6 +142,12 @@ describe("redactRawOutput (cross-module backward compat)", () => {
     }
   });
 
+  test("a hidden address that runs into share links leaves the key of none", () => {
+    const share = `share.1password.com/s#${secret}`;
+    const text = `${REDACTION_PLACEHOLDER}://https://${share}@a:b${share}`;
+    expect(redactRawOutput(text)).not.toContain(secret);
+  });
+
   test("an address without a credential in the place of a Bearer token stays as it was", () => {
     for (const rest of [
       "host/a",

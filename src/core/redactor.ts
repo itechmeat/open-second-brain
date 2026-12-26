@@ -3866,11 +3866,12 @@ function redactPasses(text: string, opts: RedactRawOutputOptions): string {
     out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
 
-  out = out.replace(HIDDEN_SCHEME_USERINFO_RE, `$1${PLACEHOLDER}@`);
-  // Share links, over what the other rules left. Then last: a placeholder
-  // any pass put into frontmatter value position has to be quoted or the
-  // block stops parsing.
-  return quoteRedactedFrontmatter(redactShareLinks(out));
+  // Share links, over what the other rules left. An address with a hidden scheme
+  // may run into one, so it comes after them. Then last: a placeholder any pass
+  // put into frontmatter value position has to be quoted or the block stops
+  // parsing.
+  out = redactShareLinks(out).replace(HIDDEN_SCHEME_USERINFO_RE, `$1${PLACEHOLDER}@`);
+  return quoteRedactedFrontmatter(out);
 }
 
 export function redactRawOutput(text: string, opts: RedactRawOutputOptions = {}): string {
