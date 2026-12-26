@@ -1402,22 +1402,63 @@ describe("on page files", () => {
     );
   });
 
-  test("a rule whose id holds a space is judged by the rule of its time", async () => {
-    const at = brain("files");
-    usedAgain(at, [false, true], true, "tea & milk");
-    const link = "read [it](pref-tea & milk.md) today";
-    const { note, applyEvidence } = BRAIN_LOG_EVENT_KIND;
-    for (const day of [2, 6]) {
-      const timestamp = dayOf(day).replace("T00:00", "T00:02");
-      const about = { preference: "pref-tea & milk", artifact: `day-${day}`, agent: "tester" };
-      appendLogEvent(at.vault, { timestamp, eventType: applyEvidence, body: about });
-      appendLogEvent(at.vault, { timestamp, eventType: note, body: { text: `${link} ${day}` } });
+  for (const slug of ["again", "tea & milk"]) {
+    const id = `pref-${slug}`;
+    const links = [
+      `[it](${id}.md)`,
+      `[it](./${id}.md)`,
+      `[it](${id}.md:12:5)`,
+      `[it](<${id}.md>)`,
+      `[[${id}]]`,
+      `[[./${id}]]`,
+      `[[${id}:12]]`,
+      `[[${id}:L3-L9|a label]]`,
+    ];
+    // Each rule of the slug has a private one after it or before it, live or retired.
+    for (const [lives, all] of [
+      [[false, true], true],
+      [[false, true], false],
+      [[true, false], false],
+    ] as const) {
+      const title = `${id}, ${lives.map((isHidden) => (isHidden ? "private" : "open")).join(" then ")}`;
+      test(`every link is judged by the rule of its time: ${title}, ${all ? "retired" : "live"}`, async () => {
+        const at = brain("files");
+        usedAgain(at, lives, all, slug);
+        const marks = lives.map((_, index) =>
+          links.map((link, nth) => {
+            const timestamp = dayOf(2 + index * 4).replace("T00:00", "T00:02");
+            const mark = `mark-${index}-${nth}`;
+            const { note, applyEvidence } = BRAIN_LOG_EVENT_KIND;
+            const text = `read ${link} today, ${mark}s`;
+            appendLogEvent(at.vault, { timestamp, eventType: note, body: { text } });
+            const about = { preference: id, artifact: link, agent: `${mark}a` };
+            appendLogEvent(at.vault, { timestamp, eventType: applyEvidence, body: about });
+            return [`${mark}s`, `${mark}a`] as const;
+          }),
+        );
+        const { events } = await query(at, REMOTE, { since: "2026-05-01" });
+        const answer = JSON.stringify(events);
+        const seen = marks.map((ofRule) =>
+          ofRule.filter(([sentence]) => answer.includes(sentence)),
+        );
+        const used = marks.map((ofRule) =>
+          ofRule.filter(([, artifact]) => answer.includes(artifact)),
+        );
+        for (const [index, isHidden] of lives.entries()) {
+          if (isHidden) {
+            expect([...seen[index]!, ...used[index]!]).toEqual([]);
+            continue;
+          }
+          // A link that starts with a dot, or to an id with a space in it, may be
+          // held back with the private rule that has the id today.
+          const isPlain = (nth: number): boolean => slug === "again" && (all || nth !== 1);
+          const plain = marks[index]!.filter((_, nth) => isPlain(nth));
+          expect(seen[index]).toEqual(expect.arrayContaining(plain));
+          expect(used[index]).toEqual(expect.arrayContaining(plain));
+        }
+      });
     }
-    const { events } = await query(at, REMOTE, { since: "2026-05-01" });
-    const answer = JSON.stringify(events);
-    expect([`${link} 2`, "day-2"].filter((text) => !answer.includes(text))).toEqual([]);
-    expect([`${link} 6`, "day-6"].filter((text) => answer.includes(text))).toEqual([]);
-  });
+  }
 
   test("a page elsewhere that shares the name of a retired rule is judged by itself", async () => {
     const at = brain("files");

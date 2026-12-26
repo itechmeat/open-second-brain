@@ -30,6 +30,9 @@ const LINKS = [
   "[[Plan]]",
   "[[Plan.md]]",
   "[it](Plan.md)",
+  // Names that end as a place in a page does.
+  "[[Size:L]]",
+  "[[Pit:12]]",
   // A rule, live and retired, whose id stands in another letter case.
   "[[pref-QUARRIED]]",
   "[it](pref-QUARRIED.md)",
@@ -105,7 +108,8 @@ describe("a private note named by its name, below local reach", () => {
     fixture = buildReachLogFixture(base, false);
     const { vault } = fixture;
     for (const [rel, text] of Object.entries({
-      "Quarry.md": "---\nvisibility: [private]\naliases: [The old pit]\n---\n\nPrivate.\n",
+      "Quarry.md":
+        "---\nvisibility: [private]\naliases: [The old pit, 'Size:L', 'Pit:12']\n---\n\nPrivate.\n",
       "Notes/deep/Cavern.md": notePage("Private.", { reserved }),
       "Notes/deep/Survey.draft.md": notePage("Private.", { reserved }),
       // A note whose name has the form of an id.

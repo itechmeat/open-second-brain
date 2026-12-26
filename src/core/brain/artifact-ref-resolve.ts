@@ -1058,17 +1058,23 @@ export function linkedNoteName(ref: string): string {
 
 const LINK_LINES_RE = /:L?\d+(?:-L?\d+)?$/u;
 const LINK_BLOCK_RE = /\^[^^/]*$/u;
-/** What makes an address of a path on this machine; a drive follows a third slash. */
-const FILE_SCHEME_RE = /^file:\/\/(?:\/(?=[a-z]:))?/iu;
+/** What makes an address of a path on this machine; a drive follows a slash of its own. */
+const FILE_SCHEME_RE = /^file:(?:\/\/(?:localhost)?)?(?=\/)(?:\/(?=[a-z]:))?/iu;
 /** `/`, `./` and `../` before a path: which folder a link counts from is not known. */
-export const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+const LINK_START_RE = /^(?:\.{0,2}\/)+/u;
+
+/** The name in what a link calls its target: no way there, no lines, no `.md`. */
+export const calledName = (called: string): string =>
+  [LINK_START_RE, /[\\/]$/u, LINK_LINES_RE, LINK_LINES_RE, NOTE_EXT_RE].reduce(
+    (name, part) => name.replace(part, ""),
+    called.trim(),
+  );
 
 /**
  * The files a link may lead to, given what it calls its target: the one at that
  * path, or every note with that name or alias when it gives no folder or none
- * is there. The id of a memory record names the record alone, and is answered as
- * it is. A name with a dot may be a note too (`Plan.draft`), so only an address
- * is left out unasked.
+ * is there. The id of a memory record names the record alone. A name with a dot
+ * may be a note too (`Plan.draft`), so only an address is left out unasked.
  */
 export function notesCalled(
   pages: Pick<NamedPages, "hasPage" | "hasPath" | "notes" | "relOf">,
@@ -1091,7 +1097,7 @@ export function notesCalled(
   return [...paths].flatMap((path) => {
     const name = path.replace(LINK_START_RE, "");
     if (name === "" || ADDRESS_RE.test(name)) return [];
-    if (isBrainArtifactId(name) && pages.hasPage(name)) return [name];
+    if (isBrainArtifactId(name) && pages.hasPage(name)) return [];
     const places = [...(isAbsolute(path) ? [path] : []), ...(name.includes("/") ? [name] : [])];
     const at = places.flatMap((place) => [`${place}${PAGE_EXT}`, place]).find(pages.hasPath);
     return at === undefined ? pages.notes(name) : [pages.relOf(at)];

@@ -289,7 +289,13 @@ describe("a link that calls a note by its name", () => {
     const path = join(vault, "Notes", "deep", "Cavern");
     const round = `${vault}/Notes/deep/../deep//Cavern.md`;
     const links = [`[it](${path}.md)`, `[it](${path})`, `[[${path}]]`, `[it](${round})`];
-    for (const link of [...links, `[it](${pathToFileURL(path).href}.md)`]) {
+    const address = `${pathToFileURL(path).href}.md`;
+    const addresses = [
+      address,
+      address.replace("file:///", "file:/"),
+      address.replace("file:///", "file://localhost/"),
+    ];
+    for (const link of [...links, ...addresses.map((each) => `[it](${each})`)]) {
       expect(view.visible(link), link).toBe(false);
     }
     // Another note has the name too; the path is the one of the open note alone.
