@@ -5,8 +5,9 @@
  * is the same for a machine whose brain is the store and for one with a
  * vault: the lock is held, the place is read-only, full, unreachable or not
  * permitted, the settings cannot be read, the machine is short of memory or
- * file handles. A vault whose migration runs
- * is not permitted until that run ends.
+ * file handles, the vault is not the one bound to the store. A vault whose
+ * migration runs is not permitted until that run ends, and one that is not
+ * bound until the owner binds it (`o2b init --vault`).
  */
 
 import { isEntryLogged } from "../brain/log.ts";
@@ -20,6 +21,7 @@ import {
   RelocatedStoreUnavailableError,
 } from "../store-engine/index.ts";
 import { StoreWriteError } from "./store-write.ts";
+import { isVaultBindingRefusal } from "./vault-of-store.ts";
 
 /** The errno codes of the temporary causes. */
 const TEMPORARY_CODES: ReadonlySet<string> = new Set([
@@ -92,6 +94,7 @@ function isTemporaryCause(error: Error): boolean {
     error instanceof MigrationInProgressError ||
     error instanceof BrainSettingsUnreadableError ||
     error instanceof ConfigReadError ||
+    isVaultBindingRefusal(error) ||
     error.name === MACHINE_CONFIG_UNREADABLE
   );
 }

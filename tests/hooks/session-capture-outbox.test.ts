@@ -34,6 +34,7 @@ import { clockFilePath } from "../../src/core/store/clock-store.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
+import { bindVaultToStore } from "../../src/core/vault-adapter/vault-binding.ts";
 import { lineIds, logLines, signals } from "../core/brain/fixtures/event-capture.ts";
 import { parkedIn, put, waitingIn } from "../core/delivery/fixtures/outbox.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -397,6 +398,25 @@ describe("whose event it is", () => {
     await runHook(at, prompt(marker("spaces")), { env: INLINE });
     expect(filesBelow(at.vault)).toEqual(before);
     release();
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([]);
+    expect(topics(at)).toEqual(["tabs"]);
+  });
+
+  test("a vault that is not the bound one: the event waits, and is captured once it is bound", async () => {
+    const at = machine("store");
+    const bound = join(at.parent, "bound-before");
+    mkdirSync(bound);
+    bindVaultToStore(bound, { configPath: at.configPath });
+    const release = holdWorkerLock(at);
+    await runHook(at, prompt(marker("tabs")));
+    release();
+    for (let run = 0; run < 4; run++) await runHook(at, null, WORKER);
+    // No attempt is spent: what is wrong is for the owner to put right.
+    expect(waitingIn(at.outbox)).toEqual([expect.not.stringMatching(/-a\d\.json$/)]);
+    expect(parkedIn(at.outbox)).toEqual([]);
+    expect(topics(at)).toEqual([]);
+    bindVaultToStore(at.vault, { configPath: at.configPath });
     await runHook(at, null, WORKER);
     expect(waitingIn(at.outbox)).toEqual([]);
     expect(topics(at)).toEqual(["tabs"]);

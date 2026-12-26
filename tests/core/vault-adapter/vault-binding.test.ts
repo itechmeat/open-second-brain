@@ -20,11 +20,15 @@ import { dirname, join, sep } from "node:path";
 
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { withLocalLock } from "../../../src/core/store/local-lock.ts";
+import { storeWrite } from "../../../src/core/store/store-write.ts";
 import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { assertNoteVaultForWrite } from "../../../src/core/vault-adapter/index.ts";
 import {
   bindingFilesSetAside,
+  bindingNamesVault,
+  readVaultBindings,
   realPathOf,
   vaultsBoundToStore,
   bindVaultToStore,
@@ -47,6 +51,143 @@ function fresh(prefix: string, options: { device?: string } = {}): StoreEnv {
   env = makeStoreEnv(prefix, { legacyTree: false, ...options });
   return env;
 }
+
+/** The kept record with `more` in the place of its own values, as a restart or another disk leaves it. */
+function keepRecordOf(more: { dev?: string; ino?: string; vault?: string }): void {
+  const { bindings } = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as {
+    bindings: object[];
+  };
+  const changed = bindings.map((binding) => ({ ...binding, ...more }));
+  writeFileSync(vaultBindingPath(), JSON.stringify({ bindings: changed }));
+}
+
+/** A number no disk of the test machine has. */
+const NUMBER_BEFORE = "987654321";
+
+describe("the disk of the bound vault has another number after a restart", () => {
+  const named = (vault: string): boolean => bindingNamesVault(readVaultBindings()[0]!, vault);
+
+  test("the same folder at the same path is still the bound vault", () => {
+    const e = fresh("o2b-vbind-restart-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    keepRecordOf({ dev: NUMBER_BEFORE });
+    expect(vaultBindingStatus(e.vault, { configPath: e.configPath }).state).toBe("match");
+    expect(named(e.vault)).toBe(true);
+    expect(assertNoteVaultForWrite(e.vault, "create note")).toBe(e.vault);
+  });
+
+  test("a look at the binding and the guard of a note write leave the record as it is", () => {
+    const e = fresh("o2b-vbind-restart-read-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    keepRecordOf({ dev: NUMBER_BEFORE });
+    const before = readFileSync(vaultBindingPath(), "utf8");
+    vaultBindingStatus(e.vault, { configPath: e.configPath });
+    assertNoteVaultForWrite(e.vault, "create note");
+    expect(readFileSync(vaultBindingPath(), "utf8")).toBe(before);
+  });
+
+  test("another folder at the bound path is still a replaced vault", () => {
+    const e = fresh("o2b-vbind-restart-swap-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    keepRecordOf({ dev: NUMBER_BEFORE });
+    renameSync(e.vault, join(e.parent, "vault-original"));
+    mkdirSync(e.vault);
+    const status = vaultBindingStatus(e.vault, { configPath: e.configPath });
+    expect(status.state).toBe("mismatch");
+    if (status.state === "mismatch") expect(status.reason).toContain("replaced");
+    expect(named(e.vault)).toBe(false);
+  });
+
+  test("the same file id at another path counts only with the same device number", () => {
+    const e = fresh("o2b-vbind-restart-elsewhere-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    keepRecordOf({ vault: join(e.parent, "away") });
+    expect(vaultBindingStatus(e.vault, { configPath: e.configPath }).state).toBe("match");
+    expect(named(e.vault)).toBe(true);
+    keepRecordOf({ dev: NUMBER_BEFORE });
+    expect(vaultBindingStatus(e.vault, { configPath: e.configPath }).state).toBe("mismatch");
+    expect(named(e.vault)).toBe(false);
+  });
+
+  test("the bound folder reached by another spelling of its path is the bound vault", () => {
+    const e = fresh("o2b-vbind-restart-spelling-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    // As on a file system that ignores letter case: the recorded path is no
+    // text of the current one, and leads to the same folder.
+    const other = `${realPathOf(e.vault)}${sep}.`;
+    keepRecordOf({ dev: NUMBER_BEFORE, vault: other });
+    expect(vaultBindingStatus(e.vault, { configPath: e.configPath }).state).toBe("match");
+    expect(named(e.vault)).toBe(true);
+  });
+
+  test("a store write brings the kept number up to date and nothing else", () => {
+    const e = fresh("o2b-vbind-restart-refresh-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    const whole = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as { bindings: object[] };
+    const foreign = { root: "/elsewhere", store_id: "other", dev: NUMBER_BEFORE, kept: "as it is" };
+    whole.bindings.push(foreign);
+    writeFileSync(
+      vaultBindingPath(),
+      JSON.stringify({ bindings: [{ ...whole.bindings[0], dev: NUMBER_BEFORE }, foreign] }),
+    );
+    const write = (): void =>
+      void storeWrite(
+        () => ({
+          partition: "shared",
+          stream: "events",
+          kind: "note",
+          agent: "tester",
+          body: { text: "after the restart" },
+        }),
+        { vault: e.vault, configPath: e.configPath },
+      );
+    write();
+    expect(JSON.parse(readFileSync(vaultBindingPath(), "utf8"))).toEqual(whole);
+    const { ino } = statSync(vaultBindingPath());
+    write();
+    // Current now: the next write replaces no file.
+    expect(statSync(vaultBindingPath()).ino).toBe(ino);
+    // A folder moved after such a write is known at its new place.
+    const moved = join(e.parent, "vault-moved");
+    renameSync(e.vault, moved);
+    expect(vaultBindingStatus(moved, { configPath: e.configPath }).state).toBe("match");
+  });
+
+  test("a store write goes on when the kept number cannot be brought up to date", () => {
+    const e = fresh("o2b-vbind-restart-busy-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    keepRecordOf({ dev: NUMBER_BEFORE });
+    const before = readFileSync(vaultBindingPath(), "utf8");
+    withLocalLock(vaultBindingPath(), () => {
+      const written = storeWrite(
+        () => ({
+          partition: "shared",
+          stream: "events",
+          kind: "note",
+          agent: "tester",
+          body: { text: "while the list is held" },
+        }),
+        { vault: e.vault, configPath: e.configPath },
+      );
+      expect(written).toHaveLength(1);
+    });
+    expect(readFileSync(vaultBindingPath(), "utf8")).toBe(before);
+  });
+
+  test("a vault on the disk of the binding file is there; one on another disk has to be bound again", () => {
+    const e = fresh("o2b-vbind-restart-there-");
+    const { store_id } = bindVaultToStore(e.vault, { configPath: e.configPath })!;
+    const goneNow = () => vaultsBoundToStore(e.storeRoot, store_id).map((one) => one.gone);
+    keepRecordOf({ dev: NUMBER_BEFORE });
+    expect(goneNow()).toEqual([null]);
+    // Another file system on every such machine, with its own file ids.
+    const elsewhere = ["/proc", "/dev"].find((path) => existsSync(path));
+    if (process.platform === "win32" || elsewhere === undefined) return;
+    const { ino } = statSync(elsewhere, { bigint: true });
+    keepRecordOf({ vault: elsewhere, ino: ino.toString() });
+    expect(goneNow()).toEqual([expect.stringContaining("bind it again")]);
+  });
+});
 
 describe("binding a store-only vault", () => {
   test("binds in the device-local state and writes nothing into the vault", () => {

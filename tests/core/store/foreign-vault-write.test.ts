@@ -17,6 +17,7 @@ import { configuredStoreId, deviceStateDir } from "../../../src/core/state/layou
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
+import { isLastingRefusal, isTemporaryRefusal } from "../../../src/core/store/write-refusal.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { snapshot } from "../../contract/store-door/fixtures.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
@@ -94,6 +95,23 @@ test("a log event for a throwaway vault is refused with the reason, and nothing 
   ).toThrow(/not the vault bound to the brain store/);
   expect(sharedText()).not.toContain("from a throwaway vault");
   expect(everything()).toEqual(before);
+});
+
+test("the refusal names the command that binds the vault, and is worth another try", () => {
+  let refused: unknown;
+  try {
+    appendLogEvent(foreign, {
+      timestamp: NOW.toISOString(),
+      eventType: "note",
+      body: { text: "from a throwaway vault" },
+    });
+  } catch (error) {
+    refused = error;
+  }
+  expect(refused).toBeInstanceOf(StoreWriteError);
+  expect((refused as Error).message).toContain("o2b init --vault");
+  expect(isTemporaryRefusal(refused)).toBe(true);
+  expect(isLastingRefusal(refused)).toBe(false);
 });
 
 test("the bound vault, and no vault, still write the store", () => {

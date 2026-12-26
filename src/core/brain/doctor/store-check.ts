@@ -16,6 +16,8 @@
  *    `o2b store init`;
  *  - a store root the configuration cannot use (inside the vault, or
  *    partitions of different stores);
+ *  - on a machine whose brain is the store, a vault that is not the one
+ *    bound to it, as an error: every write made for the vault is refused;
  *  - state-digest findings (`checkStateDigests`): a fold that diverges
  *    between machines over the same cut, and roster devices that have
  *    published no digest for a week;
@@ -82,6 +84,9 @@ import {
   type ResolvedStoreRoot,
 } from "../../store/store-paths.ts";
 import { partitionDir } from "../../store-engine/index.ts";
+import { migrationAvailability } from "../../store/migration-availability.ts";
+import { connectStoreCommand } from "../../shell-quote.ts";
+import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
 import { STORE_MISSING_CODE } from "../../paths/index.ts";
 import { returnedRetiredDevices } from "../../store/device-roster.ts";
 import type { DoctorIssue } from "../types.ts";
@@ -121,6 +126,8 @@ export const STORE_PARTITION_LOST_CODE = "store-partition-lost";
 export const STORE_DIGEST_DIVERGENT_CODE = "store-digest-divergent";
 /** A roster device has published no state digest for a week. */
 export const STORE_DIGEST_SILENT_CODE = "store-digest-silent";
+/** The vault is not the one bound to the store, so every write for it is refused. */
+export const STORE_VAULT_MISMATCH_CODE = "store-vault-mismatch";
 /** One record id was delivered with different content. */
 export const STORE_RECORD_ID_CONFLICT_CODE = "store-record-id-conflict";
 /** A partition this machine holds could not be read. */
@@ -638,6 +645,32 @@ function storeInUse(
   return rootError instanceof StoreRootInsideVaultError && rootError.origin !== "default";
 }
 
+/**
+ * The finding on a vault that is not the one bound to the store, on a machine
+ * whose brain is the store. A vault with a brain of files of its own gets
+ * none: `migration-available` sends it to the migration, which imports those
+ * files and binds the vault, while `o2b init` leaves such a vault unbound.
+ */
+function vaultBindingFinding(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+  const { vault, configPath } = ctx;
+  if (vault === null) return;
+  const options = configPath !== undefined ? { configPath } : {};
+  const status = vaultBindingStatus(vault, options);
+  if (status.state !== "mismatch" || !isStoreOnly({ vault, ...options })) return;
+  if (migrationAvailability({ vault, configPath }).legacyDataPresent) return;
+  // The bound vault is another folder of this device: named at local reach only.
+  const what = withholdsPrivate(ctx) ? status.reason : status.detail;
+  out.issues.push({
+    severity: "error",
+    code: STORE_VAULT_MISMATCH_CODE,
+    path: vault,
+    message:
+      `${what}. Every write made for this vault is refused, and session events wait. If it is ` +
+      `the vault you mean to use, run ${connectStoreCommand(vault)}; the events that wait are ` +
+      "then captured",
+  } satisfies DoctorIssue);
+}
+
 export const storeCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
@@ -700,6 +733,7 @@ export const storeCheck: StoreSideDoctorCheck = {
       );
       return;
     }
+    vaultBindingFinding(ctx, out);
     storeFindings(store, ctx, out);
   },
 };

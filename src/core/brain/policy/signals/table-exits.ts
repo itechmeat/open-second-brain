@@ -36,6 +36,14 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     autoRepairable: false,
   },
   {
+    // Another folder than the one the store is bound to: every write for it
+    // is refused until this machine binds it.
+    code: "store-vault-mismatch",
+    issueClass: "the vault is not the one bound to its brain store on this machine",
+    nextCommand: "o2b init --vault <path>",
+    autoRepairable: false,
+  },
+  {
     // The vault has a `Brain/` folder with no memory of its own beside a
     // store that has some: the migration makes this machine read the store.
     code: STORE_SET_ASIDE_CODE,

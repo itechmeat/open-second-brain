@@ -533,7 +533,7 @@ export function dualWrite(build: DualWriteBuild, context: DualWriteContext = {})
     // store stays in that vault's own tree (`vault-of-store.ts`).
     if (context.store === undefined) {
       const foreign = foreignVaultProblem(context.vault, context.configPath);
-      if (foreign !== null) throw new Error(foreign);
+      if (foreign !== null) throw new Error(foreign.message);
     }
     appendStoreRecords(store, records, context);
   } catch (err) {

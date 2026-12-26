@@ -17,14 +17,18 @@
  * handed against the binding and refuses a vault that is not the bound
  * one:
  *
- *  - the same directory (same identity) is the bound vault, even at
- *    another path (the vault was moved or is mounted elsewhere);
+ *  - the directory with the bound file id at the bound path is the bound
+ *    vault, whatever its device number: macOS gives that number at mount
+ *    time, and on Linux it follows the order the disks are found in, so a
+ *    restart can change it;
+ *  - the same directory (same device and file id) is the bound vault, even
+ *    at another path (the vault was moved or is mounted elsewhere);
  *  - another directory at the bound path is a vault replaced under the
  *    binding (a restore, a sync tool recreating the folder);
  *  - another directory at another path is another vault.
  *
- * When the identity is unknown on either side (a file system that reports
- * no inode), the real paths decide. A vault never bound passes: binding is
+ * The rule is {@link isBoundFolder}. When the identity is unknown on either
+ * side (a file system that reports no inode), the real paths decide. A vault never bound passes: binding is
  * what init and the migration add, and an older install has none yet.
  * Running `o2b init --vault <path>` again is the remedy a refusal names.
  */
@@ -64,7 +68,10 @@ export interface VaultBinding {
   readonly device: string;
   /** The vault's real path when it was bound. */
   readonly vault: string;
-  /** Device (volume) of the vault's root directory, or null when unknown. */
+  /**
+   * Device (volume) of the vault's root directory when it was last looked at
+   * for a write, or null when unknown. A restart can change it.
+   */
   readonly dev: string | null;
   /** Inode (file id) of the vault's root directory, or null when unknown. */
   readonly ino: string | null;
@@ -168,6 +175,31 @@ function identityOf(vault: string): DirIdentity {
 
 function samePath(a: string, b: string): boolean {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+/**
+ * Whether the folder `now` is the one kept as `bound`: the one rule by which
+ * a vault is known again.
+ *
+ * With a file id on both sides the ids are the same, and so is the path or
+ * the device number. The path may also be another spelling of the kept one
+ * (letter case, a link): then the kept path leads to this very folder now.
+ * Without a file id the real paths decide.
+ *
+ * One case the file id cannot tell: the root folder of a file system has the
+ * same id on every disk, so another disk mounted at the bound path passes.
+ * That is accepted. The caller compared the id of the store before, so no
+ * other brain is written to, and a vault that is the root of an external disk
+ * would otherwise be refused after each restart. What deletes by the
+ * answer asks more ({@link vaultsBoundToStore}).
+ */
+function isBoundFolder(bound: EarlierVault, now: DirIdentity): boolean {
+  const atBoundPath = samePath(bound.vault, now.path);
+  if (bound.ino === null || now.ino === null) return atBoundPath;
+  if (bound.ino !== now.ino) return false;
+  if (atBoundPath || bound.dev === now.dev) return true;
+  const there = identityOf(bound.vault);
+  return there.ino === now.ino && there.dev === now.dev;
 }
 
 function nullableString(x: unknown): boolean {
@@ -298,6 +330,7 @@ export function vaultsBoundToStore(
   dirs?: StateDirs,
 ): BoundVault[] {
   const path = vaultBindingPath(dirs);
+  const { dev: ownDisk } = identityOf(dirname(path));
   const found = new Map<string, EarlierVault>();
   for (const entry of readBindingEntries(path)) {
     if (!isBinding(entry)) throw new VaultBindingsUnreadableError(path);
@@ -315,8 +348,11 @@ export function vaultsBoundToStore(
       gone = "it is a vault bound to this brain store, and it is not there now";
     } else if (now !== null && differs(ino, now.ino)) {
       gone = "another folder is there now than the vault bound to this brain store";
-    } else if (now !== null && differs(dev, now.dev)) {
-      // Some file systems get another number with each mount.
+    } else if (now !== null && differs(dev, now.dev) && now.dev !== ownDisk) {
+      // A restart can change the number of a disk. On the disk that holds the
+      // binding file the file id is proof all the same. Any other disk may
+      // have been put in the place of the bound one, with the same file id in
+      // the same place, and the caller deletes what the vaults do not name.
       gone =
         "its disk has another number than when the vault was bound to this brain store; " +
         "if it is the same vault, bind it again, and the vault in use after it";
@@ -484,17 +520,51 @@ export function unbindVaultFromStore(root: string, dirs?: StateDirs): void {
   });
 }
 
-/**
- * Whether `binding` names `vault`: the same root directory (volume and file
- * id) when both are known, else the same real path. The rule
- * {@link vaultBindingStatus} matches a vault by.
- */
+/** Whether `binding` names `vault`, by the rule {@link vaultBindingStatus} matches a vault by. */
 export function bindingNamesVault(binding: VaultBinding, vault: string): boolean {
-  const current = identityOf(vault);
-  if (binding.ino !== null && current.ino !== null) {
-    return binding.dev === current.dev && binding.ino === current.ino;
+  return isBoundFolder(binding, identityOf(vault));
+}
+
+/**
+ * Keep the device number the bound vault has now, once a restart changed it,
+ * so that a vault moved later is still known by it. Asked by a store write
+ * about to land, for the binding its vault matched, and never by a read. Only
+ * for a vault on the disk that holds the binding file, where the file id
+ * proves the folder ({@link vaultsBoundToStore}). Nothing waits for it and
+ * nothing fails with it: a list that is held or takes no write keeps the old
+ * number, and the next write asks again.
+ */
+export function keepDeviceNumber(
+  vault: string,
+  binding: VaultBinding,
+  options: VaultBindingOptions = {},
+): void {
+  const now = identityOf(vault);
+  if (binding.ino === null || now.dev === null || now.dev === binding.dev) return;
+  const path = vaultBindingPath(options.dirs);
+  if (!samePath(binding.vault, now.path) || identityOf(dirname(path)).dev !== now.dev) return;
+  try {
+    withLocalLock(
+      path,
+      () => {
+        let changed = false;
+        const bindings = readBindingEntries(path).map((entry) => {
+          const isIt =
+            isBinding(entry) &&
+            entry.store_id === binding.store_id &&
+            entry.vault === binding.vault &&
+            entry.ino === now.ino &&
+            entry.dev !== now.dev;
+          changed ||= isIt;
+          return isIt ? { ...entry, dev: now.dev } : entry;
+        });
+        if (changed) atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}\n`);
+      },
+      0,
+    );
+  } catch {
+    // The old number stays: the vault is known by its path all the same.
   }
-  return samePath(binding.vault, current.path);
 }
 
 /** Whether `vault` is the vault bound to the configured store on this machine. */
@@ -519,21 +589,8 @@ export function vaultBindingStatus(
   const binding = bindings.find((b) => sameStore(b, root, storeId));
   if (binding === undefined) return { state: "unbound" };
   const current = identityOf(vault);
-  const known = binding.ino !== null && current.ino !== null;
-  if (known && binding.dev === current.dev && binding.ino === current.ino) {
-    return { state: "match", binding };
-  }
+  if (isBoundFolder(binding, current)) return { state: "match", binding };
   const atBoundPath = samePath(binding.vault, current.path);
-  if (!known) {
-    return atBoundPath
-      ? { state: "match", binding }
-      : {
-          state: "mismatch",
-          binding,
-          detail: `the vault ${current.path} is not the vault ${binding.vault} bound to the brain store`,
-          reason: OTHER_VAULT_REASON,
-        };
-  }
   return {
     state: "mismatch",
     binding,

@@ -18759,6 +18759,17 @@ function identityOf(vault) {
 function samePath2(a, b) {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
+function isBoundFolder(bound, now) {
+  const atBoundPath = samePath2(bound.vault, now.path);
+  if (bound.ino === null || now.ino === null)
+    return atBoundPath;
+  if (bound.ino !== now.ino)
+    return false;
+  if (atBoundPath || bound.dev === now.dev)
+    return true;
+  const there = identityOf(bound.vault);
+  return there.ino === now.ino && there.dev === now.dev;
+}
 function nullableString(x) {
   return x === null || typeof x === "string";
 }
@@ -18808,6 +18819,27 @@ function storeIdAt(root, dirs) {
     return null;
   }
 }
+function keepDeviceNumber(vault, binding, options = {}) {
+  const now = identityOf(vault);
+  if (binding.ino === null || now.dev === null || now.dev === binding.dev)
+    return;
+  const path = vaultBindingPath(options.dirs);
+  if (!samePath2(binding.vault, now.path) || identityOf(dirname28(path)).dev !== now.dev)
+    return;
+  try {
+    withLocalLock(path, () => {
+      let changed = false;
+      const bindings = readBindingEntries(path).map((entry) => {
+        const isIt = isBinding(entry) && entry.store_id === binding.store_id && entry.vault === binding.vault && entry.ino === now.ino && entry.dev !== now.dev;
+        changed ||= isIt;
+        return isIt ? { ...entry, dev: now.dev } : entry;
+      });
+      if (changed)
+        atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}
+`);
+    }, 0);
+  } catch {}
+}
 function vaultBindingStatus(vault, options = {}) {
   let root;
   try {
@@ -18828,19 +18860,9 @@ function vaultBindingStatus(vault, options = {}) {
   if (binding === undefined)
     return { state: "unbound" };
   const current = identityOf(vault);
-  const known = binding.ino !== null && current.ino !== null;
-  if (known && binding.dev === current.dev && binding.ino === current.ino) {
+  if (isBoundFolder(binding, current))
     return { state: "match", binding };
-  }
   const atBoundPath = samePath2(binding.vault, current.path);
-  if (!known) {
-    return atBoundPath ? { state: "match", binding } : {
-      state: "mismatch",
-      binding,
-      detail: `the vault ${current.path} is not the vault ${binding.vault} bound to the brain store`,
-      reason: OTHER_VAULT_REASON
-    };
-  }
   return {
     state: "mismatch",
     binding,
@@ -18848,7 +18870,7 @@ function vaultBindingStatus(vault, options = {}) {
     reason: atBoundPath ? "the vault directory was replaced since it was bound to the brain store" : OTHER_VAULT_REASON
   };
 }
-var VAULT_BINDING_FILE = "vault-binding.json", VAULT_BINDING_MISMATCH_CODE = "vault_binding_mismatch", OTHER_VAULT_REASON = "the vault is not the vault bound to the brain store", VaultBindingsUnreadableError, READ_ATTEMPTS2 = 3, READ_RETRY_MS2 = 25;
+var VAULT_BINDING_FILE = "vault-binding.json", VAULT_BINDING_MISMATCH_CODE = "vault_binding_mismatch", OTHER_VAULT_REASON = "the vault is not the vault bound to the brain store", VaultBindingMismatchError, VaultBindingsUnreadableError, READ_ATTEMPTS2 = 3, READ_RETRY_MS2 = 25;
 var init_vault_binding = __esm(() => {
   init_config();
   init_fs_atomic();
@@ -18856,6 +18878,17 @@ var init_vault_binding = __esm(() => {
   init_local_lock();
   init_store_open();
   init_store_paths();
+  VaultBindingMismatchError = class VaultBindingMismatchError extends Error {
+    vault;
+    detail;
+    code = VAULT_BINDING_MISMATCH_CODE;
+    constructor(vault, detail, reason = OTHER_VAULT_REASON) {
+      super(`refusing to write: ${reason}. If this is the vault you mean to use, run ` + `\`o2b init --vault ${vault}\` to bind it.`);
+      this.vault = vault;
+      this.detail = detail;
+      this.name = "VaultBindingMismatchError";
+    }
+  };
   VaultBindingsUnreadableError = class VaultBindingsUnreadableError extends Error {
     path;
     failure;
@@ -18878,10 +18911,16 @@ function foreignVaultProblem(vault, configPath) {
     return null;
   if (isNoVaultRootPath(vault))
     return null;
-  const status = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
+  const options = configPath !== undefined ? { configPath } : {};
+  const status = vaultBindingStatus(vault, options);
+  if (status.state === "match")
+    keepDeviceNumber(vault, status.binding, options);
   if (status.state !== "mismatch")
     return null;
-  return `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` + "To keep a second vault, give it its own configuration (--config <file>, or " + "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)";
+  return {
+    message: `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` + `If this is the vault you mean to use, run \`o2b init --vault ${vault}\` to bind it. ` + "To keep a second vault, give it its own configuration (--config <file>, or " + "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)",
+    cause: new VaultBindingMismatchError(vault, status.detail, status.reason)
+  };
 }
 var init_vault_of_store = __esm(() => {
   init_platform_dirs2();
@@ -19119,7 +19158,7 @@ function dualWrite(build, context = {}) {
     if (context.store === undefined) {
       const foreign = foreignVaultProblem(context.vault, context.configPath);
       if (foreign !== null)
-        throw new Error(foreign);
+        throw new Error(foreign.message);
     }
     appendStoreRecords(store, records, context);
   } catch (err) {
@@ -19330,8 +19369,9 @@ function storeWrite(build, context = {}, dirs) {
 }
 function assertVaultOfStore(vault, configPath) {
   const problem = foreignVaultProblem(vault, configPath);
-  if (problem !== null)
-    throw new StoreWriteError("store-error", problem);
+  if (problem === null)
+    return;
+  throw new StoreWriteError("store-error", problem.message, { cause: problem.cause });
 }
 function routeWrite(spec) {
   const context = spec.context ?? {};

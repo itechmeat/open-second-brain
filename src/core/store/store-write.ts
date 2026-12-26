@@ -193,7 +193,8 @@ export function storeWrite(
 /** Refuse a store write whose vault is not the vault bound to the configured store. */
 function assertVaultOfStore(vault: string | null | undefined, configPath?: string): void {
   const problem = foreignVaultProblem(vault, configPath);
-  if (problem !== null) throw new StoreWriteError("store-error", problem);
+  if (problem === null) return;
+  throw new StoreWriteError("store-error", problem.message, { cause: problem.cause });
 }
 
 /** What {@link routeWrite} did. */

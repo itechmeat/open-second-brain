@@ -24,6 +24,10 @@ import {
   PartitionUnavailableError,
   RecordTooLargeError,
 } from "../../../src/core/store-engine/index.ts";
+import {
+  VaultBindingMismatchError,
+  VaultBindingsUnreadableError,
+} from "../../../src/core/vault-adapter/vault-binding.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { isLastingRefusal, isTemporaryRefusal } from "../../../src/core/store/write-refusal.ts";
 
@@ -60,6 +64,8 @@ describe("a refusal that passes", () => {
     ["a vault its migration holds", new MigrationInProgressError(GATE)],
     ["settings that cannot be read", new BrainSettingsUnreadableError("unreadable", null)],
     ["a machine config that cannot be read", new MachineConfigUnreadableError(new Error("no"))],
+    ["a vault that is not the bound one", new VaultBindingMismatchError("/vault", "other")],
+    ["a list of bound vaults that is damaged", new VaultBindingsUnreadableError("/list")],
     ["a config file that cannot be read", new ConfigReadError("/config.yaml", "a folder")],
   ];
   for (const [what, error] of passing) {

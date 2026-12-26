@@ -10,7 +10,12 @@
  */
 
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
-import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
+import {
+  keepDeviceNumber,
+  VAULT_BINDING_MISMATCH_CODE,
+  VaultBindingMismatchError,
+  vaultBindingStatus,
+} from "../vault-adapter/vault-binding.ts";
 
 /**
  * Whether `vault` is this machine's stand-in root for no vault. This
@@ -23,18 +28,42 @@ export function isNoVaultRootPath(vault: string): boolean {
   return vault === noVaultRoot();
 }
 
-/** Why a write for `vault` does not belong in the configured store, or `null`. */
+/** Why a write does not belong in the configured store: the whole text, and the error behind it. */
+export interface ForeignVaultProblem {
+  readonly message: string;
+  readonly cause: VaultBindingMismatchError;
+}
+
+/**
+ * Why a write for `vault` does not belong in the configured store, or
+ * `null`. Asked by a write about to land: for the bound vault it also brings
+ * the kept device number up to date ({@link keepDeviceNumber}).
+ */
 export function foreignVaultProblem(
   vault: string | null | undefined,
   configPath?: string,
-): string | null {
+): ForeignVaultProblem | null {
   if (vault === undefined || vault === null || vault.trim() === "") return null;
   if (isNoVaultRootPath(vault)) return null;
-  const status = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
+  const options = configPath !== undefined ? { configPath } : {};
+  const status = vaultBindingStatus(vault, options);
+  if (status.state === "match") keepDeviceNumber(vault, status.binding, options);
   if (status.state !== "mismatch") return null;
-  return (
-    `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` +
-    "To keep a second vault, give it its own configuration (--config <file>, or " +
-    "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)"
-  );
+  return {
+    message:
+      `${status.reason}, so nothing was written to the store (the write was made for ${vault}). ` +
+      `If this is the vault you mean to use, run \`o2b init --vault ${vault}\` to bind it. ` +
+      "To keep a second vault, give it its own configuration (--config <file>, or " +
+      "OPEN_SECOND_BRAIN_CONFIG) or its own store (OPEN_SECOND_BRAIN_STORE_ROOT)",
+    cause: new VaultBindingMismatchError(vault, status.detail, status.reason),
+  };
+}
+
+/**
+ * Whether `error` says that a vault could not be shown to be the bound one:
+ * another vault, or a list of bindings that cannot be read. `o2b init
+ * --vault` puts either right, so the write is worth trying again after it.
+ */
+export function isVaultBindingRefusal(error: Error): boolean {
+  return (error as { readonly code?: unknown }).code === VAULT_BINDING_MISMATCH_CODE;
 }
