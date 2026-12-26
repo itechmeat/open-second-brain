@@ -191,11 +191,12 @@ type OpenBlock =
   | PulseDetailsTable
   | PulseDetailsQuote;
 
-/** A list that may still grow: the blocks it stands among and how far its items are indented. */
+/** A list that may still grow: the blocks it stands among, how far the least indented of its items stands in, and how far the last one does. */
 interface OpenLevel {
   list: OpenList;
   into: OpenBlock[];
   indent: number;
+  last: number;
 }
 
 const LINE_BREAKS = new RegExp(`\\r\\n|[${PULSE_LINE_BREAK_CHARS}]`, "gu");
@@ -528,7 +529,7 @@ function blocksOf(
     while (
       levels.length > 1 &&
       lead < levels[levels.length - 1]!.indent &&
-      (marked === null || lead < levels[levels.length - 2]!.indent + 2)
+      (marked === null || lead < levels[levels.length - 2]!.last + 2)
     )
       levels.pop();
     const level = levels.length === 0 ? null : levels[levels.length - 1]!;
@@ -543,15 +544,16 @@ function blocksOf(
         written: line,
         blocks: [],
       };
-      if (level === null || (lead >= level.indent + 2 && levels.length < LIST_LEVELS)) {
+      if (level === null || (lead >= level.last + 2 && levels.length < LIST_LEVELS)) {
         const into =
           level === null ? blocks : level.list.items[level.list.items.length - 1]!.blocks;
         const list: OpenList = { kind, items: [item] };
         into.push(list);
-        levels.push({ list, into, indent: lead });
+        levels.push({ list, into, indent: lead, last: lead });
         continue;
       }
       level.indent = Math.min(level.indent, lead);
+      level.last = lead;
       if (level.list.kind === kind) level.list.items.push(item);
       else {
         level.list = { kind, items: [item] };
@@ -579,7 +581,7 @@ function blocksOf(
     else if (quotes && QUOTE_LINE.test(line)) {
       const inside: string[] = [];
       for (; i < lines.length && lines[i]!.trim()[0] === ">"; i += 1)
-        inside.push(lines[i]!.trim().slice(1).replace(/^\s/u, ""));
+        inside.push(lines[i]!.trimStart().slice(1).replace(/^\s/u, ""));
       i -= 1;
       blocks.push({ kind: "quote", blocks: blocksOf(inside, false, room) });
     } else if (table !== null) {

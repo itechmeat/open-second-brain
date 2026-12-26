@@ -355,6 +355,16 @@ export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
     blocks: [ul(["-", "a"], ["-", "b"], ["-", "c"])],
   },
   {
+    name: "a marker one column deeper than the item above it, itself one deeper, is a sibling too",
+    text: "- a\n - b\n  - c",
+    blocks: [ul(["-", "a"], ["-", "b"], ["-", "c"])],
+  },
+  {
+    name: "a marker behind an inner list, one column deeper than the item that holds it",
+    text: "- a\n - b\n     - c\n  - d",
+    blocks: [nested(li("-", "a"), li("-", "b", ul(["-", "c"])), li("-", "d"))],
+  },
+  {
     name: "a marker between two levels stays with the inner list",
     text: "- a\n    - b\n  - c",
     blocks: [nested(li("-", "a", ul(["-", "b"], ["-", "c"])))],
@@ -446,6 +456,11 @@ export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
       quote(p("First line", "second line"), ul(["-", "a"], ["-", "b"]), p("> deeper")),
       p("And so"),
     ],
+  },
+  {
+    name: "a code block in a quote keeps the white space at both ends of its lines",
+    text: "> ```\n>   x  \n> \t\n> ```",
+    blocks: [quote(pre("", "  x  ", "\t"))],
   },
   {
     name: "a heading and a quote under an item are its text",
