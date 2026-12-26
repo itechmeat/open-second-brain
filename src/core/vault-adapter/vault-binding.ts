@@ -572,6 +572,49 @@ export function bindingNamesVault(binding: VaultBinding, vault: string): boolean
 }
 
 /**
+ * Write the device number of `now` into `binding` on file, and nothing else.
+ * Only while the entry still names the same store, path and file id. Waits
+ * for the lock for `budgetMs` (default: as every store lock), then throws.
+ */
+function writeDeviceNumber(
+  path: string,
+  binding: VaultBinding,
+  now: DirIdentity,
+  budgetMs?: number,
+): void {
+  withLocalLock(
+    path,
+    () => {
+      let changed = false;
+      const bindings = readBindingEntries(path).map((entry) => {
+        const isIt =
+          isBinding(entry) &&
+          entry.store_id === binding.store_id &&
+          entry.vault === binding.vault &&
+          entry.ino === now.ino &&
+          entry.dev !== now.dev;
+        changed ||= isIt;
+        return isIt ? { ...entry, dev: now.dev } : entry;
+      });
+      if (changed) atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}\n`);
+    },
+    budgetMs,
+  );
+}
+
+/**
+ * Keep the device number `vault` has now in the `binding` it matched, on any
+ * disk: the operator named the vault, which is the proof {@link
+ * keepDeviceNumber} lacks. The vaults bound before it stay listed, which a
+ * new binding could take for this one at its new number.
+ */
+export function confirmDeviceNumber(vault: string, binding: VaultBinding, dirs?: StateDirs): void {
+  const now = identityOf(vault);
+  if (now.dev === null || now.dev === binding.dev) return;
+  writeDeviceNumber(vaultBindingPath(dirs), binding, now);
+}
+
+/**
  * Keep the device number the bound vault has now, once a restart changed it,
  * so that a vault moved later is still known by it. Asked by a store write
  * about to land, for the binding its vault matched, and never by a read. Only
@@ -590,24 +633,7 @@ export function keepDeviceNumber(
   const path = vaultBindingPath(options.dirs);
   if (!samePath(binding.vault, now.path) || identityOf(dirname(path)).dev !== now.dev) return;
   try {
-    withLocalLock(
-      path,
-      () => {
-        let changed = false;
-        const bindings = readBindingEntries(path).map((entry) => {
-          const isIt =
-            isBinding(entry) &&
-            entry.store_id === binding.store_id &&
-            entry.vault === binding.vault &&
-            entry.ino === now.ino &&
-            entry.dev !== now.dev;
-          changed ||= isIt;
-          return isIt ? { ...entry, dev: now.dev } : entry;
-        });
-        if (changed) atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}\n`);
-      },
-      0,
-    );
+    writeDeviceNumber(path, binding, now, 0);
   } catch {
     // The old number stays: the vault is known by its path all the same.
   }

@@ -533,7 +533,7 @@ src/core/upkeep/watchdog.ts::runBrainWatchdog::rmSync	no-lane-decision	-	1
 src/core/vault-adapter/bases.ts::stampBaseTemplates::atomicWriteFileSync	no-lane-decision	-	2
 src/core/vault-adapter/vault-binding.ts::bindVaultToStore::atomicWriteFileSync	no-lane-decision	-	1
 src/core/vault-adapter/vault-binding.ts::bindingsToKeep::renameSync	no-lane-decision	-	1
-src/core/vault-adapter/vault-binding.ts::keepDeviceNumber::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
+src/core/vault-adapter/vault-binding.ts::writeDeviceNumber::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/vault-adapter/vault-binding.ts::unbindVaultFromStore::atomicWriteFileSync	no-lane-decision	-	1
 src/core/vault.ts::writeEditedPage::atomicWriteFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/vault.ts::writeFrontmatter::writeFileSync	no-lane-decision	-	1

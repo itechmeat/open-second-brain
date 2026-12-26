@@ -18897,6 +18897,19 @@ function storeIdAt(root, dirs) {
     return null;
   }
 }
+function writeDeviceNumber(path, binding, now, budgetMs) {
+  withLocalLock(path, () => {
+    let changed = false;
+    const bindings = readBindingEntries(path).map((entry) => {
+      const isIt = isBinding(entry) && entry.store_id === binding.store_id && entry.vault === binding.vault && entry.ino === now.ino && entry.dev !== now.dev;
+      changed ||= isIt;
+      return isIt ? { ...entry, dev: now.dev } : entry;
+    });
+    if (changed)
+      atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}
+`);
+  }, budgetMs);
+}
 function keepDeviceNumber(vault, binding, options = {}) {
   const now = identityOf(vault);
   if (binding.ino === null || now.dev === null || now.dev === binding.dev)
@@ -18905,17 +18918,7 @@ function keepDeviceNumber(vault, binding, options = {}) {
   if (!samePath2(binding.vault, now.path) || identityOf(dirname28(path)).dev !== now.dev)
     return;
   try {
-    withLocalLock(path, () => {
-      let changed = false;
-      const bindings = readBindingEntries(path).map((entry) => {
-        const isIt = isBinding(entry) && entry.store_id === binding.store_id && entry.vault === binding.vault && entry.ino === now.ino && entry.dev !== now.dev;
-        changed ||= isIt;
-        return isIt ? { ...entry, dev: now.dev } : entry;
-      });
-      if (changed)
-        atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}
-`);
-    }, 0);
+    writeDeviceNumber(path, binding, now, 0);
   } catch {}
 }
 function vaultBindingStatus(vault, options = {}) {
