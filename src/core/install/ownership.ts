@@ -593,19 +593,24 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     label: "shared MCP process socket folder",
     location:
       "${XDG_RUNTIME_DIR}/open-second-brain/, else ${TMPDIR:-/tmp}/open-second-brain-<uid>/ " +
-      "(Linux and macOS only)",
+      "(Windows: %LOCALAPPDATA%\\open-second-brain\\run\\)",
     carries_memory: false,
     created_by:
-      "the stdio forwarder, at the first session started with OPEN_SECOND_BRAIN_SHARED_SERVER=on " +
-      "(off by default), for each code root, version and config it serves",
+      "the stdio forwarder, at the first session in an install that has the forwarder, where " +
+      "sharing is switched on (OPEN_SECOND_BRAIN_SHARED_SERVER=on, off by default), " +
+      "for each code root, version and config it serves; the pulse watch " +
+      "service makes it too when it runs as the shared process",
     removed_by:
       "the shared process removes its socket when it exits (after a hand-over, the socket of " +
       "its own name, s-<digest>.h<pid>.sock); the lock, start-lock and log files " +
-      "(s-<digest>.lock, .start, .log) stay until o2b update removes those no process holds, " +
+      "(s-<digest>.lock, .start, .log, on Windows also s-<digest>.sock.<pid>.tmp, an address never " +
+      "put in place) stay until o2b update removes those no process holds, " +
       "o2b uninstall --apply-local removes them, or a runtime folder is emptied at logout or " +
       "restart",
     note:
-      "A folder only this user can enter (mode 0700): the shared MCP process's Unix socket, its " +
+      "A folder only this user can enter (mode 0700; on Windows this user, the system and the " +
+      "administrators): the shared MCP process's Unix socket (on Windows a file with the name of " +
+      "its pipe and a random word), its " +
       "single-instance lock, the forwarders' start lock and its log, one line per start, " +
       "connection, refusal and stop (connection ids, scopes, harnesses and working folders; no " +
       "tool arguments or results).",

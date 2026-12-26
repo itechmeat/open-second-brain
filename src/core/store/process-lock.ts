@@ -50,6 +50,7 @@ import {
   lockWaitAllowanceLeft,
   lockWaitAllowanceNote,
   spendLockWait,
+  withLockWaitReserve,
 } from "../lock-wait-allowance.ts";
 import { processAlive } from "../runtime/process-alive.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
@@ -98,13 +99,13 @@ export interface ProcessLockOptions {
   readonly unknownHolderIsLive?: true;
 }
 
-let ownStartIdentity: string | null | undefined;
+let ownStartIdentity: string | null = null;
 
-/** This process's start identity, read once per process. */
-function selfIdentity(): string | null {
-  if (ownStartIdentity === undefined) ownStartIdentity = processStartIdentity(process.pid);
-  return ownStartIdentity;
-}
+/**
+ * This process's start identity, read once. A look that was cut short leaves
+ * none, so the next lock asks again; what cannot be read at all its reader keeps.
+ */
+const selfIdentity = (): string | null => (ownStartIdentity ??= processStartIdentity(process.pid));
 
 function readHolder(path: string): HolderSeen {
   let text: string;
@@ -160,8 +161,9 @@ export function acquireProcessLock(
   const budgetMs = options.budgetMs ?? resolveLockWaitBudgetMs();
   const unknownHolderIsLive = options.unknownHolderIsLive === true;
   const holderPath = `${lockTarget}${HOLDER_SUFFIX}`;
-  // Read before the mutex: it can cost an external query, and a process that
-  // holds the mutex meanwhile without a record looks like none to the others.
+  // Read once, and before the mutex: it can cost an external query, which each
+  // try would ask again where it has no answer, and a process that holds the
+  // mutex meanwhile without a record looks like none to the others.
   const identity = selfIdentity();
   const record = (): ProcessLockHolder => ({
     pid: process.pid,
@@ -192,7 +194,7 @@ export function acquireProcessLock(
     );
     if ("token" in answer) {
       const token = answer.token;
-      return () => {
+      const remove = (): void =>
         withLocalLock(
           lockTarget,
           () => {
@@ -201,6 +203,16 @@ export function acquireProcessLock(
           },
           budgetMs,
         );
+      return () => {
+        // The record names a process that may live on, so a release is not
+        // refused for what the work before it waited.
+        try {
+          remove();
+        } catch (err) {
+          const busy = (err as NodeJS.ErrnoException).code === "ELOCKED";
+          if (!busy || lockWaitAllowanceLeft() === null) throw err;
+          withLockWaitReserve(remove);
+        }
       };
     }
     const waited = Date.now() - started;

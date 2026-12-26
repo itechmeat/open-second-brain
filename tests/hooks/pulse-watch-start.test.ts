@@ -10,7 +10,16 @@
  * page's port is a free one the machine remembers, never the default.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { PULSE_WATCH_ERRORS_FILE } from "../../src/core/pages/pulse/watch.ts";
@@ -27,6 +36,7 @@ import {
 } from "../../src/core/pages/pulse/watch-unit.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { openShared } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { until } from "../core/pulse/fixtures/watch.ts";
@@ -299,6 +309,25 @@ describe.skipIf(process.platform === "win32")("a session start starts the watch 
     expect(kept).toContain("old line 119999\n");
     expect(statSync(log).size).toBeLessThanOrEqual(128 * 1024);
     expect(kept.split("\n")[0]).toMatch(/^old line \d+$/);
+  });
+
+  test("any word of the switch makes the started service a stand-in of the shared process", async () => {
+    const m = cliMachine(stores, mkTemp, { keys: { mcp_shared_server: "off" } });
+    const run = join(mkTemp("o2b-pulse-start-run-"), "run");
+    mkdirSync(run, { mode: 0o700 });
+    const answer = await runStart(m, {
+      XDG_RUNTIME_DIR: run,
+      OPEN_SECOND_BRAIN_SHARED_SERVER: "Yes",
+    });
+    expect(answer.result).toBe("started");
+    expect(await serviceUp(m)).toBe(answer.pid!);
+    const folder = join(run, "open-second-brain");
+    const sockets = (): string[] =>
+      existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".sock")) : [];
+    expect(await until(() => sockets().length === 1, 10_000)).toBe(true);
+    const status = await openShared(join(folder, sockets()[0]!), { o2b_control: "status" });
+    await status.close();
+    expect([status.reply["pid"], status.reply["stand_in"]]).toEqual([answer.pid, true]);
   });
 
   test("several sessions starting at once leave one service", async () => {

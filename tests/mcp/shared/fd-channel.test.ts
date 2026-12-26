@@ -19,6 +19,8 @@ import {
   socketChannel,
   socketDescriptor,
   takeOverSocket,
+  untilEndLine,
+  withoutAskLines,
   type ConnectionChannel,
 } from "../../../src/core/serving/shared/fd-channel.ts";
 import { loadLibc } from "../../../src/core/serving/shared/libc.ts";
@@ -178,6 +180,90 @@ describe.skipIf(process.platform !== "linux")("descriptor channel: children", ()
     expect(ended).toBe(true);
     peer.destroy();
   });
+});
+
+describe("an input that ends with a line of its own", () => {
+  const TEXT = '{"id":1}\n{"id":2}\n';
+  const read = (pieces: readonly string[]): { text: string; ended: boolean } => {
+    const next = untilEndLine();
+    let text = "";
+    for (const piece of pieces) {
+      const { pass, ended } = next(Buffer.from(piece));
+      text += pass.toString();
+      if (ended) return { text, ended };
+    }
+    return { text, ended: false };
+  };
+
+  test("ends there, wherever the pieces are cut", () => {
+    const whole = `${TEXT}\x04\n`;
+    for (let first = 0; first <= whole.length; first += 1) {
+      for (let second = first; second <= whole.length; second += 1) {
+        const pieces = [whole.slice(0, first), whole.slice(first, second), whole.slice(second)];
+        expect([first, second, read(pieces)]).toEqual([first, second, { text: TEXT, ended: true }]);
+      }
+    }
+  });
+
+  test("ends at once when nothing came before", () => {
+    expect(read(["\x04\n"])).toEqual({ text: "", ended: true });
+  });
+
+  test("goes on at a line that only holds the byte among others", () => {
+    for (const line of ["\x04x\n", "x\x04\n", " \x04\n", "\x04\x04\n"]) {
+      expect(read([...line, ..."y\n"])).toEqual({ text: `${line}y\n`, ended: false });
+    }
+  });
+});
+
+describe("the lines that ask are taken out of an input", () => {
+  const ASK = "\x05";
+
+  /** What passes of `text` cut into pieces of `size`, and how many questions were heard. */
+  function passed(text: string, size: number): { text: string; asked: number } {
+    let asked = 0;
+    const lines = withoutAskLines(() => (asked += 1));
+    const all = Buffer.from(text);
+    const out: Buffer[] = [];
+    for (let at = 0; at < all.length; at += size) out.push(lines(all.subarray(at, at + size)));
+    return { text: Buffer.concat(out).toString(), asked };
+  }
+  test.each([
+    ["alone", `${ASK}\n`, "", 1],
+    ["before a frame", `${ASK}\n{"id":1}\n`, '{"id":1}\n', 1],
+    ["between frames", `{"id":1}\n${ASK}\n{"id":2}\n`, '{"id":1}\n{"id":2}\n', 1],
+    ["twice in a row", `{}\n${ASK}\n${ASK}\n{}\n`, "{}\n{}\n", 2],
+    ["inside a line it is no question", `a${ASK}\nb\n`, `a${ASK}\nb\n`, 0],
+    ["with more on its line it is none", `\n${ASK}a\n${ASK}\n`, `\n${ASK}a\n`, 1],
+  ])("%s, in pieces of every size", (_, text, rest, asked) => {
+    for (let size = 1; size <= text.length; size += 1) {
+      expect(passed(text, size)).toEqual({ text: rest, asked });
+    }
+  });
+
+  test.skipIf(!posix).each(["descriptor", "socket"] as const)(
+    "a %s channel replies to each at once, beside the frames, whoever reads them",
+    async (mode) => {
+      const path = await listen(mode, (channel) => {
+        // The one that serves reads nothing yet, as behind a call that takes long.
+        setTimeout(() => {
+          channel.input.on("data", (frame: Buffer) => channel.output.write(frame));
+          channel.input.on("end", () => channel.end());
+        }, 300);
+      });
+      const client = connect({ path, allowHalfOpen: true });
+      clients.push(client);
+      const read: string[] = [];
+      client.on("data", (piece: Buffer) => read.push(piece.toString()));
+      const ended = new Promise<void>((done) => client.once("end", () => done()));
+      client.write(`{"id":1}\n${ASK}\n`);
+      await Bun.sleep(150);
+      expect(read.join("")).toBe("\x06\n");
+      client.end(`${ASK}\n{"id":2}\n`);
+      await ended;
+      expect(read.join("")).toBe('\x06\n\x06\n{"id":1}\n{"id":2}\n');
+    },
+  );
 });
 
 describe.skipIf(!posix)("descriptor channel", () => {

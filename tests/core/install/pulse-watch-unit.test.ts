@@ -97,6 +97,8 @@ describe("the systemd user unit on Linux", () => {
     const unit = readFileSync(path, "utf8");
     expect(unit).toContain(`ExecStart="${INSTALLED_O2B}" brain pulse watch\n`);
     expect(unit).toContain("Restart=on-failure\n");
+    // Work a session started detached stays in the unit's control group and outlives the service.
+    expect(unit).toContain("KillMode=process\n");
     expect(unit).toContain("WantedBy=default.target\n");
     expect(unit).toContain(
       `Environment="OPEN_SECOND_BRAIN_CONFIG=${inUnit(join(dirs.home, "o2b config", "config.yaml"))}"\n`,
@@ -138,6 +140,23 @@ describe("the systemd user unit on Linux", () => {
       'ExecStart="/usr/local/bin/o2b" brain pulse watch\n',
     );
     expect(runner.lines()).toContain(`systemctl --user restart ${U}`);
+  });
+
+  test("a unit without KillMode, as an earlier release wrote it, gets it before the service is stopped", () => {
+    const dirs = machineDirs(mkTemp, "linux");
+    keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
+    const path = pulseWatchUnitPlace(dirs)!.path;
+    const current = readFileSync(path, "utf8");
+    writeFileSync(path, current.replace("KillMode=process\n", ""));
+    const runner = new RecordingRunner();
+    expect(keepPulseWatchUnit(unitInput(dirs, runner)).action).toBe("updated");
+    expect(readFileSync(path, "utf8")).toBe(current);
+    // systemd stops the old service by the text it read last.
+    expect(runner.lines().slice(1)).toEqual([
+      "systemctl --user daemon-reload",
+      `systemctl --user enable ${U}`,
+      `systemctl --user restart ${U}`,
+    ]);
   });
 
   test("is removed when neither reason holds", () => {

@@ -1,5 +1,12 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -75,7 +82,9 @@ describe("package manifest checks", () => {
     ).toBe(true);
   });
 
-  test("a release tarball must carry the four forwarder binaries as executables; a local one need not", () => {
+  test("a release tarball must carry the five forwarder binaries as executables; a local one need not", () => {
+    expect(OPTIONAL_PACKED_PATHS).toHaveLength(5);
+    expect(OPTIONAL_PACKED_PATHS).toContain("native/forward/bin/win32-x64/o2b-forward.exe");
     const root = makeTemp("pack-release-check-");
     const pkg = join(root, "package");
     mkdirSync(pkg);
@@ -104,35 +113,47 @@ describe("package manifest checks", () => {
     expect(checkTarball(local, manifest, { release: true })).toEqual(
       OPTIONAL_PACKED_PATHS.map((path) => `release binary not packed: ${path}`),
     );
-    // Three of four, one of them not executable.
+    // All but the last, one of them not executable.
+    const last = OPTIONAL_PACKED_PATHS.length - 1;
     for (const [i, path] of OPTIONAL_PACKED_PATHS.entries()) {
-      if (i === 3) continue;
+      if (i === last) continue;
       mkdirSync(join(pkg, path, ".."), { recursive: true });
       writeFileSync(join(pkg, path), "binary");
       chmodSync(join(pkg, path), i === 2 ? 0o644 : 0o755);
     }
     // Windows has no execute bit: a chmod there sets only the read-only
     // flag, and its tar lists every file as -rw-rw-rw-, so each binary a
-    // tarball made there carries is refused for a release.
+    // tarball made there carries is refused for a release. A file whose name
+    // ends in .exe is a program there, and listed as one.
     const windows = process.platform === "win32";
     const notExecutable = (path: string): string =>
       `release binary not an executable file (${windows ? "-rw-rw-rw-" : "-rw-r--r--"}): ${path}`;
     const partial = pack("partial.tgz");
     expect(checkTarball(partial, manifest)).toEqual([]);
     expect(checkTarball(partial, manifest, { release: true })).toEqual([
-      ...OPTIONAL_PACKED_PATHS.slice(0, 3)
+      ...OPTIONAL_PACKED_PATHS.slice(0, last)
         .filter((_, i) => windows || i === 2)
         .map(notExecutable),
-      `release binary not packed: ${OPTIONAL_PACKED_PATHS[3]}`,
+      `release binary not packed: ${OPTIONAL_PACKED_PATHS[last]}`,
     ]);
-    // All four, executable: the release check passes (on Windows none is).
+    // All five, executable: the release check passes (on Windows only the .exe is).
     chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[2]!), 0o755);
-    mkdirSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!, ".."), { recursive: true });
-    writeFileSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!), "binary");
-    chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!), 0o755);
+    mkdirSync(join(pkg, OPTIONAL_PACKED_PATHS[last]!, ".."), { recursive: true });
+    writeFileSync(join(pkg, OPTIONAL_PACKED_PATHS[last]!), "binary");
+    chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[last]!), 0o755);
     expect(checkTarball(pack("release.tgz"), manifest, { release: true })).toEqual(
-      windows ? OPTIONAL_PACKED_PATHS.map(notExecutable) : [],
+      windows
+        ? OPTIONAL_PACKED_PATHS.filter((path) => !path.endsWith(".exe")).map(notExecutable)
+        : [],
     );
+  });
+
+  test("the package carries every file its forwarders are built from", () => {
+    const { paths } = parseManifest(readFileSync("package-files.txt", "utf8"));
+    const folder = join(REPO, "native", "forward");
+    const sources = readdirSync(folder).filter((name) => name !== "bin");
+    expect(sources.length).toBeGreaterThan(3);
+    for (const name of sources) expect(paths).toContain(`native/forward/${name}`);
   });
 
   test("a listing by the tar of macOS, whose modes may end in @ or +, is read the same", () => {

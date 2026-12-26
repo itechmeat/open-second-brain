@@ -39,7 +39,7 @@ import {
   resolveSessionHandoff,
   resolveWriteApprovalReportSettled,
 } from "../src/core/config.ts";
-import { automatedRun } from "./lib/automated-run.ts";
+import { automatedRun } from "../src/core/text/index.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import type { HookPayloadBase } from "./lib/stdin.ts";
 

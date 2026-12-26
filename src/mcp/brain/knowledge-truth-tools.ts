@@ -430,8 +430,8 @@ export async function toolBrainCodegraphReport(
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const { openProjectHistory } = await import("../../core/project-history/index.ts");
-  const { buildCodegraphReport } = await openProjectHistory().codegraph();
-  const report = buildCodegraphReport({ cwd: callerCwd(), vault: ctx.vault });
+  const { buildCodegraphReportAwaited } = await openProjectHistory().codegraph();
+  const report = await buildCodegraphReportAwaited({ cwd: callerCwd(), vault: ctx.vault });
   // The CLI binary, the project and the Cargo manifest are host paths
   // that may sit outside every root the server's egress pass knows (a
   // package manager's bin folder, a checkout under /srv): each is named

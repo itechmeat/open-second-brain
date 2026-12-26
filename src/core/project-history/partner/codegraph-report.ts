@@ -18,6 +18,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  answerPartner,
+  askStatus,
   CODEGRAPH_CLI,
   codegraphInitCommand,
   defaultRunStatusJson,
@@ -25,6 +27,7 @@ import {
   defaultWhichCodegraph,
   findCodeProjects,
   type CodegraphStatusResult,
+  type PartnerSteps,
 } from "./codegraph.ts";
 import { assessGraphHealth, type GraphHealthReport } from "./codegraph-health.ts";
 
@@ -217,6 +220,19 @@ export function buildCodegraphReport(
   opts: CodegraphReportOptions,
   deps?: CodegraphReportDeps,
 ): CodegraphReport {
+  return answerPartner(codegraphReportSteps(opts, deps), (question) =>
+    // A report asks for a status only.
+    question.ask === "status"
+      ? (deps?.runStatusJson ?? defaultRunStatusJson)(question.projectPath)
+      : false,
+  );
+}
+
+/** The steps of {@link buildCodegraphReport}. */
+export function* codegraphReportSteps(
+  opts: CodegraphReportOptions,
+  deps?: Omit<CodegraphReportDeps, "runStatusJson">,
+): PartnerSteps<CodegraphReport> {
   const projects = findCodeProjects(opts);
   const whichFn = deps?.whichCodegraph ?? defaultWhichCodegraph;
   const cliPath = whichFn();
@@ -237,7 +253,7 @@ export function buildCodegraphReport(
   const cargoFn = deps?.readCargoWorkspace ?? readCargoWorkspace;
   const cargo = cargoFn(project);
 
-  const index = resolveIndexState(project, cliPath, deps);
+  const index = yield* resolveIndexState(project, cliPath);
 
   return {
     schema_version: 1,
@@ -267,19 +283,17 @@ function displayPath(path: string): string {
   }
 }
 
-function resolveIndexState(
+function* resolveIndexState(
   project: string,
   cliPath: string | null,
-  deps?: CodegraphReportDeps,
-): CodegraphReport["index"] {
+): PartnerSteps<CodegraphReport["index"]> {
   if (cliPath === null) {
     return { state: "absent", reason: `${CODEGRAPH_CLI.bin} CLI not on PATH (optional partner)` };
   }
   if (!existsSync(join(project, ".codegraph"))) {
     return { state: "not_indexed", reason: `run: ${codegraphInitCommand(project)}` };
   }
-  const runFn = deps?.runStatusJson ?? defaultRunStatusJson;
-  const status = runFn(project);
+  const status = yield* askStatus(project);
   if (isCodegraphUnanswered(status)) {
     // `error` is the closest of the five states, and the reason carries
     // what it cannot: the partner was stopped at its deadline rather than

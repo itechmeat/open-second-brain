@@ -52,6 +52,10 @@
       "until": "core/egress claims this file and the import uses its door"
     },
     {
+      "imports": "core/reliability/command-bridge.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/sources/ingest/one-line.ts",
       "until": "core/sources claims this file and the import uses its door"
     },

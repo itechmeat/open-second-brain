@@ -215,6 +215,9 @@ jobs:
             runner: macos-15-intel
           - platform: darwin-arm64
             runner: macos-15
+          - platform: win32-x64
+            runner: windows-latest
+            suffix: .exe
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -225,26 +228,33 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
 
+      # Bash on every platform: on Windows that of Git, whose path has the
+      # MinGW gcc of the runner and no shasum.
       - name: Build twice and compare
+        shell: bash
         env:
           EXPECTED: ${{ matrix.platform }}
+          BINARY: native/forward/bin/${{ matrix.platform }}/o2b-forward${{ matrix.suffix }}
         run: |
           set -euo pipefail
+          sha256() {
+            if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+          }
           test "$(bash native/forward/build.sh --print)" = "$EXPECTED"
           bash native/forward/build.sh
-          first=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
-          mv "native/forward/bin/$EXPECTED/o2b-forward" "$RUNNER_TEMP/o2b-forward.first"
+          first=$(sha256 "$BINARY")
+          mv "$BINARY" "$RUNNER_TEMP/o2b-forward.first"
           bash native/forward/build.sh
-          second=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
+          second=$(sha256 "$BINARY")
           echo "sha256 $first $second"
           test "$first" = "$second"
-          "native/forward/bin/$EXPECTED/o2b-forward" --print-socket "$PWD" bun mcp
+          "$BINARY" --print-socket "$PWD" bun mcp
 
       - name: Hand the binary to the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-forwarder-${{ matrix.platform }}
-          path: native/forward/bin/${{ matrix.platform }}/o2b-forward
+          path: native/forward/bin/${{ matrix.platform }}/o2b-forward${{ matrix.suffix }}
           if-no-files-found: error
           retention-days: 7
 
@@ -294,10 +304,10 @@ jobs:
       - name: Compare release tag to package version
         run: bun run scripts/publish-plan.ts --compare-only
 
-      # The four forwarder binaries the `forwarder` job built go where the
+      # The five forwarder binaries the `forwarder` job built go where the
       # package's `files` and `package-files.txt` expect them, executable,
       # before the pack; the tarball check below refuses a release without
-      # all four (`--release`).
+      # all five (`--release`).
       - name: Fetch the forwarder binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -308,12 +318,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for platform in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
-            mkdir -p "native/forward/bin/$platform"
-            install -m 0755 "$RUNNER_TEMP/forwarder/release-forwarder-$platform/o2b-forward" \
-              "native/forward/bin/$platform/o2b-forward"
+          for binary in linux-x64/o2b-forward linux-arm64/o2b-forward darwin-x64/o2b-forward \
+            darwin-arm64/o2b-forward win32-x64/o2b-forward.exe; do
+            mkdir -p "native/forward/bin/${binary%/*}"
+            install -m 0755 "$RUNNER_TEMP/forwarder/release-forwarder-$binary" \
+              "native/forward/bin/$binary"
           done
-          ls -l native/forward/bin/*/o2b-forward
+          ls -l native/forward/bin/*/*
 
       - name: Pack checked tarball
         id: pack

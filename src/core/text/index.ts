@@ -109,9 +109,16 @@ export type {
 } from "./untrusted-source.ts";
 export {
   ENTITY_QUOTE_VARIANT_COLLISION_COMMAND,
+  MCP_SHARED_SERVER,
+  MCP_SHARED_SERVER_ENV,
   WRITE_REFUSAL_NEXT_COMMAND,
+  automatedRun,
   brainSettingKey,
+  mcpSharedServerWanted,
   normalizeSchemaToken,
+  onOffWord,
+  sharedForwarderPath,
+  sharedWatchWanted,
   splitCompoundSchemaKey,
 } from "./shared-names.ts";
 export {

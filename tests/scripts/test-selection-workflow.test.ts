@@ -379,7 +379,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified none", () => {
     for (const id of ["validate-static", "hermes-plugin-scan", "forwarder", "execution"]) {
       expect({ id, r: resultOf(run, id) }).toEqual({ id, r: "success" });
     }
-    expect(run.jobs.get("forwarder")!.instances).toHaveLength(4);
+    expect(run.jobs.get("forwarder")!.instances).toHaveLength(5);
     expect(forwarderSmoke(run)).toBe(0);
     assertNoTests(run);
     assertShardDownloads(run, 0);
@@ -421,7 +421,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified affected plan", () => {
     expect(resultOf(run, "package-macos")).toBe("skipped");
     expect(resultOf(run, "validate-python")).toBe("skipped");
     assertPython(run, false);
-    expect(forwarderSmoke(run)).toBe(4);
+    expect(forwarderSmoke(run)).toBe(5);
     assertShardDownloads(run, 3);
     assertChecks(run, "success");
     expect(resultOf(run, "full-suite")).toBe("skipped");
@@ -510,7 +510,7 @@ describe.skipIf(!POSIX)("ci.yml: a verified full plan", () => {
     expect(slicesRun(run)).toEqual([]);
     expect(mcpArgs(run)).toEqual([["run", "scripts/test-mcp-modes.ts", "--mode", "shared"]]);
     assertPython(run, true);
-    expect(forwarderSmoke(run)).toBe(4);
+    expect(forwarderSmoke(run)).toBe(5);
     assertShardDownloads(run, 16);
     assertChecks(run, "success");
     expect(resultOf(run, "full-suite")).toBe("success");
@@ -560,9 +560,9 @@ describe("ci.yml: the forwarder builds beside the tests", () => {
     return needsOf(workflow.jobs["forwarder"]!).every((need) => PLANNING.includes(need));
   }
 
-  test("all four builds become runnable once changes and plan completed, with the test matrices still open", () => {
+  test("all five builds become runnable once changes and plan completed, with the test matrices still open", () => {
     expect(runnableAfterPlanning(fresh())).toBe(true);
-    expect(jobs["forwarder"]!.strategy!.matrix!["include"]).toHaveLength(4);
+    expect(jobs["forwarder"]!.strategy!.matrix!["include"]).toHaveLength(5);
     for (const ctx of planningContexts()) {
       const failed = ctx.label.includes("failure");
       expect({

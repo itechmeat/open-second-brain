@@ -35,6 +35,10 @@
       "until": "core/brain/sessions claims this file and the import uses its door"
     },
     {
+      "imports": "core/lock-wait-allowance.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
       "imports": "core/origin-channel.ts",
       "until": "core/paths claims this file and the import uses its door"
     },

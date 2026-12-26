@@ -36,6 +36,7 @@ import { closeSync, openSync, readFileSync, readlinkSync, readSync, statSync } f
 import { hostname, userInfo } from "node:os";
 import { basename } from "node:path";
 
+import { commandWaitCut, waitingForCommand } from "./connection-context.ts";
 import { processAlive } from "./process-alive.ts";
 
 /** How long one external query (`ps`, PowerShell where Windows cannot be asked directly) may take. */
@@ -65,12 +66,14 @@ function query(
   env?: NodeJS.ProcessEnv,
   timeoutMs: number = QUERY_TIMEOUT_MS,
 ): string {
-  const out = spawnSync(command, args, {
-    encoding: "utf8",
-    timeout: timeoutMs,
-    windowsHide: true,
-    env: env ?? process.env,
-  });
+  const out = waitingForCommand(timeoutMs, (timeout) =>
+    spawnSync(command, args, {
+      encoding: "utf8",
+      timeout,
+      windowsHide: true,
+      env: env ?? process.env,
+    }),
+  );
   return out.status === 0 && typeof out.stdout === "string" ? out.stdout.trim() : "";
 }
 
@@ -214,7 +217,10 @@ export function processStartIdentity(
   } catch {
     identity = null;
   }
-  if (pid === process.pid) own = identity;
+  // No answer within less than the limit is asked for again.
+  if (pid === process.pid && (identity !== null || !commandWaitCut(timeoutMs))) {
+    own = identity;
+  }
   return identity;
 }
 

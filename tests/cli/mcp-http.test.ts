@@ -1060,3 +1060,39 @@ describe.skipIf(IS_WINDOWS)("the command the service runs", () => {
     });
   });
 });
+
+describe("the server the service runs", () => {
+  test("says off to whatever it starts, whatever the machine and the manager say, and takes no session's variable", async () => {
+    const names = ["O2B_MCP_HTTP_SERVICE", "OPEN_SECOND_BRAIN_SHARED_SERVER"];
+    const before = [...names, ...SHARED_SESSION_ONLY_ENV].map(
+      (name) => [name, process.env[name]] as const,
+    );
+    machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+    try {
+      for (const planted of ["on", undefined]) {
+        process.env["O2B_MCP_HTTP_SERVICE"] = "1";
+        if (planted === undefined) delete process.env["OPEN_SECOND_BRAIN_SHARED_SERVER"];
+        else process.env["OPEN_SECOND_BRAIN_SHARED_SERVER"] = planted;
+        for (const name of SHARED_SESSION_ONLY_ENV) process.env[name] = "planted";
+        let seen: Record<string, string | undefined> = {};
+        const refused = 9;
+        const looking = {
+          ...ops,
+          resolveMcpLaunch: () => {
+            seen = { ...process.env };
+            return Promise.resolve(refused);
+          },
+        };
+        // oxlint-disable-next-line no-await-in-loop -- both write this process's environment
+        expect(await cmdMcpHttp(["serve"], looking, machine.host)).toBe(refused);
+        expect([planted, seen["OPEN_SECOND_BRAIN_SHARED_SERVER"]]).toEqual([planted, "off"]);
+        expect(SHARED_SESSION_ONLY_ENV.filter((name) => seen[name] !== undefined)).toEqual([]);
+      }
+    } finally {
+      for (const [name, value] of before) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+});

@@ -93,6 +93,11 @@ import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import { OPERATION } from "../brain/policy/index.ts";
 import { progressCounter, withProgressAsync, type ProgressCounter } from "../answers/progress.ts";
 import { extractEntities } from "./entities.ts";
+import {
+  eventLoopTurn,
+  lockWaitAllowanceLeft,
+  synchronousWaitLimitMs,
+} from "../lock-wait-allowance.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 
 import { aliasesFromFrontmatter } from "./store/aliases.ts";
@@ -760,6 +765,14 @@ async function indexInto(
   );
 }
 
+/**
+ * How long the walk over the notes may work before it lets the event loop
+ * run, in a process that bounds its synchronous waits: that one answers
+ * other callers on this thread, and the build of a large vault takes many
+ * seconds. Every other process walks without a break.
+ */
+const INDEX_WALK_SLICE_MS = 250;
+
 async function indexIntoRun(
   config: ResolvedSearchConfig,
   operations: IndexRunOperations,
@@ -801,6 +814,8 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
+    const sharesThread = lockWaitAllowanceLeft() !== null;
+    let sliceBegan = performance.now();
     for (const file of walkVault(config, operations, unread.note, unread.linked, volume)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
@@ -810,6 +825,11 @@ async function indexIntoRun(
       // event-loop heartbeat cannot fire during it; this beats instead.
       writerLeaseCheckIn();
       progress.advance(INDEX_STAGE.walk);
+      if (sharesThread && performance.now() - sliceBegan >= INDEX_WALK_SLICE_MS) {
+        await eventLoopTurn();
+        writerLeaseCheckIn();
+        sliceBegan = performance.now();
+      }
       // On-demand cancellation, same boundary as the deadline.
       operations.throwIfAborted(opts?.signal, "index");
       // Mark seen FIRST. If anything downstream throws (read fault,
@@ -2655,7 +2675,7 @@ function liveNotePaths(dbPath: string, lossAccepted: boolean): ReadonlyArray<str
   let db: Database | null = null;
   try {
     db = new Database(dbPath, { readonly: true });
-    db.run(`PRAGMA busy_timeout = ${LIVE_READ_BUSY_MS}`);
+    db.run(`PRAGMA busy_timeout = ${synchronousWaitLimitMs(LIVE_READ_BUSY_MS)}`);
     const storePrefix = `${STORE_RECORD_PATH_PREFIX}/`;
     return db
       .query<{ path: string }, [number, string]>(
@@ -3267,7 +3287,7 @@ function holdForPark(dbPath: string): Database | null {
   let db: Database | null = null;
   try {
     db = new Database(dbPath, { readwrite: true });
-    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec(`PRAGMA busy_timeout = ${synchronousWaitLimitMs(5_000)}`);
     try {
       db.exec("PRAGMA journal_mode = DELETE");
     } catch {

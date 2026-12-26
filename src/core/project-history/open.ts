@@ -43,7 +43,7 @@ export interface ProjectHistoryArchitectureGroup
 /** The noteHistory group: the phases of one note, from the commits that touch it. */
 export interface ProjectHistoryNoteHistoryGroup extends Pick<
   typeof import("./note-history.ts"),
-  "decomposeNoteHistory"
+  "decomposeNoteHistory" | "decomposeNoteHistoryAwaited"
 > {}
 
 /** The codegraph group: the index of the partner program, its report and its health. */
@@ -57,7 +57,11 @@ export interface ProjectHistoryCodegraphGroup
       typeof import("./partner/codegraph-health.ts"),
       "GRAPH_HEALTH_CODES" | "summarizeGraphHealth"
     >,
-    Pick<typeof import("./partner/codegraph-report.ts"), "buildCodegraphReport"> {}
+    Pick<typeof import("./partner/codegraph-report.ts"), "buildCodegraphReport">,
+    Pick<
+      typeof import("./partner/codegraph-awaited.ts"),
+      "buildCodegraphReportAwaited" | "checkCodegraphAwaited"
+    > {}
 
 /** The resume group: what a session start says of a project, from what its caller read. */
 export interface ProjectHistoryResumeGroup
@@ -151,13 +155,15 @@ export function openProjectHistory(): ProjectHistoryHandle {
       const noteHistory = await import("./note-history.ts");
       return {
         decomposeNoteHistory: noteHistory.decomposeNoteHistory,
+        decomposeNoteHistoryAwaited: noteHistory.decomposeNoteHistoryAwaited,
       };
     },
     async codegraph(): Promise<ProjectHistoryCodegraphGroup> {
-      const [codegraph, health, report] = await Promise.all([
+      const [codegraph, health, report, awaited] = await Promise.all([
         import("./partner/codegraph.ts"),
         import("./partner/codegraph-health.ts"),
         import("./partner/codegraph-report.ts"),
+        import("./partner/codegraph-awaited.ts"),
       ]);
       return {
         CODEGRAPH_CLI: codegraph.CODEGRAPH_CLI,
@@ -166,6 +172,8 @@ export function openProjectHistory(): ProjectHistoryHandle {
         GRAPH_HEALTH_CODES: health.GRAPH_HEALTH_CODES,
         summarizeGraphHealth: health.summarizeGraphHealth,
         buildCodegraphReport: report.buildCodegraphReport,
+        buildCodegraphReportAwaited: awaited.buildCodegraphReportAwaited,
+        checkCodegraphAwaited: awaited.checkCodegraphAwaited,
       };
     },
     async resume(): Promise<ProjectHistoryResumeGroup> {

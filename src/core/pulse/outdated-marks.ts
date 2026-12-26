@@ -9,8 +9,10 @@
  * `pulse/outdated-servers/<pid>.json` in the store's device-local state,
  * written atomically at a refused call while the file is missing: `format`
  * 1, `pid`, `started` (its process start identity, `null` when it could not
- * be read), `running`, `installed` and `at`. The unit is the server, never
- * the session: one session's two servers are two marks.
+ * be read), `running`, `installed` and `at`. The unit is the server process,
+ * never the session: one session's two servers are two marks, and the
+ * sessions of one shared process are one mark, written again when another of
+ * them is refused, so it names the one refused last.
  *
  * A mark counts while a process of its id lives with the start identity it
  * recorded; while its process lives but its identity is unknown (the mark

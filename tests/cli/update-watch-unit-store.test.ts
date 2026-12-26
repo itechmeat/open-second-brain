@@ -543,6 +543,27 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
     expect([result.unit.action, existsSync(place.path)]).toEqual(["removed", false]);
   });
 
+  test("Linux: a unit without KillMode, as an earlier release wrote it, is this store's and gets it", () => {
+    const { machine, place, old } = runningMachine("linux", false);
+    writeFileSync(place.path, readFileSync(place.path, "utf8").replace("KillMode=process\n", ""));
+    const next = liveProcess();
+    const update = (from: number) =>
+      pulseWatchUpkeep({
+        store: machine.store,
+        configPath: machine.config,
+        dirs: machine.dirs,
+        runner: restartingManager("linux", machine.store, from, next),
+        dryRun: false,
+        ...FACTS("linux"),
+      });
+    expect([update(old).unit.action, readFileSync(place.path, "utf8")]).toEqual([
+      "updated",
+      expect.stringContaining("\nKillMode=process\n"),
+    ]);
+    // The next update understands the unit it wrote.
+    expect(update(next).unit.action).toBe("kept");
+  });
+
   test("Linux: lost when systemd says that the unit is down or waits to start it again", () => {
     for (const [word, sub, lost] of [
       ["inactive", "dead", true],

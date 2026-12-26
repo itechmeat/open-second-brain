@@ -255,6 +255,7 @@ const STARTERS: Readonly<Record<string, string>> = {
   "scripts/vault-log.cmd": "%O2B_NONE%",
   "bin/_launch.js": "${none}",
   "native/forward/o2b-forward.c": "/dev/null",
+  "native/forward/o2b-forward-win.c": "%ls",
   "plugins/hermes/provider.py": "{none}",
 };
 

@@ -343,10 +343,12 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes and clears the search index park marker and opens the derived index beside the configured index path, machine state outside the Brain tree.",
   "src/core/search/store/writer-lock.ts":
     "lock primitive over the search index writer lock directory beside the configured index path; it holds no vault content and releases only its own lock.",
+  "src/core/serving/shared/address.ts":
+    "creates the runtime folder of the shared server outside every vault, and renames and unlinks its address there, its socket or on Windows the file that names its pipe, after proving it is its own; at its start it writes the new one beside it and moves it over what an ended process left.",
   "src/core/serving/shared/lock.ts":
-    "lock primitive over a lock file in the serving process runtime folder, opened only to hold an OS flock and never written with content.",
-  "src/core/serving/shared/server.ts":
-    "binds, renames and unlinks the shared server socket path in the runtime folder outside every vault, after matching the socket inode it created.",
+    "lock primitive over a lock file in the serving process runtime folder, opened only to hold an OS lock and never written with content; it also makes and removes an empty file there to ask whether files can be locked.",
+  "src/core/serving/shared/win32.ts":
+    "calls the Windows functions that lock a file and create the runtime folder of the shared server, outside every vault.",
   "src/core/state/machine-state.ts":
     "writes the backup restored marker and restores backed-up files into the device-local machine state root; it never writes into a vault.",
   "src/core/state/state-moves.ts":
@@ -608,9 +610,11 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/search/session-focus.ts": "writes search index machine state outside the Brain tree",
   "src/core/search/store/lifecycle.ts": "writes search index machine state outside the Brain tree",
   "src/core/search/store/writer-lock.ts": "lock primitive over the search index lock directory",
+  "src/core/serving/shared/address.ts":
+    "writes only the serving address in the runtime folder outside the vault",
   "src/core/serving/shared/lock.ts": "lock primitive over the serving runtime lock file",
-  "src/core/serving/shared/server.ts":
-    "writes only the serving socket in the runtime folder outside the vault",
+  "src/core/serving/shared/win32.ts":
+    "creates and locks only in the serving runtime folder outside the vault",
   "src/core/state/machine-state.ts": "writes only device-local machine state outside the vault",
   "src/core/state/state-moves.ts": "writes only device-local machine state outside the vault",
   "src/core/store/clock-store.ts": "writes store clock state outside the Brain tree",

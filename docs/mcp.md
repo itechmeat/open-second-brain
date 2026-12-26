@@ -1673,7 +1673,9 @@ brain_note: refused (server_outdated). Open Second Brain 2.3.2 is installed, but
   working folder (none for a project at the home folder, whose name is the
   user's), that folder's last part (`~` for the home folder) and
   when its process started) while it refuses for a version,
-  written again at a refused call when it is missing; the bridge's
+  written again at a refused call when it is missing or names another
+  session of the same shared process, so it names the session refused last;
+  the bridge's
   short-lived server keeps none. The watch service at each check and each
   Markdown page build count the marks whose process still lives with the
   same start identity (one whose identity is unknown, none recorded or
@@ -1720,15 +1722,33 @@ per session where the host registers the writer split. With
 its servers with, a stdio `o2b mcp` is served by one shared process per OS
 user, code root, installed version and machine config instead. Host
 configurations do not change: hosts keep calling `scripts/o2b mcp ...`.
-Linux and macOS only; Windows, any other value of the switch, and a
-package without the forwarder binary for the platform keep the process of
-its own.
+It works on Linux, macOS and Windows; an install without the forwarder
+binary for its platform keeps a process per session. The release package
+carries the binary for Linux and macOS (x64 and arm64) and Windows (x64); a
+checkout builds its own with `native/forward/build.sh`.
+
+The switch takes `on`, `1`, `true` or `yes`, and `off`, `0`, `false` or
+`no`, in any letter case, with spaces or tabs around the word. Any other
+value counts as absent. An absent switch means the default, which is off.
+`mcp_shared_server: off` in the machine config (the same words) turns
+sharing off for every host of the machine, also for one started from a
+desktop, which sees no variable of a shell; the variable goes before it, and
+the setting turns nothing on. While the default is off, only a variable that
+says on shares, so the setting changes nothing yet: take the variable away to
+stop sharing. The forwarder, the watch service and
+`o2b doctor` read it. A machine config that cannot be read counts as off.
+An install from the package registry (`bin/o2b.js`, `bin/o2b-mcp.js`)
+follows the same rule: it becomes the forwarder in the same process, or runs
+it as a child where the runtime cannot replace itself. `o2b mcp http serve`
+never shares.
 
 ### The forwarder
 
 `scripts/o2b` (and `scripts/o2b-mcp`) run the native forwarder
 `native/forward/bin/<platform>/o2b-forward` (source
-`native/forward/o2b-forward.c`, standard C and POSIX only) in place of a
+`native/forward/o2b-forward.c`, standard C and POSIX only; on Windows
+`native/forward/bin/win32-x64/o2b-forward.exe` from `o2b-forward-win.c`; both
+share `forward-core.h`) in place of a
 Bun server when the switch is on, the verb is a stdio `mcp` server (not
 `token`, `shared`, `http`, `--transport http`, `--probe` or `--help`) and the binary
 for the platform exists. A session that carries
@@ -1751,19 +1771,33 @@ once, and starts no shared process. Otherwise the forwarder:
    socket, connects again, and otherwise starts
    `o2b mcp shared serve --socket <path>` detached (its own session,
    folder `/`, output to the log beside the socket, the runtime's repeating
-   heap timer off, see "Wakeups" below), waiting at most 5 seconds
-   (`O2B_FORWARD_START_MS`). The process starts with the session's
+   heap timer off, see "Wakeups" below). It learns how that process ended
+   when it ends before anybody answers: exit code 2 says that this machine
+   cannot share (no lock can be taken in the folder, or no address can be
+   made in it), and the session runs
+   as a process of its own at once; after exit code 0 or 3 (another process
+   serves already, or its place did not come free) and after one end of any
+   other kind (an error at its start as well as a kill; the log beside the
+   socket has the reason) it starts another one; after a second such end it
+   runs a process of its own. When half of the time has passed without an
+   answer or an end it starts one more. The whole way to the answer to the
+   hello, over every try and every connection, takes at most 5 seconds
+   (`O2B_FORWARD_START_MS`). The process
+   starts with the session's
    environment less the variables that name one session, its agent or its
    secret (`OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE`,
    `OPEN_SECOND_BRAIN_SESSION_ID`, `CLAUDE_CODE_SESSION_ID`,
    `OPEN_SECOND_BRAIN_SESSION_ROLE`, `OPEN_SECOND_BRAIN_LANE_ID`,
-   `OPEN_SECOND_BRAIN_WORK_ID`, `VAULT_AGENT_NAME`; the launcher and the
-   watch service's detached start leave them out too), and with no
+   `OPEN_SECOND_BRAIN_WORK_ID`, `VAULT_AGENT_NAME`; the watch service's
+   detached start leaves them out too, and a process started from a shell
+   drops them once it is the one that serves), and with no
    descriptor of the forwarder's but its standard three, so the first
    session's identity and the host's pipes stay with that session;
 3. sends a hello: protocol number, installed version, code root, the
-   launcher's argv, its working folder and its whole environment, and
-   reads one line back. A process that hangs up without an answer is one
+   launcher's argv, its working folder, its whole environment and what the
+   process inherited from its host (see "What a connection gets"), and
+   reads one line back. A process that hangs up without an answer, or
+   refuses with `draining`, is one
    that is ending: the forwarder connects again, within the bound of
    step 2, and starts the next process when nothing listens any more. A
    hello longer than the 1 MiB the process reads is never sent, since every
@@ -1779,25 +1813,68 @@ once, and starts no shared process. Otherwise the forwarder:
    request may have been carried out, in full or in part, and asks to check
    its effect before it is sent again; the forwarder never sends it a
    second time. Half a line from the broken server is dropped, and the
-   forwarder connects again (starting a process when needed), replays the
-   session's cached `initialize` and `notifications/initialized`, drops the
-   answer to that `initialize`, and goes on. It does so for the first three
-   losses. At the fourth, when no shared process can be reached, and when
+   forwarder reads the switch again: where it says off by now (the setting,
+   for a session whose variable says nothing), the session goes on with a
+   server of its own. Otherwise it connects again (starting a
+   process when needed), replays the session's cached `initialize` and
+   `notifications/initialized`, waits up to 10 seconds for the answer to that
+   `initialize` and drops it, and goes on. It does so for the first three
+   losses; a connection that lasted ten minutes begins the count again. At
+   the fourth, when no shared process can be reached, and when
    one welcomes the session and then does not answer the handshake, it
    starts a server of the session's own as its child, replays the same
    lines to it and stays with it, with one line on its standard error
    (`o2b mcp: <reason>; continuing with a server of this session's own`).
    That server is the ordinary server of a session and takes over none of
-   the duties of the shared process;
+   the duties of the shared process.
+   A process that runs and says nothing is given up as well: while the
+   session waits for an answer, the forwarder asks after 5 seconds without a
+   word whether the process is there, with a line the process answers whatever its calls
+   do. After 25 seconds without any answer the calls in flight get the same
+   error, and the session goes on with a server of its own, without another
+   try to share. After the end of the session's input it asks nothing more and
+   waits for the last answers as long as the process runs;
 5. ends when its input ends, after the answers still on their way.
 
 Any failure before the session's first byte is read (no folder, no lock,
-no start within the bound, a refused or unanswered hello) replaces the
+no start within the bound, a refused or unanswered hello, a forwarder the
+system does not start) replaces the
 forwarder with the old command, `bun run <flags> src/cli/main.ts mcp ...`,
 with one line on its standard error naming why. A session never fails to
 start because of the shared process. The flags keep the files of the folder
 a session starts in away from Bun, for the shared process as for a session's
 own server (see [Machine-local config](architecture.md#machine-local-config)).
+
+### On Windows
+
+The steps, their limits and their words are the same. What the system makes
+different:
+
+- The process listens on a named pipe with a random name. Its address is a
+  small file, `s-<digest>.sock` in
+  `%LOCALAPPDATA%\open-second-brain\run`, with the pipe's name and a random
+  word. The file appears once the pipe listens and goes away when the
+  process stops; after a crash it stays until the next start or `o2b update`
+  removes it. The folder is made for the user, the administrators and the system
+  only, and closed to anybody else again at each start of a process; a folder
+  or a pipe that belongs to anybody else is not used.
+- Every connection says the word in its first line. A pipe can also be opened
+  over the network with the user's own account, the file with the word
+  cannot; a first line without it is refused (`door`).
+- The locks are `LockFileEx` in place of `flock`, with the same three answers:
+  taken, held, not possible here.
+- The names of environment variables are compared without regard to letter
+  case, and a path is compared in its whole form.
+- A pipe cannot be closed in one direction, so a session ends its input with a
+  line that holds only the byte 0x04, which no JSON text contains.
+- A program cannot be replaced by another one. "A process of its own" is a
+  child of the forwarder with the same standard input and output, and it ends
+  with the forwarder.
+- The shared process starts outside the job of the host. Where the host's job
+  lets no process out, a shared process would end with the first host, so the
+  session runs a process of its own and says so on its error output: "a shared
+  server would end with this host". Which agent programs do that has not been
+  tried; `o2b mcp shared status` shows whether your sessions share.
 
 ### What a connection gets
 
@@ -1819,6 +1896,28 @@ session, agent and harness variables of one session are never seen by
 another session's call. A child process started for a call gets the
 connection's environment and folder. Writes of all connections pass one
 write gate, one at a time in arrival order, as one process's writes do.
+One thread answers every session, so what it waits for without giving the
+loop back is bounded: the locks of the stores and files, and the few commands
+it still runs that way, share 3 seconds between two turns of the event loop
+(`SYNCHRONOUS_STRETCH_MS`; a command started when little of them is left still
+gets a second, out of 3 more), and the write gate gives the loop back after each
+write. A lock another process keeps longer than that refuses the call that met
+it, where a server of a session's own waits 5 seconds, and a program that
+needs longer counts as not answering. The search index is waited for 3 seconds
+at each statement; a search that meets an index another process holds is
+refused. The commands that may take longer (a resolver, codegraph, the history
+of a note) run beside the loop with their own limits, and the first search over a
+large vault without a store or an index gives the loop back while it builds
+one, so it may end with `search timeout after 10000ms` while the build goes on.
+A recovery point is packed faster than elsewhere and is about a fifth larger;
+the programs that pack it have 15 seconds in all, and past them the operation is
+refused before it changes anything, with the advice to run it with the `o2b`
+command. What packs without a program has no such limit: the archive itself on
+Windows, and the compression where `zstd` is not installed. A stretch stays below 10 seconds with two exceptions: the recovery
+point of a brain of more than about a gigabyte, and a dream pass
+(`brain_dream`, or `brain_maintenance` with a pass due), which works about 25 ms
+on each record it changes, without a break. A pass that changes several hundred
+records at once is better run by itself, with `o2b brain dream`.
 The start-up maintenance of a session (the background vault refresh,
 which also runs the content repairs' start check) runs when a full-scope
 connection first lists tools, in that connection's context, as a process
@@ -1837,17 +1936,42 @@ The hello is refused, and the session runs as a process of its own, for:
 | `version` | another installed version |
 | `root` | another code root |
 | `config` | another machine config file than the one the process serves (compared as the file each resolves to, so `OPEN_SECOND_BRAIN_CONFIG` set or unset makes no difference when both name the same file) |
-| `environment` | a process-wide variable differs from the shared process's (`HOME`, `USERPROFILE`, the `XDG_*` data, state, config and cache folders, `APPDATA`, `LOCALAPPDATA`, `OPEN_SECOND_BRAIN_STORE_ROOT`, `OPEN_SECOND_BRAIN_STORE_DUAL_WRITE`, `OPEN_SECOND_BRAIN_SEARCH_DB`, `OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR`, `O2B_DEVICE_ID`, `O2B_INSTALLATION_SECRET`, `VAULT_DIR`, `OPEN_SECOND_BRAIN_VAULT`, `O2B_PLUGIN_ROOT`, `O2B_SKIP_DEP_BOOTSTRAP`, every `OPEN_SECOND_BRAIN_EMBEDDING_*` and `OPEN_SECOND_BRAIN_SEARCH_RERANK_*`), one of them is a relative path, or the session carries `OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE` |
+| `environment` | a process-wide variable differs from the shared process's (`HOME` except on Windows, where it is a shell's own, `USERPROFILE`, the `XDG_*` data, state, config and cache folders, `APPDATA`, `LOCALAPPDATA`, `OPEN_SECOND_BRAIN_STORE_ROOT`, `OPEN_SECOND_BRAIN_STORE_DUAL_WRITE`, `OPEN_SECOND_BRAIN_SEARCH_DB`, `OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR`, `O2B_DEVICE_ID`, `O2B_INSTALLATION_SECRET`, `VAULT_DIR`, `OPEN_SECOND_BRAIN_VAULT`, `O2B_PLUGIN_ROOT`, `O2B_SKIP_DEP_BOOTSTRAP`, what the runtime itself reads for the whole process: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` in either letter case, `NODE_EXTRA_CA_CERTS`, `NODE_TLS_REJECT_UNAUTHORIZED`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `TZ`; every `OPEN_SECOND_BRAIN_EMBEDDING_*` and `OPEN_SECOND_BRAIN_SEARCH_RERANK_*`), one of them is a relative path, the session carries `OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE`, or something the process inherited differs or cannot be read. On Linux and macOS that is the umask, the root folder, the groups, the limits on file size, address space, data, processor time, processes, stack and (the hard one) open files, and the confinement; on Linux also the mount, network, user, process, host name and time namespaces, the capabilities, and a system call filter or a ban on new privileges, with which a session never shares; on Windows the logon session, the integrity level, raised rights, and a restricted token or an app container |
 | `not_shareable` | the argv asks for HTTP, a probe or the dream executor profile |
 | `launch` | `o2b mcp` would refuse the argv; the message is its own |
-| `draining` | the process is draining |
+| `door` | on Windows, a first line without the word of the address |
+| `draining` | the process is ending; the forwarder asks the next one instead |
 | `malformed` | the first line is not a hello or control request |
 
 ### Life cycle and control
 
-The shared process holds an exclusive `flock` on the `.lock` file beside
-its socket while it accepts sessions, so a second start exits at once; ten
-sessions starting together leave one process. It exits by itself after
+The shared process holds an exclusive lock (`flock`) on the `.lock` file beside
+its socket while it accepts sessions; ten sessions starting together leave
+one process. A start asks the address as well as the lock: when somebody
+answers, it exits (code 0), also when the lock file was removed under the
+process that serves; when the lock is held and nobody answers, a process is
+ending, and the start waits up to 5 seconds for its place (code 3 when it
+does not come free). A lock that cannot be taken for another reason (a file
+system without locks, a folder that cannot be written) does not count as a
+running process: the start says so in the log and exits with code 2.
+
+A process that stops, for idleness, a drain, a signal or a hand-over, first
+removes its address (a hand-over moves it to a name of its own), then stops
+its watch module, then lets the lock go, and only then waits for what is left:
+the calls that still run, and at a hand-over the sessions it has, which it
+serves until they end. So the next process serves new sessions at once. Its end touches nothing at the address, which is the next
+process's by then. One exception for the watch module is below: a hand-over
+because a call hangs.
+
+A call waits for its turn behind the calls of other sessions for at most
+60 seconds. Then the process hands over: every waiting call is answered with
+an error that says it was not carried out, and never is, and each session
+without a running call goes on with the next process. A session kept for a call
+that runs is served on, and when another call of it waits for a minute that one
+is answered the same way. The call that held the turn is not ended; the process
+exits after it.
+
+The process exits by itself after
 `mcp_shared_idle_exit_s` seconds with no connection (machine config key,
 whole seconds from 1 to 86400, default 600; environment twin
 `OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S`), and removes its socket,
@@ -1865,7 +1989,7 @@ watch service's start holds it, whether it handed over, its watch module
 and its open connections (scope, harness, folder, whether each is carried
 as a descriptor or on the runtime's socket, and the session's stamp: the
 hash a writer of that session stamps its records with, never the session
-id); `drain` stops it accepting, lets every connection finish its
+id), and the last five hellos it refused, with their reasons; `drain` stops it accepting, lets every connection finish its
 in-flight calls, and exits it (the forwarders then start a new one at
 their next request); `handover` stops it accepting new sessions, moves its
 socket to a name of its own (`s-<digest>.h<pid>.sock`, where it answers
@@ -1878,10 +2002,14 @@ id; it is cut when it passes 4 MiB at a start. `o2b doctor` reports the
 mode a session takes, the process (pid, version, sessions, held or not,
 watch module on or off), every older process of this install that handed
 over and still serves sessions (with the advice that a restart of those
-sessions runs the installed version), and any socket nothing answers on
+sessions runs the installed version), how many connections were refused with the
+last reason, and any socket nothing answers on, with a note where the lock
+beside it cannot be asked
 (`shared_mcp`; only such a socket fails the check, since the lock, start
-lock and log every exit leaves are no fault, and the check creates no
-file).
+lock and log every exit leaves are no fault, and the check leaves no
+file). `status`, `drain` and `handover` look for the process of the installed
+version; one of an earlier version is found by `o2b update` or with `--socket`, and
+`o2b doctor` names it once it handed over.
 
 A session that a process of an older version still serves after an update
 handed it over is told so once, at its next session start (a resume, a
@@ -1898,9 +2026,11 @@ own line (`hooks/README.md`, outdated session) is printed instead.
 
 ### The watch module
 
-With the switch on, the pulse board's watch service (`o2b brain pulse
-watch`, `docs/pulse-web.md`) runs as a module of the shared process
-instead of a process of its own. It is the same service, event-driven and
+With the switch on, the pulse board's watch
+service (`o2b brain pulse watch`, `docs/pulse-web.md`) runs as a module of the
+shared process instead of a process of its own. The process it starts takes
+what a session must have in common with it from the install's forwarder;
+without one it serves no session. It is the same service, event-driven and
 writing nothing while idle; only its process changes:
 
 - `o2b brain pulse watch` (the installer's unit, a session start's
@@ -1909,19 +2039,28 @@ writing nothing while idle; only its process changes:
   exit for idleness. When a shared process of that config already runs (a
   session's forwarder started it), the start asks it to hand over and
   takes its place. A detached start (a session start's, or `o2b update`'s
-  restart of the watch after a hand-over, which always starts the shared
-  form) holds the process as a stand-in (`stand_in` in `status`): the
+  restart of the watch after a hand-over, where the switch still says on or the installer's unit is there) holds the process as a stand-in (`stand_in` in `status`): the
   unit's or a start by hand takes its place the same way. A held process
   that is no stand-in is the service already running: a second start
   beside it says so and exits 0, as with a service of its own, and never
-  hands it over. The process stops its watch module before it releases
+  hands it over. On a machine where nothing can be shared (exit code 2
+  above) the command says so and runs the service by itself. The process stops its watch module before it releases
   its lock, so the start that takes its place finds the store's watch
   free. A stop is a clean end (exit 0); a held process that handed over
   exits 75 after its last session, so its unit starts it again. The
   installer's unit carries the switch from the installer's environment.
+- When a call hangs and the process of the watch service lets its sessions go
+  (above), it keeps the module until it ends, so the board stays watched and
+  its page served: the next process, which a session starts, leaves the module
+  to the service, and the unit starts the service again only once this process
+  ended. `o2b update` asks such a process of an older version for the module
+  and starts the service again for the new one; its session is kept. A start by
+  hand beside it says that the service runs. A stand-in, and a process a session
+  started, stop the module as at every hand-over.
 - A process a session's forwarder started runs the module only where
   nothing else would: the machine switch
-  `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO` allows it, no unit of the installer
+  `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO` allows it, the session that started
+  the process was no automated run (`CI` set), no unit of the installer
   is on the machine, and the machine is on the brain store and serves the
   web page or writes the Markdown page. It still exits after its idle
   period, and the service with it.
@@ -1961,12 +2100,47 @@ wake per burst, and no timer while it idles. With the watch module the
 memory allocator's scavenger thread adds about ten more after each minute
 check.
 
+### What a session costs
+
+Measured on Linux x64 with Bun 1.5.0, a config and a store of its own for
+each row, and a host that registers the writer split, so a session means two
+servers. Memory is the proportional share in MiB (Pss, the swapped part
+included) right after the sessions opened, its highest point; an idle
+process gives memory back later.
+
+| Sessions | A process per session | Shared process | Forwarders | Shared, in all |
+| --- | --- | --- | --- | --- |
+| 1 | 113 | 49 | 0.3 | 49 |
+| 7 | 602 | 55 | 2.1 | 57 |
+| 20 | not measured | 60 | 5.9 | 66 |
+
+The first column of twenty sessions was left out because forty servers of
+their own would have disturbed the other work of the machine. The numbers of
+a whole day are not in yet; the switch stays off by default until they are.
+
+The watch service is part of every number: a process of its own in the
+second column, a module of the shared process in the others.
+
+- Idle, a forwarder never wakes up and the shared process does so 6 to 14
+  times a minute. Seven sessions with processes of their own and a watch
+  service woke up about 560 times a minute. Neither form writes to disk
+  while idle.
+- A session is ready after about 25 ms when the shared process runs and
+  after about 250 ms when it starts it. A server of its own took about
+  190 ms.
+- One call at a time takes as long as on a server of its own. Calls that
+  several sessions send at the same moment take turns: with seven at once
+  the median of `brain_search` was 19 ms in place of 5 ms, and that of
+  `brain_note` 134 ms in place of 65 ms.
+
 ### Not in this release
 
-Windows keeps a process per session (a named pipe, a per-user secret in
-the first frame and a forwarder that copies with two threads are the next
-step), and hosts that could speak HTTP still use the forwarder. The
-switch is off by default.
+Hosts that could speak HTTP still use the forwarder. Windows on arm64 has no
+forwarder binary and keeps a process per session. An install from the plugin
+market or from git carries no binary either, unless you build one. The switch
+is off by default on every system. Turn it on where you run many sessions at
+once, and off again with the same variable: a session that runs keeps its
+process until it ends or loses it.
 
 ## Runtime capability window
 

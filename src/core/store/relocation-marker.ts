@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { sleepSync } from "../fs-atomic.ts";
+import { allowedLockWaitMs, spendLockWait } from "../lock-wait-allowance.ts";
 import { processLockHeld } from "./process-lock.ts";
 
 export {
@@ -49,9 +50,10 @@ export function waitForRelocation(
   deviceStateDir: string,
   budgetMs = resolveLockWaitBudgetMs(),
 ): void {
-  const started = Date.now();
+  const allowedMs = allowedLockWaitMs(budgetMs);
+  const started = performance.now();
   while (relocationRunning(deviceStateDir)) {
-    if (Date.now() - started >= budgetMs) {
+    if (performance.now() - started >= allowedMs) {
       const err: NodeJS.ErrnoException = new Error(
         "the brain store is being moved into the vault on this machine; retry in a moment",
       );
@@ -59,5 +61,6 @@ export function waitForRelocation(
       throw err;
     }
     sleepSync(50);
+    spendLockWait(50);
   }
 }

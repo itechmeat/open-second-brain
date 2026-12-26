@@ -68,18 +68,34 @@ const SETTLEMENT_CONTROLS: ReadonlySet<string> = new Set([
   "skipVerdict",
 ]);
 
+/** The control modules of the two models of the shared process, each named by its fault. */
+const SHARED_CONTROLS: ReadonlySet<string> = new Set([
+  "anyFile",
+  "asksOnce",
+  "blindIdle",
+  "drainHoldsLock",
+  "endClears",
+  "handOverEnds",
+  "lateTurn",
+  "noQuestion",
+  "oneStart",
+  "sentAgain",
+  "startLeaves",
+]);
+
 /**
  * The behaviour a correct sample, a correct pulse protocol and a correct
  * store append, store migration, rule lifecycle, dream owner, secret
- * custody and settlement report model have. The store's out-of-assumption
+ * custody, settlement report and shared process model have. The store's out-of-assumption
  * control `concurrentStampsStale` is named apart from its single-rule
- * controls; the settlement report names its controls by their fault and its
- * witnesses, like the sample, by what never happens.
+ * controls; the settlement report and the shared process name their controls by
+ * their fault and their witnesses, like the sample, by what never happens.
  */
 const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
   call.name.startsWith("never") ||
   call.main === "unguardedClaim" ||
   SETTLEMENT_CONTROLS.has(call.main) ||
+  SHARED_CONTROLS.has(call.main) ||
   call.main === "concurrentStampsStale" ||
   call.main.endsWith(CONTROL_MODULE_SUFFIX) ||
   call.name.endsWith(WITNESS_NAME_SUFFIX)
@@ -1185,6 +1201,152 @@ const SETTLEMENT_REPORT_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["settlement-report", "only-asked-witness", "witness", "neverSettledUnasked", 10, "FAIL", "FAIL"],
 ];
 
+/** The protocol of the shared process's session model. */
+const SHARED_SESSION_PROTOCOL = "shared-process-session";
+
+/** The shared process's session checks (`verification/shared-process-session/checks.json`) as the runner reports them. */
+const SHARED_SESSION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["shared-process-session", "lost-once", "invariant", "lostOnce", 9, "PASS", "PASS"],
+  ["shared-process-session", "lost-once-control", "control", "lostOnce", 9, "FAIL", "FAIL"],
+  [
+    "shared-process-session",
+    "lost-once-witness",
+    "witness",
+    "neverLostAfterRun",
+    9,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "not-run-is-not-run",
+    "invariant",
+    "notRunIsNotRun",
+    8,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "shared-process-session",
+    "not-run-is-not-run-control",
+    "control",
+    "notRunIsNotRun",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "not-run-is-not-run-witness",
+    "witness",
+    "neverToldNotRun",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-session", "idle-keeps", "invariant", "idleKeeps", 8, "PASS", "PASS"],
+  ["shared-process-session", "idle-keeps-control", "control", "idleKeeps", 8, "FAIL", "FAIL"],
+  [
+    "shared-process-session",
+    "idle-keeps-witness",
+    "witness",
+    "neverAskedWhileFree",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "kept-until-its-end",
+    "invariant",
+    "keptUntilItsEnd",
+    8,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "shared-process-session",
+    "kept-until-its-end-control",
+    "control",
+    "keptUntilItsEnd",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-session",
+    "kept-until-its-end-witness",
+    "witness",
+    "neverTwoServe",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+];
+
+/** The protocol of the shared process's start model. */
+const SHARED_START_PROTOCOL = "shared-process-start";
+
+/** The shared process's start checks (`verification/shared-process-start/checks.json`) as the runner reports them. */
+const SHARED_START_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["shared-process-start", "one-accepting", "invariant", "oneAccepting", 7, "PASS", "PASS"],
+  ["shared-process-start", "one-accepting-control-1", "control", "oneAccepting", 7, "FAIL", "FAIL"],
+  ["shared-process-start", "one-accepting-control-2", "control", "oneAccepting", 7, "FAIL", "FAIL"],
+  [
+    "shared-process-start",
+    "one-accepting-witness",
+    "witness",
+    "neverSecondLockFile",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-start", "serves-at-address", "invariant", "servesAtAddress", 7, "PASS", "PASS"],
+  [
+    "shared-process-start",
+    "serves-at-address-control",
+    "control",
+    "servesAtAddress",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-start",
+    "serves-at-address-witness",
+    "witness",
+    "neverServesAfterEnd",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-start", "no-own-server", "invariant", "noOwnServer", 8, "PASS", "PASS"],
+  ["shared-process-start", "no-own-server-control-1", "control", "noOwnServer", 8, "FAIL", "FAIL"],
+  ["shared-process-start", "no-own-server-control-2", "control", "noOwnServer", 8, "FAIL", "FAIL"],
+  [
+    "shared-process-start",
+    "no-own-server-witness-1",
+    "witness",
+    "neverChildGone",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "shared-process-start",
+    "no-own-server-witness-2",
+    "witness",
+    "neverBesideDraining",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["shared-process-start", "watch-kept", "invariant", "watchKept", 8, "PASS", "PASS"],
+  ["shared-process-start", "watch-kept-control-1", "control", "watchKept", 8, "FAIL", "FAIL"],
+  ["shared-process-start", "watch-kept-control-2", "control", "watchKept", 8, "FAIL", "FAIL"],
+  ["shared-process-start", "watch-kept-witness", "witness", "neverAskedTwice", 8, "FAIL", "FAIL"],
+];
+
 /**
  * `null` when a run's checks are exactly the discovery expected for its
  * selection (every protocol in name order, or the sample alone), else a
@@ -1208,6 +1370,8 @@ function discoveryMismatch(
           ...SAMPLE_ROWS,
           ...SECRET_CUSTODY_ROWS,
           ...SETTLEMENT_REPORT_ROWS,
+          ...SHARED_SESSION_ROWS,
+          ...SHARED_START_ROWS,
           ...STORE_APPEND_ROWS,
           ...STORE_MIGRATION_ROWS,
         ];
@@ -1224,7 +1388,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the capture outbox, dream owner, dream queue, note revision, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the capture outbox, dream owner, dream queue, note revision, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, shared process session and start, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -1252,6 +1416,8 @@ describe("the real sample", () => {
       OBSERVED_WORK_PROTOCOL,
       SECRET_CUSTODY_PROTOCOL,
       SETTLEMENT_REPORT_PROTOCOL,
+      SHARED_SESSION_PROTOCOL,
+      SHARED_START_PROTOCOL,
     ]) {
       const withoutProtocol = all.filter((row) => row[0] !== protocol);
       expect(discoveryMismatch(null, withoutProtocol)).toContain("expected");

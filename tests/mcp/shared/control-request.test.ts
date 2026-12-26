@@ -4,6 +4,7 @@
  * character of a path or a name.
  */
 import { afterEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 
@@ -22,10 +23,12 @@ afterEach(async () => {
 test("an answer cut inside a character arrives whole", async () => {
   // Characters of two, three and four bytes.
   const answer = { socket: "a\u00e9\u20ac\u{1f600}z" };
-  const path =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\o2b-control-request-${process.pid}`
-      : join(mkTemp("o2b-ctl-"), "s");
+  const path = join(mkTemp("o2b-ctl-"), "s");
+  let listensOn = path;
+  if (process.platform === "win32") {
+    listensOn = `\\\\.\\pipe\\o2b-${String(process.pid).padStart(32, "0")}`;
+    writeFileSync(path, `${listensOn}\n${"0".repeat(32)}\n`);
+  }
   const listening = createServer((socket) => {
     socket.on("error", () => socket.destroy());
     socket.once("data", () => {
@@ -42,6 +45,6 @@ test("an answer cut inside a character arrives whole", async () => {
     });
   });
   server = listening;
-  await new Promise<void>((ready) => listening.listen(path, ready));
+  await new Promise<void>((ready) => listening.listen(listensOn, ready));
   expect(await sharedControlRequest(path, { o2b_control: "status" })).toEqual(answer);
 });

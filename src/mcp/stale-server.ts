@@ -49,7 +49,8 @@
  * mark of the store it serves while it refuses for a version
  * (`src/core/pulse/outdated-marks.ts`, design D7.5), written at a refused
  * call whenever the mark is missing, so the pages count the servers that
- * cannot write the board. The look reads one record
+ * cannot write the board. The sessions of a shared process keep that one
+ * mark together: it names the session refused last. The look reads one record
  * of a few kilobytes, stats a few folders and reads the switch marker; it
  * runs on a write at most once a {@link STALE_SERVER_CHECK_MS}; a read
  * looks only at the day's dream check, which would start a worker that
@@ -219,7 +220,38 @@ function ownRoot(): string | null {
   }
 }
 
+/** The shipped paths a process remembered; empty until {@link rememberPackagePaths} read them. */
+export interface HeldPackagePaths {
+  paths?: ReadonlySet<string> | null;
+}
+
+/**
+ * Held for this process's own code root. Every server of the process runs
+ * the code the process loaded, so a session that joins the shared process
+ * later is judged by the list of its start, and a list of thousands of paths
+ * is kept once and not once a session.
+ */
+const OWN_PATHS: HeldPackagePaths = {};
+
+/**
+ * The shipped paths held for `root`, read now when none are held yet. A
+ * process whose first server comes later than its code calls this once the
+ * code is loaded, or a list written in between passes for the one it runs.
+ * A list that could not be read (a checkout is writing it) is read again at
+ * the next call, so one failure does not end the check for every session.
+ */
+export function rememberPackagePaths(
+  root: string | null = ownRoot(),
+  held: HeldPackagePaths = OWN_PATHS,
+): ReadonlySet<string> | null {
+  held.paths ??=
+    root !== null && classifyOrigin(root) === "checkout" ? readPackagePaths(root) : null;
+  return held.paths;
+}
+
 export interface StaleServerGuardOptions {
+  /** Where the paths remembered at the start are held; the process's own for its own code root. */
+  readonly held?: HeldPackagePaths;
   readonly configPath?: string;
   /** The vault the server serves. */
   readonly vault?: string | null;
@@ -303,6 +335,9 @@ export function wayToTheBoard(
 
 /** Decides, write by write, whether this server is older than the machine it serves. */
 export class StaleServerGuard {
+  /** The guard that wrote this process's mark last: a shared process holds one guard a session. */
+  static #markedBy: symbol | null = null;
+  readonly #id = Symbol("guard");
   readonly #read: () => ServerFingerprint;
   readonly #now: () => number;
   readonly #running: string;
@@ -347,8 +382,8 @@ export class StaleServerGuard {
     const start = this.#read();
     this.#lastSeen = start;
     this.#legacyAtStart = !start.switched && start.legacy;
-    this.#packagePathsAtStart =
-      root !== null && classifyOrigin(root) === "checkout" ? readPackagePaths(root) : null;
+    const held = options.held ?? (options.root === undefined ? OWN_PATHS : {});
+    this.#packagePathsAtStart = rememberPackagePaths(root, held);
   }
 
   /**
@@ -420,14 +455,17 @@ export class StaleServerGuard {
 
   /**
    * The mark of this server in the device-local pulse state of its store,
-   * written when it is missing (design D7.5); a write that fails is made at
-   * the next refused call. Never throws.
+   * written when it is missing (design D7.5) or names another session of
+   * this process, which may have been restarted since; a write that fails is
+   * made at the next refused call. Never throws.
    */
   #keepMark(refusal: VersionRefusal): void {
     try {
       const store = openPulseStore(this.#configPath, PULSE_HOST_FACTS).store;
-      if (store === null || outdatedServerMarkExists(store, process.pid)) return;
-      writeOutdatedServerMark(store, {
+      if (store === null) return;
+      const mine = StaleServerGuard.#markedBy === this.#id;
+      if (mine && outdatedServerMarkExists(store, process.pid)) return;
+      const written = writeOutdatedServerMark(store, {
         format: OUTDATED_MARK_FORMAT,
         pid: process.pid,
         started: processStartIdentity(process.pid),
@@ -444,6 +482,7 @@ export class StaleServerGuard {
         }),
         server_started: ownStartInstant(),
       });
+      if (written) StaleServerGuard.#markedBy = this.#id;
     } catch (err) {
       noteMissingPulseOperation("o2b mcp", err);
       // the next refused call tries again

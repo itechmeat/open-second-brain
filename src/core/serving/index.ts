@@ -33,19 +33,22 @@ export {
   configForKey,
   fnv1a64Hex,
   HANDED_OVER_SOCKET_NAME,
+  forwarderBinaryOf,
   handedOverSocketPath,
   networkServerKnown,
   pathsBeside,
   privateFolder,
+  serverAddress,
   SHARED_GC_TIMER_ENV,
   SHARED_SERVER_SWITCH_ENV,
   SHARED_STAND_IN_ENV,
   sharedPaths,
+  sharedServerWanted,
   sharedSocketDir,
   sharedSocketKey,
   SOCKET_PATH_MAX_BYTES,
 } from "./shared-socket.ts";
-export type { SharedPaths } from "./shared-socket.ts";
+export type { ServerAddress, SharedPaths } from "./shared-socket.ts";
 export {
   INTERNAL_ERROR,
   INVALID_PARAMS,
@@ -97,8 +100,9 @@ export {
   findHandedOverProcesses,
   loadSharedListener,
   loadSharedLock,
+  loadSharedProtocol,
   loadSharedWatchModule,
+  prepareSharedFolder,
   sharedControlRequest,
-  sharedLibcAvailable,
 } from "./shared/load-shared.ts";
 export type { McpLaunch } from "./shared/launch.ts";

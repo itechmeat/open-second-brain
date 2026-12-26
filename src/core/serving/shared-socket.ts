@@ -9,7 +9,12 @@
  * installed version and what picks the machine config, so two installs or
  * two versions never share a process: an update leaves the old process to
  * its sessions and the new sessions start a new one. Constants, strings,
- * paths and one file status read; nothing of that opens a socket.
+ * paths, one file status and one small file read; nothing of that opens a
+ * socket.
+ *
+ * Windows has no socket file. There the file of the address holds the name
+ * of a pipe and a word ({@link serverAddress}); everything said of the
+ * address holds for that file.
  *
  * It also holds the names of the network server in the background and the
  * question whether this machine has one, so the doctor and the uninstall
@@ -17,8 +22,14 @@
  * for the question alone.
  */
 
-import { existsSync, lstatSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { dirname, join, win32 } from "node:path";
+
+import {
+  MCP_SHARED_SERVER_ENV,
+  mcpSharedServerWanted,
+  sharedForwarderPath,
+} from "../text/index.ts";
 
 /** The record of the network server in the background, below the state folder of the product. */
 export const NETWORK_SERVER_RECORD = Object.freeze(["mcp-http", "server.json"] as const);
@@ -69,8 +80,31 @@ export function networkServerKnown(
   }
 }
 
-/** The launcher switch: `on` makes `scripts/o2b mcp` use the forwarder. */
-export const SHARED_SERVER_SWITCH_ENV = "OPEN_SECOND_BRAIN_SHARED_SERVER";
+/** The switch: with it on, a launcher hands a stdio `mcp` server to the forwarder. */
+export const SHARED_SERVER_SWITCH_ENV = MCP_SHARED_SERVER_ENV;
+
+/**
+ * Whether sessions share the MCP process: the variable of `env` goes before
+ * the machine setting (`resolveMcpSharedServer`), which goes before the
+ * default (`MCP_SHARED_SERVER`). The rule and the default are declared in
+ * `core/text`; every launcher repeats them.
+ */
+export function sharedServerWanted(
+  env: Readonly<Record<string, string | undefined>>,
+  setting?: boolean,
+): boolean {
+  return mcpSharedServerWanted(env, setting);
+}
+
+/** The forwarder binary of this platform in `root`, or `null` for a platform with none. */
+export function forwarderBinaryOf(
+  root: string,
+  platform: string = process.platform,
+  arch: string = process.arch,
+): string | null {
+  const path = sharedForwarderPath(platform, arch);
+  return path === null ? null : join(root, ...path);
+}
 
 /**
  * The runtime setting the shared process starts with: Bun's own repeating
@@ -113,11 +147,8 @@ export function fnv1a64Hex(bytes: Uint8Array): string {
   return hash.toString(16).padStart(16, "0");
 }
 
-/**
- * The `--config` value of a launcher argv (`--config X` or `--config=X`),
- * made absolute against `cwd` by plain joining (as the forwarder does), or "".
- */
-export function configArgOf(argv: readonly string[], cwd: string): string {
+/** The `--config` value of a launcher argv (`--config X` or `--config=X`), or "". */
+function configWordOf(argv: readonly string[]): string {
   let found = "";
   for (let i = 0; i < argv.length; i += 1) {
     const word = argv[i] ?? "";
@@ -128,6 +159,15 @@ export function configArgOf(argv: readonly string[], cwd: string): string {
       found = word.slice("--config=".length);
     }
   }
+  return found;
+}
+
+/**
+ * The `--config` value of a launcher argv, made absolute against `cwd` by
+ * plain joining (as the forwarder does), or "".
+ */
+export function configArgOf(argv: readonly string[], cwd: string): string {
+  const found = configWordOf(argv);
   if (found === "" || found.startsWith("/")) return found;
   return `${cwd}/${found}`;
 }
@@ -147,17 +187,24 @@ function trimSlashes(text: string): string {
  * else `$HOME/.config/open-second-brain/config.yaml` (`defaultConfigPath` on
  * Linux and macOS). It names the socket; the process itself compares the
  * resolved paths.
+ *
+ * On Windows the home folder is `USERPROFILE`, the last default lies in
+ * {@link windowsLocalFolder}, and the result is made whole as the system does it.
  */
 export function configForKey(
   argv: readonly string[],
   cwd: string,
   env: Readonly<Record<string, string | undefined>>,
+  platform: string = process.platform,
 ): string {
+  if (platform === "win32") return windowsConfigForKey(argv, cwd, env);
   const arg = configArgOf(argv, cwd);
   if (arg !== "") return arg;
   const home = trimSlashes(env["HOME"] ?? "");
-  const tilde = (value: string): string =>
-    value === "~" ? home : value.startsWith("~/") ? `${home}/${value.slice(2)}` : value;
+  const tilde = (value: string): string => {
+    if (value === "~") return home;
+    return value.startsWith("~/") ? `${home}/${value.slice(2)}` : value;
+  };
   const override = env["OPEN_SECOND_BRAIN_CONFIG"] ?? "";
   if (override !== "") return tilde(override);
   const xdg = env["XDG_CONFIG_HOME"] ?? "";
@@ -165,9 +212,39 @@ export function configForKey(
   return `${home}/.config/open-second-brain/config.yaml`;
 }
 
+/** `%LOCALAPPDATA%` when it is a whole path, else its place below `USERPROFILE`. */
+function windowsLocalFolder(env: Readonly<Record<string, string | undefined>>): string {
+  const local = env["LOCALAPPDATA"] ?? "";
+  return wholeWindowsPath(local) ? local : `${env["USERPROFILE"] ?? ""}\\AppData\\Local`;
+}
+
+/** Whether `path` names a drive or a share, so that no folder of a process plays a part in it. */
+export function wholeWindowsPath(path: string): boolean {
+  return /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(path);
+}
+
+function windowsConfigForKey(
+  argv: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  const home = env["USERPROFILE"] ?? "";
+  const tilde = (value: string): string => {
+    if (value === "~") return home;
+    return /^~[\\/]/.test(value) ? `${home}\\${value.slice(2)}` : value;
+  };
+  const below = (folder: string): string => `${folder}\\open-second-brain\\config.yaml`;
+  const xdg = env["XDG_CONFIG_HOME"] ?? "";
+  const named =
+    configWordOf(argv) ||
+    tilde(env["OPEN_SECOND_BRAIN_CONFIG"] ?? "") ||
+    below(xdg === "" ? windowsLocalFolder(env) : tilde(xdg));
+  return win32.resolve(cwd, named);
+}
+
 /**
  * The socket key: root, version, the machine config the launcher reads
- * ({@link configForKey}) and `HOME`, joined by NUL bytes. The config is
+ * ({@link configForKey}) and `HOME` (`USERPROFILE` on Windows), joined by NUL bytes. The config is
  * keyed by the file it resolves to, not by how it was named, so a session
  * that names no config and the watch service's unit, which always names
  * the one the installer read, meet on one socket.
@@ -178,12 +255,15 @@ export function sharedSocketKey(input: {
   readonly argv: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** Test seam: the system whose rules count. */
+  readonly platform?: string;
 }): string {
+  const platform = input.platform ?? process.platform;
   const parts = [
     input.root,
     input.version,
-    configForKey(input.argv, input.cwd, input.env),
-    input.env["HOME"] ?? "",
+    configForKey(input.argv, input.cwd, input.env, platform),
+    input.env[platform === "win32" ? "USERPROFILE" : "HOME"] ?? "",
   ];
   return fnv1a64Hex(new TextEncoder().encode(parts.join("\0")));
 }
@@ -191,9 +271,14 @@ export function sharedSocketKey(input: {
 /**
  * The folder the sockets live in: `$XDG_RUNTIME_DIR/open-second-brain`
  * when that variable names an absolute folder, else
- * `<temp>/open-second-brain-<uid>` (`$TMPDIR`, else `/tmp`).
+ * `<temp>/open-second-brain-<uid>` (`$TMPDIR`, else `/tmp`). On Windows
+ * `%LOCALAPPDATA%\open-second-brain\run`.
  */
-export function sharedSocketDir(env: Readonly<Record<string, string | undefined>>): string {
+export function sharedSocketDir(
+  env: Readonly<Record<string, string | undefined>>,
+  platform: string = process.platform,
+): string {
+  if (platform === "win32") return win32.join(windowsLocalFolder(env), "open-second-brain", "run");
   const runtime = env["XDG_RUNTIME_DIR"];
   if (runtime !== undefined && runtime.startsWith("/")) return join(runtime, "open-second-brain");
   // A relative TMPDIR is not used, as the forwarder does not use it.
@@ -252,13 +337,49 @@ export const HANDED_OVER_SOCKET_NAME = /^(s-[0-9a-f]{16})\.h(\d+)\.sock$/;
  */
 export const SOCKET_PATH_MAX_BYTES = 103;
 
+/** Where a shared process listens, and the word it wants to hear first. */
+export interface ServerAddress {
+  /** What a connection names: the socket, or the pipe. */
+  readonly listensOn: string;
+  /**
+   * The word of the `o2b_door` member of a connection's first line; `null`
+   * where the file system already keeps everybody else out. A pipe is also
+   * reached over the network, by the same account; the file with the word is not.
+   */
+  readonly door: string | null;
+}
+
+/** The member of a first line that carries the word of the address. */
+export const DOOR_FIELD = "o2b_door";
+
+/** The text of an address file on Windows: the pipe and the word, a line each. */
+const ADDRESS_FILE = /^(\\\\\.\\pipe\\o2b-[0-9a-f]{32})\n([0-9a-f]{32})\n$/;
+
+/** The address behind the socket path of a key, `null` when nothing stands there. */
+export function serverAddress(
+  path: string,
+  platform: string = process.platform,
+): ServerAddress | null {
+  if (platform !== "win32") return { listensOn: path, door: null };
+  try {
+    const found = ADDRESS_FILE.exec(readFileSync(path, "utf8"));
+    return found === null ? null : { listensOn: found[1]!, door: found[2]! };
+  } catch {
+    return null; // no such file: nobody listens
+  }
+}
+
 /**
  * Whether `dir` is a folder only this user can enter: a real folder (not a
- * link), owned by this user, with no permission for group or others.
+ * link), owned by this user, with no permission for group or others. On
+ * Windows a real folder counts here: whoever only asks a process reveals
+ * nothing by it, and the process and the forwarder look at the owner before
+ * they serve or send (`./shared/win32.ts`).
  */
 export function privateFolder(dir: string): boolean {
   try {
     const stat = lstatSync(dir);
+    if (process.platform === "win32") return stat.isDirectory() && !stat.isSymbolicLink();
     const uid = typeof process.getuid === "function" ? process.getuid() : -1;
     return stat.isDirectory() && stat.uid === uid && (stat.mode & 0o077) === 0;
   } catch {

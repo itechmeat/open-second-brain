@@ -17,6 +17,7 @@ import { statSync } from "node:fs";
 import { homedir } from "node:os";
 
 import { shellArgv } from "../reliability/command-bridge.ts";
+import { waitingForCommand } from "./connection-context.ts";
 
 /*
  * The shapes of the runner. The port of `core/upkeep` states the same ones: an
@@ -264,6 +265,9 @@ function runCommand(
   });
 }
 
+/** How long `taskkill` may take over the tree of one task. */
+const KILL_TREE_TIMEOUT_MS = 5_000;
+
 /**
  * Windows: kill the shell and the tree it started. `taskkill /T` walks the
  * tree from a live parent, so once the shell has exited there is no tree
@@ -271,13 +275,21 @@ function runCommand(
  */
 function killWindowsTree(child: ChildProcess): void {
   if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+  let ended = false;
   try {
-    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
+    const args = ["/pid", String(child.pid), "/T", "/F"];
+    const run = waitingForCommand(KILL_TREE_TIMEOUT_MS, (timeout) =>
+      spawnSync("taskkill", args, { windowsHide: true, timeout }),
+    );
+    // One that did not start, or was stopped at its limit, has no status and does not throw.
+    ended = run.status === 0;
   } catch {
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // Already gone.
-    }
+    // The shell itself is ended below.
+  }
+  if (ended) return;
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    // Already gone.
   }
 }

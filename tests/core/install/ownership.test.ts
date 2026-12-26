@@ -276,6 +276,11 @@ describe("the exceptions are named as a catalogue, never as a scan", () => {
     ]);
   });
 
+  test("the folder of the shared MCP process is named as one a session makes only where sharing is on", () => {
+    const { created_by } = OUT_OF_VAULT_STATE.find((e) => e.id === "shared_mcp_socket_folder")!;
+    expect(created_by).toContain("OPEN_SECOND_BRAIN_SHARED_SERVER=on, off by default");
+  });
+
   test("the row of the CLI entries names the launcher folder and its pointer, with what creates and removes them", () => {
     const row = OUT_OF_VAULT_STATE.find((e) => e.id === "cli_symlinks");
     expect(row).toBeDefined();

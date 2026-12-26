@@ -25,6 +25,7 @@ import { homedir, userInfo } from "node:os";
 import { resolve, win32 } from "node:path";
 
 import type { OwnerProtection, OwnerRestriction, OwnerWarning } from "../paths/index.ts";
+import { commandWaitCut, waitingForCommand } from "./connection-context.ts";
 
 /** How long `icacls`, `whoami` or `reg` may take before its answer counts as none. */
 const TOOL_TIMEOUT_MS = 10_000;
@@ -41,6 +42,16 @@ export function system32Tool(
   const root = env["SystemRoot"] || env["windir"] || "C:\\Windows";
   return win32.join(root, "System32", name);
 }
+
+/** Run a System32 tool within its limit. */
+function runTool(name: string, argv: ReadonlyArray<string>): SpawnSyncReturns<string> {
+  return waitingForCommand(TOOL_TIMEOUT_MS, (timeout) =>
+    spawnSync(system32Tool(name), [...argv], { encoding: "utf8", windowsHide: true, timeout }),
+  );
+}
+
+/** Whether a missing answer may only mean that this process waits for less than the tool's limit. */
+const waitsForLess = (): boolean => commandWaitCut(TOOL_TIMEOUT_MS);
 
 /** The current user as `whoami` reports it: the account name and its SID. */
 export interface WindowsIdentity {
@@ -72,15 +83,16 @@ let cachedIdentity: WindowsIdentity | null | undefined;
 export function currentWindowsIdentity(): WindowsIdentity | null {
   if (cachedIdentity !== undefined) return cachedIdentity;
   try {
-    const proc = spawnSync(system32Tool("whoami.exe"), ["/user", "/fo", "csv", "/nh"], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: TOOL_TIMEOUT_MS,
-    });
+    const proc = runTool("whoami.exe", ["/user", "/fo", "csv", "/nh"]);
     cachedIdentity =
       proc.error === undefined && proc.status === 0 ? parseWhoamiUser(proc.stdout) : null;
   } catch {
     cachedIdentity = null;
+  }
+  if (cachedIdentity === null && waitsForLess()) {
+    // Asked again by the next caller, whose stretch may leave the tool more time.
+    cachedIdentity = undefined;
+    return null;
   }
   return cachedIdentity;
 }
@@ -106,19 +118,15 @@ let cachedProfileFolder: string | null | undefined;
 /** The profile folder Windows itself records for this account, or null when it cannot be read. */
 function windowsProfileFolder(): string | null {
   if (cachedProfileFolder !== undefined) return cachedProfileFolder;
-  cachedProfileFolder = null;
+  if (!waitsForLess()) cachedProfileFolder = null;
   const identity = currentWindowsIdentity();
   if (identity === null) return null;
   const key = `${PROFILE_LIST_KEY}\\${identity.sid}`;
-  const proc = spawnSync(system32Tool("reg.exe"), ["query", key, "/v", "ProfileImagePath"], {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: TOOL_TIMEOUT_MS,
-  });
+  const proc = runTool("reg.exe", ["query", key, "/v", "ProfileImagePath"]);
   const folder = succeeded(proc) ? parseProfileFolder(proc.stdout) : null;
   // The code page may have put a like letter for one it lacks: that folder is not there.
   if (folder !== null && existsSync(folder)) cachedProfileFolder = folder;
-  return cachedProfileFolder;
+  return cachedProfileFolder ?? null;
 }
 
 /**
@@ -157,13 +165,25 @@ export function ownerOnlyAclArgv(
   return [path, "/inheritance:r", "/grant:r", `*${sid}:${rights}`];
 }
 
+/**
+ * Restrict a path after its reset, within the tool's own limit whatever
+ * the process waited before: stopped here, the path would stay open to every
+ * account it inherits.
+ */
+function restrictAfterReset(argv: ReadonlyArray<string>): SpawnSyncReturns<string> {
+  // The time is spent, so what follows gets less; the shorter limit is not used.
+  return waitingForCommand(TOOL_TIMEOUT_MS, () =>
+    spawnSync(system32Tool("icacls.exe"), [...argv], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: TOOL_TIMEOUT_MS,
+    }),
+  );
+}
+
 /** Run `icacls` with `argv`. */
 function icacls(argv: ReadonlyArray<string>): SpawnSyncReturns<string> {
-  return spawnSync(system32Tool("icacls.exe"), [...argv], {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: TOOL_TIMEOUT_MS,
-  });
+  return runTool("icacls.exe", argv);
 }
 
 const succeeded = (proc: SpawnSyncReturns<string>): boolean =>
@@ -225,8 +245,13 @@ function restrictPathToOwner(
           proc = listed;
           outcome = "whether another account may still open it could not be checked";
         } else if (!listsOneEntry(listed.stdout)) {
-          proc = icacls([path, "/reset"]);
-          if (succeeded(proc)) proc = icacls(restrict);
+          const reset = icacls([path, "/reset"]);
+          // A reset that was stopped may have opened the path already.
+          const again = restrictAfterReset(restrict);
+          proc = succeeded(reset) ? again : reset;
+          if (succeeded(again) && !succeeded(reset)) {
+            outcome = "an account that was given rights on it by name may still have them";
+          }
         }
       }
       if (succeeded(proc)) {

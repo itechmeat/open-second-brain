@@ -36,7 +36,7 @@ import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/repairs/removed-surfaces.ts";
 import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../core/paths/index.ts";
-import { doctor } from "../core/doctor.ts";
+import { doctorAwaited } from "../core/doctor.ts";
 import { nextCommandField } from "../core/answers/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
@@ -362,11 +362,12 @@ async function toolVaultHealth(
   const { vaultPathField } = await loadVaultPathField();
   const repoArg = coerceStr(args, "repo", false);
   const repoRoot = repoArg ?? ctx.repoRoot;
-  const results = doctor({
-    vault: ctx.vault,
-    config: ctx.configPath,
-    repoRoot: repoRoot ?? null,
-  });
+  const { openProjectHistory } = await import("../core/project-history/index.ts");
+  const { checkCodegraphAwaited } = await openProjectHistory().codegraph();
+  const results = await doctorAwaited(
+    { vault: ctx.vault, config: ctx.configPath, repoRoot: repoRoot ?? null },
+    checkCodegraphAwaited,
+  );
   const payload = results.map((r) => ({
     name: r.name,
     ok: r.ok,

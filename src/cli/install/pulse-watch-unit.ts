@@ -7,8 +7,8 @@
  * the upkeep run `o2b update`, removed by `o2b uninstall --apply-local`:
  *
  *  - Linux: a systemd user unit (`Restart=on-failure`, but not on the
- *    configuration exit 78, `WantedBy=default.target`), enabled and
- *    started;
+ *    configuration exit 78, `KillMode=process`,
+ *    `WantedBy=default.target`), enabled and started;
  *  - macOS: a launchd agent (`RunAtLoad`, `KeepAlive` while the service
  *    exits with a failure, at most once a minute), loaded into the user's
  *    `gui/<uid>` domain;
@@ -266,6 +266,10 @@ export function renderPulseWatchSystemdUnit(input: {
     "RestartSec=10",
     // A start that fails on its configuration is not restarted.
     `RestartPreventExitStatus=${PULSE_WATCH_CONFIG_EXIT}`,
+    // The service may be the process the sessions share. Work one of them started
+    // detached (a reindex, a store migration, the nightly pass) stays in the unit's
+    // control group whatever session it leads, and goes on when the service ends.
+    "KillMode=process",
     "",
     "[Install]",
     "WantedBy=default.target",
@@ -329,6 +333,9 @@ export function renderPulseWatchLaunchdAgent(input: {
     "  <integer>60</integer>",
     "  <key>ProcessType</key>",
     "  <string>Background</string>",
+    // No `AbandonProcessGroup`: launchd ends what is left in the agent's process group,
+    // and work started detached leads a session, so a process group, of its own
+    // (`detachedSpawnOptions` of `core/maintenance/o2b-command.ts`).
     "</dict>",
     "</plist>",
     "",
@@ -1276,6 +1283,7 @@ const OWN_SYSTEMD_SETTINGS: ReadonlySet<string> = new Set([
   "Restart",
   "RestartSec",
   "RestartPreventExitStatus",
+  "KillMode",
   "WantedBy",
 ]);
 
@@ -1314,7 +1322,7 @@ const refused = (what: string): UnitFacts => ({
  * second round, finding 6). Each line is read as systemd reads it: a
  * comment, a section, or a setting whose name and value may have spaces
  * around `=`. Only what this product writes is understood: its three
- * sections, its eight settings, one `ExecStart` of a quoted command and
+ * sections, its settings, one `ExecStart` of a quoted command and
  * `brain pulse watch`, and each `Environment` as one double-quoted
  * `NAME=value`, unescaped as {@link systemdQuoted} escaped it. Anything
  * else (another setting such as `EnvironmentFile` or `WorkingDirectory`,
