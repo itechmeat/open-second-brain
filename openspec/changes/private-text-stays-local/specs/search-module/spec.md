@@ -220,7 +220,7 @@ A context pack, a prepared context, a receipt, a trigger, a finding and a list o
 
 ### Requirement: An entry follows the note it cites, however the reference is written
 
-A claim, a finding, a log row and a recall record that cite a note SHALL be shown to a remote reader only when that reader may read the note, and no count, id or verdict of the answer SHALL rest on one that is left out. The name of the note alone, with or without `.md`, a heading, a block or an alias, in any letter case and with any part of its folders, and a Markdown link SHALL count as its path does. The answers to a reader on the same machine SHALL NOT change.
+A claim, a finding, a log row and a recall record that cite a note SHALL be shown to a remote reader only when that reader may read the note, and no count, id or verdict of the answer SHALL rest on one that is left out, save the two named below. The name of the note alone, with or without `.md`, a heading, a block or an alias, in any letter case and with any part of its folders, and a Markdown link SHALL count as its path does. The answers to a reader on the same machine SHALL NOT change.
 
 #### Scenario: A note cited by its name alone
 
@@ -239,7 +239,13 @@ A claim, a finding, a log row and a recall record that cite a note SHALL be show
 - **GIVEN** a recall record that cites a private note beside an open one
 - **WHEN** a remote reader asks for the cost or the dead weight of recall, or for the unused rules in a hygiene scan
 - **THEN** each figure is the one of a brain without this record
-- **AND** the observed reuse, which holds a verdict for each artifact, leaves out the one about the private note alone
+- **AND** the observed reuse and the use a context receipt reports, which hold a verdict for each artifact, leave out the one about the private note alone
+
+#### Scenario: The two results that rest on every recall record
+
+- **WHEN** a remote reader searches, or asks for the gaps of recall
+- **THEN** the order of the results and the number of times a gap was found rest on every recall record
+- **AND** neither names the private note a record cites
 
 ### Requirement: A name several notes have is judged by all of them
 
