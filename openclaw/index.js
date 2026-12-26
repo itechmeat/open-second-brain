@@ -5142,6 +5142,11 @@ function lockFsFor(lockPath, stale, ownsRelease) {
   };
   return { fs: lockFs, isOwn, beginAttempt: forget };
 }
+function lockDirSyncOwned(target, options) {
+  const owned = lockFsFor(`${resolve5(target)}.lock`, options.stale, true);
+  const release = attemptDirLockSync(target, options, owned);
+  return { isOwn: owned.isOwn, release };
+}
 var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_MEMORY_FOLDERS = 256, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", LIBRARY_LEAST_STALE_MS = 2000, FS_CALLS;
 var init_fs_lock = __esm(() => {
   import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
@@ -11968,10 +11973,11 @@ function acquireDirLock(lockTarget, options) {
   for (let attempt = 0;; attempt++) {
     let release;
     try {
-      release = lockDirSync(lockTarget, {
+      const attemptOptions = {
         stale: options.staleMs,
         ...settle === undefined ? {} : { settle }
-      });
+      };
+      release = options.ownedRelease === true ? lockDirSyncOwned(lockTarget, attemptOptions).release : lockDirSync(lockTarget, attemptOptions);
     } catch (err) {
       if (!isLockContention(err)) {
         spendLockWait(now() - started);
@@ -12013,14 +12019,15 @@ function publishHolder(lockTarget, options, now) {
 function monotonicNow() {
   return performance.now();
 }
-function withLocalLock(lockTarget, fn, budgetMs) {
+function withLocalLock(lockTarget, fn, budgetMs, options = {}) {
   mkdirSync13(dirname21(lockTarget), { recursive: true });
   const release = acquireDirLock(lockTarget, {
     staleMs: STORE_LOCK_STALE_MS,
     budgetMs: budgetMs ?? storeLockWaitMs(),
     label: "store lock",
     remedy: "retry once the other writer finishes, or allow a longer wait with " + "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
-    sweepWriteTemps: true
+    sweepWriteTemps: true,
+    ...options
   });
   let value;
   try {

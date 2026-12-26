@@ -39,7 +39,7 @@ export type Point =
   | { readonly at: "holds" }
   /** Before the finished file takes the name of the note. */
   | { readonly at: "renames" }
-  /** Before the lock folder is removed. */
+  /** Before the lock folder is looked at, and removed when it is still its own. */
   | { readonly at: "releases" }
   /** The answer: whether the note was written, or the code of the refusal. */
   | { readonly at: "done"; readonly wrote: boolean; readonly refused: string | null };
@@ -92,7 +92,7 @@ interface Current {
 }
 let current: Current | null = null;
 
-const { mkdirSync, renameSync, rmdirSync, statSync } = fs;
+const { lstatSync, mkdirSync, renameSync, rmdirSync, statSync } = fs;
 spyOn(fs, "mkdirSync").mockImplementation(((path: fs.PathLike, ...rest: []) => {
   if (current === null || path !== current.lock) return mkdirSync(path, ...rest);
   if (!current.asked) {
@@ -116,13 +116,20 @@ spyOn(fs, "renameSync").mockImplementation((from, to) => {
   if (current !== null && basename(String(to)) === current.note) stand({ at: "renames" });
   renameSync(from, to);
 });
+/** The first touch of a lock that is held is its release; one that is taken over is not held yet. */
+function leave(path: fs.PathLike): void {
+  if (current?.held !== true || path !== current.lock) return;
+  current.made = false;
+  current.held = false;
+  stand({ at: "releases" });
+}
+// The release looks whether the folder is still its own, and a release without that look removes it.
+spyOn(fs, "lstatSync").mockImplementation(((path: fs.PathLike, ...rest: []) => {
+  leave(path);
+  return lstatSync(path, ...rest);
+}) as typeof fs.lstatSync);
 spyOn(fs, "rmdirSync").mockImplementation(((path: fs.PathLike, ...rest: []) => {
-  // A lock that is taken over is removed too, before this write holds it.
-  if (current?.held === true && path === current.lock) {
-    current.made = false;
-    current.held = false;
-    stand({ at: "releases" });
-  }
+  leave(path);
   return rmdirSync(path, ...rest);
 }) as typeof fs.rmdirSync);
 

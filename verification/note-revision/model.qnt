@@ -279,18 +279,16 @@ module machine {
     }
   }
 
-  /** The writer gives the lock up and answers. The lock that is there goes, also one taken over meanwhile. */
+  /** The writer gives the lock up and answers. A lock the other took over meanwhile stays. */
   action release = {
     nondet w = WRITERS.filter(c => not(guided) or c == SCHEDULE[idx].who).oneOf()
     val me = writers.get(w)
-    val other = otherThan(w)
-    val before = if (holder == other) writers.set(other, lose(writers.get(other))) else writers
     all {
       not(guided) or SCHEDULE[idx].act == "release",
       me.phase == "leaving",
       page' = page,
-      holder' = NOBODY,
-      writers' = before.set(w, { ...me, phase: "done" }),
+      holder' = if (holder == w) NOBODY else holder,
+      writers' = writers.set(w, { ...me, phase: "done" }),
       idx' = if (guided) idx + 1 else idx,
       last' = { act: "release", who: w, text: NONE, names: false },
     }

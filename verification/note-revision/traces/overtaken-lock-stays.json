@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "schedule": "overtaken-lock-released",
+  "schedule": "overtaken-lock-stays",
   "initial": "unread",
   "maxSteps": 12,
   "steps": [
@@ -440,7 +440,7 @@
         "#meta": {
           "index": 9
         },
-        "holder": 0,
+        "holder": 2,
         "idx": 9,
         "last": {
           "act": "release",
@@ -467,7 +467,7 @@
             "atKnown": false,
             "before": "base",
             "known": "base",
-            "lost": "holding",
+            "lost": "none",
             "names": true,
             "phase": "holding",
             "result": "none",
@@ -486,7 +486,7 @@
         "#meta": {
           "index": 10
         },
-        "holder": 0,
+        "holder": 2,
         "idx": 10,
         "last": {
           "act": "compare",
@@ -513,7 +513,7 @@
             "atKnown": false,
             "before": "base",
             "known": "base",
-            "lost": "holding",
+            "lost": "none",
             "names": true,
             "phase": "leaving",
             "result": "refused",
@@ -559,7 +559,7 @@
             "atKnown": false,
             "before": "base",
             "known": "base",
-            "lost": "holding",
+            "lost": "none",
             "names": true,
             "phase": "done",
             "result": "refused",

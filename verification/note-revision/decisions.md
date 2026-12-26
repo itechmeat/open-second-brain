@@ -28,11 +28,16 @@ a holder that stopped and from one that is only slow and goes on later. This is
 wider than the minute of S3, so nothing is assumed about how long a step takes. A
 writer whose lock went to the other cannot tell and goes on.
 
-A release removes the lock that is there, also when it is by then the lock of the
-other writer. The code does the same: `withNoteLock` takes a lock that does not look
-at whose folder it removes (`lockDirSync`), unlike the one of the launcher. The kept
-trace `overtaken-lock-released` replays it. With two writers of one call each nobody
-is left who could use the lock that became free.
+A release removes the lock only while it is the writer's own. A lock the other took
+over stays, and so does the record of its holder. `withNoteLock` takes an owned lock
+for that (`lockDirSyncOwned`), and the kept trace `overtaken-lock-stays` replays it.
+So a lock is lost in one way alone: its holder was stopped until the other took it
+over.
+
+In the code the look at the folder and its removal are two calls, and `fs-lock.ts`
+says so: a takeover between them would still have its folder removed. The model takes
+them as one step. For that the writer has to stand still for the rest of a lock's life
+between these two calls, and the taker loses a lock it holds.
 
 A writer that finds the lock held waits or is refused as busy. Neither changes the
 page, and the model has no step for the refusal: it leaves the state of a writer
@@ -60,11 +65,12 @@ moment before the rename, in either writer.
 
 ## Outside the model
 
-1. A third writer, and a second call of one writer. One more call opens an order that
-   S2 does not excuse. A writer is stopped with the lock, a second one takes the lock
-   over and makes its last comparison, and the first goes on, is refused and releases.
-   That frees the lock of the second, so a third writer with the revision of the
-   second takes it, compares and is applied as well. Neither of these two was stopped.
+1. A third writer, and a second call of one writer. They add no new outcome to
+   `oneWinner`: a lock is lost only by a takeover, writers that kept theirs compare and
+   rename one after the other, and the later one finds the text of the earlier unless
+   the page came back. This is an argument and not a check of the model. The test
+   `note-write-race.test.ts` runs three writers over the case where a release by name
+   would have let the third one in.
 2. What a caller on another machine is shown, and that its revision is made from
    that text alone. The model has one revision for each text.
 3. A revision no read returned. It is one the page is not at, and the call refuses
@@ -73,8 +79,8 @@ moment before the rename, in either writer.
 5. The kinds of a write. An update, an append and an edit differ in how the text is
    made, not in when it is compared.
 6. The checksum itself: two texts with one checksum are taken for impossible.
-7. The two steps of the lock itself, the making of its folder and the probe of its
-   time that follows. A folder removed between them ends the write with the error of
+7. The steps inside the lock itself: the look and the removal of a release (above), and
+   the making of the folder and the probe of its time that follows. A folder removed between them ends the write with the error of
    the lock and leaves the page.
 
 ## State and observations
@@ -173,10 +179,10 @@ the copy as it is passes, the patched one reports the named wrong result.
 
 ## Budget
 
-On the developer machine, with other work running on it, the thirteen checks take 414
+On the developer machine, with other work running on it, the thirteen checks take 422
 seconds with the starts of the checker, against the 15 minutes that rule 13 allows:
-half of a leg's timeout. The three invariants take 69, 102 and 91 seconds, each
-control and witness between 6 and 27. The export of the seventeen traces takes 8
+half of a leg's timeout. The three invariants take 71, 108 and 109 seconds, each
+control and witness between 6 and 30. The export of the seventeen traces takes 8
 seconds.
 
 `namedRevision` also holds at twelve steps, but the check took 299 seconds in one run

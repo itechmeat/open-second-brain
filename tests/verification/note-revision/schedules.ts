@@ -122,7 +122,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     rename(2),
   ),
   schedule(
-    "overtaken-lock-released",
+    "overtaken-lock-stays",
     ...BOTH_NAMED,
     takeLock(1),
     takeLock(2),

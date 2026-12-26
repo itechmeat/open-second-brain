@@ -112,7 +112,7 @@ async function* pointsOf(out: ReadableStream<Uint8Array>): AsyncGenerator<Point>
 }
 
 /** One writer process. */
-class WriterProcess {
+export class WriterProcess {
   private readonly points: AsyncGenerator<Point>;
 
   private constructor(private readonly child: Bun.Subprocess<"pipe", "pipe", "inherit">) {

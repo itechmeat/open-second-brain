@@ -14,7 +14,7 @@ and observations only.
 | `takeLock` | `withNoteLock` lets the write in, at once or by a takeover at the age of `STORE_LOCK_STALE_MS`; the replay makes a lock that is there older than that | The lock folder of the note |
 | `compare` | The comparison of the page with the bytes the call read, under that lock (`commitNoteRewrite`) | The write goes on, is refused, or finds its text there |
 | `rename` | The rename of the finished file over the page | The bytes of the page |
-| `release` | The end of `withNoteLock`, then the answer | The lock folder is gone; the answer |
+| `release` | The end of `withNoteLock`, then the answer | The lock folder is gone, or stays when the other writer made it; the answer |
 | `stop` | The end of the process at that step | What it wrote stays, and so does its lock |
 
 A write is one synchronous call. What the model does between two of its steps
@@ -36,8 +36,8 @@ driver:
 | --- | --- |
 | `call` | Before the first try to make the lock folder, or it has answered |
 | `takeLock` | Behind the last look of the lock library at the folder it made |
-| `compare` | Before the rename of the finished file over the page, or, refused or with nothing to write, before the lock folder is removed |
-| `rename` | Before the lock folder is removed |
+| `compare` | Before the rename of the finished file over the page, or, refused or with nothing to write, before its release looks at the lock folder |
+| `rename` | Before its release looks at the lock folder |
 | `release` | It has answered |
 
 `stop` kills the process with `SIGKILL`, and the next history gets a new one.

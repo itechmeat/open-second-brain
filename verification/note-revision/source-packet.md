@@ -62,8 +62,7 @@ The argument `expected_checksum` and the codes `checksum_mismatch` and
 
 ## Open questions
 
-S2 gives one reason for a lock lost before the replacement: its holder was stopped
-for longer than a lock lasts. With a third writer there is another one. The release
-of a writer whose own lock was taken over earlier removes the lock that is there by
-then, and that is the lock of a writer which was never stopped. The model has two
-writers of one call each and cannot reach it (`decisions.md`, "Outside the model").
+None of the clauses contradict each other. Two things stay open in the code and are
+excused or named, not modelled: a holder that was itself stopped for longer than a
+lock lasts, which S2 excuses, and the look at the lock folder and its removal as two
+steps of a release (`decisions.md`, "The lock").
