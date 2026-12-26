@@ -75,7 +75,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["DeadLetterPayload", "DeadLetterRecord"],
   },
   "./evidence-read.ts": {
-    values: ["privateEvidenceCounts", "readEvidenceDays"],
+    values: ["privateEvidenceCounts", "readEvidenceDays", "readStoreEvidence"],
     types: ["EvidenceDay"],
   },
   "./evidence.ts": {
@@ -247,6 +247,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./preference-store.ts": {
     values: [
       "PREFERENCE_TEXT_FIELD",
+      "holdsRuleRetiredUnused",
       "isRetiredEntry",
       "preferenceLockTarget",
       "preferencesStoreOnly",
@@ -307,6 +308,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./retention.ts": {
     values: ["buildRetentionReview", "summarizeRetention"],
     types: ["RetentionReviewReport"],
+  },
+  "./restore.ts": {
+    values: ["readRetirement", "restoreRule"],
+    types: ["RestoreOutcome", "RestoreRuleOptions", "RuleRestore", "RuleRetirement"],
   },
   "./retire-siblings.ts": {
     values: [
@@ -584,6 +589,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   mirror: ["./shared-namespace.ts"],
   prefilter: ["./extract-signals-prefilter.ts"],
+  restore: ["./restore.ts"],
 };
 
 /** The types the opener adds to the door, each forwarded from `./open.ts`. */
@@ -628,6 +634,8 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesUpkeepRecoveryGroup",
   "RulesDiagnosticReadsGroup",
   "RulesDiagnosticWorkGroup",
+  "RulesRestoreGroup",
+  "RulesRestoreReadsGroup",
 ];
 
 /** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
@@ -739,6 +747,7 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
       "storeMemoryPage",
       "storeRecordPages",
     ],
+    "./preference-store.ts": ["holdsRuleRetiredUnused"],
     "./preference.ts": [
       "BrainStatusFolderMismatchError",
       "parsePreference",
@@ -753,6 +762,11 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./trust/compute-trust-verdict.ts": ["computeTrustVerdict"],
     "./trust/compute-verification-delta.ts": ["computeVerificationDelta"],
     "./trust/instruction-file-ceiling.ts": ["checkInstructionFileCeiling"],
+  },
+  restoreReads: {
+    "./evidence-read.ts": ["privateEvidenceCounts", "readStoreEvidence"],
+    "./evidence.ts": ["matchEvidenceForSlug"],
+    "./preference-store.ts": ["preferencesStoreOnly"],
   },
   diagnosticWork: {
     "./memory-page-records.ts": ["storePreferenceRecords"],
@@ -871,7 +885,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 285;
+const MEMBER_COUNT = 289;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {

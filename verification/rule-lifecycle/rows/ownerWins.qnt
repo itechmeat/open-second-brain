@@ -11,7 +11,7 @@ module ownerWinsRow {
     "owner-status", "owner-words", "owner-words-2", "owner-subject",
     "pass-retire-agent", "pass-retire-model",
     "agent-words", "model-words", "agent-subject", "model-subject",
-    "create",
+    "create", "restore",
   )
 
   type Reg = { value: str, auth: str, stamp: int, rec: str, kind: str }
@@ -126,6 +126,9 @@ module ownerWinsRow {
     else if (x == "create")
       { id: "N", kind: "create", auth: "agent", stamp: 5,
         value: "-", extra: "-", target: "K" }
+    else if (x == "restore")
+      { id: "B", kind: "restore", auth: "agent", stamp: 6,
+        value: "confirmed", extra: "-", target: "status" }
     else NO_REC
 
   pure def initialRecords(choice: str): List[Stored] = {
@@ -150,7 +153,10 @@ module ownerWinsRow {
       val effAuth = rr.auth
       if (rr.target == "status")
         { ...acc,
-          status: setReg(acc.status, rr.value, effAuth, rr.stamp, rr.id, rr.kind),
+          // The owner's restore ends the retirements before it.
+          status:
+            if (acc.ownerStatus.kind == "restore") acc.status
+            else setReg(acc.status, rr.value, effAuth, rr.stamp, rr.id, rr.kind),
           ownerStatus: setOwner(acc.ownerStatus, rr.value, effAuth, rr.stamp, rr.id, rr.kind),
           sawOwnerStatus: true }
       else if (rr.target == "words")
@@ -181,6 +187,14 @@ module ownerWinsRow {
         { ...acc,
           status: setReg(acc.status, rr.value, effAuth, rr.stamp, rr.id, rr.kind),
           sawAutoStatus: true }
+    } else if (rr.kind == "restore") {
+      // The owner's word on the status, held at agent authority, and no words
+      // and no subject. The command refuses a rule the pass did not retire.
+      if (acc.status.value != "retired" or acc.status.auth == "human") acc
+      else
+        { ...acc,
+          status: setReg(acc.status, rr.value, rr.auth, rr.stamp, rr.id, rr.kind),
+          ownerStatus: setOwner(acc.ownerStatus, rr.value, rr.auth, rr.stamp, rr.id, rr.kind) }
     } else acc
 
   pure def view(sc: Scene): Obs =
@@ -240,7 +254,8 @@ module ownerWinsRow {
     val statusOk =
       if (o.ownerStatusPresent)
         o.status == o.ownerStatusValue and o.statusRec == o.ownerStatusRec
-          and o.statusKind == "owner" and o.statusAuth == "human"
+          and ((o.statusKind == "owner" and o.statusAuth == "human")
+            or (o.statusKind == "restore" and o.statusAuth == "agent"))
       else true
     val wordsOk =
       if (o.ownerWordsPresent)

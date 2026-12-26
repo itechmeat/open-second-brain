@@ -22,7 +22,10 @@ import {
   forgetMachineStateCache,
   machineStateRoot,
 } from "../../../../src/core/state/machine-state.ts";
-import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { appendRecord } from "../../../../src/core/store/appender.ts";
+import { clockFilePath } from "../../../../src/core/store/clock-store.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
 
@@ -165,6 +168,35 @@ test.skipIf(IS_WINDOWS)(
     } finally {
       spy.mockRestore();
       policy.close();
+    }
+  },
+);
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a write the freeze refuses names the freeze where the clock cannot be read",
+  async () => {
+    env = makeStoreEnv("o2b-freeze-other-user-", { dualWrite: false });
+    switchDevice(env.storeRoot);
+    forgetMachineStateCache();
+    const store = openStore({ root: env.storeRoot, device: "dev-a" });
+    const note = { agent: "@owner", partition: "shared", body: { text: "x" } } as const;
+    appendRecord(store, { ...note, stream: "log", kind: "log-event" });
+    const policy = openPolicy({
+      vault: env.vault,
+      configPath: defaultConfigPath(),
+      deviceProvider: () => "dev-a",
+    });
+    const { freezeVault } = await policy.freeze();
+    freezeVault({ agent: "@other", reason: "stop" });
+    policy.close();
+    const clock = clockFilePath(store.deviceStateDir, "dev-a");
+    fs.chmodSync(clock, 0);
+    try {
+      expect(() => appendRecord(store, { ...note, stream: "events", kind: "note" })).toThrow(
+        /vault was frozen .* by @other \(stop\)\. Run `o2b brain unfreeze`/u,
+      );
+    } finally {
+      fs.chmodSync(clock, 0o600);
     }
   },
 );

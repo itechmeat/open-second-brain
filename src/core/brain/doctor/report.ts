@@ -52,6 +52,12 @@ export interface RunDoctorOptions {
    */
   readonly board?: BoardStoreSource;
   /**
+   * Counts the rules `o2b brain rules restore` would bring back. Handed over
+   * at local reach by an entry of the doctor, and only when the store holds a
+   * rule the pass retired unused.
+   */
+  readonly restorableRules?: () => number;
+  /**
    * Environment record the runtime-gate twins resolve against (the
    * lessons promotion scopes). Required: the pass derives no record
    * itself, so the caller hands over the record it already holds.

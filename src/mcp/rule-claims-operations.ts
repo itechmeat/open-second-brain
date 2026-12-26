@@ -456,6 +456,7 @@ export async function doctorReadOperations(): Promise<
     computeActiveBudgetPressure: rules.computeActiveBudgetPressure,
     computeTrustVerdict: rules.computeTrustVerdict,
     computeVerificationDelta: rules.computeVerificationDelta,
+    holdsRuleRetiredUnused: rules.holdsRuleRetiredUnused,
     INBOX_FOLDER_STATES: rules.INBOX_FOLDER_STATES,
     lessonIdsInBlockBody: rules.lessonIdsInBlockBody,
     LESSONS_APPROVALS_FILE: rules.LESSONS_APPROVALS_FILE,

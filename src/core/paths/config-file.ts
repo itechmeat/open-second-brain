@@ -132,7 +132,12 @@ export function commandLineConfig(): CommandLineConfig | undefined {
 }
 
 /** The verbs of `o2b brain` a next step names that take `--config`. */
-const BRAIN_VERBS_WITH_CONFIG: ReadonlySet<string> = new Set(["claims", "init", "redaction"]);
+const BRAIN_VERBS_WITH_CONFIG: ReadonlySet<string> = new Set([
+  "claims",
+  "init",
+  "redaction",
+  "rules",
+]);
 
 /** Whether `command`, a printed `o2b` command line, takes `--config`. */
 export function takesConfigFlag(command: string): boolean {

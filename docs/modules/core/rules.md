@@ -26,7 +26,7 @@ The module writes the preference, preference-evidence and preference-remove reco
 
 ## Promises
 
-1. Retiring keeps the rule and keeps it retired: no retirement, merge, supersede, tombstone or expiry removes its words or evidence; only a forget or a create over the retired rule does, and a retired rule becomes non-retired only through a later write of the owner, a write issued by a device that had not folded an agent or model retirement, or a create of its slug.
+1. Retiring keeps the rule and keeps it retired: no retirement, merge, supersede, tombstone or expiry removes its words or evidence; only a forget or a create over the retired rule does, and a retired rule becomes non-retired only through a later write of the owner (`o2b brain rules restore` is one), a write issued by a device that had not folded an agent or model retirement, or a create of its slug. A restore brings a rule back only while the retirement that was previewed holds, and never one the owner retired or rejected, and the words stay their author's; it is planned with `core/dream`, tested in `tests/core/brain/rule-restore.test.ts` and holds the row `restoreMatches` of the model.
 2. The owner's decision stands: on every device that folds the owner's record of a rule's status, subject or words, no write at agent or model authority to the same incarnation changes that field, in any delivery order.
 3. A merge counts each evidence record of the dropped rule once on the device that writes it, interrupted and retried there, never retires a pinned rule into an unpinned one, and never leaves a number, a date in digits or a name of two or more capitalised words of the dropped rule out of the kept one unless its caller accepts that; the first word of a sentence is not compared.
 4. A chain walk names a live tip only when it is one: a dangling successor reports `resolvedAll` false, and a cycle or exhausted depth reports `cycle` true.
@@ -36,6 +36,7 @@ The module writes the preference, preference-evidence and preference-remove reco
 
 ## Known limits
 
+- A rejection the owner wrote before a restore and that arrives after it does not end the restored rule; its reason stays on the rule. Witness `retiredStays-restore-late-reject`.
 - Two devices that merge the same pair before either folds the other's merge each copy the evidence under new record identities, so the kept rule counts each record twice; witness `mergeOnce-limitA`.
 - Evidence a device appends to the dropped rule before it folds the merge stays on the retired dropped rule and is not counted on the kept rule; witness `mergeOnce-limitB`.
 - A merge issued by a device that had not folded an automatic retirement brings the rule back at a later clock; witness `retiredStays-limitC`.

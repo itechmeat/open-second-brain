@@ -13,8 +13,8 @@
  * rule and persists the result.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { publishText } from "./atomic.ts";
 import { StoreClosedError } from "./errors.ts";
@@ -235,7 +235,6 @@ export function flushState(state: ResourceState): void {
         if (mine === undefined) merged.delete(key);
         else merged.set(key, mine);
       }
-      mkdirSync(dirname(memory.path), { recursive: true });
       publishText(memory.path, serialise(merged));
       memory.touched.clear();
     } catch {

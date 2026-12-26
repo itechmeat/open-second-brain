@@ -54,6 +54,12 @@ const WRITE_CALL_RE = new RegExp(
       "writeSync",
       "utimesSync",
       "chmodSync",
+      "ensureFolderForOwner",
+      "makeFolderForOwner",
+      "makeFoldersForOwner",
+      "openForOwner",
+      "publishText",
+      "publishTextMode",
     ].join("|") +
     ")\\s*\\(",
 );
@@ -275,6 +281,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "shared atomic write and exclusive-create primitive over a caller-supplied target; it builds no vault path. Its callers that write vault content or records assert the vault identity ahead of the write, including the install manifest, the install lock, the instruction block, the install aider sidecar and every Brain page writer; the bootstrap writers create the tree and its marker, the preview artifact scratch keeps its migration gate, and the CLI Aider wrapper writes only its session sidecar.",
   "src/core/fs-lock.ts":
     "lock primitive over caller-supplied lock names; it creates and removes probe, claim and lock entries and never writes or removes file content.",
+  "src/core/fs/fs-identity.ts":
+    "creates folders and opens files a caller names, for the owner of the folder they lie in; it builds no vault path. Its callers are the writers of the store and of its machine state, outside the Brain tree.",
   "src/core/fs/regular-file.ts":
     "never writes. It opens regular files read-only with no-follow and non-block flags to read bounded content.",
   "src/core/fs/repository-root.ts":
@@ -365,6 +373,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "publishes content-addressed store blobs through exclusive temp files and removes its own temp or repair file; store data is outside the Brain tree.",
   "src/core/store-engine/clock.ts":
     "replaces the store engine clock file by temp file and rename and unlinks its own failed temp; store machine state is outside the Brain tree.",
+  "src/core/store-engine/format.ts":
+    "publishes the format document of a store through the shared atomic writer; store data is outside the Brain tree.",
   "src/core/store-engine/identity.ts":
     "writes held-partition markers for a store root in the device-local stores state directory; store data is outside the Brain tree and its identity guards it.",
   "src/core/store-engine/init.ts":
@@ -570,6 +580,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/fs-atomic.ts":
     "helper writes caller-supplied targets; its vault content callers assert vault identity, which asks the gate, the preview artifact scratch asks the gate itself and bootstrap passes the bootstrap path",
   "src/core/fs-lock.ts": "lock primitive; its callers guard the guarded work",
+  "src/core/fs/fs-identity.ts":
+    "helper creates caller-named folders and files; its callers write store data and store machine state outside the Brain tree",
   "src/core/fs/regular-file.ts": "never writes; its opens are read-only",
   "src/core/fs/repository-root.ts": "never writes; its open is read-only",
   "src/core/install/installed-version.ts": "never writes; its open is read-only",
@@ -625,6 +637,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/store-engine/blob-write.ts":
     "writes store blobs outside the Brain tree; store identity guards it",
   "src/core/store-engine/clock.ts": "writes store clock state outside the Brain tree",
+  "src/core/store-engine/format.ts": "writes store format state outside the Brain tree",
   "src/core/store-engine/identity.ts":
     "writes only device-local store identity state outside the vault",
   "src/core/store-engine/init.ts":

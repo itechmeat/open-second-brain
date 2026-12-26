@@ -2,8 +2,8 @@
 
 The sources of rule 2 of [the verification rules](../../docs/verification.md) for the
 rule lifecycle model of Open Second Brain. Every invariant of `invariants.md` is
-written from the clauses quoted here and the public type declarations named at
-the end, never from the implementation or its tests. Each clause is cited by its
+written from the clauses quoted here and the public type declarations named in
+S5, never from the implementation or its tests. Each clause is cited by its
 document and heading.
 
 ## S1. A preference's lifecycle
@@ -116,3 +116,23 @@ reasons `stale-no-evidence`, `expired-unconfirmed`, `rebutted`,
 refusal codes `person_rule_misfiled`, `person_rule_gated` and
 `keep-not-found`; and the result words `confirmed`,
 `unchanged`, `refused` and `owner-holds`.
+
+## S6. The restore of a rule
+
+Document: `openspec/changes/restore-and-forget-folders/specs/rule-restore/spec.md`.
+
+Requirement "Only a retirement made without what the pass had not seen is restored":
+
+> The restore SHALL cover a rule only when the pass retired it and the brain holds a use, dated not after the retirement, or a deadline the owner moved past it, with which the pass would not have retired it. For a rule retired as unused that use SHALL be later than the last one the retirement recorded. For a trial that ended it is a use that applied the rule and is dated not after the deadline, or a deadline that now lies after the retirement.
+
+Requirement "What the owner or another rule ended stays ended":
+
+> The restore SHALL never cover a rule whose rejection or retirement by the owner this machine holds, nor one that was merged, contradicted, replaced or removed.
+
+Requirement "An apply follows its preview":
+
+> Without `--apply` the command SHALL write nothing. With it, it SHALL need the hash of a preview, compute the plan again and refuse another hash. A rule whose retirement changed since SHALL be left alone and named.
+
+Requirement "A rule returns as it was":
+
+> A restored rule SHALL keep its id, words, time of creation, evidence, counters and partition, and SHALL have the status it had before; a trial that was used in time SHALL return confirmed. The restore SHALL not change who the words belong to, nor who may remove the rule. Its confirmation or trial SHALL begin at the time of the restore, and a trial SHALL run for at least one whole trial from there.

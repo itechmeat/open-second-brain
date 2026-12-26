@@ -113,6 +113,13 @@ export const REPAIR_AND_DOCTOR_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     nextCommand: "o2b dream queue",
     autoRepairable: false,
   },
+  // The rules the pass retired before a use of them had arrived.
+  {
+    code: "rules-restorable",
+    issueClass: "rules the pass retired can come back",
+    nextCommand: "o2b brain rules restore",
+    autoRepairable: false,
+  },
   // The dream replay (change dream-replay, design D10).
   {
     code: "dream-replay-gap",

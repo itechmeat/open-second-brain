@@ -33,6 +33,7 @@ import { LockedPageError, UnreadablePageError } from "../../core/fs-atomic.ts";
 import { absoluteVaultRoot, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import {
   NoteLifecycleError,
+  PrivatePartsHeldError,
   NOTE_LIFECYCLE_ACTIONS,
   isNoteLifecycleAction,
   ScaffoldStubError,
@@ -307,7 +308,11 @@ async function toolBrainNoteLifecycle(
       const code = "target_unreadable";
       throw new MCPError(rpcCodeFor(code), `${TOOL}: ${err.message}`, { code });
     }
-    if (err instanceof CreateNoteError || err instanceof LockedPageError) {
+    if (
+      err instanceof CreateNoteError ||
+      err instanceof LockedPageError ||
+      err instanceof PrivatePartsHeldError
+    ) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });
     }
     if (err instanceof CountGuardError) {

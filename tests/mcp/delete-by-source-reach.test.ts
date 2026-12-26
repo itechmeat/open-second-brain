@@ -12,7 +12,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -85,6 +85,18 @@ describe("an original the caller cannot read answers as an absent one", () => {
     expect(existsSync(join(hidden.vault, PRIVATE_PATH))).toBe(true);
   });
 });
+
+test.each(["Notes", "Brain/sources"])(
+  "a link of %s that leads out of the vault answers as a name with nothing under it",
+  async (folder) => {
+    const [linked, absent] = [fixture(false), fixture(false)];
+    const args = { source_file: `${folder}/away.md` };
+    writeFileSync(join(linked.base, "away.md"), "# Away\n");
+    mkdirSync(join(linked.vault, folder), { recursive: true });
+    symlinkSync(join(linked.base, "away.md"), join(linked.vault, folder, "away.md"));
+    expect(await answer(linked, args)).toBe(await answer(absent, args));
+  },
+);
 
 describe("at local reach the original is planned and deleted", () => {
   test("dry run and confirmed run", async () => {

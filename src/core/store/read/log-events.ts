@@ -28,7 +28,7 @@ import {
   STORE_PARTITIONS,
   type StorePartition,
 } from "../../store-engine/index.ts";
-import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
+import { compareRecords, isBlobRef, type StoreRecord } from "../../store-engine/index.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { activeStoreReadView } from "./read-view.ts";
 import { readStreamViewed } from "./viewed-read.ts";
@@ -155,11 +155,16 @@ export function readStoreLogEventsReport(
   range: LogDateRange,
   context: ReadContext = {},
   options: StoreLogReadOptions = {},
-): { events: StoreLogEvent[]; unreadable: ReadonlyArray<string> } | null {
+): {
+  events: StoreLogEvent[];
+  unreadable: ReadonlyArray<string>;
+  /** Whether a record was left out because its text has not arrived. */
+  skippedPending: boolean;
+} | null {
   assertRange(range);
   const source = readSource(context);
   if (source.kind === "legacy") return null;
-  if (range.from > range.to) return { events: [], unreadable: [] };
+  if (range.from > range.to) return { events: [], unreadable: [], skippedPending: false };
   const read = storeLogEvents(range, source.store, options);
   return {
     events: read.dated.map((d) => ({
@@ -169,6 +174,7 @@ export function readStoreLogEventsReport(
       partition: d.partition,
     })),
     unreadable: read.unreadable,
+    skippedPending: read.skippedPending,
   };
 }
 
@@ -238,8 +244,9 @@ function storeLogEvents(
 ): {
   dated: Array<{ entry: BrainLogEntry; record: StoreRecord; partition: StorePartition }>;
   unreadable: string[];
+  skippedPending: boolean;
 } {
-  if (store === null) return { dated: [], unreadable: [] };
+  if (store === null) return { dated: [], unreadable: [], skippedPending: false };
   const { eventTypes, until } = options;
   const first = shiftMonth(range.from.slice(0, 7), -1);
   // The records of both partitions by record id: a record appended to
@@ -247,12 +254,15 @@ function storeLogEvents(
   // `private` - the strict answer when devices disagree.
   const byId = new Map<string, { record: StoreRecord; partition: StorePartition }>();
   const unreadable: string[] = [];
+  let skippedPending = false;
   for (const partition of STORE_PARTITIONS) {
     if (!store.partitions.has(partition)) continue;
     const keep = (record: StoreRecord): boolean => {
       if (record.kind !== LOG_EVENT_KIND) return false;
+      // One whose text has not arrived does not say its type; the read reports it.
+      if (eventTypes === undefined || isBlobRef(record.body)) return true;
       const type = record.body["event_type"];
-      return eventTypes === undefined || (typeof type === "string" && eventTypes.has(type));
+      return typeof type === "string" && eventTypes.has(type);
     };
     // Inside a dream window (`read-view.ts`) the log is the window's: its
     // applications below the boundary up to the instant, and the rest of
@@ -281,6 +291,7 @@ function storeLogEvents(
             },
           );
     unreadable.push(...read.unreadable.map((rel) => `${partition}/${rel}`));
+    skippedPending ||= read.skippedPending;
     for (const record of read.records) {
       if (record.kind !== LOG_EVENT_KIND) continue;
       const prior = byId.get(record.id);
@@ -307,5 +318,5 @@ function storeLogEvents(
           ? 1
           : 0) || compareRecords(a.record, b.record),
   );
-  return { dated: sorted, unreadable };
+  return { dated: sorted, unreadable, skippedPending };
 }

@@ -48,7 +48,7 @@ const ASSERTION_DIFF = "error: expect(received).toEqual(expected)";
 /** CI turns each failure into a workflow command that repeats it; only the test output counts. */
 const WORKFLOW_COMMAND_PREFIX = "::";
 
-/** The ten patches and the row each breaks. */
+/** The eleven patches and the row each breaks. */
 export const FAULTS: ReadonlyArray<Fault> = [
   {
     patch: "retireKeeps.patch",
@@ -148,6 +148,16 @@ export const FAULTS: ReadonlyArray<Fault> = [
       trace: "strikeGate-boundary-plus15",
       expected: '"outcome": "accepted",',
       received: '"outcome": "refused",',
+    },
+  },
+  {
+    patch: "restoreMatches.patch",
+    row: "restoreMatches",
+    test: "replay restoreMatches",
+    wrongResult: {
+      trace: "restoreMatches-retired-again",
+      expected: '"result": "refused",',
+      received: '"result": "accepted",',
     },
   },
 ];

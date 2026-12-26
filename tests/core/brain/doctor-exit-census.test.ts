@@ -305,6 +305,7 @@ const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "redaction-pattern-unusable",
   "rerank-endpoint-unconfigured",
   "rerank-model-sunset-announced",
+  "rules-restorable",
   "schema-version-unknown",
   "stale-claim",
   "stale-dependency",

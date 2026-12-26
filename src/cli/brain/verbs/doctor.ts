@@ -392,6 +392,17 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     )
       .openMaintenance()
       .boardStore();
+    let restorableRules: (() => number) | undefined;
+    const configPath = config ?? defaultConfigPath();
+    if (policy.holdsRuleRetiredUnused(vault, configPath)) {
+      const { openDream } = await import("../../../core/dream/index.ts");
+      const { loadRestoreOperations, planRestore } = await openDream().groups(
+        "operations",
+        "restore",
+      );
+      const operations = await loadRestoreOperations();
+      restorableRules = () => planRestore(operations, vault, { configPath }).restorable.length;
+    }
 
     result = runDoctor(
       vault,
@@ -417,6 +428,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         // and report on another.
         configPath: config ?? defaultConfigPath(),
         board: await boardStoreSource(config ?? defaultConfigPath()),
+        ...(restorableRules !== undefined ? { restorableRules } : {}),
       },
       defaultConfigPath(),
     );

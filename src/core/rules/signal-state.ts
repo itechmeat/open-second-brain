@@ -272,38 +272,47 @@ export function writeStoreSignalStates(input: {
  * forgotten here, and a retry still writes the `shared` one.
  */
 export function removeStoreSignal(vault: string, id: string, configPath?: string): boolean {
-  const signal = storeSignal(id, configPath);
-  const partitions = new Set(partitionsShowingSignal(id, configPath));
-  if (signal?.private === true && partitions.size > 0) partitions.add("private");
-  if (partitions.size === 0) return false;
-  const order = [...partitions].toSorted((a, b) =>
-    a === b ? 0 : a === "shared" ? -1 : b === "shared" ? 1 : a < b ? -1 : 1,
-  );
-  for (const partition of order) {
-    const isPrivate = partition === "private";
-    withOperationPrivacy(isPrivate, () =>
-      storeWrite(
-        () => ({
-          stream: "events",
-          kind: SIGNAL_REMOVED_KIND,
-          private: isPrivate,
-          body: { authority: authorityFromOrigin(), signal: id },
-        }),
-        { vault, ...(configPath !== undefined ? { configPath } : {}) },
-      ),
-    );
-  }
+  const records = signalRemovals(configPath)(id);
+  if (records.length === 0) return false;
+  storeWrite(() => records, { vault, ...(configPath !== undefined ? { configPath } : {}) });
   return true;
 }
 
 /**
- * The held partitions whose own records, folded alone, still show the
- * signal `id`. A partition with an `events` shard that cannot be read, or
- * that is gone since this machine read it, may hold the signal unseen, so
- * the removal refuses (fail closed) rather than leave a copy unforgotten
- * or put a tombstone where the signal never was.
+ * The tombstones that forget a signal ({@link removeStoreSignal}), `shared`
+ * first, for a caller that appends those of many signals together. The
+ * partitions are read once, at the first signal asked for: take a new builder
+ * for every write. Empty when no partition shows the signal.
  */
-function partitionsShowingSignal(id: string, configPath?: string): StorePartition[] {
+export function signalRemovals(configPath?: string): (id: string) => DualWriteRecord[] {
+  let read: ReadonlyArray<PartitionSignals> | undefined;
+  return (id) => {
+    const signal = storeSignal(id, configPath);
+    read ??= partitionSignals(id, configPath);
+    const partitions = new Set(partitionsShowingSignal(id, read));
+    // A machine that holds `shared` alone writes there alone, or nothing would land.
+    const holdsPrivate = read.some(({ partition }) => partition === "private");
+    if (signal?.private === true && holdsPrivate && partitions.size > 0) partitions.add("private");
+    const order = STORE_PARTITIONS.filter((partition) => partitions.has(partition));
+    return order.map((partition) => ({
+      stream: "events",
+      kind: SIGNAL_REMOVED_KIND,
+      private: partition === "private",
+      body: { authority: authorityFromOrigin(), signal: id },
+      located: { partition, content: false },
+    }));
+  };
+}
+
+/** The signals one held partition shows on its own, and the shards of it that could not be read. */
+interface PartitionSignals {
+  readonly partition: StorePartition;
+  readonly shown: ReadonlySet<string>;
+  readonly unreadable: ReadonlyArray<string>;
+}
+
+/** What each held partition, folded alone, shows; `id` is the signal a refusal names. */
+function partitionSignals(id: string, configPath?: string): PartitionSignals[] {
   let store: StoreInspection | null;
   try {
     store = protectionStore(configPath, { needShared: true });
@@ -318,23 +327,39 @@ function partitionsShowingSignal(id: string, configPath?: string): StorePartitio
     );
   }
   if (store === null) return [];
-  return STORE_PARTITIONS.filter((partition) => {
-    if (!store.partitions.has(partition)) return false;
-    const read = readStreamRecords(store.root, partition, { stream: "events" });
-    if (read.unreadable.length > 0) {
-      // The same publicMessage approach the store-open refusal above
-      // takes: this path carries no caller reach, so the private
-      // partition's shard paths (which name a device) never go into the
-      // message, at any reach. A shared shard names nothing private.
+  const { root, partitions } = store;
+  return STORE_PARTITIONS.filter((partition) => partitions.has(partition)).map((partition) => {
+    const { records, unreadable } = readStreamRecords(root, partition, { stream: "events" });
+    return { partition, shown: new Set(foldSignals(records).signals.keys()), unreadable };
+  });
+}
+
+/**
+ * The held partitions whose own records, folded alone, still show the
+ * signal `id`. A partition with an `events` shard that cannot be read, or
+ * that is gone since this machine read it, may hold the signal unseen, so
+ * the removal refuses (fail closed) rather than leave a copy unforgotten
+ * or put a tombstone where the signal never was.
+ */
+function partitionsShowingSignal(
+  id: string,
+  read: ReadonlyArray<PartitionSignals>,
+): StorePartition[] {
+  return read.flatMap(({ partition, shown, unreadable }) => {
+    if (unreadable.length > 0) {
+      // The same publicMessage approach the store-open refusal takes: this
+      // path carries no caller reach, so the private partition's shard
+      // paths (which name a device) never go into the message, at any
+      // reach. A shared shard names nothing private.
       const listed =
         partition === "private"
-          ? `${read.unreadable.length} private events shard${read.unreadable.length === 1 ? "" : "s"}`
-          : read.unreadable.map((rel) => `${partition}/${rel}`).join(", ");
+          ? `${unreadable.length} private events shard${unreadable.length === 1 ? "" : "s"}`
+          : unreadable.map((rel) => `${partition}/${rel}`).join(", ");
       throw new StoreWriteError(
         "store-error",
         `the signal ${id} cannot be forgotten while an events shard cannot be read (${listed})`,
       );
     }
-    return foldSignals(read.records).signals.has(id);
+    return shown.has(id) ? [partition] : [];
   });
 }

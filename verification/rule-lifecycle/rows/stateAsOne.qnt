@@ -10,7 +10,7 @@ module stateAsOneRow {
   pure val READERS = Set(1)
   pure val RECORDS = Set(
     "owner-reject", "owner-return", "trial", "owner-deadline", "trial-refresh",
-    "pass-late",
+    "pass-late", "owner-restore",
   )
 
   /** The stamp of the owner's return, a live version written after every record before it. */
@@ -82,6 +82,9 @@ module stateAsOneRow {
     else if (x == "pass-late")
       { id: "RL", kind: "pass-late", auth: "agent", stamp: 11,
         value: "retired", extra: "-", target: "agent" }
+    else if (x == "owner-restore")
+      { id: "S", kind: "owner-restore", auth: "agent", stamp: 12,
+        value: "confirmed", extra: "-", target: "agent" }
     else NO_REC
 
   /** The reason the record with this identity retired the rule with; `-` is a cleared one. */
@@ -132,10 +135,10 @@ module stateAsOneRow {
       lateStatus:
         if (rr.stamp >= RETURN_STAMP) setReg(acc.lateStatus, rr.value, rr.target, rr)
         else acc.lateStatus,
-      returned: acc.returned or rr.kind == "owner-return",
-      // The owner's return clears the reason; no other live version names one.
+      returned: acc.returned or rr.kind == "owner-return" or rr.kind == "owner-restore",
+      // The owner's return and restore clear the reason; no other live version names one.
       rawReason:
-        if (rr.value == "retired" or rr.kind == "owner-return")
+        if (rr.value == "retired" or rr.kind == "owner-return" or rr.kind == "owner-restore")
           setReg(acc.rawReason, reasonOf(rr.id), rr.auth, rr)
         else acc.rawReason,
       rawDeadline:
@@ -171,9 +174,11 @@ module stateAsOneRow {
 
   pure def holdsOne(sc: Scene, seen: Set[str]): bool = {
     // The owner's rejection holds until the owner's return, and from the
-    // return on nothing written before it decides the status.
+    // return on nothing written before it decides the status. The owner's
+    // restore is written after every other record and decides it as well.
     val statusOk =
-      if (sc.returned) sc.status.stamp >= RETURN_STAMP
+      if (seen.contains("S")) sc.status.rec == "S"
+      else if (sc.returned) sc.status.stamp >= RETURN_STAMP
       else if (seen.contains("H")) sc.status.rec == "H"
       else true
     // A trial has its own deadline, never the one of an earlier life, and the

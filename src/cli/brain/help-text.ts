@@ -281,13 +281,28 @@ export const SECRET_VERB_USAGE =
 
 export const VERB_HELP: Record<string, string> = {
   "forget-source":
-    "usage: o2b brain forget-source <source> [--confirm] [--include-originals] [--vault <path>] [--json]\n" +
+    "usage: o2b brain forget-source <source> [--confirm] [--include-originals] [--expect N] [--strict]\n" +
+    "         [--vault <path>] [--json]\n" +
+    "       o2b brain forget-source <folder> --folder [--confirm --expect-hash <hash>]\n" +
+    "         [--include-originals] [--expect N] [--strict] [--vault <path>] [--json]\n" +
     "Find and delete every Brain entry derived from an EXACT source file. Dry-run by\n" +
     "default: reports the blast radius and deletes nothing. --confirm deletes the\n" +
     "single-purpose derived entries + ingest index artifacts (summary page + manifest\n" +
     "entry); shared/aggregate pages are reported, never deleted. --include-originals\n" +
     "also removes the original source file outside Brain/. Confirmed runs write an\n" +
-    "auditable source_invalidation continuity record.\n",
+    "auditable source_invalidation continuity record. Retired rules and archived texts\n" +
+    "that rest on what goes alone go too.\n" +
+    "With --folder everything made from the files of one folder of the vault alone is\n" +
+    "forgotten, in two steps: the preview lists what goes, what stays with the reason, and\n" +
+    "a hash; --confirm needs that hash and is refused when the plan is another one by then.\n" +
+    "The files of the folder stay; --include-originals also removes those a removed entry was\n" +
+    "made from and those the ingest manifest lists, but no source that is a link: that one\n" +
+    "and its file are named to remove by hand.\n" +
+    "The words of a removed entry stay in the files of the store until it is compacted.\n" +
+    "--expect refuses a run that matches another number of files than N, the reported ones\n" +
+    "included, and --strict a --confirm without --expect; neither stands for --expect-hash.\n" +
+    "Of --folder with --confirm:\n" +
+    OWNER_CALL_HELP,
   init:
     "usage: o2b brain init [--vault <path>] [--force] [--primary-agent <name>] [--json]\n" +
     "Bootstrap <vault>/Brain/. Requires `o2b init` to have run first.\n" +
@@ -312,13 +327,19 @@ export const VERB_HELP: Record<string, string> = {
     "       o2b brain rules classify <pref-id>... --about person|project|environment\n" +
     "         [--facet identity|tone|working-style|personal-project] [--project <name>] [--json]\n" +
     "       o2b brain rules check [--dry-run] [--json]\n" +
+    "       o2b brain rules restore [<pref-id>...] [--apply --expect-hash <hash>] [--json]\n" +
     "Whom the confirmed rules are about. unclassified lists the rules no subject classifies\n" +
     "yet; classify sets the subject of up to 100 rules as the owner (human authority, which\n" +
     "wins over an agent's and is never checked). Nothing is deleted or retired. An agent\n" +
     "classifies with the brain_rules tool; classify is refused to an agent. check\n" +
     "holds back from About me the person rules an agent classified that name a project the\n" +
     "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
-    "pass runs it too). Of classify:\n" +
+    "pass runs it too). restore lists the rules the nightly pass retired although they were\n" +
+    "used before, because the use arrived later, and those that need your decision; it writes\n" +
+    "nothing. With --apply and the hash of that preview it brings back the listed rules, and\n" +
+    "it is refused when the plan has changed since. To bring back only some, name them in the\n" +
+    "preview and again with --apply: the hash holds for the same names alone. A rule the owner\n" +
+    "or another rule ended never comes back. Of classify, and of restore with --apply:\n" +
     OWNER_CALL_HELP,
   repair:
     "usage: o2b brain repair status [--json]\n" +

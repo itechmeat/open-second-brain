@@ -29,12 +29,14 @@
  * hands such a refusal to the caller as itself.
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PrivatePartsHeldError } from "../paths/index.ts";
 import {
   PRIVATE_REGION_PLACEHOLDER,
   maskPrivateRegions,
+  privateRegionSpans,
   privateRegionTexts,
   stripPrivateRegions,
 } from "../redactor.ts";
@@ -497,6 +499,40 @@ const HELD_BELOW_REACH =
 const HELD_BEHIND_PLACEHOLDER =
   `the new text holds "${PRIVATE_REGION_PLACEHOLDER}" where the page has a part marked private, ` +
   "so writing it would delete that part; nothing was written";
+
+const KEPT_FROM_DELETION =
+  "this page holds a part marked private, which this caller is not shown, so it cannot be " +
+  "deleted from here; nothing was removed. Delete it on the machine that keeps it";
+
+/**
+ * Throw a {@link PrivatePartsHeldError} when the file at `path` is to be
+ * deleted below local reach and holds a private region: the caller was shown a
+ * placeholder there and would delete what it does not know of. At local reach
+ * the file is not read, so one that cannot be read can go.
+ */
+export function assertDeletableAtReach(path: string): void {
+  if (fileHoldsUnshownPart(path)) throw new PrivatePartsHeldError(KEPT_FROM_DELETION);
+}
+
+/** Whether `text` holds a private region the caller of the work running now is not shown. */
+function holdsUnshownPart(text: string): boolean {
+  return privateWithheld() && privateRegionSpans(text).length > 0;
+}
+
+/**
+ * Whether the file at `path` holds a private part the caller is not shown. A
+ * page the brain store holds is no file; with such a part it lies in the
+ * private partition and was withheld whole. A file that cannot be read counts
+ * as one: nobody knows what would be deleted.
+ */
+export function fileHoldsUnshownPart(path: string): boolean {
+  if (!privateWithheld() || !existsSync(path)) return false;
+  try {
+    return holdsUnshownPart(readFileSync(path, "utf8"));
+  } catch {
+    return true;
+  }
+}
 
 /** How a local caller keeps the part, by what the refusing tool can do with one. */
 export const KEEP_PRIVATE_PART = Object.freeze({

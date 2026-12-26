@@ -198,6 +198,20 @@ async function toolBrainDoctor(
   )
     .openDoctor()
     .groups("exits", "pass");
+  let restorableRules: (() => number) | undefined;
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  if (
+    contextReach(ctx) === TRANSPORT_REACH.local &&
+    policy.holdsRuleRetiredUnused(vault, configPath)
+  ) {
+    const { openDream } = await import("../../core/dream/index.ts");
+    const { loadRestoreOperations, planRestore } = await openDream().groups(
+      "operations",
+      "restore",
+    );
+    const operations = await loadRestoreOperations();
+    restorableRules = () => planRestore(operations, vault, { configPath }).restorable.length;
+  }
   const result = runDoctor(
     vault,
     {
@@ -221,6 +235,7 @@ async function toolBrainDoctor(
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       board: await boardStoreSource(ctx.configPath ?? undefined),
+      ...(restorableRules !== undefined ? { restorableRules } : {}),
       searchOperations,
     },
     defaultConfigPath(),

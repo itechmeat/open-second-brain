@@ -24,10 +24,11 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { ensureFolderForOwner } from "../fs/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { storesStateDir, type StateDirs } from "./store-paths.ts";
@@ -67,7 +68,7 @@ export function recordHeldPartitions(
     const marker = markerPath(dir, root, partition);
     if (existsSync(marker)) continue;
     try {
-      mkdirSync(dir, { recursive: true });
+      ensureFolderForOwner(dir);
       // The content names the root for a human reading the folder; only
       // the file's existence counts.
       atomicWriteFileSync(marker, `${resolve(root)}\n`);
