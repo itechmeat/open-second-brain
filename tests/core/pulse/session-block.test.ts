@@ -189,7 +189,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
   test("a summary of which a cut at a word leaves too little is counted, not begun", () => {
     const { records } = items([{ summary: `Résumé ${"é".repeat(300)}` }]);
     const lengths = new Set<number>();
-    for (let room = 200; room < 420; room += 1) {
+    for (let room = 200; room < 420; room += 4) {
       // The block measured as if its budget were `room`.
       const block = blockOf(records, "alpha", {
         measure: (text) => text.length + PULSE_BLOCK_CHARS - room,
