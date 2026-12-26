@@ -224,6 +224,17 @@ describe("checkHermesResolverParity", () => {
   });
 
   // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).
+  test.skipIf(!HAS_PYTHON)("a tilde the plugin leaves as it is written is a disagreement", () => {
+    const root = stubPluginResolver('def resolve_vault():\n    return "~/agreed"\n');
+    const r = checkHermesResolverParity({
+      repoRoot: root,
+      config: writeConfig("~/agreed"),
+      cwd: tmp,
+    });
+    expect(r?.ok).toBe(false);
+  });
+
+  // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).
   test.skipIf(!HAS_PYTHON)("passes when both resolvers agree no vault is configured", () => {
     const root = stubPluginResolver("def resolve_vault():\n    return None\n");
     const cfg = join(tmp, "config.yaml");

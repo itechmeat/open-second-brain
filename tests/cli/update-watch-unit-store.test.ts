@@ -941,6 +941,10 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
       const cases: ReadonlyArray<{
         readonly env: Record<string, string>;
         readonly config: "absolute" | "relative";
+        /** What the machine config the unit names says. */
+        readonly says?: string;
+        /** The vault of the profile that is active beside that config. */
+        readonly profileVault?: string;
         readonly root: string;
         readonly action: PulseWatchUnitAction;
       }> = [
@@ -958,6 +962,20 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
         },
         {
           env: {},
+          config: "absolute",
+          says: "vault: relative-vault\n",
+          root: vaultStore,
+          action: "other-store",
+        },
+        {
+          env: {},
+          config: "absolute",
+          profileVault: "relative-vault",
+          root: vaultStore,
+          action: "other-store",
+        },
+        {
+          env: {},
           config: "relative",
           root: join(work, "relative-store"),
           action: "store-unknown",
@@ -970,7 +988,13 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
           delete process.env[STORE_ROOT_ENV];
           const dirs: PlatformDirsEnv = { ...base, env: { ...base.env, ...one.env } };
           const absolute = join(base.home, "machine-config.yaml");
-          writeFileSync(absolute, "# no store named here\n");
+          writeFileSync(absolute, one.says ?? "# no store named here\n");
+          if (one.profileVault !== undefined) {
+            writeFileSync(
+              join(base.home, "profiles.json"),
+              JSON.stringify({ active: "p", profiles: { p: { vault: one.profileVault } } }),
+            );
+          }
           const place = installUnitOf(dirs, one.config === "absolute" ? absolute : "config.yaml");
           const unitText = readFileSync(place.path, "utf8");
           const runner = scriptedManager({ active: false, pid: null });

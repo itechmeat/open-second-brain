@@ -46,7 +46,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   discoverConfig,
-  machineConfiguredVault,
+  machineVaultSetting,
   projectPointers,
   readDeviceId,
 } from "../../core/config.ts";
@@ -1466,7 +1466,7 @@ export function unitStoreOf(
     // above its start folder that this machine linked, then the config's.
     let vault: string | null = env["VAULT_DIR"] || projectPointers(configPath, start).vault;
     if (vault === null) {
-      const configured = machineConfiguredVault(discovery);
+      const configured = machineVaultSetting(discovery);
       vault = configured === null ? null : at(configured, true);
     }
     return {

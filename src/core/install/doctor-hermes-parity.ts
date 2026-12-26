@@ -29,7 +29,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { defaultConfigPath, resolveVault, vaultRootOf } from "../config.ts";
+import { defaultConfigPath, fullVaultRoot, resolveVault } from "../config.ts";
 import type { CheckResult } from "../types.ts";
 
 const RESOLVER_PARITY = "hermes_resolver_parity";
@@ -217,7 +217,8 @@ function resolvePluginSide(resolver: string, configPath: string, cwd: string): R
       return { vault: null, undetermined: parsed.error };
     }
     // The plugin gives a relative vault as it is written, the core as a full path.
-    const vault = typeof parsed.vault === "string" ? vaultRootOf(parsed.vault) : null;
+    // Its tilde is not expanded here: a plugin that leaves one disagrees with the core.
+    const vault = typeof parsed.vault === "string" ? fullVaultRoot(parsed.vault) : null;
     return { vault, undetermined: null };
   }
   return { vault: null, undetermined: `no Python interpreter available (${lastFailure})` };

@@ -45,7 +45,7 @@ export function refuseBlankValue(flag: string, value: string): void {
  * `core/paths`, which the parser does not load.
  *
  * A relative one is made a full path, as the core does it for a vault of
- * the configuration (`vaultRootOf` in `core/config.ts` has the reason). A
+ * the configuration (`fullVaultRoot` in `core/config.ts` has the reason). A
  * blank one stays blank for the command to refuse: it is no folder, and
  * least of all the one the command runs in.
  */

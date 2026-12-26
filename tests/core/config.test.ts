@@ -285,6 +285,16 @@ describe("resolveVault", () => {
     process.env["VAULT_DIR"] = relative;
     expect(resolveVault(join(tmp, "missing.yaml"))).toBe(resolve(relative));
   });
+
+  test("a blank vault stays blank: it is not the folder the process runs in", () => {
+    const blank = "   ";
+    const cfg = join(tmp, "config.yaml");
+    writeFileSync(cfg, `vault: "${blank}"\n`);
+    expect(resolveVault(cfg)).toBe(blank);
+    expect(configuredVaultKey(cfg)).toBe(blank);
+    process.env["VAULT_DIR"] = blank;
+    expect(resolveVault(join(tmp, "missing.yaml"))).toBe(blank);
+  });
 });
 
 describe("resolveAgentName", () => {

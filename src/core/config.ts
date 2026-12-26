@@ -425,16 +425,21 @@ export function resolveTimezone(configPath?: string): string | null {
 }
 
 /**
- * The full path of the vault a setting names, `~` read as `home`. Never a
- * relative one: Bun on Windows fails with `EEXIST` when it is to make a
- * folder that is there and whose path climbs with `..` (oven-sh/bun#49972),
- * so the second write below such a vault would fail. A full path of Windows
- * stays as it is on every system: read elsewhere, as in a configuration
- * carried over, it is no folder below the one the process runs in.
+ * The full path of a vault folder. Never a relative one: Bun on Windows
+ * fails with `EEXIST` when it is to make a folder that is there and whose
+ * path climbs with `..` (oven-sh/bun#49972), so the second write below such a
+ * vault would fail. A full path of Windows stays as it is on every system:
+ * read elsewhere, as in a configuration carried over, it is no folder below
+ * the one the process runs in. A blank one stays blank, which names no vault:
+ * least of all the folder the process runs in.
  */
-export function vaultRootOf(named: string, home: string = homedir()): string {
-  const folder = expandTilde(named, process.platform, home);
-  return win32.isAbsolute(folder) ? folder : absoluteVaultRoot(folder);
+export function fullVaultRoot(folder: string): string {
+  return folder.trim() === "" || win32.isAbsolute(folder) ? folder : absoluteVaultRoot(folder);
+}
+
+/** The full path of the vault a setting names, `~` read as `home`. */
+function vaultRootOf(named: string, home: string = homedir()): string {
+  return fullVaultRoot(expandTilde(named, process.platform, home));
 }
 
 /**
@@ -543,21 +548,26 @@ export function unlinkedPointerLine(link: {
 }
 
 /**
- * The vault the machine configuration itself names: the active profile,
- * then the config's `vault` key (`~` expanded), or null. Unlike
- * {@link resolveVault}, never `VAULT_DIR` or a project pointer, which name
- * a vault for one session or one folder only. `home` is the folder `~`
- * stands for.
+ * The vault the machine configuration itself names, as it is written there:
+ * the active profile, then the config's `vault` key, or null. For a caller
+ * that reads it for another process, whose folder a relative one counts from.
+ */
+export function machineVaultSetting(discovery: ConfigDiscovery): string | null {
+  return resolveActiveProfileVault(discovery.path) || discovery.data["vault"] || null;
+}
+
+/**
+ * The full path of the vault the machine configuration itself names
+ * ({@link machineVaultSetting}), or null. Unlike {@link resolveVault}, never
+ * `VAULT_DIR` or a project pointer, which name a vault for one session or
+ * one folder only. `home` is the folder `~` stands for.
  */
 export function machineConfiguredVault(
   discovery: ConfigDiscovery,
   home: string = homedir(),
 ): string | null {
-  const profileVault = resolveActiveProfileVault(discovery.path);
-  if (profileVault) return vaultRootOf(profileVault, home);
-  const cfg = discovery.data["vault"];
-  if (cfg) return vaultRootOf(cfg, home);
-  return null;
+  const named = machineVaultSetting(discovery);
+  return named === null ? null : vaultRootOf(named, home);
 }
 
 /**

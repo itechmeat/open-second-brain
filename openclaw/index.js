@@ -5195,9 +5195,11 @@ function ensureConfigDirectory(path) {
   if (!existed)
     chmodSync(dir, 448);
 }
+function fullVaultRoot(folder) {
+  return folder.trim() === "" || win325.isAbsolute(folder) ? folder : absoluteVaultRoot(folder);
+}
 function vaultRootOf(named, home = homedir2()) {
-  const folder = expandTilde(named, process.platform, home);
-  return win325.isAbsolute(folder) ? folder : absoluteVaultRoot(folder);
+  return fullVaultRoot(expandTilde(named, process.platform, home));
 }
 function resolveVault(configPath, opts = {}) {
   const env = process.env["VAULT_DIR"];
@@ -5215,14 +5217,12 @@ function callerLinkConfigPaths() {
 function projectPointers(configPath, cwd) {
   return resolvePointerVault(cwd, [configPath, ...callerLinkConfigPaths()]);
 }
+function machineVaultSetting(discovery) {
+  return resolveActiveProfileVault(discovery.path) || discovery.data["vault"] || null;
+}
 function machineConfiguredVault(discovery, home = homedir2()) {
-  const profileVault = resolveActiveProfileVault(discovery.path);
-  if (profileVault)
-    return vaultRootOf(profileVault, home);
-  const cfg = discovery.data["vault"];
-  if (cfg)
-    return vaultRootOf(cfg, home);
-  return null;
+  const named = machineVaultSetting(discovery);
+  return named === null ? null : vaultRootOf(named, home);
 }
 function resolveAgentName(configPath) {
   return resolveAgentNameWith(processDirsEnv(), configPath);
