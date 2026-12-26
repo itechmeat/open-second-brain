@@ -107,6 +107,8 @@ export function runningDescendants(
         if (start >= holder) continue;
       }
       known.set(pid, start);
+      // Its number is one of them again.
+      replaced.delete(pid);
       grown = true;
     }
   }

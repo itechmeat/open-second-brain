@@ -46,6 +46,15 @@ describe("the running processes a test started", () => {
     expect(look(known, [[20, 10, 9n]])).toEqual([20]);
   });
 
+  test("hold one that got the number of another of them since the last look", () => {
+    const known = new Map([
+      [10, 1n],
+      [20, 2n],
+    ]);
+    expect(look(known, [[20, 10, 9n]])).toEqual([20]);
+    expect(look(known, [[30, 20, 10n]])).toEqual([30]);
+  });
+
   test("do not hold what another process started that has the number of an ended one", () => {
     const rows: Row[] = [
       [10, 7, 5n],
