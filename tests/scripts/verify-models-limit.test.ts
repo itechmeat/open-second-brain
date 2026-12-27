@@ -4,7 +4,14 @@
  * to the next check, names the stopped one and fails.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { formatReport } from "../../scripts/verify-models.ts";
@@ -14,6 +21,7 @@ import {
   runVerification,
   type CheckerCall,
 } from "../../scripts/verification/runner.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -150,10 +158,11 @@ describe.skipIf(process.platform === "win32")(
       const marker = join(mkTemp("o2b-verify-marker-"), "folder");
       const run = Bun.spawn([process.execPath, WRAPPED_RUN, rootWithOneProtocol(), marker, mode], {
         env: { ...env, TMPDIR: temp },
-        stdio: ["ignore", "ignore", "inherit"],
+        stdio: ["ignore", "ignore", "pipe"],
       });
       for (let look = 0; look < 400 && !existsSync(marker); look += 1) await Bun.sleep(50);
-      return { run, temp, left: readFileSync(marker, "utf8").trim() };
+      const [left, ...pids] = readFileSync(marker, "utf8").trim().split("\n");
+      return { run, temp, left: left!, pids: pids.map(Number) };
     }
 
     test("is gone after a run whose checks fail", async () => {
@@ -163,11 +172,28 @@ describe.skipIf(process.platform === "win32")(
       expect(readdirSync(temp)).toEqual([]);
     });
 
-    test("is gone after a run that is stopped", async () => {
-      const { run, temp } = await started("stays");
+    test("is gone after a run that is stopped, with every process of the check", async () => {
+      const { run, temp, pids } = await started("stays");
+      expect(pids.map(alive)).toEqual([true, true]);
       run.kill("SIGTERM");
       expect(await run.exited).toBe(143);
       expect(readdirSync(temp)).toEqual([]);
+      expect(await Promise.all(pids.map(gone))).toEqual([true, true]);
+    });
+
+    test.skipIf(CHMOD_CANNOT_DENY)("is named by a stopped run that cannot remove it", async () => {
+      const { run, temp } = await started("stays");
+      chmodSync(temp, 0o500);
+      try {
+        run.kill("SIGTERM");
+        expect(await run.exited).toBe(143);
+        const [scratch] = readdirSync(temp);
+        expect(await new Response(run.stderr).text()).toContain(
+          `verify-models: ${join(temp, scratch!)} could not be removed: `,
+        );
+      } finally {
+        chmodSync(temp, 0o700);
+      }
     });
   },
 );

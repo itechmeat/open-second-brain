@@ -153,9 +153,20 @@ function removeScratch(scratch: string): void {
   scratches.delete(scratch);
 }
 
-/** Remove what every run in progress wrote, for a caller that is itself being stopped. */
-export function removeScratches(): void {
-  for (const scratch of scratches) removeScratch(scratch);
+/**
+ * Remove what every run in progress wrote, for a caller that is itself being
+ * stopped; answers what could not be removed and why, one line each.
+ */
+export function removeScratches(): string[] {
+  const left: string[] = [];
+  for (const scratch of scratches) {
+    try {
+      removeScratch(scratch);
+    } catch (error) {
+      left.push(`${scratch} could not be removed: ${(error as Error).message}`);
+    }
+  }
+  return left;
 }
 
 /** Run every check of the protocols once, in list order. */

@@ -177,11 +177,8 @@ export function endOnSignals(): void {
   ] as const) {
     process.on(signal, () => {
       endRunning();
-      try {
-        removeScratches();
-      } finally {
-        process.exit(code);
-      }
+      for (const left of removeScratches()) process.stderr.write(`verify-models: ${left}\n`);
+      process.exit(code);
     });
   }
 }
