@@ -314,6 +314,8 @@ describe("parseTranscript — the owner's last message (the pulse ask rule)", ()
     for (const text of [
       `What does ${goal("goal")} mean?`,
       `${goal("goal")}\nWhat does it mean?`,
+      `${goal("goal")}\nWhich one should I use?\n${goal("goal")}`,
+      "<goal_context>A</goal_context>\nWhich one?\n<goal_context>B</goal_context>",
       goal("Not a source"),
     ])
       expect(parseTranscript(cxUser(text)).userPrompt).toBe(text);

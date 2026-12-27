@@ -133,18 +133,27 @@ function blockEndsOf(text: string, tags: ReadonlyArray<HostTag>): ReadonlyArray<
   return ends;
 }
 
+/** The opening and the closing tag of each wrapper {@link isCodexGoalContext} knows. */
+const CODEX_GOAL_WRAPPERS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^<codex_internal_context source="[a-z][a-z0-9_]*">/, "</codex_internal_context>"],
+  [/^<goal_context>/, "</goal_context>"],
+];
+
 /**
  * Whether a user message is the hidden context Codex writes for a goal. With
  * a goal active and the thread idle, Codex starts the next turn itself with
  * such a message; no person wrote it. The forms are those of
  * `InternalModelContextFragment` in Codex 0.177.1, the older wrapper included.
+ * Codex escapes the objective it writes in there, so the closing tag stands
+ * once, at the end; behind an earlier one a person wrote something.
  */
 export function isCodexGoalContext(text: string): boolean {
   const whole = text.trim();
-  return (
-    (/^<codex_internal_context source="[a-z][a-z0-9_]*">/.test(whole) &&
-      whole.endsWith("</codex_internal_context>")) ||
-    (whole.startsWith("<goal_context>") && whole.endsWith("</goal_context>"))
+  return CODEX_GOAL_WRAPPERS.some(
+    ([open, close]) =>
+      open.test(whole) &&
+      whole.endsWith(close) &&
+      whole.indexOf(close) === whole.length - close.length,
   );
 }
 
