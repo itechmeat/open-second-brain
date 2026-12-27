@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -44,7 +45,7 @@ import {
   machineStateRoot,
 } from "../../../../src/core/state/machine-state.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
-import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
 import {
   makeStoreEnv,
   type StoreEnv,
@@ -362,6 +363,51 @@ describe("a secret in a vault", () => {
     expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
     expect(confirmed()).toBeUndefined();
   });
+
+  test("a damaged place in the record confirms nothing and stops no removal", () => {
+    for (const damaged of [null, "api", 5, ["api"], { api: null }]) {
+      set();
+      setSecret(env.vault, { name: "second", value: VALUE, ...CTX }, restrictToOwner);
+      const [record] = records();
+      const file = JSON.parse(readFileSync(record!, "utf8")) as { places: Record<string, unknown> };
+      const own = Object.keys(file.places);
+      expect(own.length).toBeGreaterThan(0);
+      writeFileSync(
+        record!,
+        JSON.stringify({ ...file, places: { other: damaged, ...file.places } }),
+      );
+      expect(confirmed()).toBe(true);
+      const stored = readFileSync(storeFile(), "utf8");
+      expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
+      writeFileSync(storeFile(), stored);
+      const here = listSecretsHere(env.vault, restrictToOwner);
+      expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([
+        ["api", false],
+        ["second", true],
+      ]);
+
+      const damagedOwn = Object.fromEntries(own.map((place) => [place, damaged]));
+      writeFileSync(record!, JSON.stringify({ ...file, places: damagedOwn }));
+      expect(confirmed()).toBe(false);
+      expect(removeSecret(env.vault, "api", CTX, restrictToOwner)).toBe(true);
+    }
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a record that cannot be looked at stops the removal, and the secret stays",
+    () => {
+      set();
+      const [record] = records();
+      chmodSync(dirname(record!), 0o000);
+      try {
+        expect(() => removeSecret(env.vault, "api", CTX, restrictToOwner)).toThrow();
+        expect(readFileSync(storeFile(), "utf8")).toContain('"api"');
+      } finally {
+        chmodSync(dirname(record!), 0o700);
+      }
+      expect(confirmed()).toBe(true);
+    },
+  );
 
   test("a secret removed from one copy of a vault stays confirmed in the other", () => {
     set();

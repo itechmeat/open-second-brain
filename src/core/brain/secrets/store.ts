@@ -21,6 +21,7 @@
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -858,7 +859,11 @@ function digestOf(name: string, { env_var, allow, ciphertext, iv, tag }: StartsW
     .digest("hex");
 }
 
-/** A record that cannot be parsed confirms nothing; one of a newer format is refused by name. */
+/**
+ * A record that cannot be parsed confirms nothing, and neither does a place
+ * in it that is damaged, which stands in the way of no other one; a record
+ * of a newer format is refused by name.
+ */
 function readConfirmed(path: string): ConfirmedFile {
   const none: ConfirmedFile = { version: CONFIRMED_SCHEMA_VERSION, places: {} };
   if (!existsSync(path)) return none;
@@ -872,9 +877,12 @@ function readConfirmed(path: string): ConfirmedFile {
   if (typeof parsed?.version === "number" && parsed.version > CONFIRMED_SCHEMA_VERSION) {
     throw new Error(`the confirmed secrets of this machine are from a newer version: ${path}`);
   }
+  const holdsNames = (value: unknown): boolean =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
   const places = parsed?.places;
-  const usable = typeof places === "object" && places !== null && !Array.isArray(places);
-  return parsed?.version === CONFIRMED_SCHEMA_VERSION && usable ? { ...none, places } : none;
+  if (parsed?.version !== CONFIRMED_SCHEMA_VERSION || !places || !holdsNames(places)) return none;
+  const whole = Object.entries(places).filter(([, names]) => holdsNames(names));
+  return { ...none, places: Object.fromEntries(whole) };
 }
 
 function confirmedPlaces(vault: string, protectToOwner: OwnerProtection): string[] {
@@ -988,14 +996,15 @@ export function recordConfirmed(
 }
 
 /**
- * Drop the confirmation of a removed secret: under the folder it lies in and
- * under every one it was confirmed in for this vault, since the state can
- * move back; and also where the record does not count now, since it can count
- * again.
+ * Drop the confirmation of a removed secret. Afterwards nothing recorded for
+ * this vault confirms the name: under no folder, since the state can move
+ * back, and also where the record does not count now, since it can count
+ * again. Where that cannot be reached it throws, and the secret stays; so a
+ * record that cannot be looked at is not taken for one that is not there.
  */
 function forgetConfirmed(vault: string, name: string, protectToOwner: OwnerProtection): void {
   const path = machineRecordToClear(vault, CONFIRMED_FILE);
-  if (path === null || !existsSync(path)) return;
+  if (path === null || lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
   const here = confirmedPlaces(vault, protectToOwner);
   const own = machineRecordKey(vault);
   changeConfirmed(path, (places) => {

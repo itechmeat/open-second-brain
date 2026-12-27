@@ -20520,6 +20520,7 @@ __export(exports_store, {
 import {
   chmodSync as chmodSync6,
   existsSync as existsSync15,
+  lstatSync as lstatSync17,
   readdirSync as readdirSync12,
   readFileSync as readFileSync36,
   renameSync as renameSync4,
@@ -20869,9 +20870,12 @@ function readConfirmed(path) {
   if (typeof parsed?.version === "number" && parsed.version > CONFIRMED_SCHEMA_VERSION) {
     throw new Error(`the confirmed secrets of this machine are from a newer version: ${path}`);
   }
+  const holdsNames = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
   const places = parsed?.places;
-  const usable = typeof places === "object" && places !== null && !Array.isArray(places);
-  return parsed?.version === CONFIRMED_SCHEMA_VERSION && usable ? { ...none, places } : none;
+  if (parsed?.version !== CONFIRMED_SCHEMA_VERSION || !places || !holdsNames(places))
+    return none;
+  const whole = Object.entries(places).filter(([, names]) => holdsNames(names));
+  return { ...none, places: Object.fromEntries(whole) };
 }
 function confirmedPlaces(vault, protectToOwner) {
   return [vault, secretsDir(vault, protectToOwner)].map(machineRecordKey);
@@ -20946,7 +20950,7 @@ function recordConfirmed(vault, entries, now, protectToOwner) {
 }
 function forgetConfirmed(vault, name, protectToOwner) {
   const path = machineRecordToClear(vault, CONFIRMED_FILE);
-  if (path === null || !existsSync15(path))
+  if (path === null || lstatSync17(path, { throwIfNoEntry: false }) === undefined)
     return;
   const here = confirmedPlaces(vault, protectToOwner);
   const own = machineRecordKey(vault);
@@ -21404,7 +21408,7 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync20, readFileSync as readFileSync38 } from "node:fs";
+import { lstatSync as lstatSync21, readFileSync as readFileSync38 } from "node:fs";
 import { join as join54 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -21412,7 +21416,7 @@ import {
   closeSync as closeSync22,
   constants as constants9,
   fstatSync as fstatSync15,
-  lstatSync as lstatSync17,
+  lstatSync as lstatSync18,
   opendirSync,
   openSync as openSync17,
   readSync as readSync11,
@@ -21567,7 +21571,7 @@ function trustedManifestVersion(real, identity) {
   const path = join51(real, "package.json");
   let seen;
   try {
-    seen = lstatSync17(path);
+    seen = lstatSync18(path);
   } catch {
     return { reason: "manifest" };
   }
@@ -21592,7 +21596,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "not-a-version" };
   if (posix17) {
     try {
-      if (!ownedByUser(lstatSync17(real), identity))
+      if (!ownedByUser(lstatSync18(real), identity))
         return { reason: "owner" };
     } catch {
       return { reason: "missing" };
@@ -21670,7 +21674,7 @@ function readInstallRecord(root, options) {
   const { recordPath, pluginFolder } = location;
   let stat;
   try {
-    stat = lstatSync17(recordPath);
+    stat = lstatSync18(recordPath);
   } catch (error) {
     return unusableRecord(location, "plugin-cache", error.code === "ENOENT" ? "missing" : "unreadable");
   }
@@ -21774,7 +21778,7 @@ init_paths();
 // src/core/install/launcher-layout.ts
 init_paths();
 init_fs();
-import { existsSync as existsSync17, lstatSync as lstatSync18, realpathSync as realpathSync14 } from "node:fs";
+import { existsSync as existsSync17, lstatSync as lstatSync19, realpathSync as realpathSync14 } from "node:fs";
 import { join as join52, relative as relative17, resolve as resolve34 } from "node:path";
 var CLI_NAMES = ["o2b", "o2b-hook", "o2b-mcp", "vault-log"];
 var LATER_CLI_NAMES = new Set(["o2b-mcp"]);
@@ -21972,7 +21976,7 @@ function readPointer(dir, platform) {
   const file = join52(dir, POINTER_NAME);
   let seen;
   try {
-    seen = lstatSync18(file);
+    seen = lstatSync19(file);
   } catch {
     return null;
   }
@@ -21988,7 +21992,7 @@ function pointerWorks(root, platform) {
 // src/core/install/launcher-entry-state.ts
 init_fs();
 init_paths();
-import { existsSync as existsSync18, lstatSync as lstatSync19, readlinkSync as readlinkSync6, realpathSync as realpathSync15 } from "node:fs";
+import { existsSync as existsSync18, lstatSync as lstatSync20, readlinkSync as readlinkSync6, realpathSync as realpathSync15 } from "node:fs";
 import { dirname as dirname34, join as join53, resolve as resolve35, sep as sep13 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
@@ -22017,7 +22021,7 @@ var FILE = { kind: "file", target: null, o2b: false, dangling: false };
 function posixEntryState(link, name, launcherDir) {
   let raw;
   try {
-    if (!lstatSync19(link).isSymbolicLink())
+    if (!lstatSync20(link).isSymbolicLink())
       return FILE;
     raw = readlinkSync6(link);
   } catch (error) {
@@ -22094,7 +22098,7 @@ function versionOf(folder) {
 }
 function statOf(path) {
   try {
-    return lstatSync20(path);
+    return lstatSync21(path);
   } catch {
     return null;
   }
@@ -22202,7 +22206,7 @@ import {
   chmodSync as chmodSync7,
   existsSync as existsSync20,
   fchmodSync as fchmodSync2,
-  lstatSync as lstatSync21,
+  lstatSync as lstatSync22,
   mkdirSync as mkdirSync15,
   openSync as openSync18,
   readFileSync as readFileSync39,
@@ -22690,7 +22694,7 @@ function checkConfigPermissions(config, euid = process.geteuid?.()) {
         message: `config permissions not checked; not a file: ${config}`
       };
     }
-    const updateRepairs = lstatSync21(config).isFile();
+    const updateRepairs = lstatSync22(config).isFile();
     if ((stat.mode & 63) !== 0 && stat.uid !== euid) {
       return {
         name: "config_permissions",
