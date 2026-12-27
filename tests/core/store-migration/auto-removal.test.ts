@@ -203,6 +203,20 @@ describe("the session line", () => {
     ).toBeNull();
   });
 
+  test("a finished removal says how much it deleted, and a record without the numbers still reads", () => {
+    const removed: AutoRemovalState = { at: T0.toISOString(), outcome: "removed", archive: "/a" };
+    const said = (state: AutoRemovalState) =>
+      autoRemovalNoticeFor(state, migrationSite(), T0, false)?.message;
+    expect(said({ ...removed, deleted: 3, deleted_bytes: 12_500_000 })).toContain(
+      "(its archive is /a; it deleted 3 files or folders that can be built again, 12.5 MB)",
+    );
+    expect(said({ ...removed, deleted: 1, deleted_bytes: 300 })).toContain(
+      "it deleted 1 file or folder that can be built again, 300 B)",
+    );
+    for (const state of [removed, { ...removed, deleted: 0, deleted_bytes: 0 }])
+      expect(said(state)).toEndWith("(its archive is /a).");
+  });
+
   test("the folder of the versions a move replaced is named, however long the reason is", () => {
     const replaced = "/state/legacy-archive/2026-11-08.replaced";
     for (const outcome of ["removed", "refused"] as const) {
@@ -245,12 +259,20 @@ describe("a vault whose cohort is two machines", () => {
     fleet.syncStore("dev-b", "dev-a");
     a.use();
 
+    // What can be built again is deleted, not archived: the record and the line say how much.
+    const cache = join(a.vault, ".open-second-brain", "inject-cache");
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, "digest.json"), Buffer.alloc(300_000, 1));
     const removed = runAutoLegacyRemoval(a.vault, { now: at(2 * HOUR) });
     expect(removed?.outcome).toBe("removed");
+    expect(removed?.deleted).toBeGreaterThanOrEqual(1);
+    expect(removed?.deleted_bytes).toBeGreaterThanOrEqual(300_000);
     expect(existsSync(join(a.vault, "Brain"))).toBe(false);
     expect(existsSync(join(a.vault, ".open-second-brain"))).toBe(false);
     expect(shouldStartAutoLegacyRemoval(a.vault, at(4 * HOUR))).toBe(false);
-    expect(takeAutoRemovalNotice(a.vault, at(3 * HOUR))?.code).toBe("legacy_tree_removed");
+    const gone = takeAutoRemovalNotice(a.vault, at(3 * HOUR));
+    expect(gone?.code).toBe("legacy_tree_removed");
+    expect(gone?.message).toContain(`; it deleted ${removed?.deleted} file`);
     expect(takeAutoRemovalNotice(a.vault, at(3 * HOUR))).toBeNull();
   });
 

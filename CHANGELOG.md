@@ -22,6 +22,8 @@ What runs on a machine is now said on that machine: a command that a setting nam
 ### Fixed
 
 - **A setting you wrote into the configuration by hand keeps its meaning.** When Open Second Brain wrote another key there, it put every value in double quotes again. For a `brain_*` line that turned a number into a text and changed a path with backslashes. Those lines now keep their value as it is written.
+- When the old `Brain/` tree leaves the vault by itself, the line at the next session start now also says how many files it deleted because they can be built again, and how large they were. Until now it named the archive only.
+- The description of the store format that is written into a new store now says that a sync carries the store only when it carries hidden folders. Obsidian Sync does not. A store you already have keeps its copy of the description.
 
 ## [2.7.0] - 2026-12-26
 

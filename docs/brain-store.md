@@ -2737,7 +2737,8 @@ recreates (the search index, caches, generated pages): those are deleted,
 and the report says how many and how large they are and names the first
 few (`skipped`, `skipped_sizes` and `skipped_bytes` under `--json`);
 everything else is moved, not deleted. A long list in the report is its
-count and its first few entries.
+count and its first few entries. The line that a session start shows after
+a removal without a command says how many were deleted and their size.
 
 On another machine of the vault the removal reaches it by sync, which
 deletes what it carried. What it never carried stays: that machine's own

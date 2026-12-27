@@ -20,6 +20,7 @@ import { legacyRootPresent } from "./auto-probe.ts";
 import { autoMigrationStateDir, printable, reportableText } from "./auto-state.ts";
 import { requireDetachedLauncher, type DetachedCommandLauncher } from "./detached-launcher.ts";
 import type { ProcessFacts, StatePlace } from "./place.ts";
+import { describeBytes } from "./sizes.ts";
 
 /** The worker's entry flag on `o2b brain migrate-store`. Not an operator flag. */
 export const AUTO_LEGACY_REMOVAL_FLAG = "--auto-remove-legacy";
@@ -77,6 +78,13 @@ export interface AutoRemovalState {
   readonly in_flight?: boolean;
   readonly reason?: string;
   readonly archive?: string;
+  /**
+   * How many files and folders that can be built again a finished removal
+   * deleted instead of archiving them, and their size. A record 2.7.0 or
+   * earlier wrote has neither.
+   */
+  readonly deleted?: number;
+  readonly deleted_bytes?: number;
   /** Where a removal keeps the versions of files its move replaced; carried until the tree left. */
   readonly replaced?: string;
   /** Local day (YYYY-MM-DD) the waiting line was last shown at a session start. */
@@ -329,8 +337,15 @@ export function removedClause(state: AutoRemovalState, at: StatePlace): string {
   return (
     "the legacy Brain/ tree out of the vault, since every device that wrote it has switched " +
     `or is retired (its archive is ${printable(reportableText(state.archive ?? "", at))}` +
-    `${replacedClause(state, at)})`
+    `${deletedClause(state)}${replacedClause(state, at)})`
   );
+}
+
+/** What the removal deleted instead of archiving it, as a clause, or nothing. */
+function deletedClause({ deleted, deleted_bytes: bytes }: AutoRemovalState): string {
+  if (typeof deleted !== "number" || typeof bytes !== "number" || deleted < 1) return "";
+  const what = deleted === 1 ? "file or folder" : "files or folders";
+  return `; it deleted ${deleted} ${what} that can be built again, ${describeBytes(bytes)}`;
 }
 
 /** Where the versions of files a move replaced are kept, as a clause, or nothing. */
