@@ -151,9 +151,7 @@ export function isCodexGoalContext(text: string): boolean {
   const whole = text.trim();
   return CODEX_GOAL_WRAPPERS.some(
     ([open, close]) =>
-      open.test(whole) &&
-      whole.endsWith(close) &&
-      whole.indexOf(close) === whole.length - close.length,
+      open.test(whole) && whole.endsWith(close) && !whole.slice(0, -close.length).includes(close),
   );
 }
 
