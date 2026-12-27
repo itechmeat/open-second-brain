@@ -149,6 +149,8 @@ export interface DoctorCheckContext {
   readonly now: Date;
   /** Resolved `_brain.yaml`, or absent when it could not be loaded. */
   readonly config: BrainConfig | undefined;
+  /** What `_brain.yaml` names a command with, when `config` was read from it. */
+  readonly commandsInFile?: NonNullable<Parameters<DoctorPolicy["commandFindings"]>[2]>;
   /**
    * Search-index path for index-backed checks. When absent, the store
    * integrity check skips itself and the embeddings-health check falls
@@ -258,6 +260,7 @@ export interface DoctorFindings {
 export interface StoreSideCheckContext extends Pick<
   DoctorCheckContext,
   | "policy"
+  | "commandsInFile"
   | "now"
   | "dbPath"
   | "configPath"

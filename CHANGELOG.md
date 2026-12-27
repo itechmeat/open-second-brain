@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+What runs on a machine is now said on that machine: a command that a setting names counts from its own configuration, and what a stored secret may start is confirmed there. Each can need one step from you, and only when you use it.
+
+### After the update
+
+1. **Set the command that decides contested facts on this machine.** Only when you use one: `hygiene.resolver_cmd` in the settings of a brain no longer counts. Run `o2b brain doctor`; it names the line. Look at the command, then run `o2b brain settings set hygiene.resolver_cmd "<command>"` on each machine that should run it. Delete a line `brain_hygiene_resolver_cmd` in a machine's configuration that you did not set. See [the upgrade steps](docs/updating.md#a-command-that-decides-contested-facts).
+2. **Confirm the secrets that run commands on this machine.** Only when you use `o2b brain secret run` or `brain_secrets` with `run`: run `o2b brain secret list`, look at the ones that are not confirmed here, and type `o2b brain secret confirm <name>` for each, on every machine. It is a command of yours alone: a script of yours adds `--as-owner`. A key you replace on one machine is confirmed again on the others. A secret stored under a variable that steers programs, such as `PATH`, `NODE_OPTIONS`, `PAGER` or most names that begin with `LD_`, `GIT_`, `BUN_`, `PYTHON` or `NPM_CONFIG_`, no longer runs a command: store it under another one with `o2b brain secret set <name> --env-var <OTHER>`, with its value and its allowed commands given again. A name there that ends in `_TOKEN`, `_PASSWORD`, `_KEY` or `_SECRET` stays as it is. See [the upgrade steps](docs/updating.md#secrets-are-confirmed-on-each-machine).
+
+### Security
+
+- **A command that runs is named by this machine alone.** `hygiene.resolver_cmd`, the command that decides contested facts, counts from the configuration of the machine and no longer from the settings of a brain. Where a brain names one and the machine does not, nothing runs, contested facts stay for review, and `o2b brain hygiene` and `brain_hygiene` say so once with the call that sets it. No migration, installation or update copies it, `o2b brain settings set hygiene.resolver_cmd` writes what you type into the configuration of this machine, and `o2b brain doctor` and `o2b doctor` name a line left in the brain or on the machine. Where the settings cannot be read, they say so. Neither shows the command.
+- **What a stored secret may start is confirmed on each machine now.** The allowed commands, the variable and the value of a secret count where the secret was set or confirmed; one that is changed elsewhere asks once more. `o2b brain secret confirm <name>`, your command, confirms one, and `o2b brain secret list` shows what each may start. An import prints each entry it stored, and confirms them only when it is your own call; an agent's import leaves them unconfirmed. A machine that began with the brain store and never took state over from a vault has nothing to do. A variable that steers a shell, a loader or a runtime, such as `PATH`, `LD_PRELOAD` or `NODE_OPTIONS`, is refused for a secret, while the names of credentials such as `NPM_CONFIG_TOKEN` or `GIT_TOKEN` are taken. A bundle that holds a refused one imports the others, names it and exits 1. `brain_secrets` runs commands at local reach only.
+
+### Fixed
+
+- **A setting you wrote into the configuration by hand keeps its meaning.** When Open Second Brain wrote another key there, it put every value in double quotes again. For a `brain_*` line that turned a number into a text and changed a path with backslashes. Those lines now keep their value as it is written.
+
 ## [2.7.0] - 2026-12-26
 
 This release repairs many ways in which an edit, a file or a setting could be lost, sent to the wrong brain or shown to a reader who may not see it. The task board fills itself from the work it sees, an agent can read and change a part of a note, and a host can be set up to read only. Several Hermes profiles can share one brain over the network, a session start says where the project stands, and a search hit says which section it stands in and when it is from. Some of the repairs change what a command answers, so read the steps below before you update a machine that runs scripts of yours.

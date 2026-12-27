@@ -474,17 +474,6 @@ export const BRAIN_CONFIG_TEMPLATE: ReadonlyArray<BrainTemplateBlock> = Object.f
     ],
   },
   {
-    key: "hygiene",
-    doc: ["Continuity-hygiene pass."],
-    emit: "commented-example",
-    keys: [
-      example("resolver_cmd", "echo", [
-        "External resolver invoked for hygiene conflicts. Unset by default,",
-        "which leaves conflicts for the operator.",
-      ]),
-    ],
-  },
-  {
     key: "integrity",
     doc: [
       "Context-integrity gates. Each gate is off | warn | fail.",
@@ -751,6 +740,17 @@ export const BRAIN_CONFIG_TEMPLATE: ReadonlyArray<BrainTemplateBlock> = Object.f
  * non-empty - "we forgot" is not expressible here.
  */
 export const BRAIN_CONFIG_TEMPLATE_OMISSIONS: ReadonlyArray<BrainTemplateOmission> = Object.freeze([
+  {
+    key: "hygiene",
+    reason: "Neither of its two keys has an effect in this file; each says below why.",
+  },
+  {
+    key: "hygiene.resolver_cmd",
+    reason:
+      "It names a command, and a machine runs only what its own configuration names " +
+      "(brain_hygiene_resolver_cmd). The key is known so that a line of an earlier version is " +
+      "no unknown key; templating it would invite a line that does nothing.",
+  },
   {
     key: "hygiene.dedup_threshold",
     reason:

@@ -304,6 +304,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
       lines.push(`device settings written to ${config.path}:`);
       for (const line of config.written) lines.push(`  ${line}`);
     }
+    lines.push(...renderCommands(outcome.settings.commands));
   }
   if (outcome.held_back > 0) {
     lines.push(
@@ -402,6 +403,15 @@ function renderWaiting({
   ];
 }
 
+/** The commands the vault names: none is copied, and the owner sets one on this machine. */
+function renderCommands(names: ReadonlyArray<string>): string[] {
+  return names.map(
+    (name) =>
+      `${name} of this vault names a command and was not copied: a command counts only from this ` +
+      `machine's own configuration. To run one here: o2b brain settings set ${name} "<command>"`,
+  );
+}
+
 /** The migration result as text. */
 export function renderMigration(result: MigrationResult): string {
   const out = [
@@ -471,6 +481,7 @@ export function renderMigration(result: MigrationResult): string {
           `device settings this machine's config already sets, kept: ${config.kept.join(", ")}`,
         );
       }
+      out.push(...renderCommands(settings.commands));
       if (settings.unknown.length > 0) {
         out.push(
           `_brain.yaml keys with no classification, not imported: ${settings.unknown.join(", ")}`,

@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { machineCommand, type MachineCommand } from "../../src/core/paths/index.ts";
 import { runJsonCommandBridge } from "../../src/core/reliability/command-bridge.ts";
 
 /**
@@ -19,13 +20,13 @@ import { runJsonCommandBridge } from "../../src/core/reliability/command-bridge.
  * under `cmd.exe` on Windows, which has no `cat`; `more` is its built-in
  * pass-through (it appends a CRLF, which JSON.parse ignores).
  */
-const ECHO_STDIN = process.platform === "win32" ? "more" : "cat";
+const ECHO_STDIN = machineCommand(process.platform === "win32" ? "more" : "cat")!;
 
 describe("runJsonCommandBridge", () => {
   test("skips when the command is undefined or blank", () => {
     expect(runJsonCommandBridge(undefined, { a: 1 })).toEqual({ status: "skipped" });
-    expect(runJsonCommandBridge("", { a: 1 })).toEqual({ status: "skipped" });
-    expect(runJsonCommandBridge("   ", { a: 1 })).toEqual({ status: "skipped" });
+    expect(runJsonCommandBridge("" as MachineCommand, { a: 1 })).toEqual({ status: "skipped" });
+    expect(runJsonCommandBridge("   " as MachineCommand, { a: 1 })).toEqual({ status: "skipped" });
   });
 
   test("runs the command, passes input JSON on stdin, parses stdout JSON", () => {
@@ -37,22 +38,22 @@ describe("runJsonCommandBridge", () => {
   });
 
   test("reports error with exit status on non-zero exit", () => {
-    const result = runJsonCommandBridge("exit 3", {});
+    const result = runJsonCommandBridge(machineCommand("exit 3"), {});
     expect(result).toEqual({ status: "error", detail: "command exited 3" });
   });
 
   test("labels error details when a label is supplied", () => {
-    const result = runJsonCommandBridge("exit 2", {}, { label: "judge command" });
+    const result = runJsonCommandBridge(machineCommand("exit 2"), {}, { label: "judge command" });
     expect(result).toEqual({ status: "error", detail: "judge command exited 2" });
   });
 
   test("reports error on malformed stdout JSON instead of throwing", () => {
-    const result = runJsonCommandBridge("echo not-json", {});
+    const result = runJsonCommandBridge(machineCommand("echo not-json"), {});
     expect(result.status).toBe("error");
   });
 
   test("reports error on timeout instead of hanging or throwing", () => {
-    const result = runJsonCommandBridge("sleep 5", {}, { timeoutMs: 100 });
+    const result = runJsonCommandBridge(machineCommand("sleep 5"), {}, { timeoutMs: 100 });
     expect(result.status).toBe("error");
   });
 

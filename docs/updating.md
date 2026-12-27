@@ -69,6 +69,85 @@ package. The system does not let a running program be replaced, so the package
 manager may stop at `o2b-forward.exe` or leave the old one, and an update
 beneath an open session has not been tried there.
 
+## Upgrading from 2.7.0
+
+Two things can need a step, each only when you use it.
+
+### A command that decides contested facts
+
+The command that decides contested facts, `hygiene.resolver_cmd`, counts from
+the configuration of this machine alone. A line in the settings of a brain no
+longer does. Nothing moves it for you.
+
+You have something to do only when you set this command on purpose, or when
+`o2b brain doctor` names one:
+
+1. Run `o2b brain doctor`. It names a line of the brain that sets
+   `hygiene.resolver_cmd`, and the line `brain_hygiene_resolver_cmd` of this
+   machine's configuration, with the file and the line number.
+2. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
+   The move of a machine to the brain store could write one in an earlier
+   version, and it looks like a line written by hand.
+3. If you want the command to run, look at what the doctor names, then type it
+   once on each machine that should run it:
+   `o2b brain settings set hygiene.resolver_cmd "<command>"`. A command with
+   arguments is one text, so keep the quotes. A machine whose configuration has
+   the line you want already needs nothing. Where the configuration holds
+   another command, the call fails, names the line and writes nothing: change or
+   delete that line first.
+4. When every machine is done, the line in `Brain/_brain.yaml` can go.
+
+Until then contested facts wait for review, and `o2b brain hygiene` says so.
+Details: [Commands a setting names](cli-reference.md#commands-a-setting-names).
+
+### Secrets are confirmed on each machine
+
+The commands a stored secret may be handed to, the variable it is handed in and
+its stored value are confirmed on each machine now. You have something to do
+only when you use `o2b brain secret run` or the tool `brain_secrets` with `run`,
+and your secrets lie in the vault, or this machine ever took any of its state
+over from one:
+
+1. Run `o2b brain secret list`. It shows each secret with its variable, its
+   allowed commands and `confirmed here: yes` or `no`.
+2. Look at the ones that say `no`, then type for each
+   `o2b brain secret confirm <name>`. It is
+   [the owner's command](cli-reference.md#the-owners-commands).
+3. Do the same on every machine that runs commands with them.
+
+What you set on a machine is confirmed there. What you import is confirmed when
+it is your own call, at your terminal or with `--as-owner`; an import an agent
+runs is stored and waits for your confirmation. Either prints each entry with
+its variable and its commands. A machine that began with the brain store and
+never took state over from a vault has nothing to do.
+
+Whatever changes a secret elsewhere asks once more: another variable, another
+list of commands and another value. So when you replace a key on one machine,
+confirm it again on every other machine that shares the vault and runs commands
+with it. A vault that moved to another folder asks again too. `$secret:`
+references in the configuration work as before. The record is a file of the
+machine, `confirmed-secrets.json` in the state folder, and goes with no vault,
+store or backup. Where the state folder itself lies inside the vault or the
+brain store, for example when your home folder is the vault, nothing can be
+confirmed and no command can be started with a secret; `o2b brain secret set`
+says so. Move the state folder out with `XDG_STATE_HOME` (`LOCALAPPDATA` on
+Windows). The same holds while the configured place of the brain store is
+refused; then correct `store_root` or `OPEN_SECOND_BRAIN_STORE_ROOT`.
+
+A secret in a variable that steers a shell, a loader or a runtime cannot be
+confirmed or used. These are single names such as `PATH`, `HOME`, `PAGER`,
+`NODE_OPTIONS` and `TAR_OPTIONS`; names that begin with `LD_`, `DYLD_`, `BASH_`,
+`BUN_`, `CARGO_BUILD_`, `CARGO_TARGET_`, `COR_PROFILER`, `CORECLR_`, `GIT_`,
+`LUA_INIT`, `NPM_CONFIG_`, `PERL5`, `PYTHON` or `XDG_`, unless they end in
+`_TOKEN`, `_PASSWORD`, `_KEY` or `_SECRET`; and names that end in `_ASKPASS`,
+`_CMD`, `_COMMAND`, `_PAGER`, `_EDITOR` or `_BROWSER`. Store it under another
+variable with `o2b brain secret set <name> --env-var <OTHER>`, and give the value
+and the allowed commands (`--allow`) again, since no command shows a stored
+value. A bundle of an earlier version that holds such a secret imports the
+others, names it and exits 1; the bundle still holds it.
+
+`brain_secrets` with `run` answers at local reach only.
+
 ## Upgrading to 2.7.0
 
 Do the steps under "After the update" in the entry of this release in

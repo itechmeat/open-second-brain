@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../paths/index.ts";
+import { TRANSPORT_REACH, type MachineCommand } from "../../paths/index.ts";
 import { loadNormalizedContinuityRecords } from "../../audit/continuity/read-model.ts";
 import type { ContinuityRecord } from "../../audit/continuity/types.ts";
 import type { RecallInjectDecision, RecallResultSet } from "../recall-types.ts";
@@ -176,7 +176,7 @@ export interface BenchRunOptions {
    */
   readonly recallFloor?: number;
   /** Optional external judge command (config bench_judge_cmd). */
-  readonly judgeCmd?: string;
+  readonly judgeCmd?: MachineCommand;
   /**
    * The suite loader's conversion receipt, threaded through to the
    * report family - for LongMemEval, how many abstention questions the

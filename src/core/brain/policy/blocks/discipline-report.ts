@@ -18,6 +18,7 @@
 
 import type { DisciplineReportConfig } from "../../types.ts";
 import { describe } from "../../../text/index.ts";
+import { kindOf } from "../field-checks.ts";
 import { hasBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "discipline_report";
@@ -40,7 +41,7 @@ export function parseDisciplineReportBlock(
   if (!hasBlock(ctx.obj, BLOCK, ctx.keys)) return undefined;
   const dr = ctx.obj[BLOCK];
   if (typeof dr !== "object" || dr === null || Array.isArray(dr)) {
-    warn(ctx, `${BLOCK}: must be a map of keys; got ${describe(dr)} — ${IGNORED}`);
+    warn(ctx, `${BLOCK}: must be a map of keys; got ${kindOf(dr)} — ${IGNORED}`);
     return undefined;
   }
 

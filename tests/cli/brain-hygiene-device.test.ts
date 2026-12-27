@@ -14,6 +14,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolverLine } from "../helpers/resolver-command.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
@@ -57,11 +58,8 @@ test("hygiene apply appends the resolved claim to this device's claim shard", as
   };
   const script = join(resolverDir, "resolver.mjs");
   writeFileSync(script, `console.log(${JSON.stringify(JSON.stringify(verdicts))});\n`);
-  const brainYaml = join(vault, "Brain", "_brain.yaml");
-  writeFileSync(
-    brainYaml,
-    `${readFileSync(brainYaml, "utf8")}hygiene:\n  resolver_cmd: '"${process.execPath}" "${script}"'\n`,
-  );
+  const machineConfig = join(resolverDir, "config.yaml");
+  writeFileSync(machineConfig, resolverLine(`"${process.execPath}" "${script}"`));
 
   const r = await runCli(
     [
@@ -76,7 +74,7 @@ test("hygiene apply appends the resolved claim to this device's claim shard", as
       finding.id,
       "--json",
     ],
-    { env: { O2B_DEVICE_ID: DEVICE } },
+    { env: { O2B_DEVICE_ID: DEVICE, OPEN_SECOND_BRAIN_CONFIG: machineConfig } },
   );
   expect(r.returncode).toBe(0);
   const shard = join(vault, "Brain", "truth", `claims.${DEVICE}.jsonl`);

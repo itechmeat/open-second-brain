@@ -11,14 +11,19 @@ export {
   keyPath,
   tokenStorePath,
   listSecrets,
+  listSecretsHere,
   setSecret,
+  confirmSecret,
+  confirmationBlocked,
+  confirmCall,
+  SecretRefusedError,
   removeSecret,
   lockSecretKeyfile,
   unlockSecretKeyfile,
   unwrapSecretKeyfile,
   storeLockedForThisProcess,
 } from "./store.ts";
-export { runWithSecret, SecretExecDeniedError } from "./exec.ts";
+export { requireStartableSecret, runWithSecret, SecretExecDeniedError } from "./exec.ts";
 export {
   exportSecretBundle,
   importSecretBundle,

@@ -181,6 +181,37 @@ function inRanges(numbers: ReadonlyArray<number>): string {
   return runs.map(([first, last]) => (first === last ? `${first}` : `${first}-${last}`)).join(", ");
 }
 
+/** A command the settings of the brain name, which no machine takes from there. */
+export const COMMAND_IN_BRAIN_CODE = "command-in-brain-settings";
+/** A command this machine's configuration names, whoever wrote the line. */
+export const COMMAND_IN_MACHINE_CONFIG_CODE = "command-in-machine-config";
+
+/**
+ * The lines that name a command. One in the settings of the brain is a
+ * warning: it does nothing, and its user may believe it runs. The line of
+ * this machine is no fault and cannot be told from one an earlier version
+ * copied, so it stands in the uncertain stream, as does a line of a settings
+ * file the store took the place of. The configuration of this machine is not
+ * spoken of below local reach.
+ */
+export const machineCommandCheck: StoreSideDoctorCheck = {
+  failSoft: true,
+  run(ctx, { issues, uncertain }) {
+    const { vault, configPath, commandsInFile } = ctx;
+    for (const found of ctx.policy.commandFindings(vault, configPath, commandsInFile)) {
+      const { path, message } = found;
+      // The check of the settings in force reports that they cannot be read.
+      if (found.unreadable && found.of === "brain" && found.inForce) continue;
+      if (found.of === "machine") {
+        if (withholdsPrivate(ctx)) continue;
+        uncertain.push({ code: COMMAND_IN_MACHINE_CONFIG_CODE, path, message });
+      } else if (found.inForce) {
+        issues.push({ severity: "warning", code: COMMAND_IN_BRAIN_CODE, path, message });
+      } else uncertain.push({ code: COMMAND_IN_BRAIN_CODE, path, message });
+    }
+  },
+};
+
 /** The code of {@link declaredPatternCheck}. */
 export const REDACTION_PATTERN_UNUSABLE_CODE = "redaction-pattern-unusable";
 

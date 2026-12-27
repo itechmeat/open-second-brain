@@ -15,6 +15,7 @@ import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import { resolverLine } from "../helpers/resolver-command.ts";
 import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 const DEVICE = "laptop-7";
@@ -60,13 +61,10 @@ test("brain_hygiene apply appends the resolved claim to this device's claim shar
   };
   const script = join(resolverDir, "resolver.mjs");
   writeFileSync(script, `console.log(${JSON.stringify(JSON.stringify(verdicts))});\n`);
-  const brainYaml = join(vault, "Brain", "_brain.yaml");
-  writeFileSync(
-    brainYaml,
-    `${readFileSync(brainYaml, "utf8")}hygiene:\n  resolver_cmd: '"${process.execPath}" "${script}"'\n`,
-  );
+  const machineConfig = join(resolverDir, "config.yaml");
+  writeFileSync(machineConfig, resolverLine(`"${process.execPath}" "${script}"`));
 
-  const server = new MCPServer({ vault, configPath: null });
+  const server = new MCPServer({ vault, configPath: machineConfig });
   await server.handleRequest({
     jsonrpc: JSONRPC_VERSION,
     id: 1,

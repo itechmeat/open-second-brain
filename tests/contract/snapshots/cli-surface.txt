@@ -554,7 +554,7 @@ brain tiers
   summary Check, restore, or accept identity-field drift
   flag --json boolean inherited
 brain secret
-  summary Capability-gated secret custody: set, list, rm, run, lock, unlock, unwrap, export, import
+  summary Capability-gated secret custody: set, list, confirm, rm, run, lock, unlock, unwrap, export, import
   flag --json boolean inherited
 brain maintenance
   summary Quiet-window, lease-guarded heavy maintenance lane

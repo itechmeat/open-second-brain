@@ -1,3 +1,4 @@
+import { machineCommand, type MachineCommand } from "../../../src/core/paths/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * External conflict resolution over the command bridge
@@ -72,7 +73,7 @@ function conflictFindings() {
 }
 
 /** Write a resolver script answering every conflict with one action. */
-function resolverCmd(action: string): string {
+function resolverCmd(action: string): MachineCommand {
   const script = join(vault, "resolver.ts");
   writeFileSync(
     script,
@@ -86,7 +87,7 @@ function resolverCmd(action: string): string {
     ].join("\n"),
     "utf8",
   );
-  return `bun ${script}`;
+  return machineCommand(`bun ${script}`)!;
 }
 
 describe("resolveConflictFindings", () => {
@@ -125,7 +126,7 @@ describe("resolveConflictFindings", () => {
     const findings = conflictFindings();
     const resolved = resolveConflictFindings(vault, findings, {
       resolveConflict,
-      resolverCmd: "exit 7",
+      resolverCmd: machineCommand("exit 7"),
     });
     expect(resolved[0]?.proposed_action).toBe("review");
     expect(String(resolved[0]?.evidence["resolver_error"])).toContain("exited 7");
@@ -133,7 +134,7 @@ describe("resolveConflictFindings", () => {
 
   test("the awaited form gives the findings of the synchronous one", async () => {
     const findings = conflictFindings();
-    for (const command of [undefined, resolverCmd("supersede"), "exit 7"]) {
+    for (const command of [undefined, resolverCmd("supersede"), machineCommand("exit 7")]) {
       // eslint-disable-next-line no-await-in-loop
       const awaited = await resolveConflictFindingsAwaited(vault, findings, {
         resolveConflict: runJsonCommandBridgeAwaited,

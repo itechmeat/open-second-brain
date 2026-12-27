@@ -47,7 +47,12 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "keyPath",
       "tokenStorePath",
       "listSecrets",
+      "listSecretsHere",
       "setSecret",
+      "confirmSecret",
+      "confirmationBlocked",
+      "confirmCall",
+      "SecretRefusedError",
       "removeSecret",
       "lockSecretKeyfile",
       "unlockSecretKeyfile",
@@ -57,7 +62,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./owner-copy.ts": { values: ["copyOwnerOnly", "ensureOwnerOnlyRoot"], types: [] },
-  "./exec.ts": { values: ["runWithSecret", "SecretExecDeniedError"], types: [] },
+  "./exec.ts": {
+    values: ["requireStartableSecret", "runWithSecret", "SecretExecDeniedError"],
+    types: [],
+  },
   "./bundle.ts": {
     values: [
       "exportSecretBundle",
@@ -106,7 +114,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./context.ts": { values: [], types: ["OwnerProtection", "SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 52;
+const VALUE_COUNT = 58;
 const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */

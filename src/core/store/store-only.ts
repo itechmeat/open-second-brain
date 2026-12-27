@@ -55,6 +55,7 @@ import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { isPathInsideResolved, lookAtDirectory, VaultUnexaminableError } from "../fs/index.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { streamRefs } from "./digest-streams.ts";
+import { readStreamRecords } from "./read/stream-read.ts";
 import { listShards } from "./shard-list.ts";
 import { inspectStore } from "./store-inspect.ts";
 import type { ReadableStore } from "./store-handle.ts";
@@ -807,6 +808,21 @@ export function isStoreOnly(
   options: StoreOnlyOptions = {},
 ): boolean {
   return storeOnlyMode(context, options).storeOnly;
+}
+
+/**
+ * Whether a shared setting of the store at `root` may hold one of `fields`:
+ * `true` too when the records cannot be read in full. A cheap look for a
+ * caller that opens the reader of the settings only where there is something
+ * to say; a record another one replaced counts as well.
+ */
+export function storedSettingMayHold(root: string, fields: ReadonlyArray<string>): boolean {
+  const store = inspectStore(root);
+  if (store === null || !store.partitions.has("shared")) return true;
+  const { records, unreadable } = readStreamRecords(store.root, "shared", { stream: "settings" });
+  if (unreadable.length > 0) return true;
+  const texts = records.map(({ body }) => JSON.stringify(body));
+  return fields.some((field) => texts.some((text) => text.includes(field)));
 }
 
 /**

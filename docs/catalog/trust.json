@@ -199,6 +199,8 @@
         "Keeps values AES-256-GCM encrypted in a 0600 `secrets.json` beside a 0600 keyfile, in vault or device state",
         "Takes a value from stdin or `--from-env`, never from the command line",
         "Injects a secret as its env var into a command its glob allowlist matches (`secret run`), redacting output",
+        "Runs a command only where this machine set the secret or its owner confirmed it (`secret confirm`)",
+        "Refuses a variable that steers a shell, a loader or a runtime, such as `PATH` or `NODE_OPTIONS`",
         "Wraps the keyfile under a scrypt passphrase on the first `unlock`; `unwrap` writes the raw key back",
         "Exports every entry as one passphrase-encrypted bundle and restores it (`secret export`, `secret import`)",
         "Resolves `$secret:NAME` config references from the store first, then the environment; a locked entry raises",
@@ -209,7 +211,7 @@
         "Does not protect against root or same-user processes on the host; there is no daemon or hardware key",
         "A lost passphrase or keyfile leaves stored values unreadable; there is no recovery",
         "Keeping the state directory out of a file-sync folder is left to the operator; only git exclusion is written",
-        "The MCP tool can only list secrets and run allowlisted commands"
+        "The MCP tool can only list secrets and, at local reach, run allowlisted commands of confirmed ones"
       ],
       "surfaces": {
         "cli": ["brain secret", "secrets list", "secrets status"],

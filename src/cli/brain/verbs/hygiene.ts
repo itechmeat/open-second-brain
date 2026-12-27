@@ -10,7 +10,8 @@ import { defaultConfigPath } from "../../../core/config.ts";
  *
  * Scan is read-only; apply executes only explicitly selected finding
  * ids, and review findings never execute. The conflict resolver
- * command comes from `_brain.yaml` (`hygiene.resolver_cmd`) only.
+ * command (`hygiene.resolver_cmd`) comes from this machine's own
+ * configuration only; one the brain names is not run, and said once.
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
@@ -25,7 +26,7 @@ import { HYGIENE_DETECTOR_IDS, isHygieneDetectorId } from "../../../core/paths/i
 import type { HygieneDetectorId } from "../../../core/paths/index.ts";
 import { runJsonCommandBridge } from "../../../core/reliability/command-bridge.ts";
 import { oneRecoveryPointGate } from "../../../core/snapshots/snapshot-gate.ts";
-import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
+import { readBrainCommand } from "../../../core/brain/policy/config-exports.ts";
 import {
   brainVerbContext,
   parse,
@@ -64,12 +65,14 @@ function scanReport(
     configPath,
     operations,
   });
-  let resolverCmd: string | undefined;
-  try {
-    resolverCmd = loadBrainConfig(vault, configPath).hygiene?.resolver_cmd;
-  } catch {
-    resolverCmd = undefined;
-  }
+  // The resolver judges conflicts alone: without one there is nothing to run or to say.
+  if (!report.findings.some(({ detector }) => detector === "conflicts")) return report;
+  const { command: resolverCmd, notice } = readBrainCommand(
+    "hygiene.resolver_cmd",
+    vault,
+    configPath,
+  );
+  if (notice !== null) process.stderr.write(`${notice}\n`);
   if (resolverCmd === undefined) return report;
   return Object.freeze({
     ...report,

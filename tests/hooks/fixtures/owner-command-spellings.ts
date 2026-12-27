@@ -18,6 +18,7 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "brain", "standing-rules", "clear"],
   ["o2b", "brain", "redaction", "add", "acme"],
   ["o2b", "brain", "redaction", "remove", "1"],
+  ["o2b", "brain", "secret", "confirm"],
   ["o2b", "dream", "queue", "approve"],
   ["o2b", "dream", "queue", "reject"],
   ["o2b", "brain", "schema", "apply", "--adopt-unattested"],

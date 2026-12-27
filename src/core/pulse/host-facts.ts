@@ -5,6 +5,8 @@
  * its next call. Types only: this file loads nothing.
  */
 
+import type { MachineCommand } from "../paths/index.ts";
+
 /** The host facts of the board; each function takes a `Pick` of what it uses. */
 export interface PulseHostFacts {
   /** The environment of the call. */
@@ -22,7 +24,7 @@ export interface PulseHostFacts {
   /** The machine config at `configPath`; throws when it cannot be read. */
   readonly config: (configPath?: string) => { readonly data: Readonly<Record<string, string>> };
   /** The change command, `undefined` when none is set; throws when the config cannot be read. */
-  readonly pulseCommand: (configPath?: string) => string | undefined;
+  readonly pulseCommand: (configPath?: string) => MachineCommand | undefined;
   /** The time limit of a run of the change command; an ignored value goes to `onIgnored`. */
   readonly pulseCommandTimeoutMs: (
     configPath?: string,

@@ -16,6 +16,7 @@
  * and the validation of the verdicts' shape.
  */
 
+import type { MachineCommand } from "../../paths/index.ts";
 import type {
   JsonCommandBridgeOptions,
   JsonCommandBridgeResult,
@@ -25,7 +26,7 @@ import type { BenchJudgeInput, BenchQuestionResult, BenchReport } from "./types.
 
 /** The call of the configured judge command, which host code runs. */
 export type JudgeCommand = (
-  command: string | undefined,
+  command: MachineCommand | undefined,
   payload: unknown,
   options: JsonCommandBridgeOptions,
 ) => JsonCommandBridgeResult;
@@ -50,7 +51,7 @@ export interface JudgeOutcome {
  */
 export function runJudge(
   runCommand: JudgeCommand,
-  cmd: string | undefined,
+  cmd: MachineCommand | undefined,
   questions: ReadonlyArray<BenchQuestionResult>,
   judgeInputs?: ReadonlyMap<string, BenchJudgeInput>,
 ): JudgeOutcome {

@@ -45,6 +45,15 @@ export async function rollbackOperations(): Promise<RollbackOperations> {
   };
 }
 
+/**
+ * Add `line` to the configuration of this machine as the migration adds its
+ * settings, every other line kept as it is; answers the file.
+ */
+export async function addMachineConfigLine(line: string, configPath: string): Promise<string> {
+  const { writeDeviceSettings } = await loadDeviceConfig();
+  return writeDeviceSettings([{ line }], configPath).path;
+}
+
 /** What a removal of the legacy tree takes from its caller. */
 export async function removalOperations(): Promise<RemovalOperations> {
   return {

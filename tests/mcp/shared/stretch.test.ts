@@ -15,7 +15,7 @@
  * kill of its shell and would keep the folder of the test.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { Writable } from "node:stream";
 
@@ -29,6 +29,7 @@ import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 import { card } from "../../core/board/fixtures/projection.ts";
+import { resolverLine } from "../../helpers/resolver-command.ts";
 import { helloFor, openShared, TEST_SURROUNDINGS } from "../../helpers/shared-client.ts";
 import { makeTestStore } from "../../helpers/test-store.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -133,10 +134,7 @@ const PLACES: ReadonlyArray<Place> = [
     args: () => ({ mode: "scan" }),
     arrange: (sandbox) => {
       const resolver = standIn(sandbox, "resolver");
-      writeFileSync(
-        join(sandbox.vault, "Brain", "_brain.yaml"),
-        `schema_version: 1\nhygiene:\n  resolver_cmd: "${resolver}"\n`,
-      );
+      appendFileSync(join(sandbox.root, "config.yaml"), resolverLine(resolver));
       conflictingClaims(sandbox.vault);
     },
   },

@@ -39,6 +39,7 @@
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 
+import type { MachineCommand } from "../paths/index.ts";
 import { LockBusyError } from "../store-engine/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -336,7 +337,7 @@ type Step =
   | {
       readonly kind: "run";
       readonly queue: PulseTriggerQueue;
-      readonly command: string;
+      readonly command: MachineCommand;
       readonly timeoutMs: number;
     };
 

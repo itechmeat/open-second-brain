@@ -18,6 +18,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { machineCommand } from "../../../src/core/paths/index.ts";
 import { createCustomTaskRunner } from "../../../src/core/runtime/custom-task-host.ts";
 import type { CustomCommand, CustomTaskRunner } from "../../../src/core/upkeep/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -75,7 +76,9 @@ function command(mode: string, ...rest: ReadonlyArray<string>): string {
 
 function runnerOf(line: string, extra: Partial<CustomCommand> = {}): CustomTaskRunner {
   return createCustomTaskRunner({
-    specs: [{ name: "fx", id: "custom:fx", command: line, timeoutSeconds: 30, ...extra }],
+    specs: [
+      { name: "fx", id: "custom:fx", command: machineCommand(line)!, timeoutSeconds: 30, ...extra },
+    ],
   });
 }
 

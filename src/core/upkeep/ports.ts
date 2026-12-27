@@ -17,7 +17,7 @@ import type {
   DecisionModelQuestionsGroup,
   DecisionModelVerdictsGroup,
 } from "../decision-model/index.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { MachineCommand, PlatformDirsEnv } from "../paths/index.ts";
 import type { PolicyGroupsOf, PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
 import type {
   RulesGroupsOf,
@@ -181,7 +181,7 @@ export interface CustomTaskSettingsPort {
 export interface CustomCommand {
   readonly name: string;
   readonly id: string;
-  readonly command: string;
+  readonly command: MachineCommand;
   /** Absent = the running user's home directory. */
   readonly cwd?: string;
   readonly timeoutSeconds: number;

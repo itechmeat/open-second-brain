@@ -20,14 +20,20 @@ import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/defaults.ts";
 import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
-import { BrainConfigError, BrainSettingsUnreadableError } from "../../../src/core/paths/index.ts";
+import {
+  BrainConfigError,
+  BrainSettingsUnreadableError,
+  machineCommand,
+} from "../../../src/core/paths/index.ts";
 import {
   brainConfigUnreadableReport,
   loadBrainConfig,
   loadBrainConfigDetailed,
   loadMaintenanceConfigSafe,
+  readBrainCommand,
 } from "../../../src/core/brain/policy/load.ts";
 import {
+  commandSettingsInStore,
   readBrainSettingsFromStore,
   readRawBrainSettingsFromStore,
   STORE_SETTINGS_SOURCE,
@@ -123,7 +129,6 @@ describe("brain settings without _brain.yaml", () => {
     env = makeStoreEnv("o2b-settings-device-", { legacyTree: false, configureVault: false });
     // A shared record for a device key is ignored: it would force one machine's value on all.
     setShared(env, brainSettingKey("snapshots", "retention_count"), 3);
-    setShared(env, brainSettingKey("hygiene", "resolver_cmd"), "./shared.sh");
     // discipline_report is shared except its timezone, which is per machine.
     setShared(env, brainSettingKey("discipline_report", "enabled"), true);
     setShared(env, brainSettingKey("discipline_report", "watched_paths"), ["src"]);
@@ -133,12 +138,10 @@ describe("brain settings without _brain.yaml", () => {
     );
     appendFileSync(
       env.configPath,
-      'brain_snapshots_retention_count: 12\nbrain_hygiene_resolver_cmd: "./resolve.sh"\n' +
-        'brain_discipline_report_timezone: "true"\n',
+      "brain_snapshots_retention_count: 12\n" + 'brain_discipline_report_timezone: "true"\n',
     );
     const read = readBrainSettingsFromStore({ configPath: env.configPath });
     expect(read.config.snapshots.retention_count).toBe(12);
-    expect(read.config.hygiene?.resolver_cmd).toBe("./resolve.sh");
     // The JSON string stays a string even though it looks like a boolean.
     expect(read.config.discipline_report).toEqual({
       enabled: true,
@@ -146,6 +149,24 @@ describe("brain settings without _brain.yaml", () => {
       watched_paths: ["src"],
       known_agents: ["claude"],
     });
+  });
+
+  test("a command is no part of the settings, whoever names it", () => {
+    env = makeStoreEnv("o2b-settings-command-", { legacyTree: false, configureVault: false });
+    setShared(env, brainSettingKey("hygiene", "resolver_cmd"), "./shared.sh");
+    setShared(env, brainSettingKey("hygiene"), { dedup_threshold: 0.9, resolver_cmd: "./b.sh" });
+    appendFileSync(env.configPath, 'brain_hygiene_resolver_cmd: "./resolve.sh"\n');
+    expect(readBrainSettingsFromStore({ configPath: env.configPath }).config.hygiene).toEqual({
+      dedup_threshold: 0.9,
+    });
+    expect(readBrainCommand("hygiene.resolver_cmd", null, env.configPath)).toEqual({
+      command: machineCommand("./resolve.sh"),
+      notice: null,
+    });
+    // The record of a removed field names nothing.
+    unsetShared(env, brainSettingKey("hygiene", "resolver_cmd"));
+    unsetShared(env, brainSettingKey("hygiene"));
+    expect(commandSettingsInStore(env.configPath)).toEqual([]);
   });
 
   test("a config line for a shared field of a device block is ignored", () => {

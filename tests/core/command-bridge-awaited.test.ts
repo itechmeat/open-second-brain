@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { machineCommand } from "../../src/core/paths/index.ts";
 import {
   awaitCommand,
   runJsonCommandBridge,
@@ -24,7 +25,7 @@ const SOON_MS = 5_000;
 const OUTPUT_LIMIT_BYTES = 1024 * 1024;
 
 /** A command line that takes five seconds, on every system. */
-const FIVE_SECONDS = `"${process.execPath}" -e "setTimeout(() => {}, 5000)"`;
+const FIVE_SECONDS = machineCommand(`"${process.execPath}" -e "setTimeout(() => {}, 5000)"`)!;
 
 /** A command line that prints `bytes` bytes on `stream`. */
 function printing(bytes: number, stream: "stdout" | "stderr"): string {
@@ -45,7 +46,8 @@ describe("runJsonCommandBridgeAwaited", () => {
     ["output past the limit", printing(OUTPUT_LIMIT_BYTES + 1, "stdout"), {}],
     ["error output past the limit", printing(OUTPUT_LIMIT_BYTES + 1, "stderr"), {}],
     ["output within the limit", printing(300, "stdout"), {}],
-  ])("answers what the synchronous form answers: %s", async (_name, command, options) => {
+  ])("answers what the synchronous form answers: %s", async (_name, line, options) => {
+    const command = machineCommand(line);
     const input = { questions: [1, 2] };
     const awaited = await runJsonCommandBridgeAwaited(command, input, options);
     expect(awaited).toEqual(runJsonCommandBridge(command, input, options));
@@ -114,7 +116,7 @@ describe.skipIf(process.platform === "win32")("a process the command left behind
     const late = join(mkTemp("o2b-await-command-"), "late");
     const asked = performance.now();
     const result = await runJsonCommandBridgeAwaited(
-      leaving(late, "sleep 30"),
+      machineCommand(leaving(late, "sleep 30")),
       {},
       {
         timeoutMs: LIMIT_MS,
@@ -130,7 +132,7 @@ describe.skipIf(process.platform === "win32")("a process the command left behind
     const late = join(mkTemp("o2b-await-command-"), "late");
     const asked = performance.now();
     const result = await runJsonCommandBridgeAwaited(
-      leaving(late, "echo '[1]'"),
+      machineCommand(leaving(late, "echo '[1]'")),
       {},
       {
         timeoutMs: LIMIT_MS,
@@ -145,7 +147,7 @@ describe.skipIf(process.platform === "win32")("a process the command left behind
   test("a command that ignores a polite stop is ended too", async () => {
     const pidFile = join(mkTemp("o2b-await-command-"), "pid");
     await runJsonCommandBridgeAwaited(
-      `trap '' TERM; echo $$ > '${pidFile}'; while :; do sleep 0.1; done`,
+      machineCommand(`trap '' TERM; echo $$ > '${pidFile}'; while :; do sleep 0.1; done`),
       {},
       { timeoutMs: LIMIT_MS },
     );

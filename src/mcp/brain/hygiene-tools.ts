@@ -22,8 +22,8 @@ import { callerEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
  *
  * One tool, four modes:
  *   - `scan` (default): read-only digest of detector findings, with
- *     resolver verdicts attached when the operator configured
- *     `hygiene.resolver_cmd` in `_brain.yaml`;
+ *     resolver verdicts attached when this machine's configuration names
+ *     a resolver (`hygiene.resolver_cmd`);
  *   - `apply`: execute an explicit plan selected by finding ids -
  *     ids are REQUIRED, a bare apply never runs everything blindly;
  *   - `refresh`: the targeted-recompile path for stale derived pages
@@ -34,9 +34,10 @@ import { callerEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
  *     the archive can never make a withheld source more reachable than
  *     the digest that names it.
  *
- * The resolver command comes exclusively from operator config - it is
- * never accepted as a tool argument, so an MCP caller cannot make this
- * server execute an arbitrary command.
+ * The resolver command comes exclusively from the configuration of this
+ * machine - never from a tool argument and never from the settings of the
+ * brain. One the brain names is not run, and the answer says so
+ * as `resolver_notice`.
  */
 
 import { isAbsolute } from "node:path";
@@ -122,17 +123,6 @@ function coerceStringArray(args: Record<string, unknown>, key: string): string[]
   return raw;
 }
 
-function resolverCmdFromConfig(
-  vault: string,
-  { loadBrainConfig }: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
-): string | undefined {
-  try {
-    return loadBrainConfig(vault, defaultConfigPath()).hygiene?.resolver_cmd;
-  } catch {
-    return undefined; // a broken config never blocks a read-only scan
-  }
-}
-
 /** What one scan reads by: the caller's view, and the records counted through it. */
 interface CallerSight {
   readonly view: ArtifactRefView;
@@ -149,10 +139,15 @@ async function scanWithResolver(
     runHygieneScan,
     resolveConflictFindingsAwaited,
   }: Pick<UpkeepHygieneScanGroup, "runHygieneScan" | "resolveConflictFindingsAwaited">,
-  settings: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
+  { readBrainCommand }: Pick<PolicySettingReadsGroup, "readBrainCommand">,
   /** The findings an apply names; null for a scan, which shows them all. */
   selected: ReadonlyArray<string> | null,
-): Promise<{ readonly report: HygieneScanReport; readonly view: ArtifactRefView }> {
+): Promise<{
+  readonly report: HygieneScanReport;
+  readonly view: ArtifactRefView;
+  /** Why no resolver ran although one is named somewhere, or null. */
+  readonly resolverNotice: string | null;
+}> {
   const vault = ctx.vault;
   const scan = ({ view, operations }: CallerSight): HygieneScanReport =>
     runHygieneScan(vault, {
@@ -169,13 +164,17 @@ async function scanWithResolver(
   const sight = await sightOfNow();
   const view = sight.view;
   const report = scan(sight);
-  const resolverCmd = resolverCmdFromConfig(vault, settings);
-  if (resolverCmd === undefined) return { report, view };
   // The resolver judges conflicts alone. An apply that names none does not
   // wait for it, so nothing changes between its scan and its first action.
   const judged = ({ id, detector }: HygieneFinding): boolean =>
     detector === "conflicts" && (selected === null || selected.includes(id));
-  if (!report.findings.some(judged)) return { report, view };
+  if (!report.findings.some(judged)) return { report, view, resolverNotice: null };
+  const { command: resolverCmd, notice } = readBrainCommand(
+    "hygiene.resolver_cmd",
+    vault,
+    ctx.configPath ?? defaultConfigPath(),
+  );
+  if (resolverCmd === undefined) return { report, view, resolverNotice: notice };
   const resolved = await resolveConflictFindingsAwaited(vault, report.findings, {
     resolverCmd,
     resolveConflict: runJsonCommandBridgeAwaited,
@@ -191,7 +190,11 @@ async function scanWithResolver(
   const findings = current.findings.map(
     (finding) => verdicts.get(JSON.stringify(finding)) ?? finding,
   );
-  return { report: Object.freeze({ ...current, findings }), view: sightNow.view };
+  return {
+    report: Object.freeze({ ...current, findings }),
+    view: sightNow.view,
+    resolverNotice: null,
+  };
 }
 
 /**
@@ -531,7 +534,11 @@ async function toolBrainHygiene(
   // Loaded before the scan: a load after it would let another program change a
   // page between the last look and the first action.
   const applying = mode === "apply" ? await openApply() : null;
-  const { report: scanned, view } = await scanWithResolver(
+  const {
+    report: scanned,
+    view,
+    resolverNotice,
+  } = await scanWithResolver(
     ctx,
     detectors,
     now,
@@ -574,6 +581,15 @@ async function toolBrainHygiene(
       ? kept
       : kept.map((finding) => withShownEvidence(finding, sourceRefShown(ctx)));
   const report: HygieneScanReport = Object.freeze({ ...scanned, findings });
+  // Said beside a conflict the caller is shown, and nowhere else: a sentence
+  // about one that was withheld would tell that it is there.
+  const notice =
+    resolverNotice !== null &&
+    kept.some(
+      ({ id, detector }) => detector === "conflicts" && (applying === null || ids?.includes(id)),
+    )
+      ? { resolver_notice: resolverNotice }
+      : {};
 
   if (applying === null) {
     // Optional decision-model verdicts on the visible dedup findings
@@ -607,6 +623,7 @@ async function toolBrainHygiene(
           : annotated.map((a) => ({ ...findingView(ctx.vault, a.item), ...verdictFields(a) })),
       errors: report.errors.map((row) => errorRowForCaller(ctx, row)),
       link_integrity: await linkIntegrityView(ctx),
+      ...notice,
     };
   }
 
@@ -659,6 +676,7 @@ async function toolBrainHygiene(
     matched: plan.selected.length,
     changed: result.applied.length,
     errors: result.errors.map((row) => errorRowForCaller(ctx, row)),
+    ...notice,
   };
 }
 

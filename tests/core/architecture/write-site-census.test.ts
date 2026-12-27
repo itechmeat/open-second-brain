@@ -979,7 +979,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "or restored vault, the same custody repair the keyfile beside it gets. " +
       "`rmSync` drops this process's own staging folder of the vault-secrets " +
       "adoption (`<secrets dir>.adopt-<random suffix>`, in the device-local state), which is " +
-      "copied whole and renamed into place so the secrets folder appears complete or not at all.",
+      "copied whole and renamed into place so the secrets folder appears complete or not at all, " +
+      "and `writeFileSync` puts the empty mark of the takeover into that staging folder.",
   },
   "src/core/brain/secrets/token-store.ts": {
     categories: [C.machineArtifact],
@@ -2032,8 +2033,10 @@ const DIRECT_WRITE_ROWS = 107;
  * shared writer no more.
  * 139 -> 140: the cap sweep of the maintenance journal
  * (`src/core/upkeep/maintenance/journal.ts`) writes through the shared atomic writer.
+ * 140 -> 141: the record of the secrets confirmed on this machine
+ * (`src/core/brain/secrets/store.ts`), in the state folder of the machine.
  */
-const SHARED_HELPER_ROWS = 140;
+const SHARED_HELPER_ROWS = 141;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2368,8 +2371,9 @@ const UNSTAMPED_DIRECT_ROWS = 106;
  * 135 -> 136: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
  * 136 -> 135: a write session writes its pages through the lane page store alone.
  * 135 -> 136: the cap sweep of the maintenance journal, a record of runs and no note.
+ * 136 -> 137: the secrets confirmed on this machine, device-local, and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 136;
+const UNSTAMPED_SHARED_ROWS = 137;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

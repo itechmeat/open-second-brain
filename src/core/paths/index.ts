@@ -188,6 +188,7 @@ export {
   discoverConfigAt,
   expandTilde,
   operationConfigPath,
+  brainLinesOf,
   parseSimpleYaml,
   resolveDefaultConfigPath,
   takesConfigFlag,
@@ -212,6 +213,7 @@ export {
   isValidDeviceId,
   isWindowsReservedDeviceId,
   LESSONS_PROMOTION_SCOPES_ENV_KEY,
+  machineCommand,
   isSkillRewriteMode,
   resolveSkillRewriteMode,
   SKILL_REWRITE_MODE,
@@ -227,6 +229,7 @@ export {
 export type {
   AnswerQuoteCheckMode,
   AnswerQuoteCheckPhase,
+  MachineCommand,
   SkillRewriteMode,
 } from "./config-values.ts";
 export {

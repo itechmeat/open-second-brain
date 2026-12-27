@@ -28,6 +28,7 @@ import {
 } from "../../../src/core/brain/secrets/token-store.ts";
 import { tokenStorePath } from "../../../src/core/brain/secrets/store.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
+import { renderOutcome } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { deviceTokenStorePath } from "../../../src/core/brain/secrets/index.ts";
@@ -63,21 +64,40 @@ describe("the migration's device config", () => {
     const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
     a.write(
       "Brain/_brain.yaml",
-      "schema_version: 1\nsnapshots:\n  retention_count: 9\nhygiene:\n  resolver_cmd: ./resolve.sh\n",
+      "schema_version: 1\nsnapshots:\n  retention_count: 9\nstorage:\n  max_bytes: 5000000\n",
     );
-    appendFileSync(configPath, 'brain_hygiene_resolver_cmd: "./mine.sh"\n');
+    appendFileSync(configPath, "brain_storage_max_bytes: 9000000\n");
 
     const result = runMigration(a.vault, FAST);
     expect(result.ok).toBe(true);
     expect(result.device_config?.written).toEqual(["brain_snapshots_retention_count: 9"]);
-    expect(result.device_config?.kept).toEqual(["brain_hygiene_resolver_cmd"]);
+    expect(result.device_config?.kept).toEqual(["brain_storage_max_bytes"]);
     const text = readFileSync(configPath, "utf8");
     expect(text).toContain("brain_snapshots_retention_count: 9\n");
-    expect(text).toContain('brain_hygiene_resolver_cmd: "./mine.sh"');
-    expect(text).not.toContain("./resolve.sh");
+    expect(text).toContain("brain_storage_max_bytes: 9000000");
+    expect(text).not.toContain("5000000");
     // Switched, the setting is in force with its type, not its default.
     const { config } = readBrainSettingsFromStore({ configPath });
     expect(config.snapshots.retention_count).toBe(9);
+  });
+
+  test("a command the brain names is written to no machine config and is named in the result", () => {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
+    a.write(
+      "Brain/_brain.yaml",
+      "schema_version: 1\nsnapshots:\n  retention_count: 9\nhygiene:\n  resolver_cmd: ./resolve.sh\n",
+    );
+    const result = runMigration(a.vault, FAST);
+    expect(result.ok).toBe(true);
+    expect(result.device_config?.written).toEqual(["brain_snapshots_retention_count: 9"]);
+    expect(result.settings?.commands).toEqual(["hygiene.resolver_cmd"]);
+    expect(readFileSync(configPath, "utf8")).not.toContain("resolve");
+    const shown = renderOutcome({ mode: "migration", ...result });
+    expect(shown).toContain("o2b brain settings set hygiene.resolver_cmd");
+    expect(shown).not.toContain("./resolve.sh");
   });
 
   test("a token minted before the migration authenticates a vault-free server; a rollback hands the map back", () => {

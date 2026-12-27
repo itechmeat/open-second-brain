@@ -548,7 +548,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "imports, also imports parseFrontmatter " +
       "and Store for brain_labels/brain_tiers/brain_maintenance beside it - the handler itself " +
       "returns only secret names and run results, never a note path, title, or body. Listed for " +
-      "completeness of the file-level population rule rather than as a real disclosure.",
+      "completeness of the file-level population rule rather than as a real disclosure. Below " +
+      "local reach run is refused with a fixed sentence (SECRETS_RUN_LOCAL_ONLY) before any " +
+      "secret is looked up.",
   },
   {
     surface: "brain_artifact_get",

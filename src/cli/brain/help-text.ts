@@ -20,8 +20,8 @@ import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
-import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
-import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
+import { MACHINE_COMMAND_SETTINGS, OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
+import { OWNER_CALL_HELP, OWNER_STATEMENT_FLAG } from "../../core/store/constants.ts";
 import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
@@ -121,7 +121,7 @@ Brain verbs (observing memory):
   tune                Self-tuning recall: grid-evaluate, persist, inspect, reset
   attr                Typed-page attribute fields: assign, remove, show (schema-pack declared)
   tiers               Frontmatter tier guard: check identity-field drift, restore or accept
-  secret              Capability-gated secret custody: set, list, rm, run, lock, unlock, unwrap, export, import (use w/o exposure)
+  secret              Capability-gated secret custody: set, list, confirm, rm, run, lock, unlock, unwrap, export, import (use w/o exposure)
   maintenance         Quiet-window, lease-guarded lane (dream, reindex, bridges, clusters, custom tasks)
   audit               Render a preference's full mutation audit trail
   morning-brief       Session-start summary: top prefs, open questions, recent notes
@@ -228,6 +228,7 @@ Common flags:
 const SECRET_OP_FLAGS: Record<string, ReadonlyArray<string>> = {
   set: ["env-var", "allow", "from-env", "passphrase-from-env", "agent"],
   list: [],
+  confirm: ["agent"],
   rm: ["passphrase-from-env"],
   run: ["passphrase-from-env", "agent"],
   lock: [],
@@ -253,8 +254,13 @@ const SECRET_FLAG_USAGE: Record<string, string> = {
 /** Every op answers `--vault` and `--json`; the rest are per-op. */
 const SECRET_COMMON_FLAGS: ReadonlyArray<string> = ["vault", "json"];
 
-/** Whether `op` documents `flag` - the parse-time acceptance contract. */
+/**
+ * Whether `op` documents `flag` - the parse-time acceptance contract. The
+ * owner's statement is told in the help and not in the usage a mistake
+ * prints, which an agent reads too.
+ */
 export function secretOpAccepts(op: string, flag: string): boolean {
+  if (op === "import" && `--${flag}` === OWNER_STATEMENT_FLAG) return true;
   return SECRET_COMMON_FLAGS.includes(flag) || (SECRET_OP_FLAGS[op] ?? []).includes(flag);
 }
 
@@ -270,6 +276,7 @@ export const SECRET_VERB_USAGE =
   [
     secretOpUsage("set", "set <name>"),
     secretOpUsage("list", "list"),
+    secretOpUsage("confirm", "confirm <name>"),
     secretOpUsage("rm", "rm <name>"),
     secretOpUsage("lock", "lock"),
     secretOpUsage("unlock", "unlock"),
@@ -692,7 +699,8 @@ export const VERB_HELP: Record<string, string> = {
     "Scan is read-only: contested truth slots, near-duplicate preferences,\n" +
     "stale/orphaned derived pages, low-usefulness candidates. Apply executes\n" +
     "only explicitly selected finding ids; review findings never execute.\n" +
-    "The conflict resolver command comes from _brain.yaml (hygiene.resolver_cmd).\n",
+    "The command that resolves contested facts is one of this machine: set it here with\n" +
+    'o2b brain settings set hygiene.resolver_cmd "<command>". One a brain names is not run.\n',
   refresh:
     "usage: o2b brain refresh --stale [--vault <path>] [--dry-run] [--json]\n" +
     "Targeted recompile: re-derive stale pages from their recorded sources\n" +
@@ -874,7 +882,12 @@ export const VERB_HELP: Record<string, string> = {
     "the value. set reads the value from stdin or --from-env (never argv);\n" +
     "run injects it as the declared env var into a subprocess whose command\n" +
     "matches the allowlist declared at set time, and the captured output is\n" +
-    "redacted before it reaches the caller. Every operation lands a\n" +
+    "redacted before it reaches the caller. A secret runs a command only on a\n" +
+    "machine where it was set or confirmed: list says which are, and confirm\n" +
+    "<name> confirms its variable, its allowlist and its value as they stand\n" +
+    "and prints the first two. One changed on another machine, its value too,\n" +
+    "is confirmed again. A variable that steers a shell, a loader or a runtime\n" +
+    "(PATH, LD_PRELOAD, NODE_OPTIONS) is refused. Every operation lands a\n" +
     "no-values record in Brain/log/secret-custody/. Protects against\n" +
     "context leakage and vault sync exposure - not against root.\n" +
     "unlock wraps the keyfile under a passphrase (read from stdin or\n" +
@@ -889,10 +902,14 @@ export const VERB_HELP: Record<string, string> = {
     "authenticated against their entry metadata; names and env-var mappings\n" +
     "travel in the clear past the shared egress redactor); import restores a\n" +
     "bundle, refusing names the store already holds unless --replace is\n" +
-    "given.\n" +
+    "given. It confirms and prints what it restored where the owner makes the\n" +
+    "call, as below, and stores it unconfirmed otherwise. An entry under a\n" +
+    "refused variable is named and left in the bundle, and the call exits 1.\n" +
     "WARNING: a lost passphrase is unrecoverable - every stored value and\n" +
     "every exported bundle stays unreadable forever, and nothing recovers\n" +
-    "them.\n",
+    "them.\n" +
+    "Of confirm, and of what import confirms:\n" +
+    OWNER_CALL_HELP,
   maintenance:
     MAINTENANCE_USAGE +
     "\n" +
@@ -1048,11 +1065,14 @@ export const VERB_HELP: Record<string, string> = {
     "or by a scalar key (primary_agent). <value> is JSON when it parses (5, true,\n" +
     '["Projects/"]), else a plain string. The value is validated before it is written.\n' +
     "A setting of one machine (snapshots, storage, embeddings, decision-model endpoints)\n" +
-    "is refused with the machine-config key to set instead. Once this machine is\n" +
+    "is refused with the machine-config key to set instead. A setting that names a\n" +
+    "command (hygiene.resolver_cmd) counts from this machine's own configuration alone:\n" +
+    "set writes the command you type there, and nothing copies one a brain names. A value\n" +
+    "with spaces is one text in double quotes. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
     "authority, which an agent cannot override; before that it edits the settings file.\n" +
     "Some settings are the owner's alone, each a safety or privacy boundary:\n" +
-    `${[...OPERATOR_ONLY_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
+    `${[...OPERATOR_ONLY_SETTINGS, ...MACHINE_COMMAND_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
     "Of set and unset of these:\n" +
     OWNER_CALL_HELP,
   "migrate-store":

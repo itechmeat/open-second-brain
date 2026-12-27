@@ -1,3 +1,4 @@
+import { machineCommand } from "../../../src/core/paths/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The change command's configuration, queue and payload (design D7; spec
@@ -214,7 +215,7 @@ describe("the machine config keys", () => {
         pulse_command_timeout_ms: "100",
         pulse_command_window_ms: "0",
       });
-      expect(resolvePulseCommand(config)).toBe("render-board --now");
+      expect(resolvePulseCommand(config)).toBe(machineCommand("render-board --now"));
       expect(resolvePulseCommandTimeoutMs(config)).toBe(100);
       expect(resolvePulseCommandWindowMs(config)).toBe(0);
       writeMachineConfig(config, { pulse_command: "  " });

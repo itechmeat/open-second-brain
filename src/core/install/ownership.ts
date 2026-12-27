@@ -526,8 +526,9 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "the first write to a brain store from this machine, the first search index build while a " +
       "brain store is in use, the first failed or skipped dual write (dual-write.json), the " +
       "first pulse board call or session start that reads the board (pulse/), the first write " +
-      "staged for review while its owner asks for a report (pending-interest/), or the " +
-      "first automatic store migration attempt for a vault (auto-migration/<vault key>/)",
+      "staged for review while its owner asks for a report (pending-interest/), the " +
+      "first automatic store migration attempt for a vault (auto-migration/<vault key>/), or the " +
+      "first secret set, imported or confirmed on this machine (confirmed-secrets.json)",
     removed_by:
       "deleting that directory yourself while nothing writes to the store; locks and the clock " +
       "are recreated, the dual-write failure and skip counters the doctor reports start again " +
@@ -536,7 +537,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "session start showed the notice; deleting it by hand drops a failure's cooldown and an " +
       "unshown notice, nothing else; deleting pending-interest/ drops reports of settled writes " +
       "nobody was told of yet; deleting capture-outbox/ drops the session events in it, which " +
-      "nothing brings back",
+      "nothing brings back; deleting confirmed-secrets.json makes each secret that needs a " +
+      "confirmation here ask for it again",
     note:
       "Append locks, blob temp files, the persisted hybrid logical clock of this device and, " +
       "while a brain store is in use, the search index (index/<vault key>/ under the store id, " +
@@ -571,7 +573,9 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "an agent waits to hear of (pending-interest/<vault key>/<agent key>/: lane, a digest of " +
       "the entry's id, time and, unless private, the target path; mode 0600, removed by " +
       "a start of that agent with the reports on: once reported, or after 90 days without a " +
-      "verdict). It is never " +
+      "verdict), and the record of what a stored secret may start on this machine " +
+      "(confirmed-secrets.json: the names of the secrets, digests and times, never a value; mode " +
+      "0600). It is never " +
       "synced and never " +
       "lives inside the store, so another machine never sees a lock or a clock of this one.",
     sources: [
@@ -586,6 +590,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "src/core/board/observed-record.ts",
       "src/core/pages/render-html.ts",
       "src/core/pages/html-state.ts",
+      "src/core/brain/secrets/store.ts",
     ],
   },
   {

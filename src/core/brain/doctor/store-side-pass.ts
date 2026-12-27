@@ -44,7 +44,7 @@ import { ruleRestoreCheck, ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
 import { privacyMarkerCheck } from "./privacy-marker-check.ts";
-import { declaredPatternCheck } from "./config-checks.ts";
+import { declaredPatternCheck, machineCommandCheck } from "./config-checks.ts";
 
 /** What the store-side checks call of the dream and the topics. */
 const STORE_SIDE_READ_MEMBERS = Object.freeze([
@@ -99,6 +99,7 @@ export function storeSideChecks(
   const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
     // The list stands in the machine's configuration, whatever holds the brain.
     declaredPatternCheck,
+    machineCommandCheck,
     storeCheck,
     viewWriterCheck,
     dreamOwnerCheck,
@@ -136,7 +137,11 @@ export function runStoreSideDoctor(
   vault: string | null = null,
 ): RunDoctorResult {
   requireStoreSideReads(opts.policy, "runStoreSideDoctor");
-  requirePolicyOperations(opts.policy, ["loadBrainConfig"], "runStoreSideDoctor");
+  requirePolicyOperations(
+    opts.policy,
+    ["commandFindings", "loadBrainConfig"],
+    "runStoreSideDoctor",
+  );
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
     policy: opts.policy,

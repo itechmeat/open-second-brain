@@ -39,7 +39,7 @@ import {
   type RewriteTaskScore,
 } from "../../../src/core/surface/skill-rewrite.ts";
 import { SKILL_REWRITE_VERDICT } from "../../../src/core/surface/skill-rewrite-spec.ts";
-import { resolveSkillRewriteMode } from "../../../src/core/paths/index.ts";
+import { machineCommand, resolveSkillRewriteMode } from "../../../src/core/paths/index.ts";
 import {
   buildSkillRewriteSpec,
   SKILL_REWRITE_METRIC,
@@ -573,7 +573,7 @@ describe("runRewriteJudge", () => {
   });
 
   test("a failing command is an error status, never a throw", () => {
-    const outcome = runRewriteJudge("exit 3", { metric: SKILL_REWRITE_METRIC });
+    const outcome = runRewriteJudge(machineCommand("exit 3"), { metric: SKILL_REWRITE_METRIC });
     expect(outcome.status).toBe("error");
   });
 

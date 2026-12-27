@@ -429,6 +429,7 @@ export async function doctorReadOperations(): Promise<
     ...storeReads,
     BRAIN_SESSION_PAYLOAD_DEFAULTS: settings.BRAIN_SESSION_PAYLOAD_DEFAULTS,
     brainConfigExists: settings.brainConfigExists,
+    commandFindings: settings.commandFindings,
     denyRulesOutside: settings.denyRulesOutside,
     INJECT_BUDGET_CHARS_DEFAULT: settings.INJECT_BUDGET_CHARS_DEFAULT,
     loadBrainConfig: settings.loadBrainConfig,

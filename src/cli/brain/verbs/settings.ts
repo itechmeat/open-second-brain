@@ -4,6 +4,10 @@
  * A write from here carries human authority. On a store-only machine,
  * with or without a vault, it is a `setting-set` / `setting-unset` record
  * in the store; on an unswitched machine it edits `_brain.yaml`.
+ *
+ * A setting that names a command is none of the brain: `set` writes the
+ * command the owner typed into this machine's own configuration, the only
+ * place it counts from, and never reads what the brain names.
  */
 
 import { SETTING_DREAM_AUTO } from "../../../core/store/constants.ts";
@@ -74,6 +78,48 @@ async function forgetOwnerCheckFor(
   return () => forgetDreamOwnerCheck(machinePlace(config));
 }
 
+/**
+ * Name the command of the setting `name` on this machine, as the line
+ * `configKey` of its configuration. The words are taken as typed. A line
+ * that is there stays: it runs already, and whoever wants another edits it.
+ */
+async function setCommandHere(
+  name: string,
+  configKey: string,
+  typed: string,
+  configPath: string,
+  json: boolean,
+): Promise<number> {
+  const command = typed.trim();
+  if (command === "") return fail(`settings set failed: ${name} takes a command, not a blank text`);
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({ vault: null, configPath });
+  let last: ReturnType<PolicyGroupsOf<"settingReads">["commandsOfMachine"]>[number] | undefined;
+  try {
+    const { commandsOfMachine } = await policy.settingReads();
+    last = commandsOfMachine(configPath).findLast((line) => line.setting.name === name);
+  } finally {
+    policy.close();
+  }
+  if (last !== undefined && last.command !== command) {
+    return fail(
+      `settings set failed: line ${last.line} of this machine's configuration sets ${configKey} ` +
+        `already, and nothing was written; edit or delete that line in ${configPath}`,
+    );
+  }
+  let path = configPath;
+  if (last === undefined) {
+    const { addMachineConfigLine } = await import("../../store-migration-host.ts");
+    path = await addMachineConfigLine(`${configKey}: ${JSON.stringify(command)}`, configPath);
+  }
+  const changed = last === undefined;
+  if (json) okJson({ name, config_key: configKey, path, changed });
+  else if (changed)
+    ok(`${name}: this machine runs the command you typed (${configKey} in ${path})`);
+  else ok(`${name}: this machine names that command already (${configKey} in ${path})`);
+  return 0;
+}
+
 export async function cmdBrainSettings(argv: string[]): Promise<number> {
   const sub = argv[0];
   if (sub === undefined || !SUBCOMMANDS.has(sub)) {
@@ -92,10 +138,15 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
 
   const arity = { get: 1, set: 2, unset: 1, list: 0 }[sub as "get" | "set" | "unset" | "list"];
   if (positional.length !== arity) {
-    const shape = { get: "<name>", set: "<name> <value>", unset: "<name>", list: "" }[
+    const shape = { get: "<name>", set: '<name> "<value>"', unset: "<name>", list: "" }[
       sub as "get" | "set" | "unset" | "list"
     ];
-    return usageError(`usage: o2b brain settings ${sub} ${shape}`.trimEnd());
+    // More words than two are most often one value whose quotes were left out.
+    const quotes =
+      sub === "set" && positional.length > 2
+        ? "; a value with spaces is one text in double quotes"
+        : "";
+    return usageError(`usage: o2b brain settings ${sub} ${shape}`.trimEnd() + quotes);
   }
 
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");
@@ -145,7 +196,15 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
     return 0;
   } catch (err) {
     if (errorClass !== undefined && err instanceof errorClass) {
-      const code = (err as { code?: string }).code;
+      const { code, configKey } = err as { code?: string; configKey?: string };
+      if (code === "machine_command" && sub === "set" && configKey !== undefined) {
+        const name = positional[0]!.trim().replace(/^brain\./, "");
+        try {
+          return await setCommandHere(name, configKey, positional[1]!, context.config, json);
+        } catch (exc) {
+          return fail(`settings set failed: ${exc instanceof Error ? exc.message : String(exc)}`);
+        }
+      }
       return code === "invalid_setting_value" ||
         code === "private_setting_value" ||
         code === "no_settings_file"

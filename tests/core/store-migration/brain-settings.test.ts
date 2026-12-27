@@ -153,10 +153,9 @@ describe("importBrainSettings", () => {
     ]);
     // Equal to the shipped default: user config only when changed.
     expect(first.defaults).toEqual(["dream.unconfirmed_window_days"]);
-    expect(first.device.map((d) => d.line).toSorted()).toEqual([
-      'brain_hygiene_resolver_cmd: "./resolve.sh"',
-      "brain_snapshots_retention_count: 9",
-    ]);
+    expect(first.device.map((d) => d.line)).toEqual(["brain_snapshots_retention_count: 9"]);
+    // A command is for the person at each machine to name: it is reported and goes nowhere.
+    expect(first.commands).toEqual(["hygiene.resolver_cmd"]);
     expect(first.unknown).toEqual(["future_block.thing"]);
     const fold = foldSettings(heldRecords(store));
     expect(settingValue(fold, "brain.dream.candidate_threshold")).toBe(4);

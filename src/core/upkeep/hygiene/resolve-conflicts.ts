@@ -17,7 +17,7 @@
  * | "flag", "winner_value"?, "rationale"? } } }` on stdout.
  */
 
-import { requirePolicyOperations } from "../../paths/index.ts";
+import { requirePolicyOperations, type MachineCommand } from "../../paths/index.ts";
 import type {
   JsonCommandBridgeOptions,
   JsonCommandBridgeResult,
@@ -26,7 +26,7 @@ import type { HygieneFinding, HygieneProposedAction } from "./types.ts";
 
 /** The call of the configured resolver command, which host code runs. */
 export type ResolveConflictCommand = (
-  command: string,
+  command: MachineCommand,
   payload: unknown,
   options: JsonCommandBridgeOptions,
 ) => JsonCommandBridgeResult;
@@ -40,7 +40,7 @@ export interface ResolveConflictOptions {
   /** Runs the resolver command and returns its answer. */
   readonly resolveConflict: ResolveConflictCommand;
   /** External resolver command (`hygiene.resolver_cmd`). Absent = flag-for-review. */
-  readonly resolverCmd?: string;
+  readonly resolverCmd?: MachineCommand;
   readonly timeoutMs?: number;
 }
 
@@ -85,7 +85,7 @@ function resolverCall(
   opts: Pick<ResolveConflictOptions, "resolverCmd" | "timeoutMs">,
 ): Parameters<ResolveConflictCommand> | null {
   const conflicts = findings.filter((finding) => finding.detector === "conflicts");
-  if (conflicts.length === 0 || opts.resolverCmd === undefined || opts.resolverCmd.trim() === "") {
+  if (conflicts.length === 0 || opts.resolverCmd === undefined) {
     return null;
   }
   return [

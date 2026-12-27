@@ -31,7 +31,6 @@ type ParsedBlockValue =
 export type ParsedBlock = Record<string, ParsedBlockValue>;
 
 interface Line {
-  readonly raw: string;
   readonly indent: number;
   readonly content: string;
   readonly lineNumber: number;
@@ -165,7 +164,6 @@ function splitLines(text: string): Line[] {
     }
     const indent = content.length - content.trimStart().length;
     out.push({
-      raw,
       indent,
       content: content.slice(indent),
       lineNumber,
@@ -182,13 +180,12 @@ interface KeyValue {
 function splitKeyValue(line: Line): KeyValue {
   const idx = line.content.indexOf(":");
   if (idx <= 0) {
-    throw new Error(
-      `line ${line.lineNumber}: expected 'key: value', got: ${JSON.stringify(line.raw)}`,
-    );
+    // The line itself is not shown, here and below: it can hold the text of a command.
+    throw new Error(`line ${line.lineNumber}: expected 'key: value'`);
   }
   const key = line.content.slice(0, idx).trim();
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(key)) {
-    throw new Error(`line ${line.lineNumber}: invalid key name: ${JSON.stringify(key)}`);
+    throw new Error(`line ${line.lineNumber}: invalid key name`);
   }
   // Prototype-pollution keys are refused even though the regex admits
   // them: assigning an object to `__proto__` on the plain result maps

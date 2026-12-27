@@ -11,6 +11,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -20,7 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { adoptFolder, restoreFile } from "../../../src/core/state/state-moves.ts";
+import { adoptFolder, restoreFile, seedFolderOnce } from "../../../src/core/state/state-moves.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 let parent: string;
@@ -111,6 +112,20 @@ describe("adoptFolder", () => {
     expect(statSync(join(parent, "local")).mode & 0o777).toBe(0o700);
     expect(statSync(join(to, "secrets")).mode & 0o777).toBe(0o700);
     expect(statSync(join(to, "secrets", "key")).mode & 0o777).toBe(0o600);
+  });
+
+  test("seeds a folder that is not there owner-only, and leaves the marker alone", () => {
+    const from = join(parent, "vault-state");
+    const to = join(parent, "local", "state");
+    put(join(from, "a.json"), "a");
+    const marker = join(to, "seeded", "v.json");
+    seedFolderOnce(from, to, marker);
+    expect(readFileSync(join(to, "a.json"), "utf8")).toBe("a");
+    expect(readdirSync(join(to, "seeded"))).toEqual(["v.json"]);
+    if (IS_WINDOWS) return;
+    for (const dir of [join(parent, "local"), to, join(to, "seeded")]) {
+      expect([dir, statSync(dir).mode & 0o777]).toEqual([dir, 0o700]);
+    }
   });
 
   test("never takes the temp file of an unfinished copy for state", () => {

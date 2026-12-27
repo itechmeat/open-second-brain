@@ -43,7 +43,7 @@ import {
 } from "./permissions/document.ts";
 import { BOARD_SETTINGS, invalidVaultMapValue, VAULT_MAP_SETTING } from "../../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
-import { brainConfigKey, brainKeyHome } from "./settings-keys.ts";
+import { brainConfigKey, brainKeyHome, setCommandCall } from "./settings-keys.ts";
 import { brainSettingKey } from "../../text/index.ts";
 import type { YamlSettingValue } from "./settings-yaml-edit.ts";
 
@@ -54,6 +54,7 @@ export type SettingAuthority = "human" | "agent";
 export type BrainSettingErrorCode =
   | "unknown_setting"
   | "device_setting"
+  | "machine_command"
   | "not_a_setting"
   | "field_required"
   | "invalid_setting_value"
@@ -65,7 +66,7 @@ export type BrainSettingErrorCode =
 
 export class BrainSettingError extends Error {
   readonly code: BrainSettingErrorCode;
-  /** For `device_setting`: the machine-config key that holds this value. */
+  /** For `device_setting` and `machine_command`: the machine-config key that holds this value. */
   readonly configKey?: string;
 
   constructor(code: BrainSettingErrorCode, message: string, configKey?: string) {
@@ -340,6 +341,16 @@ export function resolveSettingName(raw: string): SettingTarget {
       "device_setting",
       `"${name}" is a setting of this machine, not a shared one: add ` +
         `\`${configKey}: <JSON value>\` to the machine config instead`,
+      configKey,
+    );
+  }
+  if (home === "command") {
+    const configKey = brainConfigKey(block, field);
+    throw new BrainSettingError(
+      "machine_command",
+      `"${name}" names a command, and a machine runs only what is named on it: it is no setting ` +
+        `of the brain but the line \`${configKey}\` of this machine's configuration. The owner ` +
+        `sets it with \`${setCommandCall({ name })}\` and removes it by deleting that line`,
       configKey,
     );
   }

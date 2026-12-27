@@ -11,10 +11,15 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from "node:path";
 
 import { fakeCredential } from "../helpers/fake-credentials.ts";
-import { mcpHarness } from "../helpers/in-process-mcp.ts";
+import { withToolCall } from "../helpers/in-process-cli.ts";
+import { mcpHarness, toolOutcome } from "../helpers/in-process-mcp.ts";
 import { EXPECTED_SECRET_CHILD_ENV, allowedChildEnvironmentNames } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { platformWord } from "../../src/core/shell-quote.ts";
+import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+
 const REPO = resolve(import.meta.dir, "..", "..");
 
 const VALUE = fakeCredential("Custody", "Canary", "7042");
@@ -81,6 +86,7 @@ describe("brain_secrets through the tool path", () => {
           allow: ["bun -e *"],
           created_at: expect.any(String),
           last_used_at: null,
+          confirmed: true,
         },
       ],
     };
@@ -179,6 +185,74 @@ describe("brain_secrets through the tool path", () => {
     ]);
     expect(records[2]!.details).toEqual({ command: "bash -c env", allow: ["bun -e *"] });
     expect(`${denied.text}${JSON.stringify(denied.response)}`).not.toContain("CustodyCanary7042");
+  });
+
+  test("a secret of another machine is refused as an invalid parameter until the owner confirms it", async () => {
+    const saved = { ...process.env };
+    const other = join(h.root, "another-machine");
+    process.env["XDG_STATE_HOME"] = other;
+    process.env["LOCALAPPDATA"] = other;
+    forgetMachineStateCache();
+    try {
+      const listed = await h.call("brain_secrets", { operation: "list" });
+      expect(listed.structured).toMatchObject({ secrets: [{ name: "api-key", confirmed: false }] });
+      const refused = await h.call("brain_secrets", {
+        operation: "run",
+        name: "api-key",
+        command: ARGV_CHILD,
+      });
+      expect(refused.isError).toBe(true);
+      expect(refused.response.error?.code).toBe(-32602);
+      expect(refused.text).toStartWith("brain_secrets run: ");
+      // The owner types the calls in a session of their own, whose configuration names no such vault.
+      const flag = ` --vault ${platformWord(h.vault)}`;
+      expect(refused.text).toContain(`\`o2b brain secret list${flag}\``);
+      expect(refused.text).toContain(`\`o2b brain secret confirm api-key${flag}\``);
+      expect(audit(h.vault).map((r) => [r.action, r.ok])).toEqual([
+        ["secret_set", true],
+        ["secret_exec_denied", false],
+      ]);
+      const config = join(h.root, "account.yaml");
+      writeFileSync(config, `vault: ${JSON.stringify(h.vault)}\n`);
+      process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
+      const configured = await h.call("brain_secrets", {
+        operation: "run",
+        name: "api-key",
+        command: ARGV_CHILD,
+      });
+      expect(configured.text).toContain("`o2b brain secret confirm api-key`");
+    } finally {
+      for (const key of ["XDG_STATE_HOME", "LOCALAPPDATA", "OPEN_SECOND_BRAIN_CONFIG"]) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+      forgetMachineStateCache();
+    }
+  });
+
+  test("run is refused below local reach before any secret is looked up, and list answers", async () => {
+    const remote = new MCPServer({ vault: h.vault, configPath: h.configPath }, { reach: "remote" });
+    const call = async (args: Record<string, unknown>) =>
+      toolOutcome(
+        (await withToolCall("tools/call brain_secrets", () =>
+          remote.handleRequest({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "brain_secrets", arguments: args },
+          }),
+        ))!,
+      );
+    const before = audit(h.vault);
+    for (const name of ["api-key", "absent"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one server
+      const refused = await call({ operation: "run", name, command: ARGV_CHILD });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toBe("brain_secrets: run executes at local reach only");
+    }
+    expect(audit(h.vault)).toEqual(before);
+    const listed = await call({ operation: "list" });
+    expect(listed.structured).toMatchObject({ secrets: [{ name: "api-key" }] });
   });
 
   test("an unsupported operation, a value request and malformed arguments are refused before the store", async () => {
@@ -324,13 +398,14 @@ const out = { lockedAtStart };
 const { MCPServer } = await import(S + "/mcp/index.ts");
 const configPath = join(dir, "config.yaml");
 writeFileSync(configPath, "vault: " + JSON.stringify(vault) + "\\n");
-const server = new MCPServer({ vault, configPath, repoRoot: null }, { reach: "remote" });
-const call = (id, params) => server.handleRequest({ jsonrpc: "2.0", id, method: "tools/call", params });
-const ran = await call(1, { name: "brain_secrets", arguments: { operation: "run", name: "api-key", command: ["bun", "-e", "console.log('safe ' + process.env.CUSTODY_CANARY)"] } });
+const local = new MCPServer({ vault, configPath, repoRoot: null }, { reach: "local" });
+const remote = new MCPServer({ vault, configPath, repoRoot: null }, { reach: "remote" });
+const call = (server, id, params) => server.handleRequest({ jsonrpc: "2.0", id, method: "tools/call", params });
+const ran = await call(local, 1, { name: "brain_secrets", arguments: { operation: "run", name: "api-key", command: ["bun", "-e", "console.log('safe ' + process.env.CUSTODY_CANARY)"] } });
 out.runRedacted = JSON.stringify(ran).includes("***REDACTED***");
 out.offerConsumed = process.env[${JSON.stringify(OFFER_ENV)}] === undefined;
 out.heldAfterRun = !door.storeLockedForThisProcess(vault, restrictToOwner);
-const echoed = await call(2, { name: "brain_artifact_get", arguments: { artifact_id: "probe-" + VALUE } });
+const echoed = await call(remote, 2, { name: "brain_artifact_get", arguments: { artifact_id: "probe-" + VALUE } });
 const rendered = JSON.stringify(echoed);
 out.errorRedacted = rendered.includes("***REDACTED***");
 out.errorCarriesValue = rendered.includes(VALUE);

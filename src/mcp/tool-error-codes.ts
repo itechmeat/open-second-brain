@@ -318,6 +318,7 @@ const PINNED_BATCH_CODES = exhaustiveMembers<PinnedBatchErrorCode>()([
 const BRAIN_SETTING_CODES = exhaustiveMembers<BrainSettingErrorCode>()([
   "unknown_setting",
   "device_setting",
+  "machine_command",
   "not_a_setting",
   "field_required",
   "invalid_setting_value",

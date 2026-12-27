@@ -54,6 +54,19 @@ export interface DoctorExitExclusion {
 
 const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
   {
+    code: "command-in-brain-settings",
+    reason:
+      "whether the command the brain names should run on this machine is for the person at it to " +
+      "say, after a look at what it names; the finding holds the call that sets one, and a next " +
+      "command that carried the text over would do what the rule forbids",
+  },
+  {
+    code: "command-in-machine-config",
+    reason:
+      "a line an earlier version copied from a brain looks like one written by hand, so only the " +
+      "person at this machine knows whether it stays; nothing is wrong with a line they set",
+  },
+  {
     code: "discipline-alert",
     reason:
       "the daily discipline report is an advisory finding; run the report command named in the " +

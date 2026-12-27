@@ -30,6 +30,7 @@ import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteText } from "../fs-atomic.ts";
+import type { MachineCommand } from "../paths/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
@@ -1005,7 +1006,7 @@ export function dispatcherTrulyRuns(
 
 /** What {@link configuredPulseCommand} answers. */
 export type ConfiguredCommand =
-  | { readonly kind: "command"; readonly command: string }
+  | { readonly kind: "command"; readonly command: MachineCommand }
   | { readonly kind: "none" }
   | { readonly kind: "unreadable"; readonly reason: string };
 

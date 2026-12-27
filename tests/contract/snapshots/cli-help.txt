@@ -161,7 +161,7 @@ o2b brain - Brain memory verbs:
   brain label                   Assign, remove, show or suggest controlled-vocabulary labels
   brain attr                    Assign, remove, or show typed-page attribute fields
   brain tiers                   Check, restore, or accept identity-field drift
-  brain secret                  Capability-gated secret custody: set, list, rm, run, lock, unlock, unwrap, export, import
+  brain secret                  Capability-gated secret custody: set, list, confirm, rm, run, lock, unlock, unwrap, export, import
   brain maintenance             Quiet-window, lease-guarded heavy maintenance lane
   brain receipts                Receipt compaction surfaces: scan the continuity and metrics ledgers, fold expired records on compact
       flags: --vault --agent --shard --older-than-days --apply --expect --strict --json

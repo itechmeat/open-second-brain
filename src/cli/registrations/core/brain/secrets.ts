@@ -30,7 +30,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
     position: 47,
     node: command(
       "secret",
-      "Capability-gated secret custody: set, list, rm, run, lock, unlock, unwrap, export, import",
+      "Capability-gated secret custody: set, list, confirm, rm, run, lock, unlock, unwrap, export, import",
     ),
   },
 ];

@@ -435,14 +435,14 @@
       "status": "stable",
       "capabilities": [
         "Sends one question as JSON on stdin to a configured shell command and reads one JSON answer from stdout",
-        "Serves the benchmark judge (`bench_judge_cmd`) and the hygiene conflict resolver (`hygiene.resolver_cmd`)",
+        "Serves the benchmark judge (`bench_judge_cmd`) and the conflict resolver (`brain_hygiene_resolver_cmd`)",
         "Serves the skill rewrite judge (`skill_rewrite_judge_cmd`)",
         "Treats an unset command as skipped, and a nonzero exit, a signal, a timeout or bad JSON as an error result",
         "Ends a command after 60 seconds by default"
       ],
       "limits": [
         "Bench and skill-rewrite verdicts are advisory; a resolver_cmd merge or supersede verdict drives hygiene apply",
-        "Open Second Brain runs no model here; every command is the operator's own"
+        "Runs no model; a command counts from this machine's own configuration or environment, never from a brain"
       ],
       "surfaces": {},
       "docs": ["docs/cli-reference.md#memory-observability-since-v0390"],

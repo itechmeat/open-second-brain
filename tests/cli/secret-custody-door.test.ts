@@ -54,6 +54,7 @@ interface ListedSecret {
   allow: string[];
   created_at: string;
   last_used_at: string | null;
+  confirmed: boolean;
 }
 
 function auditActions(dir = vault): string[] {
@@ -110,13 +111,14 @@ describe("o2b brain secret through the command path", () => {
         allow: ["bun -e *"],
         created_at: expect.any(String),
         last_used_at: null,
+        confirmed: true,
       },
     ]);
     expect(`${list.stdout}${list.stderr}`).not.toContain("CustodyCanary7042");
     const text = await runCli(["brain", "secret", "list", "--vault", vault]);
     expect([text.returncode, text.stdout]).toEqual([
       0,
-      "secrets: 1\n  api-key  env: CUSTODY_CANARY  allow: bun -e *\n",
+      "secrets: 1\n  api-key  env: CUSTODY_CANARY  allow: bun -e *  confirmed here: yes\n",
     ]);
     const removed = await runCli(["brain", "secret", "rm", "api-key", "--vault", vault, "--json"]);
     expect([removed.returncode, json(removed.stdout)]).toEqual([
@@ -433,7 +435,14 @@ describe("o2b brain secret through the command path", () => {
     );
     expect([imported.returncode, json(imported.stdout)]).toEqual([
       0,
-      { ok: true, imported: ["api-key"], replaced: [] },
+      {
+        ok: true,
+        imported: ["api-key"],
+        replaced: [],
+        confirmed: [{ name: "api-key", env_var: "CUSTODY_CANARY", allow: ["curl *"] }],
+        unconfirmed: [],
+        refused: [],
+      },
     ]);
     const list = await runCli(["brain", "secret", "list", "--vault", other, "--json"]);
     expect(

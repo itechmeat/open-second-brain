@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve, win32 } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
-import { processDirsEnv } from "./runtime/platform-dirs.ts";
+import { noVaultRoot, processDirsEnv } from "./runtime/platform-dirs.ts";
 import { isSecretReferenceValue, readerRequestRuns, SecretReferenceError } from "./paths/index.ts";
 import {
   resolveAgentNameWith,
@@ -32,6 +32,7 @@ import {
   resolveActiveProfileVault,
   resolveDefaultConfigPath,
   linkConfigPaths,
+  machineCommand,
   resolvePointerVault,
   resolveSkillRewriteMode,
   resolveViewTargetFrom,
@@ -44,6 +45,7 @@ import {
 } from "./paths/index.ts";
 import type {
   ConfigPathEnv,
+  MachineCommand,
   PlatformDirsEnv,
   PointerResolution,
   SkillRewriteMode,
@@ -58,11 +60,11 @@ export {
   resolveDefaultConfigPath,
 } from "./paths/index.ts";
 export { ConfigReadError } from "./paths/index.ts";
-import { ConfigReadError } from "./paths/index.ts";
+import { brainLinesOf, ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BRAIN_CONFIG_FILE } from "./brain/path-constants.ts";
-import { BRAIN_ROOT_REL } from "./fs/index.ts";
+import { BRAIN_ROOT_REL, landingPath } from "./fs/index.ts";
 import {
   isWikiLinkFormat,
   onOffWord,
@@ -327,6 +329,22 @@ export function replaceDeclaredList(
 }
 
 /**
+ * The text of the machine config with `key` set to `value`. A `brain_*` line
+ * is JSON where it can be (`5` is a number, `"5"` a text, and a backslash
+ * between double quotes begins an escape), so each other one keeps the value
+ * as it is written, the last of its key, which is the one that counts.
+ */
+function configBody(discovery: ConfigDiscovery, key: string, value: string): string {
+  const written = new Map<string, string>();
+  const text = discovery.exists ? readFileSync(discovery.path, "utf8") : "";
+  for (const { key: name, raw } of brainLinesOf(text)) written.set(name, raw);
+  written.delete(key);
+  return Object.entries({ ...discovery.data, [key]: value })
+    .map(([k, v]) => `${k}: ${written.get(k) ?? `"${v}"`}\n`)
+    .join("");
+}
+
+/**
  * Persist a single `key: value` pair into the plugin config file.
  *
  * Atomic: writes to a temp sibling and renames, with fsync on file and parent
@@ -348,11 +366,7 @@ export function setConfigValue(key: string, value: string, path?: string): strin
 
   const resolved = path ?? defaultConfigPath();
   const discovery = discoverConfig(resolved);
-  const data = { ...discovery.data, [key]: value };
-  const body =
-    Object.entries(data)
-      .map(([k, v]) => `${k}: "${v}"`)
-      .join("\n") + "\n";
+  const body = configBody(discovery, key, value);
   ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, {
     mode: configWriteMode(resolved, discovery.exists),
@@ -375,11 +389,7 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
   }
   const resolved = path ?? defaultConfigPath();
   const discovery = discoverConfig(resolved);
-  const data = { ...discovery.data, [key]: text };
-  const body =
-    Object.entries(data)
-      .map(([k, v]) => `${k}: "${v}"`)
-      .join("\n") + "\n";
+  const body = configBody(discovery, key, text);
   ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, {
     mode: configWriteMode(resolved, discovery.exists),
@@ -610,6 +620,30 @@ export function machineConfiguredVault(
 ): string | null {
   const named = machineVaultSetting(discovery);
   return named === null ? null : vaultRootOf(named, home);
+}
+
+/**
+ * ` --vault <word>` behind a command a person is given to type, or nothing
+ * where the config at `configPath` names `vault` itself: they type it in
+ * another session, where `VAULT_DIR` or the link of a project is not what it
+ * is here. Without `configPath` the config of this account counts, whatever
+ * the running operation was given. Which vault an unreadable config names is
+ * unknown, so the call names this one.
+ */
+export async function vaultFlagFor(
+  vault: string,
+  configPath: string = configPathFromEnv(processDirsEnv()),
+): Promise<string> {
+  if (vault === noVaultRoot()) return "";
+  let configured: string | null = null;
+  try {
+    configured = machineConfiguredVault(discoverConfig(configPath));
+  } catch (err) {
+    if (!(err instanceof ConfigReadError)) throw err;
+  }
+  if (configured !== null && landingPath(configured) === landingPath(vault)) return "";
+  const { platformWord } = await import("./shell-quote.ts");
+  return ` --vault ${platformWord(vault)}`;
 }
 
 /**
@@ -1804,6 +1838,56 @@ const QUOTE_CHECK_DEFAULT = ANSWER_QUOTE_CHECK_DEFAULT;
 const quoteCheckWarnedUnknownKeys = new Set<string>();
 
 /**
+ * What the settings file at `path` holds, or `null` when it is absent. One
+ * that EXISTS but cannot be read raises, naming `field` as what was wanted.
+ */
+function readBrainYamlFor(path: string, field: string | null): Record<string, unknown> | null {
+  let stat: Stats;
+  try {
+    const probed = statSync(path, { throwIfNoEntry: false });
+    if (probed === undefined) return null;
+    stat = probed;
+  } catch (err) {
+    throw new BrainConfigError(`failed to stat: ${(err as Error).message}`, field, path);
+  }
+  if (!stat.isFile()) {
+    throw new BrainConfigError(
+      "path exists but is not a regular file; its settings are not in force and are not read as absent",
+      field,
+      path,
+    );
+  }
+  try {
+    return parseBrainYaml(
+      new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)),
+    ) as Record<string, unknown>;
+  } catch (err) {
+    throw new BrainConfigError(`failed to parse: ${(err as Error).message}`, field, path);
+  }
+}
+
+/**
+ * Whether the settings file of `vault` may hold one of the settings `names`
+ * (`<block>.<field>`): `true` too when the file, or the block of one, cannot
+ * be read. A cheap look for a caller that opens the reader of the settings
+ * only where there is something to say.
+ */
+export function brainYamlMayHold(vault: string, names: ReadonlyArray<string>): boolean {
+  try {
+    const parsed = readBrainYamlFor(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE), null);
+    return names.some((name) => {
+      const dot = name.indexOf(".");
+      const block = parsed?.[name.slice(0, dot)];
+      if (block === undefined) return false;
+      const isMap = typeof block === "object" && block !== null && !Array.isArray(block);
+      return !isMap || Object.hasOwn(block, name.slice(dot + 1));
+    });
+  } catch {
+    return true;
+  }
+}
+
+/**
  * The `quote_check` block parsed off `path`, or `null` when the file or
  * the block is absent - the one condition resolved to defaults, because
  * there are no operator settings to contradict. A file (or block) that
@@ -1812,38 +1896,7 @@ const quoteCheckWarnedUnknownKeys = new Set<string>();
  * turn a configured `enforce` into the default.
  */
 function readQuoteCheckBlock(path: string): Record<string, unknown> | null {
-  let stat: Stats;
-  try {
-    const probed = statSync(path, { throwIfNoEntry: false });
-    if (probed === undefined) return null;
-    stat = probed;
-  } catch (err) {
-    throw new BrainConfigError(
-      `failed to stat: ${(err as Error).message}`,
-      QUOTE_CHECK_BLOCK,
-      path,
-    );
-  }
-  if (!stat.isFile()) {
-    throw new BrainConfigError(
-      "path exists but is not a regular file; its settings are not in force and are not read as absent",
-      QUOTE_CHECK_BLOCK,
-      path,
-    );
-  }
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = parseBrainYaml(
-      new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)),
-    ) as Record<string, unknown>;
-  } catch (err) {
-    throw new BrainConfigError(
-      `failed to parse: ${(err as Error).message}`,
-      QUOTE_CHECK_BLOCK,
-      path,
-    );
-  }
-  const block = parsed[QUOTE_CHECK_BLOCK];
+  const block = readBrainYamlFor(path, QUOTE_CHECK_BLOCK)?.[QUOTE_CHECK_BLOCK];
   if (block === undefined) return null;
   if (typeof block !== "object" || block === null || Array.isArray(block)) {
     throw new BrainConfigError(
@@ -2433,10 +2486,11 @@ export function resolveGapLoopThreshold(configPath?: string): number | undefined
  * Observability Suite, t_882c396a). Unset (the default) means the
  * judge phase is skipped - the harness itself never calls an LLM.
  */
-export function resolveBenchJudgeCmd(configPath?: string): string | undefined {
-  const env = process.env["OPEN_SECOND_BRAIN_BENCH_JUDGE_CMD"]?.trim();
-  const raw = env || discoverConfig(configPath).data["bench_judge_cmd"]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
+export function resolveBenchJudgeCmd(configPath?: string): MachineCommand | undefined {
+  return (
+    machineCommand(process.env["OPEN_SECOND_BRAIN_BENCH_JUDGE_CMD"]) ??
+    machineCommand(discoverConfig(configPath).data["bench_judge_cmd"])
+  );
 }
 
 /** The change command's time limit: default, least and greatest, in milliseconds. */
@@ -2455,9 +2509,8 @@ export const PULSE_COMMAND_WINDOW_MS = Object.freeze({ fallback: 2000, min: 0, m
  * machine config only: no environment twin, no shared setting, no MCP
  * argument. Unset or blank means no command.
  */
-export function resolvePulseCommand(configPath?: string): string | undefined {
-  const raw = discoverConfig(configPath).data["pulse_command"]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
+export function resolvePulseCommand(configPath?: string): MachineCommand | undefined {
+  return machineCommand(discoverConfig(configPath).data["pulse_command"]);
 }
 
 /**
@@ -2781,10 +2834,11 @@ export const SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd";
 export const SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
 
 /** Resolve the advisory rewrite judge: env twin first, then the config file. */
-export function resolveSkillRewriteJudgeCmd(configPath?: string): string | undefined {
-  const env = process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]?.trim();
-  const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
+export function resolveSkillRewriteJudgeCmd(configPath?: string): MachineCommand | undefined {
+  return (
+    machineCommand(process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]) ??
+    machineCommand(discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY])
+  );
 }
 
 /**

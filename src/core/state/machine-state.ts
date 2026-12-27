@@ -49,16 +49,16 @@
  * not brought back.
  */
 
-import { pathPresent } from "../fs/index.ts";
+import { landingPath, pathPresent } from "../fs/index.ts";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
-import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault, pathIsInside } from "../path-safety.ts";
 import { switchMarkerStamp } from "../store/store-only.ts";
-import { configuredStoreStamp } from "../store/store-paths.ts";
+import { configuredStoreStamp, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import {
   configuredStoreId,
   deviceStateDir,
@@ -401,6 +401,77 @@ export function machineStatePathIn(root: string, ...segments: string[]): string 
   const path = ensureInsideVault(join(root, ...segments), root);
   assertOutsideCore(root, path);
   return path;
+}
+
+/**
+ * The file `name` in the state folder of all stores, for a record of this
+ * machine about `vault` whose word is only taken back; `null` where that
+ * folder lies inside the vault, by its real path, since that record never
+ * counts. {@link machineRecordPath} is for the rest.
+ */
+export function machineRecordToClear(vault: string, name: string): string | null {
+  const dir = deviceStateDir(null);
+  return pathIsInside(landingPath(dir), landingPath(vault)) ? null : join(dir, name);
+}
+
+/**
+ * The same file for a record that counts, which must not travel with the
+ * vault: `null` too where the folder lies inside the configured brain store,
+ * or where that store cannot be resolved, since then nothing says where the
+ * folder must not lie.
+ */
+export function machineRecordPath(vault: string, name: string): string | null {
+  const path = machineRecordToClear(vault, name);
+  if (path === null) return null;
+  try {
+    const store = landingPath(resolveConfiguredStoreRoot().root);
+    return pathIsInside(landingPath(dirname(path)), store) ? null : path;
+  } catch {
+    return null;
+  }
+}
+
+/** What names the folder `path` in a record of this machine: a digest of its real path. */
+export function machineRecordKey(path: string): string {
+  const real = landingPath(path);
+  return vaultKey(process.platform === "win32" ? real.toLowerCase() : real);
+}
+
+/**
+ * Whether the files of `<state>/.open-second-brain/<folder>` can only have
+ * been written by this machine: the state lies outside the vault, the vault
+ * holds no such folder, no state was ever seeded from a vault, and no
+ * migration brought any. A seed counts whatever its marker lists: an earlier
+ * version could take the folder over after it, and left no mark of that.
+ * Nothing is recorded: what cannot be told is `false`. The
+ * takeover of one folder is its owner's to mark. Read-only.
+ */
+export function stateFolderBeganHere(vault: string, folder: string): boolean {
+  const layout = peekStateLayout(vault);
+  if (layout.kind === "vault" || pathIsInside(landingPath(layout.root), landingPath(vault))) {
+    return false;
+  }
+  if (pathPresent(vault, join(vault, DERIVED_STORE_DIR, folder))) return false;
+  try {
+    if (layout.kind === "local") {
+      const besides = namesIn(dirname(layout.root)).filter((name) => name !== MIGRATION_LOCAL_DIR);
+      if (besides.length > 0) return false;
+    }
+    return namesIn(join(layout.root, SEEDED_MARKER_DIR)).length === 0;
+  } catch {
+    // A folder that cannot be read says nothing.
+    return false;
+  }
+}
+
+/** The names in `dir`; none when there is no such folder, and any other fault is thrown. */
+function namesIn(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
 }
 
 /** Files a switch kept aside in one `adopt-conflicts/` folder, and the live folder they met. */

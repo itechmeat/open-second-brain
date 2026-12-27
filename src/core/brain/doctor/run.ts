@@ -84,6 +84,7 @@ import {
   capturePatternCheck,
   configCheck,
   declaredPatternCheck,
+  machineCommandCheck,
   vaultIgnoreCheck,
 } from "./config-checks.ts";
 import { entityRegistryCheck } from "./entity-checks.ts";
@@ -317,6 +318,7 @@ function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorChe
     permissionsLegacyOnlyCheck,
     // The brain store section (task 1.11): silent unless the store is in use.
     declaredPatternCheck,
+    machineCommandCheck,
     storeCheck,
     // The human view writer (task 2.7): silent unless the store is in use.
     viewWriterCheck,
@@ -1053,8 +1055,12 @@ function resolveContext(
   configPath: string,
 ): DoctorCheckContext {
   let config;
+  let commandsInFile;
   try {
-    config = opts.policy.loadBrainConfigDetailedAt(vault, configPath).config;
+    ({ config, commands: commandsInFile } = opts.policy.loadBrainConfigDetailedAt(
+      vault,
+      configPath,
+    ));
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     config = undefined;
@@ -1076,6 +1082,7 @@ function resolveContext(
     vault,
     now: opts.now ?? new Date(),
     config,
+    ...(commandsInFile !== undefined ? { commandsInFile } : {}),
     dbPath: opts.dbPath,
     configPath: opts.configPath,
     ...(opts.board !== undefined ? { board: opts.board } : {}),
@@ -1169,6 +1176,7 @@ const DOCTOR_READ_MEMBERS = Object.freeze([
   "chunkHoldExclusion",
   "classifyEmbeddingSunset",
   "classifyRerankSunset",
+  "commandFindings",
   "compiledDigestPath",
   "computeActiveBudgetPressure",
   "computeTrustVerdict",

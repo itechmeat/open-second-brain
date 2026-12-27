@@ -8,6 +8,7 @@
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 
+import type { MachineCommand } from "../paths/index.ts";
 import { shellArgv } from "../reliability/command-bridge.ts";
 import { holderLiveness, type HolderLiveness } from "../store/holder-liveness.ts";
 import { processAlive } from "./process-alive.ts";
@@ -16,7 +17,7 @@ import { treeKillInvocation } from "./run-program.ts";
 
 /** What {@link runCommand} takes. */
 interface CommandRequest {
-  readonly command: string;
+  readonly command: MachineCommand;
   readonly input: string;
   readonly timeoutMs: number;
   /** How long after a stop the run settles at the latest. */

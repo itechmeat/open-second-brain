@@ -125,6 +125,7 @@ const TYPE_ONLY_MEMBERS = [
   // shared brain settings (brain_settings)
   "unknown_setting",
   "device_setting",
+  "machine_command",
   "not_a_setting",
   "field_required",
   "invalid_setting_value",
