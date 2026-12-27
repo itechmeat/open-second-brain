@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-27
+
 What runs on a machine is now said on that machine: a command that a setting names counts from its own configuration, and what a stored secret may start is confirmed there. Each can need one step from you, and only when you use it.
 
 ### After the update
@@ -9975,6 +9977,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.7.1]: https://github.com/itechmeat/open-second-brain/compare/v2.7.0...v2.7.1
 [2.7.0]: https://github.com/itechmeat/open-second-brain/compare/v2.6.4...v2.7.0
 [2.6.4]: https://github.com/itechmeat/open-second-brain/compare/v2.6.3...v2.6.4
 [2.6.3]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.3
