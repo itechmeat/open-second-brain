@@ -1163,6 +1163,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       settings: {
         written: [],
         unchanged: [],
+        commands: [],
         defaults: [],
         device: [],
         unknown: [],
