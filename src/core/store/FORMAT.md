@@ -41,7 +41,7 @@ A partition is a top-level folder that holds records of one sensitivity. There a
 - `shared`: records every working machine may hold.
 - `private`: records of private visibility, for example personal-scope topics.
 
-Where the store root is, is the installation's choice, not the format's. With a vault and no explicit root, Open Second Brain puts it in the vault's reserved hidden folder `.open-second-brain-store/`, so it travels with whatever syncs the vault, both partitions together; the vault's note tools, search and human view never read that folder. A root set elsewhere is synced partition by partition, each as its own folder, so a user can keep `private` off a given machine (for example a server); such a root is never a sync folder as a whole. Records never move between partitions. A machine that does not hold a partition works on the partitions it has; a write to a partition the machine does not hold is refused.
+Where the store root is, is the installation's choice, not the format's. With a vault and no explicit root, Open Second Brain puts it in the vault's reserved hidden folder `.open-second-brain-store/`, so a sync of the vault that carries hidden folders carries it, both partitions together (Obsidian Sync does not carry them); the vault's note tools, search and human view never read that folder. A root set elsewhere is synced partition by partition, each as its own folder, so a user can keep `private` off a given machine (for example a server); such a root is never a sync folder as a whole. Records never move between partitions. A machine that does not hold a partition works on the partitions it has; a write to a partition the machine does not hold is refused.
 
 ### Store identity
 
