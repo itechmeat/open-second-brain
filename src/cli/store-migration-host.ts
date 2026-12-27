@@ -47,11 +47,20 @@ export async function rollbackOperations(): Promise<RollbackOperations> {
 
 /**
  * Add `line` to the configuration of this machine as the migration adds its
- * settings, every other line kept as it is; answers the file.
+ * settings, every other line kept as it is; answers the file and whether the
+ * line was added. A file that sets its key already stays as it is. Two calls
+ * at the same time work on the file one after the other.
  */
-export async function addMachineConfigLine(line: string, configPath: string): Promise<string> {
+export async function addMachineConfigLine(
+  line: string,
+  configPath: string,
+): Promise<{ path: string; added: boolean }> {
   const { writeDeviceSettings } = await loadDeviceConfig();
-  return writeDeviceSettings([{ line }], configPath).path;
+  const { withNoteLock } = await import("../core/store/local-lock.ts");
+  const { path, written } = withNoteLock(configPath, () =>
+    writeDeviceSettings([{ line }], configPath),
+  );
+  return { path, added: written.length > 0 };
 }
 
 /** What a removal of the legacy tree takes from its caller. */

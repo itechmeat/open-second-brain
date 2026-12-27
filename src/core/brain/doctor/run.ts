@@ -613,10 +613,19 @@ function runDoctorPass(
       consequence: "every Brain check was skipped, so nothing about this root has been verified",
       uncertain,
     });
+    // The configuration of this machine does not lie there and is read all the same.
+    const issues: DoctorIssue[] = [];
+    const ctx = { ...opts, vault, configPath, dbPath: opts.dbPath, now: opts.now ?? new Date() };
+    try {
+      machineCommandCheck.run(ctx, { issues, uncertain });
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
+      /* doctor never throws */
+    }
     // A failing check, not a warning: nothing about this root was verified,
     // and every reader of it fails the same way (`vault_unreadable`).
     return Object.freeze({
-      warnings: Object.freeze([]),
+      warnings: Object.freeze(issues),
       errors: Object.freeze([
         { ...sweptPathWarning(brainRoot, message), severity: "error" as const },
       ]),

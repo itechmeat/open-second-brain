@@ -28,6 +28,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   isRegularFile,
   pathPresent,
@@ -36,7 +37,7 @@ import {
 } from "../../fs/index.ts";
 import type { BrainConfig, BrainInstallConfig, ResolvedBrainIntegrityConfig } from "../types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../yaml-parse.ts";
-import { brainConfigPath } from "../paths.ts";
+import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, brainConfigPath } from "../paths.ts";
 import { BrainConfigError, BrainSettingsUnreadableError } from "../../paths/index.ts";
 import type { BrainConfigLoadWarning, MachineCommand } from "../../paths/index.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
@@ -206,19 +207,39 @@ function commandsIn({ text, parsed }: BrainYamlRead, path: string): BrainCommand
  */
 function commandsOfFile(vault: string | null): BrainCommandPlace[] {
   if (vault === null || vault.trim() === "") return [];
-  const path = brainConfigPath(vault);
+  let path = settingsFileOf(vault);
   try {
+    path = brainConfigPath(vault);
     if (!pathPresent(vault, path)) return [];
   } catch (err) {
     if (!(err instanceof VaultUnexaminableError)) throw err;
-    throw new BrainSettingsUnreadableError(`cannot be examined (${err.code})`, path);
+    throw unexaminableSettings(err, path);
   }
   return commandsIn(readBrainYaml(path), path);
 }
 
-/** The commands the shared records name, where the settings come from the store. */
+/** The place of the settings file, named without a look at its folder, which `brainConfigPath` takes. */
+const settingsFileOf = (vault: string): string => resolve(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE);
+
+const unexaminableSettings = (err: VaultUnexaminableError, path: string) =>
+  new BrainSettingsUnreadableError(`cannot be examined (${err.code})`, path);
+
+/** {@link brainSettingsFromStore}, or the failed look at the folder of the brain, which decides it. */
+function settingsFromStore(
+  vault: string | null,
+  configPath: string,
+): boolean | VaultUnexaminableError {
+  try {
+    return brainSettingsFromStore(vault, configPath);
+  } catch (err) {
+    if (err instanceof VaultUnexaminableError) return err;
+    throw err;
+  }
+}
+
+/** The commands the shared records name, where the settings are known to come from the store. */
 function commandsOfStore(vault: string | null, configPath: string): BrainCommandPlace[] {
-  if (!brainSettingsFromStore(vault, configPath)) return [];
+  if (settingsFromStore(vault, configPath) !== true) return [];
   return commandSettingsInStore(configPath).map((setting) => ({ setting, path: null, line: null }));
 }
 
@@ -268,7 +289,8 @@ export function commandFindings(
   inFile?: ReadonlyArray<BrainCommandPlace>,
 ): CommandFinding[] {
   const resolvedConfigPath = requireConfigPath(configPath, "commandFindings");
-  const fromStore = brainSettingsFromStore(vault, resolvedConfigPath);
+  const fromStore = settingsFromStore(vault, resolvedConfigPath);
+  const settingsPath = vault === null ? "" : settingsFileOf(vault);
   /** What `read` finds at one place, or the one finding that it cannot be read. */
   const look = (
     place: Pick<CommandFinding, "of" | "inForce" | "path">,
@@ -291,14 +313,13 @@ export function commandFindings(
     "machine's own configuration. To run one here, look at what it names and set it with " +
     `\`${setCommandCall(setting)}\`${after}`;
   return [
-    ...look(
-      { of: "brain", inForce: !fromStore, path: vault === null ? "" : brainConfigPath(vault) },
-      () =>
-        (inFile ?? commandsOfFile(vault)).map(({ setting, line }) => {
-          const what = line === null ? "the settings file" : `line ${line} of the settings file`;
-          return { message: inBrain(what, setting, "; the line in the brain can be deleted") };
-        }),
-    ),
+    ...look({ of: "brain", inForce: fromStore !== true, path: settingsPath }, () => {
+      if (typeof fromStore === "object") throw unexaminableSettings(fromStore, settingsPath);
+      return (inFile ?? commandsOfFile(vault)).map(({ setting, line }) => {
+        const what = line === null ? "the settings file" : `line ${line} of the settings file`;
+        return { message: inBrain(what, setting, "; the line in the brain can be deleted") };
+      });
+    }),
     ...look({ of: "brain", inForce: true, path: STORE_SETTINGS_SOURCE }, () =>
       commandsOfStore(vault, resolvedConfigPath).map(({ setting }) => ({
         message: inBrain("a record of the brain store", setting),

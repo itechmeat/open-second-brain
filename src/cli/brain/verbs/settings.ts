@@ -94,25 +94,30 @@ async function setCommandHere(
   if (command === "") return fail(`settings set failed: ${name} takes a command, not a blank text`);
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");
   const policy = openPolicy({ vault: null, configPath });
-  let last: ReturnType<PolicyGroupsOf<"settingReads">["commandsOfMachine"]>[number] | undefined;
+  let path = configPath;
+  let changed = false;
   try {
     const { commandsOfMachine } = await policy.settingReads();
-    last = commandsOfMachine(configPath).findLast((line) => line.setting.name === name);
+    const lineHere = () =>
+      commandsOfMachine(configPath).findLast((line) => line.setting.name === name);
+    let last = lineHere();
+    if (last === undefined) {
+      const { addMachineConfigLine } = await import("../../store-migration-host.ts");
+      const line = `${configKey}: ${JSON.stringify(command)}`;
+      ({ path, added: changed } = await addMachineConfigLine(line, configPath));
+      // Another writer set the key since the first look: the answer is about its line.
+      if (!changed) last = lineHere();
+    }
+    if (!changed && last?.command !== command) {
+      const where = last === undefined ? "a line" : `line ${last.line}`;
+      return fail(
+        `settings set failed: ${where} of this machine's configuration sets ${configKey} ` +
+          `already, and nothing was written; edit or delete that line in ${configPath}`,
+      );
+    }
   } finally {
     policy.close();
   }
-  if (last !== undefined && last.command !== command) {
-    return fail(
-      `settings set failed: line ${last.line} of this machine's configuration sets ${configKey} ` +
-        `already, and nothing was written; edit or delete that line in ${configPath}`,
-    );
-  }
-  let path = configPath;
-  if (last === undefined) {
-    const { addMachineConfigLine } = await import("../../store-migration-host.ts");
-    path = await addMachineConfigLine(`${configKey}: ${JSON.stringify(command)}`, configPath);
-  }
-  const changed = last === undefined;
   if (json) okJson({ name, config_key: configKey, path, changed });
   else if (changed)
     ok(`${name}: this machine runs the command you typed (${configKey} in ${path})`);
