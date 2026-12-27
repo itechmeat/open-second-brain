@@ -795,7 +795,8 @@ folder, none of them synced:
 1. `pulse/watch-state.json`: which service runs for the store on this
    machine (its pid and process start identity), its interval, whether the
    machine writes the Markdown page, the last check that read the board
-   whole and had a cause, whether the latest check read it whole, and the
+   whole and had a cause, whether the last check that returned without an
+   error read it whole, and the
    web page's state with the address a browser on the machine opens (never
    the access token). A start reads it, under the lock `pulse/watch`, and
    starts nothing while the process it names is alive with the recorded
@@ -2845,8 +2846,9 @@ update.
   it at once after you fixed the cause.
 - When the tree left, the next session start says so once and names the
   archive. It does not name the files that can be built again, which the
-  removal deleted; the command's report names the largest of them, and with
-  `--json` every one.
+  removal deleted; the report of a manual removal names the largest of them,
+  and with `--json` every one, while a removal the automatic worker performed
+  keeps no list of them.
 - These lines share one rule with the migration's and the store move's
   lines: a session start shows at most one of them a day on a machine,
   the most important first (that the brain moved, then a failure or a
