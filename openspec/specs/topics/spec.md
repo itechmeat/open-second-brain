@@ -116,7 +116,7 @@ A milestone SHALL be marked done only by the user, or by an agent that cites ver
 - **THEN** the page shows the milestone as open with a "looks done, confirm" marker, and the status stays open
 
 ### Requirement: Automatic grouping during dream
-The topic-planning step of dream SHALL run only on the dream owner's device, and on a brain with no dream owner only on the view writer's. It SHALL route unassigned events to existing topics and SHALL create a new topic only when related unassigned events cross a configured threshold and come from at least two sessions. Each automatic create, route or move SHALL be undoable and SHALL be listed in the dream report. An undo SHALL be a synced human record that every machine honours.
+The topic-planning step of dream SHALL run only on the dream owner's device, and on a brain with no dream owner only on the view writer's, where, with no answer to apply, it creates and routes nothing. It SHALL route unassigned events to existing topics and SHALL create a new topic only when related unassigned events cross a configured threshold and come from at least two sessions. Each automatic create, route or move SHALL be undoable and SHALL be listed in the dream report. An undo SHALL be a synced human record that every machine honours.
 
 #### Scenario: New topic from a cluster
 - **WHEN** enough unassigned events about one subject accumulate in one project, as lasting, living work

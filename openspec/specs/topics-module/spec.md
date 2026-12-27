@@ -144,7 +144,7 @@ A note that names a topic SHALL join the one open topic of the project of the ca
 
 ### Requirement: The nightly pass plans once and only for the owner
 
-Only the device of the dream owner SHALL plan topics. Producing questions again from an unchanged store SHALL add no work item. A route the user undid SHALL not be made again. A dry pass, a pass past its deadline and a pass whose records changed since it read them SHALL write no topic.
+Only the device of the dream owner SHALL plan topics; on a brain with no dream owner the view writer's device SHALL run the step, where, with no answer to apply, it creates and routes nothing. Producing questions again from an unchanged store SHALL add no work item. A route the user undid SHALL not be made again. A dry pass, a pass past its deadline and a pass whose records changed since it read them SHALL write no topic.
 
 #### Scenario: An undone route
 

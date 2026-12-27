@@ -7,7 +7,7 @@ The brain store holds every piece of Open Second Brain machine data outside the 
 ## Requirements
 
 ### Requirement: The store has one configurable root
-The store SHALL live at one configurable root directory. With a vault and no configured root it SHALL be the vault's reserved hidden folder `.open-second-brain-store/`, which travels with whatever syncs the vault; with no vault it SHALL be a per-user default data directory. A store that version 2.0.0 left in the per-user directory SHALL stay in use there until it is moved into the vault. Status SHALL report the root in use.
+The store SHALL live at one configurable root directory. With a vault and no configured root it SHALL be the vault's reserved hidden folder `.open-second-brain-store/`, which a sync of the vault carries to the other machines, both partitions together, when that sync carries hidden folders (Obsidian Sync does not); with no vault it SHALL be a per-user default data directory. A store that version 2.0.0 left in the per-user directory SHALL stay in use there until it is moved into the vault. Status SHALL report the root in use.
 
 #### Scenario: Default root with a vault
 - **WHEN** Open Second Brain starts with a vault, no store root configured and no store in the per-user directory
@@ -112,11 +112,11 @@ Locks, caches, leases on local resources, hook state, the derived index and snap
 - **THEN** no lock, cache, index or snapshot file of the first machine appears on the second
 
 ### Requirement: The setup guide says how each partition syncs
-The setup guide SHALL say that a store in the vault travels with the vault whole, `private` included, and how to keep `private` off a machine that receives the vault. For a root the user chose it SHALL list the `shared` and `private` partition folders as separate sync folders and SHALL say never to sync that root as a whole.
+The setup guide SHALL say that a store in the vault travels with the vault whole, `private` included, when the sync carries hidden folders, that a sync which skips them (Obsidian Sync) never delivers the store, and how to keep `private` off a machine that receives the vault. For a root the user chose it SHALL list the `shared` and `private` partition folders as separate sync folders and SHALL say never to sync that root as a whole.
 
 #### Scenario: A machine that must not hold private records
 - **WHEN** a user reads the setup guide before a further machine receives the vault
-- **THEN** it says that the vault's sync delivers `private` as well, and names what to exclude on that machine
+- **THEN** it says that a sync of the vault that carries hidden folders delivers `private` as well, and names what to exclude on that machine
 
 ### Requirement: Bounded growth
 Caches SHALL be pruned by age or count. Stream files of closed months SHALL never be rewritten except by compaction on their owning device, which SHALL write the same records to a new file, then a `compacted` record naming the old and new files, then remove the old file. Readers SHALL treat a shard named in a `compacted` record as replaced and SHALL not report its disappearance.

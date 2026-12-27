@@ -20,7 +20,7 @@ State how the watch service keeps the snapshot and the page of the pulse board c
 
 ### Requirement: The watch status tells the unit, the role and the web listener
 
-`o2b brain pulse watch status` SHALL print, as text or as one JSON document with `--json`, whether the installer's unit is on this machine (`installed`, read from the presence of the unit's file), its interval, whether this machine holds the writer role and the time of the last check that had a cause: the start, a wake, or a change the interval's check found.
+`o2b brain pulse watch status` SHALL print, as text or as one JSON document with `--json`, whether the installer's unit is on this machine (`installed`, read from the presence of the unit's file), its interval, whether this machine holds the writer role and the time of the last check that read the board whole and had a cause: the start, a wake, or a change the interval's check found (a service that writes its state file at every check names its last whole check).
 
 #### Scenario: Status
 - **WHEN** the owner runs `o2b brain pulse watch status --json`

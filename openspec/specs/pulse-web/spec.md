@@ -133,7 +133,7 @@ The document element of the page SHALL have `lang="en"`; record text SHALL sit i
 - **WHEN** the page shows an item whose summary is written from right to left
 - **THEN** the summary sits in an element with `dir="auto"` and the token in one with `dir="ltr"`
 
-### Requirement: The board JSON comes from the snapshot and leaves out the machine
+### Requirement: The order, the groups and the counts of the board JSON come from the snapshot
 
 The board JSON SHALL be built from the same snapshot as the Markdown page, in the same order, with each item carrying the section it is shown in (`open`, `answered`, `news` for an open notice, `closed`) and whether it needs the owner, which a notice never does, so that the browser computes none of the order, the groups, the marks or the counts itself.
 
@@ -155,27 +155,27 @@ The board JSON SHALL carry the groups with their session blocks and items (token
 
 ### Requirement: The board JSON carries the counts and the place of the Markdown page
 
-The board JSON SHALL carry the counts (waiting for the owner without the notices, news, blocking work, closed recently), the time of the last change, the page's place in the vault as `markdown_page` (for example `o2b-memory/pulse.md`, or the page's file name alone when the view folder lies outside the vault; never a path of the machine) and whether the notice line of a 2.2.0 writer stands.
+The board JSON SHALL carry the counts (waiting for the owner without the notices, news, blocking work, closed recently), the time of the last change, the page's place in the vault as `markdown_page` (for example `o2b-memory/pulse.md`, or the page's file name alone when the view folder lies outside the vault, and `null` on a machine that does not write the page; never a path of the machine) and whether the notice line of a 2.2.0 writer stands.
 
 #### Scenario: The Markdown page's place
 - **WHEN** the view folder lies inside the vault, and again when it lies outside it
 - **THEN** `markdown_page` is the page's place inside the vault in the first case and its file name alone in the second, and no value of the document is a path of the machine
 
-### Requirement: The board JSON names nothing of the machine
+### Requirement: The board JSON holds no device id, no store id and no path of the machine
 
-The board JSON SHALL leave out every device id, every shard path and stat, the store id, the device of the snapshot, the spelling index and every path of the machine.
+The board JSON SHALL leave out every device id, every shard path and stat, the store id, the device of the snapshot, the spelling index and every path of the machine. Of the machine that serves the page it SHALL carry the count of the outdated servers that cannot write the board, whether that count is exact, and for each server the check named its process id, the program that runs it, its project, the last part of its working folder, the running and the installed version, when it started and when it was refused, a fact that is not known as `null`; never a path, a command line or a session id.
 
-#### Scenario: Nothing of the machine
+#### Scenario: No id and no path of the machine
 - **WHEN** the board JSON is read
 - **THEN** no key or value holds a device id, a shard path, the store id or a path of the machine, and no key is named `source`, `device`, `updated_device` or `lines_device`
 
 ### Requirement: The board JSON carries the newest change of an item only
 
-Each item of the board JSON SHALL carry `last_change`, the newest entry only of the item's recent changes, with `id`, `at` and `text`, or `null` when the item holds none. Every older entry and the key `diff` SHALL be left out. `last_change` SHALL be used for the browser notifications and, by its `id`, as the change a seen mark names; the page SHALL never show it or any change text.
+Each item of the board JSON SHALL carry `last_change`, the newest entry only of the item's recent changes, with `id`, `at`, `op` and `text`, or `null` when the item holds none. Every older entry and the key `diff` SHALL be left out. `last_change` SHALL be used for the browser notifications and, by its `id`, as the change a seen mark names; the page SHALL never show it or any change text.
 
 #### Scenario: The newest entry only (A22)
 - **WHEN** an item holds ten entries of recent changes and the board JSON is built
-- **THEN** the item carries `last_change` with the `id`, `at` and `text` of the newest entry alone, no key `diff`, and the page built from the document shows no change text
+- **THEN** the item carries `last_change` with the `id`, `at`, `op` and `text` of the newest entry alone, no key `diff`, and the page built from the document shows no change text
 
 #### Scenario: The change a mark names
 - **WHEN** the owner presses the seen control of a notice whose `last_change` has the id of its latest edit
@@ -247,7 +247,7 @@ The listener SHALL bind the address of `pulse_web_bind`, by default the loopback
 
 ### Requirement: An occupant of a port proves that it is this product
 
-A taken port SHALL be taken as this product only when the occupant answers a challenge with a proof computed from a secret of the device-local state of the same store: `GET /health` with a fresh nonce, answered by an HMAC-SHA256 over the store id, the port the question was sent to and the nonce, whose `/health` tells `protocol` 2; a reply of the occupant SHALL be read up to 4096 bytes, and a longer one is not this product. A reply that merely names the product SHALL NOT be taken as proof.
+A taken port SHALL be taken as this product only when the occupant answers a challenge with a proof computed from a secret of the device-local state of the same store: `GET /health` with a fresh nonce, answered by an HMAC-SHA256 over the store id, the port the question was sent to and the nonce, whose `/health` names the product and the fingerprint of the same store; a reply of the occupant SHALL be read up to 4096 bytes, and a longer one is not this product. A reply that merely names the product SHALL NOT be taken as proof.
 
 #### Scenario: A proof of another port
 - **WHEN** a program on 7857 relays to a listener of this product on 7858 the challenge it receives
@@ -274,9 +274,9 @@ The session block SHALL stay within its size budget; when the address does not f
 - **WHEN** the session block with the address would exceed its size budget
 - **THEN** the block omits the address and `status` names it
 
-### Requirement: The page is exposed to the owner only
+### Requirement: By default only programs of the machine reach the page
 
-By default the listener SHALL bind a loopback address and SHALL serve only requests whose `Host` is the bound loopback authority, a loopback name (also on a wildcard bind, which listens on loopback too) or a host name listed in `pulse_web_hosts`. No cross-origin permission header SHALL be sent.
+By default the listener SHALL bind a loopback address and SHALL serve only requests whose `Host` is the bound loopback authority, a loopback name (also on a wildcard bind, which listens on loopback too) or a host name listed in `pulse_web_hosts`. No cross-origin permission header SHALL be sent. Without an access token the service SHALL NOT tell the users and programs of the machine apart: each of them can read the page and send its two writes. A proxy or a tunnel that supplies the token, or forwards a listed name while no token is set, SHALL be taken as the access control of everyone it lets through.
 
 #### Scenario: A foreign host or origin (A20)
 - **WHEN** a request carries a `Host` that is neither the bound authority nor a loopback name nor listed, or an `Origin` of another site
@@ -354,7 +354,7 @@ Nothing in the repository SHALL name a real host, domain, address or machine of 
 
 ### Requirement: Every answer carries the protective headers
 
-Every answer SHALL carry exactly these headers: the content security policy of the page, `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-origin`; `Cache-Control` and `Content-Type` as stated for the route; `Content-Language: en` on `/`; `X-Accel-Buffering: no` on `/events`; and, on the files of the installable page, `ETag`.
+Every answer SHALL carry exactly these headers: the content security policy of the page, `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-origin`; `Cache-Control` and `Content-Type` as stated for the route; `Content-Language: en` on `/`; `X-Accel-Buffering: no` on `/events`; `Allow` on a `405`; `Retry-After` where a route states it; and, on the files of the installable page, `ETag`.
 
 #### Scenario: The headers of the page
 - **WHEN** `/` is fetched
@@ -396,12 +396,12 @@ Every answer SHALL carry `Cache-Control: no-store`, except on the files of the i
 
 ### Requirement: Every answer names its content type
 
-Every answer SHALL carry a `Content-Type` per route (`text/html; charset=utf-8`, `application/json; charset=utf-8`, `text/event-stream; charset=utf-8`, `application/manifest+json`, `image/png`, `text/plain; charset=utf-8` on a refusal).
+Every answer SHALL carry a `Content-Type` per route (`text/html; charset=utf-8`, `application/json; charset=utf-8`, `text/event-stream; charset=utf-8`, `application/manifest+json`, `image/png`, `text/plain; charset=utf-8` on a refusal, apart from the `503` of `/board.json`, which is JSON).
 
 #### Scenario: A refusal
 
-- **WHEN** a request is refused
-- **THEN** its `Content-Type` is `text/plain; charset=utf-8`
+- **WHEN** a request is refused, and in another case `/board.json` has no board to serve
+- **THEN** the `Content-Type` of the refusal is `text/plain; charset=utf-8`, and that of the `503` of `/board.json` is `application/json; charset=utf-8`
 
 ### Requirement: Fixed words are English and content is as stored
 
@@ -417,7 +417,7 @@ The fixed words of the web page SHALL be English whatever language the texts are
 
 ### Requirement: The page has the approved layout and the poster's character
 
-The look of the page SHALL be as `src/core/pulse/web/shell.html` builds it and `tests/core/pulse/web-look.test.ts` pins it. The page SHALL follow the approved layout: per project, what needs the owner first, then the open notices in a block of their own, then now, recent and next of the session blocks, then the closed tail; the token SHALL be a button that copies `=<token>` to the clipboard, disabled while the item is marked "number is changing".
+The look of the page SHALL be as `src/core/pages/pulse/web/shell.html` builds it and `tests/core/pulse/web-look.test.ts` pins it. The page SHALL follow the approved layout: per project, what needs the owner first, then the open notices in a block of their own, then now, recent and next of the session blocks, then the closed tail; the token SHALL be a button that copies `=<token>` to the clipboard, disabled while the item is marked "number is changing".
 
 #### Scenario: The layout per project
 - **WHEN** a project holds open asks, open notices, session blocks and closed items
@@ -486,7 +486,7 @@ The page SHALL be styled by plain CSS with no utility-class framework, no build 
 
 ### Requirement: The page asks for the permission to notify
 
-A button on the page SHALL ask for the browser's permission to show notifications on a click; notifications SHALL be off until the permission is granted, and the browser's remembered choice SHALL be shown by the button's state. Where the browser allows no notification (the page neither on a loopback origin nor over HTTPS, or no notification API) the button SHALL be replaced by one line that says why. No service worker and no push service SHALL be used; notifications SHALL need the tab open.
+A button on the page SHALL ask for the browser's permission to show notifications on a click; notifications SHALL be off until the permission is granted. With the permission granted the button SHALL switch them off and on again, the page SHALL keep that choice in the browser's local storage, and the button's state SHALL show it. Where the browser allows no notification (the page neither on a loopback origin nor over HTTPS, or no notification API) the button SHALL be replaced by one line that says why. No service worker and no push service SHALL be used; notifications SHALL need the tab open.
 
 #### Scenario: The button (A21)
 - **WHEN** the owner presses the button and grants the permission
@@ -560,7 +560,7 @@ A notice SHALL never be titled "needs you": a notice that becomes news SHALL be 
 - **WHEN** notifications are raised for an item that comes to need the owner, for a notice that becomes news and for an edit, whatever language their texts are in
 - **THEN** their titles are "Pulse: <project> needs you", "Pulse: <project>: news" and "Pulse: <project>: edited", each starting with the word "Pulse" once, and no title holds "Open Second Brain"
 
-### Requirement: The order route takes only the owner's same-origin request
+### Requirement: The order route takes only a same-origin request
 
 `POST /order` SHALL refuse, in this order and before anything is written: a method other than `POST` (`405`); with a token set, a request with neither the prefix nor the header (`401`); a `Host` that is neither the bound authority nor a listed name (`403`); a request without an `Origin` equal to its own origin, or with a `Sec-Fetch-Site` other than `same-origin` (`403`). No answer SHALL carry a cross-origin permission header.
 
@@ -908,7 +908,7 @@ When an item is moved to another project with `o2b brain pulse move`, the board 
 - **WHEN** an item whose summary has 400 characters is moved to another project while the page is open
 - **THEN** the notification's body holds at most 120 characters and ends with an ellipsis behind a whole word, or inside a word that fills more than half of that room, and the item's row shows the whole summary
 
-### Requirement: The seen route takes only the owner's same-origin request
+### Requirement: The seen route takes only a same-origin request
 
 `POST /seen` SHALL refuse, in this order and before anything is written: a method other than `POST` (`405`); with a token set, a request with neither the prefix nor the header (`401`); a `Host` that is neither the bound authority nor a listed name (`403`); a request without an `Origin` equal to its own origin, or with a `Sec-Fetch-Site` other than `same-origin` (`403`). No answer SHALL carry a cross-origin permission header.
 

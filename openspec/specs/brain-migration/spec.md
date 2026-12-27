@@ -183,11 +183,11 @@ After converting, the migration SHALL re-scan every source and import whatever c
 - **THEN** the old tree is left in place, and the report names the missing item
 
 ### Requirement: Machine-data removal from the vault
-After the legacy tree leaves the vault, the vault SHALL contain no Open Second Brain machine data outside the reserved store folder; beside it only the human view, if targeted there, SHALL remain. What the legacy tree holds SHALL be archived to device-local state, except what can be built again (the search index, caches, generated pages), which SHALL be deleted and named with its size in the removal report.
+After the legacy tree leaves the vault, the vault SHALL contain no Open Second Brain machine data outside the reserved store folder; beside it only the human view, if targeted there, SHALL remain. What the legacy tree holds SHALL be archived to device-local state, except what can be built again (the search index, caches, generated pages), which SHALL be deleted. The archive SHALL never be deleted automatically. The command's report SHALL give the number and the total size of what was deleted and name the largest with their sizes, and with `--json` every one; the automatic removal names only the archive.
 
 #### Scenario: Archived, not deleted
 - **WHEN** the legacy tree leaves the vault
-- **THEN** a dated copy of everything that cannot be built again exists in device-local state, and the report names each deleted file or folder that can
+- **THEN** a dated copy of everything that cannot be built again exists in device-local state, and when the command removed the tree, its `--json` report names each deleted file or folder with its size
 
 ### Requirement: Removal waits for the migration cohort
 
@@ -223,7 +223,7 @@ On a switched machine the removal SHALL run by itself, in the background, at the
 
 ### Requirement: The removal waits for records still in flight
 
-The removal SHALL NOT move the tree while another device of the cohort is known to have switched and its records have not all arrived on this machine, even when the cohort would count that device as retired by silence. The command SHALL then refuse without `--force` and name what is missing; the automatic removal SHALL wait and try again.
+The removal SHALL NOT move the tree while another device of the cohort is known to have switched and its records have not all arrived on this machine, even when the cohort would count that device as retired by silence. The command SHALL then refuse without `--force` and name what is missing; the automatic removal SHALL wait and try again. A device the user retired by a record, and that wrote nothing since, SHALL NOT be waited for.
 
 #### Scenario: A switched device whose store has not arrived
 - **WHEN** the synced legacy log holds the migration mark of device B, B's records are not in this machine's store, and B's last evidence is older than the threshold

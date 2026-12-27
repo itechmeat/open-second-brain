@@ -233,7 +233,7 @@ A second apply SHALL leave every file of the host as it was; the record of insta
 
 ### Requirement: Pages stay private to the machine
 
-A page file SHALL be readable by its owner only. Without the private partition, or below local reach, nothing SHALL be read or written. One process at a time SHALL publish a page. The page server SHALL answer no request without its token.
+A page file SHALL be readable by its owner only. Without the private partition, or below local reach, nothing SHALL be read or written. One process at a time SHALL publish a page. With an access token set, the page server SHALL answer no request but `/health` without it; by default no token is set.
 
 #### Scenario: A remote caller
 
@@ -242,7 +242,7 @@ A page file SHALL be readable by its owner only. Without the private partition, 
 
 #### Scenario: A request without the token
 
-- **WHEN** a request to the pulse page has no token
+- **WHEN** an access token is set and a request to the pulse page has none
 - **THEN** it is refused and no item is in the answer
 
 ### Requirement: Serving fails closed

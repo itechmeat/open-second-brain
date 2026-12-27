@@ -4002,11 +4002,12 @@ enforce: a calibrated provider, or an uncalibrated one only with
 `decision_model_uses: "pulse_ask:off"` turns off this model path alone,
 `pulse_ask_check_enabled: "false"` the whole check)
 receives the closing prose of the answer (its last 600 characters) and
-the head of the owner's last message from the transcript (400
-characters; none when the turn was started by the host, a compaction or a
-background task's notice, and system reminders removed). Both are
-prepared only when the model is to be asked, by linear scans with no
-backtracking, and a text longer than 262,144 UTF-16 code units is not read at all (nothing
+the head of the owner's last message from the transcript (400 characters; on
+Claude Code none when the turn was started by the host, a compaction or a
+background task's notice, and system reminders removed; a host whose
+transcript does not mark such a turn is not told apart). Both are prepared
+only when the model is to be asked, by linear scans with no backtracking,
+and a text longer than 262,144 UTF-16 code units is not read at all (nothing
 is sent). The preparation fails closed on doubt: it sends only a text in a
 small grammar, read on the original lines before anything is removed, so a
 removal can never create structure. A fence line stands at most three
