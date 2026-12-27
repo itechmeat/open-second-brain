@@ -68,9 +68,10 @@ describe("dream pass lock", () => {
   test("a release waits for a live holder within its budget", async () => {
     const a = m.open("dev-a");
     claimDreamOwner(a, "claude", human);
+    // Set before the holder starts: its own release waits by it as well.
+    process.env[WAIT_ENV] = "10000";
     const holder = await startDreamPassHolder(a, 300);
     try {
-      process.env[WAIT_ENV] = "10000";
       expect(releaseDreamOwner(a, human)).toEqual({ status: "released" });
     } finally {
       await holder.exited;
