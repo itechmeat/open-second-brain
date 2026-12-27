@@ -68,6 +68,7 @@ import {
 } from "./removal.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import type { MigrationSite } from "./place.ts";
+import { describeBytes } from "./sizes.ts";
 
 /**
  * Take the removal lock: an exclusive create, over a holder that is gone.
@@ -108,7 +109,7 @@ function stateOf(result: RemovalResult, at: string): AutoRemovalState {
       outcome: "removed",
       archive: result.archive,
       deleted: result.skipped.length,
-      deleted_bytes: result.skipped_bytes,
+      deleted_size: describeBytes(result.skipped_bytes),
       ...keptIn(result.replaced),
     };
   }

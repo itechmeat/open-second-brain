@@ -20,7 +20,6 @@ import { legacyRootPresent } from "./auto-probe.ts";
 import { autoMigrationStateDir, printable, reportableText } from "./auto-state.ts";
 import { requireDetachedLauncher, type DetachedCommandLauncher } from "./detached-launcher.ts";
 import type { ProcessFacts, StatePlace } from "./place.ts";
-import { describeBytes } from "./sizes.ts";
 
 /** The worker's entry flag on `o2b brain migrate-store`. Not an operator flag. */
 export const AUTO_LEGACY_REMOVAL_FLAG = "--auto-remove-legacy";
@@ -80,11 +79,12 @@ export interface AutoRemovalState {
   readonly archive?: string;
   /**
    * How many files and folders that can be built again a finished removal
-   * deleted instead of archiving them, and their size. A record 2.7.0 or
-   * earlier wrote has neither.
+   * deleted instead of archiving them, and their size as a person reads
+   * it ("12.5 MB"), written by the worker so that a start loads nothing
+   * to say it. A record 2.7.0 or earlier wrote has neither.
    */
   readonly deleted?: number;
-  readonly deleted_bytes?: number;
+  readonly deleted_size?: string;
   /** Where a removal keeps the versions of files its move replaced; carried until the tree left. */
   readonly replaced?: string;
   /** Local day (YYYY-MM-DD) the waiting line was last shown at a session start. */
@@ -342,10 +342,10 @@ export function removedClause(state: AutoRemovalState, at: StatePlace): string {
 }
 
 /** What the removal deleted instead of archiving it, as a clause, or nothing. */
-function deletedClause({ deleted, deleted_bytes: bytes }: AutoRemovalState): string {
-  if (typeof deleted !== "number" || typeof bytes !== "number" || deleted < 1) return "";
+function deletedClause({ deleted, deleted_size: size }: AutoRemovalState): string {
+  if (typeof deleted !== "number" || typeof size !== "string" || deleted < 1) return "";
   const what = deleted === 1 ? "file or folder" : "files or folders";
-  return `; it deleted ${deleted} ${what} that can be built again, ${describeBytes(bytes)}`;
+  return `; it deleted ${deleted} ${what} that can be built again, ${printable(size)}`;
 }
 
 /** Where the versions of files a move replaced are kept, as a clause, or nothing. */
