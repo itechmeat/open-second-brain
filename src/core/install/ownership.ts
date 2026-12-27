@@ -487,10 +487,11 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     removed_by: "deleting that directory yourself; it is the store's only copy on this machine",
     note:
       "The documented append-only store of Open Second Brain machine data (FORMAT.md inside it). " +
-      "With a vault it lives by default in the vault's reserved hidden folder, so the vault's " +
-      "sync carries it; no other root inside the vault is allowed. A root set elsewhere is " +
-      "synced partition by partition. A 2.0.0 store moved into the vault leaves its old folder " +
-      "as an inactive recovery copy with relocated.json in it.",
+      "With a vault it lives by default in the vault's reserved hidden folder, so a sync of the " +
+      "vault that carries hidden folders carries it (Obsidian Sync does not); no other root " +
+      "inside the vault is allowed. A root set elsewhere is synced partition by partition. " +
+      "A 2.0.0 store moved into the vault leaves its old folder as an inactive recovery copy " +
+      "with relocated.json in it.",
     sources: ["src/core/store/store-paths.ts", "src/core/store/store-location.ts"],
   },
   {
