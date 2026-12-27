@@ -51,7 +51,7 @@ Every board family file SHALL say in one line at its top that it is a view kept 
 #### Scenario: The line at the top
 
 - **WHEN** the writer renders `board.md`, a project page, an item note and `board.base`
-- **THEN** each carries that line at its top, in the view language
+- **THEN** each carries that line at its top, in English
 
 #### Scenario: A drag in the Kanban plugin
 

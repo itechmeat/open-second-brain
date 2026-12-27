@@ -2,7 +2,7 @@
 
 ## Status
 
-This page is the plan of the modules of the source tree of Open Second Brain: which modules the tree is divided into, the layer and tier of each, which existing code feeds it, which modules it may depend on, and where change happens. It is not a description of today's code: twenty-nine directories under `src/` hold a `module.json` (the kernel modules `core/fs`, `core/text`, `core/integrity` and `core/paths`, the storage module `core/store-engine`, the domain modules `core/brain/policy`, `core/brain/secrets`, `core/brain/notes`, `core/brain/portability`, `core/brain/link-graph`, `core/decision-model`, `core/claims`, `core/rules`, `core/search`, `core/store-migration`, `core/dream`, `core/topics`, `core/board`, `core/pulse`, `core/view`, `core/upkeep` and `core/brain/doctor`, and the host modules `core/runtime`, `core/brain/sessions`, `core/pages`, `core/maintenance`, `core/project-history`, `core/install` and `core/serving`), and most of the tree does not follow the plan. The boundaries report (`bun run boundaries:report`) gives the level of each declared module under `modules.levels`, as the conventions define the levels: each of the twenty-nine is declared, and none is graduated yet. It is not a list of features; the product by feature is described in [catalog/INDEX.md](catalog/INDEX.md). It is not the baseline of tolerated breaches either, and it records no breach.
+This page is the plan of the modules of the source tree of Open Second Brain: which modules the tree is divided into, the layer and tier of each, which existing code feeds it, which modules it may depend on, and where change happens. It is not a description of today's code: twenty-nine directories under `src/` hold a `module.json` (the kernel modules `core/fs`, `core/text`, `core/integrity` and `core/paths`, the storage module `core/store-engine`, the domain modules `core/brain/policy`, `core/brain/secrets`, `core/brain/notes`, `core/brain/portability`, `core/brain/link-graph`, `core/decision-model`, `core/claims`, `core/rules`, `core/search`, `core/store-migration`, `core/dream`, `core/topics`, `core/board`, `core/pulse`, `core/view`, `core/upkeep` and `core/brain/doctor`, and the host modules `core/runtime`, `core/brain/sessions`, `core/pages`, `core/maintenance`, `core/project-history`, `core/install` and `core/serving`), and most of the tree does not follow the plan. The boundaries report (`bun run boundaries:report`) gives the level of each declared module under `modules.levels`, as the conventions define the levels: each of the twenty-nine is declared, and one of them, `core/integrity`, is graduated. It is not a list of features; the product by feature is described in [catalog/INDEX.md](catalog/INDEX.md). It is not the baseline of tolerated breaches either, and it records no breach.
 
 Authority: the catalogue defines the planned modules with their layers, tiers and dependencies; for a declared module its valid `module.json` is what is enforced, and the row of a declared module agrees with its declaration, as the [module conventions](module-conventions.md) state.
 
@@ -247,8 +247,8 @@ Every pair of planned modules that import each other, as of 2026-12-13; the coun
 | `core/board` | `core/brain/sessions` | 4 | 10 |
 | `core/pulse` | `core/view` | 14 | 5 |
 | `core/surface` | `core/machine` | 1 | 3 |
-| `core/upkeep` | `core/delivery` | 6 | `core/board`, `core/brain/link-graph`, `core/brain/notes`, `core/brain/policy`, `core/claims`, `core/decision-model`, `core/dream`, `core/fs`, `core/paths`, `core/pulse`, `core/rules`, `core/search`, `core/text`, `core/topics`, `core/view`; intended: `core/audit`, `core/commitments`, `core/egress`, `core/graph`, `core/integrity`, `core/snapshots`, `core/sources`, `core/store-engine`, `core/store-migration` |
-| `core/upkeep` | `core/brain/doctor` | 5 | `core/board`, `core/brain/link-graph`, `core/brain/notes`, `core/brain/policy`, `core/claims`, `core/decision-model`, `core/dream`, `core/fs`, `core/paths`, `core/pulse`, `core/rules`, `core/search`, `core/text`, `core/topics`, `core/view`; intended: `core/audit`, `core/commitments`, `core/egress`, `core/graph`, `core/integrity`, `core/snapshots`, `core/sources`, `core/store-engine`, `core/store-migration` |
+| `core/upkeep` | `core/delivery` | 6 | 1 |
+| `core/upkeep` | `core/brain/doctor` | 5 | 5 |
 | `core/repairs` | `core/maintenance` | 1 | 1 |
 | `core/delivery` | `core/brain/doctor` | 2 | 4 |
 | `core/delivery` | `core/brain/sessions` | 2 | 3 |
@@ -344,7 +344,7 @@ Portable modules with at least one file that carries an indicator of process use
 | `core/board` | 1 | 4 | 4 |
 | `core/pulse` | 2 | 4 | 6 |
 | `core/view` | 0 | 1 | 1 |
-| `core/upkeep` | 1 | 1 | `core/board`, `core/brain/link-graph`, `core/brain/notes`, `core/brain/policy`, `core/claims`, `core/decision-model`, `core/dream`, `core/fs`, `core/paths`, `core/pulse`, `core/rules`, `core/search`, `core/text`, `core/topics`, `core/view`; intended: `core/audit`, `core/commitments`, `core/egress`, `core/graph`, `core/integrity`, `core/snapshots`, `core/sources`, `core/store-engine`, `core/store-migration` |
+| `core/upkeep` | 1 | 1 | 1 |
 | `core/delivery` | 0 | 1 | 1 |
 | `core/brain/doctor` | 1 | 2 | 3 |
 
@@ -413,6 +413,8 @@ Ranking by touches, estimated:
 The running total reaches 80 percent at rank 18.
 
 The line is an order of priority, not a limit. Modules above it come first. Whatever such a module needs comes with it, wherever it ranks: every module in its `allow` and `intended` lists, and theirs in turn, because declaration is bottom-up; and every module whose imports must change to break a cycle it is part of, to retire an `exceptions` entry, or to remove a host dependency from it. A module below the line that none of this reaches waits.
+
+After the end of the planned work the ranking orders no work and serves the review alone. The rank of a row without a door opens nothing by itself: [the graduation page](module-graduation.md#after-the-plan) names the findings that do, and the review reads the ranking of the 90 days before it.
 
 ## Flat roots
 

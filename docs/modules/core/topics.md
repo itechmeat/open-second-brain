@@ -19,7 +19,7 @@ The declaration omits `forbidExternal`: store files the module imports reach hos
 3. What comes from private input stays private, and what the owner rejected or made private is not asked about in shared records.
 4. A change is applied as records or refused with nothing written, under a freeze as well, and an incomplete read is said, never shown as a complete one.
 5. A name never opens a topic: a note joins the one open topic of its project that the name matches, or none.
-6. A choice the user took back is not made again, and only the device of the dream owner plans.
+6. A choice the user took back is not made again, and only the device of the dream owner plans; with no owner the view writer's device creates and routes nothing.
 7. Vaults do not affect each other: changes, reads, questions and planning of one change nothing that is reported for or written into another in the same process (`tests/contract/topics-two-vaults.test.ts`).
 
 ## Exceptions

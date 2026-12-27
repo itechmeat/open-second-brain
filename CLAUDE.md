@@ -144,7 +144,9 @@ and no entry unit imports another), R1 to R5 (every relocation), and C2
 and C3 (no process state, no child process) for code under `src/core` that
 is not host code. Which code is host code follows from the layers in
 `docs/module-catalogue.json`. Existing breaches are tolerated and not
-rewritten merely to conform.
+rewritten merely to conform. After the end of the planned work, old
+code moves only as the section "After the plan" of
+[docs/module-graduation.md](docs/module-graduation.md) allows.
 
 The baseline of B1 is `boundaries/`: one file per unit under
 `boundaries/baseline/`, one entry per line, and `boundaries/recorded.txt`.
@@ -471,7 +473,7 @@ Three kinds of recorded file pin what the product writes and declares:
 the golden store `tests/contract/snapshots/store-golden.txt` (every file
 of a store and its view folder, as a fixed scenario writes them), the
 plugin surface `tests/contract/snapshots/plugin-surface.txt` (hooks, skill
-headers, manifests, the curated Hermes tool list), and the vaults four
+headers, manifests, the curated Hermes tool list), and the vaults five
 released versions wrote, `tests/fixtures/released-stores/<version>.txt`.
 Their update commands are `bun run scripts/store-golden.ts`,
 `bun run scripts/plugin-surface.ts` and

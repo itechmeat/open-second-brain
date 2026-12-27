@@ -2,12 +2,13 @@
 
 The pulse board is where the agents of each project report what they
 finished and ask the owner for something ([mcp.md](mcp.md#the-pulse-board)
-describes the agents' side, [cli-reference.md](cli-reference.md#the-pulse-board)
-the owner's verb). Besides the Markdown page `pulse.md`, which one machine
-writes into the view folder, every machine on the brain store can serve the
-board as a live web page in a browser. This page says what it shows, how it
-stays current, how it is reached, what keeps it to its owner, and how to
-publish it under a host name of your own.
+describes the agents' side,
+[cli-reference.md](cli-reference.md#the-pulse-board) the owner's verb).
+Besides the Markdown page `pulse.md`, which one machine writes into the view
+folder, every machine on the brain store can serve the board as a live web
+page in a browser. This page says what it shows, how it stays current, how
+it is reached, who reaches it, and how to publish it under a host name of
+your own.
 
 ## What runs it
 
@@ -95,7 +96,7 @@ three intervals and at least five minutes; the next start takes such a
 file over, and a live service keeps its place however old its file: an
 idle service does not write it, except one with no wake channel or whose
 own start identity cannot be read, which writes it at every check),
-`last_check_at` (the last check that had
+`last_check_at` (the last check that read the board whole and had
 a cause: the start, a local write's wake, the machine's wake, or a change
 the interval's check found; an idle check writes nothing), `web`
 `listener-failed` (the service runs, the page could
@@ -511,13 +512,14 @@ wrong shape gives the default and one line in the service's log naming it.
 | `pulse_web`              | `on` or `off`: whether this machine serves the page                                                                   | `on`        |
 | `pulse_web_bind`         | one IPv4 or IPv6 address the listener binds; a non-loopback address needs `pulse_web_token`                           | `127.0.0.1` |
 | `pulse_web_hosts`        | host names, comma-separated, a request may carry beside the bound address (the names you publish the page under)      | none        |
-| `pulse_web_token`        | the access token, 16 or more letters, digits, `-`, `.`, `_` or `~`; when set, every request needs it, on loopback too | unset       |
+| `pulse_web_token`        | the access token, 16 or more letters, digits, `-`, `.`, `_` or `~`; when set, every request but `/health` needs it, on loopback too | unset       |
 
-## What keeps the page to its owner
+## Who reaches the page
 
 Loopback only by default: on a machine with the default settings, only
-programs on that machine reach the page. Before anything is served, in this
-order:
+programs on that machine reach the page. Without an access token the page
+does not tell the machine's users and programs apart: each of them can read
+the page and send its two writes. Before anything is served, in this order:
 
 1. A method other than GET or HEAD is refused `405` (with
    `Allow: GET, HEAD`), except `POST` on the two writes, `order` and
@@ -696,11 +698,13 @@ when its browser next checks the manifest.
 
 A "Notify me" button asks the browser for the permission to show
 notifications; nothing is shown until it is granted, and the browser
-remembers the choice for the page's address. A denied permission is shown
-as one line, and the page works as before. A browser allows notifications
-only on the machine itself (a loopback address) or over HTTPS: anywhere
-else the button is replaced by one line that says so. There is no service
-worker and no push service: notifications need the tab open.
+remembers the permission for the page's address. After that the same button
+switches notifications off and on again, and the page keeps that choice in
+the browser's local storage. A denied permission is shown as one line, and
+the page works as before. A browser allows notifications only on the machine
+itself (a loopback address) or over HTTPS: anywhere else the button is
+replaced by one line that says so. There is no service worker and no push
+service: notifications need the tab open.
 
 The rule compares the board the page shows with the board it fetches next:
 

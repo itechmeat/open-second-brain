@@ -104,7 +104,7 @@ Before running any check, the runner SHALL validate arguments, a nonempty protoc
 
 ### Requirement: The CI job is proven able to fail
 
-On every pull request the Linux job SHALL check every protocol and then run `--self-test` on a temporary sample copy with the known-bad control substituted for the invariant. The self-test SHALL exit 0 only if the ordinary verdict would be exit 1 and all three checks report `FAIL`. The job SHALL cache the temporary Quint home by platform and Apalache version, preserve the runner exit status, log the JSON report and upload it even on failure.
+On every pull request the Linux verification SHALL check every protocol and run `--self-test` on a temporary sample copy with the known-bad control substituted for the invariant. The self-test SHALL exit 0 only if the ordinary verdict would be exit 1 and all three checks report `FAIL`. Every leg SHALL cache the temporary Quint home by platform and Apalache version, preserve the runner exit status, log the JSON report and upload it even on failure.
 
 #### Scenario: Temporary files on failure
 
@@ -156,7 +156,7 @@ The ordinary test suite SHALL hold one sample property over generated command se
 
 ### Requirement: The rules of protocol verification are a tracked page
 
-A page under `docs/` SHALL state: what a model must cover, when a property is acceptable, how a seeded fault is staged before and after the module is declared, how a trace is replayed and rederived, the three result words and what makes a result inconclusive, which changes weaken a check and are stated as contract changes, the time budget of the verification job, when tier 2 evidence must land, and the layout of a protocol folder. The page SHALL be linked from the documentation index.
+A page under `docs/` SHALL state: what a model must cover, when a property is acceptable, how a seeded fault is staged before and after the module is declared, how a trace is replayed and rederived, the three result words and what makes a result inconclusive, which changes weaken a check and are stated as contract changes, the time budget of each verification leg, when tier 2 evidence must land, and the layout of a protocol folder. The page SHALL be linked from the documentation index.
 
 #### Scenario: A model that forbids the bad step by assumption
 
@@ -165,7 +165,7 @@ A page under `docs/` SHALL state: what a model must cover, when a property is ac
 
 #### Scenario: The checks outgrow the job
 
-- **WHEN** the warm time of the model checks, their self-test and the trace rederivation exceeds half of the verification job's timeout in force
+- **WHEN** the warm time of the model checks one leg runs, of a protocol or of one part of a divided list, and trace rederivation, or of the self-test, exceeds half of the timeout in force of the leg that runs it
 - **THEN** the page makes the acceptance of the change that adds or alters the checks fail, lists the three escalations of the pulse verification pilot, each stated as a contract change, and never permits a lower bound to fit the time
 
 #### Scenario: A guided run that stops early
@@ -193,6 +193,11 @@ A page under `docs/` SHALL state: what a model must cover, when a property is ac
 - **WHEN** a tier 2 module is declared
 - **THEN** the page requires its model, checks and replay to be complete no later than the declaring pull request, which moves the replay to the door
 
+#### Scenario: A second protocol joins
+
+- **WHEN** a change adds the checks of a second protocol
+- **THEN** the page measures that protocol against the budget of its own leg and leaves the budget of the first protocol untouched
+
 ### Requirement: The same tests on every platform
 
 The tests of the runner and the property sample SHALL need neither the model checker nor Java nor the network, and SHALL run in every test shard, Windows included. The model check itself SHALL run on Linux.
@@ -201,3 +206,46 @@ The tests of the runner and the property sample SHALL need neither the model che
 
 - **WHEN** the suite runs on Windows
 - **THEN** the tests of the runner pass with a stand-in for the checker, and no test starts the real one
+
+### Requirement: Each protocol is checked in a leg of its own
+
+The verification SHALL list the protocol folders of the tree at run time and check each in a leg of its own, with the self-test in a further leg and a report named per leg. The result named `verification` SHALL always run and SHALL succeed only when the listing, every protocol leg and the self-test leg succeeded; a skipped or cancelled leg and an empty list SHALL fail it. One failed leg SHALL NOT cancel the others.
+
+#### Scenario: A new protocol folder
+
+- **WHEN** a change adds a folder with a list of checks under the verification folder and does not touch the workflow
+- **THEN** the next run checks that protocol in a leg of its own
+
+#### Scenario: A protocol no leg ran
+
+- **WHEN** one protocol leg did not report success
+- **THEN** the result named `verification` fails
+
+#### Scenario: A leg fails and the aggregate would be skipped
+
+- **WHEN** a protocol leg fails, so that a job which only needs it would be skipped
+- **THEN** the result named `verification` still runs and reports a failure, never a skip
+
+#### Scenario: A cancelled leg
+
+- **WHEN** a leg is cancelled
+- **THEN** the result named `verification` fails
+
+#### Scenario: No protocol is listed
+
+- **WHEN** the listing finds no protocol folder
+- **THEN** the result named `verification` fails
+
+#### Scenario: Two legs upload a report
+
+- **WHEN** two protocol legs finish
+- **THEN** each report is kept under a name that holds its protocol
+
+### Requirement: A divided list is checked part by part
+
+Where the checks of a protocol name parts, the verification SHALL check each part in a leg of its own in place of one leg for the protocol, and the parts together SHALL hold every check of the list once. A control and a witness SHALL be in the part of their invariant. An invariant that is checked in parts of its initial states SHALL keep its bound, and every initial state SHALL be in exactly one part.
+
+#### Scenario: A list divided into parts
+
+- **WHEN** the checks of a protocol name two parts
+- **THEN** the next run checks each part in a leg of its own, and no check of the list is left out

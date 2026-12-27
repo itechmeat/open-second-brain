@@ -852,10 +852,11 @@ with this one: the command stops and says so. Details:
    have arrived there and it prints that id too. A machine whose
    `store_root` points at an empty folder makes a new store with another
    id.
-3. **Private records.** Every machine that receives the vault receives the
-   store's `private/` partition too, as it received the private pages of
-   the legacy `Brain/` tree. Setting `store_root` does not stop that: a
-   machine that must not hold private records keeps
+3. **Private records.** Every machine that receives the vault with its
+   hidden folders receives the store's `private/` partition too, as it
+   received the private pages of the legacy `Brain/` tree. Setting
+   `store_root` does not stop that:
+   a machine that must not hold private records keeps
    `.open-second-brain-store/private/` out of its vault sync before it
    receives the vault, and deletes a copy that already arrived (see
    [brain-store.md](brain-store.md#syncing)).

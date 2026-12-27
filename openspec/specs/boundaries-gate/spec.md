@@ -229,3 +229,40 @@ Every path in a finding and in a file under `boundaries/` SHALL use forward slas
 
 - **WHEN** the files under `boundaries/` are read with a carriage return before each line feed
 - **THEN** the gate gives the same findings as without them
+
+### Requirement: The lists of the callers are tracked data
+
+The gate SHALL read the files under `boundaries/callers/` from the tree, from the index with `--staged` and from the base, with the rules for line endings and malformed lines that hold for the baseline. A file there that no capability defines SHALL be a finding. The line `callers flat-roots` SHALL never leave `boundaries/recorded.txt` once a base holds it.
+
+#### Scenario: An unknown list
+
+- **WHEN** `boundaries/callers/` holds a file named after a directory that is no caller
+- **THEN** the gate fails and names the file
+
+#### Scenario: A second first recording
+
+- **WHEN** a change deletes the lists and their line and runs the update on a tree with a new target
+- **THEN** the gate with the base fails
+
+### Requirement: The gate reads base sources only to judge a successor
+
+The gate SHALL read source texts of the base only when a line of a caller or an entry a declaration records would otherwise be refused, and only the files that can give the origin. A text that cannot be read or parsed SHALL give a finding and never an acceptance.
+
+#### Scenario: A change without a new target
+
+- **WHEN** a change adds no line and no entry for a caller
+- **THEN** the gate reads no source text of the base
+
+#### Scenario: An unreadable origin
+
+- **WHEN** the base text of the only possible origin cannot be parsed
+- **THEN** the gate fails and names that file
+
+### Requirement: The lists are boundary metadata
+
+The line `callers units` SHALL never leave `boundaries/recorded.txt` once a base holds it. The selection of tests SHALL treat the files the gate defines under `boundaries/callers/` as boundary metadata, by exact path.
+
+#### Scenario: A shrunk list
+
+- **WHEN** a change removes one line of a list together with the import
+- **THEN** the selection of tests does not run everything because of the list
