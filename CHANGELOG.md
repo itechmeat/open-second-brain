@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.7.1] - 2026-12-27
 
-What runs on a machine is now said on that machine: a command that a setting names counts from its own configuration, and what a stored secret may start is confirmed there. Each can need one step from you, and only when you use it.
+What runs on a machine is now said on that machine: a command that a setting names counts from its own configuration, and what a stored secret may start is confirmed there. Each can need one step from you, and only when you use it. The rest are small corrections: a setting you wrote by hand keeps its meaning, a turn that Codex starts for a goal is not taken for your words, and the removal of the old folder says what it deleted.
 
 ### After the update
 
