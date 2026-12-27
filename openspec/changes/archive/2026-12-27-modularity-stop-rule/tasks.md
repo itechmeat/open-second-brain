@@ -30,7 +30,7 @@ One pull request, the last of the planned work: documents, one kept vault with i
 - [x] 4.1 `openspec validate --strict`, format, both path checks, the two language tests, `boundaries:check`, `boundaries:catalogue`, `catalog:check` and the tests that read the two pages pass: `tests/contract/relocation-rules.test.ts`, `tests/contract/module-pages.test.ts` and `tests/scripts/relocation-tool-contract.test.ts`.
 - [x] 4.2 No file under `src/`, `hooks/`, `plugins/`, `scripts/` or `tests/` differs from the base, apart from two comments in `tests/core/view/pulse-page.test.ts` that quote the title of a requirement, and the kept vault of version 2.7.0: `tests/fixtures/released-stores/2.7.0.txt`, `tests/contract/released-store-2-7-0.test.ts`, its line in `tests/contract/released-stores.ts` and its recorded reports in `tests/contract/store-migration-reports.test.ts`.
 - [x] 4.3 No changelog line and no version: a user of the program notices nothing of this change.
-- [ ] 4.4 Once this change has reached `main`, it is archived with `check.md` like every other, and the link of the graduation page to the record follows it.
+- [x] 4.4 Once this change has reached `main`, it is archived with `check.md` like every other, and the link of the graduation page to the record follows it.
 
 ## 5. The review, no part of this pull request
 

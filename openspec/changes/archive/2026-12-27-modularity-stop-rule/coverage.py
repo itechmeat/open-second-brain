@@ -2,7 +2,7 @@
 
 Run from the root of a checkout with its packages installed; writes nothing:
 
-  python3 -I openspec/changes/modularity-stop-rule/coverage.py REF SINCE UNTIL
+  python3 -I openspec/changes/archive/2026-12-27-modularity-stop-rule/coverage.py REF SINCE UNTIL
 
 SINCE and UNTIL are instants in UTC, such as 2026-09-24T00:00:00Z; a commit
 counts when SINCE <= its commit time < UNTIL. A touch is one path under src/

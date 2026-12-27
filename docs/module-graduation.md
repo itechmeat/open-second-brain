@@ -144,7 +144,7 @@ In the copy the gate runs as `bun run boundaries:check`, without `--base`. A vio
 
 ## After the plan
 
-The planned work on modules ended on 2026-12-26 with version 2.7.0. The [record of its check](../openspec/changes/modularity-stop-rule/check.md) gives the command, the figure and the outcome of each of the nine conditions.
+The planned work on modules ended on 2026-12-26 with version 2.7.0. The [record of its check](../openspec/changes/archive/2026-12-27-modularity-stop-rule/check.md) gives the command, the figure and the outcome of each of the nine conditions.
 
 Of the product changes below the entry units in 90 days, 84.7 percent belong to a row with a declaration, and the floor is 80. That figure counts ownership and nothing else. 67.6 percent lie in files inside a declared root, and the floor is 67.6. A third of the changes therefore lies behind no door.
 
