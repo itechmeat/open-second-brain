@@ -71,7 +71,16 @@ beneath an open session has not been tried there.
 
 ## Upgrading to 2.7.1
 
-Two things can need a step, each only when you use it.
+Install the new version on every machine that shares the brain, and restart what
+is running: run `o2b update`, then quit and start every agent session that is
+open; a reconnect or a resume is not enough. Restart the gateway of Hermes
+(`hermes gateway restart`) and of OpenClaw (`openclaw gateway restart`), and
+every server you started yourself with `o2b mcp --transport http`. Until then
+such a process works by the rules of 2.7.0. The hooks did not change, so Codex
+asks for no new trust.
+
+Then run `o2b brain doctor` once on every machine. The other steps are for you
+only when you use what they name.
 
 ### A command that decides contested facts
 
@@ -79,19 +88,24 @@ The command that decides contested facts, `hygiene.resolver_cmd`, counts from
 the configuration of this machine alone. A line in the settings of a brain no
 longer does. Nothing moves it for you.
 
-You have something to do only when you set this command on purpose, or when
-`o2b brain doctor` names one:
+Do steps 1 and 2 on every machine, also when you never set this command. Steps 3
+and 4 are for you only when you want one to run:
 
 1. Run `o2b brain doctor`. It names a line of the brain that sets
    `hygiene.resolver_cmd`, and the line `brain_hygiene_resolver_cmd` of this
-   machine's configuration, with the file and the line number.
+   machine's configuration, with the file and the line number. If it stops with
+   `doctor failed` and a setting that is `got string("5")` or the like, an
+   earlier version put quotes around that value. Take them away in the line
+   `brain_<block>_<field>` of this machine's configuration and run it again.
 2. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
    The move of a machine to the brain store could write one in an earlier
    version, and it looks like a line written by hand.
 3. If you want the command to run, look at what the doctor names, then type it
    once on each machine that should run it:
    `o2b brain settings set hygiene.resolver_cmd "<command>"`. A command with
-   arguments is one text, so keep the quotes. A machine whose configuration has
+   arguments is one text, so keep the quotes. It is
+   [the owner's command](cli-reference.md#the-owners-commands): a script of yours
+   adds `--as-owner`. A machine whose configuration has
    the line you want already needs nothing. Where the configuration holds
    another command, the call fails, names the line and writes nothing: change or
    delete that line first.
@@ -105,13 +119,14 @@ Details: [Commands a setting names](cli-reference.md#commands-a-setting-names).
 The commands a stored secret may be handed to, the variable it is handed in and
 its stored value are confirmed on each machine now. You have something to do
 only when you use `o2b brain secret run` or the tool `brain_secrets` with `run`,
-and your secrets lie in the vault, or this machine ever took any of its state
-over from one:
+and one of these holds: your secrets lie in the vault, this machine ever took
+any of its state over from one, or a secret stands under a variable that is
+refused now (below).
 
 1. Run `o2b brain secret list`. It shows each secret with its variable, its
    allowed commands and `confirmed here: yes` or `no`.
-2. Look at the ones that say `no`, then type for each
-   `o2b brain secret confirm <name>`. It is
+2. Look at what each one that says `no` may start, then type for the ones you set
+   that way `o2b brain secret confirm <name>`. It is
    [the owner's command](cli-reference.md#the-owners-commands).
 3. Do the same on every machine that runs commands with them.
 
@@ -119,12 +134,14 @@ What you set on a machine is confirmed there. What you import is confirmed when
 it is your own call, at your terminal or with `--as-owner`; an import an agent
 runs is stored and waits for your confirmation. Either prints each entry with
 its variable and its commands. A machine that began with the brain store and
-never took state over from a vault has nothing to do.
+never took state over from a vault has nothing to confirm; there only a secret
+under a refused variable needs a step.
 
 Whatever changes a secret elsewhere asks once more: another variable, another
 list of commands and another value. So when you replace a key on one machine,
 confirm it again on every other machine that shares the vault and runs commands
-with it. A vault that moved to another folder asks again too. `$secret:`
+with it. Where the secrets lie in the vault itself, a vault that moved to
+another folder asks again too. `$secret:`
 references in the configuration work as before. The record is a file of the
 machine, `confirmed-secrets.json` in the state folder, and goes with no vault,
 store or backup. Where the state folder itself lies inside the vault or the
