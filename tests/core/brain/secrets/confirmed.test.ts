@@ -15,6 +15,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -351,6 +352,96 @@ describe("a secret in a vault", () => {
     expect(confirmed()).toBe(false);
   });
 
+  describe("where the store cannot be written", () => {
+    /** Run `write` while a folder stands where the next form of the store is written. */
+    function failing(write: () => unknown): void {
+      const inTheWay = `${storeFile()}.tmp`;
+      mkdirSync(inTheWay);
+      expect(write).toThrow(/EISDIR|EACCES|EPERM/);
+      rmdirSync(inTheWay);
+    }
+    const again = () => set({ allow: ["other *"] });
+
+    test("the secret that was confirmed keeps its confirmation and runs", async () => {
+      set();
+      const bundle = exportIt();
+      for (const write of [again, () => importIt(bundle, { confirm: true })]) {
+        failing(write);
+        expect(confirmed()).toBe(true);
+        // oxlint-disable-next-line no-await-in-loop -- one store
+        await run();
+      }
+      expect(started).toHaveLength(2);
+    });
+
+    test("one that nobody confirmed stays so, whatever is recorded for its name", async () => {
+      set();
+      const bundle = exportIt();
+      edit({ allow: ["*"] });
+      for (const write of [again, () => importIt(bundle, { confirm: true })]) {
+        failing(write);
+        expect(confirmed()).toBe(false);
+        // oxlint-disable-next-line no-await-in-loop -- one store
+        await refusal();
+      }
+    });
+
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      "one whose confirmation cannot be written back either asks for it, and names the call",
+      async () => {
+        set();
+        const [record] = records();
+        const [kept, stored] = [readFileSync(record!, "utf8"), readFileSync(storeFile(), "utf8")];
+        // The record takes the new confirmation and nothing after it.
+        const closing = Object.assign((...given: Parameters<typeof restrictToOwner>) => {
+          if (readFileSync(record!, "utf8") !== kept) chmodSync(dirname(record!), 0o500);
+          return restrictToOwner(...given);
+        }, restrictToOwner);
+        try {
+          const input = { name: "api", value: VALUE, allow: ["other *"], ...CTX };
+          failing(() => setSecret(env.vault, input, closing));
+          expect(lstatSync(dirname(record!)).mode & 0o777).toBe(0o500);
+        } finally {
+          chmodSync(dirname(record!), 0o700);
+        }
+        expect(readFileSync(storeFile(), "utf8")).toBe(stored);
+        expect(confirmed()).toBe(false);
+        expect((await refusal()).message).toContain("o2b brain secret confirm api");
+      },
+    );
+
+    test("nothing is left on record for a new name, and the other names stay", () => {
+      set();
+      const kept = readFileSync(records()[0]!, "utf8");
+      failing(() => setSecret(env.vault, { name: "new", value: VALUE, ...CTX }, restrictToOwner));
+      expect(JSON.parse(readFileSync(records()[0]!, "utf8"))).toEqual(JSON.parse(kept));
+    });
+  });
+
+  test("a confirmation that cannot be recorded leaves nothing stored", () => {
+    set();
+    const bundle = exportIt();
+    const before = readFileSync(storeFile(), "utf8");
+    writeFileSync(records()[0]!, JSON.stringify({ version: 99 }));
+    for (const write of [
+      () => set({ allow: ["other *"] }),
+      () => importIt(bundle, { confirm: true }),
+    ]) {
+      expect(write).toThrow(/newer version/);
+      expect(readFileSync(storeFile(), "utf8")).toBe(before);
+    }
+  });
+
+  test("a stop between the confirmation and the store asks again, and names the call", async () => {
+    set();
+    const before = readFileSync(storeFile());
+    set({ allow: ["other *"] });
+    // The store as the first write alone leaves it.
+    writeFileSync(storeFile(), before);
+    expect(confirmed()).toBe(false);
+    expect((await refusal()).message).toContain("o2b brain secret confirm api");
+  });
+
   test("a removal that cannot take the confirmation back fails, and the secret stays", () => {
     set();
     const [record] = records();
@@ -680,6 +771,25 @@ describe("a store of this machine", () => {
     confirmSecret(env.vault, "api", CTX, restrictToOwner);
     await run();
     expect(started).toHaveLength(1);
+  });
+
+  test("one that is imported while the list is read is not listed as confirmed", () => {
+    open({ partitions: PARTITIONS, legacyTree: false });
+    set();
+    const bundle = exportIt();
+    removeSecret(env.vault, "api", CTX, restrictToOwner);
+    let waits = true;
+    // The list asks for the protection of the store right before it reads it.
+    const importing = Object.assign((...[path, kind]: Parameters<typeof restrictToOwner>) => {
+      if (waits && path === storeFile()) {
+        waits = false;
+        importIt(bundle);
+      }
+      return restrictToOwner(path, kind);
+    }, restrictToOwner);
+    const here = listSecretsHere(env.vault, importing);
+    expect(waits).toBe(false);
+    expect(here.map((secret) => [secret.name, secret.confirmed])).toEqual([["api", false]]);
   });
 
   test.each([

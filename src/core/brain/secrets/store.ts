@@ -417,13 +417,11 @@ export function setSecret(
         created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
         last_used_at: current?.last_used_at ?? null,
       };
-      // Before the entry: a record that cannot be written leaves nothing stored.
-      recordConfirmed(vault, [[name, entry]], input.now, protectToOwner);
       const updated: SecretsFile = {
         version: SECRETS_SCHEMA_VERSION,
         secrets: { ...file.secrets, [name]: entry },
       };
-      writeStore(vault, updated, protectToOwner);
+      storeConfirmed(vault, updated, [[name, entry]], input.now, protectToOwner);
       return { next: updated, existing: current };
     },
     protectToOwner,
@@ -450,8 +448,9 @@ export function listSecretsHere(
   protectToOwner: OwnerProtection,
 ): SecretMetadataHere[] {
   requireOwnerProtection(protectToOwner);
-  const isConfirmed = confirmationsOf(vault, protectToOwner);
+  // The entries first: an import marks the store before it writes, so what is read here is judged by its mark.
   const { secrets } = readStore(vault, protectToOwner);
+  const isConfirmed = confirmationsOf(vault, protectToOwner);
   return Object.entries(secrets)
     .map(([name, stored]) => ({
       ...toMetadata(name, stored),
@@ -818,10 +817,8 @@ interface ConfirmedFile {
   readonly version: number;
   readonly places: ConfirmedPlaces;
 }
-type ConfirmedPlaces = Record<
-  string,
-  Record<string, { digest: string; confirmed_at: string; vault: string }>
->;
+type ConfirmedNames = Record<string, { digest: string; confirmed_at: string; vault: string }>;
+type ConfirmedPlaces = Record<string, ConfirmedNames>;
 
 const NOT_STORED_BY_SET = 'not in a form that "secret set" stores; set it again';
 /** The refusal of an entry that is there and holds no secret `set` could have stored. */
@@ -970,16 +967,19 @@ function changeConfirmed(path: string, change: (places: ConfirmedPlaces) => bool
   });
 }
 
-/** Record the entries as confirmed here: set on this machine, or confirmed or imported by the owner. */
-export function recordConfirmed(
+/**
+ * Record the entries as confirmed here: set on this machine, or confirmed or
+ * imported by the owner. The answer takes that back: each name has the
+ * confirmation it had before, or none, where this one still stands.
+ */
+function recordConfirmed(
   vault: string,
   entries: ReadonlyArray<readonly [string, StoredSecret]>,
   now: Date,
   protectToOwner: OwnerProtection,
-): void {
-  requireOwnerProtection(protectToOwner);
+): () => void {
   const path = machineRecordPath(vault, CONFIRMED_FILE);
-  if (path === null || entries.length === 0) return;
+  if (path === null || entries.length === 0) return () => {};
   const said = {
     confirmed_at: isoSecondAt({ nowMs: now.getTime() }),
     vault: machineRecordKey(vault),
@@ -987,12 +987,56 @@ export function recordConfirmed(
   const added = Object.fromEntries(
     entries.map(([name, entry]) => [name, { digest: digestOf(name, entry), ...said }]),
   );
+  const here = confirmedPlaces(vault, protectToOwner);
+  let former: ConfirmedPlaces = {};
   changeConfirmed(path, (places) => {
-    for (const place of confirmedPlaces(vault, protectToOwner)) {
-      places[place] = { ...places[place], ...added };
-    }
+    former = { ...places };
+    for (const place of here) places[place] = { ...places[place], ...added };
     return true;
   });
+  return () =>
+    changeConfirmed(path, (places) => {
+      for (const place of here) {
+        const names = new Map(Object.entries(places[place] ?? {}));
+        const had = new Map(Object.entries(former[place] ?? {}));
+        for (const [name, { digest }] of Object.entries(added)) {
+          if (names.get(name)?.digest !== digest) continue;
+          const before = had.get(name);
+          if (before === undefined) names.delete(name);
+          else names.set(name, before);
+        }
+        places[place] = Object.fromEntries(names);
+      }
+      return true;
+    });
+}
+
+/**
+ * Write the store with `entries`, which the owner set or imported here, as
+ * confirmed. The record comes first: one that cannot be written leaves
+ * nothing stored, and a stop between the two leaves a secret that asks for a
+ * confirmation, never one that counts without it. A store that cannot be
+ * written keeps its secrets, so they get their former confirmations back.
+ */
+export function storeConfirmed(
+  vault: string,
+  file: SecretsFile,
+  entries: ReadonlyArray<readonly [string, StoredSecret]>,
+  now: Date,
+  protectToOwner: OwnerProtection,
+): void {
+  requireOwnerProtection(protectToOwner);
+  const takeBack = recordConfirmed(vault, entries, now, protectToOwner);
+  try {
+    writeStore(vault, file, protectToOwner);
+  } catch (error) {
+    try {
+      takeBack();
+    } catch {
+      // As after a stop: the secret asks for a confirmation, and its refusal names the call.
+    }
+    throw error;
+  }
 }
 
 /**

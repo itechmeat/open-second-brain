@@ -42,6 +42,9 @@ const SESSION_START_HOOKS = [
   "session-capture",
 ];
 
+/** The wait of the hooks that also run at a session's end, as `dependency-tree.test.ts` holds it. */
+const SHORT_WAIT_MS = 2_000;
+
 let home = "";
 let cache = "";
 
@@ -168,9 +171,18 @@ describe("a checkout without its packages", () => {
   test("serves every hook of a session start, all started at once", async () => {
     const root = coldCheckout();
     const ended = await Promise.all(SESSION_START_HOOKS.map((name) => hook(root, name)));
-    expect(ended.map(({ code, stderr }) => ({ code, stderr }))).toEqual(
-      SESSION_START_HOOKS.map(() => RAN),
-    );
+    const outcomes = ended.map(({ code, stderr }) => ({ code, stderr }));
+    // One that also runs at a session's end waits two seconds. Where the
+    // install takes longer, it says so and gives way; the others wait on.
+    const last = SESSION_START_HOOKS.indexOf("session-capture");
+    if (outcomes[last]!.stderr !== "" && ended[last]!.ms >= SHORT_WAIT_MS) {
+      expect(outcomes[last]!.code).toBe(0);
+      expect(outcomes[last]!.stderr).toStartWith(
+        "o2b-hook: the packages of this checkout are not installed yet",
+      );
+      outcomes[last] = RAN;
+    }
+    expect(outcomes).toEqual(SESSION_START_HOOKS.map(() => RAN));
     expect(existsSync(join(root, ...PROBE))).toBe(true);
     expect(leftovers(root)).toEqual([]);
   });

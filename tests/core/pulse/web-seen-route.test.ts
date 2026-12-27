@@ -1,7 +1,7 @@
 /**
  * The page's second write, `POST /seen` (change pulse-notices, design D5;
- * spec `pulse-web` "The seen route takes only the owner's same-origin
- * request", "The seen route takes only one item id and one change id",
+ * spec `pulse-web` "The seen route takes only a same-origin request",
+ * "The seen route takes only one item id and one change id",
  * "The seen route has a rate of its own", "The seen route ends one open
  * notice", "The seen route ends nothing but a notice the owner was
  * shown", "The seen route refuses when the store cannot take the mark"):

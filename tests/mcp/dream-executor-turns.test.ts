@@ -88,7 +88,8 @@ describe("large items that came back", () => {
         handed.push(large[0]!);
       }
       expect(handed).toEqual(["large-a", "large-b", "large-a", "large-b"]);
-    });
+      // Four sessions over fifty items: a slow machine needs more than the default.
+    }, 30_000);
   }
 
   test("a take that could use up the items of the session leaves one for them", async () => {

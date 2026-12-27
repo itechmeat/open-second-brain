@@ -43,4 +43,4 @@ One pull request, the secret store of a brain in a commit of its own.
 - [x] 3.1 The template of `_brain.yaml`, the command line reference, the tool page, the upgrade page, the catalog and the changelog.
 - [x] 3.2 Snapshots by their commands; no load pin raised.
 - [x] 3.3 The page of the secrets module, the custody texts, the upgrade step and the notes of the custody model.
-- [ ] 3.4 The full gate, the version, and this change archived.
+- [x] 3.4 The full gate and this change archived. The version comes with the release that holds it.

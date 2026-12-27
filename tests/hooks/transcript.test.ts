@@ -298,6 +298,28 @@ describe("parseTranscript — the owner's last message (the pulse ask rule)", ()
     );
     expect(sig.userPrompt).toBe("Ship the fix to staging.");
   });
+
+  test("Codex: a turn its goal started holds no message of the person", () => {
+    // Codex 0.177.1: `InternalModelContextFragment` in the user's role, and its older wrapper.
+    const goal = (source: string) =>
+      `<codex_internal_context source="${source}">\nContinue working toward the goal.\n</codex_internal_context>`;
+    for (const text of [goal("goal"), "<goal_context>\nContinue.\n</goal_context>"]) {
+      const sig = parseTranscript(
+        [cxUser("Ship it."), cxFunctionCall("a"), cxUser(text), cxFunctionCall("shell")].join("\n"),
+      );
+      expect(sig.userPrompt).toBeNull();
+      expect(sig.toolCalls.map((call) => call.name)).toEqual(["shell"]);
+    }
+    // A person who writes about the wrapper, or behind it, is still heard.
+    for (const text of [
+      `What does ${goal("goal")} mean?`,
+      `${goal("goal")}\nWhat does it mean?`,
+      `${goal("goal")}\nWhich one should I use?\n${goal("goal")}`,
+      "<goal_context>A</goal_context>\nWhich one?\n<goal_context>B</goal_context>",
+      goal("Not a source"),
+    ])
+      expect(parseTranscript(cxUser(text)).userPrompt).toBe(text);
+  });
 });
 
 describe("parseTranscript — the results of the turn's calls", () => {

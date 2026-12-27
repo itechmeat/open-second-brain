@@ -10,7 +10,7 @@
  *                   revision of the counter this listener is given;
  *  - `/events`      the event stream: one `data: {"revision":<n>}` line at
  *                   once on every connection and one at every raise of the
- *                   counter, a `: keep-alive` comment every 15 seconds, no
+ *                   counter, a `: keep-alive` comment every 45 seconds, no
  *                   board content ever; at most 32 streams are open at
  *                   once (the next is `503`), and a stream whose reader
  *                   does not take what was written is dropped, so a

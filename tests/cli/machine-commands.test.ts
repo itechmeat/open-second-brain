@@ -5,30 +5,35 @@
  * doctors; the owner sets the command on this machine with one call.
  * Settings that cannot be read are said to be, and no doctor shows a value.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
+import { cmdBrainSettings } from "../../src/cli/brain/verbs/settings.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
+import { lockDirSync } from "../../src/core/fs-lock.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import {
   OWNER_STATEMENT_FLAG,
   SETTING_SET_KIND,
   STORE_ROOT_ENV,
 } from "../../src/core/store/constants.ts";
+import { noteLockTarget } from "../../src/core/store/local-lock.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 import { brainTreeDigest, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import {
   contest,
   markingCommand,
@@ -36,6 +41,8 @@ import {
   resolverLine,
 } from "../helpers/resolver-command.ts";
 import { runCli } from "../helpers/run-cli.ts";
+
+const LOCK_WAIT = "OPEN_SECOND_BRAIN_LOCK_WAIT_MS";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -227,6 +234,52 @@ describe("the owner sets the command on this machine", () => {
     expect(readFileSync(e.configPath, "utf8")).toBe(before);
   });
 
+  test("of two calls at once one sets its command, and the other names the line that stands", async () => {
+    const e = brain("files");
+    const said: string[] = [];
+    const streams = [process.stdout, process.stderr].map((stream) =>
+      spyOn(stream, "write").mockImplementation((text) => said.push(String(text)) > 0),
+    );
+    const typed = ["./one.sh", "./two.sh"];
+    let codes: number[];
+    try {
+      codes = await Promise.all(
+        typed.map((command) => cmdBrainSettings(["set", "hygiene.resolver_cmd", command])),
+      );
+    } finally {
+      for (const stream of streams) stream.mockRestore();
+    }
+    expect(codes.toSorted()).toEqual([0, 1]);
+    const lines = readFileSync(e.configPath, "utf8").split("\n");
+    expect(lines.filter((line) => line.startsWith("brain_hygiene_resolver_cmd"))).toEqual([
+      resolverLine(typed[codes.indexOf(0)]!).trimEnd(),
+    ]);
+    const refused = said.filter((text) => text.startsWith("error: "));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain("line 2");
+    expect(refused[0]).toContain("nothing was written");
+  });
+
+  test("a call that cannot have the file to itself fails and writes nothing", async () => {
+    const e = brain("files");
+    const before = readFileSync(e.configPath, "utf8");
+    const target = noteLockTarget(e.configPath);
+    mkdirSync(dirname(target), { recursive: true });
+    const release = lockDirSync(target, { stale: 60_000 });
+    const waitBefore = process.env[LOCK_WAIT];
+    process.env[LOCK_WAIT] = "50";
+    const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      expect(await cmdBrainSettings(["set", "hygiene.resolver_cmd", "./one.sh"])).toBe(1);
+    } finally {
+      release();
+      stderr.mockRestore();
+      if (waitBefore === undefined) delete process.env[LOCK_WAIT];
+      else process.env[LOCK_WAIT] = waitBefore;
+    }
+    expect(readFileSync(e.configPath, "utf8")).toBe(before);
+  });
+
   test("a configuration that can be neither read nor written fails with one line", async () => {
     const e = brain("files");
     // A file stands where the folder of the configuration would be, on every system.
@@ -263,9 +316,11 @@ describe("the doctors name what is left", () => {
     readonly path?: string;
     readonly message: string;
   }
+  type Answer = Record<string, Omit<Finding, "stream">[] | undefined>;
+  const brainDoctor = async (): Promise<Answer> =>
+    JSON.parse((await cli(["brain", "doctor", "--json"])).stdout) as Answer;
   const findingsOf = async (): Promise<Finding[]> => {
-    const r = await cli(["brain", "doctor", "--json"]);
-    const answer = JSON.parse(r.stdout) as Record<string, Omit<Finding, "stream">[] | undefined>;
+    const answer = await brainDoctor();
     return (["warnings", "uncertain"] as const).flatMap((stream) =>
       (answer[stream] ?? [])
         .filter((found) => found.code.startsWith("command-in-"))
@@ -417,6 +472,40 @@ describe("the doctors name what is left", () => {
     mkdirSync(path, { recursive: true });
     expect(await plainMessage()).toContain("could not be read");
   });
+
+  for (const [which, mode] of [
+    ["the vault", 0o000],
+    ["the list of the vault", 0o111],
+    ["the folder of the brain", 0o000],
+  ] as const) {
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      `where ${which} cannot be read, the line of this machine is named all the same`,
+      async () => {
+        const e = makeStoreEnv("o2b-command-denied-", { dualWrite: false });
+        env = e;
+        appendFileSync(e.configPath, resolverLine("./machines-secret.sh"));
+        const settings = brainConfigPath(e.vault);
+        const denied = which === "the folder of the brain" ? dirname(settings) : e.vault;
+        chmodSync(denied, mode);
+        try {
+          const said = await plainMessage();
+          expect(said).toContain(`${settings}: the settings there could not be read`);
+          expect(said).toContain("(EACCES)");
+          expect(said).toContain(`${e.configPath}: line 2`);
+          const issues = await findingsOf();
+          expect(issues.map((i) => [i.code, i.stream, i.path])).toEqual([
+            ["command-in-machine-config", "uncertain", e.configPath],
+          ]);
+          expect(said + JSON.stringify(issues)).not.toContain("secret.sh");
+          // The folder to open is named, not a readable one inside it.
+          const shut = mode === 0o111 ? denied : dirname(settings);
+          expect((await brainDoctor())["errors"]?.map(({ path }) => path)).toEqual([shut]);
+        } finally {
+          chmodSync(denied, 0o755);
+        }
+      },
+    );
+  }
 
   test("of two lines of one setting the last counts, and the first is said to do nothing", async () => {
     const e = makeStoreEnv("o2b-command-two-lines-", { dualWrite: false });

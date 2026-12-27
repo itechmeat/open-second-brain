@@ -22,6 +22,7 @@ import { endRunning, runBounded } from "./verification/bounded-process.ts";
 import { InputError } from "./verification/checks.ts";
 import {
   APALACHE_VERSION,
+  removeScratches,
   runVerification,
   verifyArguments,
   type Checker,
@@ -166,7 +167,8 @@ export async function verifyModels(
   return { exitCode, report, output };
 }
 
-if (import.meta.main) {
+/** On a signal: end the running check, remove what the run wrote, exit with the signal's code. */
+export function endOnSignals(): void {
   // A check runs in a process group of its own, which no signal to this process reaches.
   for (const [signal, code] of [
     ["SIGINT", 130],
@@ -175,9 +177,14 @@ if (import.meta.main) {
   ] as const) {
     process.on(signal, () => {
       endRunning();
+      for (const left of removeScratches()) process.stderr.write(`verify-models: ${left}\n`);
       process.exit(code);
     });
   }
+}
+
+if (import.meta.main) {
+  endOnSignals();
   const { exitCode, report, output } = await verifyModels(process.argv.slice(2));
   process.stdout.write(output);
   if (report.error !== null) process.stderr.write(`verify-models: ${report.error}\n`);

@@ -16,8 +16,9 @@
  * `reasoning`, ...) is skipped.
  *
  * A user message that opens with an envelope Codex writes itself
- * (`<environment_context>`, `<user_instructions>`) is kept as a user turn
- * marked `inserted`: the host wrote it, not the person.
+ * (`<environment_context>`, `<user_instructions>`), or that is the context
+ * of a goal, is kept as a user turn marked `inserted`: the host wrote it,
+ * not the person.
  *
  * Function-call turns are emitted under `role: "assistant"` because
  * the agent is the one issuing the call. We keep the original turn
@@ -28,6 +29,7 @@
 import { readLines } from "./read-lines.ts";
 import { SESSION_TIMESTAMP_UNKNOWN } from "./types.ts";
 import type { SessionAdapter } from "./types.ts";
+import { isCodexGoalContext } from "../../text/index.ts";
 import type { SessionToolCall, SessionTurn } from "../../paths/index.ts";
 
 interface CodexBlock {
@@ -69,10 +71,15 @@ function buildMessageTurn(obj: Record<string, unknown>, fallbackIndex: number): 
  * Whether a user message is an envelope Codex writes into the user's role
  * (`<environment_context>`, `<user_instructions>`), not the person's
  * words: the same two openings the hooks' transcript reader skips
- * (`hooks/lib/transcript.ts`, `isCodexEnvelope`).
+ * (`hooks/lib/transcript.ts`, `isCodexEnvelope`), and the context of a goal
+ * by the rule that reader uses too.
  */
 function isHostEnvelope(text: string): boolean {
-  return text.startsWith("<environment_context>") || text.startsWith("<user_instructions>");
+  return (
+    text.startsWith("<environment_context>") ||
+    text.startsWith("<user_instructions>") ||
+    isCodexGoalContext(text)
+  );
 }
 
 function buildFunctionCallTurn(

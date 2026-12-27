@@ -6,7 +6,8 @@
  * and the provenance level with the trust ordering it gives recall. It also
  * holds the prompt-injection detector the policy context guard composes, and
  * `personWords`, which takes such fences and the blocks of a host out of a
- * user turn: a file of its own would be one more on every route of this door.
+ * user turn, and `isCodexGoalContext`, which knows a user turn Codex wrote:
+ * a file of their own would be one more on every route of this door.
  * Policy, claims and the decision model take them from this door; the
  * policy file that wraps whole notes keeps its exports by importing them.
  */
@@ -130,6 +131,28 @@ function blockEndsOf(text: string, tags: ReadonlyArray<HostTag>): ReadonlyArray<
     kind.from = end;
   }
   return ends;
+}
+
+/** The opening and the closing tag of each wrapper {@link isCodexGoalContext} knows. */
+const CODEX_GOAL_WRAPPERS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^<codex_internal_context source="[a-z][a-z0-9_]*">/, "</codex_internal_context>"],
+  [/^<goal_context>/, "</goal_context>"],
+];
+
+/**
+ * Whether a user message is the hidden context Codex writes for a goal. With
+ * a goal active and the thread idle, Codex starts the next turn itself with
+ * such a message; no person wrote it. The forms are those of
+ * `InternalModelContextFragment` in Codex 0.177.1, the older wrapper included.
+ * Codex escapes the objective it writes in there, so the closing tag stands
+ * once, at the end; behind an earlier one a person wrote something.
+ */
+export function isCodexGoalContext(text: string): boolean {
+  const whole = text.trim();
+  return CODEX_GOAL_WRAPPERS.some(
+    ([open, close]) =>
+      open.test(whole) && whole.endsWith(close) && !whole.slice(0, -close.length).includes(close),
+  );
 }
 
 /**

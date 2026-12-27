@@ -22,7 +22,7 @@
  */
 
 import { readRegularText } from "../../src/core/fs/index.ts";
-import { personWords } from "../../src/core/text/index.ts";
+import { isCodexGoalContext, personWords } from "../../src/core/text/index.ts";
 
 /** What a tool call returned, as the transcript holds it. */
 export interface ToolResult {
@@ -343,7 +343,8 @@ function parseCodex(lines: readonly string[]): TurnSignal {
   const text = Array.isArray(content)
     ? content.map((c) => (typeof c?.text === "string" ? c.text : "")).join("\n")
     : "";
-  return { toolCalls, bashCommands, userPrompt: text.trim() === "" ? null : text };
+  const written = text.trim() !== "" && !isCodexGoalContext(text);
+  return { toolCalls, bashCommands, userPrompt: written ? text : null };
 }
 
 // Codex serialises function_call `arguments` as a JSON string. Pull

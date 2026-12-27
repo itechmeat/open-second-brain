@@ -139,6 +139,36 @@ export function verifyArguments(call: CheckerCall): string[] {
   ];
 }
 
+/** The scratch directories of the runs in progress. */
+const scratches = new Set<string>();
+
+function makeScratch(prefix: string): string {
+  const scratch = mkdtempSync(join(tmpdir(), prefix));
+  scratches.add(scratch);
+  return scratch;
+}
+
+function removeScratch(scratch: string): void {
+  rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  scratches.delete(scratch);
+}
+
+/**
+ * Remove what every run in progress wrote, for a caller that is itself being
+ * stopped; answers what could not be removed and why, one line each.
+ */
+export function removeScratches(): string[] {
+  const left: string[] = [];
+  for (const scratch of scratches) {
+    try {
+      removeScratch(scratch);
+    } catch (error) {
+      left.push(`${scratch} could not be removed: ${(error as Error).message}`);
+    }
+  }
+  return left;
+}
+
 /** Run every check of the protocols once, in list order. */
 export async function runChecks(
   protocols: ReadonlyArray<Protocol>,
@@ -146,7 +176,7 @@ export async function runChecks(
   env: Readonly<Record<string, string>>,
   timeoutMs: number = CHECK_TIMEOUT_MS,
 ): Promise<CheckResult[]> {
-  const scratch = mkdtempSync(join(tmpdir(), "o2b-verify-"));
+  const scratch = makeScratch("o2b-verify-");
   const results: CheckResult[] = [];
   try {
     let index = 0;
@@ -157,6 +187,9 @@ export async function runChecks(
         const itfPath = join(scratch, `check-${index}.itf.json`);
         if (existsSync(itfPath)) throw new Error(`${itfPath} exists before its check`);
         mkdirSync(cwd);
+        // The checker's launcher makes the JVM's `java.io.tmpdir` in here and leaves it there.
+        const temp = join(scratch, `tmp-${index}`);
+        mkdirSync(temp);
         const started = performance.now();
         let outcome: CheckerOutcome;
         try {
@@ -168,7 +201,7 @@ export async function runChecks(
             maxSteps: check.maxSteps,
             itfPath,
             cwd,
-            env,
+            env: { ...env, TMPDIR: temp, TMP: temp, TEMP: temp },
             timeoutMs,
           });
         } catch (error) {
@@ -181,7 +214,7 @@ export async function runChecks(
       }
     }
   } finally {
-    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    removeScratch(scratch);
   }
   return results;
 }
@@ -278,7 +311,7 @@ export async function runVerification(
   };
   const env = checkerEnv(options.env);
   if (options.selfTest) {
-    const scratch = mkdtempSync(join(tmpdir(), "o2b-verify-self-test-"));
+    const scratch = makeScratch("o2b-verify-self-test-");
     try {
       readProtocol(options.root, selectProtocols(options.root, SAMPLE_PROTOCOL)[0]!);
       const protocol = prepareSelfTest(options.root, scratch);
@@ -287,7 +320,7 @@ export async function runVerification(
       const passed = selfTestPassed(checks);
       return { exitCode: passed ? 0 : 1, report: { ...base, checks, mismatches, error: null } };
     } finally {
-      rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      removeScratch(scratch);
     }
   }
   const { name: only, part } =

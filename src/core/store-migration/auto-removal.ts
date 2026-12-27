@@ -68,6 +68,7 @@ import {
 } from "./removal.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import type { MigrationSite } from "./place.ts";
+import { describeBytes } from "./sizes.ts";
 
 /**
  * Take the removal lock: an exclusive create, over a holder that is gone.
@@ -103,7 +104,14 @@ function releaseLock(vault: string, at: MigrationSite): void {
 /** The record of one removal answer. */
 function stateOf(result: RemovalResult, at: string): AutoRemovalState {
   if (result.removed) {
-    return { at, outcome: "removed", archive: result.archive, ...keptIn(result.replaced) };
+    return {
+      at,
+      outcome: "removed",
+      archive: result.archive,
+      deleted: result.skipped.length,
+      deleted_size: describeBytes(result.skipped_bytes),
+      ...keptIn(result.replaced),
+    };
   }
   switch (result.reason) {
     case "no-legacy-tree":

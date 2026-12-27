@@ -316,6 +316,9 @@ describe("runs with a stand-in checker", () => {
     ]);
     const paths = result.calls.map((call) => call.itfPath);
     expect(new Set(paths).size).toBe(6);
+    const temps = result.calls.map((call) => call.env["TMPDIR"]!);
+    expect(new Set(temps).size).toBe(6);
+    expect(temps.map((temp) => dirname(temp))).toEqual(paths.map((path) => dirname(path)));
     for (const call of result.calls) {
       expect(call.env["NO_COLOR"]).toBe("1");
       expect(call.env["FORCE_COLOR"]).toBeUndefined();

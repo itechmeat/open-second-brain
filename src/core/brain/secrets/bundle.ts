@@ -60,7 +60,7 @@ import {
   readStore,
   admitUnconfirmed,
   confirmationBlocked,
-  recordConfirmed,
+  storeConfirmed,
   SECRETS_SCHEMA_VERSION,
   type SecretAuditContext,
   steeringRefusal,
@@ -456,10 +456,13 @@ export function importSecretBundle(
         };
         return [name, stored] as const;
       });
-      if (input.confirm === true) recordConfirmed(vault, entries, input.now, protectToOwner);
-      else if (entries.length > 0) admitUnconfirmed(vault, input.now, protectToOwner);
       const secrets = { ...file.secrets, ...Object.fromEntries(entries) };
-      writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
+      const next = { version: SECRETS_SCHEMA_VERSION, secrets };
+      if (input.confirm === true) storeConfirmed(vault, next, entries, input.now, protectToOwner);
+      else {
+        if (entries.length > 0) admitUnconfirmed(vault, input.now, protectToOwner);
+        writeStore(vault, next, protectToOwner);
+      }
       return overwritten;
     },
     protectToOwner,

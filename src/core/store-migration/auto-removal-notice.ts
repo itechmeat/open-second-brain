@@ -77,6 +77,14 @@ export interface AutoRemovalState {
   readonly in_flight?: boolean;
   readonly reason?: string;
   readonly archive?: string;
+  /**
+   * How many files and folders that can be built again a finished removal
+   * deleted instead of archiving them, and their size as a person reads
+   * it ("12.5 MB"), written by the worker so that a start loads nothing
+   * to say it. A record 2.7.0 or earlier wrote has neither.
+   */
+  readonly deleted?: number;
+  readonly deleted_size?: string;
   /** Where a removal keeps the versions of files its move replaced; carried until the tree left. */
   readonly replaced?: string;
   /** Local day (YYYY-MM-DD) the waiting line was last shown at a session start. */
@@ -329,8 +337,15 @@ export function removedClause(state: AutoRemovalState, at: StatePlace): string {
   return (
     "the legacy Brain/ tree out of the vault, since every device that wrote it has switched " +
     `or is retired (its archive is ${printable(reportableText(state.archive ?? "", at))}` +
-    `${replacedClause(state, at)})`
+    `${deletedClause(state)}${replacedClause(state, at)})`
   );
+}
+
+/** What the removal deleted instead of archiving it, as a clause, or nothing. */
+function deletedClause({ deleted, deleted_size: size }: AutoRemovalState): string {
+  if (typeof deleted !== "number" || typeof size !== "string" || deleted < 1) return "";
+  const what = deleted === 1 ? "file or folder" : "files or folders";
+  return `; it deleted ${deleted} ${what} that can be built again, ${printable(size)}`;
 }
 
 /** Where the versions of files a move replaced are kept, as a clause, or nothing. */

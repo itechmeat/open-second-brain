@@ -1,7 +1,7 @@
 /**
- * The rename of a project's letters (design D3; spec `pulse-board` "Only
- * the owner's word renames letters", "Answers, reasons, labels and work
- * lines are bounded").
+ * The rename of a project's letters (design D3; spec `pulse-board` "The
+ * owner renames any project, an agent its own", "Answers, reasons, labels
+ * and work lines are bounded").
  *
  * The owner renames any project with the command
  * `o2b brain pulse rename <old> <new>` (human authority, no quote). An

@@ -5,9 +5,9 @@
  * a slash command's expansion, a skill's body; `isCompactSummary`: the
  * summary of a compaction) and those whose `origin.kind` is not the
  * person's, and marks a line of the person's `typed`; the Codex adapter
- * marks the two envelopes the repository's hooks already treat as synthetic
- * (`<environment_context>`, `<user_instructions>`). The Hermes, opencode and Grok formats carry no
- * such mark, so their turns never carry the key. An ordinary turn carries
+ * marks what the repository's hooks already treat as synthetic: the two
+ * envelopes (`<environment_context>`, `<user_instructions>`) and the context
+ * of a goal. The Hermes, opencode and Grok formats carry no such mark, so their turns never carry the key. An ordinary turn carries
  * no key at all, so its shape is the one it had before the mark.
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -19,6 +19,7 @@ import { claudeAdapter } from "../../../../src/core/brain/sessions/claude.ts";
 import { codexAdapter } from "../../../../src/core/brain/sessions/codex.ts";
 import { grokAdapter } from "../../../../src/core/brain/sessions/grok.ts";
 import { hermesAdapter } from "../../../../src/core/brain/sessions/hermes.ts";
+import { minedWords } from "../../../../src/core/brain/sessions/index.ts";
 import { opencodeAdapter } from "../../../../src/core/brain/sessions/opencode.ts";
 import type { SessionAdapter } from "../../../../src/core/brain/sessions/types.ts";
 import type { SessionTurn } from "../../../../src/core/paths/index.ts";
@@ -163,6 +164,25 @@ describe("the Codex adapter marks the envelopes the host prepends", () => {
       ["assistant", undefined],
     ]);
     expect(Object.keys(turns[2]!).toSorted()).toEqual(["role", "text", "timestamp", "turnId"]);
+  });
+
+  test("the context of a goal carries inserted and nothing of it is mined; a text that names its tag stays the person's", async () => {
+    const goal =
+      '<codex_internal_context source="goal">\nContinue toward the goal.\n</codex_internal_context>';
+    const path = file("codex-goal.jsonl", [
+      codexLine("user", goal),
+      codexLine("user", "<goal_context>\nContinue toward the goal.\n</goal_context>"),
+      codexLine("user", `${goal}\nWhy does this start a turn?`),
+      codexLine("assistant", goal),
+    ]);
+    const turns = await collect(codexAdapter, path);
+    expect(turns.map((t) => [t.role, t.inserted])).toEqual([
+      ["user", true],
+      ["user", true],
+      ["user", undefined],
+      ["assistant", undefined],
+    ]);
+    expect(turns.slice(0, 3).map(minedWords)).toEqual([null, null, turns[2]!.text!]);
   });
 });
 

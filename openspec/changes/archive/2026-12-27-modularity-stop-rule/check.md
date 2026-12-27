@@ -13,7 +13,7 @@ Taken on 2026-12-26 on version 2.7.0, commit 663a5541f of `main`, tagged v2.7.0.
 | 5 | the report, `recorded.flatRoots`, `recorded.units`, the sum of `callers.*.innerEdges`; the lines of `boundaries/callers/reasons.jsonl` in the commit that added it | true, true; not above the file, forecast 193 to 240 | true, true; 457, against 457 lines | holds, with nothing to spare; the forecast was missed |
 | 6 | `bun run boundaries:cycles`, `unassignedFiles`; the report, `flatRootFiles`; the table of the flat files | 0; 82 to 89 | 0; 88, the files of the table | holds |
 | 7 | `bun run verify:models` | 14 protocols pass, 6 when the rule was written | the 14 protocols and the sample, 279 checks, each with its expected word | holds |
-| 8 | `python3 -I openspec/changes/modularity-stop-rule/coverage.py origin/main 2026-09-24T00:00:00Z 2026-12-23T00:00:00Z` | at least 80, forecast 83.5; at least 67.6 | 84.7 by owner, 67.6 inside a declared root | holds, the second by less than one touch |
+| 8 | `python3 -I openspec/changes/archive/2026-12-27-modularity-stop-rule/coverage.py origin/main 2026-09-24T00:00:00Z 2026-12-23T00:00:00Z` | at least 80, forecast 83.5; at least 67.6 | 84.7 by owner, 67.6 inside a declared root | holds, the second by less than one touch |
 | 9 | the release, its whole-suite run, the archive | yes | version 2.7.0; its complete run on Linux, Windows and macOS is [52002321314](https://github.com/itechmeat/open-second-brain/actions/runs/52002321314), green; the 32 changes of Decision 7 lie under `openspec/changes/archive` | holds |
 
 ## Condition 5
