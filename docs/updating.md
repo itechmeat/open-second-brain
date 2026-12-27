@@ -71,16 +71,18 @@ beneath an open session has not been tried there.
 
 ## Upgrading to 2.7.1
 
-Install the new version on every machine that shares the brain, and restart what
-is running: run `o2b update`, then quit and start every agent session that is
-open; a reconnect or a resume is not enough. Restart the gateway of Hermes
-(`hermes gateway restart`) and of OpenClaw (`openclaw gateway restart`), and
-every server you started yourself with `o2b mcp --transport http`. Until then
-such a process works by the rules of 2.7.0. The hooks did not change, so Codex
-asks for no new trust.
+Install the new version on every machine that shares the brain, the way you
+installed it ([For operators](#for-operators) has the commands; `o2b update`
+alone fetches no version). Then restart what is running: run `o2b update`, then
+quit and start every agent session that is open; a reconnect or a resume is not
+enough. Restart the gateway of Hermes (`hermes gateway restart`) and of OpenClaw
+(`openclaw gateway restart`), and every server you started yourself with
+`o2b mcp --transport http`. Until then such a process works by the rules of
+2.7.0. The hooks did not change since 2.7.0, so Codex asks for no new trust; when
+you come from an older version, trust them again (`/hooks` in the Codex CLI).
 
-Then run `o2b brain doctor` once on every machine. The other steps are for you
-only when you use what they name.
+Then do steps 1 and 2 of the next part on every machine. The rest is for you only
+when you use what it names.
 
 ### A command that decides contested facts
 
@@ -96,7 +98,9 @@ and 4 are for you only when you want one to run:
    machine's configuration, with the file and the line number. If it stops with
    `doctor failed` and a setting that is `got string("5")` or the like, an
    earlier version put quotes around that value. Take them away in the line
-   `brain_<block>_<field>` of this machine's configuration and run it again.
+   `brain_<block>_<field>` of this machine's configuration and run it again. It
+   can pass a `true`, a `false` or a path that was changed the same way without a
+   word, so look at the other `brain_*` lines you wrote by hand too.
 2. Delete a line `brain_hygiene_resolver_cmd` that you did not set.
    The move of a machine to the brain store could write one in an earlier
    version, and it looks like a line written by hand.
