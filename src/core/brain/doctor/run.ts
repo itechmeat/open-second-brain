@@ -604,14 +604,17 @@ function runDoctorPass(
   const layer = brainRootProbe(brainRoot);
   // A vault that can be entered and not listed can hold a readable Brain/.
   const above = brainRootProbe(vault);
-  const root = layer.kind !== "unreadable" && above.kind === "unreadable" ? above : layer;
+  const vaultShut = layer.kind !== "unreadable" && above.kind === "unreadable";
+  const root = vaultShut ? above : layer;
   if (root.kind === "unreadable") {
     // The layer is there and was not read. Every check below would have
     // reported the same denial for its own subtree, so the pass stops
     // here and says so once - under the code the sweeps already use for
     // a subtree they could not enter.
     const uncertain: DoctorUncertainEntry[] = [];
-    const message = reportSweptSkip(brainRoot, `Brain layer could not be read: ${root.reason}`, {
+    const unread = vaultShut ? vault : brainRoot;
+    const what = vaultShut ? "the vault folder" : "Brain layer";
+    const message = reportSweptSkip(unread, `${what} could not be read: ${root.reason}`, {
       site: BRAIN_ROOT_SITE,
       consequence: "every Brain check was skipped, so nothing about this root has been verified",
       uncertain,
@@ -629,9 +632,7 @@ function runDoctorPass(
     // and every reader of it fails the same way (`vault_unreadable`).
     return Object.freeze({
       warnings: Object.freeze(issues),
-      errors: Object.freeze([
-        { ...sweptPathWarning(brainRoot, message), severity: "error" as const },
-      ]),
+      errors: Object.freeze([{ ...sweptPathWarning(unread, message), severity: "error" as const }]),
       trust_verdict: "investigate" as TrustVerdict,
       instruction_file_warnings: Object.freeze([]),
       uncertain: Object.freeze(uncertain),

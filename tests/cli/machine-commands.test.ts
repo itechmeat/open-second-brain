@@ -316,9 +316,11 @@ describe("the doctors name what is left", () => {
     readonly path?: string;
     readonly message: string;
   }
+  type Answer = Record<string, Omit<Finding, "stream">[] | undefined>;
+  const brainDoctor = async (): Promise<Answer> =>
+    JSON.parse((await cli(["brain", "doctor", "--json"])).stdout) as Answer;
   const findingsOf = async (): Promise<Finding[]> => {
-    const r = await cli(["brain", "doctor", "--json"]);
-    const answer = JSON.parse(r.stdout) as Record<string, Omit<Finding, "stream">[] | undefined>;
+    const answer = await brainDoctor();
     return (["warnings", "uncertain"] as const).flatMap((stream) =>
       (answer[stream] ?? [])
         .filter((found) => found.code.startsWith("command-in-"))
@@ -495,6 +497,9 @@ describe("the doctors name what is left", () => {
             ["command-in-machine-config", "uncertain", e.configPath],
           ]);
           expect(said + JSON.stringify(issues)).not.toContain("secret.sh");
+          // The folder to open is named, not a readable one inside it.
+          const shut = mode === 0o111 ? denied : dirname(settings);
+          expect((await brainDoctor())["errors"]?.map(({ path }) => path)).toEqual([shut]);
         } finally {
           chmodSync(denied, 0o755);
         }
