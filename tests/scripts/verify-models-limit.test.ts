@@ -4,7 +4,7 @@
  * to the next check, names the stopped one and fails.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { formatReport } from "../../scripts/verify-models.ts";
@@ -19,6 +19,7 @@ import { tempDirs } from "../helpers/temp-dir.ts";
 setDefaultTimeout(60_000);
 
 const mkTemp = tempDirs();
+const WRAPPED_RUN = join(import.meta.dir, "fixtures", "wrapped-run.ts");
 const STUBBORN = join(import.meta.dir, "fixtures", "stubborn-checker.ts");
 /** Long enough for the stand-in to start its server. */
 const LIMIT_MS = 3_000;
@@ -47,6 +48,31 @@ const env = Object.fromEntries(
 const stubborn = (pidFile: string, cwd: string, timeoutMs: number, mode = "stays") =>
   runBounded(process.execPath, [STUBBORN, pidFile, mode], { cwd, env, timeoutMs });
 
+/** A root with one protocol `a`: an invariant, its control and its witness. */
+function rootWithOneProtocol(): string {
+  const root = mkTemp("o2b-verify-limit-run-");
+  const dir = join(root, "verification", "a");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "model.qnt"), "module m {}\n");
+  writeFileSync(join(dir, "controls.qnt"), "module bad {}\n");
+  const model = { file: "model.qnt", main: "m", maxSteps: 4 };
+  const checks = [
+    { ...model, id: "inv", kind: "invariant", name: "safe" },
+    {
+      ...model,
+      id: "ctl",
+      kind: "control",
+      file: "controls.qnt",
+      main: "bad",
+      name: "safe",
+      guards: "inv",
+    },
+    { ...model, id: "wit", kind: "witness", name: "neverHeld", guards: "inv" },
+  ];
+  writeFileSync(join(dir, "checks.json"), JSON.stringify({ checks }));
+  return root;
+}
+
 describe("a check over its limit", () => {
   test("is stopped with its whole process tree and keeps what it printed", async () => {
     const dir = mkTemp("o2b-verify-limit-");
@@ -59,26 +85,7 @@ describe("a check over its limit", () => {
   });
 
   test("fails the run by name, after the checks behind it have run", async () => {
-    const root = mkTemp("o2b-verify-limit-run-");
-    const dir = join(root, "verification", "a");
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "model.qnt"), "module m {}\n");
-    writeFileSync(join(dir, "controls.qnt"), "module bad {}\n");
-    const model = { file: "model.qnt", main: "m", maxSteps: 4 };
-    const checks = [
-      { ...model, id: "inv", kind: "invariant", name: "safe" },
-      {
-        ...model,
-        id: "ctl",
-        kind: "control",
-        file: "controls.qnt",
-        main: "bad",
-        name: "safe",
-        guards: "inv",
-      },
-      { ...model, id: "wit", kind: "witness", name: "neverHeld", guards: "inv" },
-    ];
-    writeFileSync(join(dir, "checks.json"), JSON.stringify({ checks }));
+    const root = rootWithOneProtocol();
     const pidFile = join(root, "server.pid");
     const checker = (call: CheckerCall) => {
       if (call.main === "m" && call.name === "safe") {
@@ -133,3 +140,34 @@ describe("a check that ends by itself", () => {
     expect(result.stderr).not.toBe("");
   });
 });
+
+describe.skipIf(process.platform === "win32")(
+  "what the checker leaves in its temporary folder",
+  () => {
+    /** Start a run whose checker leaves a folder behind, and wait for that folder. */
+    async function started(mode: "fails" | "stays") {
+      const temp = mkTemp("o2b-verify-left-");
+      const marker = join(mkTemp("o2b-verify-marker-"), "folder");
+      const run = Bun.spawn([process.execPath, WRAPPED_RUN, rootWithOneProtocol(), marker, mode], {
+        env: { ...env, TMPDIR: temp },
+        stdio: ["ignore", "ignore", "inherit"],
+      });
+      for (let look = 0; look < 400 && !existsSync(marker); look += 1) await Bun.sleep(50);
+      return { run, temp, left: readFileSync(marker, "utf8").trim() };
+    }
+
+    test("is gone after a run whose checks fail", async () => {
+      const { run, temp, left } = await started("fails");
+      expect(await run.exited).toBe(1);
+      expect(left).toStartWith(temp);
+      expect(readdirSync(temp)).toEqual([]);
+    });
+
+    test("is gone after a run that is stopped", async () => {
+      const { run, temp } = await started("stays");
+      run.kill("SIGTERM");
+      expect(await run.exited).toBe(143);
+      expect(readdirSync(temp)).toEqual([]);
+    });
+  },
+);
