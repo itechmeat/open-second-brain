@@ -386,6 +386,30 @@ describe("a secret in a vault", () => {
       }
     });
 
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      "one whose confirmation cannot be written back either asks for it, and names the call",
+      async () => {
+        set();
+        const [record] = records();
+        const [kept, stored] = [readFileSync(record!, "utf8"), readFileSync(storeFile(), "utf8")];
+        // The record takes the new confirmation and nothing after it.
+        const closing = Object.assign((...given: Parameters<typeof restrictToOwner>) => {
+          if (readFileSync(record!, "utf8") !== kept) chmodSync(dirname(record!), 0o500);
+          return restrictToOwner(...given);
+        }, restrictToOwner);
+        try {
+          const input = { name: "api", value: VALUE, allow: ["other *"], ...CTX };
+          failing(() => setSecret(env.vault, input, closing));
+          expect(lstatSync(dirname(record!)).mode & 0o777).toBe(0o500);
+        } finally {
+          chmodSync(dirname(record!), 0o700);
+        }
+        expect(readFileSync(storeFile(), "utf8")).toBe(stored);
+        expect(confirmed()).toBe(false);
+        expect((await refusal()).message).toContain("o2b brain secret confirm api");
+      },
+    );
+
     test("nothing is left on record for a new name, and the other names stay", () => {
       set();
       const kept = readFileSync(records()[0]!, "utf8");
