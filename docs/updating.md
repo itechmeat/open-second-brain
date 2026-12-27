@@ -69,7 +69,7 @@ package. The system does not let a running program be replaced, so the package
 manager may stop at `o2b-forward.exe` or leave the old one, and an update
 beneath an open session has not been tried there.
 
-## Upgrading from 2.7.0
+## Upgrading to 2.7.1
 
 Two things can need a step, each only when you use it.
 
