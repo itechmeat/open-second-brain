@@ -8,3 +8,4 @@
 - [x] 3.1 Give each check a temporary folder of its own and remove the scratch directory at the end, after a failure and on a signal.
 - [x] 3.2 Run the sample with the pinned checker before and after, and stop one run while the checker works.
 - [x] 4.1 Read in the source of Codex how a goal starts a turn, and set that message aside.
+- [x] 4.2 Mark that message in the session import too, by the same rule, and name the goal turn in `docs/mcp.md`.

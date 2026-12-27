@@ -22,7 +22,7 @@
  */
 
 import { readRegularText } from "../../src/core/fs/index.ts";
-import { personWords } from "../../src/core/text/index.ts";
+import { isCodexGoalContext, personWords } from "../../src/core/text/index.ts";
 
 /** What a tool call returned, as the transcript holds it. */
 export interface ToolResult {
@@ -343,22 +343,8 @@ function parseCodex(lines: readonly string[]): TurnSignal {
   const text = Array.isArray(content)
     ? content.map((c) => (typeof c?.text === "string" ? c.text : "")).join("\n")
     : "";
-  const written = text.trim() !== "" && !isCodexGoalContext(text.trim());
+  const written = text.trim() !== "" && !isCodexGoalContext(text);
   return { toolCalls, bashCommands, userPrompt: written ? text : null };
-}
-
-/**
- * Whether a user message is the hidden context Codex writes for a goal. With
- * a goal active and the thread idle, Codex starts the next turn itself with
- * such a message; no person wrote it. The forms are those of
- * `InternalModelContextFragment` in Codex 0.177.1, the older wrapper included.
- */
-function isCodexGoalContext(text: string): boolean {
-  return (
-    (/^<codex_internal_context source="[a-z][a-z0-9_]*">/.test(text) &&
-      text.endsWith("</codex_internal_context>")) ||
-    (text.startsWith("<goal_context>") && text.endsWith("</goal_context>"))
-  );
 }
 
 // Codex serialises function_call `arguments` as a JSON string. Pull

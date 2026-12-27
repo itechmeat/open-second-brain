@@ -4005,8 +4005,9 @@ enforce: a calibrated provider, or an uncalibrated one only with
 receives the closing prose of the answer (its last 600 characters) and
 the head of the owner's last message from the transcript (400 characters; on
 Claude Code none when the turn was started by the host, a compaction or a
-background task's notice, and system reminders removed; a host whose
-transcript does not mark such a turn is not told apart). Both are prepared
+background task's notice, and system reminders removed; on Codex none when
+the turn was started by a goal; a host whose transcript does not mark such a
+turn is not told apart). Both are prepared
 only when the model is to be asked, by linear scans with no backtracking,
 and a text longer than 262,144 UTF-16 code units is not read at all (nothing
 is sent). The preparation fails closed on doubt: it sends only a text in a

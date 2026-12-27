@@ -103,6 +103,7 @@ export {
   sortByProvenanceTrust,
   CONTEXT_GUARD_PLACEHOLDER,
   maskPromptInjection,
+  isCodexGoalContext,
   personWords,
 } from "./untrusted-source.ts";
 export type {

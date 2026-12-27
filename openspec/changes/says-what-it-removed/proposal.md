@@ -7,14 +7,14 @@ The specifications were compared with release 2.7.0, and four places did not hol
 - The automatic removal of the legacy tree deletes the files that can be built again, but its record and its one line at a session start name the archive only.
 - The format document written into every store says that whatever syncs the vault carries the store. A sync that skips hidden folders, as Obsidian Sync does, does not. Three comments name a period or a requirement title that no longer exists.
 - Every check of `bun run verify:models` leaves a folder `SANY...` with a library of 33 MB in the temporary folder. A run stopped by a signal also leaves its scratch directory.
-- Codex starts a turn by itself while a goal is active. The end-of-turn check took the text Codex wrote for it as the owner's last message.
+- Codex starts a turn by itself while a goal is active. The end-of-turn check took the text Codex wrote for it as the owner's last message, and the session import took it for words of the person.
 
 ## What Changes
 
 - The record of the automatic removal keeps how many files and folders it deleted and their size, and the line says both. A record without them still reads, and a removal that deleted nothing says nothing about it.
-- The format document says which sync carries the store. The format version stays, so a store keeps the copy it has: no release rewrites a copy of its own version, and no check compares the text.
+- The format document, and the list of what Open Second Brain keeps outside the vault, say which sync carries the store. The format version stays, so a store keeps the copy it has: no release rewrites a copy of its own version, and no check compares the text.
 - Each check gets a temporary folder of its own inside the scratch directory of the run, and the run removes that directory at its end, after a failure and on `SIGINT`, `SIGTERM` or `SIGHUP`.
-- A Codex turn that a goal started counts as one without a message of the owner.
+- A Codex turn that a goal started counts as one without a message of the owner. The session import marks such a message as written by the host, as `board-inbox` requires of every such line. Both follow one rule in the text module.
 
 ## Capabilities
 
@@ -30,4 +30,4 @@ The form is read from the public source of Codex 0.177.1, never from a transcrip
 
 ## Impact
 
-`src/core/store-migration/`, `src/core/store/FORMAT.md`, `hooks/lib/transcript.ts`, `scripts/verify-models.ts`, `scripts/verification/runner.ts`, comments in `src/core/pages/pulse/web-server.ts` and `src/core/pulse/rename.ts`, their tests and the golden store. No command, tool, setting or record of the store changes.
+`src/core/store-migration/`, `src/core/store/FORMAT.md`, `src/core/install/ownership.ts`, `src/core/text/`, `src/core/brain/sessions/codex.ts`, `hooks/lib/transcript.ts`, `docs/mcp.md`, `scripts/verify-models.ts`, `scripts/verification/runner.ts`, comments in `src/core/pages/pulse/web-server.ts` and `src/core/pulse/rename.ts`, their tests and the golden store. No command, tool, setting or record of the store changes.
