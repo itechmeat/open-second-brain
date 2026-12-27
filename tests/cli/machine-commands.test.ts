@@ -266,6 +266,7 @@ describe("the owner sets the command on this machine", () => {
     const target = noteLockTarget(e.configPath);
     mkdirSync(dirname(target), { recursive: true });
     const release = lockDirSync(target, { stale: 60_000 });
+    const waitBefore = process.env[LOCK_WAIT];
     process.env[LOCK_WAIT] = "50";
     const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
@@ -273,7 +274,8 @@ describe("the owner sets the command on this machine", () => {
     } finally {
       release();
       stderr.mockRestore();
-      delete process.env[LOCK_WAIT];
+      if (waitBefore === undefined) delete process.env[LOCK_WAIT];
+      else process.env[LOCK_WAIT] = waitBefore;
     }
     expect(readFileSync(e.configPath, "utf8")).toBe(before);
   });
