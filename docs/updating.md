@@ -855,10 +855,11 @@ with this one: the command stops and says so. Details:
 3. **Private records.** Every machine that receives the vault with its
    hidden folders receives the store's `private/` partition too, as it
    received the private pages of the legacy `Brain/` tree. Setting
-   `store_root` does not stop that: a machine that must not hold private
-   records keeps `.open-second-brain-store/private/` out of its vault sync
-   before it receives the vault, and deletes a copy that already arrived
-   (see [brain-store.md](brain-store.md#syncing)).
+   `store_root` does not stop that:
+   a machine that must not hold private records keeps
+   `.open-second-brain-store/private/` out of its vault sync before it
+   receives the vault, and deletes a copy that already arrived (see
+   [brain-store.md](brain-store.md#syncing)).
 4. **Two machines that create the store at once.** A vault with an
    identity marker (`Brain/vault-id.json`, which every 1.x `o2b init`
    wrote) gives both the same store id. Without one, they agree only when
