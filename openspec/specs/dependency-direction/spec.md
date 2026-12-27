@@ -656,7 +656,8 @@ The two migration files planned for storage SHALL import only kernel and storage
 #### Scenario: The removal marker path
 
 - **WHEN** the removal marker is read for a store
-- **THEN** its path is the path the earlier tree computed
+- **THEN** the writer in storage and the reader in the rules compute the same path, one per vault
+- **AND** the single file of earlier releases is read for the vault it names
 
 #### Scenario: A copy without owner protection
 

@@ -910,12 +910,12 @@ function layoutRecords() {
 }
 
 /**
- * The layout of the page (design D7; spec `pulse-page` "The page is
- * written in the board language with the layout of the owner"; A9, A10):
+ * The layout of the page (design D7; spec `pulse-page` "The page has
+ * English fixed words and the layout of the owner"; A9, A10):
  * the header line, the groups in the order of their first appearance on
  * the board, and inside a group the open items by number, the answered
  * ones, the work lines, the three most recently closed items and a count
- * of the rest; every fixed word from the language table; no device id.
+ * of the rest; every fixed word in English; no device id.
  */
 describe("the layout of the page (design D7)", () => {
   test("the whole page: header counts, groups by first appearance, the order inside a group", () => {
@@ -1296,9 +1296,9 @@ describe("the line of the outdated servers", () => {
 
 /*
  * The notices on the page (change pulse-notices, D6; spec `pulse-page`
- * "The page is written in the board language with the layout of the
- * owner"): the header counts news apart, the open notices stand under one
- * label line, the most recently raised first, every one of them listed,
+ * "The page has English fixed words and the layout of the owner"): the
+ * header counts news apart, the open notices stand under one label line,
+ * the most recently raised first, every one of them listed,
  * an open notice's line holds no state, waiting, deadline or stale mark,
  * and a notice the owner ended reads as seen with the date.
  */

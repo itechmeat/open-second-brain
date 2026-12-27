@@ -31,7 +31,7 @@ The document SHALL open with its status: which rules bind a declared module, whi
 
 ### Requirement: Existing breaches are recorded and only shrink
 
-The document SHALL define, in one place, a baseline: a list kept in the repository of tolerated breaches of statically checked rules, each identified by rule and file and, for an import, by importing file and resolved target, and for any other rule by the number of breaches the file holds. It SHALL state the only moments at which entries are recorded, that an entry is otherwise only ever removed and that its recorded number only ever shrinks, and that a breach without an entry, or beyond the number a non-import entry records, is forbidden. The rules about doors, declarations, shims and new code SHALL refer to it.
+The document SHALL define, in one place, a baseline: a list kept in the repository of tolerated breaches of statically checked rules. It SHALL state the only moments at which entries are recorded, that an entry is otherwise only ever removed and that its recorded number only ever shrinks, and that a breach without an entry, or beyond the number a non-import entry records, is forbidden. The rules about doors, declarations, shims and new code SHALL refer to it.
 
 #### Scenario: Declaring a module that others reach into
 
@@ -173,32 +173,57 @@ The document SHALL define verification tiers 0, 1 and 2 in one short section: wh
 
 ### Requirement: Relocation and re-export shims
 
-The document SHALL state that a relocation and a behaviour change never share a pull request, without exception, list the edits a relocation pull request may hold, define the exact form of a re-export shim left at the old path, what a shim is exempt from while it exists, the three steps of its life and which of them may share a pull request, that a shim gains no new importer and never chains, and which files are not relocated by this procedure.
+The document SHALL state that a relocation and a behaviour change never share a pull request, without exception, and list the edits a relocation pull request may hold. It SHALL define direct relocation as the procedure: one mapping, every importer rewritten to the final path in the same pull request, no file at an old path, no shim. It SHALL confine the shim procedure to existing shims and a stated exception, keeping the form of a shim, its exemptions and its three steps.
 
 #### Scenario: Moving a file
 
 - **WHEN** a contributor relocates a file by the document alone
-- **THEN** existing importers of the old path keep working after the first step, and the document names the references that are not imports and must change with it
+- **THEN** every importer of the old path is rewritten to the final path in the same pull request, nothing remains at the old path, and the document names the references that are not imports and must change with it
+
+#### Scenario: A moved file that names a path
+
+- **WHEN** a moved file names, by its whole path, a file that the same relocation moves
+- **THEN** the document lets that reference follow the mapping like any reference that is not an import, beside the file's own relative specifiers, and permits no other change in the file
 
 #### Scenario: A file that reads resources beside it
 
 - **WHEN** a contributor wants to relocate a file that reads files next to its own location
-- **THEN** the document says that it moves with those files in one pull request, without a shim
+- **THEN** the document says that it moves by direct relocation with those files, byte for byte, in the same pull request
 
 #### Scenario: Moving and rewriting together
 
-- **WHEN** a contributor wants the move and the rewrite of the importers in one pull request
-- **THEN** the document permits it, lets the rewrite change only the import specifiers of the importers, keeps the shims until a later pull request removes them, and forbids removing a shim in the pull request that creates it
+- **WHEN** a contributor asks whether the move and the rewrite of the importers may be separate pull requests
+- **THEN** the document answers that a direct relocation holds both, lets the rewrite change only the specifiers and path references of the importers, and sets no limit on the number of files
 
 #### Scenario: A claim into a declared module
 
-- **WHEN** a relocation moves a file into a module that is already declared
-- **THEN** the document keeps every importer outside that module on the shim, with the edge recorded when the shim was created, until a later pull request moves it to the door under the load rule, and never rewrites it to the inner path
+- **WHEN** a relocation would move a file that files outside a declared module import into that module
+- **THEN** the document forbids it as a direct relocation, requires the claim before the declaration or after those imports are gone, and permits the shim procedure only as an exception stated in the pull request with the condition under which it ends
 
 #### Scenario: A moved file that another declaration excepts
 
 - **WHEN** a relocation moves a file that an entry of another declaration names, and the move changes the form of that entry's condition
 - **THEN** the document requires the relocation to rewrite that condition in the same pull request
+
+#### Scenario: A file moves twice
+
+- **WHEN** a plan names for a file a place that a later plan would leave again
+- **THEN** the document's rule that a plan names the final place of a file makes the first plan wrong, not the second one necessary
+
+#### Scenario: A shim of a change that was already open
+
+- **WHEN** a change that was open on the date of the revision and names its shim in its design merges after the revision
+- **THEN** the document counts that shim under the shim procedure and not as a breach
+
+#### Scenario: A registry ordered by path
+
+- **WHEN** a relocation re-keys a table whose lines are ordered by path
+- **THEN** the document permits the re-sort, requires an equal population, and gives a file that enters a unit with an inventory of its files its row there
+
+#### Scenario: A shim that exists
+
+- **WHEN** a shim created under the earlier revision still has importers
+- **THEN** the document keeps the rewrite and the removal of that shim under the three steps, with the removal in a pull request other than the one that created it
 
 ### Requirement: The document stays within its subject
 
@@ -288,3 +313,76 @@ The document SHALL give one fixed form of the condition of an `exceptions` entry
 
 - **WHEN** a change renames a row of the catalogue that the condition of an entry names
 - **THEN** the document requires that change to rewrite that condition in the same pull request
+
+### Requirement: A tolerance follows only its mapped file
+
+The document SHALL state that a direct relocation adds no entry to the baseline, that an entry follows a moved file or a moved target only to the path the plan maps it to, and that the flat-root entry of a file that moved away ends.
+
+#### Scenario: A new breach beside a departed file
+
+- **WHEN** a relocation removes a file with a recorded breach and the same pull request holds a breach of the same rule at a path the plan does not map that file to
+- **THEN** the document counts the second breach as new and forbids it
+
+#### Scenario: A flat-root file leaves
+
+- **WHEN** a file recorded as lying in a flat root moves into a unit
+- **THEN** its entry ends with the move, since no shim lies at the old path
+
+### Requirement: A relocation leaves every load set equal
+
+The document SHALL state that a relocation is compared by equality: with the plan applied to the earlier tree every load point has the same set of files, no load point is added or removed, and no accepted load is stated.
+
+#### Scenario: A load set grows in a relocation
+
+- **WHEN** a relocation pull request adds a file to the load set of an existing load point
+- **THEN** the document calls it a defect of the move, whatever the file is, and gives no way to accept it
+
+### Requirement: References that are not imports cover every loading form
+
+The document SHALL list, among the references a relocation updates, the literal specifiers of the alternate loading forms, packaged resources and the files that list them, censuses that locate files by a directory or a prefix, paths assembled from segments, verification patches and mapping pages, and workflow files.
+
+#### Scenario: A lazy load by another form
+
+- **WHEN** a recorded `require()` call names a moved file by a literal specifier
+- **THEN** the document requires the specifier to be rewritten where the call stands, with no new loading form and no change of the moment the file is loaded
+
+#### Scenario: A census that walks a directory
+
+- **WHEN** a census finds its files by a directory that a relocation empties
+- **THEN** the document requires the census to cover the same population at the new paths, not a changed count
+
+### Requirement: What identifies a recorded breach
+
+The document SHALL state that a baseline entry is identified by rule and file, for an import by importing file and resolved target, and for any other rule by the number of breaches the file holds.
+
+#### Scenario: Two imports of one file
+
+- **WHEN** a file with a recorded import of one inner file starts to import a second one
+- **THEN** the document says that the second import has no entry and is forbidden
+
+### Requirement: Three forms of a recorded exception
+
+The document SHALL name the lists of the callers as the third form of a recorded exception, beside the baseline and the `exceptions` of a declaration, with the first recording of a scope as their only moment.
+
+#### Scenario: Counting the forms of exception
+
+- **WHEN** a reader looks up which exceptions to a Static rule exist
+- **THEN** the document names three forms and no sentence in it says there are two
+
+### Requirement: Callers and their lists
+
+The document SHALL hold rule D7: what an entry unit, a hook or a plugin takes from `src/core` comes from the door of a declared module, by an edge recorded in the baseline, or from a file that the list of its caller holds, where a name counts for the file that declares it.
+
+#### Scenario: Writing a new command
+
+- **WHEN** a contributor writes a command that needs product code
+- **THEN** the document says to use the door of the owner, which existing files may still be used, and that a list is not edited by hand
+
+### Requirement: Rule D7 reaches every undeclared file
+
+The document SHALL state that rule D7 judges every undeclared file under `src/core`, that a file which moves or is cut keeps its place in a list by the names it declares, and that a declaration records for a caller only the imports it had before. It SHALL state which reverts the gate accepts.
+
+#### Scenario: Preparing a door by a cut
+
+- **WHEN** a contributor cuts a listed file so that a door can be made
+- **THEN** the document says that the callers may follow the moved names and may not take new ones in the same change

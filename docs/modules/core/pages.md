@@ -14,5 +14,5 @@ The module owns the board's page with its stamp and lock in the device state of 
 2. Below local reach the page is neither written nor read, and one that is there stays as it is (`tests/contract/pages-promises.test.ts`).
 3. Without the private partition no page is written (`tests/contract/pages-promises.test.ts`).
 4. One process at a time publishes, and one that lost its lock puts nothing in place (`tests/core/board/html-publish-fence.test.ts`, `tests/core/board/html-publish-review.test.ts`).
-5. The page server answers no request without its token and refuses a foreign host (`tests/core/pulse/web-server.test.ts`).
+5. With an access token set, the page server answers no request but `/health` without it, and it always refuses a foreign host (`tests/core/pulse/web-server.test.ts`).
 6. The settings of the page server are those of the configuration it is given (`tests/contract/pages-promises.test.ts`).

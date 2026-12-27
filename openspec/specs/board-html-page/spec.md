@@ -126,6 +126,22 @@ When the private partition's store marker is gone before the leave has run, the 
 - **WHEN** the HTML page holds cards on a store-only or vault-less machine, the private partition's store marker was removed by hand, the leave has not run, and a live dream pass starts
 - **THEN** the dream owner gate removes the page and its stamp before it inspects the store, and the pass then stops with the store's refusal
 
+### Requirement: The purge of the page takes the index of transcript paths along
+
+The purge that removes the page of a lost private partition SHALL also remove the board's device-local index of transcript paths a hook was handed (`board/session-paths.json`), whether or not a page was ever written, under the index's lock, tried once: while a writer holds that lock the purge SHALL leave the index in place, answer for the page as before, and remove the index on a later pass.
+
+#### Scenario: The index goes with the page
+
+- **GIVEN** a store that never had a page and whose device state holds `board/session-paths.json`, and no writer holds the index's lock
+- **WHEN** the private partition's store marker is removed by hand and the purge runs
+- **THEN** the index is removed and the purge returns `false`, as no page was there
+
+#### Scenario: A writer holds the index's lock at the purge
+
+- **GIVEN** the HTML page holds cards and a writer holds the lock of `board/session-paths.json`
+- **WHEN** the private partition's store marker is removed by hand and the purge runs
+- **THEN** the page and its stamp are removed and the purge returns `true`, the index stays, and a later pass, once the lock is free, removes it
+
 ### Requirement: The HTML page shows the whole local board
 
 Because it stays on the machine, the HTML page SHALL show everything the local CLI shows of this device's board, with a project selector (all, each project, no project) that works with scripts disabled and keeps its choice when the page reloads itself; "all" is the common board.

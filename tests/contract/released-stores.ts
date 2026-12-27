@@ -33,7 +33,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { decodeTree } from "../helpers/tree-archive.ts";
 
 /** The released versions whose vaults are kept, oldest first. */
-export const RELEASED_VERSIONS = ["2.0.1", "2.2.0", "2.6.1", "2.6.4"] as const;
+export const RELEASED_VERSIONS = ["2.0.1", "2.2.0", "2.6.1", "2.6.4", "2.7.0"] as const;
 export type ReleasedVersion = (typeof RELEASED_VERSIONS)[number];
 
 /** The texts of the scenario every release ran. */
