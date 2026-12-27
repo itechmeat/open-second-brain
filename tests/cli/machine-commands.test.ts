@@ -469,7 +469,11 @@ describe("the doctors name what is left", () => {
     expect(await plainMessage()).toContain("could not be read");
   });
 
-  for (const which of ["the vault", "the folder of the brain"]) {
+  for (const [which, mode] of [
+    ["the vault", 0o000],
+    ["the list of the vault", 0o111],
+    ["the folder of the brain", 0o000],
+  ] as const) {
     test.skipIf(CHMOD_CANNOT_DENY)(
       `where ${which} cannot be read, the line of this machine is named all the same`,
       async () => {
@@ -477,8 +481,8 @@ describe("the doctors name what is left", () => {
         env = e;
         appendFileSync(e.configPath, resolverLine("./machines-secret.sh"));
         const settings = brainConfigPath(e.vault);
-        const denied = which === "the vault" ? e.vault : dirname(settings);
-        chmodSync(denied, 0o000);
+        const denied = which === "the folder of the brain" ? dirname(settings) : e.vault;
+        chmodSync(denied, mode);
         try {
           const said = await plainMessage();
           expect(said).toContain(`${settings}: the settings there could not be read`);

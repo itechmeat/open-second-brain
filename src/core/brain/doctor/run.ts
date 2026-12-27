@@ -601,7 +601,10 @@ function runDoctorPass(
   // Probed before `brainDirs`, whose path check would throw on a Brain/
   // it cannot look into: the doctor reports that as its finding.
   const brainRoot = join(vault, BRAIN_ROOT_REL);
-  const root = brainRootProbe(brainRoot);
+  const layer = brainRootProbe(brainRoot);
+  // A vault that can be entered and not listed can hold a readable Brain/.
+  const above = brainRootProbe(vault);
+  const root = layer.kind !== "unreadable" && above.kind === "unreadable" ? above : layer;
   if (root.kind === "unreadable") {
     // The layer is there and was not read. Every check below would have
     // reported the same denial for its own subtree, so the pass stops
