@@ -20501,7 +20501,6 @@ __export(exports_store, {
   normalizeAllowPatterns: () => normalizeAllowPatterns,
   notStoredBySet: () => notStoredBySet,
   readStore: () => readStore,
-  recordConfirmed: () => recordConfirmed,
   removeSecret: () => removeSecret,
   resolveSecretForExec: () => resolveSecretForExec,
   resolveSecretReadOnly: () => resolveSecretReadOnly,
@@ -20510,6 +20509,7 @@ __export(exports_store, {
   startableSecret: () => startableSecret,
   steeringRefusal: () => steeringRefusal,
   steersPrograms: () => steersPrograms,
+  storeConfirmed: () => storeConfirmed,
   storeLockedForThisProcess: () => storeLockedForThisProcess,
   tokenStorePath: () => tokenStorePath,
   unlockSecretKeyfile: () => unlockSecretKeyfile,
@@ -20664,12 +20664,11 @@ function setSecret(vault, input, protectToOwner) {
       created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
       last_used_at: current?.last_used_at ?? null
     };
-    recordConfirmed(vault, [[name, entry]], input.now, protectToOwner);
     const updated = {
       version: SECRETS_SCHEMA_VERSION,
       secrets: { ...file.secrets, [name]: entry }
     };
-    writeStore(vault, updated, protectToOwner);
+    storeConfirmed(vault, updated, [[name, entry]], input.now, protectToOwner);
     return { next: updated, existing: current };
   }, protectToOwner);
   audit(vault, input, "secret_set", name, {
@@ -20686,8 +20685,8 @@ function listSecrets(vault, protectToOwner) {
 }
 function listSecretsHere(vault, protectToOwner) {
   requireOwnerProtection(protectToOwner);
-  const isConfirmed = confirmationsOf(vault, protectToOwner);
   const { secrets } = readStore(vault, protectToOwner);
+  const isConfirmed = confirmationsOf(vault, protectToOwner);
   return Object.entries(secrets).map(([name, stored]) => ({
     ...toMetadata(name, stored),
     confirmed: hasStoredForm(stored) && !steersPrograms(stored.env_var) && isConfirmed(name, stored)
@@ -20932,21 +20931,51 @@ function changeConfirmed(path, change) {
   });
 }
 function recordConfirmed(vault, entries, now, protectToOwner) {
-  requireOwnerProtection(protectToOwner);
   const path = machineRecordPath(vault, CONFIRMED_FILE);
   if (path === null || entries.length === 0)
-    return;
+    return () => {};
   const said = {
     confirmed_at: isoSecondAt({ nowMs: now.getTime() }),
     vault: machineRecordKey(vault)
   };
   const added = Object.fromEntries(entries.map(([name, entry]) => [name, { digest: digestOf(name, entry), ...said }]));
+  const here = confirmedPlaces(vault, protectToOwner);
+  let former = {};
   changeConfirmed(path, (places) => {
-    for (const place of confirmedPlaces(vault, protectToOwner)) {
+    former = { ...places };
+    for (const place of here)
       places[place] = { ...places[place], ...added };
+    return true;
+  });
+  return () => changeConfirmed(path, (places) => {
+    for (const place of here) {
+      const names = new Map(Object.entries(places[place] ?? {}));
+      const had = new Map(Object.entries(former[place] ?? {}));
+      for (const [name, { digest }] of Object.entries(added)) {
+        if (names.get(name)?.digest !== digest)
+          continue;
+        const before = had.get(name);
+        if (before === undefined)
+          names.delete(name);
+        else
+          names.set(name, before);
+      }
+      places[place] = Object.fromEntries(names);
     }
     return true;
   });
+}
+function storeConfirmed(vault, file, entries, now, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  const takeBack = recordConfirmed(vault, entries, now, protectToOwner);
+  try {
+    writeStore(vault, file, protectToOwner);
+  } catch (error) {
+    try {
+      takeBack();
+    } catch {}
+    throw error;
+  }
 }
 function forgetConfirmed(vault, name, protectToOwner) {
   const path = machineRecordToClear(vault, CONFIRMED_FILE);
