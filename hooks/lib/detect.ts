@@ -2280,7 +2280,8 @@ const GIT_RUNS_RE: ReadonlyMap<string, RegExp> = new Map([
  * no program and select no repository configuration. Options that can start
  * one or name a repository, such as `-c`, `--config-env`, `--exec-path`,
  * `--paginate`, `--git-dir` or `--work-tree`, stay outside this list and are
- * refused.
+ * refused. `-C <dir>` is the one repository-selecting option still skipped
+ * below, because the search exemption already accepted it before this list.
  */
 const GIT_SAFE_SWITCHES: ReadonlySet<string> = new Set([
   "--no-pager",

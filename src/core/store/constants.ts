@@ -458,13 +458,17 @@ function operandIs(
   words: ReadonlyArray<string | null>,
   from: number,
   test: (word: string) => boolean,
+  coarseWords: boolean,
 ): boolean {
   let at = from;
   while (at < words.length) {
     const word = words[at] ?? null;
     if (word === null) return words.slice(at).some((later) => later !== null && test(later));
-    if (word === "--") return operandIs(words, at + 1, test);
+    if (word === "--") return operandIs(words, at + 1, test, coarseWords);
     if (!word.startsWith("--")) return test(word);
+    if (coarseWords && takesNextWord(word)) {
+      return words.slice(at + 1).some((later) => later !== null && test(later));
+    }
     at += takesNextWord(word) ? 2 : 1;
   }
   return false;
@@ -494,7 +498,8 @@ function subcommandPlace(
     if (word === null) return anyAfter(at);
     if (word === "--") {
       const next = at + 1;
-      return words[next] === null ? anyAfter(next) : isOneOf(names, words[next]) ? next : -1;
+      if (words[next] === null) return anyAfter(next);
+      return isOneOf(names, words[next]) ? next : -1;
     }
     if (!word.startsWith("--")) return isOneOf(names, word) ? at : -1;
     if (takesNextWord(word)) {
@@ -526,7 +531,7 @@ export function ownerVerbIn(
     if (end === -1) continue;
     const { onlyWith, operand } = entry;
     if (onlyWith !== undefined && !words.includes(onlyWith)) continue;
-    if (operand && !operandIs(words, end + 1, operand)) continue;
+    if (operand && !operandIs(words, end + 1, operand, options.coarseWords === true)) continue;
     return {
       entry,
       name: [...words.slice(0, last), words[end], ...(onlyWith ? [onlyWith] : [])].join(" "),

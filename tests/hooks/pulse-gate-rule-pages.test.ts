@@ -31,6 +31,8 @@ describe("the owner's verbs of the rule pages", () => {
     `cmd /c "${O2B} brain repair --agent=x undo --rule r"`,
     `cmd /c '${O2B} brain repair --agent "John Smith" undo --rule r'`,
     `cmd /c '${O2B} brain repair --agent "" undo --rule r'`,
+    `cmd /c "${O2B} brain settings set --agent=x repairs.off all"`,
+    `cmd /c '${O2B} brain settings set --agent "John Smith" repairs.off all'`,
     // The settings that steer the repairs and the strikes are the owner's.
     `${O2B} brain settings set repairs.off all`,
     `${O2B} brain settings set brain.repairs.off leaked-test-samples`,

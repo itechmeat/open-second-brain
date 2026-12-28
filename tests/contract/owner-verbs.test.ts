@@ -402,6 +402,12 @@ describe("the table", () => {
       name: "brain repair undo",
       writes: true,
     });
+    const setting = ["brain", "settings", "set", "--agent", "repairs.off", "all"];
+    expect(ownerVerbIn(setting)).toBeNull();
+    expect(ownerVerbIn(setting, { coarseWords: true })).toMatchObject({
+      name: "brain settings set",
+      writes: true,
+    });
   });
 
   test("a flag that takes no value leaves the word behind it a flag", () => {
