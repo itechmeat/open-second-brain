@@ -380,7 +380,10 @@ describe("the table", () => {
       "dream queue retry i --reason approve",
       "dream queue --json cancel i --reason reject",
       "dream queue --vault=v --json cancel i --reason reject",
+      "dream queue --reason approve i",
       "brain repair run --rule undo",
+      "brain repair --agent undo status",
+      "brain repair --rule withdraw status",
       "brain rules list --topic classify",
     ]) {
       expect(ownerVerbIn(line.split(" ")), line).toBeNull();
@@ -389,6 +392,7 @@ describe("the table", () => {
     expect(undo).toMatchObject({ name: "brain repair undo", writes: false });
     // A word that may be a flag or nothing leaves the place open.
     expect(ownerVerbIn(["dream", "queue", null, "approve", "i"])).not.toBeNull();
+    expect(ownerVerbIn(["brain", "repair", "--rule", null, "undo"])).not.toBeNull();
   });
 
   test("a flag that takes no value leaves the word behind it a flag", () => {

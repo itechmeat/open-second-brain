@@ -321,6 +321,8 @@ export interface OwnerVerb {
   readonly dryRun?: true;
   /** What an agent does instead, where it can do something itself. */
   readonly agent?: string;
+  /** Set when the command writes the MCP token map: the scratch check watches that file too. */
+  readonly writesTokenMap?: true;
 }
 
 /**
@@ -363,9 +365,9 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
     agent: "imports a bundle without --trusted-restore",
   },
   // Each can give its caller an access to the network server; `revoke` gives nobody one.
-  { words: [["mcp"], ["token"], ["mint", "limit", "rotate"]] },
-  { words: [["bootstrap"]], onlyWith: "--token" },
-  { words: [["bootstrap"]], onlyWith: "--rotate" },
+  { words: [["mcp"], ["token"], ["mint", "limit", "rotate"]], writesTokenMap: true },
+  { words: [["bootstrap"]], onlyWith: "--token", writesTokenMap: true },
+  { words: [["bootstrap"]], onlyWith: "--rotate", writesTokenMap: true },
 ]);
 
 /**
@@ -463,6 +465,42 @@ const isOneOf = (names: ReadonlyArray<string>, word: string | null | undefined):
   typeof word === "string" && names.includes(word);
 
 /**
+ * The place of the subcommand among `names` in `words` from `from` on: the
+ * first word that is no flag, after any flags and the values they take. A
+ * word its reader does not know may stand for any number of words, so any
+ * later word may be the subcommand; behind a flag that takes no value the
+ * next word stays in the scan.
+ */
+function subcommandPlace(
+  words: ReadonlyArray<string | null>,
+  from: number,
+  names: ReadonlyArray<string>,
+): number {
+  let at = from;
+  while (at < words.length) {
+    const word = words[at] ?? null;
+    if (word === null) {
+      return words.findIndex((later, place) => place > at && isOneOf(names, later));
+    }
+    if (word === "--") {
+      const next = at + 1;
+      if (words[next] === null) {
+        return words.findIndex((later, place) => place > next && isOneOf(names, later));
+      }
+      return isOneOf(names, words[next]) ? next : -1;
+    }
+    if (!word.startsWith("--")) return isOneOf(names, word) ? at : -1;
+    if (takesNextWord(word)) {
+      if (words[at + 1] === null) {
+        return words.findIndex((later, place) => place > at + 1 && isOneOf(names, later));
+      }
+      at += 2;
+    } else at += 1;
+  }
+  return -1;
+}
+
+/**
  * The owner's verb that `words`, the ones after the program, run, or null.
  * `null` stands for a word its reader does not know, which is no word of a
  * verb.
@@ -472,15 +510,11 @@ export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound
     const last = entry.words.length - 1;
     const names = entry.words[last]!;
     if (!entry.words.slice(0, last).every((place, at) => isOneOf(place, words[at]))) continue;
-    // The first word that is no flag is the subcommand itself: nothing behind it can be. Behind
-    // a flag that may take a value, and a word its reader does not know, any later one may be.
-    let place = last;
-    while (entry.flagsBeforeLast && words[place]?.startsWith("--") && !takesNextWord(words[place]))
-      place += 1;
-    const open = entry.flagsBeforeLast && (words[place] === null || words[place]?.startsWith("--"));
-    const end = words.findIndex(
-      (word, at) => (at === place || (at > place && open)) && isOneOf(names, word),
-    );
+    const end = entry.flagsBeforeLast
+      ? subcommandPlace(words, last, names)
+      : isOneOf(names, words[last])
+        ? last
+        : -1;
     if (end === -1) continue;
     const { onlyWith, operand } = entry;
     if (onlyWith !== undefined && !words.includes(onlyWith)) continue;
