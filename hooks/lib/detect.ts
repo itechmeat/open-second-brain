@@ -2272,9 +2272,58 @@ const GIT_RUNS_RE: ReadonlyMap<string, RegExp> = new Map([
   ["grep", /^(?:-[^-ABCefm]*O|--op)/],
 ]);
 
+/**
+ * Global options of `git` before its subcommand that take no value and start
+ * no program. Options that can start one, such as `-c`, `--config-env`,
+ * `--exec-path` or `--paginate`, stay outside this list and are refused.
+ */
+const GIT_SAFE_SWITCHES: ReadonlySet<string> = new Set([
+  "--no-pager",
+  "--bare",
+  "--no-replace-objects",
+  "--literal-pathspecs",
+  "--glob-pathspecs",
+  "--noglob-pathspecs",
+  "--icase-pathspecs",
+]);
+
+/** Global options of `git` that take a value (a separate word or `=<value>`) and start no program. */
+const GIT_SAFE_VALUE_OPTIONS: ReadonlySet<string> = new Set([
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+  "--super-prefix",
+  "--attr-source",
+]);
+
+/** The words after the safe global options of `git`, before its subcommand. */
+function gitAfterGlobalOptions(words: ReadonlyArray<string | null>): ReadonlyArray<string | null> {
+  let at = 0;
+  while (at < words.length) {
+    const word = words[at];
+    if (word === null || word === undefined) break;
+    if (word === "-C") {
+      at += 2;
+      continue;
+    }
+    if (GIT_SAFE_SWITCHES.has(word)) {
+      at += 1;
+      continue;
+    }
+    const name =
+      word.startsWith("--") && word.includes("=") ? word.slice(0, word.indexOf("=")) : word;
+    if (GIT_SAFE_VALUE_OPTIONS.has(name)) {
+      at += word.includes("=") ? 1 : 2;
+      continue;
+    }
+    break;
+  }
+  return words.slice(at);
+}
+
 /** Whether the words after `git` use it to read, record or send a text. */
 function gitHandlesText(words: ReadonlyArray<string | null>): boolean {
-  const [use, ...rest] = words[0] === "-C" ? words.slice(2) : words;
+  const [use, ...rest] = gitAfterGlobalOptions(words);
   if (typeof use !== "string" || !GIT_TEXT_COMMANDS.has(use)) return false;
   const runs = GIT_RUNS_RE.get(use);
   return runs === undefined || !rest.some((word) => word !== null && runs.test(word));
