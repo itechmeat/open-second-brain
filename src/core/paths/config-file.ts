@@ -15,7 +15,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, statSync, type Stats } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { APP_DIR_NAME, configBaseDir, type PlatformDirsEnv } from "./platform-dirs.ts";
 
@@ -129,6 +129,14 @@ export function withCommandLineConfig<T>(config: CommandLineConfig | undefined, 
 /** The command line running now ({@link withCommandLineConfig}), if one said so. */
 export function commandLineConfig(): CommandLineConfig | undefined {
   return commandLine.getStore();
+}
+
+/** File name of the device-config copy of the MCP token map, beside the machine config. */
+export const DEVICE_TOKEN_FILE = "mcp-tokens.json";
+
+/** Path of the device-config copy of the MCP token map beside `configPath`. */
+export function deviceTokenStorePath(configPath: string): string {
+  return join(dirname(configPath), DEVICE_TOKEN_FILE);
 }
 
 /** The verbs of `o2b brain` a next step names that take `--config`. */

@@ -159,6 +159,8 @@ export {
   commandForGivenConfig,
   commandLineConfig,
   configPathFromEnv,
+  DEVICE_TOKEN_FILE,
+  deviceTokenStorePath,
   ConfigReadError,
   discoverConfigAt,
   expandTilde,

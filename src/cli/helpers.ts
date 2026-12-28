@@ -20,6 +20,7 @@ import {
   commandLineConfig,
   configPathFromEnv,
   configuredViewTargetDirWith,
+  deviceTokenStorePath,
   expandTilde,
   LEGACY_VIEW_DEFAULT_DIR,
   type PlatformDirsEnv,
@@ -27,7 +28,7 @@ import {
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { STORE_PARTITIONS } from "../core/store-engine/index.ts";
 import { ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
-import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
+import { openedStoreRoots, resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { CliError } from "./argparse.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
 import type {
@@ -460,20 +461,23 @@ function brainFolders(
   vaults: ReadonlyArray<string | null>,
   dirs?: PlatformDirsEnv,
 ): string[] {
-  const stores = vaults.map((vault) => resolveConfiguredStoreRoot(configPath, vault, dirs).root);
+  const stores = vaults.flatMap((vault) =>
+    openedStoreRoots(resolveConfiguredStoreRoot(configPath, vault, dirs).root, dirs?.platform),
+  );
   const partitions = stores.flatMap((store) => STORE_PARTITIONS.map((name) => join(store, name)));
   return [...stores, ...partitions, ...vaults].filter((path) => path !== null).map(landingPath);
 }
 
 /**
  * Whether the brain this command line acts on is a scratch one: every
- * folder of it (the store, the vault, the folder of its pages) lies in a
- * temporary folder of the machine, or its configuration says
- * `scratch_brain: true`. Neither holds for the brain the account's own
- * configuration file names, so a temporary configuration that names it, or
- * a temporary folder set around it, makes nothing scratch.
+ * folder of it (the store at both ends of its relocation, the vault, the
+ * folder of its pages, and the device-config token map of a command that
+ * writes one) lies in a temporary folder of the machine, or its
+ * configuration says `scratch_brain: true`. Neither holds for the brain the
+ * account's own configuration file names, so a temporary configuration that
+ * names it, or a temporary folder set around it, makes nothing scratch.
  */
-function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
+function actsOnScratchBrain(argv: ReadonlyArray<string>, writesTokenMap = false): boolean {
   const { platform } = process;
   const within = (child: string, parent: string): boolean => isPathInside(child, parent, platform);
   const home = accountHome();
@@ -501,6 +505,10 @@ function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
       ),
       ...pages(configuredViewTargetDirWith(account, accountConfig)),
     ];
+    if (writesTokenMap) {
+      folders.push(landingPath(deviceTokenStorePath(configPath)));
+      own.push(landingPath(deviceTokenStorePath(accountConfig)));
+    }
     if (folders.some((a) => own.some((b) => within(a, b) || within(b, a)))) return false;
     if (config.data["scratch_brain"] === "true") return true;
     const temporary = [tmpdir(), ...(platform === "win32" ? [] : ["/tmp", "/var/tmp"])]
@@ -550,7 +558,7 @@ export function ownerCall(command: string, rest: ReadonlyArray<string>): string[
   const child = inChildSession(process.env);
   const stated = argv.length < rest.length;
   if (!child && (stated || atOwnTerminal(process.env))) return argv;
-  if (actsOnScratchBrain(argv)) return argv;
+  if (actsOnScratchBrain(argv, verb.entry.writesTokenMap === true)) return argv;
   const message = ownerOnly(verb, child);
   const reason = child ? "child-session" : "owner-only";
   // Any other command's text goes into the envelope the entry makes around it.

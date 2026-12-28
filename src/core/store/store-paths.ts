@@ -364,6 +364,25 @@ export function resolveConfiguredStoreRoot(
 }
 
 /**
+ * The roots a store configured at `root` may be opened at: `root`, and the
+ * root its valid `relocated.json` moves it to when the marker names the
+ * store at `root` and that destination holds the same store, as
+ * `openStore` follows it. A marker that cannot be read or does not match
+ * this store names no other root.
+ */
+export function openedStoreRoots(root: string, platform: string = process.platform): string[] {
+  if (platform !== process.platform) return [root];
+  const read = readRelocationMarker(root);
+  if (read.kind !== "valid") return [root];
+  const { store_id: storeId, to } = read.marker;
+  if (to === root) return [root];
+  const here = storeIdsAt(root);
+  if (here.size !== 1 || !here.has(storeId)) return [root];
+  const there = storeIdsAt(to);
+  return there.size === 1 && there.has(storeId) ? [root, to] : [root];
+}
+
+/**
  * This machine as an operation on its store takes it from its caller: the
  * folders, and what the machine config and the environment say. What a run
  * can change (it writes the device id on first use, creates the store,

@@ -171,7 +171,7 @@ Every owner's verb that the product prints for a person to type, in a refusal, a
 
 ### Requirement: A scratch brain needs no statement
 
-A brain SHALL count as scratch when its store, its vault and the folder its pages are written to, where it has them, all lie in a temporary folder of the machine after links are resolved, or when the configuration file of the call holds `scratch_brain: true`. A temporary folder that contains the account's home folder SHALL NOT count. A brain with a folder that is, holds or lies in a folder of the brain the account's default configuration names SHALL NOT be scratch, whatever the rest says.
+A brain SHALL count as scratch when its store at the root its open follows, its vault and the folder its pages are written to, where it has them, all lie in a temporary folder of the machine after links are resolved, or when the configuration file of the call holds `scratch_brain: true`. A command that writes the MCP token map SHALL also have its device-config token map count as a folder of the brain. A temporary folder that contains the account's home folder SHALL NOT count. A brain with a folder that is, holds or lies in a folder of the brain the account's default configuration names SHALL NOT be scratch, whatever the rest says.
 
 #### Scenario: A test
 
@@ -202,6 +202,16 @@ A brain SHALL count as scratch when its store, its vault and the folder its page
 
 - **WHEN** the account's default configuration holds `scratch_brain: true`
 - **THEN** the mark is ignored
+
+#### Scenario: A store that relocation moves to the account's brain
+
+- **WHEN** a temporary store carries a relocation marker that moves it to a store of the account's default configuration
+- **THEN** the brain is not scratch, and the verb is refused
+
+#### Scenario: A token write beside the account's configuration
+
+- **WHEN** a temporary configuration beside the account's configuration runs a command that writes the MCP token map, which would share the account's device-config token map
+- **THEN** the brain is not scratch, and the verb is refused
 
 ### Requirement: One table names the owner's verbs
 

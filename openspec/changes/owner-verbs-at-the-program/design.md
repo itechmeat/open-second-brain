@@ -106,7 +106,7 @@ A brain is scratch when either holds:
 
 Neither holds when a folder of the brain is, holds or lies in a folder of the brain that the account's own default configuration names. The account's home is taken from the system's user record and not from `HOME`, and that configuration is read without the environment. So a temporary configuration, a temporary folder set by a variable, or a mark in a file of an agent's own makes nothing scratch when it points at the real vault, and the mark in the default file counts for nothing.
 
-The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there. So does each partition of the store, which may be a link of its own: a copy of a store that keeps such a link still writes to the original.
+The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there. So does each partition of the store, which may be a link of its own: a copy of a store that keeps such a link still writes to the original. The store is the root its open follows to: a temporary root whose `relocated.json` moves the store into a folder outside the temporary ones makes nothing scratch. A command that writes the MCP token map also counts the device-config copy beside its configuration file, because a temporary configuration beside the account's configuration would share that file.
 
 The store and the vault are the ones this call would act on: `--config`, `--vault`, the environment and the pointer files are followed as the verb follows them. So a temporary configuration that names the real vault is not scratch.
 

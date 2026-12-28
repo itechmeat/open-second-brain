@@ -32,7 +32,12 @@ mock.module("node:tty", () => ({
 }));
 
 const { configPathFromEnv } = await import("../../src/core/paths/index.ts");
+const { STORE_IDENTITY_FILE, STORE_RELOCATED_FILE } =
+  await import("../../src/core/store-engine/index.ts");
 const { runCli } = await import("../helpers/run-cli.ts");
+
+/** The store id a relocation marker and both identity files of a test store hold. */
+const TEST_STORE_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
 /** The home of an account that has no brain. */
 const NO_HOME = join(parse(process.cwd()).root, "no-such-open-second-brain-home");
@@ -163,6 +168,90 @@ describe("a scratch brain", () => {
   test("may lie anywhere when its config says so", async () => {
     expect(await goesOn(`vault: ${FAR}\nscratch_brain: true`)).toBe(true);
     expect(await goesOn(`vault: ${FAR}\nscratch_brain: false`)).toBe(false);
+  });
+
+  const writeStoreIdentity = (root: string): void => {
+    mkdirSync(join(root, "shared"), { recursive: true });
+    writeFileSync(
+      join(root, "shared", STORE_IDENTITY_FILE),
+      `${JSON.stringify({ store_id: TEST_STORE_ID, format: 1 })}\n`,
+    );
+  };
+
+  test("is not a temporary store that a relocation marker moves to the account's store", async () => {
+    accountHome = vaultIn("account-relocated");
+    const accountStore = vaultIn("account-relocated-store");
+    writeStoreIdentity(accountStore);
+    const accountConfig = configPathFromEnv({
+      platform: process.platform,
+      home: accountHome,
+      env: {},
+    });
+    mkdirSync(dirname(accountConfig), { recursive: true });
+    writeFileSync(
+      accountConfig,
+      `vault: ${vaultIn("account-relocated-vault")}\nstore_root: ${accountStore}\n`,
+    );
+    try {
+      const scratchStore = vaultIn("scratch-relocated-store");
+      writeStoreIdentity(scratchStore);
+      writeFileSync(
+        join(scratchStore, STORE_RELOCATED_FILE),
+        `${JSON.stringify({
+          store_id: TEST_STORE_ID,
+          to: accountStore,
+          device: "dev-a",
+          at: new Date(0).toISOString(),
+          files: {},
+        })}\n`,
+      );
+      const home = mkdtempSync(join(folder, "relocated-home-"));
+      const config = join(home, "config.yaml");
+      writeFileSync(config, `vault: ${vaultIn("scratch-relocated-vault")}\nagent_name: tester\n`);
+      const run = await runCli(["view", "accept", "x", "--apply", "y"], {
+        env: {
+          HOME: home,
+          OPEN_SECOND_BRAIN_CONFIG: config,
+          OPEN_SECOND_BRAIN_STORE_ROOT: scratchStore,
+          ...NO_MARKS,
+          OPEN_SECOND_BRAIN_SESSION_ROLE: "",
+        },
+      });
+      expect(run.stdout + run.stderr).toContain("owner-only");
+    } finally {
+      accountHome = NO_HOME;
+    }
+  });
+
+  test("is not a scratch config beside the account's device token map for a token write", async () => {
+    accountHome = vaultIn("account-token");
+    const accountConfig = configPathFromEnv({
+      platform: process.platform,
+      home: accountHome,
+      env: {},
+    });
+    mkdirSync(dirname(accountConfig), { recursive: true });
+    writeFileSync(accountConfig, `vault: ${vaultIn("account-token-vault")}\n`);
+    try {
+      const scratchConfig = join(dirname(accountConfig), "scratch.yaml");
+      writeFileSync(
+        scratchConfig,
+        `vault: ${vaultIn("scratch-token-vault")}\nagent_name: tester\n`,
+      );
+      const home = mkdtempSync(join(folder, "token-home-"));
+      const run = await runCli(["mcp", "token", "rotate", "--name", "mcp_token_ada"], {
+        env: {
+          HOME: home,
+          OPEN_SECOND_BRAIN_CONFIG: scratchConfig,
+          OPEN_SECOND_BRAIN_STORE_ROOT: join(home, "store"),
+          ...NO_MARKS,
+          OPEN_SECOND_BRAIN_SESSION_ROLE: "",
+        },
+      });
+      expect(run.stderr).toStartWith("error: owner-only: ");
+    } finally {
+      accountHome = NO_HOME;
+    }
   });
 
   test("is never the brain the account's own config names", async () => {
