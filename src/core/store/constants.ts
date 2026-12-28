@@ -393,6 +393,15 @@ export const OWNER_VERB_SWITCHES: ReadonlySet<string> = Object.freeze(
   ]),
 );
 
+/** How {@link ownerVerbIn} reads the words after the program. */
+export interface OwnerVerbReadOptions {
+  /**
+   * Set for the hook's coarse Windows words, whose quotes and `=` are dropped:
+   * after a flag that takes a value any later word may be the subcommand.
+   */
+  readonly coarseWords?: true;
+}
+
 /** One of {@link OWNER_VERBS} found in the words after the program. */
 export interface OwnerVerbFound {
   readonly entry: OwnerVerb;
@@ -475,25 +484,22 @@ function subcommandPlace(
   words: ReadonlyArray<string | null>,
   from: number,
   names: ReadonlyArray<string>,
+  coarseWords: boolean,
 ): number {
+  const anyAfter = (after: number): number =>
+    words.findIndex((later, place) => place > after && isOneOf(names, later));
   let at = from;
   while (at < words.length) {
     const word = words[at] ?? null;
-    if (word === null) {
-      return words.findIndex((later, place) => place > at && isOneOf(names, later));
-    }
+    if (word === null) return anyAfter(at);
     if (word === "--") {
       const next = at + 1;
-      if (words[next] === null) {
-        return words.findIndex((later, place) => place > next && isOneOf(names, later));
-      }
-      return isOneOf(names, words[next]) ? next : -1;
+      return words[next] === null ? anyAfter(next) : isOneOf(names, words[next]) ? next : -1;
     }
     if (!word.startsWith("--")) return isOneOf(names, word) ? at : -1;
     if (takesNextWord(word)) {
-      if (words[at + 1] === null) {
-        return words.findIndex((later, place) => place > at + 1 && isOneOf(names, later));
-      }
+      if (coarseWords) return anyAfter(at);
+      if (words[at + 1] === null) return anyAfter(at + 1);
       at += 2;
     } else at += 1;
   }
@@ -505,16 +511,18 @@ function subcommandPlace(
  * `null` stands for a word its reader does not know, which is no word of a
  * verb.
  */
-export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound | null {
+export function ownerVerbIn(
+  words: ReadonlyArray<string | null>,
+  options: OwnerVerbReadOptions = {},
+): OwnerVerbFound | null {
   for (const entry of OWNER_VERBS) {
     const last = entry.words.length - 1;
     const names = entry.words[last]!;
     if (!entry.words.slice(0, last).every((place, at) => isOneOf(place, words[at]))) continue;
-    const end = entry.flagsBeforeLast
-      ? subcommandPlace(words, last, names)
-      : isOneOf(names, words[last])
-        ? last
-        : -1;
+    let end = -1;
+    if (entry.flagsBeforeLast) {
+      end = subcommandPlace(words, last, names, options.coarseWords === true);
+    } else if (isOneOf(names, words[last])) end = last;
     if (end === -1) continue;
     const { onlyWith, operand } = entry;
     if (onlyWith !== undefined && !words.includes(onlyWith)) continue;

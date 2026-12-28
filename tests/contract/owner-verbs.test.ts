@@ -395,6 +395,15 @@ describe("the table", () => {
     expect(ownerVerbIn(["brain", "repair", "--rule", null, "undo"])).not.toBeNull();
   });
 
+  test("coarse words keep any later word of a verb reachable behind a valued flag", () => {
+    const words = ["brain", "repair", "--agent", "undo", "status"];
+    expect(ownerVerbIn(words)).toBeNull();
+    expect(ownerVerbIn(words, { coarseWords: true })).toMatchObject({
+      name: "brain repair undo",
+      writes: true,
+    });
+  });
+
   test("a flag that takes no value leaves the word behind it a flag", () => {
     for (const line of ["undo --worker --dry-run", "--worker undo --dry-run --rule x"]) {
       const found = ownerVerbIn(["brain", "repair", ...line.split(" ")]);

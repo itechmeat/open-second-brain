@@ -207,7 +207,11 @@ describe("a scratch brain", () => {
       );
       const home = mkdtempSync(join(folder, "relocated-home-"));
       const config = join(home, "config.yaml");
-      writeFileSync(config, `vault: ${vaultIn("scratch-relocated-vault")}\nagent_name: tester\n`);
+      // The mark leaves the overlap with the account's store as the only reason to refuse.
+      writeFileSync(
+        config,
+        `vault: ${vaultIn("scratch-relocated-vault")}\nscratch_brain: true\nagent_name: tester\n`,
+      );
       const run = await runCli(["view", "accept", "x", "--apply", "y"], {
         env: {
           HOME: home,
@@ -234,9 +238,10 @@ describe("a scratch brain", () => {
     writeFileSync(accountConfig, `vault: ${vaultIn("account-token-vault")}\n`);
     try {
       const scratchConfig = join(dirname(accountConfig), "scratch.yaml");
+      // The mark leaves the shared token-map path as the only reason to refuse.
       writeFileSync(
         scratchConfig,
-        `vault: ${vaultIn("scratch-token-vault")}\nagent_name: tester\n`,
+        `vault: ${vaultIn("scratch-token-vault")}\nscratch_brain: true\nagent_name: tester\n`,
       );
       const home = mkdtempSync(join(folder, "token-home-"));
       const run = await runCli(["mcp", "token", "rotate", "--name", "mcp_token_ada"], {

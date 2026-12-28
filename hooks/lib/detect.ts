@@ -1419,7 +1419,10 @@ function windowsOwnerVerb(text: string): VerbMatch | null {
     // this one's, and whole, since a separator may stand inside a quoted operand.
     for (const text of [after.split(WINDOWS_COMMAND_END_RE, 1)[0]!, after]) {
       const words = text.split(WINDOWS_SEPARATORS_RE);
-      const found = ownerVerbIn(words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null));
+      const found = ownerVerbIn(
+        words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null),
+        { coarseWords: true },
+      );
       if (found?.writes) return { words: `o2b ${found.name}`, computed: false, at: null };
     }
   }
@@ -2274,12 +2277,13 @@ const GIT_RUNS_RE: ReadonlyMap<string, RegExp> = new Map([
 
 /**
  * Global options of `git` before its subcommand that take no value and start
- * no program. Options that can start one, such as `-c`, `--config-env`,
- * `--exec-path` or `--paginate`, stay outside this list and are refused.
+ * no program and select no repository configuration. Options that can start
+ * one or name a repository, such as `-c`, `--config-env`, `--exec-path`,
+ * `--paginate`, `--git-dir` or `--work-tree`, stay outside this list and are
+ * refused.
  */
 const GIT_SAFE_SWITCHES: ReadonlySet<string> = new Set([
   "--no-pager",
-  "--bare",
   "--no-replace-objects",
   "--literal-pathspecs",
   "--glob-pathspecs",
@@ -2289,8 +2293,6 @@ const GIT_SAFE_SWITCHES: ReadonlySet<string> = new Set([
 
 /** Global options of `git` that take a value (a separate word or `=<value>`) and start no program. */
 const GIT_SAFE_VALUE_OPTIONS: ReadonlySet<string> = new Set([
-  "--git-dir",
-  "--work-tree",
   "--namespace",
   "--super-prefix",
   "--attr-source",

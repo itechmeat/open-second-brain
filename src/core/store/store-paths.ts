@@ -376,10 +376,7 @@ export function openedStoreRoots(root: string, platform: string = process.platfo
   if (read.kind !== "valid") return [root];
   const { store_id: storeId, to } = read.marker;
   if (to === root) return [root];
-  const here = storeIdsAt(root);
-  if (here.size !== 1 || !here.has(storeId)) return [root];
-  const there = storeIdsAt(to);
-  return there.size === 1 && there.has(storeId) ? [root, to] : [root];
+  return holdsMovedStore(root, storeId) && holdsMovedStore(to, storeId) ? [root, to] : [root];
 }
 
 /**

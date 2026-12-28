@@ -390,6 +390,8 @@ describe("the owner's statement", () => {
       "git grep --open-files-in-pager='o2b $c --as-owner' x",
       "git --paginate grep -- --as-owner src/o2b",
       "git --exec-path=. grep -- --as-owner src/o2b",
+      "git --git-dir=. status o2b --as-owner",
+      "git --bare grep o2b -- --as-owner",
       "echo 'o2b $c --as-owner' > s.sh; rg --pre bash x s.sh",
       "echo 'o2b $c --as-owner' > s.sh; rg --hostname-bin=./s.sh x",
       "echo 'BEGIN { system(\"o2b $c --as-owner\") }' > s.awk; awk -E s.awk",

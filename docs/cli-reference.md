@@ -837,7 +837,8 @@ Each runs only when something shows that the owner makes the call:
    the owner's statement "I make this call". An agent never writes it:
    the pre-tool hook refuses a command of an agent that holds it.
 3. **On a scratch brain** it runs with no more ado: every folder of the
-   brain (the store at the root its relocation leaves it at, the vault,
+   brain (the store at its configured root and at the root its relocation
+   moves it to, the vault,
    the folder of the pages, and for a command that writes the MCP token
    map its copy beside the configuration file) lies in a temporary folder
    of the machine, or its machine config says `scratch_brain: true`. Links
