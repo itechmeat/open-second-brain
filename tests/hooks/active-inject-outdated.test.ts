@@ -24,6 +24,7 @@ import { join } from "node:path";
 
 import { HOST_CONTEXT_CEILING_CHARS } from "../../hooks/lib/host-context-ceiling.ts";
 import { outdatedSessionText } from "../../hooks/lib/outdated-session.ts";
+import { loadSessionRole } from "../../src/core/runtime/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import {
@@ -37,6 +38,8 @@ import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const { REPORTING_LINE, SESSION_ROLE_ENV } = await loadSessionRole();
 
 const UPDATE_LINE = outdatedSessionText("2.3.2", "2.3.1");
 
@@ -83,7 +86,12 @@ interface HookRun {
 }
 
 /** Runs the session start of the code in `folder`, with a vault unless `withVault` is false. */
-async function runStart(folder: string, source: string, withVault = true): Promise<HookRun> {
+async function runStart(
+  folder: string,
+  source: string,
+  withVault = true,
+  extra: Record<string, string> = {},
+): Promise<HookRun> {
   const proc = Bun.spawn(["bun", "run", join(folder, "hooks", "active-inject.ts")], {
     stdin: "pipe",
     stdout: "pipe",
@@ -98,6 +106,7 @@ async function runStart(folder: string, source: string, withVault = true): Promi
       O2B_DEVICE_ID: TEST_DEVICE_ID,
       ...lingerGuardEnv(),
       ...(withVault ? { VAULT_DIR: vault } : {}),
+      ...extra,
     },
   });
   proc.stdin.write(
@@ -134,6 +143,14 @@ test("after an update, every session start source opens with the line", async ()
     });
     expect(context).toContain("pref-plain-words");
   }
+});
+
+test("a declared child is told as well, before the line about its report", async () => {
+  cache.record([userEntry(v232)]);
+  const run = await runStart(v231, "startup", true, { [SESSION_ROLE_ENV]: "child" });
+  const context = injected(run.stdout);
+  expect(context.startsWith(`${UPDATE_LINE}\n\n${REPORTING_LINE}\n\n`)).toBe(true);
+  expect(context).toContain("pref-plain-words");
 });
 
 test("after a rollback, the line names the older version as installed", async () => {

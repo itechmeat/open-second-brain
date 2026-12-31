@@ -53,6 +53,11 @@ describe("neighbour updates before a turn", () => {
       OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred",
     });
     expect(deferred).toMatchObject({ exit: 0, stdout: "" });
+    // Nor in a declared child session.
+    const child = await runHook(hookPayload("What is the north bank plan?", "s1"), {
+      OPEN_SECOND_BRAIN_SESSION_ROLE: "child",
+    });
+    expect(child).toMatchObject({ exit: 0, stdout: "" });
     const second = await runHook(hookPayload("What is the north bank plan?", "s1"));
     expect(second.exit).toBe(0);
     const context = injected(second.stdout);

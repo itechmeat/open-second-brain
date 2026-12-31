@@ -60,6 +60,11 @@ deleted.
 
 ## Notes
 
+- `OPEN_SECOND_BRAIN_SESSION_ROLE=child`, which declares a session that works
+  for another one (`pi -p`), changes nothing in what Pi shows the session: it
+  runs no hook and no server of Open Second Brain. It holds for the commands:
+  a write of the pulse board from such a session is refused. See
+  [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
 - `--read-only` and `--allow-writes` do not apply to Pi, which gets no server
   entry; `o2b install --target pi` exits `2` with either one.
 

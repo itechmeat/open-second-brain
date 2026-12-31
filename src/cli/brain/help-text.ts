@@ -151,6 +151,7 @@ Brain verbs (observing memory):
   context-presets     Show/suggest/diff read-only context budget presets
   pre-compact-extract Extract typed continuity records from bounded text
   post-compact-audit  Audit pinned-anchor survival after a compaction; re-assert drifted anchors
+  pinned-note         Show the pinned note of this project (--shared: the one of an earlier version)
   recall-telemetry    List/summarize opt-in recall telemetry records
   knowledge-gaps      Rank recurring queries the vault answers poorly (unmet demand)
   generation-reports  Record/list/summarize opt-in LLM generation traces
@@ -1356,6 +1357,9 @@ export const VERB_HELP: Record<string, string> = {
   "post-compact-audit":
     "usage: o2b brain post-compact-audit [--session-id <id>] [--no-reassert] [--force] [--vault <path>] [--json]\n" +
     "Reads a { session_id, messages } JSON document from stdin. Detects a Hermes compaction, audits which pinned anchors survived in the active (non-summary) region, and re-asserts only the drifted ones. Gated by post_compact_survival_audit (default off); --force overrides the gate.\n",
+  "pinned-note":
+    "usage: o2b brain pinned-note show [--shared] [--vault <path>] [--json]\n" +
+    "Prints the pinned note of the project of the working folder with the date it ends or ended on. With --shared it prints the note of an earlier version, which belonged to no project: from each partition of the store with its authority and date, and from Brain/pinned.md. That note reaches no session. Both forms only read; nothing here moves or clears a note.\n",
   "recall-telemetry":
     `usage: o2b brain recall-telemetry list [--mode ${RECALL_MODE_CHOICES}] [--status ${RECALL_STATUS_CHOICES}] [--channel ${RECALL_CHANNEL_CHOICES}] [--host <name>] [--since <iso>] [--until <iso>] [--limit <n>] [--vault <path>] [--json]\n` +
     "       o2b brain recall-telemetry summary [same filters] [--vault <path>] [--json]\n" +

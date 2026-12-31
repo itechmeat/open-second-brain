@@ -393,6 +393,23 @@ unconfirmed and stay under the trial window
 (`dream.unconfirmed_window_days`) until the confirm flow accepts them,
 like any other preference.
 
+## A session that works for another one
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child hermes -z "<task>"
+```
+
+A session that starts this host headless to work for it sets the variable.
+The Open Second Brain servers it starts then offer only the tools for looking
+something up, with a short instruction text, where this host hands them the
+variable. The memory provider keeps listing its tools; a call of
+one that writes a rule, a note, evidence, the outcome of a context pack, the
+pinned note or the task board is refused. What the provider does by itself goes
+on: recall before a turn, the mirror of memory writes and the capture of the
+turns. Without the variable it is a main session. Whoever starts it
+arranges a reader for its report. The whole list, and the cases nothing
+covers: [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
+
 ## Update
 
 ```bash

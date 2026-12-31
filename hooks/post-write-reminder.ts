@@ -30,6 +30,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { isToolResponseError } from "../src/core/brain/tool-outcome.ts";
+import { childSession } from "./lib/child-session.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { detectHookRuntimeOnDemand, isArtifactToolName } from "./lib/detect.ts";
 import { postWriteNudge, postWriteReminder, SHORT_CONTEXT_CHARS } from "./lib/messages.ts";
@@ -96,11 +97,19 @@ async function main(): Promise<void> {
   const toolName = payload.tool_name;
   if (typeof toolName !== "string" || !isArtifactToolName(toolName)) return;
 
+  // An edit inside a subagent is not the main session's: it gets no reminder
+  // and leaves no mark, so the first edit of the main session gets the whole
+  // one. `agent_type` alone marks no subagent (see `subagent-inject`).
+  if (typeof payload.agent_id === "string" && payload.agent_id.length > 0) return;
+
   // The variable is looked at first, so an ordinary run loads nothing for it.
   if (process.env["OPEN_SECOND_BRAIN_PROMPT_MEMORY"] !== undefined) {
     const { promptMemoryDeferred } = await import("../src/core/config.ts");
     if (promptMemoryDeferred()) return;
   }
+
+  // A declared child session reports to its parent and is not reminded.
+  if ((await childSession()) !== null) return;
 
   // Skip on failed edits: the spec is "after a file-mutating tool
   // SUCCEEDS, remind about logging". Claude Code's `tool_response`

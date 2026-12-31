@@ -11,6 +11,8 @@
  * and the MCP server refuses a child session's write when it sees the role
  * variable; this hook answers before anything runs, where the command is
  * written out, and holds the cases neither can see.
+ * It also tells a main session of that variable when it starts another
+ * agent session from its shell (item 6).
  *
  * Order:
  *   1. The tool name. Any name other than `brain_pulse` (alone or
@@ -105,6 +107,13 @@
  *      be data), and a call to another program of the machine that listens
  *      on one of the ten ports and has a route that ends in `/seen` or
  *      `/order`.
+ *   6. A shell call that passed and starts an agent host headless
+ *      (`claude -p`, `codex exec`, the table of `core/install`) while its
+ *      text does not name `OPEN_SECOND_BRAIN_SESSION_ROLE` is answered with
+ *      one line that names the variable, once per session
+ *      (hooks/lib/headless-start.ts; change lighter-faster-context, design
+ *      D8). The line carries no decision, so the call always runs. A
+ *      subagent and a child session get none.
  *
  * What the shell matcher reads, and how a here-document is told from a
  * command, is stated once, in the header of the matcher in
@@ -114,9 +123,9 @@
  * (`cmd /c echo "o2b brain pulse done 5"`); the reading subcommands pass.
  *
  * Guarantees:
- *   - SILENT BY DEFAULT: every pass prints nothing, so the call proceeds
- *     through the normal permission flow; an explicit allow would
- *     pre-approve calls this hook has no say over.
+ *   - SILENT BY DEFAULT: every pass but the line of item 6 prints nothing,
+ *     so the call proceeds through the normal permission flow; an explicit
+ *     allow would pre-approve calls this hook has no say over.
  *   - THE ANSWER NAMES ITS CAUSE: a refused shell call is answered with the
  *     words that were read as the verb and their line, so that a false
  *     alarm shows. Words of the verb are repeated, and the name of a
@@ -126,7 +135,9 @@
  *     stdout, the one deny channel that survives the fail-soft
  *     `scripts/o2b-hook` dispatcher.
  *   - CHEAP: it reads the payload and one environment variable, and no
- *     store, vault or file; the hosts' declared timeout is the outer
+ *     store, vault or file, but for the line of item 6: a command that names
+ *     an agent host loads the table, and a headless start reads and writes
+ *     the session's hook state. The hosts' declared timeout is the outer
  *     bound, so no self-watchdog is armed. The matcher's work is bounded
  *     well inside it, and a command past that bound is refused.
  *   - FAIL-OPEN: a payload that cannot be read or has another shape
@@ -147,6 +158,7 @@ import {
   pulseWriteCause,
   shellScriptOf,
 } from "./lib/detect.ts";
+import { childSession } from "./lib/child-session.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
@@ -165,6 +177,10 @@ const PLAIN_WORD_RE = /^[A-Za-z0-9_\-./:=@%+,]+$/;
 function shellQuoted(word: string): string {
   return PLAIN_WORD_RE.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 }
+
+/** The first look for item 6: a command without a host's program and a word behind it loads nothing. */
+const HOST_NAMED_RE =
+  /(?<![\w.-])(?:aider|claude|codex|copilot|gemini|grok|hermes|kiro-cli|opencode|pi|zcode)(?:\.\w+)?["']?\s/i;
 
 const SUBAGENT_WRITE_REASON =
   "A subagent or child session may read the pulse board but not write it: " +
@@ -276,6 +292,18 @@ async function denyReason(
     : null;
 }
 
+/** The line of item 6 for a shell call that passed, or null. */
+async function launcherLine(
+  command: string | null,
+  payload: { readonly agent_id?: unknown; readonly session_id?: unknown },
+): Promise<string | null> {
+  if (command === null || !HOST_NAMED_RE.test(command)) return null;
+  if (typeof payload.agent_id === "string" && payload.agent_id.length > 0) return null;
+  if ((await childSession()) !== null) return null;
+  const { headlessStartLine } = await import("./lib/headless-start.ts");
+  return headlessStartLine(command, payload.session_id);
+}
+
 function emitDeny(reason: string): void {
   const out = {
     hookSpecificOutput: {
@@ -301,7 +329,12 @@ async function main(): Promise<void> {
   const input = asRecord(payload.tool_input);
   if (input === null) return;
   const reason = await denyReason(toolName, input, payload.agent_id);
-  if (reason !== null) emitDeny(reason);
+  if (reason !== null) return emitDeny(reason);
+  if (!SHELL_TOOL_NAMES.has(toolName)) return;
+  const additionalContext = await launcherLine(shellCommandOf(toolName, input), payload);
+  if (additionalContext === null) return;
+  const out = { hookSpecificOutput: { hookEventName: PRE_TOOL_USE_EVENT, additionalContext } };
+  process.stdout.write(JSON.stringify(out) + "\n");
 }
 
 main().catch(() => {

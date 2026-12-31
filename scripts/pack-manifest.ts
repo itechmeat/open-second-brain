@@ -13,6 +13,7 @@ export const FORBIDDEN_PACKED_PATHS = [
   "*.local.*",
   "node_modules/",
   "tests/",
+  "benchmarks/",
   "openspec/",
   "docs/brainstorm/",
   "docs/plans/",

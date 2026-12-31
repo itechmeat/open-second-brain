@@ -3,7 +3,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * The subagent context carrier (context-injection-pipeline, A2):
  * delivers the operator's context payload into a delegated sub-agent.
  * Primary channel: SubagentStart, at the sub-agent's conversation
- * start, re-delivering on every event so a compaction re-injects.
+ * start, answering every event: the host decides what it injects.
  * Fallback channel: PostToolUse write-shaped tool calls, once per
  * agent id per session-scope ledger, for runtimes without the
  * SubagentStart event.
@@ -163,7 +163,7 @@ function expectedMemoryContext(budget: number): string {
   return [
     expectedActiveBody(budget, cuts),
     expectedLessonsBody(budget, cuts),
-    renderDigestCutNote(cuts),
+    renderDigestCutNote(cuts, undefined, undefined, "subagent"),
   ]
     .filter((block) => block.length > 0)
     .join("\n\n");
@@ -290,6 +290,22 @@ describe("subagent-inject hook", () => {
     expect(second.stdout).toBe("");
   });
 
+  test("a subagent whose start was missed gets the text of a start once, on its first edit", async () => {
+    writeRules("Always run the test suite before committing.");
+    writeActive(ACTIVE_BODY);
+    const text = (stdout: string): string =>
+      (JSON.parse(stdout) as { hookSpecificOutput: { additionalContext: string } })
+        .hookSpecificOutput.additionalContext;
+    // An edit of the main session comes first and uses nothing up.
+    expect((await runHook(subagentPayload())).stdout).toBe("");
+    const edit = await runHook(subagentPayload({ agentId: AGENT }));
+    const again = await runHook(subagentPayload({ agentId: AGENT }));
+    const start = await runHook(subagentStartPayload({ agentId: "agent-bbbb" }));
+    expect(text(edit.stdout)).toContain("pref-foo");
+    expect(text(edit.stdout)).toBe(text(start.stdout));
+    expect(again.stdout).toBe("");
+  });
+
   test("SubagentStart delivers at the subagent conversation start, with no tool call", async () => {
     writeRules("Always run the test suite before committing.");
     const first = await runHook(subagentStartPayload({ agentId: AGENT }));
@@ -335,14 +351,13 @@ describe("subagent-inject hook", () => {
     expect(fallback.stdout).toBe("");
   });
 
-  test("a second SubagentStart for the same agent_id re-delivers", async () => {
+  test("a later SubagentStart of the same agent_id, which the host fires with a message, gets the whole text", async () => {
     writeRules("Always run the test suite before committing.");
     const first = await runHook(subagentStartPayload({ agentId: AGENT }));
     expect(deliveredContext(first.stdout).hookEventName).toBe("SubagentStart");
-    // The host re-fires SubagentStart when the sub-agent compacts, and
-    // it re-injects post-compaction context only if the hook answers
-    // that later event - so the primary channel never consults the
-    // delivery ledger.
+    // The host fires SubagentStart again with a later message to the
+    // sub-agent, and takes the text only when the first copy is gone. It
+    // decides, so the primary channel never consults the delivery ledger.
     const second = await runHook(subagentStartPayload({ agentId: AGENT }));
     expect(second.exit).toBe(0);
     const out = deliveredContext(second.stdout);
@@ -478,6 +493,7 @@ describe("subagent-inject hook", () => {
     const out = deliveredContext(r.stdout);
     expect(out.additionalContext).toBe(expectedMemoryContext(1200));
     expect(out.additionalContext).toContain("Injection truncated to budget");
+    expect(out.additionalContext).not.toMatch(/pinned note|o2b:\/\/lessons/);
   });
 
   test("runtime notices ride the carrier payload when the channel is on", async () => {
@@ -797,6 +813,50 @@ describe("subagent delivered-evidence paths", () => {
     expect(delivering.exit).toBe(0);
     const entries = readSubagentDeliveredPaths(vault, SESSION);
     expect(entries).toEqual([{ path: "Brain/standing-rules.md", truncated: true }]);
+  });
+
+  test("a scoped file and a digest cut to their budget record their paths truncated", async () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      "schema_version: 1\nactive:\n  scoped_rules_max_chars: 1000\n  inject_budget_chars: 2500\n",
+      "utf8",
+    );
+    writeActive(ACTIVE_BODY + "- `pref-more` — Another rule body\n".repeat(200));
+    const project = linkedProject("o2b-subagent-scoped");
+    const file = `Brain/standing-rules/project/${scopedRuleKey(basename(project))!}.md`;
+    mkdirSync(join(vault, "Brain", "standing-rules", "project"), { recursive: true });
+    writeFileSync(join(vault, file), "Write the changelog. ".repeat(100), "utf8");
+    const r = await runHook({ ...subagentStartPayload({ agentId: AGENT }), cwd: project });
+    expect(r.exit).toBe(0);
+    expect(readSubagentDeliveredPaths(vault, SESSION)).toEqual([
+      { path: file, truncated: true },
+      { path: "Brain/active.md", truncated: true },
+    ]);
+  });
+
+  test("rules that leave little room get the short note, and are delivered whole", async () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      "schema_version: 1\nactive:\n  standing_rules_max_chars: 20000\n",
+      "utf8",
+    );
+    writeActive(ACTIVE_BODY);
+    writeRules("x");
+    const around = renderStandingBlock(vault, 20_000).length - 1;
+    const start = async (room: number) => {
+      const rules = "x".repeat(HOST_CONTEXT_CEILING_CHARS - around - room);
+      writeRules(rules);
+      const r = await runHook(subagentStartPayload({ agentId: AGENT }));
+      const out = deliveredContext(r.stdout).additionalContext;
+      return { rules, out, note: out.split("\n").at(-1)! };
+    };
+    const whole = (await start(600)).note;
+    const { rules, out, note } = await start(whole.length);
+    expect(out.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
+    expect(out).toContain(rules);
+    expect(note).toContain("not shown 1 rule line");
+    expect(note.length).toBeLessThan(whole.length);
+    expect(readSubagentDeliveredPaths(vault, SESSION)).toEqual(["Brain/standing-rules.md"]);
   });
 
   test("a payload the host ceiling cuts records only what it still carries", async () => {

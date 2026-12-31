@@ -27,9 +27,11 @@ import { setPinned } from "../../../src/core/delivery/pin.ts";
 import {
   appendPinnedContext,
   clearPinnedContext,
+  type PinnedCaller,
   readPinnedContext,
   writePinnedContext,
-} from "../../../src/core/delivery/pinned.ts";
+} from "../../../src/core/delivery/pinned-project.ts";
+import { repository } from "../../helpers/pinned-note.ts";
 import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
 import {
   loadPreference,
@@ -346,18 +348,25 @@ function sharedIds(e: StoreEnv): Set<string> {
   return new Set(readPartition(dir).flatMap((shard) => shard.records.map((r) => r.id)));
 }
 
+/** A session of a repository of its own, whose project has the note. */
+const noteCaller = (e: StoreEnv): PinnedCaller => ({
+  vault: e.vault,
+  workspaceDir: repository(join(e.parent, "alpha")),
+});
+
 describe("pinned context once switched", () => {
   test("write, append and clear are records only and read back from the register", () => {
     env = switchedEnv();
     const before = brainOutsideLog(env.vault);
-    writePinnedContext(env.vault, "first fact");
-    appendPinnedContext(env.vault, "second fact");
-    expect(readPinnedContext(env.vault)).toMatchObject({
+    const caller = noteCaller(env);
+    writePinnedContext(caller, "first fact");
+    appendPinnedContext(caller, "second fact");
+    expect(readPinnedContext(caller)).toMatchObject({
       present: true,
       content: "first fact\n\nsecond fact",
     });
-    clearPinnedContext(env.vault);
-    expect(readPinnedContext(env.vault).present).toBe(false);
+    clearPinnedContext(caller);
+    expect(readPinnedContext(caller).present).toBe(false);
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(existsSync(join(env.vault, "Brain", "pinned.md"))).toBe(false);
   });
@@ -366,14 +375,15 @@ describe("pinned context once switched", () => {
 describe("pinned context on a switched machine without the private part", () => {
   test("a text is cleared whatever it links by now", () => {
     env = switchedEnv(["shared"]);
+    const caller = noteCaller(env);
     const note = join(env.vault, "Notes", "Meadow.md");
     mkdirSync(dirname(note), { recursive: true });
     for (const link of ["[[Meadow]]", "[it](Meadow.md)"]) {
       writeFileSync(note, "Text.\n");
-      writePinnedContext(env.vault, `see ${link}`);
+      writePinnedContext(caller, `see ${link}`);
       writeFileSync(note, "---\nvisibility: [private]\n---\n\nText.\n");
-      clearPinnedContext(env.vault);
-      expect(readPinnedContext(env.vault).present, link).toBe(false);
+      clearPinnedContext(caller);
+      expect(readPinnedContext(caller).present, link).toBe(false);
     }
   });
 });
@@ -411,12 +421,5 @@ describe("unswitched machines keep the legacy tree", () => {
     expect(fields["pinned"]).toBe(false);
     expect(fields["confidence_value"]).toBe(0.5);
     expect(readdirSync(join(env.vault, "Brain", "retired"))).toContain("ret-typed.md");
-  });
-
-  test("pinned context still writes Brain/pinned.md", () => {
-    env = makeStoreEnv("o2b-wp1-legacy-", { dualWrite: false });
-    writePinnedContext(env.vault, "legacy fact");
-    expect(existsSync(join(env.vault, "Brain", "pinned.md"))).toBe(true);
-    expect(records(env)).toEqual([]);
   });
 });

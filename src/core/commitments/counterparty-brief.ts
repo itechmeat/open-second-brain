@@ -213,6 +213,12 @@ export interface CounterpartyBriefInput {
    */
   readonly readable?: (rel: string) => boolean;
   /**
+   * The rules among `ids` the reader does not get, for one about another
+   * project (change lighter-faster-context, design D13). Such a page spends
+   * neither a read nor an item. Without it every rule may be shown.
+   */
+  readonly leftOut?: (ids: ReadonlyArray<string>) => ReadonlySet<string>;
+  /**
    * The most items the brief may carry. Defaults to
    * {@link DEFAULT_BRIEF_ITEM_LIMIT}; a caller may raise it, and the
    * character budget then becomes the binding clip.
@@ -514,7 +520,8 @@ interface PreferenceWalk {
  * The preference facts the bounded walk finds, newest first among the read
  * window. The walk reads at most {@link BRIEF_PAGE_READ_CAP} pages in the
  * vault's stable name order; a page the `readable` predicate refuses is
- * filtered BEFORE reading, so it spends neither a read nor an item. A page
+ * filtered BEFORE reading, so it spends neither a read nor an item, and so is
+ * the page of a rule `leftOut` names. A page
  * whose frontmatter is malformed or missing contributes nothing, as does a
  * page carrying the reserved visibility token - the reserved-token check is
  * reach-independent by design, because the rendered block leaves the
@@ -532,6 +539,8 @@ function preferenceItems(
   const notices: DegradationNotice[] = [];
   // The preference pages: files when unswitched, the fold's once switched (task 2.10).
   const pages = memoryFolderPages(vault, "preferences", { regularFilesOnly: true });
+  const idOf = (name: string): string => name.replace(/\.md$/, "");
+  const leftOut = input.leftOut?.(pages.map(({ name }) => idOf(name)));
   const read: Array<{ item: CounterpartyBriefItem; date: string; name: string }> = [];
   let reads = 0;
   let skippedReads = 0;
@@ -540,7 +549,7 @@ function preferenceItems(
   // ICU locale.
   for (const entry of pages.toSorted((a, b) => compareCodeUnits(a.name, b.name))) {
     if (reads >= BRIEF_PAGE_READ_CAP) break;
-    if (!entry.name.endsWith(".md")) continue;
+    if (!entry.name.endsWith(".md") || leftOut?.has(idOf(entry.name)) === true) continue;
     const rel = posix.join(BRAIN_PREFERENCES_REL, entry.name);
     if (input.readable !== undefined && !input.readable(rel)) continue;
     // A record the store holds in `private` is withheld whatever its

@@ -53,7 +53,7 @@ import {
   digestsRenderedOnDemand,
 } from "./compiled-digest-path.ts";
 import { legacyMemoryPage, type MemoryPage, storeMemoryPages } from "./memory-pages.ts";
-import { withLogReadPass } from "../audit/log-days.ts";
+import { withLogReadPass, type LogReading } from "../audit/log-days.ts";
 import { parseRetiredMeta } from "./preference.ts";
 import { collectPreferences, resolveOwnerScopeDelivery } from "./preferences-collect.ts";
 import { SUPERSEDED_BY_KEY, resolveChainTip, type ChainLookup } from "../paths/index.ts";
@@ -92,6 +92,8 @@ export interface RegenerateActiveOptions {
   readonly configPath: string;
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
   readonly now?: Date;
+  /** The caller's own reading of the log, shared with its other readers. */
+  readonly reading?: LogReading;
 }
 
 /**
@@ -144,17 +146,10 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
 }
 
 /** Who is reading the shared digest: the two read-time narrowings. */
-export interface ActiveReaderOptions {
-  /** The policy operations the module takes from its caller. */
-  readonly policy: ActivePolicy;
-  /** See {@link RenderActiveOptions.readable}. */
-  readonly readable?: (rel: string) => boolean;
-  /** See {@link RenderActiveOptions.refs}. */
-  readonly refs?: ArtifactRefView;
-  /** See {@link RenderActiveOptions.ruleShown}. */
-  readonly ruleShown?: RuleShown;
-  /** See {@link RenderActiveOptions.agentScope}. */
-  readonly agentScope?: string;
+export interface ActiveReaderOptions extends Pick<
+  RenderActiveOptions,
+  "policy" | "reading" | "readable" | "refs" | "ruleShown" | "agentScope"
+> {
   /**
    * The reader arrived below local reach. Such a reader is always handed
    * the in-memory render, never the file: whether a record is withheld
@@ -293,6 +288,7 @@ function renderActiveAt(
     limit,
     withholdsPrivate: opts.withholdsPrivate === true,
     ...(opts.refs !== undefined ? { refs: opts.refs } : {}),
+    ...(opts.reading !== undefined ? { reading: opts.reading } : {}),
   });
 
   const body = renderBody({
@@ -348,22 +344,20 @@ export function renderActiveForReader(
   configPath: string,
 ): ActiveRender {
   const path = compiledDigestPath(vault, "active", configPath);
+  const { restricted, unrefreshed, ...reader } = opts;
+  const { policy, reading } = opts;
   const stale =
-    opts.unrefreshed === true &&
+    unrefreshed === true &&
     (readerNarrowsActive(vault, opts, configPath) ||
       readExistingBody(path) !==
         withPrivateShown(() =>
-          renderActive(vault, { policy: opts.policy, configPath }),
+          renderActive(vault, { policy, configPath, ...(reading && { reading }) }),
         ).body.trim());
   const generatedAt = stale ? null : readGeneratedAt(path);
   return renderActive(vault, {
-    ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
-    ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+    ...reader,
     ...(generatedAt !== null ? { generatedAt } : {}),
-    withholdsPrivate: opts.restricted === true,
-    ...(opts.refs !== undefined ? { refs: opts.refs } : {}),
-    ...(opts.ruleShown !== undefined ? { ruleShown: opts.ruleShown } : {}),
-    policy: opts.policy,
+    withholdsPrivate: restricted === true,
     configPath,
   });
 }
@@ -445,7 +439,7 @@ function regenerateUnderConfig(
   vault: string | null,
   opts: RegenerateActiveOptions,
 ): RegenerateActiveResult {
-  const now = opts.now ?? new Date();
+  const { policy, configPath, reading, now = new Date() } = opts;
   const onDemand = digestsRenderedOnDemand(vault);
   if (!onDemand && vault !== null) assertVaultIdentityForWrite(vault);
   const cached = onDemand || vault === null;
@@ -454,7 +448,7 @@ function regenerateUnderConfig(
   // nothing withheld even for a caller below local reach (who is served
   // its own render, `renderActiveForReader`).
   const rendered = withPrivateShown(() =>
-    renderActive(vault, { now, policy: opts.policy, configPath: opts.configPath }),
+    renderActive(vault, { now, policy, configPath, ...(reading && { reading }) }),
   );
 
   // `readExistingBody` returns the trimmed body (parseFrontmatter
@@ -683,7 +677,7 @@ function renderConfirmedLine(p: BrainPreference): string {
   if (p.scope) tags.push(`scope: ${p.scope}`);
   tags.push(`confidence: ${p.confidence}${formatConfidenceValueTail(p)}`);
   if (p.pinned) tags.push("pinned");
-  return `- \`${p.id}\` (${tags.join(", ")}) — ${p.principle}`;
+  return digestEntry(`- \`${p.id}\` (${tags.join(", ")}) — ${p.principle}`);
 }
 
 function renderMostAppliedLine(m: MostAppliedEntry): string {
@@ -699,7 +693,7 @@ function renderMostAppliedLine(m: MostAppliedEntry): string {
   // confirmed or quarantined, so its principle text is already rendered
   // verbatim in the section above - repeating it here duplicated ~31%
   // of the injected bytes on a real vault.
-  return `- \`${p.id}\` (${tags.join(", ")})`;
+  return digestEntry(`- \`${p.id}\` (${tags.join(", ")})`);
 }
 
 function renderQuarantineLine(p: BrainPreference): string {
@@ -710,7 +704,7 @@ function renderQuarantineLine(p: BrainPreference): string {
     tags.push(`conf: ${p.confidence_value.toFixed(2)}`);
   }
   if (p.pinned) tags.push("pinned");
-  return `- \`${p.id}\` (${tags.join(", ")}) — ${p.principle}`;
+  return digestEntry(`- \`${p.id}\` (${tags.join(", ")}) — ${p.principle}`);
 }
 
 /**
@@ -730,7 +724,7 @@ function formatConfidenceValueTail(p: BrainPreference): string {
 
 function renderRetiredLine(r: BrainRetired): string {
   const date = r.retired_at.slice(0, 10);
-  return `- \`${r.id}\` — ${r.retired_reason} on ${date}`;
+  return digestEntry(`- \`${r.id}\` — ${r.retired_reason} on ${date}`);
 }
 
 function renderDocument(body: string, generatedAt: string): string {
@@ -882,4 +876,19 @@ function compareForDigest(a: BrainPreference, b: BrainPreference, order: DigestO
 
 function sortByIdAscending(a: BrainPreference, b: BrainPreference): number {
   return a.id.localeCompare(b.id);
+}
+
+/** A line end with a text after it, whichever of them a reader may split at. */
+const CONTINUATION_RE = /(\r\n|[\n\r\u2028\u2029])(?=[^\n\r\u2028\u2029])/g;
+
+/**
+ * One entry of `active.md` or `lessons.md` as its renderer writes it: the text
+ * of a rule may hold headings and lists of its own, so every line after the
+ * first is indented. Only what the renderer writes itself starts at the edge,
+ * and whoever reads the digest by lines (the choice of rules, the budget, the
+ * delivery ledger) takes no text of a rule for a heading or another entry. In
+ * Markdown the text stays part of its list item.
+ */
+export function digestEntry(text: string): string {
+  return text.replace(CONTINUATION_RE, "$1  ");
 }

@@ -144,4 +144,20 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
       "Seven-day synthesis: transitions, retired, contradictions, vault delta",
     ),
   },
+  {
+    parent: "brain",
+    position: 171,
+    node: command(
+      "pinned-note",
+      "Show the pinned note of this project, or the shared one of an earlier version",
+      [],
+      [
+        command("show", "Print the note; --shared prints the one of an earlier version", [
+          flag("shared", "boolean"),
+          flag("vault", "string"),
+          flag("json", "boolean"),
+        ]),
+      ],
+    ),
+  },
 ];

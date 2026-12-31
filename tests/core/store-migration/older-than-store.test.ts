@@ -8,7 +8,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readPinnedContext, writePinnedContext } from "../../../src/core/delivery/pinned.ts";
+import { readPinned } from "../../../src/core/store/read/pinned.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
@@ -35,6 +35,7 @@ import {
   text,
   versions,
   write,
+  writeOlderNote,
 } from "./fixtures/left-files.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
@@ -188,11 +189,11 @@ describe("a rule and the pinned context", () => {
       fields: { principle: "Count at dusk.", status: "confirmed" },
     });
     file(a, RULE, rule("Count at dawn."), -HOUR);
-    writePinnedContext(a.vault, "Of the store.");
+    writeOlderNote(a, "Of the store.");
     file(a, "Brain/pinned.md", "Of the file.\n", -HOUR);
     expect(lateImport(a).named).toEqual(["Brain/pinned.md", RULE]);
     expect(principle(a)).toBe("Count at dusk.");
-    expect(readPinnedContext(a.vault).content).toBe("Of the store.");
+    expect(readPinned({ vault: a.vault }).content).toBe("Of the store.");
   });
 
   test("a rule of which the store holds the counts alone takes its words from the file", () => {

@@ -94,6 +94,7 @@ const HOLDERS: string[] = [
   "src/core/maintenance/pulse-operations.ts",
   "src/core/pages/index.ts",
   "src/core/pages/pulse/watch.ts",
+  "src/mcp/brain/context-digest.ts",
   "src/mcp/index.ts",
   "src/mcp/server.ts",
   "src/mcp/tools.ts",

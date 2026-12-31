@@ -354,6 +354,17 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: ["SubjectWrite"],
   },
+  "./rule-choice.ts": {
+    values: [
+      "RULE_CHOICE_VERSION",
+      "chooseDigestRules",
+      "chooseRules",
+      "readProjectTable",
+      "rulesIn",
+      "rulesLeftOut",
+    ],
+    types: ["ChosenDigests", "ProjectTable", "RuleReader", "RuleReceiver"],
+  },
   "./rule-subject.ts": {
     values: [
       "PERSON_FACETS",
@@ -588,6 +599,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./trust/compute-verification-delta.ts",
   ],
   mirror: ["./shared-namespace.ts"],
+  choice: ["./rule-choice.ts"],
   prefilter: ["./extract-signals-prefilter.ts"],
   restore: ["./restore.ts"],
 };
@@ -600,6 +612,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesHandle",
   "RulesCaptureGroup",
   "RulesChecksGroup",
+  "RulesChoiceGroup",
   "RulesEvidenceFiguresGroup",
   "RulesDigestsGroup",
   "RulesEvidenceGroup",
@@ -885,7 +898,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 289;
+const MEMBER_COUNT = 295;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {

@@ -65,6 +65,12 @@ export interface InstallOrientGroup extends Pick<
   "decideOrient"
 > {}
 
+/** The headless group: the command that starts each host on a prompt, without its interface. */
+export interface InstallHeadlessGroup extends Pick<
+  typeof import("./headless-hosts.ts"),
+  "HEADLESS_HOSTS" | "headlessHostOf"
+> {}
+
 /** The versions group: where the running code came from and which versions the host holds. */
 export interface InstallVersionsGroup
   extends
@@ -197,6 +203,7 @@ export interface InstallGroups {
   readonly instructions: InstallInstructionsGroup;
   readonly rulesBlock: InstallRulesBlockGroup;
   readonly orient: InstallOrientGroup;
+  readonly headless: InstallHeadlessGroup;
   readonly versions: InstallVersionsGroup;
   readonly launchers: InstallLaunchersGroup;
   readonly update: InstallUpdateGroup;
@@ -231,6 +238,7 @@ export interface InstallHandle {
   instructions(): Promise<InstallInstructionsGroup>;
   rulesBlock(): Promise<InstallRulesBlockGroup>;
   orient(): Promise<InstallOrientGroup>;
+  headless(): Promise<InstallHeadlessGroup>;
   versions(): Promise<InstallVersionsGroup>;
   launchers(): Promise<InstallLaunchersGroup>;
   update(): Promise<InstallUpdateGroup>;
@@ -319,6 +327,13 @@ export function openInstall(): InstallHandle {
       const pretoolOrient = await import("./pretool-orient.ts");
       return {
         decideOrient: pretoolOrient.decideOrient,
+      };
+    },
+    async headless(): Promise<InstallHeadlessGroup> {
+      const headlessHosts = await import("./headless-hosts.ts");
+      return {
+        HEADLESS_HOSTS: headlessHosts.HEADLESS_HOSTS,
+        headlessHostOf: headlessHosts.headlessHostOf,
       };
     },
     async versions(): Promise<InstallVersionsGroup> {

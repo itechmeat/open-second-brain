@@ -142,7 +142,6 @@
 {"rule":"D1","file":"tests/core/brain.init.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.intent-review.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.pin.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain.pinned.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.retention.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.set-primary.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.snapshot.test.ts","target":"src/core/install/init.ts"}
@@ -295,7 +294,6 @@
 {"rule":"D1","file":"tests/core/brain/pending-dry-run.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/pending-lanes.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/pending.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/pinned-concurrency.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/policy.sessions.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/policy/install-block.test.ts","target":"src/core/install/settings.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/role-tokens-wiring.test.ts","target":"src/core/install/init.ts"}

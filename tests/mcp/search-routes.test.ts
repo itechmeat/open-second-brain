@@ -39,46 +39,49 @@ const TOOLS: ReadonlyArray<{
   readonly pin: number;
   readonly base: number;
 }> = [
+  // The server loads four files more for the handshake every session begins with: the bodies
+  // of the instructions, those for Claude Code, and the two that look for the dream digest
+  // line in what is new of the log.
   {
     name: "brain_search",
     args: { query: "beta" },
     answer: { isError: false, code: null },
-    pin: 1162,
+    pin: 1166,
     base: 1582,
   },
   {
     name: "brain_search_expand",
     args: { chunk_id: 1 },
     answer: { isError: false, code: null },
-    pin: 1110,
+    pin: 1113,
     base: 1582,
   },
   {
     name: "brain_search_fields",
     args: { list: "properties" },
     answer: { isError: false, code: null },
-    pin: 1095,
+    pin: 1098,
     base: 1582,
   },
   {
     name: "brain_recall_gate",
     args: { prompt: "beta" },
     answer: { isError: false, code: null },
-    pin: 1040,
+    pin: 1044,
     base: 1582,
   },
   {
     name: "brain_recall_feedback",
     args: { query: "beta", result_path: "beta.md", verdict: "up" },
     answer: { isError: false, code: null },
-    pin: 1150,
+    pin: 1154,
     base: 1582,
   },
   {
     name: "brain_tune",
     args: { operation: "status" },
     answer: { isError: false, code: null },
-    pin: 1152,
+    pin: 1156,
     base: 1582,
   },
   {
@@ -88,42 +91,42 @@ const TOOLS: ReadonlyArray<{
       dataset: { queries: [{ id: "q1", query: "beta", expected: ["beta.md"] }] },
     },
     answer: { isError: false, code: null },
-    pin: 1155,
+    pin: 1159,
     base: 1582,
   },
   {
     name: "brain_recall_telemetry",
     args: { operation: "summary" },
     answer: { isError: false, code: null },
-    pin: 1027,
+    pin: 1031,
     base: 1582,
   },
   {
     name: "brain_changes",
     args: {},
     answer: { isError: false, code: null },
-    pin: 1076,
+    pin: 1080,
     base: 1582,
   },
   {
     name: "brain_file_context",
     args: { file_path: "alpha.md" },
     answer: { isError: false, code: null },
-    pin: 1168,
+    pin: 1171,
     base: 1588,
   },
   {
     name: "brain_agent_query",
     args: { agents: ["capture-agent"] },
     answer: { isError: false, code: null },
-    pin: 1026,
+    pin: 1030,
     base: 1582,
   },
   {
     name: "second_brain_status",
     args: {},
     answer: { isError: false, code: null },
-    pin: 1111,
+    pin: 1114,
     base: 1582,
   },
 ];

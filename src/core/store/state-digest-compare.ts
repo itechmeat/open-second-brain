@@ -53,7 +53,7 @@ export function parseDigest(record: StoreRecord): DigestBody | null {
   for (const fold of STATE_DIGEST_REQUIRED_FOLDS) {
     if (typeof folds[fold] !== "string" || !SHA256_RE.test(folds[fold] as string)) return null;
   }
-  // A fold added later (`topics`) is optional; when present it must be a hash.
+  // A fold added later (`topics`, `pinned-projects`) is optional; when present it must be a hash.
   for (const fold of STATE_DIGEST_FOLDS) {
     if (
       folds[fold] !== undefined &&
@@ -190,7 +190,7 @@ export function compareDigests(input: CompareDigestsInput): DigestComparison {
     const names = [...devices.keys()].toSorted();
     comparedCuts.push({ cutHash, devices: names });
     for (const fold of STATE_DIGEST_FOLDS) {
-      // Only the digests that carry the fold (an older release's has no `topics`).
+      // Only the digests that carry the fold (an older release's lacks the later ones).
       const carrying = names.filter(
         (device) => devices.get(device)!.body.folds[fold] !== undefined,
       );

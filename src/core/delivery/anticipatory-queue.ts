@@ -69,6 +69,7 @@ import type {
   CaptureEntryOptions,
   CaptureSettings,
   ReadCaptureEntry,
+  RecordEntryOptions,
 } from "./capture-entry.ts";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
@@ -219,11 +220,12 @@ export function captureSessionKey(sessionId: string): string {
   return sessionKey(sessionId.trim()).slice(0, 16);
 }
 
-function entryKey(entry: CaptureEntry): string {
-  const session = entry.payload?.["session_id"];
-  const time = String(Math.max(0, Date.parse(entry.at))).padStart(13, "0");
+/** An entry that only records a check names no session: it is no sign that one went on. */
+function entryKey({ at, id, kind, payload, record }: CaptureEntry): string {
+  const session = record === undefined ? payload?.["session_id"] : undefined;
+  const time = String(Math.max(0, Date.parse(at))).padStart(13, "0");
   const known = typeof session === "string" && session.trim() !== "";
-  return `${time}-${entry.kind}-${known ? captureSessionKey(session) : NO_SESSION}-${entry.id}`;
+  return `${time}-${kind}-${known ? captureSessionKey(session) : NO_SESSION}-${id}`;
 }
 
 export type CaptureEntryWrite =
@@ -260,27 +262,26 @@ export function writeCaptureEntry(dir: string, entry: CaptureEntry): CaptureEntr
 }
 
 /**
- * What the hook does with an event: project it, hide its secrets, note what
- * its folder comes to and put it into the outbox `dir`. `null` for the event of a dream session, which
- * records nothing. The entry's form is loaded here, so a hook that only
- * counts what waits does without it.
+ * Put an event into the outbox `dir`; `null` for one of a dream session. The
+ * entry's form is loaded here: a hook that only counts what waits needs none.
  */
 export async function handOverEvent(
   dir: string,
   payload: unknown,
   options: CaptureEntryOptions,
 ): Promise<CaptureEntryWrite | null> {
-  const { captureEntryOf, recordedPlaceOf } = await import("./capture-entry.ts");
-  const entry = await captureEntryOf(payload, options);
-  if (entry === null) return null;
-  const folder = entry.payload?.["cwd"];
-  const source = { ...processDirsEnv(), env: options.env };
-  const place = recordedPlaceOf(
-    options.cwd,
-    source,
-    typeof folder === "string" && folder.trim() !== "" ? folder : options.cwd,
-  );
-  return writeCaptureEntry(dir, { ...entry, ...place });
+  const { placedEntryOf } = await import("./capture-entry.ts");
+  const entry = await placedEntryOf(payload, options, processDirsEnv());
+  return entry === null ? null : writeCaptureEntry(dir, entry);
+}
+
+/** Put a finished record into the outbox `dir`, for the worker to write as it is. */
+export async function handOverRecord(
+  dir: string,
+  turn: RecordEntryOptions,
+): Promise<CaptureEntryWrite> {
+  const { recordEntryOf } = await import("./capture-entry.ts");
+  return writeCaptureEntry(dir, recordEntryOf(turn));
 }
 
 /** The place a process in `cwd` with the environment `env` captures: `own` of its drain. */
@@ -300,9 +301,8 @@ export async function capturingPlace(
 }
 
 /**
- * The environment of a process that captures `entry`, or runs a part of its
- * end, for a worker with `env`. The vault the folder was linked to is in
- * it, so the folder is not asked again.
+ * The environment of a process that captures `entry`, or runs a part of its end,
+ * for a worker with `env`. The recorded vault is in it: nothing resolves it again.
  */
 export async function environmentOf(
   entry: CapturableEntry,
@@ -315,14 +315,13 @@ export async function environmentOf(
 }
 
 /**
- * Whether a hook should start a worker for the outbox `dir`: true when no
- * worker holds the lock, when its record cannot be read, when the holder is
- * gone or its pid names another process by now, and when it is older than
- * {@link CAPTURE_WORKER_STALE_MS}. True on any error: a worker too many
- * leaves at once, and an event must not wait on a lock nobody can read.
- *
- * On Windows the start identity costs the hook the system library, or a
- * PowerShell where that cannot be loaded, so the pid alone decides there.
+ * Whether a hook should start a worker for the outbox `dir`: true when no worker
+ * holds the lock, when its record cannot be read, when the holder is gone or its
+ * pid names another process by now, and when it is older than
+ * {@link CAPTURE_WORKER_STALE_MS}. True on any error: a worker too many leaves
+ * at once, and an event must not wait on a lock nobody can read. On Windows the
+ * pid alone decides: the start identity costs the hook the system library, or a
+ * PowerShell where that cannot be loaded.
  */
 export function captureWorkerWanted(dir: string): boolean {
   try {
@@ -458,12 +457,13 @@ export interface DrainCaptureOutboxOptions extends CaptureSteps {
     entry: CapturableEntry,
     context: CaptureContext,
   ) => Promise<CaptureOutcome | "gone">;
-  /** This process's settings and folder, and the vault that folder is linked to. */
+  /** This process's settings and folder, the vault that folder is linked to, and the brain a record of it names. */
   readonly own: {
     readonly settings: CaptureSettings;
     readonly sending?: string;
     readonly cwd: string;
     readonly vault?: string;
+    readonly serves?: Pick<CaptureEntry, "vault" | "store">;
   };
   /**
    * Epoch milliseconds after which no further entry is taken (default: now
@@ -501,11 +501,11 @@ async function loadTools(): Promise<Tools> {
 }
 
 /**
- * Take the lock `name` of the outbox `dir`; its release, or `null` when
- * another process keeps it. Any other failure is thrown. A holder is judged by its process: one that is
- * gone, or whose pid was reused, is taken over, and one that runs keeps the
- * lock however old. Only a record that cannot be read goes by age, because
- * its writer died while writing it.
+ * Take the lock `name` of the outbox `dir`; its release, or `null` when another
+ * process keeps it. Any other failure is thrown. A holder is judged by its
+ * process: one that is gone, or whose pid was reused, is taken over, and one
+ * that runs keeps the lock however old. Only a record that cannot be read goes
+ * by age, because its writer died while writing it.
  */
 function takeLock(
   { acquire }: Tools,
@@ -539,9 +539,9 @@ interface Run {
   readonly dir: string;
   readonly tools: Tools;
   readonly steps: CaptureSteps;
-  /** The place this process captures itself, and how the others are captured; `null`: all here. */
+  /** The places this process captures itself, and how the others are captured; `null`: all here. */
   readonly elsewhere: {
-    readonly ownPlace: string;
+    readonly ownPlaces: ReadonlySet<string>;
     readonly captureApart: DrainCaptureOutboxOptions["captureApart"];
   } | null;
   readonly now: () => number;
@@ -609,9 +609,9 @@ function readSlot({ form }: Tools, path: string): ReadCaptureEntry | null {
   }
 }
 
-/** The launcher's name of the main session `entry` was recorded in. */
+/** The launcher's name of the main session `entry` was recorded in; a record of a check has none. */
 function launcherOf(entry: ReadCaptureEntry | null): string | undefined {
-  if (entry?.kind !== "entry") return undefined;
+  if (entry?.kind !== "entry" || entry.entry.record !== undefined) return undefined;
   const { settings } = entry.entry;
   if (settings["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child") return undefined;
   return settings["OPEN_SECOND_BRAIN_SESSION_ID"] ?? undefined;
@@ -785,7 +785,7 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
   if (claim === null) return;
   const { entry, slot } = claim;
   const apart =
-    run.elsewhere === null || claim.place === run.elsewhere.ownPlace
+    run.elsewhere === null || run.elsewhere.ownPlaces.has(claim.place)
       ? null
       : run.elsewhere.captureApart;
   // A child holds the lock itself while it captures, so an entry whose
@@ -871,25 +871,25 @@ function newRun(
 }
 
 /**
- * The worker's loop over the outbox `dir`: take the worker's lock (return
- * at once when another worker holds it), take every entry oldest first,
- * each once, release the lock and look again.
- *
- * An entry that arrived meanwhile starts a further pass, as the hook that
- * wrote it saw a worker and started none. To the entries that wait for a
- * store that pass is the next hook run: they are asked again. One that
- * failed keeps its remaining attempts for the next worker.
+ * The worker's loop over the outbox `dir`: take the worker's lock (return at
+ * once when another worker holds it), take every entry oldest first, each once,
+ * release the lock and look again. An entry that arrived meanwhile starts a
+ * further pass, as the hook that wrote it saw a worker and started none. To the
+ * entries that wait for a store that pass is the next hook run: they are asked
+ * again. One that failed keeps its remaining attempts for the next worker.
  */
 export async function drainCaptureOutbox(
   dir: string,
   options: DrainCaptureOutboxOptions,
 ): Promise<CaptureDrainResult> {
   const tools = await loadTools();
+  const places = [options.own, { ...options.own, ...options.own.serves }];
+  const ownPlaces = new Set(places.map(tools.form.capturePlaceOf));
   const run = newRun(
     dir,
     tools,
     options,
-    { ownPlace: tools.form.capturePlaceOf(options.own), captureApart: options.captureApart },
+    { ownPlaces, captureApart: options.captureApart },
     options.now ?? Date.now,
   );
   const deadline = options.deadline ?? run.now() + CAPTURE_WORKER_CEILING_MS - DEADLINE_MARGIN_MS;
@@ -980,10 +980,10 @@ export async function captureClaimedEntry(
 }
 
 /**
- * Remove what nobody will take: entries past their age that this run came
- * to (one the deadline kept it from is the next worker's), the oldest parked
- * ones past the limit, files and locks a killed process left. What expires
- * is counted where every skipped write is. Returns the expired entries.
+ * Remove what nobody will take: entries past their age that this run came to
+ * (one the deadline kept it from is the next worker's), the oldest parked ones
+ * past the limit, files and locks a killed process left. What expires is
+ * counted where every skipped write is. Returns the expired entries.
  */
 async function keepHouse(run: Run): Promise<number> {
   const { dir, tools } = run;

@@ -277,6 +277,10 @@ process.env["OPEN_SECOND_BRAIN_BOARD_OPEN_COMMAND"] = "none";
   delete process.env["OPEN_SECOND_BRAIN_VAULT"];
 }
 
+// A suite started from a declared child session would hand every hook, server
+// and CLI run the role of a child. A test of that role sets it itself.
+delete process.env["OPEN_SECOND_BRAIN_SESSION_ROLE"];
+
 // Claude Code's profile root and the operator's extra session roots
 // (`src/core/runtime/host-facts.ts` `claudeCodeRoots`) decide which real
 // transcript folders a session sweep walks. A developer shell that exports

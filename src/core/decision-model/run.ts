@@ -326,7 +326,9 @@ export async function runDecision<C>(
   if (gated) {
     let spend: number;
     try {
-      spend = todaySpendUsd(cfg.vault!, now()) + inFlightUsd(cfg.vault!);
+      // The reader of the spend is loaded only by a run that has a limit.
+      const { readContinuityCosts } = await import("../store/read/continuity-costs.ts");
+      spend = todaySpendUsd(cfg.vault!, now(), readContinuityCosts) + inFlightUsd(cfg.vault!);
     } catch {
       spend = Number.POSITIVE_INFINITY;
     }

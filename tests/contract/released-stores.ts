@@ -4,7 +4,7 @@
  * the texts of the scenario each release ran, and the shared steps that
  * open such a vault with the current code.
  *
- * Each fixture is the vault that one release wrote with six of its own
+ * Each fixture is the vault that one release wrote with a few of its own
  * commands, kept as a tree archive (`tests/helpers/tree-archive.ts`) and
  * built once by the builder `CLAUDE.md` names under "Stored data
  * baseline", which nothing here starts. A fixture is never rebuilt to make a test pass: a test that fails on an
@@ -33,7 +33,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { decodeTree } from "../helpers/tree-archive.ts";
 
 /** The released versions whose vaults are kept, oldest first. */
-export const RELEASED_VERSIONS = ["2.0.1", "2.2.0", "2.6.1", "2.6.4", "2.7.0"] as const;
+export const RELEASED_VERSIONS = ["2.0.1", "2.2.0", "2.6.1", "2.6.4", "2.7.0", "2.7.1"] as const;
 export type ReleasedVersion = (typeof RELEASED_VERSIONS)[number];
 
 /** The texts of the scenario every release ran. */
@@ -46,11 +46,17 @@ export const RELEASED_SCENARIO = Object.freeze({
   signalPrinciple: "Write the failing test first.",
   note: "The release notes were drafted.",
   topicTitle: "Compatibility baseline",
+  /** Written by 2.7.1 alone, the last release whose pinned note every project shares. */
+  sharedNote: "The gauge service listens on 40112.",
 });
 
-/** The commands each release ran on a fresh vault, after `o2b init --vault <vault> ...`. */
-export function releasedScenarioCommands(vault: string): ReadonlyArray<ReadonlyArray<string>> {
+/** The commands `version` ran on a fresh vault, after `o2b init --vault <vault> ...`. */
+export function releasedScenarioCommands(
+  vault: string,
+  version: string,
+): ReadonlyArray<ReadonlyArray<string>> {
   const s = RELEASED_SCENARIO;
+  const sharedNote = ["operation=write", `content=${s.sharedNote}`];
   return [
     ["init", "--vault", vault, "--agent-name", s.agent, "--timezone", "UTC"],
     ["brain", "init"],
@@ -77,6 +83,9 @@ export function releasedScenarioCommands(vault: string): ReadonlyArray<ReadonlyA
     ],
     ["brain", "note", s.note],
     ["topic", "create", s.topicTitle],
+    ...(version === "2.7.1"
+      ? [["tool-call", "brain_pinned_context", ...sharedNote.flatMap((arg) => ["--tool-arg", arg])]]
+      : []),
   ];
 }
 
@@ -260,7 +269,7 @@ function changedPaths(
 }
 
 /** One machine that opens a copy of a released vault with the current code. */
-interface ReleasedMachine {
+export interface ReleasedMachine {
   readonly scratch: string;
   readonly vault: string;
   readonly env: Record<string, string>;
@@ -276,7 +285,7 @@ interface ReleasedMachine {
  * is found in the vault). Every process it starts carries the scratch
  * directory as its mark.
  */
-function releasedMachine(version: string): ReleasedMachine {
+export function releasedMachine(version: ReleasedVersion): ReleasedMachine {
   const scratch = mkdtempSync(join(tmpdir(), `o2b-released-${version}-`));
   const vault = join(scratch, "vault");
   mkdirSync(vault);

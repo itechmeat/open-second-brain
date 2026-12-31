@@ -27,7 +27,7 @@ import {
 } from "../../src/core/sources/distill/quote-verdict.ts";
 import { BrainParseError } from "../../src/core/brain/parse-error.ts";
 import { BrainStatusFolderMismatchError } from "../../src/core/rules/preference.ts";
-import { PinnedBatchError } from "../../src/core/delivery/pinned.ts";
+import { PinnedBatchError } from "../../src/core/delivery/pinned-project.ts";
 import { SHAPE_VIOLATION_CODES } from "../../src/core/answers/response-shape.ts";
 import { SEMANTIC_VIOLATION_CODES } from "../../src/core/answers/response-checks.ts";
 import {
@@ -199,6 +199,11 @@ const TYPE_ONLY_MEMBERS = [
   // pinned
   "replace_target_missing",
   "budget_exceeded",
+  "expiry_out_of_range",
+  "no_project",
+  "ambiguous_project",
+  "not_on_store",
+  "incomplete_read",
   // exact state
   "invalid_aspect",
   // host memory write

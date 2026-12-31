@@ -87,7 +87,7 @@ function hourTaken(): string | null {
   return path === undefined ? null : state[path]!;
 }
 
-async function start(worker = "on"): Promise<void> {
+async function start(worker = "on", extra: Record<string, string> = {}): Promise<void> {
   const proc = Bun.spawn([process.execPath, "run", HOOK], {
     stdin: Buffer.from(JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })),
     stdout: "pipe",
@@ -98,6 +98,7 @@ async function start(worker = "on"): Promise<void> {
       OPEN_SECOND_BRAIN_VIEW_WORKER: worker,
       O2B_TEST_VIEW_PROCESSES: log,
       O2B_TEST_VIEW_GO: go,
+      ...extra,
     },
   });
   expect(await new Response(proc.stdout).text()).toBe("");
@@ -146,6 +147,12 @@ describe("the view pass of a session start", () => {
     } finally {
       rmSync(copy, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
+  });
+
+  test("the start of a declared child session starts the pass as any other start does", async () => {
+    await start("on", { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" });
+    await finishPass();
+    expect(Object.keys(pagesOf(env.view))).toContain("about-me.md");
   });
 
   test("two sessions that start together start one pass", async () => {

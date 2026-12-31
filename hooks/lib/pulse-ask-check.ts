@@ -143,11 +143,12 @@ import {
 import type { AskVerdictFn } from "../../src/core/pulse/index.ts";
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
-import { detectHookRuntimeOnDemand, runsPulseToolWrite } from "./detect.ts";
+import { detectHookRuntimeOnDemand, isBoardToolName, runsPulseToolWrite } from "./detect.ts";
 import { resolveHookModelVault } from "./hook-vault.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/index.ts";
-import type { ToolResult, TurnSignal } from "./transcript.ts";
+import { acceptedResults } from "./tool-answer.ts";
+import type { TurnSignal } from "./transcript.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 const { resolveNamedSecret: hookResolveSecret } =
@@ -373,9 +374,6 @@ export function verdictSourceText(source: PulseAskSource): string {
 
 export { PULSE_ASK_DECISION_WAIT_MS } from "../../src/core/pulse/ask-verdict.ts";
 
-/** A tool call of `brain_pulse`, bare or under a server's prefix. */
-const PULSE_TOOL_NAME_RE = /(?:^|__)brain_pulse$/u;
-
 /** The changes of a write that put an ask on the board or edit one. */
 const ASK_ACTIONS: ReadonlySet<string> = new Set(["raise", "edit"]);
 
@@ -384,77 +382,6 @@ const ASK_KINDS: ReadonlySet<string> = new Set(["question", "approval", "action"
 
 /** The states of an item that still asks: open, or answered and not yet closed. */
 const LIVE_STATES: ReadonlySet<string> = new Set(["open", "answered"]);
-
-/** The outcomes of a change the board took: a refused write has none. */
-const ACCEPTED_OUTCOMES: ReadonlySet<string> = new Set(["recorded", "updated", "already_recorded"]);
-
-/** One result of a write's answer, as the gate reads it. */
-interface AnswerResult {
-  readonly action?: unknown;
-  readonly token?: unknown;
-  readonly outcome?: unknown;
-  readonly kind?: unknown;
-  readonly state?: unknown;
-}
-
-/** A `brain_pulse` write answer, as the gate reads it. */
-interface WriteAnswer {
-  readonly status?: unknown;
-  readonly results?: unknown;
-}
-
-/** `candidate` read as a JSON object, else null. */
-function parseObject(candidate: string): Record<string, unknown> | null {
-  try {
-    const value = JSON.parse(candidate) as unknown;
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The write answer a call's result text holds, else null. The text is the
- * answer itself (an MCP call in the host's transcript), or the MCP
- * envelope the shell bridge `o2b tool-call` prints, whose
- * `structuredContent` is the answer and whose `isError` marks a failed
- * call; either may stand after other lines of a wrapped output, so the
- * text from its first `{` to its last `}` is read when the whole is not
- * JSON.
- */
-function writeAnswerOf(text: string): WriteAnswer | null {
-  let value = parseObject(text.trim());
-  if (value === null) {
-    const from = text.indexOf("{");
-    const to = text.lastIndexOf("}");
-    value = from === -1 || to <= from ? null : parseObject(text.slice(from, to + 1));
-  }
-  if (value === null) return null;
-  if ("structuredContent" in value) {
-    const structured = value["structuredContent"];
-    if (value["isError"] === true || structured === null || typeof structured !== "object")
-      return null;
-    return structured as WriteAnswer;
-  }
-  return value as WriteAnswer;
-}
-
-/**
- * The accepted results of a call's write answer, in the order the board
- * took them: a result that is no error and an answer `ok`; none for a
- * refusal, an error, a missing result or a read.
- */
-function acceptedResults(result: ToolResult | null | undefined): ReadonlyArray<AnswerResult> {
-  if (result === null || result === undefined || result.isError) return [];
-  const answer = writeAnswerOf(result.text);
-  if (answer === null || answer.status !== "ok" || !Array.isArray(answer.results)) return [];
-  return (answer.results as ReadonlyArray<AnswerResult | null>).filter(
-    (r): r is AnswerResult =>
-      r !== null && typeof r === "object" && ACCEPTED_OUTCOMES.has(String(r.outcome)),
-  );
-}
 
 /**
  * The tokens of the asks the turn left live on the board, by what the
@@ -474,7 +401,7 @@ function turnRaisedAsks(turn: TurnSignal | null): string[] {
   const items = new Map<string, { asked: boolean; kind: string | null; state: string | null }>();
   for (const call of turn.toolCalls) {
     const write =
-      PULSE_TOOL_NAME_RE.test(call.name) ||
+      isBoardToolName(call.name) ||
       (call.command !== undefined && runsPulseToolWrite(call.command));
     if (!write) continue;
     for (const r of acceptedResults(call.result)) {

@@ -1,7 +1,8 @@
 /**
  * The rollback's log exporter on a resumed run: a row a killed run
  * appended but never journaled is not appended again, while two equal
- * events of a fresh run stay two rows.
+ * events of a fresh run stay two rows. And what the report of a rollback says
+ * of the pinned notes of projects, which no exporter writes.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -28,6 +29,9 @@ import {
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { runCli } from "../../helpers/run-cli.ts";
+import { makeFleet } from "./fixtures/fleet.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 
 const temp = tempDirs();
 let store: TestStore;
@@ -332,4 +336,113 @@ describe("exportRecords, how a page is written", () => {
       expect(readFileSync(pinned, "utf8")).toBe("Pinned.\n");
     },
   );
+});
+
+describe("the report of a rollback, pinned notes", () => {
+  /** A project, its text (`null` clears), who wrote it and into which partition. */
+  type Written = readonly [string, string | null, ("human" | "agent")?, ("shared" | "private")?];
+
+  /** Roll one machine back that wrote `notes` after its switch: the report as text or JSON. */
+  async function report(notes: ReadonlyArray<Written>, json: boolean) {
+    const fleet = makeFleet(["dev-a"]);
+    try {
+      const machine = fleet.machine("dev-a");
+      machine.use();
+      expect(runMigration(machine.vault, { settleMs: 0 }).ok).toBe(true);
+      const write = (partition: "shared" | "private", kind: string, body: object): void => {
+        appendRecord(machine.store(), {
+          partition,
+          stream: "events",
+          kind,
+          agent: "t",
+          body: { authority: "agent", ...body },
+        });
+      };
+      write("shared", "pinned-set", { content: "The note every project shared." });
+      for (const [project, content, authority = "agent", partition = "private"] of notes) {
+        const kind = content === null ? "pinned-project-clear" : "pinned-project-set";
+        const text = content === null ? {} : { content, expires_at: "2999-01-01T00:00:00.000Z" };
+        write(partition, kind, { project, origin: null, authority, ...text });
+      }
+      const args = ["brain", "migrate-store", "--rollback", ...(json ? ["--json"] : [])];
+      const run = await runCli([...args, "--vault", machine.vault]);
+      expect({ exit: run.returncode, stderr: run.stderr }).toEqual({ exit: 0, stderr: "" });
+      const page = readFileSync(join(machine.vault, "Brain", "pinned.md"), "utf8");
+      return { text: run.stdout, page };
+    } finally {
+      fleet.cleanup();
+    }
+  }
+
+  const NOTES = [
+    ["alpha", "A first text of alpha."],
+    ["alpha", "The text of alpha that holds."],
+    ["beta", "The text of beta."],
+    ["gamma", "A text of gamma."],
+    ["gamma", null],
+  ] as const;
+
+  test("counts the notes of projects that the page of the shared one cannot hold", async () => {
+    const { text, page } = await report(NOTES, true);
+    const result = JSON.parse(text) as Record<string, unknown>;
+    expect(result["project_notes_kept"]).toBe(2);
+    expect(result["no_legacy_form"]).toMatchObject({
+      "pinned-project-set": 4,
+      "pinned-project-clear": 1,
+    });
+    expect(page).toBe("The note every project shared.\n");
+  });
+
+  // The text a session gets is counted, whoever wrote the one before it.
+  test.each<readonly [string, number, ReadonlyArray<Written>]>([
+    [
+      "an agent's note after the owner's clear",
+      1,
+      [
+        ["alpha", "The owner's text.", "human"],
+        ["alpha", null, "human"],
+        ["alpha", "What an agent wrote after the clear."],
+      ],
+    ],
+    [
+      "none where the owner cleared it in the partition read first",
+      0,
+      [
+        ["alpha", "The owner's text.", "human", "shared"],
+        ["alpha", null, "human"],
+      ],
+    ],
+    [
+      "the owner's note where an agent cleared its own beside it",
+      1,
+      [
+        ["alpha", "The owner's text.", "human", "shared"],
+        ["alpha", null],
+      ],
+    ],
+    [
+      "one note where both partitions hold a text",
+      1,
+      [
+        ["alpha", "A text of the shared partition.", "agent", "shared"],
+        ["alpha", "A text of the private partition."],
+      ],
+    ],
+  ])("counts %s", async (_case, count, notes) => {
+    const { text } = await report(notes, true);
+    expect(JSON.parse(text)["project_notes_kept"]).toBe(count);
+  });
+
+  test("says so in words", async () => {
+    const { text } = await report(NOTES, false);
+    expect(text).toContain(
+      "warning: the pinned notes of 2 project(s) stay in the brain store only: " +
+        "Brain/pinned.md holds the one note all projects share",
+    );
+  });
+
+  test("says nothing of them when no project has a note", async () => {
+    const { text } = await report([["gamma", null]], false);
+    expect(text).not.toContain("the pinned notes of");
+  });
 });

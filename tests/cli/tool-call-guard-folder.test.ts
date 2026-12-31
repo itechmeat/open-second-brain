@@ -5,9 +5,9 @@
  * repository's code inside a temporary Claude Code plugin cache at 2.3.1,
  * whose record names one version for the user and another for a project:
  * a write tool run from that project is refused exactly when the project's
- * entry names another version, whatever the user's entry says. Only
- * `brain_pulse` also gets the folder as the caller's folder; that half is
- * pinned by `tests/cli/tool-call-pulse.test.ts`. No test reads the real
+ * entry names another version, whatever the user's entry says. Which tools
+ * also get the folder as the caller's folder is pinned by
+ * `tests/cli/tool-call-context.test.ts`. No test reads the real
  * home, record or data folder.
  */
 

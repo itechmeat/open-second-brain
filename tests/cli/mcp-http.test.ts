@@ -27,6 +27,7 @@ import {
   serviceCommand,
 } from "../../src/cli/mcp-http.ts";
 import { SHARED_SESSION_ONLY_ENV } from "../../src/core/runtime/index.ts";
+import { toolProfilePrice } from "../../src/core/text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
@@ -86,6 +87,24 @@ for (const platform of PLATFORMS) {
         arguments: string[];
       };
       expect(record.arguments).toEqual(["--port=7900", "--scope=writer"]);
+    });
+
+    test("start says what the profile `working` costs, by the flag or the variable, and nothing of another", async () => {
+      const price = toolProfilePrice("working")!;
+      expect(await http("start", "--tool-profile", "minimal")).toBe(0);
+      expect(said()).not.toContain(price);
+      expect(await http("stop")).toBe(0);
+      expect(await http("start", "--tool-profile", "working")).toBe(0);
+      expect(machine.out.at(-1)).toBe(price);
+      expect(await http("stop")).toBe(0);
+      const named = { OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "working" };
+      Object.assign(machine.host.dirs.env, named);
+      expect(await http("start")).toBe(0);
+      expect(machine.out.at(-1)).toBe(price);
+      expect(await http("stop")).toBe(0);
+      // The flag wins over the variable, as in the server.
+      expect(await http("start", "--tool-profile", "minimal")).toBe(0);
+      expect(machine.out.at(-1)).not.toBe(price);
     });
 
     test("the service runs the installed command from the owner's folder, on port 7858", async () => {
@@ -999,6 +1018,7 @@ test("without a verb, or with an unknown one, the verbs are listed", async () =>
     machine.err.length = 0;
     expect(await http(...argv)).toBe(2);
     expect(machine.err.join("\n")).toContain("<start|stop|restart|status|logs>");
+    expect(machine.err.join("\n")).toContain(toolProfilePrice("working")!);
   }
   expect(machine.manager.calls).toEqual([]);
 });

@@ -7,8 +7,8 @@
  * the tag `v<version>` in the local repository and the network for the
  * install. It extracts the tag with `git archive` into an empty temporary
  * directory (no worktree is registered and no file of the working tree
- * changes), installs it, and runs the launcher of that tree six times on a
- * fresh vault in a second temporary directory, every child with that
+ * changes), installs it, and runs the launcher of that tree, once per command
+ * of the scenario, on a fresh vault in a second temporary directory, every child with that
  * vault as its working directory, so that no record carries the project
  * of the place the fixture was built in.
  *
@@ -47,7 +47,7 @@ const FORMAT_PAGE = "FORMAT.md";
 
 const REMOVE_TREE = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
 
-/** How long the detached children of the six commands may take to end. */
+/** How long the detached children of the commands may take to end. */
 const CHILDREN_DEADLINE_MS = 120_000;
 
 /** Variables removed from the children's environment: each could name a real store or vault. */
@@ -182,7 +182,7 @@ export async function buildReleasedStore(version: string): Promise<string> {
     const env = childEnvironment(machine, parent);
     mkdirSync(dirname(env["OPEN_SECOND_BRAIN_CONFIG"]!), { recursive: true });
     const launcher = join(tree, "scripts", "o2b");
-    for (const args of releasedScenarioCommands(vault)) {
+    for (const args of releasedScenarioCommands(vault, version)) {
       must(`o2b ${args.slice(0, 2).join(" ")} of ${version}`, [launcher, ...args], {
         cwd: vault,
         env,

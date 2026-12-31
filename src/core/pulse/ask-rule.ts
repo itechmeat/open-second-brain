@@ -120,7 +120,7 @@ export const PULSE_ASK_RULE: PulseAskRule = Object.freeze({
     "ordered work, then report the outcome. Raise every question, approval or action you need " +
     "from the owner as an item with brain_pulse before your turn ends, and name its token on " +
     `the chat line that asks it. ${BOUNDARY_FULL} A child session or a subagent never writes the ` +
-    "board: it reads it and puts its questions for the owner into its report, which its " +
+    "board: it puts outcomes and questions for the owner into its report, which its " +
     "parent raises as items or decides.",
   aider:
     "The owner reacts only to the pulse board: an ask that is only in the chat does not exist " +

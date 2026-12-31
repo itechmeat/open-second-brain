@@ -58,6 +58,7 @@ const VALUES: Names = {
     "loadPermissionWarnings",
     "loadPulseDispatcher",
     "loadSecretInvocation",
+    "loadSessionRole",
     "loadVaultPathField",
   ],
   "./owner-acl.ts": ["restrictToOwner"],
@@ -169,6 +170,11 @@ describe("the door of core/runtime", () => {
       [runtime.loadPermissionWarnings, "permission-warnings.ts", ["permissionWarningSinkFor"]],
       [runtime.loadPulseDispatcher, "pulse-command.ts", ["pulseDispatcherHost"]],
       [runtime.loadSecretInvocation, "secret-invocation.ts", ["bindSecretInvocation"]],
+      [
+        runtime.loadSessionRole,
+        "session-role.ts",
+        ["REPORTING_LINE", "SESSION_ROLE_ENV", "isChildSession"],
+      ],
       [
         runtime.loadVaultPathField,
         "vault-path-field.ts",

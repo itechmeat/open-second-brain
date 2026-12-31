@@ -71,10 +71,16 @@ import { brainDirs } from "../brain/paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { storeLogDays, withLogReadPass } from "../audit/log-days.ts";
+import {
+  groupLogDays,
+  type LogDay,
+  type LogReading,
+  openLogReading,
+  storeLogDays,
+  withLogReadPass,
+} from "../audit/log-days.ts";
 import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordShown } from "../brain/log-events-at-reach.ts";
-import { readStoreLogEvents } from "../store/read/log-events.ts";
 import {
   listLogDates,
   listLogShardFiles,
@@ -319,9 +325,10 @@ function computeBrainStatusInPass(
  */
 export function computeMaintenanceOverdueFlag(
   vault: string | null,
-  opts: { readonly refs?: ArtifactRefView } = {},
+  opts: { readonly refs?: ArtifactRefView; readonly reading?: LogReading } = {},
 ): boolean | null {
-  const log = recentStatusLog(vault, opts.refs) ?? statusLog(vault, opts.refs);
+  const { refs, reading = openLogReading() } = opts;
+  const log = recentStatusLog(vault, refs, reading) ?? statusLog(vault, refs, reading);
   if (log === null) return null;
   let day: StatusLogDay | undefined;
   for (const date of log.dates.toReversed()) {
@@ -504,31 +511,23 @@ const RECENT_LOG_DAYS = 31;
 function recentStatusLog(
   vault: string | null,
   refs: ArtifactRefView | undefined,
+  reading: LogReading,
 ): StatusLog | null {
-  const now = new Date();
-  const from = new Date(now.getTime() - RECENT_LOG_DAYS * 86_400_000);
-  const to = new Date(now.getTime() + 86_400_000);
-  const stored = readStoreLogEvents(
-    { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) },
-    { vault },
-  );
-  if (stored === null) return null;
-  // Below local reach a private event is not there, and a day it alone
-  // filled is not a log day.
-  const shown = shownEntries(
-    stored.map((s) => s.entry),
-    refs,
-  );
-  if (shown.length === 0) return null;
-  const byDate = new Map<string, BrainLogEntry[]>();
-  for (const entry of shown) {
-    const date = entry.timestamp.slice(0, 10);
-    const day = byDate.get(date);
-    if (day === undefined) byDate.set(date, [entry]);
-    else day.push(entry);
-  }
+  const dayFromNow = (days: number): string =>
+    new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const tomorrow = dayFromNow(1);
+  const stored = reading
+    .since(dayFromNow(-RECENT_LOG_DAYS), { vault })
+    ?.filter((entry) => entry.timestamp.slice(0, 10) <= tomorrow);
+  if (stored === undefined) return null;
+  const shown = shownEntries(stored, refs);
+  return shown.length === 0 ? null : statusLogOf(groupLogDays(shown));
+}
+
+function statusLogOf(days: ReadonlyArray<LogDay>): StatusLog {
+  const byDate = new Map(days.map((d) => [d.date, d.entries] as const));
   return {
-    dates: [...byDate.keys()].toSorted(),
+    dates: days.map((d) => d.date),
     day: (date) => ({ entries: byDate.get(date) ?? [], warnings: [] }),
   };
 }
@@ -538,19 +537,20 @@ function recentStatusLog(
  * `Brain/log/` is absent), the store's `log-event` records on a store-only
  * one (task 2.10), where a day carries no read warning.
  */
-function statusLog(vault: string | null, refs?: ArtifactRefView): StatusLog | null {
-  const stored = storeLogDays(vault);
+function statusLog(
+  vault: string | null,
+  refs?: ArtifactRefView,
+  reading?: LogReading,
+): StatusLog | null {
+  const stored = storeLogDays(vault, reading === undefined ? {} : { reading });
   if (stored !== null) {
     // Below local reach a withheld event is not there, and a day it alone
     // filled is not a log day.
-    const days = stored
-      .map((d) => ({ date: d.date, entries: shownEntries(d.entries, refs) }))
-      .filter((d) => d.entries.length > 0 || refs === undefined);
-    const byDate = new Map(days.map((d) => [d.date, d.entries] as const));
-    return {
-      dates: days.map((d) => d.date),
-      day: (date) => ({ entries: byDate.get(date) ?? [], warnings: [] }),
-    };
+    return statusLogOf(
+      stored
+        .map((d) => ({ date: d.date, entries: shownEntries(d.entries, refs) }))
+        .filter((d) => d.entries.length > 0 || refs === undefined),
+    );
   }
   const root = legacyVaultOf(vault, "statusLog");
   if (!existsSync(brainDirs(root).log)) return null;

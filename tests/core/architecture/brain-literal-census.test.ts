@@ -80,6 +80,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = Object.freeze({
   "src/cli/brain/verbs/import-claude-memory.ts": TEXT,
   "src/cli/brain/verbs/lessons.ts": TEXT,
   "src/cli/brain/verbs/links.ts": LABEL,
+  "src/cli/brain/verbs/migrate-store-forms.ts": TEXT,
   "src/cli/brain/verbs/procedural-memory.ts": LANE,
   "src/cli/brain/verbs/rollback.ts": TEXT,
   "src/cli/brain/verbs/snapshot.ts": TEXT,

@@ -77,6 +77,12 @@ import {
 } from "../../store-engine/index.ts";
 import { authorityRank, recordAuthority, RegisterSet, TOMBSTONE } from "../../store/fold.ts";
 import { REPAIR_UNDO_KIND } from "../../store/repair-records.ts";
+import {
+  foldPinnedProjects,
+  PINNED_PROJECT_KINDS,
+  noteOver,
+  type NoteRow,
+} from "../../store/fold-pinned.ts";
 import { foldPreferences, PREFERENCE_STATE_FIELDS } from "../../store/fold-preferences.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../../store/fold-signals.ts";
 import {
@@ -160,6 +166,7 @@ const KINDS_OF_STREAM: ReadonlyMap<string, ReadonlySet<string>> = new Map<
       ...FOLD_KINDS,
       PINNED_SET_KIND,
       PINNED_CLEAR_KIND,
+      ...PINNED_PROJECT_KINDS,
       VIEW_CORRECTION_KIND,
       VIEW_ADDITION_KIND,
       REPAIR_UNDO_KIND,
@@ -481,7 +488,8 @@ export interface PartitionedRecord {
  *  - a rule: a field holds where the fold reads it from;
  *  - a signal: the latest capture, each frontmatter field as last changed;
  *  - the pinned context: the winner of the register this machine shows,
- *    `private` as soon as it holds a record there, else `shared`;
+ *    `private` as soon as it holds a record there, else `shared` (the notes
+ *    of the projects are in {@link projectNotesShown});
  *  - a topic: its title, description and goal, the text of each item, a
  *    milestone's evidence and a question's answer while the item is there,
  *    with undone records read as never written. A goal kept as a proposal is shown, so it holds.
@@ -807,4 +815,47 @@ function topicsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText
       }
     }
   }
+}
+
+/** What the index may show of the notes of the projects. */
+interface ProjectNotesShown {
+  /** The records of which nothing is shown, in the form of {@link replacedText}. */
+  readonly replaced: ReadonlyMap<string, ReplacedFields>;
+  /**
+   * The note of each other record: the index keeps the text of every one that
+   * holds now or may hold once the ones before it have ended, and who asks
+   * judges by the clock which one does (`noteInForce`).
+   */
+  readonly notes: ReadonlyMap<string, NoteRow>;
+}
+
+/**
+ * The notes of the projects (change lighter-faster-context, design D14), over
+ * the registers this machine reads of each, `private` leading (`noteOver`). A
+ * clear says nothing a search could look for, and a record that is no valid
+ * note is no note: neither is shown.
+ */
+export function projectNotesShown(input: ReadonlyArray<PartitionedRecord>): ProjectNotesShown {
+  const records = input.filter(({ record }) => PINNED_PROJECT_KINDS.has(record.kind));
+  const folds = (["private", "shared"] as const).map((partition) =>
+    foldPinnedProjects(
+      records.filter((r) => r.partition === partition).map(({ record }) => record),
+    ),
+  );
+  const rows = folds
+    .flatMap((fold) => fold.notes)
+    .map(({ project, origin }) => noteOver(folds.map((fold) => fold.note(project, origin))));
+  const notes = new Map(
+    rows.flatMap((row) =>
+      row.succession
+        .filter(({ value }) => value !== TOMBSTONE)
+        .map(({ record }) => [record.id, row] as const),
+    ),
+  );
+  return {
+    notes,
+    replaced: new Map(
+      records.filter(({ record }) => !notes.has(record.id)).map(({ record }) => [record.id, null]),
+    ),
+  };
 }

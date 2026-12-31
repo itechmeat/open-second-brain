@@ -7,14 +7,16 @@
  * denies a board write by a subagent (`agent_id` in the payload) or a
  * child session (`OPEN_SECOND_BRAIN_SESSION_ROLE=child` in its
  * environment), and a shell run of the verb's writing subcommands by any
- * agent, the main thread included. Everything else prints nothing.
+ * agent, the main thread included. A main session's first headless start of
+ * an agent host without that variable gets one line and no decision.
+ * Everything else prints nothing.
  *
  * Spawn-based like the other pre-tool hook suites: the contract under
  * test is the process boundary (payload in, at most one stdout line out).
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -788,5 +790,141 @@ describe("pulse-gate: the write routes of the pulse page", () => {
     );
     expectSilent(await runHook(toolPayload("Read", { file_path: "http://127.0.0.1:7857/seen" })));
     expectSilent(await runHook(toolPayload("WebFetch", { url: "http://127.0.0.1:7857/seen" })));
+  });
+});
+
+describe("pulse-gate: the first headless start of an agent host", () => {
+  let configured: Record<string, string>;
+
+  beforeEach(() => {
+    const vault = join(home, "vault");
+    mkdirSync(vault);
+    const config = join(home, "config.yaml");
+    writeFileSync(config, `vault: ${JSON.stringify(vault)}\n`, "utf8");
+    configured = { OPEN_SECOND_BRAIN_CONFIG: config, VAULT_DIR: vault };
+  });
+
+  const bash = (command: string, opts: { agentId?: string; sessionId?: string } = {}) => ({
+    ...toolPayload("Bash", { command }, opts),
+    ...(opts.sessionId === undefined ? {} : { session_id: opts.sessionId }),
+  });
+
+  /** The line of a run that printed one context line and no decision. */
+  function toldLine(run: RunResult): string {
+    expect(run.exit).toBe(0);
+    expect(run.stdout.trimEnd().includes("\n")).toBe(false);
+    const { hookSpecificOutput, ...rest } = JSON.parse(run.stdout) as {
+      hookSpecificOutput: Record<string, unknown>;
+    };
+    expect(rest).toEqual({});
+    // No decision: the call goes through the host's normal permission flow.
+    expect(Object.keys(hookSpecificOutput).toSorted()).toEqual([
+      "additionalContext",
+      "hookEventName",
+    ]);
+    expect(hookSpecificOutput["hookEventName"]).toBe("PreToolUse");
+    return String(hookSpecificOutput["additionalContext"]);
+  }
+
+  test("it gets one line that names the variable, and the second start of the session none", async () => {
+    const line = toldLine(await runHook(bash('claude -p "check the build"'), configured));
+    expect(line).toContain("OPEN_SECOND_BRAIN_SESSION_ROLE=child");
+    expect(line).not.toContain("\n");
+    expectSilent(await runHook(bash('claude -p "again"'), configured));
+    expectSilent(await runHook(bash("opencode run again"), configured));
+    toldLine(await runHook(bash("opencode run again", { sessionId: "s2" }), configured));
+  });
+
+  test("a start behind a launcher, in a shell string and in an argument array is one", async () => {
+    const start = "cd repo && timeout 600 nohup claude --model opus --print < task.md > out.txt &";
+    toldLine(await runHook(bash(start), configured));
+    for (const [at, input] of [
+      { command: ["bash", "-lc", "codex exec --json 'fix it'"] },
+      { cmd: "X=1 grok -p 'fix it'" },
+    ].entries()) {
+      const payload = { ...toolPayload("shell", input), session_id: `array-${at}` };
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      toldLine(await runHook(payload, configured));
+    }
+  });
+
+  test("with the variable in the command there is no line, and the next start without it gets one", async () => {
+    for (const command of [
+      `${ROLE_ENV}=child claude -p "x"`,
+      `export ${ROLE_ENV}=child; claude -p "x"`,
+      `env -u ${ROLE_ENV} claude -p "x"`,
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expectSilent(await runHook(bash(command), configured));
+    }
+    toldLine(await runHook(bash('claude -p "x"'), configured));
+  });
+
+  test("the variable reaches the start through a shell, an export and a launcher", async () => {
+    for (const command of [
+      `${ROLE_ENV}=child bash -c 'claude -p "x"'`,
+      `${ROLE_ENV}=child timeout 600 claude -p "x"`,
+      `env -i ${ROLE_ENV}=child claude -p "x"`,
+      `${ROLE_ENV}=child; export ${ROLE_ENV}; claude -p "x"`,
+      `export ${ROLE_ENV}=child && bash -lc 'claude -p "x"'`,
+      `for t in a b; do ${ROLE_ENV}=child claude -p "$t"; done`,
+      `declare -x ${ROLE_ENV}=child; claude -p "x"`,
+      `$env:${ROLE_ENV} = 'child'; claude -p "x"`,
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      const run = await runHook(bash(command), configured);
+      expect(run.stdout, command).toBe("");
+    }
+  });
+
+  test("the variable named elsewhere than for the start is not set for it", async () => {
+    for (const [at, command] of [
+      `claude -p "say what ${ROLE_ENV}=child changes"`,
+      `claude -p "x" ${ROLE_ENV}=child`,
+      `echo ${ROLE_ENV}=child; claude -p "x"`,
+      `${ROLE_ENV}=child npm test; claude -p "x"`,
+      `${ROLE_ENV}=child bash -c 'npm test'; claude -p "x"`,
+      `# ${ROLE_ENV}=child\nclaude -p "x"`,
+      `claude -p "x"; export ${ROLE_ENV}=child`,
+      `${ROLE_ENV}=child; claude -p "x"`,
+    ].entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      const run = await runHook(bash(command, { sessionId: `named-${at}` }), configured);
+      expect(run.stdout, command).toContain("additionalContext");
+    }
+  });
+
+  test("a command that only names a host gets none", async () => {
+    for (const command of [
+      `echo "claude -p x"`,
+      "git commit -m 'run claude -p in the job'",
+      "rg 'codex exec' docs",
+      "cat > run.md <<'EOF'\nclaude -p x\nEOF",
+      "claude --version",
+      "codex mcp list",
+      "opencode",
+      "claude",
+      "ls ~/.claude -p",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      const run = await runHook(bash(command), configured);
+      expect(run.stdout, command).toBe("");
+    }
+  });
+
+  test("a subagent, a child session and a session without an id get none, nor does a machine without a brain", async () => {
+    const command = 'claude -p "x"';
+    expectSilent(await runHook(bash(command, { agentId: AGENT }), configured));
+    expectSilent(await runHook(bash(command), { ...configured, [ROLE_ENV]: "child" }));
+    expectSilent(await runHook({ ...bash(command), session_id: "" }, configured));
+    expectSilent(await runHook(bash(command)));
+    // Another value of the variable is a main session.
+    toldLine(await runHook(bash(command), { ...configured, [ROLE_ENV]: "main" }));
+  });
+
+  test("a refused call keeps its refusal alone, and the line waits for the next start", async () => {
+    const both = "o2b brain pulse done 5; claude -p x";
+    expect(shellDenyReason(await runHook(bash(both), configured))).toBe(SHELL_REASON);
+    toldLine(await runHook(bash("claude -p x"), configured));
   });
 });

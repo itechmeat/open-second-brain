@@ -19,8 +19,10 @@ import {
   runBoardHook,
   seedTopics,
   writeActive,
-  writePinned,
 } from "./fixtures/board-hook.ts";
+import { writePinnedContext } from "../../src/core/delivery/pinned-project.ts";
+import { switchDevice } from "../core/brain/store-only/fixtures.ts";
+import { storeSetting } from "../helpers/pinned-note.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -72,9 +74,11 @@ describe("the board block inside the agent context's share (11.1)", () => {
     const { e, sb, spawns } = setup("o2b-hook-board-full-");
     const app = sb.repo("app");
     linkToVault(e, app);
-    activeSettings(e, ["inject_budget_chars: 2000"]);
+    // A pinned note lives on the store, where the setting is a record too.
+    switchDevice(e.storeRoot);
+    storeSetting(e.storeRoot, "brain.active.inject_budget_chars", 2000);
     seedTopics(e, 30, "project:app");
-    writePinned(e, "word ".repeat(400));
+    writePinnedContext({ vault: e.vault, workspaceDir: app }, "word ".repeat(400));
     const without = await runBoardHook(e, app, { spawns });
     // The heads and the pinned context are there and fill their share of 1000.
     const heads = fenced(without.context, "topic-heads");
@@ -137,8 +141,9 @@ describe("the board block inside the agent context's share (11.1)", () => {
     const block = boardBlockOf(withBlock.context);
     expect(block.length).toBeGreaterThan(200);
     expect(boardBlockOf(noBlock.context)).toBe("");
-    // Without the block the memory fills the room to within one section of the ceiling.
-    expect(noBlock.context.length).toBeGreaterThan(HOST_CONTEXT_CEILING_CHARS - 200);
+    // Without the block the memory fills the room to within one section of
+    // the ceiling and what the closing line keeps for its widest form.
+    expect(noBlock.context.length).toBeGreaterThan(HOST_CONTEXT_CEILING_CHARS - 370);
     expect(noBlock.context.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
     expect(withBlock.context.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
     // The memory gave up at least the block's length, less one section.

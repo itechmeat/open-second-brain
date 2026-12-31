@@ -187,6 +187,9 @@ export function buildCacheKey(
     // that does not touch the knob keys byte-identically to a pre-knob
     // row.
     poolMaxPerSession: opts.poolMaxPerSession ?? undefined,
+    // A search that leaves the pinned notes out has another answer than an
+    // explicit one. Folded in only when set, so every other key stays.
+    withoutPinnedNotes: opts.withoutPinnedNotes === true ? true : undefined,
     structuredQuery: canonicalStructuredQuery(opts),
     sessionFocus: canonicalSessionFocus(opts),
     plan: planHash,

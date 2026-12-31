@@ -102,6 +102,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./trust/compute-verification-delta.ts",
   ],
   mirror: ["./shared-namespace.ts"],
+  choice: ["./rule-choice.ts"],
   prefilter: ["./extract-signals-prefilter.ts"],
   restore: ["./restore.ts"],
   retrieval: ["./trust/retrieval-gate.ts", "./trust/retrieval-receipts.ts"],

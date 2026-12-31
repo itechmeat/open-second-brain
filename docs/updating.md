@@ -69,6 +69,82 @@ package. The system does not let a running program be replaced, so the package
 manager may stop at `o2b-forward.exe` or leave the old one, and an update
 beneath an open session has not been tried there.
 
+## Upgrading to 2.8.0
+
+No migration is needed: nothing in your brain is rewritten, and no step has to
+run before the first session of the new version.
+
+Install the new version on every machine that shares the brain, the way you
+installed it ([For operators](#for-operators) has the commands; `o2b update`
+alone fetches no version). Then restart what is running: run `o2b update`, then
+quit and start every agent session that is open; a reconnect or a resume is not
+enough. Restart the gateway of Hermes (`hermes gateway restart`) and of OpenClaw
+(`openclaw gateway restart`), and every server you started yourself with
+`o2b mcp --transport http`. Until then such a process works by the rules of
+2.7.1. The hooks are registered as in 2.7.1, so Codex asks for no new trust; when
+you come from an older version, trust them again (`/hooks` in the Codex CLI).
+
+### What happens by itself
+
+- The start text of a session, and the answer of `brain_context`, hold the rules
+  that fit the project. A rule that is certainly about another project is left
+  out, and a rule in doubt is delivered. The text says how many were left out and
+  how to see them. A machine that is not on the brain store gets every rule.
+- A subagent gets a text of its own, without the pulse board.
+- A pinned note belongs to the project it is written in and ends after 14 days,
+  or after the number of days the write names. A client over HTTP or on another
+  machine has none: its read is empty and its write is refused. Adding to a note
+  that has ended starts a new text, and the answer says so.
+- With a decision model and a daily limit on the brain store, no paid request is sent while a file
+  of its ledger is missing or cannot be read, since the daily limit cannot be
+  judged then ([Accounting](decision-models.md#accounting)).
+- The default tool profile stays `full`.
+
+### What can need you
+
+1. **The note you had pinned.** Up to 2.7.1 one pinned note served all projects.
+   It is delivered to no session any more, and nothing moves it.
+   `o2b brain pinned-note show --shared` prints it; let an agent pin again, in
+   its project, what still matters. No command of this version clears it. A
+   machine that still runs 2.7.1 does, 2.7.1 only, with
+   `o2b tool-call brain_pinned_context --tool-arg operation=clear`. With 2.8.0
+   the same command clears the note of the project you are in.
+2. **A machine that is not on the brain store.** Where the memory lies in files
+   under `Brain/`, a new pinned note is refused, and the answer says so. Run
+   `o2b brain migrate-store` there when you want pinned notes
+   ([Moving an existing install](brain-store.md#moving-an-existing-install)).
+   `Brain/pinned.md` stays readable with the command of step 1.
+3. **Agent sessions that work for another session.** When you or a script start
+   some, set `OPEN_SECOND_BRAIN_SESSION_ROLE=child` in their environment. Without
+   it nothing changes for them. A tool profile that `o2b install` wrote does not
+   widen the tools of such a session. What it does:
+   [Sessions that work for another session](how-it-works.md#sessions-that-work-for-another-session).
+4. **Scripts that call `brain_context`.** One that needs the rules of all
+   projects passes `scope` `all`. One that reads the pinned note takes its text
+   from `content`, or from `brain_pinned_context`, which returns it alone: the
+   field `pinned` holds no text any more.
+
+### A return to 2.7.1
+
+Nothing has to be undone in the brain. Do this before you install 2.7.1:
+
+- **Only when you chose the tool profile `working`:** set `full` wherever you
+  chose it, then run `o2b install --target <host> --apply` for each host. 2.7.1
+  and earlier refuse `working`: their servers do not start, and `o2b install`,
+  `o2b brain doctor` and commands that write can fail.
+  [The working profile](mcp.md#the-working-profile) lists the places. For the
+  same reason keep it out of the `Brain/_brain.yaml` of a shared vault while one
+  machine is on 2.7.1 or earlier; `o2b brain doctor` warns of it there.
+
+After the return:
+
+- 2.7.1 delivers the old pinned note to every session again, unless you cleared
+  it there. The notes of projects stay in the store; 2.7.1 delivers none of them,
+  but finds them when somebody searches for their words.
+- A record of the check of quotes that was still waiting is not read by 2.7.1. It
+  keeps the file for 14 days, then removes it and says so in a notice. An update
+  before that records it.
+
 ## Upgrading to 2.7.1
 
 Install the new version on every machine that shares the brain, the way you

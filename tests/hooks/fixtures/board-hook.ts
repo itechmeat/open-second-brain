@@ -154,11 +154,6 @@ export function writeActive(e: StoreEnv, body: string): void {
   writeFileSync(join(e.vault, "Brain", "active.md"), body, "utf8");
 }
 
-/** The vault's `Brain/pinned.md` holding `body`. */
-export function writePinned(e: StoreEnv, body: string): void {
-  writeFileSync(join(e.vault, "Brain", "pinned.md"), body, "utf8");
-}
-
 /** `count` topics of `scope` in the env's shared partition, as `active-inject-topic-heads.test.ts` seeds them. */
 export function seedTopics(e: StoreEnv, count: number, scope: string): void {
   const store = openStore({ root: e.storeRoot, device: process.env["O2B_DEVICE_ID"] ?? "dev-a" });

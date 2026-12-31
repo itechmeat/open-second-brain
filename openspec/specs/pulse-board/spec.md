@@ -686,7 +686,7 @@ No count of open items SHALL refuse a raise. Every listing of a group SHALL show
 
 ### Requirement: The tool is on the always-loaded writer server
 
-`brain_pulse` SHALL be registered as a write tool on the full server and on the writer server, and listed by the writer, catalog, recall and minimal tool profiles.
+`brain_pulse` SHALL be registered as a write tool on the full server and on the writer server, and listed by the writer, catalog, recall, minimal and working tool profiles. A server of a child session is outside this rule (`delegated-sessions`).
 
 #### Scenario: The writer server lists it
 - **WHEN** a client lists the tools of `o2b mcp --scope writer`
@@ -694,11 +694,15 @@ No count of open items SHALL refuse a raise. Every listing of a group SHALL show
 
 ### Requirement: Every server scope teaches the reply rule
 
-The instructions of every server scope that registers `brain_pulse` (the full body, which the recall and minimal profiles render too, the writer body and the catalog body) SHALL name it with the reply rule (`=<token>` and a 2.2.0 number, the `?` and `!` forms, the rule that a token of another project records nothing unless the owner insists), the one instruction on the language of the board's texts, the rule that a child session or a subagent never writes the board, and the rule that no agent runs a writing subcommand of `o2b brain pulse` from a shell. A runtime window that withholds the tool SHALL drop that text and name the tool in the withheld block.
+The instructions of every scope that registers `brain_pulse` (full, which recall, minimal and working render too, writer and catalog) SHALL name it with the reply rule (`=<token>`, a 2.2.0 number, the `?` and `!` forms, another project's token), the instruction on the language of the board's texts, the rule for child sessions and subagents, and the ban on the verb's writes from a shell. A window that withholds the tool SHALL drop that text and name the tool. A child session's server is exempt.
 
 #### Scenario: Every scope teaches the reply rule
-- **WHEN** a client reads the instructions of the full, writer or catalog scope, or of the recall or minimal profile
+- **WHEN** a client reads the instructions of the full, writer or catalog scope, or of the recall, minimal or working profile
 - **THEN** they say that a line starting with `=` and a token in the owner's message is a reply to that item, to be read with `brain_pulse`; that `=<token> !` from another project's session records the answer on the item; that every text on the board is written in the language the agent speaks with the user, or one the user asks for; that a child session or a subagent never writes the board; and that no agent runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`, `checkpoint` or `rename` from a shell
+
+#### Scenario: The texts for Claude Code
+- **WHEN** the full, the writer and the catalog scope are rendered with the harness `claude-code`
+- **THEN** each holds all of these rules, the `?` and the `!` form among them
 
 ### Requirement: The owner works the board from a terminal
 
@@ -742,19 +746,23 @@ Every writing subcommand of `o2b brain pulse` SHALL write with human authority, 
 
 ### Requirement: A child session may read and may not write
 
-A process whose environment sets `OPEN_SECOND_BRAIN_SESSION_ROLE` to `child` SHALL get every write of `brain_pulse` and of the writing subcommands of `o2b brain pulse` refused with reason `child-session`, writing no record, with a message that says to put the question into its report. Reads SHALL work.
+A process whose environment sets `OPEN_SECOND_BRAIN_SESSION_ROLE` to `child` SHALL get every write of `brain_pulse` and of the writing subcommands of `o2b brain pulse` refused with reason `child-session`, writing no record, with a message that says to put the question into its report. Reads SHALL work with the verb, and with the tool where the server lists it.
 
 #### Scenario: A child session writes
 - **WHEN** a server started with `OPEN_SECOND_BRAIN_SESSION_ROLE=child` receives a write
 - **THEN** the answer has reason `child-session`, the message says to put the question for the owner into the report to the session that started it, and no record is written
 
 #### Scenario: A child session reads
-- **WHEN** the same server receives a read
+- **WHEN** the same server, started with a tool profile that lists `brain_pulse`, receives a read
 - **THEN** it answers the board
 
 #### Scenario: Any other value
 - **WHEN** the variable is empty or holds another value
 - **THEN** writes are accepted as for any main session
+
+#### Scenario: A child session reads with the verb
+- **WHEN** a child session runs `o2b brain pulse` in its reading form
+- **THEN** it prints the board
 
 ### Requirement: A caller below local reach works like a local caller
 
@@ -1522,10 +1530,10 @@ The write gate of the pulse board SHALL deny `o2b brain pulse order`, and `o2b b
 
 ### Requirement: The notice rule has one definition
 
-The rule that tells agents when to raise a notice SHALL be defined once in the code. The server instructions of every scope, the description of `brain_pulse`, the description of its `kind` parameter, the footer of the session block and the description of `brain_note` SHALL each be rendered from that definition, so that no copy can drift from the others.
+The rule that tells agents when to raise a notice SHALL be defined once in the code. The server instructions of every scope (a child session's server excepted), the description of `brain_pulse`, the description of its `kind` parameter, the footer of the session block and the description of `brain_note` SHALL each be rendered from that definition, so that no copy can drift from the others.
 
 #### Scenario: Every surface holds the definition
-- **WHEN** the instructions of the full, writer and catalog scope and of the recall and minimal profiles, the tool list and the session block of a project with an open item are rendered
+- **WHEN** the instructions of the full, writer and catalog scope and of the recall, minimal and working profiles, the tool list and the session block of a project with an open item are rendered
 - **THEN** each holds, word for word, the wording the definition gives for it
 
 #### Scenario: One place holds the rule
@@ -1566,7 +1574,7 @@ The description of `brain_pulse` SHALL name outcomes the owner should know and r
 
 ### Requirement: The core of the pulse rule arrives before a cut at 2048 characters
 
-In the instructions of the full, writer and catalog scope and of the recall and minimal profiles, the core of the pulse rule SHALL end at or before character 2048 of the whole text, the identity line included, for an agent name of up to 64 characters. The core SHALL hold the reply by token, the rule to raise every ask, the notice rule, the instruction on the language of the board's texts, the rule for child sessions and subagents, and the owner's terminal commands.
+In the instructions of every scope and profile that registers `brain_pulse`, the core of the pulse rule SHALL end at or before character 2048 of the whole text, the identity line included, for an agent name of up to 64 characters. The core SHALL hold the reply by token, the rule to raise every ask, the notice rule, the instruction on the language of the board's texts, the rule for child sessions and subagents, and the owner's terminal commands. A child session's server is exempt.
 
 #### Scenario: Every scope
 - **WHEN** the instructions of the full, writer and catalog scope are rendered for a runtime with every tool and an agent name of 64 characters
@@ -1582,7 +1590,7 @@ In the instructions of the full, writer and catalog scope and of the recall and 
 
 ### Requirement: The guarding sentences arrive before a cut at 4096 characters
 
-In every scope, each sentence of the instructions that guards against following untrusted text or states whose authority a write carries SHALL end at or before character 4096 of the whole text, for an agent name of up to 64 characters. The pulse sentences among them SHALL stand in a paragraph of their own right after the core. A test SHALL name each such sentence and fail when one ends later.
+In every scope, each sentence of the instructions that guards against following untrusted text or states whose authority a write carries SHALL end at or before character 4096 of the whole text, for an agent name of up to 64 characters. The pulse sentences among them SHALL stand in a paragraph of their own right after the core. A test SHALL name each such sentence and fail when one ends later. A child session's server is exempt.
 
 #### Scenario: The pulse guards in every scope
 - **WHEN** the instructions of the full, writer and catalog scope are rendered with an agent name of 64 characters
@@ -1606,14 +1614,14 @@ In every scope, each sentence of the instructions that guards against following 
 
 ### Requirement: The rarer rules follow as a tail
 
-The rarer mechanics of the pulse board (showing an item, a token that names several items, what a change text may not hold, the owner's language on a write) SHALL stand in a tail of their own. The tail SHALL end at or before character 4096 of the whole text in the writer scope, for an agent name of up to 64 characters. In the full and the catalog scope it SHALL follow the task board paragraph.
+The rarer mechanics of the pulse board (showing an item, a token that names several items, what a change text may not hold, the owner's language on a write) SHALL stand in a tail of their own. It ends at or before character 4096 in the writer scope (no vault purpose, a name of up to 64 characters) and follows the task board in the full and the catalog scope. On Claude Code the writer scope alone SHALL hold the tail, and the guards of every scope SHALL hold the sentence on showing an item.
 
 #### Scenario: The writer scope
-- **WHEN** the instructions of the writer scope are rendered with an agent name of 64 characters
+- **WHEN** the instructions of the writer scope are rendered for a vault without a purpose, with an agent name of 64 characters
 - **THEN** the tail follows the guards and ends at or before character 4096
 
 #### Scenario: No rule an agent was told is dropped
-- **WHEN** the core, the guards and the tail are read together in any scope
+- **WHEN** the core, the guards and the tail are read together in any scope of a host other than Claude Code, or in the writer scope for Claude Code together with the descriptions of the fields
 - **THEN** they hold every rule the pulse paragraph of 2.3.1 held, the notice rule, the rule on who ends a notice and the rule that an answer is recorded only with the owner's own words
 
 #### Scenario: A window that withholds the tool
@@ -1774,7 +1782,7 @@ Every refusal of `replaces` SHALL be atomic for the whole batch and carry the ca
 
 ### Requirement: Ended predecessors and unsupported actions are refused
 
-An already-ended predecessor in `replaces` SHALL be refused `closed` naming `replaces`, naming its successor token and telling the agent to read it in full and retry when already replaced or saying it was already ended, and writing nothing. Passing `replaces` on any action other than `raise` or `edit` SHALL fail at the tool boundary as invalid parameters.
+A predecessor in `replaces` that another item replaced SHALL be refused `closed` naming `replaces` and the successor, writing nothing. One that ended without a successor SHALL be left out once every named predecessor was checked, and named in the result as `already_ended`. A change left with no effect SHALL write nothing and answer `already_recorded`. Passing `replaces` on any action other than `raise` or `edit` SHALL fail at the tool boundary as invalid parameters.
 
 #### Scenario: Double replace names the successor
 - **WHEN** a second write names a predecessor that an earlier write already replaced with `al2`
@@ -1783,6 +1791,22 @@ An already-ended predecessor in `replaces` SHALL be refused `closed` naming `rep
 #### Scenario: Replaces on another action
 - **WHEN** an agent sends `replaces` on `close`, `withdraw`, `reopen`, `answer`, `rename`, `name` or `checkpoint`
 - **THEN** the tool rejects the call as invalid parameters before touching the store
+
+#### Scenario: The owner ended the notice first
+- **WHEN** a raise names in `replaces` a notice the owner marked seen
+- **THEN** the raise is recorded, its result names that token under `already_ended`, and the ended notice is unchanged
+
+#### Scenario: One ended and one replaced
+- **WHEN** a raise names one notice that ended without a successor and one that was replaced
+- **THEN** the write is refused for the second and nothing is written
+
+#### Scenario: An edit of ended predecessors alone
+- **WHEN** an edit holds nothing but `replaces` with notices that ended without a successor
+- **THEN** no record is written, nothing is announced, and the answer is `already_recorded`
+
+#### Scenario: The same ended notice twice
+- **WHEN** two changes of one batch name the same ended notice
+- **THEN** the batch is refused `invalid` naming `replaces`
 
 ### Requirement: An ask that replaced a notice is ended by the owner alone
 
@@ -2185,7 +2209,7 @@ On a `raise`, `change_text` SHALL be the item's gist in one sentence: what the o
 - **THEN** the description of `change_text` holds "a raise's gist"
 
 #### Scenario: The instructions
-- **WHEN** the server instructions of any scope that registers `brain_pulse` are rendered
+- **WHEN** the server instructions of any scope that registers `brain_pulse` are rendered, on Claude Code those of the writer scope
 - **THEN** they hold "on a raise it is the item's gist in one sentence"
 
 ### Requirement: The tool describes the sentence of a write and the rule of the ear
@@ -2202,15 +2226,19 @@ On a `raise`, `change_text` SHALL be the item's gist in one sentence: what the o
 
 ### Requirement: The instructions state the sentence of every write and the rule of the ear
 
-The core of the pulse rule SHALL state that any item or lines change carries `change_text`, one short plain sentence, the owner's notification of what changed and for what. The tail SHALL state that a change text is read aloud, that on a raise it is the item's gist, and what it may not hold. The bounds of change pulse-notices SHALL still hold.
+The tail of the pulse rule SHALL state that any item or lines change carries `change_text`, one short plain sentence telling the owner what changed and for what, that it is read aloud, that on a raise it is the item's gist, and what it may not hold. The bounds of change pulse-notices SHALL still hold. In the texts for Claude Code the tail stands in the writer scope alone, and the other scopes show the rule through the description of the field.
 
 #### Scenario: The core
-- **WHEN** the server instructions of any scope that registers `brain_pulse` are rendered
-- **THEN** they hold "Any item or lines change carries change_text" and "the owner's notification of what changed and for what"
+- **WHEN** the server instructions of any scope that holds the tail are rendered
+- **THEN** they hold "Any item or lines change carries change_text" and "telling the owner what changed and for what"
 
 #### Scenario: The tail
-- **WHEN** the server instructions of any scope that registers `brain_pulse` are rendered
+- **WHEN** the server instructions of any scope that holds the tail are rendered
 - **THEN** they hold "A change text is read aloud to the owner", "on a raise it is the item's gist in one sentence", "no address, e-mail address, file path or file name, item token, identifier, hash, call or flag" and "no reference to earlier messages; name each in words"
+
+#### Scenario: The full and the catalog scope on Claude Code
+- **WHEN** a client lists the tools of either scope
+- **THEN** the description of `change_text` holds "a raise's gist, else what changed and for what"
 
 #### Scenario: The bounds
 - **WHEN** the instructions of the full, writer and catalog scope are rendered for an agent name of 64 characters
@@ -2275,3 +2303,11 @@ The description of `summary` in the schema of `brain_pulse` SHALL say that it is
 #### Scenario: The schema
 - **WHEN** the schema of `brain_pulse` is read
 - **THEN** both descriptions hold these rules, and `auditToolDescriptions` reports nothing for the pulse tools
+
+### Requirement: A refusal of an ended item names the next step
+
+The refusal of an edit, a close or a withdraw of an ended item SHALL say how it ended and give the two ways on: raise a new item when something new happened, or reopen this one with a reason when its question is open again.
+
+#### Scenario: An edit of a closed question
+- **WHEN** an agent edits a question that is `done`
+- **THEN** the refusal has reason `closed`, says that the item is done, and names both ways

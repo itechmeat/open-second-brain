@@ -61,6 +61,7 @@
  * exits 2 and never throws into the host: crashes exit 0 - never deadlock.
  */
 
+import { childSession } from "./lib/child-session.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { readTranscript, type TurnSignal } from "./lib/transcript.ts";
@@ -140,6 +141,8 @@ async function main(): Promise<void> {
   }
 
   if (payload.stop_hook_active === true) return;
+  // A declared child session is asked nothing about the board or the log.
+  if ((await childSession()) !== null) return;
 
   // A switch that cannot be read keeps the reminder on, its default.
   const guardrail = stopGuardrailEnabled();

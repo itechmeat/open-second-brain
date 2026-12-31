@@ -35,6 +35,7 @@ import {
 import { NO_LIST_ENTRY, readDeclaredList } from "../../redactor.ts";
 import { platformWord } from "../../shell-quote.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
+import { toolProfilePrice } from "../../text/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
 /**
@@ -118,6 +119,17 @@ export const configCheck: DoctorCheck = {
           code: "config-warning",
           path: cfgPath,
           message: w.message,
+        });
+      }
+      // This version reads the profile; the machine it breaks is another one
+      // on the vault, whose user is told of a bad name and not of its origin.
+      const price = fromStore ? null : toolProfilePrice(config.install?.tool_profile);
+      if (price !== null) {
+        issues.push({
+          severity: "warning",
+          code: "config-warning",
+          path: cfgPath,
+          message: `install.tool_profile is \`working\`. ${price}`,
         });
       }
     } catch (err) {

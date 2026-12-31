@@ -1,6 +1,8 @@
 /**
- * The pinned-context block of the session start digest (task 4.2):
- * the pinned content, neutralised, fenced as stored agent-authored text
+ * The pinned-context block of the session start digest (task 4.2): the
+ * note of the session's own project, or one line when it ended (change
+ * lighter-faster-context, design D14), neutralised, fenced as stored
+ * agent-authored text
  * and cut so the whole block fits `pinned_max_chars`, charged against
  * the injection budget. A cut block carries no note of its own: it
  * reports what it kept, and the digest ends in one note for every lane
@@ -8,7 +10,7 @@
  * whole pinned context.
  */
 
-import { readPinnedContext } from "../pinned.ts";
+import { readPinnedContext, type PinnedCaller } from "../pinned-project.ts";
 import { fenceUntrustedContent, neutralizeUntrustedText } from "../../text/index.ts";
 
 export const PINNED_HEADING = "## Pinned context";
@@ -38,16 +40,16 @@ function renderPinned(kept: string): string {
  * content, at a code point, and every remaining character is content.
  */
 export function buildPinnedBlock(input: {
-  readonly vault: string | null;
+  /** Whose note: the brain, and the folder the session works in. */
+  readonly caller: PinnedCaller;
   readonly maxChars: number;
   /** How `maxChars` is measured: the host's unit (UTF-16 by default, UTF-8 bytes for Codex). */
   readonly measure?: (text: string) => number;
 }): PinnedBlock {
   const measure = input.measure ?? ((text: string) => text.length);
-  const pinned = readPinnedContext(input.vault);
-  if (!pinned.present || pinned.content.trim() === "")
-    return { text: "", cut: false, keptChars: 0, totalChars: 0 };
-  const neutral = neutralizeUntrustedText(pinned.content);
+  const { delivered } = readPinnedContext(input.caller);
+  if (delivered.trim() === "") return { text: "", cut: false, keptChars: 0, totalChars: 0 };
+  const neutral = neutralizeUntrustedText(delivered);
   const whole = renderPinned(neutral);
   const totalChars = neutral.length;
   if (measure(whole) <= input.maxChars)

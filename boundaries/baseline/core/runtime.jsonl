@@ -20,7 +20,6 @@
 {"rule":"D1","file":"hooks/neighbour-updates.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"hooks/subagent-inject.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"scripts/link-ratchet.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"scripts/link-ratchet.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"scripts/pulse-ask-closings.ts","target":"src/core/runtime/owner-acl.ts"}

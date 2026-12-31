@@ -575,8 +575,7 @@ export const INSTALL_TOOL_PROFILE_DEFAULT = "full";
  * A second declaration of the `TOOL_SURFACE_PROFILES` key set, and
  * deliberately so: that table lives in `src/mcp/profiles.ts` and carries
  * the scope and window of each profile, which is an MCP concern, and
- * nothing under `src/core/` imports `src/mcp/`. What travels down here is
- * only the NAME vocabulary, and
+ * nothing under `src/core/` imports `src/mcp/`. Only the NAMES stand here;
  * `tests/core/brain/policy/install-block.test.ts` requires the two lists
  * to be equal so the copy cannot drift.
  */
@@ -586,6 +585,7 @@ export const INSTALL_TOOL_PROFILE_NAMES: ReadonlyArray<string> = Object.freeze([
   "catalog",
   "recall",
   "minimal",
+  "working",
 ]);
 
 /** The `install:` block of the brain settings with every field decided. */

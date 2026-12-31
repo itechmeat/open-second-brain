@@ -310,6 +310,7 @@ const SEARCH_OPTIONS_KEY_PROBE: Record<keyof SearchOptions, true> = {
   freshenSpawn: true,
   laneTiming: true,
   skipDecisionModelRerank: true,
+  withoutPinnedNotes: true,
   details: true,
 };
 
@@ -345,6 +346,9 @@ const NON_SURFACE_SEARCH_OPTIONS: ReadonlyArray<keyof SearchOptions> = [
   "freshenSpawn",
   "laneTiming",
   "skipDecisionModelRerank",
+  // Set by the searches nobody asked for; an explicit one never leaves a
+  // pinned note out.
+  "withoutPinnedNotes",
   // Asked by the surfaces that print a hit for a reader; a hook leaves it
   // out and pays nothing for it. No caller argument spells it.
   "details",

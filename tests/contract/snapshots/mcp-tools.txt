@@ -659,7 +659,7 @@
     },
     {
       "name": "brain_pinned_context",
-      "description": "Read, write, append, or clear the transient current-task scratchpad (pinned context). Use for facts that should survive context rotation but should not become permanent preferences. Pass `operations` to apply an ordered batch atomically (all-or-nothing).",
+      "description": "Read, write, append, or clear the current-task note (pinned context) of your project. Use for facts that should survive context rotation but should not become permanent preferences. It ends after 14 days; a write starts them anew. Pass `operations` to apply an ordered batch atomically.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -676,6 +676,12 @@
           "content": {
             "type": "string",
             "description": "Pinned context body for write/append operations."
+          },
+          "expires_in_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "After how many days a written note ends (default 14)."
           },
           "operations": {
             "type": "array",
@@ -742,7 +748,19 @@
           "absolute_path": {
             "type": "string"
           },
+          "project": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "ended": {
+            "type": "boolean"
+          },
           "content": {
+            "type": "string"
+          },
+          "notice": {
             "type": "string"
           },
           "done": {
@@ -750,6 +768,9 @@
           },
           "operations_applied": {
             "type": "integer"
+          },
+          "in_force": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -762,10 +783,19 @@
     },
     {
       "name": "brain_context",
-      "description": "Pull the active-preferences digest, pinned current-task context, and active-preference counts. Use at session start when no digest opened the context: no SessionStart hook (Cursor, Aider, raw Claude API), or untrusted ones (codex exec). Regenerates the digest when absent or stale.",
+      "description": "Pull the active-preferences digest of the caller's project, its pinned note, and preference counts. Use at session start when no digest opened the context: no SessionStart hook (Cursor, Aider, raw Claude API), or untrusted ones (codex exec). Regenerates the digest when absent or stale.",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "project",
+              "all"
+            ],
+            "description": "Whose rules: `project` (default), those for the project of the caller's folder; `all`, those of every project."
+          }
+        },
         "additionalProperties": false
       },
       "outputSchema": {
@@ -816,24 +846,52 @@
             "additionalProperties": false
           },
           "generated_at": {},
+          "rules": {
+            "type": "object",
+            "required": [
+              "scope",
+              "left_out",
+              "note"
+            ],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "all"
+                ]
+              },
+              "project": {},
+              "left_out": {
+                "type": "object",
+                "required": [
+                  "other_project",
+                  "role"
+                ],
+                "properties": {
+                  "other_project": {
+                    "type": "integer"
+                  },
+                  "role": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
           "pinned": {
             "type": "object",
             "required": [
               "present",
               "path",
-              "absolute_path",
-              "content"
+              "absolute_path"
             ],
             "properties": {
-              "operation": {
-                "type": "string",
-                "enum": [
-                  "read",
-                  "write",
-                  "append",
-                  "clear"
-                ]
-              },
               "present": {
                 "type": "boolean"
               },
@@ -843,14 +901,14 @@
               "absolute_path": {
                 "type": "string"
               },
-              "content": {
+              "project": {
                 "type": "string"
               },
-              "done": {
-                "type": "boolean"
+              "expires_at": {
+                "type": "string"
               },
-              "operations_applied": {
-                "type": "integer"
+              "ended": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -6455,7 +6513,7 @@
     },
     {
       "name": "brain_board",
-      "description": "This machine's private task board, at local reach only: show, open, why, export, check; capture; accept, dismiss, move, close, reopen, defer, edit, merge, claim, release, note, ack, undo. Writes are yours (agent). Pass workspace, your working directory.",
+      "description": "This machine's private task board, at local reach only: show, open, why, export, check; capture; accept, dismiss, move, close, reopen, defer, edit, merge, claim, release, note, ack, undo. Writes are yours (agent). Pass workspace, your working directory. Claim a card before work; note progress.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8854,7 +8912,7 @@
     },
     {
       "name": "tool_hydrate",
-      "description": "Two-pass tool discovery: no arguments returns the compact tool catalog (name, one-line description, group); names returns full schemas for the requested tools. Hidden tools stay callable via tools/call.",
+      "description": "Two-pass tool discovery: no arguments returns the compact tool catalog (name, one-line description, group); names returns full schemas for the requested tools. A hidden tool stays callable via tools/call; one marked withheld does not.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -867,121 +867,6 @@ judged as today at every reach.
 - **THEN** each page is judged by its file's frontmatter and owner, as
   today
 
-### Requirement: A machine register and the receipt ledger follow the lane rule below local reach
-
-Below local reach a `private` row of the pinned register or the receipt
-ledger SHALL NOT be read, named or written over. A pinned read SHALL
-answer `shared`; a pinned write SHALL land in `shared` only and get the
-fixed answer while a `private` pinned row exists or may exist unread, or
-if its text carries a private region. A keyed call's receipt SHALL lie
-with its records; a keyed call meeting a `private` receipt (its own too)
-or a `private` ledger that may miss a row SHALL get the fixed answer.
-
-#### Scenario: A remote pinned read does not return the private register
-
-- **GIVEN** a store-only machine holding `private` whose pinned context a
-  local caller set
-- **WHEN** a caller below local reach reads the pinned context, or the
-  session context that embeds it
-- **THEN** the answer carries none of the private text, and a local read
-  still returns it
-
-#### Scenario: A remote pinned write does not replace the private register
-
-- **GIVEN** a store-only machine whose pinned context is held in `private`
-- **WHEN** a caller below local reach writes, appends to or clears the
-  pinned context, or applies a batch of operations to it (a `replace`
-  operation included)
-- **THEN** the call is refused with the fixed answer before any operation
-  reads the private text, and a local read returns the private text
-  unchanged
-
-#### Scenario: A remote pinned write while a private pinned row may exist unread is refused
-
-- **GIVEN** a store-only machine holding `private` whose `private` pinned
-  register holds a record whose body blob has not arrived, or whose
-  `private` `events` shard cannot be read
-- **WHEN** a caller below local reach writes the pinned context
-- **THEN** the call is refused with the fixed answer and no pinned record
-  of it lands in `shared`
-
-#### Scenario: A local clear held in private counts as a private pinned row
-
-- **GIVEN** a store-only machine holding `private` whose pinned context a
-  caller below local reach wrote to `shared`, then a local caller cleared
-  (the clear is held in `private`)
-- **WHEN** a local caller reads the pinned context, and the caller below
-  local reach writes it again
-- **THEN** the local read answers no pinned context, and the remote write
-  is refused with the fixed answer
-
-#### Scenario: A remote pinned write with no private register goes to shared
-
-- **GIVEN** a store-only machine holding `private` whose `private` pinned
-  register holds no record
-- **WHEN** a caller below local reach writes a pinned text that carries no
-  private region and names no private page
-- **THEN** the record lands in `shared`, a remote read answers the text,
-  and a local read answers it too while the `private` register holds no
-  record
-
-#### Scenario: A remote pinned write whose text is private
-
-- **GIVEN** a store-only machine holding `private` whose `private` pinned
-  register holds no record
-- **WHEN** a caller below local reach writes a pinned text, or applies a
-  batch whose result is a text, that carries a private region
-- **THEN** the call is refused with the fixed answer, the answer carries
-  none of the text, and the raw records of both partitions are unchanged
-
-#### Scenario: A remote pinned write that names a private page goes to shared
-
-- **GIVEN** a store-only machine holding `private` whose `private` pinned
-  register holds no record, and a lane page held in `private`
-- **WHEN** a caller below local reach writes a pinned text that names that
-  page, or one that names an open page
-- **THEN** in both cases the record lands in `shared`, a remote read
-  answers the text, and the caller's next pinned write is not refused
-
-#### Scenario: A remote checkpoint retry that meets a private receipt is refused
-
-- **GIVEN** a session checkpoint whose idempotency receipt is held in
-  `private`
-- **WHEN** a caller below local reach retries a checkpoint with the same
-  session id, with the same payload or another
-- **THEN** the call is refused with the fixed answer, the answer carries
-  no signal id, summary id, key or hash, and the raw records of both
-  partitions are unchanged
-
-#### Scenario: A remote checkpoint retry against its own private receipt is refused
-
-- **GIVEN** a store-only machine holding `private`, and a session
-  checkpoint a caller below local reach made whose signal carries a
-  private region, so its signal and its receipt are held in `private`
-- **WHEN** the same caller retries the checkpoint with the same session id
-  and the same payload
-- **THEN** the retry is refused with the fixed answer, the raw records of
-  both partitions are unchanged by the retry, and the first call's signal
-  is the only signal of that checkpoint
-
-#### Scenario: A remote feedback retry that meets a private receipt is refused
-
-- **GIVEN** a feedback call whose idempotency receipt is held in `private`
-- **WHEN** a caller below local reach records feedback with the same
-  idempotency key
-- **THEN** the call is refused with the fixed answer, the answer carries
-  no id, key or hash, and the raw records of both partitions are
-  unchanged
-
-#### Scenario: A keyed call while the private ledger cannot be read in full is refused
-
-- **GIVEN** a store-only machine whose `private` ledger shard cannot be
-  read
-- **WHEN** a caller below local reach makes a checkpoint call, which
-  carries an idempotency key
-- **THEN** the call is refused with the fixed answer and nothing is
-  written, and the same call at local reach answers as it does today
-
 ### Requirement: A derived label below local reach comes only from what the caller may read
 
 A label, title or name that an answer below local reach shows for a node
@@ -1697,3 +1582,85 @@ its lock in every mode (scenarios below).
 - **WHEN** this writer upserts the entity with the alias C
 - **THEN** the page holds both B and C (the one change of this release
   on a machine that has not switched)
+
+### Requirement: A caller that names no folder has no pinned note
+
+A pinned note belongs to the project of the caller's folder, and a caller
+below local reach or over HTTP names no folder of this machine. Its pinned
+read SHALL answer that there is no note and SHALL NOT read, name or count
+one; it may still say that a shared note of an earlier version is kept, and
+nothing of its text. Its pinned write SHALL be refused with that reason, the same whatever
+either partition holds, and SHALL write nothing.
+
+#### Scenario: A remote pinned read returns no note
+
+- **GIVEN** a store-only machine whose project note a local caller set, in
+  `private` or in `shared`
+- **WHEN** a caller below local reach reads the pinned context, or the
+  session context that embeds it
+- **THEN** the answer carries no note, its text and its project's name
+  included, and a local read in the project still returns it
+
+#### Scenario: A remote pinned write is refused
+
+- **GIVEN** a store-only machine, whether or not one of its partitions
+  holds a pinned note, a clear or an unread row
+- **WHEN** a caller below local reach writes, appends to or clears the
+  pinned context, or applies a batch of operations to it
+- **THEN** the call is refused before any operation reads a text, with the
+  same answer each time, which says that the connection names no folder
+  and how to pin the note on this machine, and the raw records of both
+  partitions are unchanged
+
+#### Scenario: A client over HTTP on this machine
+
+- **GIVEN** a server started in the folder of a project that holds a note
+- **WHEN** a client reads or writes the pinned context over HTTP
+- **THEN** it gets no note and its write is refused, since the server's
+  folder is not the client's
+
+### Requirement: The receipt ledger follows the lane rule below local reach
+
+Below local reach a `private` row of the receipt ledger SHALL NOT be read,
+named or written over. A keyed call's receipt SHALL lie with its records;
+a keyed call meeting a `private` receipt (its own too) or a `private`
+ledger that may miss a row SHALL get the fixed answer.
+
+#### Scenario: A remote checkpoint retry that meets a private receipt is refused
+
+- **GIVEN** a session checkpoint whose idempotency receipt is held in
+  `private`
+- **WHEN** a caller below local reach retries a checkpoint with the same
+  session id, with the same payload or another
+- **THEN** the call is refused with the fixed answer, the answer carries
+  no signal id, summary id, key or hash, and the raw records of both
+  partitions are unchanged
+
+#### Scenario: A remote checkpoint retry against its own private receipt is refused
+
+- **GIVEN** a store-only machine holding `private`, and a session
+  checkpoint a caller below local reach made whose signal carries a
+  private region, so its signal and its receipt are held in `private`
+- **WHEN** the same caller retries the checkpoint with the same session id
+  and the same payload
+- **THEN** the retry is refused with the fixed answer, the raw records of
+  both partitions are unchanged by the retry, and the first call's signal
+  is the only signal of that checkpoint
+
+#### Scenario: A remote feedback retry that meets a private receipt is refused
+
+- **GIVEN** a feedback call whose idempotency receipt is held in `private`
+- **WHEN** a caller below local reach records feedback with the same
+  idempotency key
+- **THEN** the call is refused with the fixed answer, the answer carries
+  no id, key or hash, and the raw records of both partitions are
+  unchanged
+
+#### Scenario: A keyed call while the private ledger cannot be read in full is refused
+
+- **GIVEN** a store-only machine whose `private` ledger shard cannot be
+  read
+- **WHEN** a caller below local reach makes a checkpoint call, which
+  carries an idempotency key
+- **THEN** the call is refused with the fixed answer and nothing is
+  written, and the same call at local reach answers as it does today

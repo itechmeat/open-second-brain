@@ -25,6 +25,7 @@ import {
 import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../../src/core/store/constants.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { toolProfilePrice } from "../../../src/core/text/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { brainTreeDigest, partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 
@@ -485,6 +486,30 @@ describe("key classification and value validation (both modes)", () => {
       );
       expect(field.code).toBe("device_setting");
       expect(field.configKey).toBe("brain_decision_model_provider");
+    });
+
+    test(`${mode}: the profile \`working\` is answered with its price, for this value alone`, () => {
+      env = make();
+      const answer = (name: string, value: unknown): string =>
+        errorOf(() =>
+          setBrainSetting(
+            {
+              configPath: defaultConfigPath(),
+              forgetDreamOwnerCheck: () => {},
+              vault: env!.vault,
+              authority: "human",
+              agent: "t",
+            },
+            name,
+            value,
+          ),
+        ).message;
+      const price = toolProfilePrice("working")!;
+      const chosen = answer("install.tool_profile", "working");
+      expect(chosen).toContain('`brain_install_tool_profile: "working"`');
+      expect(chosen).toEndWith(`. ${price}`);
+      expect(answer("install.tool_profile", "full")).not.toContain(price);
+      expect(answer("embeddings.sunset_model", "working")).not.toContain(price);
     });
 
     test(`${mode}: unknown keys, schema_version and a whole block are refused`, () => {

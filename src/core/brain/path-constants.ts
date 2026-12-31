@@ -380,6 +380,7 @@ export const BRAIN_STANDING_RULES_FILE = "standing-rules.md";
  */
 export const BRAIN_SCOPED_RULES_DIR = "standing-rules";
 export const BRAIN_PINNED_FILE = "pinned.md";
+export const BRAIN_PINNED_REL = posix.join(BRAIN_ROOT_REL, BRAIN_PINNED_FILE);
 /** Persisted claim-graph projection artifact (Belief lifecycle suite, A3). */
 export const BRAIN_CLAIM_GRAPH_FILE = "claim-graph.json";
 /** Persisted rollup-ladder counter ledger (knowledge-intake-and-consolidation, S3). */

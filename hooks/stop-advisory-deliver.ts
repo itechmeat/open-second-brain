@@ -28,6 +28,7 @@ import {
   resolveHygieneDigestEnabled,
   resolveQuoteCheckEnabled,
 } from "../src/core/config.ts";
+import { childSession } from "./lib/child-session.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import {
   stopAdvisoryHandsOver,
@@ -63,9 +64,11 @@ async function main(): Promise<void> {
   // A switch that cannot be read reads as its producer reads it: the
   // reminder stays on; the quote check and the digest fail on the same read
   // and hand nothing over, so they are not waited for.
-  if (stopGuardrailEnabled()) expected.push("stop-log-guardrail");
+  // In a declared child session the reminder and the digest say nothing.
+  const child = (await childSession()) !== null;
+  if (!child && stopGuardrailEnabled()) expected.push("stop-log-guardrail");
   if (switchOn(resolveQuoteCheckEnabled)) expected.push("answer-quote-check");
-  if (switchOn(resolveHygieneDigestEnabled) && !promptMemoryDeferred())
+  if (!child && switchOn(resolveHygieneDigestEnabled) && !promptMemoryDeferred())
     expected.push("hygiene-digest");
   if (expected.length === 0) return;
 

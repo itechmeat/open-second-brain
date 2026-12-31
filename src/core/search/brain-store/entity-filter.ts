@@ -33,6 +33,12 @@
  * One of which a part was replaced is shown, also while the index still
  * holds that part: what still holds must not be lost with it.
  *
+ * The pinned note of a project ends by itself, and a later one may follow it:
+ * only the one in force by this machine's clock at the time of the search is
+ * shown (`noteInForce`, which every reader of a note asks). That is asked
+ * here and not of what is kept of the store, which stands until a file of it
+ * changes: a date that passes changes none.
+ *
  * Records of a kind no fold reads (evidence, ledger rows) pass: no
  * tombstone, mark, approval or later version applies to them.
  */
@@ -40,7 +46,15 @@
 import type { Store } from "../store.ts";
 import { getRecord } from "../store/brain-records.ts";
 import { storeRecordVisibility, type StoreVisibility } from "./catch-up.ts";
-import { LOG_EVENT_KIND } from "../../store/constants.ts";
+import { BRAIN_PINNED_REL } from "../../brain/path-constants.ts";
+import { RECORDS_TABLE } from "../schema.ts";
+import {
+  LOG_EVENT_KIND,
+  PINNED_CLEAR_KIND,
+  PINNED_PROJECT_SET_KIND,
+  PINNED_SET_KIND,
+} from "../../store/constants.ts";
+import { noteInForce, PINNED_PROJECT_KINDS } from "../../store/fold-pinned.ts";
 import { STORE_PARTITIONS } from "../../store-engine/index.ts";
 import {
   isStoreRecordPath,
@@ -53,12 +67,40 @@ function recordIdOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+/** The slot of an open index that holds what its judges say of their own reads. */
+const SIGHT_SLOT = Symbol("store record sight");
+
+interface Sight {
+  /** Whether a record was judged that could not be seen whole. */
+  incomplete: boolean;
+  close(): void;
+}
+
+const sightOf = (index: Store): Sight =>
+  index.slot(SIGHT_SLOT, (): Sight => ({ incomplete: false, close() {} }));
+
+/**
+ * Whether a judge of `index` could not see a record it was asked about since
+ * the index was opened, which a search does for itself: the store, a file of
+ * it, the record or its row in the index was not to be read. The verdict may
+ * be another one at the next read, with nothing of the index changed, so an
+ * answer made from it must not be kept.
+ */
+export function judgedUnseen(index: Store): boolean {
+  return sightOf(index).incomplete;
+}
+
 /**
  * A judge of single store record paths over one index, reading the
  * store's visibility at most once: true for a path that is no store
- * record, and for a store record the ingest would hold.
+ * record, and for a store record the ingest would hold. A record it cannot
+ * see is noted ({@link judgedUnseen}).
  */
 export function storeRecordJudge(index: Store): (path: string) => boolean {
+  const unseen = (verdict: boolean): boolean => {
+    sightOf(index).incomplete = true;
+    return verdict;
+  };
   let visibility: StoreVisibility | null | undefined;
   const visible = (): StoreVisibility | null => {
     if (visibility !== undefined) return visibility;
@@ -80,12 +122,12 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
       stream = row.stream;
       documentId = row.documentId;
     } catch {
-      return false;
+      return unseen(false);
     }
     if (kind === LOG_EVENT_KIND) {
       const v = visible();
       // The entities a log event names are of the `events` stream.
-      if (v === null || v.gaps.has("events")) return false;
+      if (v === null || v.gaps.has("events")) return unseen(false);
       if (noForgottenRefs(v.hiddenRefs) || documentId === null) return true;
       try {
         const text = index
@@ -94,16 +136,21 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
           .join("\n");
         return !namesForgottenEntity(text, v.hiddenRefs);
       } catch {
-        return false;
+        return unseen(false);
       }
     }
     if (!isFoldInput(stream, kind)) return true;
     const v = visible();
-    if (v === null || (stream === "events" && v.gaps.has(stream))) return false;
+    if (v === null || (stream === "events" && v.gaps.has(stream))) return unseen(false);
     if (v.hidden.has(id)) return false;
     // The missing file may hold an undo: what the others replaced is not certain.
-    if (v.gaps.has(stream)) return true;
-    return v.known.has(id) && v.replaced.get(id) !== null;
+    if (v.gaps.has(stream)) return unseen(true);
+    if (!v.known.has(id)) return unseen(false);
+    if (v.replaced.get(id) === null) return false;
+    const note = v.notes.get(id);
+    if (note === undefined) return true;
+    const { winner, ended } = noteInForce(note);
+    return winner === id && !ended;
   };
 }
 
@@ -196,4 +243,70 @@ export function precomputedAnswerAdmitted(
   const shown = storeRecordJudge(index);
   for (const path of paths) if (!shown(path)) return false;
   return true;
+}
+
+/** The notes of the projects the index holds, by their shards of `events`: they have an index. */
+const PROJECT_NOTES_SQL =
+  `SELECT id FROM ${RECORDS_TABLE} WHERE kind = ? AND ` +
+  `(${STORE_PARTITIONS.map((one) => `shard GLOB '${one}/events/*'`).join(" OR ")})`;
+
+/** The ids of the notes of projects `index` holds, those no search shows any more included. */
+export function projectNotesHeld(index: Store): ReadonlyArray<string> {
+  return index
+    .brainRecordsConnection()
+    .query<{ readonly id: string }, [string]>(PROJECT_NOTES_SQL)
+    .all(PINNED_PROJECT_SET_KIND)
+    .map(({ id }) => id);
+}
+
+/**
+ * When the next note of a project ends that holds now (Unix ms); infinity when
+ * none does, and `null` when the store cannot say: a note the index holds, or
+ * a file that may hold one, is not to be read now. From the end on a later note
+ * may be found that no answer before it names, as from the return of the file
+ * on, and nothing of the index changes: what is kept of an answer must not
+ * outlive it. The store is asked only when the index holds such a note.
+ */
+export function nextNoteEnd(index: Store, now: number): number | null {
+  const held = projectNotesHeld(index);
+  if (held.length === 0) return Number.POSITIVE_INFINITY;
+  const store = index.indexedBrainStore();
+  const seen = store === null ? null : storeRecordVisibility(store);
+  if (seen === null || seen.gaps.has("events")) return null;
+  if (held.some((id) => !seen.known.has(id))) return null;
+  let next = Number.POSITIVE_INFINITY;
+  for (const note of new Set(seen.notes.values())) {
+    const { text, ended } = noteInForce(note, now);
+    if (text === null || ended) continue;
+    next = Math.min(next, Date.parse(text.expiresAt));
+  }
+  return next;
+}
+
+/** The kinds of the pinned notes, those of the projects and the shared one. */
+const PINNED_NOTE_KINDS: ReadonlySet<string> = new Set([
+  ...PINNED_PROJECT_KINDS,
+  PINNED_SET_KIND,
+  PINNED_CLEAR_KIND,
+]);
+
+/**
+ * Whether a document of `index` is a pinned note, by its path: a record of
+ * one of their kinds, or the page an earlier version keeps the shared one
+ * in. A search nobody asked for leaves them out (`withoutPinnedNotes`). A
+ * record that cannot be looked up counts as one: a note missed would reach a
+ * session of another project.
+ */
+export function pinnedNoteJudge(index: Store): (path: string) => boolean {
+  const db = index.brainRecordsConnection();
+  return (path) => {
+    if (!isStoreRecordPath(path)) return path === BRAIN_PINNED_REL;
+    try {
+      const row = getRecord(db, path.slice(path.lastIndexOf("/") + 1));
+      return row === null || PINNED_NOTE_KINDS.has(row.kind);
+    } catch {
+      sightOf(index).incomplete = true;
+      return true;
+    }
+  };
 }

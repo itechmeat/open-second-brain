@@ -746,8 +746,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "reads/writes Brain/pinned.md, a single Brain-authored scratchpad file, with no visibility " +
-      "check - the field would be meaningless on a file with exactly one owner-less instance. " +
+      "reads/writes the pinned note of the caller's own project, a register of the brain store " +
+      "with no visibility field: whose note it is follows from the caller's folder, and a remote " +
+      "caller names none, so it has no note. " +
       "Delivery shaping (delivery-trust, lane A): a READ of the scratchpad still fences the " +
       "body at remote reach through the shared delivery shaper (byte-identical at local, and " +
       "write acknowledgements stay byte-stable) - no visibility row, but no unfenced delivery " +

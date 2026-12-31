@@ -29,6 +29,7 @@
  * `false` rather than throwing, so the hooks stay fail-open.
  */
 
+import { parseQueue, type RegroundMarks } from "./reground-queue.ts";
 import { parseHookStamp, readHookStamp, updateHookState } from "./session-state.ts";
 
 export const LEDGER_KEY_RECALL = "o2b.recall_inject.injected";
@@ -524,6 +525,8 @@ export function beginInjectionEpoch(
     /** What each preference bullet delivered ({@link digestDeliveredText}). */
     readonly delivered?: Readonly<Record<string, DeliveredText>>;
     readonly regroundParts: ReadonlyArray<string>;
+    /** Whose text the parts are; a queue without marks is delivered to nobody. */
+    readonly regroundMarks?: RegroundMarks | null;
     readonly partCeilingChars: number;
   },
   nowMs: number = Date.now(),
@@ -554,6 +557,7 @@ export function beginInjectionEpoch(
             parts: [...input.regroundParts],
             next: 0,
             partCeilingChars: input.partCeilingChars,
+            ...(input.regroundMarks ? { marks: { ...input.regroundMarks } } : {}),
           },
         };
       }
@@ -562,6 +566,31 @@ export function beginInjectionEpoch(
     { nowMs },
   );
   return outcome.status === "ok";
+}
+
+/**
+ * What the active stamp says once `dropped`, the parts of a queue that will
+ * reach nobody, are taken off it: the start recorded the text of every part
+ * before it sent the first. Neither digest arrived whole then, and a preference
+ * bullet counts only while the text recorded for it is not that of a dropped
+ * part, so the recall may show it and no quote is verified against it.
+ */
+function withoutDropped(
+  active: Record<string, unknown>,
+  dropped: ReadonlyArray<string>,
+): Record<string, unknown> {
+  const delivered = { ...(active["delivered"] as Record<string, DeliveredText> | undefined) };
+  const lost = new Set([LEDGER_PATH_ACTIVE_DIGEST, LEDGER_PATH_LESSONS_DIGEST]);
+  const gone = digestDeliveredText({ emittedText: dropped.join("\n") });
+  for (const [path, text] of Object.entries(gone)) {
+    const recorded = delivered[path];
+    const recordedText = typeof recorded === "object" ? recorded?.text : recorded;
+    if (recordedText !== undefined && recordedText !== text) continue;
+    lost.add(path);
+    delete delivered[path];
+  }
+  const paths = stringList(active["paths"]).filter((path) => !lost.has(path));
+  return { ...active, paths, delivered };
 }
 
 /** Result of {@link takeRegroundPart}. */
@@ -576,6 +605,10 @@ export type RegroundTake =
       readonly partCeilingChars: number;
     }
   | { readonly status: "empty" }
+  /** The parts belong to another project: they wait for an event from its folder. */
+  | { readonly status: "elsewhere" }
+  /** The queue was written by a version whose text is not delivered: it is gone, undelivered. */
+  | { readonly status: "outdated"; readonly epoch: string }
   | { readonly status: "busy" }
   | {
       readonly status: "failed";
@@ -583,28 +616,18 @@ export type RegroundTake =
       readonly epoch: string | null;
     };
 
+/** Whether a queue waits for this session: a lock-free read, asked before anything of the event's folder is. */
+export function regroundWaits(
+  vault: string,
+  sessionId: string,
+  nowMs: number = Date.now(),
+): boolean {
+  return readHookStamp(vault, sessionId, LEDGER_KEY_REGROUND, nowMs) !== null;
+}
+
 /** The `data` record of a live (unexpired) stamp in raw state, else `null`. */
 function liveData(raw: unknown, nowMs: number): Record<string, unknown> | null {
   return parseHookStamp(raw, nowMs)?.data ?? null;
-}
-
-/** A validated re-delivery queue. */
-interface RegroundQueue {
-  readonly epoch: string;
-  readonly parts: string[];
-  readonly next: number;
-  readonly partCeilingChars: number;
-}
-
-/** Parse a queue payload; `null` when any field is missing or malformed. */
-function parseQueue(data: Record<string, unknown> | null): RegroundQueue | null {
-  if (data === null) return null;
-  const { epoch, parts, next, partCeilingChars } = data;
-  if (typeof epoch !== "string") return null;
-  if (!Array.isArray(parts) || !parts.every((p) => typeof p === "string")) return null;
-  if (typeof next !== "number" || !Number.isInteger(next) || next < 0) return null;
-  if (typeof partCeilingChars !== "number" || !Number.isFinite(partCeilingChars)) return null;
-  return { epoch, parts: parts as string[], next, partCeilingChars };
 }
 
 /**
@@ -620,12 +643,19 @@ function parseQueue(data: Record<string, unknown> | null): RegroundQueue | null 
  * atomic write, so when that write fails, and so does the retry
  * active-inject makes after printing the whole payload, both old keys
  * survive with matching epochs and the following takes still hand out the
- * earlier SessionStart's remaining parts, one per event. A missing queue is
- * answered from a lock-free read, without taking the lock or writing.
+ * earlier SessionStart's remaining parts, one per event.
+ *
+ * `asks` are the marks of the folder the event came from. Parts made for
+ * another project stay queued: a session may leave its folder and come back.
+ * Parts made outside every project hold nothing of one and go anywhere. A
+ * queue without marks, or of another version, is deleted undelivered. A
+ * missing queue is answered from a lock-free read, without taking the lock or
+ * writing.
  */
 export function takeRegroundPart(
   vault: string,
   sessionId: string,
+  asks: RegroundMarks,
   nowMs: number = Date.now(),
 ): RegroundTake {
   const stamp = readHookStamp(vault, sessionId, LEDGER_KEY_REGROUND, nowMs);
@@ -639,6 +669,17 @@ export function takeRegroundPart(
       if (queue === null || queue.epoch !== activeEpoch || queue.next >= queue.parts.length) {
         delete state[LEDGER_KEY_REGROUND];
         return { state, result: { status: "empty" } };
+      }
+      const { marks } = queue;
+      if (marks === null || marks.version !== asks.version) {
+        delete state[LEDGER_KEY_REGROUND];
+        const stamp = parseHookStamp(state[LEDGER_KEY_ACTIVE], now)!;
+        const dropped = queue.parts.slice(queue.next);
+        state[LEDGER_KEY_ACTIVE] = { ...stamp, data: withoutDropped(stamp.data ?? {}, dropped) };
+        return { state, result: { status: "outdated", epoch: queue.epoch } };
+      }
+      if (marks.project !== null && marks.project !== asks.project) {
+        return { state, result: { status: "elsewhere" } };
       }
       const position = queue.next;
       if (position + 1 >= queue.parts.length) {

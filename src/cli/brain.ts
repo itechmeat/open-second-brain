@@ -382,6 +382,8 @@ export async function handleBrainSubcommand(
         return await (
           await import("./brain/verbs/post-compact-audit.ts")
         ).cmdBrainPostCompactAudit(rest);
+      case "pinned-note":
+        return await (await import("./brain/verbs/pinned-note.ts")).cmdBrainPinnedNote(rest);
       case "recall-telemetry":
         return await (
           await import("./brain/verbs/recall-telemetry.ts")

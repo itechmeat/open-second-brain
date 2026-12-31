@@ -51,6 +51,10 @@ export const loadAnswerQuoteCheckModes = (): Promise<
   Pick<typeof import("./quote-check-modes.ts"), "resolveAnswerQuoteCheckModes">
 > => import("./quote-check-modes.ts");
 
+/** Whether a launcher declared this session a child, and what a child is told of its report. */
+export const loadSessionRole = (): Promise<typeof import("./session-role.ts")> =>
+  import("./session-role.ts");
+
 /** The host of the commands of the pulse board. */
 export const loadPulseDispatcher = (): Promise<
   Pick<typeof import("./pulse-command.ts"), "pulseDispatcherHost">

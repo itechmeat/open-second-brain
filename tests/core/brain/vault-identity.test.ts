@@ -70,12 +70,6 @@ import {
   stagePendingSignal,
 } from "../../helpers/pending-signals.ts";
 import { setPinned } from "../../../src/core/delivery/pin.ts";
-import {
-  appendPinnedContext,
-  applyPinnedOperations,
-  clearPinnedContext,
-  writePinnedContext,
-} from "../../../src/core/delivery/pinned.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { appendPrefAudit } from "../../../src/core/rules/pref-audit.ts";
 import type { RecallResultSet, RecallRetriever } from "../../../src/core/search/index.ts";
@@ -617,18 +611,6 @@ describe("the guard fires on Brain write paths", () => {
         ),
     },
     {
-      name: "writePinnedContext",
-      write: (v) => void writePinnedContext(v, "guarded"),
-    },
-    {
-      name: "appendPinnedContext",
-      write: (v) => void appendPinnedContext(v, "guarded"),
-    },
-    {
-      name: "clearPinnedContext",
-      write: (v) => void clearPinnedContext(v),
-    },
-    {
       name: "writeExactState",
       write: (v) => void writeExactState(v, "guard-aspect", "value"),
     },
@@ -898,14 +880,6 @@ describe("the guard fires on Brain write paths", () => {
     },
 
     // ----- Unguarded writers inside modules counted as guarded ---------
-    //
-    // `brain_pinned_context` refused a mismatched vault in single-op
-    // mode and wrote to it in `operations` batch mode - same tool, same
-    // file, same call.
-    {
-      name: "applyPinnedOperations",
-      write: (v) => void applyPinnedOperations(v, [{ op: "write", content: "guarded" }]),
-    },
     {
       name: "confirmTension",
       seed: (v) => {

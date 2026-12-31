@@ -95,6 +95,18 @@ servers start with, both refuse every call that writes. The hooks go on
 recording the session, a nightly pass that starts from it goes on writing, and an agent with a shell can still run other commands
 ([what that does not stop](../docs/cli-reference.md#a-host-that-may-only-read)).
 
+## A session that works for another one
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child claude -p "<task>"
+```
+
+A session that starts this host headless to work for it sets the variable.
+The started session then gets the rules and a line about its report, no
+reminders, no pulse board, and only the tools for looking something up. Without the variable it is a main session. Whoever starts it
+arranges a reader for its report. The whole list, and the cases nothing
+covers: [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
+
 ## Update
 
 ```bash

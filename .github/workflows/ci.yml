@@ -345,6 +345,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # `tests/contract/released-store-2-7-1.test.ts` runs the code of that
+      # release beside this one; the checkout above brings no tag.
+      - name: Fetch the release the compatibility tests run
+        run: git fetch --no-tags --depth 1 origin refs/tags/v2.7.1:refs/tags/v2.7.1
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -818,6 +823,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # `tests/contract/released-store-2-7-1.test.ts` runs the code of that
+      # release beside this one; the checkout above brings no tag.
+      - name: Fetch the release the compatibility tests run
+        run: git fetch --no-tags --depth 1 origin refs/tags/v2.7.1:refs/tags/v2.7.1
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -1156,6 +1166,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # `tests/contract/released-store-2-7-1.test.ts` runs the code of that
+      # release beside this one; the checkout above brings no tag.
+      - name: Fetch the release the compatibility tests run
+        run: git fetch --no-tags --depth 1 origin refs/tags/v2.7.1:refs/tags/v2.7.1
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -1247,6 +1262,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # `tests/contract/released-store-2-7-1.test.ts` runs the code of that
+      # release beside this one; the checkout above brings no tag.
+      - name: Fetch the release the compatibility tests run
+        run: git fetch --no-tags --depth 1 origin refs/tags/v2.7.1:refs/tags/v2.7.1
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

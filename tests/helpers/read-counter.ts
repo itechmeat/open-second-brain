@@ -110,6 +110,12 @@ export function countOpens(ending: string, run: () => void): number {
   return count;
 }
 
+/** Name every file this process opens from now on to `tell`, for a preload. */
+export function tellOpens(tell: (path: string) => void): void {
+  installReadCounter(() => {});
+  opened = tell;
+}
+
 /** Count the reads of one run in this process; `counts` is final once `stop` ran. */
 export function countReads(): { readonly counts: ReadCounts; readonly stop: () => void } {
   const counts = emptyCounts();

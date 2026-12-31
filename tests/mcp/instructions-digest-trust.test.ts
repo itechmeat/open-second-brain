@@ -21,7 +21,7 @@ import {
   verifiedPrefixStats,
 } from "../../src/core/store/verified-prefixes.ts";
 import { workrunPath } from "../../src/core/dream/dream-workrun.ts";
-import { storeLogDays, withWholeLogReadPass } from "../../src/core/audit/log-days.ts";
+import { logReadStats, storeLogDays, withWholeLogReadPass } from "../../src/core/audit/log-days.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
@@ -90,8 +90,10 @@ function call(e: StoreEnv): {
   readonly text: string;
   readonly trusted: number;
   readonly verified: number;
+  readonly logReads: number;
 } {
   const before = verifiedPrefixStats();
+  const reads = logReadStats().storeReads;
   const text = instructions(e);
   expect(trustsVerifiedPrefixes()).toBe(false);
   const after = verifiedPrefixStats();
@@ -99,11 +101,12 @@ function call(e: StoreEnv): {
     text,
     trusted: after.trustedLines - before.trustedLines,
     verified: after.verifiedLines - before.verifiedLines,
+    logReads: logReadStats().storeReads - reads,
   };
 }
 
 describe("buildInstructions under the scoped verified-prefix trust", () => {
-  test("the cold call persists what it verified: the next call trusts it with no manual warm-up", () => {
+  test("the cold call persists what it verified: the next call checks no line again, with no manual warm-up", () => {
     const e = digestVault();
     // Cold: this process loaded no memory, so every line is verified in
     // the scope, which writes what it verified when it returns.
@@ -116,8 +119,11 @@ describe("buildInstructions under the scoped verified-prefix trust", () => {
     resetVerifiedPrefixesForTests();
     const warm = call(e);
     expect(warm.text).toBe(cold.text);
-    expect(warm.trusted).toBe(cold.verified);
+    // The line comes from what those verified prefixes yielded: the log
+    // is not read as a whole, so no line is checked and none is trusted.
     expect(warm.verified).toBe(0);
+    expect(warm.trusted).toBe(0);
+    expect(warm.logReads).toBe(0);
   });
 
   test("the hook-written memory: the warm read trusts it, and trust is off after", async () => {

@@ -4,13 +4,14 @@
  *
  * When `log_catchup_enabled` resolves on (env
  * `OPEN_SECOND_BRAIN_LOG_CATCHUP_ENABLED`, else the `log_catchup_enabled`
- * config key; default OFF), hands the agent the `Brain/log` lines OTHER
- * agents appended since the lane's last look on this device: the newest
- * {@link LOG_CATCHUP_MAX_LINES} lines as one fenced `additionalContext`
- * block, plus a count of older ones, every line attributed to the agent
- * that wrote it. The shared job logbook is the point - agents working
- * the same vault through different runtimes see each other's narrative
- * milestones at session start without anyone polling the log mid-turn.
+ * config key; default OFF) and the session is no child, hands the agent the
+ * `Brain/log` lines OTHER agents appended since the lane's last look on this
+ * device: the newest {@link LOG_CATCHUP_MAX_LINES} lines as one fenced
+ * `additionalContext` block, plus a count of older ones, every line
+ * attributed to the agent that wrote it. The shared job logbook is the point -
+ * agents working the same vault through different runtimes see each other's
+ * narrative milestones at session start without anyone polling the log
+ * mid-turn.
  *
  * Identity. The hook payload carries no agent name, so "me" resolves the
  * same way every Brain writer does: the config-resolved agent name, and
@@ -76,6 +77,7 @@ import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { logDaysWithDevices } from "../src/core/audit/log-days.ts";
 import { isStoreOnly } from "../src/core/store/store-only.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { childSession } from "./lib/child-session.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** `origin` label stamped on the catch-up block's untrusted-content fence. */
@@ -230,6 +232,8 @@ async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
   if (!logCatchupEnabled() || promptMemoryDeferred()) return;
+  // A child reports to the session that started it: this lane is the owner's.
+  if ((await childSession()) !== null) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {
@@ -246,6 +250,8 @@ async function main(): Promise<void> {
         : "SessionStart";
     // Default-closed: only an additionalContext-eligible event may emit.
     if (!isContextEventName(hookEventName)) return;
+    // A compaction inside a subagent: the lane speaks to the main session.
+    if (typeof payload.agent_id === "string" && payload.agent_id.length > 0) return;
     const { LOG_CATCHUP_MAX_CHARS, LOG_CATCHUP_MAX_LINES } = await openPolicy({
       vault: null,
       configPath: "unused",

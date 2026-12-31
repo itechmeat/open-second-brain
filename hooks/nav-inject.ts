@@ -36,6 +36,7 @@ import {
   NAV_TIER_CADENCE_MINUTES_DEFAULT,
   type NavInjectDecision,
 } from "../src/core/delivery/nav-inject.ts";
+import { childSession } from "./lib/child-session.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookStamp, writeHookStamp } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -76,6 +77,7 @@ async function main(): Promise<void> {
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
   if (!resolveNavTierEnabled() || promptMemoryDeferred()) return;
+  if ((await childSession()) !== null) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {

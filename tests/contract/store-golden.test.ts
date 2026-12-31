@@ -28,6 +28,7 @@ import {
 } from "../../scripts/store-golden.ts";
 import { REPO_ROOT } from "../../scripts/surface-snapshot.ts";
 import { STORE_STREAMS } from "../../src/core/store-engine/index.ts";
+import { PINNED_PROJECT_SET_KIND } from "../../src/core/store/constants.ts";
 import { readShard } from "../../src/core/store/reader.ts";
 import { parseArchive } from "../helpers/tree-archive.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -149,15 +150,20 @@ describe("the golden store", () => {
   );
 
   test(
-    "no project is recorded",
+    "no project is recorded but the one a pinned note belongs to",
     async () => {
       const { run } = await observedRun();
       for (const [path, bytes] of parseArchive(run.text).files) {
         if (!path.endsWith(".jsonl")) continue;
         for (const line of bytes.toString("utf8").split("\n")) {
           if (line === "") continue;
-          const body = (JSON.parse(line) as { body: Record<string, unknown> }).body;
-          expect(Object.keys(body), path).not.toContain("project");
+          const { kind, body } = JSON.parse(line) as {
+            kind: string;
+            body: Record<string, unknown>;
+          };
+          if (kind !== PINNED_PROJECT_SET_KIND) {
+            expect(Object.keys(body), path).not.toContain("project");
+          }
           expect(Object.keys(body), path).not.toContain("session");
         }
       }

@@ -56,6 +56,7 @@ export {
   loadPermissionWarnings,
   loadPulseDispatcher,
   loadSecretInvocation,
+  loadSessionRole,
   loadVaultPathField,
 } from "./load-permission-warnings.ts";
 export { restrictToOwner } from "./owner-acl.ts";

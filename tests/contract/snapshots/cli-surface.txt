@@ -1406,6 +1406,14 @@ brain redaction check
   summary Show what the list hides in a text
   flag --config string
   flag --json boolean
+brain pinned-note
+  summary Show the pinned note of this project, or the shared one of an earlier version
+  flag --json boolean inherited
+brain pinned-note show
+  summary Print the note; --shared prints the one of an earlier version
+  flag --shared boolean
+  flag --vault string
+  flag --json boolean
 decision-model
   summary Inspect the optional decision-model feature (off unless enabled with a key)
   flag --json boolean inherited

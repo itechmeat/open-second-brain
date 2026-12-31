@@ -25,8 +25,8 @@ mechanics are in [`how-it-works.md`](how-it-works.md).
    Pi and OpenClaw start no session there, so a machine with only these
    hosts runs it with `o2b dream run`: [dream](dream.md).
 4. **Deliver.** A session starts with a digest of the confirmed rules
-   (scope and confidence), recent retirements, the heads of the project's
-   live topics and the pinned context; hosts without a session hook read
+   that fit its project (scope and confidence), recent retirements, the heads of the project's
+   live topics and its pinned note; hosts without a session hook read
    the same through `brain_context`: [active preferences injection](how-it-works.md#active-preferences-injection).
 5. **Read and correct.** The human view renders plain Markdown pages
    into a folder you choose: `about-me.md` (only who you are, the rules

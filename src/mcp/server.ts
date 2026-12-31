@@ -51,7 +51,7 @@ import { rememberPackagePaths, StaleServerGuard } from "./stale-server.ts";
 import { assertNoCallerSuppliedReach } from "./reach-refusal.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { configuredVaultMissing, servedVault, type ServedVault } from "../core/store/store-only.ts";
-import { buildInstructions } from "./instructions.ts";
+import { buildInstructions, childInstructions } from "./instructions.ts";
 import { MCPError, PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION } from "./protocol.ts";
 import {
   INTERNAL_ERROR,
@@ -170,10 +170,12 @@ export interface MCPServerRuntimeOptions {
    * The working folder the outdated-server guard judges the installed
    * version for (`stale-server.ts`); {@link workspaceDir} when absent. The
    * shell bridge `o2b tool-call` sets it to its shell's folder for every
-   * tool, while only `brain_pulse` also gets that folder as
-   * {@link workspaceDir} (change stale-session-after-update, design D7.3).
+   * tool, while only the tools it names as needing one also get that folder
+   * as {@link workspaceDir} (change stale-session-after-update, design D7.3).
    */
   readonly guardWorkspaceDir?: string;
+  /** See `TransportRuntime.callerFolderUnknown` (`src/core/serving/transport-contract.ts`). */
+  readonly callerFolderUnknown?: true;
   /**
    * Run id grouping this process's preview artifacts under
    * `Brain/.artifacts/<run-id>/`. Defaults to a per-process id;
@@ -274,6 +276,8 @@ export class MCPServer {
   readonly reach: TransportReach;
   /** Launch-time scope sources for the scoped standing rules. */
   private readonly ruleScope: RuleScopeSources;
+  /** The launch folder where it is the caller's (`TransportRuntime.callerFolderUnknown`). */
+  private readonly callerFolder: string | null;
   /**
    * The machine config read at construction (`null`: unreadable), kept for
    * the dream day check so the closed-day path reads only its record.
@@ -324,6 +328,10 @@ export class MCPServer {
       workspaceDir: runtimeOpts.workspaceDir ?? null,
       harness: resolveHarnessScope(runtimeOpts.harness, runtimeOpts.hostTarget),
     });
+    this.callerFolder =
+      this.reach === TRANSPORT_REACH.local && runtimeOpts.callerFolderUnknown !== true
+        ? this.ruleScope.workspaceDir
+        : null;
     const runId = runtimeOpts.artifactRunId ?? `run-${process.pid}-${Date.now().toString(36)}`;
     this.artifactStore = new ArtifactStore({
       // A server with no vault keeps its payloads in this machine's
@@ -464,6 +472,7 @@ export class MCPServer {
       artifactStore: this.artifactStoreFor(served),
       reach: this.reach,
       ruleScope: this.ruleScope,
+      callerFolder: this.callerFolder,
       // Present only when a transport minted one: the two nulls (no
       // credential, no identity) stay spelled as absence, and a
       // hand-built context keeps its validity.
@@ -857,16 +866,16 @@ export class MCPServer {
     // product here. Its note names device and agent names, so it is shown
     // at local reach only. A caller that may only read starts no pass and
     // gets the sentence that says what it may do instead.
-    // With the prompt memory deferred the check still runs, and its note is
-    // not taken, so an ordinary session shows it.
-    const deferred = promptMemoryDeferred();
+    // With the prompt memory deferred, and in a declared child session, it still runs; the note stays.
+    const { report } = await this.shownSurface();
+    const child = promptMemoryDeferred() ? null : await childInstructions(identity, report);
+    const deferred = child !== null || promptMemoryDeferred();
     const readOnly = this.onlyReads(requestIdentity);
     const dayNote = readOnly
       ? null
       : await this.checkDreamDay(!deferred && this.reach === TRANSPORT_REACH.local, false);
-    if (deferred) return answer;
+    if (deferred) return child === null ? answer : { ...answer, instructions: child };
     const note = readOnly ? await this.readOnlyNote() : dayNote;
-    const { report } = await this.shownSurface();
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
@@ -876,12 +885,12 @@ export class MCPServer {
         ? { boardSource: await boardStoreSource(this.configPath ?? undefined) }
         : {}),
       scope: this.scope,
-      // Computed once and held on the instance, so the handshake states
-      // what this runtime actually left callable without evaluating the
-      // window a second time.
+      // Computed once and held on the instance: what this runtime left
+      // callable, without evaluating the window a second time.
       capabilities: report,
       reach: this.reach,
       purpose: this.purposeFor(requestIdentity),
+      harness: this.ruleScope.harness,
     });
     // A host may cut the text at its end, so for a caller that only reads this
     // sentence stands first, before the identity, the purpose of the vault and

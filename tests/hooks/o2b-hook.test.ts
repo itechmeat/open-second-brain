@@ -23,6 +23,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+import { LARGE_INPUT, Machine, OFF_CASES, SWITCHES } from "./fixtures/off-hook-cases.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -152,5 +154,69 @@ describe.skipIf(process.platform === "win32")("o2b-hook resilience", () => {
     const r = runHook(link, ["probe"], { CLAUDE_PLUGIN_ROOT: newRoot });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("PROBE_OK:probe");
+  });
+});
+
+const mkTemp = tempDirs();
+
+describe.skipIf(process.platform === "win32")("o2b-hook and a feature that is off", () => {
+  for (const names of SWITCHES) {
+    for (const { title, started, prepare, skip } of OFF_CASES) {
+      test.skipIf(skip === true)(
+        `${names.hook}, ${title}: ${started ? "started" : "left out"}`,
+        () => {
+          const machine = new Machine(mkTemp("o2b-off-"));
+          try {
+            const run = machine.launch(names.hook, prepare(machine, names));
+            expect(run).toEqual({ started, said: "" });
+          } finally {
+            machine.release();
+          }
+        },
+      );
+    }
+  }
+
+  test("the input of a hook that is left out is read to its end", async () => {
+    for (const { hook } of SWITCHES) {
+      const machine = new Machine(mkTemp("o2b-off-"));
+      for (const env of [{}, machine.withoutTimeout()]) {
+        const run = await machine.take(hook, LARGE_INPUT, "ended", env);
+        expect(run).toEqual({ code: 0, failed: [] });
+      }
+      expect(machine.launch(hook, {}).started).toBe(false);
+    }
+  });
+
+  test("an input that is left open is waited for a few seconds at most", async () => {
+    const { hook } = SWITCHES[0]!;
+    const machine = new Machine(mkTemp("o2b-off-"));
+    for (const [input, env] of [
+      ["{}", {}],
+      [LARGE_INPUT, {}],
+      [LARGE_INPUT, machine.withoutTimeout()],
+    ] as const) {
+      const began = performance.now();
+      const run = await machine.take(hook, input, "open", env);
+      expect(run).toEqual({ code: 0, failed: [] });
+      expect(performance.now() - began).toBeLessThan(10_000);
+    }
+  }, 30_000);
+
+  test("a terminal is not waited for", async () => {
+    const began = performance.now();
+    expect(await new Machine(mkTemp("o2b-off-")).atTerminal(SWITCHES[0]!.hook)).toBe(0);
+    expect(performance.now() - began).toBeLessThan(2500);
+  }, 30_000);
+
+  test("a home folder nobody names starts the hook", () => {
+    const run = new Machine(mkTemp("o2b-off-")).launch("pretool-orient", { HOME: "" });
+    expect(run.started).toBe(true);
+  });
+
+  test("every other hook is started", () => {
+    for (const hook of ["post-write-reminder", "recall-inject", "gap-agenda"]) {
+      expect(new Machine(mkTemp("o2b-off-")).launch(hook, {}).started).toBe(true);
+    }
   });
 });

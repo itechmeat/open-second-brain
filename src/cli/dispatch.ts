@@ -30,7 +30,7 @@ import {
   type HttpServerHandle,
   type McpLaunch,
   mcpTokenMinted,
-  resolveToolProfile,
+  resolveLaunchProfile,
   type RuntimeCapabilityWindow,
   TOOL_SCOPE,
   TOOL_SCOPES,
@@ -875,12 +875,11 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
     results.push(await checkMachineCommands(vault, config));
-    // The shared MCP process: the mode a session takes, the process, the
-    // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
-    const { checkSharedMcp, networkMcpResults } = await import("./shared-doctor.ts");
+    // The shared MCP process and the role; outside `doctor()` for the same reason.
+    const sessionDoctor = await import("./shared-doctor.ts");
     const sharedModule = await import("./mcp-shared.ts");
     results.push(
-      await checkSharedMcp(
+      await sessionDoctor.checkSharedMcp(
         { configPath: config, env: process.env },
         {
           control: sharedModule.control,
@@ -889,7 +888,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         },
       ),
     );
-    results.push(...(await networkMcpResults(processDirsEnv())));
+    results.push(...(await sessionDoctor.networkMcpResults(processDirsEnv())));
+    results.push(await sessionDoctor.checkSessionRole(process.env));
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
@@ -1630,18 +1630,20 @@ export async function resolveMcpLaunch(
   // choice is made below the entry units and loads no tool registration;
   // a windowed profile's window stays named until the tool surface
   // expands it (`evaluateToolSurface`).
-  const profileName =
-    (flags["tool-profile"] as string | undefined) ?? resolveMcpToolProfile(config);
   const explicitWindow = parseCapabilityWindow(flags);
-  const surface = resolveToolProfile({
-    profileName,
+  const surface = await resolveLaunchProfile({
+    profileName: flags["tool-profile"] as string | undefined,
+    configuredProfile: () => resolveMcpToolProfile(config),
+    // Only a registration `o2b install` wrote names its target.
+    installed: hostTarget !== undefined,
+    ...(harness !== undefined ? { harness } : {}),
     ...(explicitScope !== undefined ? { explicitScope } : {}),
     ...(explicitWindow !== undefined ? { explicitWindow } : {}),
   });
   if (surface.unknownProfile !== undefined) {
     err(
       `o2b mcp: unknown tool profile "${surface.unknownProfile}" ` +
-        `(from ${flags["tool-profile"] !== undefined ? "--tool-profile" : "mcp_tool_profile / OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"}); ` +
+        `(from ${surface.unknownProfile === (flags["tool-profile"] as string | undefined)?.trim() ? "--tool-profile" : "mcp_tool_profile / OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"}); ` +
         `refusing to start rather than serve the full surface ` +
         `(known: ${toolProfileNames().join(", ")})\n`,
     );
@@ -2171,6 +2173,20 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   return returnCode;
 }
 
+/**
+ * The tools `o2b tool-call` runs for the project of the shell's folder:
+ * `brain_pulse`, so a session whose own server refuses writes still raises
+ * what it needs from the owner in its project (change
+ * stale-session-after-update, design D7.3), and `brain_pinned_context`,
+ * whose note belongs to a project, and `brain_context`, which answers for one
+ * (change lighter-faster-context, D13 and D14).
+ */
+const FOLDER_TOOLS: ReadonlySet<string> = new Set([
+  "brain_pulse",
+  "brain_pinned_context",
+  "brain_context",
+]);
+
 async function cmdToolCall(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
@@ -2218,11 +2234,9 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   // does - and for the same reason: filesystem-equivalent access is
   // already held before the first argument is parsed. The outdated-server
   // guard judges the version installed for the shell's working folder for
-  // every tool, as a server started in that folder would; `brain_pulse`
-  // alone also gets the folder as the caller's (change
-  // stale-session-after-update, design D7.3): a session whose own server
-  // refuses writes still raises what it needs from the owner in its
-  // project, and every other tool keeps running with no working folder.
+  // every tool, as a server started in that folder would; the tools of
+  // FOLDER_TOOLS also get the folder as the caller's, and every other tool
+  // keeps running with no working folder.
   const shellFolder = process.cwd();
   const server = new MCPServer(
     { vault, configPath: config },
@@ -2231,7 +2245,7 @@ async function cmdToolCall(argv: string[]): Promise<number> {
       guardWorkspaceDir: shellFolder,
       // The bridge would be the way round a server that only reads.
       readOnly: readOnlyByEnvironment(),
-      ...(toolName === "brain_pulse" ? { workspaceDir: shellFolder } : {}),
+      ...(FOLDER_TOOLS.has(toolName) ? { workspaceDir: shellFolder } : {}),
     },
   );
   try {

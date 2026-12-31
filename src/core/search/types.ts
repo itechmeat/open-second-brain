@@ -1468,6 +1468,14 @@ export interface SearchOptions {
    * returns the heuristic order and is never written to the query cache.
    */
   readonly skipDecisionModelRerank?: boolean;
+  /**
+   * Leave the pinned notes out, of every project and the shared one of an
+   * earlier version (change lighter-faster-context, design D14). Set by
+   * every caller that searches without the user or the agent having asked
+   * for a text: a note pinned in one project reaches a session of another
+   * through no search but an explicit one.
+   */
+  readonly withoutPinnedNotes?: boolean;
 }
 
 /**

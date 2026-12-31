@@ -157,6 +157,13 @@ describe("recall-inject hook: per-session dedupe", () => {
     expect(brief(await runHook(SESSION))).toContain("notes/schedule.md");
   });
 
+  test("in a child session nothing is injected; another value of the role changes nothing", async () => {
+    const child = await runHook(SESSION, { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" });
+    expect(child).toEqual({ stdout: "", exit: 0 });
+    const main = await runHook(SESSION, { OPEN_SECOND_BRAIN_SESSION_ROLE: "main" });
+    expect(brief(main)).toContain("notes/schedule.md");
+  });
+
   test("a ledger write that fails after stdout is named on the audit line", async () => {
     // A fresh lockfile reads as a live holder, so the post-stdout record
     // gives up after its bounded retry while the read still succeeds.

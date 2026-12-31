@@ -17,6 +17,13 @@ export interface RuntimeCapabilityWindow {
    * still carries it unexpanded.
    */
   readonly registeredWindow?: string;
+  /**
+   * Tools outside the allowed ones that the host's own plugin calls: they
+   * answer a call, and the list and the report hold them as withheld.
+   */
+  readonly unlistedTools?: ReadonlyArray<string>;
+  /** How an agent reaches a tool this window withholds; absent: nothing is said. */
+  readonly withheldRemedy?: string;
   readonly disabledTools?: ReadonlyArray<string>;
   readonly maxTools?: number;
 }

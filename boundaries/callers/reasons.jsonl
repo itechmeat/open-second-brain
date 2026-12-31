@@ -67,9 +67,6 @@
 {"file":"hooks/recall-inject.ts","target":"src/core/runtime/owner-acl.ts","reason":"room","route":"hooks/recall-inject.ts","basis":"computed"}
 {"file":"hooks/recall-inject.ts","target":"src/core/runtime/platform-dirs.ts","reason":"room","route":"hooks/recall-inject.ts","basis":"computed"}
 {"file":"hooks/session-capture.ts","target":"src/core/maintenance/o2b-command.ts","reason":"room","route":"hooks/session-capture.ts","basis":"computed"}
-{"file":"hooks/subagent-inject.ts","target":"src/core/rules/scoped-rules.ts","reason":"room","route":"hooks/subagent-inject.ts","basis":"computed"}
-{"file":"hooks/subagent-inject.ts","target":"src/core/rules/standing-rules.ts","reason":"room","route":"hooks/subagent-inject.ts","basis":"computed"}
-{"file":"hooks/subagent-inject.ts","target":"src/core/runtime/platform-dirs.ts","reason":"room","route":"hooks/subagent-inject.ts","basis":"computed"}
 {"file":"hooks/view-render.ts","target":"src/core/maintenance/pulse-operations.ts","reason":"room","route":"hooks/view-render.ts","basis":"computed"}
 {"file":"hooks/view-render.ts","target":"src/core/maintenance/view-pass-steps.ts","reason":"room","route":"hooks/view-render.ts","basis":"computed"}
 {"file":"src/cli/aider.ts","target":"src/core/install/adapters/aider-wrapper.ts","reason":"room","route":"src/cli/aider.ts","basis":"computed"}

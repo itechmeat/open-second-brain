@@ -31,7 +31,7 @@ o2b doctor                    Run vault + adapter checks
 o2b index                     Rebuild the Markdown page index, `Brain/_INDEX.md`. A vault without a `Brain/` folder keeps its brain in the store and gets no index file: the command writes nothing, says so and exits 0
 o2b export-config             Write a redacted config snapshot
 o2b secrets list|status       Inspect $secret:NAME references without printing values; `--vault <path>` joins that vault's custody store (names and availability only, never a decrypt; without the flag both commands are byte-identical to the store-less report)
-o2b mcp                       Run the MCP tool server (stdio by default; --transport http binds loopback, and a credential - a key, --api-key or, kept out of the process list, OPEN_SECOND_BRAIN_MCP_API_KEY, or a non-empty per-agent token map from `o2b mcp token mint` - is required only for a non-loopback --host); a token-matched request authenticates as that token's agent for the request, the shared key keeps the process identity, and `mcp_tokens_required` / OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED (default false) refuses credential-less requests while a non-empty token map exists; --scope full|writer|catalog, --read-only (every call that writes is refused; see "A server that only reads" in docs/mcp.md), --tool-profile full|writer|catalog|recall|minimal (an unknown profile exits 2 rather than serving the full surface), --host-target <runtime>, --harness <id>, --probe, --allow-tool, --disable-tool, --max-tools
+o2b mcp                       Run the MCP tool server (stdio by default; --transport http binds loopback, and a credential - a key, --api-key or, kept out of the process list, OPEN_SECOND_BRAIN_MCP_API_KEY, or a non-empty per-agent token map from `o2b mcp token mint` - is required only for a non-loopback --host); a token-matched request authenticates as that token's agent for the request, the shared key keeps the process identity, and `mcp_tokens_required` / OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED (default false) refuses credential-less requests while a non-empty token map exists; --scope full|writer|catalog, --read-only (every call that writes is refused; see "A server that only reads" in docs/mcp.md), --tool-profile full|writer|catalog|recall|minimal|working (an unknown profile exits 2 rather than serving the full surface), --host-target <runtime>, --harness <id>, --probe, --allow-tool, --disable-tool, --max-tools
 o2b state status|migrate|rollback
                               Inventory the state this vault holds, move it to another directory, or put it back (see "State surfaces" below)
 o2b store init                Create the brain store once, on the first machine: both partitions with one store id, or --partitions shared for a machine that must not hold private records; refuses an existing store (exit 1), completes a half-created one with its own store id, and refuses a partition folder that holds store files without store.json; --config, --json (see "Brain store dual writes" in how-it-works.md)
@@ -89,7 +89,7 @@ o2b topic archive <topic>     Close a topic: its status becomes closed
 o2b topic undo <record>       Undo one topic record by its id
 o2b topic record <topic> <decision|open-question|log-entry|milestone|question-resolved|milestone-done> [--text <text>] [--class <class>] [--reason <text>] [--item <id>] [--question <id>] [--answer <text>] [--milestone <id>] [--evidence <text>] [--owner <topic>] [--as-human]
                               Record a decision, an open question, a log entry, a milestone, a resolved question or a done milestone on a topic. It writes with agent authority unless `--as-human`; every other topic verb writes as the person who runs it. Every topic verb takes `--config <file>` and `--json`, exits 1 when the action is refused and 2 on a usage error
-o2b tool-call                 Invoke an MCP tool handler from the CLI: `o2b tool-call <tool> [--tool-arg key=value]... [--vault <path>]`, each value read as JSON first, else as text, a later key over an earlier one. `brain_pulse` alone runs with the shell's working folder as the caller's folder and the session `OPEN_SECOND_BRAIN_SESSION_ID` names, so a raise from a project folder lands in that project (the way a session whose own server answers `server_outdated` still reaches the owner); every other tool runs with no caller's folder. For every tool the outdated-server guard judges the version installed for the shell's working folder, as a server started there would. A subagent's or a child session's call of `brain_pulse` with `op` `write` is denied by the pulse write gate
+o2b tool-call                 Invoke an MCP tool handler from the CLI: `o2b tool-call <tool> [--tool-arg key=value]... [--vault <path>]`, each value read as JSON first, else as text, a later key over an earlier one. `brain_pulse` runs with the shell's working folder as the caller's folder and the session `OPEN_SECOND_BRAIN_SESSION_ID` names, so a raise from a project folder lands in that project (the way a session whose own server answers `server_outdated` still reaches the owner); `brain_pinned_context` and `brain_context` run with that folder too, so the first reads and writes the note of its project and the second answers with that project's rules; every other tool runs with no caller's folder. For every tool the outdated-server guard judges the version installed for the shell's working folder, as a server started there would. A subagent's or a child session's call of `brain_pulse` with `op` `write` is denied by the pulse write gate
 o2b version                   Print the installed Open Second Brain version; --version is a synonym
 o2b help --json               Print the command/flag manifest as JSON
 o2b completions --shell zsh   Print completions for bash|zsh|fish|elvish|nushell|powershell
@@ -370,6 +370,14 @@ launcher folder in place, says so and exits 1.
 per name with `moved`, `unchanged`, `skipped` or `refused` and its `target`)
 and `reason`. The outcome never changes the exit code; `--dry-run` does not
 run the step and reports `null`.
+
+### The role of an agent session
+
+`o2b doctor` reports `session_role`: the variable
+`OPEN_SECOND_BRAIN_SESSION_ROLE=child`, which declares an agent session that
+works for another one, what it changes, and what the current shell declares. It
+is never a fault. See [Sessions that work for another
+session](how-it-works.md#sessions-that-work-for-another-session).
 
 ### The automatic Brain upgrade check
 
@@ -751,7 +759,7 @@ settings that parameterise GENERATED output:
 
 ```yaml
 install:
-  tool_profile: catalog # full | writer | catalog | recall | minimal
+  tool_profile: catalog # full | writer | catalog | recall | minimal | working
   hook_timeout_seconds: 10 # 1..600; the generated Grok hook entry's cap
 ```
 
@@ -766,6 +774,9 @@ intent. Both bounds are hard errors at load, never clamped, because a
 clamped timeout is indistinguishable from one nobody set. Each key has a
 machine-local counterpart one tier down - `mcp_tool_profile` and
 `install_hook_timeout_seconds` in `config.yaml` - which the block outranks.
+Open Second Brain 2.7.1 and earlier refuse `working`: set `full` before you
+return to one of them, and keep it out of the `_brain.yaml` of a shared vault
+while a machine stays on one ([what refuses it](mcp.md#the-working-profile)).
 
 An **unreadable** `_brain.yaml` REFUSES rather than defaulting. An absent
 config is a vault with no settings to contradict; a malformed one is
@@ -881,6 +892,7 @@ o2b brain generation-reports  Record/list/summarise opt-in inbound LLM generatio
 o2b brain context-presets     Show/suggest/diff read-only context budget presets (since v0.29.0)
 o2b brain pre-compact-extract Extract decision/commitment/outcome/rule/open-question continuity records from bounded text (since v0.29.0)
 o2b brain post-compact-audit  Audit pinned-anchor survival after a compaction and re-assert drifted anchors (gated by post_compact_survival_audit)
+o2b brain pinned-note        Show the pinned note of the project of the working folder; `--shared` shows the one of an earlier version
 o2b brain session-grep        Search imported session recall raw turns and summary nodes; --operation coverage selects whole-thread coverage under --char-budget (since v0.29.0; coverage since v1.82.0)
 o2b brain session-describe    Count raw turns and deterministic summary depths for one session recall DAG; --topics adds the adaptive topic-budget report (since v0.29.0; --topics since v1.82.0)
 o2b brain session-expand      Expand a session recall node to immediate sources and paginated raw turn content (since v0.29.0)
@@ -1465,6 +1477,7 @@ o2b brain generation-reports  record <write_session|context_pack|dream_stage> --
 o2b brain context-presets     show [tight-context|long-context] --json; suggest --model <name> --context-window <tokens> --json; diff <preset-id> [current-value flags] [--override <path>...] --json
 o2b brain pre-compact-extract --session-id <id> --turn-start <id> --turn-end <id> --text <bounded-text> [--host <name>] [--max-chars <n>] [--json]
 o2b brain post-compact-audit  [--session-id <id>] [--no-reassert] [--force] [--vault <path>] [--json] - reads { session_id, messages } JSON from stdin; gated off by default (post_compact_survival_audit), --force overrides
+o2b brain pinned-note         show [--shared] [--vault <path>] [--json] - prints the project's note with the date it ends or ended on; --shared prints the note of an earlier version from each partition of the store (partition, authority, date) and from Brain/pinned.md; both only read
 o2b brain import-session      <path> --recall [--recall-session-id <id>] [--recall-summary-group-size <n>] [--json]
 o2b brain session-grep        --query <text> [--session-id <id>] [--limit <n>] [--snippet-chars <n>] [--json]; --operation coverage --char-budget <n> [--entity-key <key>] [--session-id <id>] [--json] - coverage-first thread selection; match-only flags refuse under coverage and --char-budget refuses under match (since v1.82.0)
 o2b brain session-describe    --session-id <id> [--topics] [--json]
@@ -1935,7 +1948,7 @@ collisions instead of forking.
 ### Retrieval quality and context delivery (since v1.37.0)
 
 ```text
-o2b brain state              set <aspect> <value> | get <aspect> | list | clear <aspect> - overwrite-only per-aspect operational-state lane under Brain/state/; writing an aspect replaces its canonical value; the lane never enters FTS/vector/graph and a retrieval-time barrier drops superseded exact-state rows from recall; Brain/pinned.md deliberately stays a searchable scratchpad
+o2b brain state              set <aspect> <value> | get <aspect> | list | clear <aspect> - overwrite-only per-aspect operational-state lane under Brain/state/; writing an aspect replaces its canonical value; the lane never enters FTS/vector/graph and a retrieval-time barrier drops superseded exact-state rows from recall; the pinned notes of the projects deliberately stay searchable scratchpads
 o2b brain standing-rules     (CLI-only) show | set (--file <path> | --stdin) | clear [--project <name> | --harness <id> | --host <device id>] - the operator's standing rules, vault-wide or one scoped rule file. `set` replaces them with the text byte for byte, `clear` removes them. On a machine switched to the brain store they are entries of the store's `standing-rule` lane and the vault may have no `Brain/` folder, so this is how to change them there; elsewhere it writes `Brain/standing-rules.md` or the scoped file. No agent tool writes them. `set` and `clear` are [the owner's commands](#the-owners-commands)
 o2b search rerank-fit        sample recorded demand-log queries and correlate reranker scores against the base retrieval signal; verdicts fits | out_of_domain | inverted | inapplicable with a disable-or-swap recommendation; strictly read-only (probes disable cache and self-heal)
 ```
@@ -1975,7 +1988,8 @@ unchanged. Claude Code only: runtimes whose Stop block would force a
 continuation turn stay silent.
 `stop_guardrail_enabled` (env `OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED`,
 default on) is the end-of-turn reminder to record a brain event after a
-turn that changed files; `"false"` or `"0"` turns it off.
+turn that changed files; a board write or a decision that recorded
+something counts as one. `"false"` or `"0"` turns it off.
 `quote_check_enabled` (env `OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED`,
 default on) is the answer-time quote check; `"false"` or `"0"` turns the
 whole hook off, whatever the per-phase `quote_check.<phase>` modes say.
@@ -2059,9 +2073,14 @@ carries a truncation note of its own: the payload ends in ONE note,
 reserved from the ceiling before any lane is sized, that says how many
 characters were kept of how many, how many rule lines and sections of
 the preference set, how many characters of the pinned context and how
-many lessons are not shown, and names `brain_context` (the full
-preference set and the whole pinned context; the `o2b://lessons`
-resource for the lessons). Codex is identified from the configured
+many lessons are not shown, and names `brain_context` (the
+rules of this project and this reader and the whole pinned note), `o2b brain
+export --format llms-txt` (every rule) and the `o2b://lessons` resource (the
+lessons). Rules left out on purpose are counted by their reason in the same
+note, which asks to read those of another project before work in its folder.
+For a subagent and a declared child session the note names no pinned note, and
+for a subagent no resource either.
+Codex is identified from the configured
 `CODEX_HOME` session roots declared by Open Second Brain. The last-good
 memory body and its cut counts are stored as one atomic snapshot, so a
 cached digest ends in the note that matches its body. A payload that
@@ -2089,9 +2108,15 @@ hook then hands out exactly one queued part per `PostToolUse` or
 `UserPromptSubmit` event until the queue is empty or the next
 SessionStart replaces it. A tool call inside a delegated sub-agent (the
 payload carries `agent_id`) takes no part, so the queue stays for the main
-agent. Only a SessionStart event splits and starts a new queue; a run of
-the SessionStart hook on another event emits the whole payload and leaves
-the queue alone. Only Claude Code and Codex payloads with a
+agent, and a declared child session takes none. A part goes only to work in
+the project the session started in: while the session works in the folder
+of another project, or of a repository with the same name and another
+address, the queue waits. A session that started outside every project
+gets its parts in any folder. Parts that a version before 2.8.0 queued
+are not delivered; one line says so and names `brain_context`, which
+returns the rules. Only a SessionStart event splits and starts a new
+queue; a run of the SessionStart hook on another event emits the whole
+payload and leaves the queue alone. Only Claude Code and Codex payloads with a
 session id are split, because only they have the carrier registered;
 every other runtime, and any payload that fits the ceiling, gets the
 single payload as before. The ceiling is in UTF-16 code units:
@@ -4603,6 +4628,6 @@ vault-log                     Shell mirror of brain_note (one-liner narrative mi
 - Every CLI mutation that touches Brain takes a pre-run snapshot under `Brain/.snapshots/` with a SHA-256 sidecar manifest. `o2b brain rollback` aborts on drift unless `--force-rollback`.
 - `o2b ... --json` exists on every read verb and most write verbs (the JSON payload mirrors the MCP tool's response shape).
 - Root-level `--json` is inherited by every command parser; existing semantic JSON commands keep their native payloads, while other commands emit a redacted fallback envelope.
-- MCP-only `brain_pinned_context` manages `Brain/pinned.md`, a transient current-task scratchpad loaded by `brain_context`; it is intentionally not a learned preference CLI verb.
+- `brain_pinned_context` manages the pinned note of the project it is called in, a transient current-task scratchpad loaded by `brain_context`; it is no learned preference. `o2b brain pinned-note show` prints it, and `show --shared` prints the note of an earlier version, which reaches no session. There is no command that moves or clears that one; a machine that still runs 2.7.1 clears it with, 2.7.1 only, `o2b tool-call brain_pinned_context --tool-arg operation=clear`.
 - `--dry-run` is supported by every mutating verb that touches more than a single file (`brain merge`, `brain rollback`, `brain upgrade`, `brain import-claude-memory`, `update`, ...).
 - `--vault` always overrides the profile path; useful for multi-vault hosts where the config-resolved default is not the right target.

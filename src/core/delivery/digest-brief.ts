@@ -5,7 +5,8 @@ import { deviceLocalStateRoot, vaultKey } from "../state/layout.ts";
 import { acquireProcessLock } from "../store/process-lock.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
-import { logDayReader } from "../audit/log-days.ts";
+import { logDayReader, WHOLE_LOG, wholeLogPassServes } from "../audit/log-days.ts";
+import { findNewestEvent, type NewestEventQuestion } from "../store/read/newest-events.ts";
 import { workrunPath, WORKRUN_PHASE } from "../dream/dream-workrun.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
@@ -109,7 +110,32 @@ function readKeys(path: string): string[] {
   }
 }
 
+/** The passes that changed rules, by their run. Raise `version` with every change of what a brief is made of. */
+const CHANGED_DREAMS: NewestEventQuestion = {
+  name: "changed-dreams",
+  version: 1,
+  range: WHOLE_LOG,
+  eventTypes: DREAM_EVENT_TYPES,
+  nameOf: (entry) => renderDigestBrief(entry)?.key ?? null,
+};
+
+/**
+ * The digest of the newest pass that changed rules and is finished on this
+ * device: from what the verified prefixes of the log yielded and what was
+ * appended since (change lighter-faster-context, design D6.4), else from a
+ * whole reading of the log. A session start reads the whole log for its
+ * other digests, so there the line comes from that one reading: proving and
+ * making the memory beside it would only add to the wait. Whether a pass is
+ * finished is looked at anew each time.
+ */
 function latestChangedDigest(vault: string, configPath?: string): DreamDigestBrief | null {
+  const newest = wholeLogPassServes(DREAM_EVENT_TYPES)
+    ? null
+    : findNewestEvent(CHANGED_DREAMS, (runId) => finalizedWorkrun(vault, runId), {
+        vault,
+        ...(configPath !== undefined ? { configPath } : {}),
+      });
+  if (newest !== null) return newest.entry === null ? null : renderDigestBrief(newest.entry);
   const reader = logDayReader(vault, {
     eventTypes: DREAM_EVENT_TYPES,
     ...(configPath !== undefined ? { configPath } : {}),

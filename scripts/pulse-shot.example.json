@@ -1,0 +1,48 @@
+{
+  "projects": [
+    {
+      "name": "Photo gallery",
+      "letters": "pg",
+      "items": [
+        {
+          "kind": "approval",
+          "summary": "Move the photo archive to the new disk tonight?",
+          "details": "The gallery stays readable while it moves.\n\n1. Yes, start tonight\n2. No, wait for the weekend",
+          "agent": "claude-code",
+          "minutesAgo": 4,
+          "blocked": true
+        },
+        {
+          "kind": "question",
+          "summary": "Which hosting should the gallery use?",
+          "details": "| Plan | Price | Copies |\n|---|---|---|\n| North | 9 | yes |\n| Harbour | 14 | yes |",
+          "agent": "codex",
+          "minutesAgo": 11,
+          "meanwhile": "Measuring both plans under the same load."
+        },
+        {
+          "kind": "notice",
+          "summary": "Version 2.4 is out, all checks passed",
+          "details": "- Faster start page\n- Two faults of the slide show repaired",
+          "agent": "claude-code",
+          "minutesAgo": 25
+        },
+        {
+          "kind": "question",
+          "summary": "Keep the old address of the gallery?",
+          "agent": "codex",
+          "minutesAgo": 50,
+          "answer": "Yes, for one more month"
+        }
+      ],
+      "work": [
+        {
+          "agent": "claude-code",
+          "now": "Preparing the move of the photo archive",
+          "recent": ["Released version 2.4"],
+          "next": ["Check every photo after the move"]
+        }
+      ]
+    }
+  ]
+}

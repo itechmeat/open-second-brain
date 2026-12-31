@@ -16,7 +16,8 @@
         "Keeps one hook payload under 9000 chars (UTF-8 bytes on Codex), ending it in one truncation note",
         "Adds up to 12 project topic heads (1600 chars) and the pinned context (1200 chars) inside that budget",
         "Sends subagents rules, active.md and lessons.md, no topic heads or pinned context (`subagent-inject`)",
-        "Returns the digest, pinned context and counts through `brain_context` for hosts without a SessionStart hook",
+        "Leaves out rules about another known project; subagents and children also get none on identity and tone",
+        "Answers `brain_context` for the caller's project, with the count left out; scope all returns every rule",
         "Delivers parts 2 to 8 of an oversized start payload one per later event (`reground_parts_enabled`, off)"
       ],
       "limits": [
@@ -47,29 +48,32 @@
     {
       "slug": "pinned-context",
       "name": "Pinned context",
-      "summary": "A current-task scratchpad that survives context rotation and never becomes a preference.",
+      "summary": "A current-task note of one project that survives context rotation, ends by itself and is no preference.",
       "status": "stable",
       "capabilities": [
-        "Reads, writes, appends or clears Brain/pinned.md through brain_pinned_context; read is the default",
+        "Reads (the default), writes, appends to or clears the note of the caller's project by brain_pinned_context",
+        "Belongs to the project of the working folder and its remote; no session of another project gets it",
+        "Ends after 14 days or expires_in_days (1 to 90); of an ended one a start says when, the tool reads it",
+        "Prints the note, or with --shared the one of an earlier version (`o2b brain pinned-note show`)",
         "Applies an ordered batch of write, append, clear and exact-text replace operations all or nothing",
         "Refuses content over 20,000 chars with budget_exceeded and a shrink hint instead of truncating it",
-        "Serializes writers with a per-file lock and re-reads inside it, so concurrent appends are not lost",
-        "Redacts secrets, strips control characters and normalizes to NFC before storing the text",
+        "Redacts secrets, and serializes writers with a lock and a read inside it, so no append is lost",
         "Rides the session-start digest fenced as untrusted text, capped by active.pinned_max_chars (default 1200)",
-        "Keeps pinned-set and pinned-clear records in the brain store on a switched machine instead of the file",
-        "On a switched machine remote callers use the shared register, refused while the private one holds a record",
-        "A local read falls back to the shared register while the private one holds no record"
+        "Keeps the note as records of the brain store; an explicit search names the project of each hit",
+        "Keeps the owner's note in force until it ends and tells a writer that its text waits behind it"
       ],
       "limits": [
-        "No per-task or per-session pad: one per vault, or one per store register on a switched machine",
+        "No per-task or per-session pad: one per project, and none in a folder of no project or for a remote caller",
+        "Refused on a machine that is not on the brain store",
         "No CLI verb edits it; only the MCP tool and the post-compaction re-assertion write it"
       ],
       "surfaces": {
+        "cli": ["brain pinned-note show"],
         "mcp": ["brain_pinned_context"]
       },
       "docs": ["docs/how-it-works.md#active-preferences-injection"],
       "code": [
-        "src/core/delivery/pinned.ts",
+        "src/core/delivery/pinned-project.ts",
         "src/mcp/brain/context-pinned-tools.ts",
         "src/core/delivery/agent-context/pinned-block.ts"
       ],
@@ -293,7 +297,7 @@
         "Extracts 'Label: body' lines (label at most 3 words, 32 chars, any script) as pre_compact_extract records",
         "Dedupes extracted records by session, turn range, label and content hash",
         "Finds the last summary marker and keyword-probes each pinned line in the active versus the summary region",
-        "Appends drifted anchors to pinned context as a re-assertion block, once per session and summary hash",
+        "Appends drifted anchors to the project's pinned note as one block, once per session and summary hash",
         "Runs the post-compaction audit only with post_compact_survival_audit on (default off) or --force"
       ],
       "limits": [

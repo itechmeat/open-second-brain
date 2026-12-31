@@ -118,7 +118,7 @@ src/core/delivery/context-presets.ts
 src/core/delivery/digest-brief.ts
 src/core/delivery/digest-types.ts
 src/core/delivery/digest.ts
-src/core/delivery/pinned.ts
+src/core/delivery/pinned-project.ts
 src/core/delivery/pre-compact-extract.ts
 src/core/delivery/pre-compress-pack.ts
 src/core/delivery/status.ts

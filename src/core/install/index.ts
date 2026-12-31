@@ -18,6 +18,7 @@ export type {
   InstallGroups,
   InstallGroupsOf,
   InstallHandle,
+  InstallHeadlessGroup,
   InstallInstructionsGroup,
   InstallLaunchersGroup,
   InstallOrientGroup,

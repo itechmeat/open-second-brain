@@ -18,6 +18,9 @@ import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts
 import { openSearch } from "../../src/core/search/index.ts";
 import type { JsonRpcResponse, RequestIdentity } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { repository } from "./pinned-note.ts";
+import { brainPinnedPath } from "../../src/core/brain/paths.ts";
+import { writePinnedContext } from "../../src/core/delivery/pinned-project.ts";
 import { mcpHarness, type McpHarness } from "./in-process-mcp.ts";
 import { searchOperations } from "./search-ports.ts";
 import { markerOperation } from "./store-migration-site.ts";
@@ -156,7 +159,14 @@ async function seedBrain(
     approach: "gluing widgets",
     reason: "they fell apart",
   });
-  await write("brain_pinned_context", { operation: "write", content: "widgets first" });
+  // A note of a project on the store, the shared one of an earlier version in the files.
+  if (files) writeFileSync(brainPinnedPath(h.vault), "widgets first\n");
+  else {
+    writePinnedContext(
+      { vault: h.vault, workspaceDir: repository(join(h.root, "alpha")), configPath: h.configPath },
+      "widgets first",
+    );
+  }
   await write("brain_session_summary", {
     operation: "write",
     session_id: "sess-1",

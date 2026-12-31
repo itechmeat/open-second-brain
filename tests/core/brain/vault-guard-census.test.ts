@@ -443,6 +443,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes and trims the automatic migration worker log in the device-local automatic migration folder, outside every vault.",
   "src/core/store/partition-leave.ts":
     "clears the board page, digest cache and session path index in store device state when a private partition leaves; no vault file is written.",
+  "src/core/store/prefix-yield.ts":
+    "keeps what the checked prefix of each shard yielded for one question, in store device state through the shared atomic writer; no vault file is written.",
   "src/core/store/process-lock.ts":
     "lock primitive over a store process lock file, writing the holder token and removing it on release; store machine state is outside the Brain tree.",
   "src/core/store/safe-fs.ts":
@@ -696,6 +698,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/store-migration/worker-log.ts":
     "writes only device-local automatic migration state outside the vault",
   "src/core/store/partition-leave.ts": "writes only store device state outside the vault",
+  "src/core/store/prefix-yield.ts": "writes only store device state outside the vault",
   "src/core/store/process-lock.ts": "lock primitive over a store process lock file",
   "src/core/store/safe-fs.ts": "writes store data outside the Brain tree; store identity guards it",
   "src/core/store/seen-shards.ts": "writes only device-local store state outside the vault",

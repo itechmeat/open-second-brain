@@ -26,9 +26,11 @@ import { LOG_EVENT_KIND } from "../constants.ts";
 import {
   STORE_FORMAT_VERSION,
   STORE_PARTITIONS,
+  type StoreInspection,
   type StorePartition,
 } from "../../store-engine/index.ts";
-import { compareRecords, isBlobRef, type StoreRecord } from "../../store-engine/index.ts";
+import { compareRecords, isBlobRef, parseHlc, type StoreRecord } from "../../store-engine/index.ts";
+import { shardMonth } from "../store-paths.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { activeStoreReadView } from "./read-view.ts";
 import { readStreamViewed } from "./viewed-read.ts";
@@ -70,7 +72,8 @@ function shiftMonth(month: string, by: number): string {
   return d.toISOString().slice(0, 7);
 }
 
-function entryOf(record: StoreRecord): BrainLogEntry | null {
+/** The log event a `log-event` record holds, or `null` when it holds none. */
+export function logEntryOf(record: StoreRecord): BrainLogEntry | null {
   const {
     timestamp,
     event_type: eventType,
@@ -207,6 +210,45 @@ export interface StoreLogReadOptions {
   readonly until?: ReadonlyMap<StorePartition, ReadonlyMap<string, number>>;
 }
 
+/** One log event with the record that holds it. */
+interface DatedEvent {
+  readonly entry: BrainLogEntry;
+  readonly record: StoreRecord;
+  readonly partition: StorePartition;
+}
+
+/** Every log event of the shards from one month on, whatever date it names, in log order. */
+export interface LogMonths {
+  /** The first month (`YYYY-MM`) whose shards were read. */
+  readonly first: string;
+  readonly events: ReadonlyArray<DatedEvent>;
+}
+
+/**
+ * The events of `range`, out of `held` and the shards it
+ * lacks: a caller that asks twice, the second time further back, has the
+ * older shards read alone, and no shard twice. `store` is the one `held`
+ * was read from. The answer is what {@link readStoreLogEvents} gives for
+ * the same dates, for an event an older shard holds is left out here too.
+ */
+export function logEventsSince(
+  range: LogDateRange,
+  store: StoreInspection,
+  held: LogMonths | null,
+): { readonly entries: ReadonlyArray<BrainLogEntry>; readonly held: LogMonths } {
+  assertRange(range);
+  const first = firstShardMonth(range.from);
+  let months = held;
+  if (months === null || first < months.first) {
+    const older = readLogShards(store, { first, before: months?.first }, {}).events;
+    months = { first, events: [...(months?.events ?? []), ...older].toSorted(byLogOrder) };
+  }
+  const entries = months.events
+    .filter((e) => isWithin(range, e) && monthOf(e.record) >= first)
+    .map((e) => e.entry);
+  return { entries, held: months };
+}
+
 /** One inline log event exactly as the store writes it, up to its event type. */
 const LOG_LINE_HEAD_RE = new RegExp(
   String.raw`^\{"v":${STORE_FORMAT_VERSION},"id":"[0-9A-Z]+","hlc":"([0-9.]+)","device":"([^"\\]+)",` +
@@ -237,18 +279,48 @@ export function unaskedLogLine(
   return RESTATED_KEY_RE.test(text.slice(head[0].length)) ? null : head[1]!;
 }
 
-function storeLogEvents(
+/** The month of the oldest shard that can hold an event dated `from`. */
+function firstShardMonth(from: string): string {
+  return shiftMonth(from.slice(0, 7), -1);
+}
+
+/** The month a record's shard is named by. */
+function monthOf(record: StoreRecord): string {
+  return shardMonth(parseHlc(record.hlc)!.physical);
+}
+
+function isWithin(range: LogDateRange, { entry }: DatedEvent): boolean {
+  const date = entry.timestamp.slice(0, 10);
+  return date >= range.from && date <= range.to;
+}
+
+/** By timestamp, then fold order. */
+function byLogOrder(a: DatedEvent, b: DatedEvent): number {
+  if (a.entry.timestamp !== b.entry.timestamp) {
+    return a.entry.timestamp < b.entry.timestamp ? -1 : 1;
+  }
+  return compareRecords(a.record, b.record);
+}
+
+/** The events of `range` in log order, for a caller that has resolved the store it reads. */
+export function storeLogEvents(
   range: LogDateRange,
-  store: Extract<ReturnType<typeof readSource>, { kind: "store" }>["store"],
+  store: StoreInspection | null,
   options: StoreLogReadOptions,
-): {
-  dated: Array<{ entry: BrainLogEntry; record: StoreRecord; partition: StorePartition }>;
-  unreadable: string[];
-  skippedPending: boolean;
-} {
+): { dated: DatedEvent[]; unreadable: string[]; skippedPending: boolean } {
   if (store === null) return { dated: [], unreadable: [], skippedPending: false };
+  const { events, ...rest } = readLogShards(store, { first: firstShardMonth(range.from) }, options);
+  return { dated: events.filter((e) => isWithin(range, e)).toSorted(byLogOrder), ...rest };
+}
+
+/** The log events of the shards of the months from `first` on, and before `before`. */
+function readLogShards(
+  store: StoreInspection,
+  { first, before }: { readonly first: string; readonly before?: string | undefined },
+  options: StoreLogReadOptions,
+): { events: DatedEvent[]; unreadable: string[]; skippedPending: boolean } {
   const { eventTypes, until } = options;
-  const first = shiftMonth(range.from.slice(0, 7), -1);
+  const month = (m: string): boolean => m >= first && (before === undefined || m < before);
   // The records of both partitions by record id: a record appended to
   // `private` and copied (or synced) into `shared` counts once, as
   // `private` - the strict answer when devices disagree.
@@ -271,16 +343,16 @@ function storeLogEvents(
     const read =
       view !== null
         ? readStreamViewed(store.root, partition, { stream: "log" }, view, {
-            month: (m) => m >= first,
+            month,
             keep,
-            cacheKey: `log\n${first}\n${eventTypes === undefined ? "*" : [...eventTypes].toSorted().join(",")}`,
+            cacheKey: `log\n${first}..${before ?? ""}\n${eventTypes === undefined ? "*" : [...eventTypes].toSorted().join(",")}`,
           })
         : readStreamRecords(
             store.root,
             partition,
             { stream: "log" },
             {
-              month: (m) => m >= first,
+              month,
               ...(until !== undefined
                 ? { until: until.get(partition) ?? new Map<string, number>() }
                 : {}),
@@ -301,22 +373,13 @@ function storeLogEvents(
       byId.set(record.id, { record, partition });
     }
   }
-  const dated: Array<{ entry: BrainLogEntry; record: StoreRecord; partition: StorePartition }> = [];
+  const events: DatedEvent[] = [];
   for (const { record, partition } of byId.values()) {
-    const read = entryOf(record);
+    const read = logEntryOf(record);
     if (read === null) continue;
     const entry: BrainLogEntry =
       partition === "private" ? { ...read, fromPrivatePartition: true } : read;
-    const date = entry.timestamp.slice(0, 10);
-    if (date >= range.from && date <= range.to) dated.push({ entry, record, partition });
+    events.push({ entry, record, partition });
   }
-  const sorted = dated.toSorted(
-    (a, b) =>
-      (a.entry.timestamp < b.entry.timestamp
-        ? -1
-        : a.entry.timestamp > b.entry.timestamp
-          ? 1
-          : 0) || compareRecords(a.record, b.record),
-  );
-  return { dated: sorted, unreadable, skippedPending };
+  return { events, unreadable, skippedPending };
 }

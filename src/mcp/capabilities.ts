@@ -27,6 +27,10 @@ export interface ToolCapabilityEvaluation {
   readonly report: ToolCapabilityReport;
 }
 
+/** Why a tool answers the plugin of the host and stands in no list. */
+const PLUGIN_ONLY = "served to the plugin of the host alone";
+const NOT_ALLOWED = "not allowed by runtime capability window";
+
 export const CAPABILITY_DIAGNOSTIC_TOOL = "second_brain_capabilities";
 
 /**
@@ -55,6 +59,7 @@ export function evaluateToolCapabilities(
   }
   const allowed = nonEmptySet(context.window?.allowedTools);
   const disabled = new Set(context.window?.disabledTools ?? []);
+  const unlisted = new Set(context.window?.unlistedTools ?? []);
   const maxTools = context.window?.maxTools;
   const tools: ToolDefinition[] = [];
   const available: ToolCapabilityEntry[] = [];
@@ -71,6 +76,11 @@ export function evaluateToolCapabilities(
       continue;
     }
     const deniedReason = deniedByWindow(tool.name, allowed, disabled, maxTools, countedAvailable);
+    if (deniedReason === NOT_ALLOWED && unlisted.has(tool.name)) {
+      tools.push({ ...tool, hidden: true });
+      withheld.push({ name: tool.name, reason: PLUGIN_ONLY });
+      continue;
+    }
     if (deniedReason) {
       withheld.push({ name: tool.name, reason: deniedReason });
       continue;
@@ -81,17 +91,19 @@ export function evaluateToolCapabilities(
   }
 
   const advertised = tools.filter((tool) => tool.hidden !== true).length;
+  const remedy = withheld.length > 0 ? context.window?.withheldRemedy : undefined;
   return {
     tools,
     report: {
       scope: context.scope,
       server_name: context.serverName,
       static_tool_count: candidates.length,
-      available_tool_count: tools.length,
+      available_tool_count: available.length,
       advertised_tool_count: advertised,
       host_ceiling: hostCeiling(context.hostTarget, advertised),
       available,
       withheld,
+      ...(remedy === undefined ? {} : { withheld_remedy: remedy }),
     },
   };
 }
@@ -165,7 +177,7 @@ function deniedByWindow(
   countedAvailable: number,
 ): string | null {
   if (disabled.has(name)) return "disabled by runtime capability window";
-  if (allowed !== null && !allowed.has(name)) return "not allowed by runtime capability window";
+  if (allowed !== null && !allowed.has(name)) return NOT_ALLOWED;
   if (maxTools !== undefined && countedAvailable >= maxTools) {
     return "outside runtime capability max tool window";
   }

@@ -38,6 +38,7 @@ import {
 import { assembleActiveContext, createInjectionMeter } from "../../../hooks/lib/active-context.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
@@ -47,6 +48,7 @@ const NOW = new Date("2026-11-18T12:00:00.000Z");
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 /** Longest a migration line may be, inside the digest's budget. */
 const LINE_CEILING = 400;
+const SESSION_START_HOOK = join(import.meta.dir, "..", "..", "..", "hooks", "active-inject.ts");
 
 let root: string;
 let vault: string;
@@ -355,6 +357,29 @@ describe("guard: consuming the notice", () => {
     recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
     expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   });
+});
+
+describe("a start of a declared child session", () => {
+  /** What the session start hook prints with `env`. */
+  const startWith = (env: Record<string, string>): string =>
+    spawnSync(process.execPath, ["run", SESSION_START_HOOK], {
+      input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }),
+      env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: configPath, VAULT_DIR: vault, ...env },
+      encoding: "utf8",
+    }).stdout;
+
+  test(
+    "neither shows nor takes the notice: the next session of the owner shows it",
+    () => {
+      recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
+      const line = "o2b brain migrate-store --rollback";
+      expect(startWith({ OPEN_SECOND_BRAIN_SESSION_ROLE: "child" })).not.toContain(line);
+      expect(readAutoMigrationNotice(vault, migrationSite())).not.toBeNull();
+      expect(startWith({})).toContain(line);
+      expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
 });
 
 /** What a session killed right after its rename leaves: the notice under a claimed name. */

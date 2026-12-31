@@ -14,6 +14,75 @@ if "%O2B_HOOK%"=="" (
   >&2 echo o2b-hook: missing hook name; skipping
   exit /b 0
 )
+rem Whether the feature of this hook is proven off, so that Bun need not start;
+rem the twin of feature_off in scripts/o2b-hook, with the same rule: every doubt
+rem goes to :undecided, which starts the hook. Off is only a variable that is
+rem absent or holds spaces alone, and a config that is absent or was searched
+rem to its end without the name of the setting.
+set "O2B_VARIABLE="
+if "%O2B_HOOK%"=="pretool-orient" (
+  set "O2B_VARIABLE=OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED"
+  set "O2B_SETTING=hook_strict_enabled"
+)
+if "%O2B_HOOK%"=="reground-deliver" (
+  set "O2B_VARIABLE=OPEN_SECOND_BRAIN_REGROUND_PARTS_ENABLED"
+  set "O2B_SETTING=reground_parts_enabled"
+)
+if not defined O2B_VARIABLE goto decided
+rem Options of the user for Bun may set a variable.
+if defined BUN_OPTIONS goto decided
+rem With delayed expansion a value is never read as part of the command.
+setlocal EnableDelayedExpansion
+set "O2B_VALUE=!%O2B_VARIABLE%!"
+if defined O2B_VALUE set "O2B_VALUE=!O2B_VALUE: =!"
+if defined O2B_VALUE goto undecided
+rem The places of src\core\paths\config-file.ts, in its order.
+set "O2B_FILE=!OPEN_SECOND_BRAIN_CONFIG!"
+if defined O2B_FILE goto placed
+set "O2B_BASE=!XDG_CONFIG_HOME!"
+if not defined O2B_BASE set "O2B_BASE=!LOCALAPPDATA!"
+if not defined O2B_BASE if defined USERPROFILE set "O2B_BASE=!USERPROFILE!\AppData\Local"
+if not defined O2B_BASE goto undecided
+set "O2B_FILE=!O2B_BASE!\open-second-brain\config.yaml"
+:placed
+rem Only a full path on a drive, which leaves out ~, a relative path and a share.
+set "O2B_FILE=!O2B_FILE:/=\!"
+if not "!O2B_FILE:~1,2!"==":\" goto undecided
+if not "!O2B_FILE:..=!"=="!O2B_FILE!" goto undecided
+rem A folder in the place of the file.
+if exist "!O2B_FILE!\" goto undecided
+if exist "!O2B_FILE!" goto search
+rem Absent only when the nearest folder above can be listed: without that right
+rem a config that is there looks the same.
+set "O2B_ABOVE=!O2B_FILE!"
+set "O2B_FOUND="
+for %%N in (1 2 3 4) do if not defined O2B_FOUND (
+  set "O2B_ABOVE=!O2B_ABOVE!\.."
+  if exist "!O2B_ABOVE!" set "O2B_FOUND=1"
+)
+if not defined O2B_FOUND goto undecided
+dir /a "!O2B_ABOVE!" >nul 2>&1
+if not "!ERRORLEVEL!"=="0" goto undecided
+goto off
+:search
+findstr /l /c:"!O2B_SETTING!" "!O2B_FILE!" >nul 2>&1
+rem Exactly 1 is "not found". 0 is a hit, 2 an error; "if errorlevel 1" is both.
+if not "!ERRORLEVEL!"=="1" goto undecided
+rem findstr is said to answer 1 for some files it cannot open, too. Every config
+rem with a setting holds a colon, so a second search proves that it was read.
+findstr /l /c:":" "!O2B_FILE!" >nul 2>&1
+if not "!ERRORLEVEL!"=="0" goto undecided
+:off
+rem Read the input to its end: a host that still writes a large one reports a
+rem closed pipe as a failed hook. A batch file can neither limit that wait nor
+rem tell a terminal without one more program, so an input that is left open is
+rem waited for until the host ends the hook. The full path, because a "find" of
+rem another kind can stand first on the PATH.
+"!SystemRoot!\System32\find.exe" /v "" >nul 2>&1
+exit /b 0
+:undecided
+endlocal
+:decided
 rem Read here, not where it is used: "shift" below moves %%0 as well.
 set "O2B_NONE=%~dp0_empty-settings"
 set "O2B_ROOT=%~dp0.."

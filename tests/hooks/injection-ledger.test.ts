@@ -20,8 +20,10 @@ import {
   LEDGER_TTL_MS,
   RECALL_SET_MAX,
   beginInjectionEpoch,
+  digestDeliveredText,
   digestNotePaths,
   isRealSessionId,
+  readActiveDelivered,
   readActiveEmittedPaths,
   readRecallInjected,
   recordRecallInjected,
@@ -35,6 +37,7 @@ import {
 } from "../../hooks/lib/session-state.ts";
 import { _resetHeldLocksForTests } from "../../src/core/brain/sync-lockfile.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
+import { NO_PROJECT } from "../helpers/reground-queue.ts";
 
 let vault: string;
 
@@ -79,7 +82,13 @@ function seedQueue(sessionId: string, parts: ReadonlyArray<string>, epoch = "ep-
     beginInjectionEpoch(
       vault,
       sessionId,
-      { epoch, emittedPaths: [], regroundParts: parts, partCeilingChars: 9000 },
+      {
+        epoch,
+        emittedPaths: [],
+        regroundParts: parts,
+        regroundMarks: NO_PROJECT,
+        partCeilingChars: 9000,
+      },
       NOW,
     ),
   ).toBe(true);
@@ -209,6 +218,7 @@ describe("beginInjectionEpoch", () => {
           epoch: "ep-new",
           emittedPaths: ["Brain/active.md", "Brain/preferences/pref-a.md"],
           regroundParts: ["new-2"],
+          regroundMarks: NO_PROJECT,
           partCeilingChars: 4000,
         },
         NOW + 10,
@@ -220,7 +230,7 @@ describe("beginInjectionEpoch", () => {
     ]);
     expect(readRecallInjected(vault, "sess-1", NOW + 20).size).toBe(0);
     expect(readHookStamp(vault, "sess-1", LEDGER_KEY_RECALL, NOW + 20)).toBeNull();
-    const take = takeRegroundPart(vault, "sess-1", NOW + 30);
+    const take = takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 30);
     expect(take).toEqual({
       status: "part",
       part: "new-2",
@@ -240,7 +250,7 @@ describe("beginInjectionEpoch", () => {
       NOW + 5,
     );
     expect(readHookStamp(vault, "sess-1", LEDGER_KEY_REGROUND, NOW + 6)).toBeNull();
-    expect(takeRegroundPart(vault, "sess-1", NOW + 6)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 6)).toEqual({ status: "empty" });
   });
 
   test("repeated emitted paths are stored once", () => {
@@ -276,26 +286,70 @@ describe("beginInjectionEpoch", () => {
 describe("takeRegroundPart", () => {
   test("returns parts 2..n in order, then empty", () => {
     seedQueue("sess-1", ["p2", "p3", "p4"]);
-    const got = [1, 2, 3].map(() => takeRegroundPart(vault, "sess-1", NOW + 1));
+    const got = [1, 2, 3].map(() => takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1));
     expect(got.map((t) => (t.status === "part" ? [t.part, t.index, t.total] : t.status))).toEqual([
       ["p2", 2, 4],
       ["p3", 3, 4],
       ["p4", 4, 4],
     ]);
-    expect(takeRegroundPart(vault, "sess-1", NOW + 1)).toEqual({ status: "empty" });
-    expect(takeRegroundPart(vault, "sess-1", NOW + 1)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1)).toEqual({ status: "empty" });
+  });
+
+  test("what a dropped queue still held is not recorded as delivered any more", () => {
+    const rule = (id: string) => `- \`pref-${id}\` (confidence: high) — the text of ${id}`;
+    const parts = [
+      `part 1\n${rule("first")}\n${rule("twice")}`,
+      `part 2\n${rule("second")}`,
+      `part 3\n${rule("third")}\n- \`pref-twice\` in other words`,
+      `part 4\n${rule("fourth")}`,
+    ];
+    const emittedText = parts.join("\n\n");
+    const marks = { project: null, version: 1 };
+    beginInjectionEpoch(
+      vault,
+      "sess-1",
+      {
+        epoch: "startup:1",
+        emittedPaths: digestNotePaths({
+          emittedText,
+          activeBodyEmitted: true,
+          lessonsBodyEmitted: true,
+        }),
+        // The host's ceiling cut the last rule: it is recorded as a part of itself.
+        delivered: digestDeliveredText({ emittedText, sourceText: `${emittedText} and more` }),
+        regroundParts: parts.slice(1),
+        regroundMarks: marks,
+        partCeilingChars: 9000,
+      },
+      NOW,
+    );
+    expect(takeRegroundPart(vault, "sess-1", marks, NOW + 1)).toMatchObject({ index: 2 });
+    expect(readActiveEmittedPaths(vault, "sess-1", NOW + 1).size).toBe(7);
+
+    const update = { project: null, version: 2 };
+    expect(takeRegroundPart(vault, "sess-1", update, NOW + 2)).toMatchObject({
+      status: "outdated",
+    });
+    const reached = ["first", "twice", "second"].map((id) => `Brain/preferences/pref-${id}.md`);
+    // Neither digest arrived whole.
+    expect([...readActiveEmittedPaths(vault, "sess-1", NOW + 2)]).toEqual(reached);
+    expect([...readActiveDelivered(vault, "sess-1", NOW + 2).keys()]).toEqual(reached);
   });
 
   test("taking the last part deletes the queue key", () => {
     seedQueue("sess-1", ["p2", "p3"]);
-    takeRegroundPart(vault, "sess-1", NOW + 1);
+    takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1);
     expect(readHookStamp(vault, "sess-1", LEDGER_KEY_REGROUND, NOW + 1)).not.toBeNull();
-    expect(takeRegroundPart(vault, "sess-1", NOW + 2)).toMatchObject({ status: "part", index: 3 });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 2)).toMatchObject({
+      status: "part",
+      index: 3,
+    });
     expect(readStateKeys("sess-1")).not.toContain(LEDGER_KEY_REGROUND);
   });
 
   test("no queue reads as empty without creating a state file", () => {
-    expect(takeRegroundPart(vault, "sess-1", NOW)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW)).toEqual({ status: "empty" });
     expect(existsSync(hookStateFilePath(vault, "sess-1"))).toBe(false);
   });
 
@@ -307,7 +361,7 @@ describe("takeRegroundPart", () => {
         expiresAt: queue.expiresAt,
         data: { ...queue.data, next },
       });
-      expect(takeRegroundPart(vault, "sess-1", NOW + 1)).toEqual({ status: "empty" });
+      expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1)).toEqual({ status: "empty" });
       expect(readStateKeys("sess-1")).not.toContain(LEDGER_KEY_REGROUND);
     }
   });
@@ -318,13 +372,15 @@ describe("takeRegroundPart", () => {
       expiresAt: NOW + LEDGER_TTL_MS,
       data: { epoch: "ep-b", paths: [] },
     });
-    expect(takeRegroundPart(vault, "sess-1", NOW + 1)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1)).toEqual({ status: "empty" });
     expect(readStateKeys("sess-1")).not.toContain(LEDGER_KEY_REGROUND);
   });
 
   test("an expired queue reads as empty", () => {
     seedQueue("sess-1", ["p2"]);
-    expect(takeRegroundPart(vault, "sess-1", NOW + LEDGER_TTL_MS)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + LEDGER_TTL_MS)).toEqual({
+      status: "empty",
+    });
   });
 
   test("busy while the lock is held, and the undelivered part survives", () => {
@@ -342,18 +398,20 @@ describe("takeRegroundPart", () => {
       expect(sleeps).toBeGreaterThan(0);
       expect(
         countRetrySleeps(() => {
-          expect(takeRegroundPart(vault, "sess-1", NOW + 1)).toEqual({ status: "busy" });
+          expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 1)).toEqual({
+            status: "busy",
+          });
         }),
       ).toBe(0);
     } finally {
       unlinkSync(lockPath);
       _resetHeldLocksForTests();
     }
-    const next = takeRegroundPart(vault, "sess-1", NOW + 2);
+    const next = takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 2);
     expect(next.status === "part" && next.index).toBe(2);
-    const after = takeRegroundPart(vault, "sess-1", NOW + 3);
+    const after = takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 3);
     expect(after.status === "part" && after.index).toBe(3);
-    expect(takeRegroundPart(vault, "sess-1", NOW + 4)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-1", NO_PROJECT, NOW + 4)).toEqual({ status: "empty" });
   });
 });
 
@@ -382,6 +440,7 @@ describe("session isolation", () => {
         epoch: "e",
         emittedPaths: ["Brain/active.md"],
         regroundParts: ["p2"],
+        regroundMarks: NO_PROJECT,
         partCeilingChars: 9000,
       },
       NOW,
@@ -389,10 +448,13 @@ describe("session isolation", () => {
     recordRecallInjected(vault, "sess-a", ["k2"], NOW);
     expect(readRecallInjected(vault, "sess-b", NOW).size).toBe(0);
     expect(readActiveEmittedPaths(vault, "sess-b", NOW).size).toBe(0);
-    expect(takeRegroundPart(vault, "sess-b", NOW)).toEqual({ status: "empty" });
+    expect(takeRegroundPart(vault, "sess-b", NO_PROJECT, NOW)).toEqual({ status: "empty" });
     expect([...readRecallInjected(vault, "sess-a", NOW)]).toEqual(["k2"]);
     expect(readActiveEmittedPaths(vault, "sess-a", NOW).size).toBe(1);
-    expect(takeRegroundPart(vault, "sess-a", NOW)).toMatchObject({ status: "part", index: 2 });
+    expect(takeRegroundPart(vault, "sess-a", NO_PROJECT, NOW)).toMatchObject({
+      status: "part",
+      index: 2,
+    });
   });
 });
 

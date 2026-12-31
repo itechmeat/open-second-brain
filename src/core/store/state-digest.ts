@@ -33,6 +33,8 @@ import { observeClock, type WallClock } from "./clock-store.ts";
 import {
   DAY_MS,
   PINNED_CLEAR_KIND,
+  PINNED_PROJECT_CLEAR_KIND,
+  PINNED_PROJECT_SET_KIND,
   PINNED_SET_KIND,
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_REMOVE_KIND,
@@ -45,7 +47,12 @@ import {
 } from "./constants.ts";
 import type { StorePartition, StoreStream } from "../store-engine/index.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
-import { foldPinned, pinnedFingerprint } from "./fold-pinned.ts";
+import {
+  foldPinned,
+  foldPinnedProjects,
+  pinnedFingerprint,
+  pinnedProjectsFingerprint,
+} from "./fold-pinned.ts";
 import { foldPreferences, preferencesFingerprint } from "./fold-preferences.ts";
 import { foldSettings, settingsFingerprint } from "./fold-settings.ts";
 import { parseHlc } from "../store-engine/index.ts";
@@ -160,8 +167,11 @@ function assertTopicContributor(topics: TopicDigestContributor | undefined): voi
   }
 }
 
-/** The fold hashes a parsed digest carries: `topics` is absent in an older release's digest. */
-export type ParsedFoldHashes = Omit<FoldHashes, "topics"> & { readonly topics?: string };
+/** The folds a later release added, whose hash an older release's digest lacks. */
+type LaterFold = "topics" | "pinned-projects";
+
+/** The fold hashes a parsed digest carries. */
+export type ParsedFoldHashes = Omit<FoldHashes, LaterFold> & Partial<Pick<FoldHashes, LaterFold>>;
 
 /** The body of a `state-digest` record. */
 export interface DigestBody {
@@ -433,6 +443,7 @@ export function foldHashes(
     pinned: hash(pinnedFingerprint(foldPinned(records))),
     settings: hash(settingsFingerprint(foldSettings(records))),
     topics: hash(topics.fingerprint(records)),
+    "pinned-projects": hash(pinnedProjectsFingerprint(foldPinnedProjects(records))),
   };
 }
 
@@ -479,6 +490,8 @@ const DIGEST_FOLD_KINDS: ReadonlySet<string> = new Set([
   PREFERENCE_EVIDENCE_KIND,
   PINNED_SET_KIND,
   PINNED_CLEAR_KIND,
+  PINNED_PROJECT_SET_KIND,
+  PINNED_PROJECT_CLEAR_KIND,
   SETTING_SET_KIND,
   SETTING_UNSET_KIND,
   SETTING_ENTRY_KIND,

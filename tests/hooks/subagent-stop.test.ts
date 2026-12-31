@@ -45,6 +45,8 @@ const SUBAGENT_STOP = "SubagentStop";
 /** A delegated agent id in the shape the host delivers it. */
 const AGENT_ID = "7f3c21ab-9d40-4c6e-8b21-0e5c7a1d33f2";
 
+const SILENT = { stdout: "", stderr: "", exit: 0 };
+
 let vault: string;
 let configHome: string;
 
@@ -155,6 +157,23 @@ describe("SubagentStop capture", () => {
     expect(result.agent_id).toBe(AGENT_ID);
     const log = logBodies(vault);
     expect(log).toContain("claude-vps-agent-sub-7f3c21ab");
+  });
+
+  test("the agent that writes the summary of a compaction ends without a start, under a name of its own", async () => {
+    const at = (event: string, more: object = {}) =>
+      runHook({ hook_event_name: event, session_id: "compacted-session", cwd: "/tmp", ...more });
+    // No start announced this id, and the session goes on after it.
+    const runs = [
+      await at(SUBAGENT_STOP, { agent_id: "acompact-5d1e" }),
+      await at("Stop", { stop_hook_active: false }),
+    ];
+    expect(runs).toEqual([SILENT, SILENT]);
+    const entries = () => logBodies(vault).split("\n## ").slice(1);
+    expect(await waitFor(() => entries().length === 2)).toBe(true);
+    const of = (event: string) => entries().find((entry) => entry.includes(`- event: ${event}\n`));
+    expect(of(SUBAGENT_STOP)).toContain("- agent: claude-vps-agent-sub-acompact\n");
+    expect(of("Stop")).toContain("- agent: claude-vps-agent\n");
+    for (const entry of entries()) expect(entry).toContain("- signals_created: 0\n");
   });
 
   test("an ordinary Stop carries no delegated identity", async () => {

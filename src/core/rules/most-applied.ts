@@ -7,7 +7,7 @@
  * module never re-walks the preferences directory.
  */
 
-import { logDayReader } from "../audit/log-days.ts";
+import { logDayReader, type LogReading } from "../audit/log-days.ts";
 import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntriesAtReach, withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
@@ -45,6 +45,8 @@ export interface ComputeMostAppliedOptions {
   readonly withholdsPrivate?: boolean;
   /** The reader's view: a use beside a page it hides is not counted. */
   readonly refs?: ArtifactRefView;
+  /** The caller's own reading of the log, shared with its other readers. */
+  readonly reading?: LogReading;
 }
 
 /**
@@ -90,6 +92,7 @@ export function computeMostApplied(
   const log = logDayReader(vault, {
     from: earliestDayPrefix,
     eventTypes: COUNTED_LOG_EVENTS,
+    ...(opts.reading !== undefined ? { reading: opts.reading } : {}),
   });
 
   const counts = new Map<string, number>();

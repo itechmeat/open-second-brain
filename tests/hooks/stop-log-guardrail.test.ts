@@ -547,6 +547,18 @@ describe("stop-log-guardrail hook", () => {
     expect(r.stdout).toBe("");
   });
 
+  test("a declared child session is asked nothing; another value of the role changes nothing", async () => {
+    const payload = {
+      hook_event_name: "Stop",
+      transcript_path: claudeTranscript(),
+      stop_hook_active: false,
+    };
+    const child = await runHook(payload, { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" });
+    expect(child).toEqual({ stdout: "", exit: 0 });
+    const main = await runHook(payload, { OPEN_SECOND_BRAIN_SESSION_ROLE: "main" });
+    expect(main.stdout).toContain(STOP_GUARDRAIL_TEXT);
+  });
+
   test("Codex transcript path gets the one-line block reason", async () => {
     // Reuse the per-test `tmp` so afterEach cleans this up too.
     const transcript_path = join(tmp, ".codex", "sessions", "session.jsonl");
@@ -596,6 +608,185 @@ describe("stop-log-guardrail hook", () => {
       stop_hook_active: false,
     });
     expect(JSON.parse(r.stdout)).toEqual({ decision: "block", reason: STOP_GUARDRAIL_TEXT });
+  });
+});
+
+/**
+ * What counts as a record of the turn beside the three brain events (change
+ * lighter-faster-context, design D15): a board write and a decision, by what
+ * the tool answered.
+ */
+describe("a board write and a decision as records of the turn", () => {
+  const PULSE = "mcp__open-second-brain__brain_pulse";
+  const DECISION = "mcp__open-second-brain__brain_decision";
+
+  interface Call {
+    readonly name: string;
+    readonly input: Record<string, unknown>;
+    readonly answer: unknown;
+    readonly isError?: boolean;
+    /** The records of a subagent the host kept in the same transcript. */
+    readonly subagent?: boolean;
+  }
+
+  /** Whether the hook asks for a record after a turn that changed a file and made `call`. */
+  async function asks(call: Call, name: string): Promise<boolean> {
+    const mark = call.subagent === true ? { isSidechain: true } : {};
+    const transcript_path = join(tmp, `turn-${name}.jsonl`);
+    const text = typeof call.answer === "string" ? call.answer : JSON.stringify(call.answer);
+    const lines = [
+      JSON.parse(ccUser("change the file")),
+      JSON.parse(ccAssistantToolUse("Write", { file_path: "/tmp/x.md" })),
+      ...(call.subagent === true ? [{ ...JSON.parse(ccUser("look at it")), ...mark }] : []),
+      { ...JSON.parse(ccAssistantToolUse(call.name, call.input)), ...mark },
+      {
+        type: "user",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: `toolu_${call.name}`,
+              content: [{ type: "text", text }],
+              ...(call.isError === true ? { is_error: true } : {}),
+            },
+          ],
+        },
+        ...mark,
+      },
+    ];
+    writeFileSync(transcript_path, lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+    const run = await runHook({ hook_event_name: "Stop", transcript_path });
+    expect(run.exit).toBe(0);
+    return run.stdout !== "";
+  }
+
+  /** The names of the calls after which the hook still asks. */
+  async function stillAsked(calls: Readonly<Record<string, Call>>): Promise<string[]> {
+    const names = Object.keys(calls);
+    const asked = await Promise.all(names.map((name, i) => asks(calls[name]!, String(i))));
+    return names.filter((_, i) => asked[i]);
+  }
+
+  const wrote = (...outcomes: string[]) => ({
+    status: "ok",
+    lines: null,
+    results: outcomes.map((outcome, index) => ({ index, action: "raise", token: "al1", outcome })),
+  });
+  const pulse = (answer: unknown, more: Partial<Call> = {}): Call => ({
+    name: PULSE,
+    input: { op: "write", changes: [] },
+    answer,
+    ...more,
+  });
+  const decision = (action: string, more: Partial<Call> = {}): Call => ({
+    name: DECISION,
+    input: { action },
+    answer: { action, id: "decision-port" },
+    ...more,
+  });
+  /** The same call through the shell bridge, which prints the envelope. */
+  const bridged = (command: string, answer: unknown, more: Partial<Call> = {}): Call => ({
+    name: "Bash",
+    input: { command },
+    answer: JSON.stringify(
+      {
+        content: [{ type: "text", text: JSON.stringify(answer) }],
+        structuredContent: answer,
+        isError: false,
+      },
+      null,
+      2,
+    ),
+    ...more,
+  });
+  const SHELL_PULSE = "o2b tool-call brain_pulse --tool-arg op=write --tool-arg 'changes=[]'";
+  const shellDecision = (action: string) =>
+    `cd /tmp && o2b tool-call --tool-arg action=${action} brain_decision`;
+
+  const RECORDING = ["record", "outcome", "rate", "open", "resolve", "discard"];
+  const READING = [
+    "show",
+    "list",
+    "similar",
+    "compare",
+    "history",
+    "recall",
+    "list_open",
+    "show_open",
+  ];
+
+  test("each that recorded something counts, as a tool and through the shell bridge", async () => {
+    expect(
+      await stillAsked({
+        "a raise": pulse(wrote("recorded")),
+        "an edit": pulse(wrote("updated")),
+        "one new beside one that stood": pulse(wrote("already_recorded", "recorded")),
+        "a raise from the shell": bridged(SHELL_PULSE, wrote("recorded")),
+        ...Object.fromEntries(RECORDING.map((action) => [action, decision(action)])),
+        ...Object.fromEntries(
+          RECORDING.map((action) => [
+            `${action} from the shell`,
+            bridged(shellDecision(action), { action, id: "decision-port" }),
+          ]),
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  test("a read, a refusal, a write that changed nothing and a subagent's call do not", async () => {
+    const refusal = { status: "refused", reason: "invalid", refusals: [{ index: 0 }] };
+    const calls: Record<string, Call> = {
+      "a read of the board": pulse({ status: "ok", board: "" }, { input: { op: "read" } }),
+      "a refused write": pulse(refusal),
+      "a write that failed": pulse("MCP error -32603: the board is busy", { isError: true }),
+      "a write with no answer yet": pulse(""),
+      "a write that changed nothing": pulse(wrote("already_recorded", "already_recorded")),
+      "work lines alone": pulse({ status: "ok", lines: "recorded", results: [] }),
+      "a subagent's write": pulse(wrote("recorded"), { subagent: true }),
+      "a subagent's decision": decision("record", { subagent: true }),
+      "a refused decision": decision("record", {
+        answer: "MCP error -32602: brain_decision: missing required argument: chosen",
+        isError: true,
+      }),
+      "a refused decision a host does not mark": decision("record", {
+        answer: "MCP error -32602: brain_decision: missing required argument: chosen",
+      }),
+      "a refused write from the shell": bridged(SHELL_PULSE, refusal),
+      "a refused decision from the shell": bridged(
+        shellDecision("record"),
+        { action: "record", id: "decision-port" },
+        { answer: '{ "error": { "code": -32602 } }', isError: true },
+      ),
+      "an answer printed by another command": bridged("cat answer.json", wrote("recorded")),
+      "a decision printed by another command": bridged("cat answer.json", { action: "record" }),
+      ...Object.fromEntries(
+        READING.map((action) => [action, decision(action, { answer: { action } })]),
+      ),
+      ...Object.fromEntries(
+        READING.map((action) => [
+          `${action} from the shell`,
+          bridged(shellDecision(action), { action }),
+        ]),
+      ),
+    };
+    expect(await stillAsked(calls)).toEqual(Object.keys(calls));
+  });
+
+  test("a subagent's prompt starts no turn: the record made before it counts", async () => {
+    const beside = (line: string) => JSON.stringify({ ...JSON.parse(line), isSidechain: true });
+    const own = [
+      ccUser("change the file"),
+      ccAssistantToolUse("Write", { file_path: "/tmp/x.md" }),
+      ccAssistantToolUse("mcp__open-second-brain__brain_note", { text: "changed" }),
+    ];
+    const subagents = [
+      beside(ccUser("look at it")),
+      beside(ccAssistantToolUse("Write", { file_path: "/tmp/y.md" })),
+    ];
+    const transcript_path = writeTranscript([...own, ...subagents]);
+    const run = await runHook({ hook_event_name: "Stop", transcript_path });
+    expect(run).toMatchObject({ exit: 0, stdout: "" });
   });
 });
 
@@ -989,6 +1180,33 @@ describe("the end-of-turn ask check", () => {
       decision: "block",
       reason: `${ASK}\n\n${STOP_GUARDRAIL_TEXT}`,
     });
+  });
+
+  test("a recorded decision silences the guardrail alone: the open question still continues the turn", async () => {
+    const transcript_path = join(tmp, "transcript-decision.jsonl");
+    writeFileSync(
+      transcript_path,
+      [
+        ccUser("Pick a schema."),
+        ccAssistantToolUse("Write", { file_path: "/tmp/x.md" }),
+        ccAssistantToolUse("brain_decision", { action: "record" }),
+        JSON.stringify({
+          type: "user",
+          message: {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_brain_decision",
+                content: JSON.stringify({ action: "record", id: "decision-schema" }),
+              },
+            ],
+          },
+        }),
+      ].join("\n") + "\n",
+    );
+    const run = await runHook(claudeStop(MESSAGE, { transcript_path }), PERSON);
+    expect(run).toEqual({ stdout: claudeAsk(ASK), exit: 0 });
   });
 
   test("with only the guardrail firing on the same board, it behaves as before", async () => {

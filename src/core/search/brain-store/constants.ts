@@ -92,7 +92,7 @@ export const STORE_LEFT_OUT_KEY = "store_left_out_fields";
 export const STORE_FOLD_SETTLED_KEY = "store_fold_settled_at";
 
 /** The rules of `forgotten.ts`, raised by a change that lets them leave out or keep another text. */
-export const STORE_FOLD_REVISION = 1;
+export const STORE_FOLD_REVISION = 2;
 
 /** `index_state` key of the index generation the change probe's watermarks are bound to. */
 export const STORE_INDEX_GENERATION_KEY = "store_index_generation";

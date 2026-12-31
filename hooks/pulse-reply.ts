@@ -74,6 +74,7 @@ import {
   pulseViewOperations,
   noteMissingPulseOperation,
 } from "../src/core/maintenance/pulse-operations.ts";
+import { childSession } from "./lib/child-session.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
@@ -138,8 +139,8 @@ interface ReplyRoom {
  * server instructions are read once at the start, so a later turn is
  * given the duty to raise a notice again. Printed on every prompt that
  * holds no item token, never beside one (the reply lines then carry the
- * context), and only while the setting `pulse.turn_reminder` is on and the
- * prompt memory is not deferred.
+ * context), and only while the setting `pulse.turn_reminder` is on, the
+ * prompt memory is not deferred and the session is no declared child.
  */
 function turnReminderLine(board: ReplyBoard, store: StoreHandle): string | null {
   const { PULSE_ASK_RULE, PULSE_BLOCK_ORIGIN, PULSE_LANGUAGE_RULE, PULSE_STRINGS } = board;
@@ -166,9 +167,14 @@ async function boardReply(
   const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
   try {
     const board = await openPulse().groups("call", "reply", "board", "listing");
+    const replies = board.replyLines(prompt);
+    // A declared child session has no turn reminder, so a prompt with no
+    // reply line asks nothing of the board there; a line that names an item
+    // is answered, and the answer goes into the child's report.
+    const child = (await childSession()) !== null;
+    if (replies.length === 0 && child) return null;
     const opened = board.openPulseStore(undefined, PULSE_HOST_FACTS);
     if (opened.store === null) return null; // not on the store: the board is not here
-    const replies = board.replyLines(prompt);
     let refreshed;
     try {
       refreshed = board.refreshPulse(opened.store, {
@@ -181,7 +187,9 @@ async function boardReply(
       // The refresh lock stayed busy past the budget and no snapshot is
       // on disk: no fold here, one line telling the agent to read the
       // item itself before it acts on the owner's line.
-      return replies.length > 0 ? board.renderReplyBusy() : turnReminderLine(board, opened.store);
+      return replies.length > 0
+        ? board.renderReplyBusy(child)
+        : turnReminderLine(board, opened.store);
     }
     // No reply line: the index of spellings is not read, so the prompt
     // costs what it did, and the turn reminder is the one line injected
@@ -206,6 +214,7 @@ async function boardReply(
       replies,
       { measure: room.measure, ceiling: room.ceiling },
       board.pulseFolderKeyOf(cwd, vault, PULSE_HOST_FACTS),
+      child,
     );
     // The last guard, as every hook applies it.
     // The context is built within the same ceiling, so the guard cuts nothing.

@@ -37,7 +37,7 @@ import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
-import { readGeneratedAt } from "./active.ts";
+import { digestEntry, readGeneratedAt } from "./active.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
 import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { storeRecordRefView } from "./store-record-visibility.ts";
@@ -758,7 +758,7 @@ function renderLine(l: LessonEntry): string {
   if (l.tier === LESSON_TIER.contested && l.stance) {
     tags.push(`leaning: ${l.stance}`);
   }
-  return `- \`${l.id}\` (${tags.join(", ")}) — ${l.title}`;
+  return digestEntry(`- \`${l.id}\` (${tags.join(", ")}) — ${l.title}`);
 }
 
 function formatSigned(n: number): string {

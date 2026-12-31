@@ -40,6 +40,7 @@ const FLAG_ENV_KEYS = [
   "OSB_HOOK_BIN",
   "OSB_OPENCODE_SPOOL_DIR",
   "OPEN_SECOND_BRAIN_CONFIG",
+  "OPEN_SECOND_BRAIN_SESSION_ROLE",
   "XDG_CONFIG_HOME",
   "OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED",
   "OPEN_SECOND_BRAIN_HOST_SETTINGS_BACKUP",
@@ -680,6 +681,28 @@ describe("opencode plugin - post-write reminder", () => {
       output as never,
     );
     expect(output.output).toBe("file contents");
+  });
+
+  test("a declared child session gets none, on either plugin API", async () => {
+    process.env["OPEN_SECOND_BRAIN_SESSION_ROLE"] = "child";
+    const hooks = await makeHooks(fakeClient(MESSAGES));
+    const output = { title: "t", output: "wrote /a.ts", metadata: {} };
+    await hooks["tool.execute.after"]!(
+      { tool: "edit", sessionID: "s", callID: "c" } as never,
+      output as never,
+    );
+    const plugin = await makeV2Plugin([]);
+    const event: V2ToolEvent = {
+      tool: "patch",
+      status: "completed",
+      result: { content: [{ type: "text", text: "wrote /a.ts" }] },
+    };
+    plugin.toolHook(event);
+    plugin.cleanup();
+    expect([output.output, event.result?.content]).toEqual([
+      "wrote /a.ts",
+      [{ type: "text", text: "wrote /a.ts" }],
+    ]);
   });
 
   test("non-string output is left alone", async () => {

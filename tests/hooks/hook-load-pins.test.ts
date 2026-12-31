@@ -34,7 +34,6 @@ import { homeEnv } from "../helpers/platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
 import { HOOKS_SINCE_RELEASE, RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
 import {
-  CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
   copyFixture,
   envFor,
@@ -82,6 +81,8 @@ interface HookPin {
   readonly env?: Readonly<Record<string, string>>;
   /** A file the route must load: proof that the run got past the entry's early gates. */
   readonly reaches?: string;
+  /** A folder of `src/` no file of which the route may load. */
+  readonly loadsNothingOf?: string;
   /** The route must deliver the rendered memory context, not fail open to nothing. */
   readonly rendersMemory?: true;
   /**
@@ -120,8 +121,8 @@ const NOTES_DOOR = "src/core/brain/notes/index.ts";
 /** A recorded session transcript the handoff note is written from. */
 const TRANSCRIPT = join(import.meta.dir, "..", "fixtures", "sessions", "claude-minimal.jsonl");
 
-/** The fixture preference the rendered active body carries. */
-const RENDERED_MEMORY_MARKER = CONCISE_PREFERENCE_ID;
+/** A fixture preference the rendered active body carries for every receiver. */
+const RENDERED_MEMORY_MARKER = "pref-small-functions";
 
 interface HookOutput {
   readonly hookSpecificOutput?: { readonly additionalContext?: string };
@@ -172,7 +173,7 @@ const CAPTURE_ROUTES: ReadonlyArray<CaptureRoute> = [
     name: "session-capture",
     event: "SessionEnd",
     pin: 419,
-    worker: 424,
+    worker: 425,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
@@ -188,7 +189,7 @@ const CAPTURE_HAND_OVERS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 80,
+    pin: 81,
     base: 468,
     route: "handed over",
     handOver: "hook",
@@ -197,7 +198,7 @@ const CAPTURE_HAND_OVERS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 80,
+    pin: 81,
     base: 481,
     route: "tool call handed over",
     handOver: "hook",
@@ -206,7 +207,7 @@ const CAPTURE_HAND_OVERS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 80,
+    pin: 81,
     base: 464,
     route: "end handed over",
     extra: { transcript_path: TRANSCRIPT },
@@ -283,18 +284,33 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "subagent-inject",
     event: "PostToolUse",
-    pin: 348,
+    pin: 1,
     base: 666,
-    decisionPin: 348,
+    decisionPin: 1,
+    loadsNothingOf: "src/core/store/",
     withoutDecisionModel:
       "a write outside a sub-agent carries no agent id, so the hook ends before it composes",
+  },
+  // The routes that render the digests load three files for the choice of the
+  // rules a receiver gets: the hook's part, the door of `core/rules` and the choice.
+  // The first edit of a sub-agent whose start the host did not announce.
+  {
+    name: "subagent-inject",
+    event: "PostToolUse",
+    pin: 384,
+    base: 669,
+    decisionPin: 398,
+    route: "sub-agent edit",
+    extra: { agent_id: "hook-load-pin-agent" },
+    reaches: CLAIMS_DOOR,
+    rendersMemory: true,
   },
   {
     name: "subagent-inject",
     event: "SubagentStart",
-    pin: 381,
+    pin: 387,
     base: 669,
-    decisionPin: 395,
+    decisionPin: 401,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
@@ -306,9 +322,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 680,
+    pin: 684,
     base: 930,
-    decisionPin: 682,
+    decisionPin: 686,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -650,6 +666,10 @@ describe("the load pins of the hook entries", () => {
         const through = RELEASED_HOOK_LOADS[label]?.above?.through;
         if (through !== undefined) expect(files).toContain(through);
         if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
+        const { loadsNothingOf } = hook;
+        if (loadsNothingOf !== undefined) {
+          expect(files.filter((file) => file.startsWith(loadsNothingOf))).toEqual([]);
+        }
         if (hook.rendersMemory === true) {
           expect(trace.stdout.trim()).not.toBe("");
           const output = JSON.parse(trace.stdout) as HookOutput;

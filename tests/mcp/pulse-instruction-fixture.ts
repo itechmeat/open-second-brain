@@ -31,7 +31,7 @@ export const GUARD_CUT = 4096;
  * Where the tail ends at the latest in the writer scope of a vault with a
  * purpose: its last hints stand in the schema of `brain_pulse` as well.
  */
-export const TAIL_LIMIT_WITH_PURPOSE = 4239;
+export const TAIL_LIMIT_WITH_PURPOSE = 4235;
 
 /**
  * The longest agent name the pins hold for. The product has no length rule
@@ -63,7 +63,7 @@ export const ASK_BOUNDARY_RULE =
 
 /** The rule for child sessions and subagents, closed by the parent's duty. */
 export const CHILD_RULE =
-  "A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report, which its parent raises or decides.";
+  "A child session or a subagent never writes the board: it puts outcomes and questions for the owner into its report, which its parent raises or decides.";
 
 /** The sentence that every change carries a change text, in the tail. */
 export const CHANGE_TEXT_RULE =

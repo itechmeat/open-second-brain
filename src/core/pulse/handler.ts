@@ -801,6 +801,8 @@ function writeLocked(
         touched.add(item.id);
       }
     }
+    // One that had ended is named once in a batch too; the change does not touch it.
+    for (const item of plan.alreadyEnded ?? []) replaced.add(item.id);
     if (raised !== null) firstNewNotice ??= raised;
     // The item's kind and state after the change, from the working copy
     // the change was applied to: the item the plan names, or the one the
@@ -816,6 +818,9 @@ function writeLocked(
       token: number,
       outcome: plan.outcome,
       ...(folded !== undefined ? { kind: folded.fields.kind, state: folded.state } : {}),
+      ...(plan.alreadyEnded !== undefined
+        ? { already_ended: plan.alreadyEnded.map((i) => i.number) }
+        : {}),
     });
   }
   if (refusals.length > 0) {

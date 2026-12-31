@@ -223,6 +223,32 @@ export interface PulseStrings {
     project: string,
     summary: string,
   ) => string;
+  /** The reply hook in a declared child session: the item, then what the line asks (`replyForChild`). */
+  readonly replyChild: (
+    token: string,
+    kind: string,
+    state: string,
+    project: string,
+    summary: string,
+    asks: string,
+  ) => string;
+  /** What a line asks of a declared child, which writes nothing on the board and reports instead. */
+  readonly replyForChild: {
+    readonly own: string;
+    readonly ownClosed: (state: string) => string;
+    readonly show: string;
+    readonly otherProject: (token: string) => string;
+    readonly insist: (id: string) => string;
+    readonly insistClosed: (state: string, project: string) => string;
+    /** A spelling that names several items. */
+    readonly several: (spelling: string, list: string) => string;
+    /** Follows a line that names no item to work on: an unknown or an archived one. */
+    readonly report: string;
+    /** The count of candidates beyond the ones listed; a child has no tool to read them with. */
+    readonly more: (n: number) => string;
+    readonly dropped: (n: number) => string;
+    readonly boardBusy: string;
+  };
   /**
    * The reply hook: the last line when `n` reply lines of the owner were
    * not read (past the five a prompt has, or past the host's budget).
@@ -485,6 +511,42 @@ const en: PulseStrings = {
     `Pulse =${token} (${kind}, ${state}, project ${project}), summary "${summary}". The owner insists from ` +
     `another project's session, but the item is ${state} and takes no answer: record nothing, ` +
     `and tell the owner it must be reopened in project ${project} first.`,
+  replyChild: (token, kind, state, project, summary, asks) =>
+    `Pulse =${token} (${kind}, ${state}, project ${project}), summary "${summary}". ${asks} Do not write the board.`,
+  replyForChild: {
+    own:
+      "A line of your prompt replies to this item: put the answer to it into your report; the " +
+      "session that reads it records the answer.",
+    ownClosed: (state) =>
+      `A line of your prompt replies to this item, which is ${state} and takes no answer: put the ` +
+      "line into your report, and that the item must be reopened first if the line needs it.",
+    show:
+      "A line of your prompt asks to see this item: show it in your report; nothing is to be " +
+      "recorded.",
+    otherProject: (token) =>
+      "A line of your prompt replies to this item of another project: put the line into your " +
+      `report; nothing is to be recorded unless the owner insists with =${token} ! and the answer.`,
+    insist: (id) =>
+      "A line of your prompt insists on an answer to this item of another project: put the words " +
+      "after the ! into your report, and do no work on the item; the session that reads it " +
+      `records them on item ${id}.`,
+    insistClosed: (state, project) =>
+      "A line of your prompt insists on an answer to this item of another project, but it is " +
+      `${state} and takes none: put into your report that it must be reopened in project ${project} ` +
+      "first; nothing is to be recorded.",
+    several: (spelling, list) =>
+      `Pulse =${spelling} names more than one item: ${list}. Put the question which one is meant ` +
+      "into your report.",
+    report: "Put the line of your prompt that names it into your report.",
+    more: (n) => `and ${n} more`,
+    dropped: (n) =>
+      n === 1
+        ? "Pulse: 1 reply line of your prompt was not read. Say so in your report."
+        : `Pulse: ${n} reply lines of your prompt were not read. Say so in your report.`,
+    boardBusy:
+      "Pulse: the board could not be read just now. Put the line of your prompt that names an " +
+      "item into your report, and that its item was not read.",
+  },
   replyDropped: (n) =>
     n === 1
       ? "Pulse: 1 reply line of the owner was not read. Tell the owner to send it again."

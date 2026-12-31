@@ -65,6 +65,8 @@ export type ChangePlan =
       readonly raises?: true;
       /** The notices the change replaces (design D9.1), ended by the fold from this record. */
       readonly replaces?: ReadonlyArray<FoldedItem>;
+      /** The notices its `replaces` named that had ended without a successor; no record names them. */
+      readonly alreadyEnded?: ReadonlyArray<FoldedItem>;
     };
 
 /** Who changes, and the means a plan needs. */
@@ -77,6 +79,6 @@ export interface PlanContext {
   readonly mint: () => string;
   /** The board as the write read it, where a `replaces` is judged; absent: the working copy. */
   readonly board?: PulseFold;
-  /** The ids the earlier changes of the batch replaced (design D9.1). */
+  /** The ids the `replaces` of the earlier changes of the batch named (design D9.1). */
   readonly replaced?: ReadonlySet<string>;
 }

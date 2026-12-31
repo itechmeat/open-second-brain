@@ -47,7 +47,13 @@ import type { StorePartition } from "../../store-engine/index.ts";
 import { recordsSeenShards, withoutSeenRecording } from "../seen-shards.ts";
 import { isPrivateFrontmatter } from "../private-page.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
-import { foldPinned, type PinnedFold } from "../fold-pinned.ts";
+import {
+  foldPinnedProjects,
+  PINNED_PROJECT_KINDS,
+  ProjectNotes,
+  foldPinned,
+  type PinnedFold,
+} from "../fold-pinned.ts";
 import {
   foldSignals,
   SIGNAL_REMOVED_KIND,
@@ -162,6 +168,8 @@ export interface StoreEntities {
   readonly signals: ReadonlyMap<string, StoreSignal>;
   /** The pinned register of each held partition. */
   readonly pinned: ReadonlyMap<StorePartition, PinnedFold>;
+  /** The notes of the projects each held partition keeps. */
+  readonly pinnedProjects: ProjectNotes;
   /** Partition-relative paths of `events` shards that could not be read. */
   readonly unreadable: ReadonlyArray<string>;
   /** Whether a record was left out because its body is a pending blob. */
@@ -237,7 +245,7 @@ const EVENTS = { stream: "events" } as const;
 
 /**
  * The kinds the entity folds read (preferences, signals, the pinned
- * context). The `events` stream also holds lane entries, corrections and
+ * context, the notes of the projects). The `events` stream also holds lane entries, corrections and
  * attestations, which other folds read; the read keeps only these, so the
  * fold and its kept tails hold no record they do not use.
  */
@@ -262,6 +270,7 @@ const ENTITY_KINDS: ReadonlySet<string> = new Set([
   SIGNAL_REMOVED_KIND,
   PINNED_SET_KIND,
   PINNED_CLEAR_KIND,
+  ...PINNED_PROJECT_KINDS,
   ...RULE_SUBJECT_RECORD_KINDS,
 ]);
 
@@ -363,6 +372,7 @@ function build(
   const all: Array<{ record: StoreRecord; partition: StorePartition }> = [];
   const unreadable: string[] = [];
   const pinned = new Map<StorePartition, PinnedFold>();
+  const pinnedProjects = new ProjectNotes();
   let skippedPending = false;
   const pendingBlobs: string[] = [];
   let pendingSignalLifecycle = 0;
@@ -394,6 +404,16 @@ function build(
         read.records.filter((r) => r.kind === PINNED_SET_KIND || r.kind === PINNED_CLEAR_KIND),
       ),
     );
+    pinnedProjects.set(
+      partition,
+      foldPinnedProjects(read.records.filter((r) => PINNED_PROJECT_KINDS.has(r.kind))),
+    );
+    if (
+      read.unreadable.length > 0 ||
+      [...PINNED_PROJECT_KINDS].some((kind) => (read.pendingKinds.get(kind) ?? 0) > 0)
+    ) {
+      pinnedProjects.missed.add(partition);
+    }
   }
   // A shard this read skipped may hold the record that makes an entity
   // private, so while any is unreadable every entity counts as private
@@ -464,6 +484,7 @@ function build(
     preferences,
     signals,
     pinned,
+    pinnedProjects,
     unreadable,
     skippedPending,
     pendingBlobs,

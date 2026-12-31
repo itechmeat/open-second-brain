@@ -4,8 +4,8 @@
  * "The shell bridge writes the board for the shell's project"): the bridge
  * calls the tool with the shell's working folder as the caller's folder and
  * the session the environment names, so a session whose own server refuses
- * writes can still raise what it needs from the owner. Every other tool of
- * the bridge keeps its behaviour: no working folder.
+ * writes can still raise what it needs from the owner. The other tools of the
+ * bridge are in `tool-call-context.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -14,9 +14,7 @@ import { join } from "node:path";
 
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
 import { SESSION_ENV } from "../../src/core/text/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
-import { MCPServer } from "../../src/mcp/server.ts";
 import { runsPulseToolWrite } from "../../hooks/lib/detect.ts";
 import { shellWord } from "../../src/core/text/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -198,21 +196,5 @@ describe("o2b tool-call brain_pulse", () => {
       expect(run.stdout).toBe("");
     }
     expect(records()).toEqual([]);
-  });
-
-  test("another tool of the bridge receives no working folder, as before", async () => {
-    expect((await bridge(raiseArgs("Pick the second option?"), alpha)).returncode).toBe(0);
-    // brain_context shows the pulse block of the server's own project only
-    // when the server knows a working folder.
-    const context = await bridge(["tool-call", "brain_context"], alpha);
-    expect(context.returncode).toBe(0);
-    expect(context.stdout).not.toContain("Pick the second option?");
-    expect(context.stdout).not.toContain("al1");
-    // The control: the same tool on a server that knows the folder shows the item.
-    const known = new MCPServer(
-      { vault: env.vault, configPath: env.configPath },
-      { reach: TRANSPORT_REACH.local, workspaceDir: alpha },
-    );
-    expect(JSON.stringify(await known.callTool("brain_context", {}))).toContain("al1");
   });
 });

@@ -196,9 +196,10 @@ class LiveServerTests(unittest.TestCase):
 
     def test_text_with_unicode_line_ends_is_answered(self):
         bridge = self.bridge(SHARED_KEY)
-        bridge.call_tool("brain_pinned_context", {"operation": "write", "content": "a\u0085b"})
-        read = bridge.call_tool("brain_pinned_context", {"operation": "read"})
-        self.assertEqual(read["structuredContent"]["content"], "a\u0085b")
+        note = {"path": "Notes/line-ends.md", "content": "a\u0085b"}
+        bridge.call_tool("brain_create_note", note)
+        read = bridge.call_tool("brain_read_note", {"path": note["path"]})
+        self.assertIn("a\u0085b", read["structuredContent"]["content"])
 
     def test_a_wrong_or_missing_key_is_refused(self):
         for key in ("wrong", None):

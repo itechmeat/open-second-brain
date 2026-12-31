@@ -19,11 +19,6 @@ import { join, relative } from "node:path";
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import {
-  appendPinnedContext,
-  clearPinnedContext,
-  writePinnedContext,
-} from "../../../src/core/delivery/pinned.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
@@ -95,9 +90,6 @@ function runWriters(vault: string): void {
     agent: "claude",
     body: { text: "a milestone" },
   });
-  writePinnedContext(vault, "first");
-  appendPinnedContext(vault, "second");
-  clearPinnedContext(vault);
   const pref = writePreference(
     vault,
     {

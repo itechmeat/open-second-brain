@@ -24,7 +24,10 @@
  */
 
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import type { DigestCut } from "../../src/core/delivery/agent-context/digest-cut-note.ts";
+import type {
+  DigestCut,
+  RulesLeftOut,
+} from "../../src/core/delivery/agent-context/digest-cut-note.ts";
 import { brainStandingRulesPath } from "../../src/core/brain/paths.ts";
 import { BRAIN_ROOT_REL } from "../../src/core/fs/index.ts";
 import { BRAIN_STANDING_RULES_FILE } from "../../src/core/brain/path-constants.ts";
@@ -95,6 +98,13 @@ export interface InjectionMeter {
    * ends in one note built from these records.
    */
   readonly cuts: DigestCut[];
+  /** How many rules the memory bodies go without on purpose. */
+  leftOut: RulesLeftOut;
+}
+
+/** The operator's standing rules as both lanes read them; `null` when there are none. */
+export function readSessionStandingRules(vault: string, maxChars: number) {
+  return readStandingRules(vault, { platformDirsEnv: processDirsEnv(), maxChars });
 }
 
 /** Sub-body identifier recorded for the standing-rules block. */
@@ -134,7 +144,7 @@ export function renderStandingBlock(
     );
   } else {
     try {
-      const rules = readStandingRules(vault, { platformDirsEnv: processDirsEnv(), maxChars });
+      const rules = readSessionStandingRules(vault, maxChars);
       if (rules === null) return "";
       block = renderStandingRules(rules);
     } catch (err) {

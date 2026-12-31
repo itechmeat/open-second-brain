@@ -4,7 +4,7 @@ import { appendContinuityRecord, listContinuityRecords } from "../audit/continui
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
 import { stripSignInSecrets } from "../redactor.ts";
 import { sanitizePreCompactText } from "./pre-compact-extract.ts";
-import { appendPinnedContext, readPinnedContext } from "./pinned.ts";
+import { extendPinnedContext, readPinnedContext, type PinnedCaller } from "./pinned-project.ts";
 
 /**
  * Post-compaction pinned-anchor survival audit — the symmetric POST
@@ -15,6 +15,13 @@ import { appendPinnedContext, readPinnedContext } from "./pinned.ts";
  * without it. This module detects the compaction event, audits which
  * anchors still live in the active region, and re-asserts ONLY the ones
  * that drifted — survivors cost zero tokens.
+ *
+ * The pinned anchors are the lines of the current note of the working
+ * folder's project (change lighter-faster-context, design D14), and the
+ * reminder is added to that note with its end date kept. Without such a
+ * note (no project, not on the store, none written, or an ended one) the
+ * fixed anchors alone are checked and no note is written; the reminder is
+ * still in the result.
  *
  * Deterministic and LLM-free: detection is a literal marker scan plus a
  * summary-body hash; the survival probe is keyword-only (an optional
@@ -39,7 +46,7 @@ export const DEFAULT_SUMMARY_MARKERS: ReadonlyArray<string> = Object.freeze([
   "[CONTEXT SUMMARY]:",
 ]);
 
-/** Header of the on-drift re-assertion block written to the pinned store. */
+/** Header of the on-drift re-assertion block added to the project's note. */
 export const REASSERT_HEADER = "## Re-asserted standing context (post-compaction";
 
 const DEFAULT_PRESENCE_RATIO = 0.5;
@@ -65,9 +72,13 @@ export interface PostCompactAuditInput {
    */
   readonly messages: ReadonlyArray<ConversationMessage>;
   /**
+   * The folder the session works in, whose project's note holds the pinned
+   * anchors; `null` checks the static ones alone.
+   */
+  readonly workspaceDir: string | null;
+  /**
    * Static standing-instruction anchors (e.g. config, reseeded each
-   * session start). Audited alongside the dynamic pins read from the
-   * pinned store. Absent by default.
+   * session start). Audited alongside the pins read from the note. Absent by default.
    */
   readonly staticAnchors?: ReadonlyArray<string>;
   /** Override the compaction markers; defaults to {@link DEFAULT_SUMMARY_MARKERS}. */
@@ -80,7 +91,7 @@ export interface PostCompactAuditInput {
   readonly presenceRatio?: number;
   /**
    * When false, compute the audit + reminder block but do NOT write the
-   * re-assertion into the pinned store (dry-run). Default true.
+   * re-assertion into the project's note (dry-run). Default true.
    */
   readonly reassert?: boolean;
   /** Bounded cap on anchors recorded in the audit drift log. Default 50. */
@@ -105,7 +116,7 @@ export interface PostCompactAuditResult {
   readonly drifted: ReadonlyArray<string>;
   readonly survived: number;
   readonly absent: number;
-  /** True when an on-drift reminder block was written to the pinned store. */
+  /** True when an on-drift reminder block was added to the project's note. */
   readonly reasserted: boolean;
   /** The on-drift repair text (the reminder block), or null when nothing drifted. */
   readonly reminderBlock: string | null;
@@ -168,7 +179,8 @@ function runAudit(
   }
 
   const ratio = clampRatio(input.presenceRatio);
-  const anchors = collectAnchors(vault, input.staticAnchors, errors);
+  const caller: PinnedCaller = { vault, workspaceDir: input.workspaceDir };
+  const anchors = collectAnchors(caller, input.staticAnchors, errors);
   const verdicts: AnchorVerdict[] = [];
   for (const anchor of anchors) {
     let status: AnchorStatus;
@@ -191,7 +203,7 @@ function runAudit(
 
   let reasserted = false;
   if (reminderBlock !== null && input.reassert !== false) {
-    reasserted = reassertReminder(vault, reminderBlock, errors);
+    reasserted = reassertReminder(caller, reminderBlock, errors);
   }
 
   const record = recordAudit(vault, {
@@ -287,7 +299,7 @@ function regionContainsAnchor(
 }
 
 function collectAnchors(
-  vault: string,
+  caller: PinnedCaller,
   staticAnchors: ReadonlyArray<string> | undefined,
   errors: string[],
 ): Anchor[] {
@@ -308,7 +320,9 @@ function collectAnchors(
 
   let pinnedContent = "";
   try {
-    pinnedContent = readPinnedContext(vault).content;
+    const note = readPinnedContext(caller);
+    if (note.ended === false) pinnedContent = note.content;
+    if (note.incomplete === true) errors.push("a newer text of the pinned note may be missing");
   } catch (error) {
     errors.push(error instanceof Error ? error.message : String(error));
   }
@@ -343,19 +357,14 @@ function buildReminderBlock(drifted: ReadonlyArray<string>, summaryHash: string)
 }
 
 /**
- * Append the reminder block to the pinned store, fail-open. Idempotent
+ * Add the reminder block to the project's note, fail-open. Idempotent
  * against the per-compaction header (so a retried turn does not duplicate
  * the block) and bounded by the pinned budget (an over-budget append is
  * recorded, not thrown).
  */
-function reassertReminder(vault: string, reminderBlock: string, errors: string[]): boolean {
+function reassertReminder(caller: PinnedCaller, reminderBlock: string, errors: string[]): boolean {
   try {
-    const header = reminderBlock.split("\n")[0] ?? "";
-    if (header.length > 0 && readPinnedContext(vault).content.includes(header)) {
-      return false; // already re-asserted for this compaction
-    }
-    appendPinnedContext(vault, reminderBlock);
-    return true;
+    return extendPinnedContext(caller, reminderBlock, reminderBlock.split("\n")[0]!);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : String(error));
     return false;

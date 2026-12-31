@@ -334,6 +334,7 @@ describe("received text is stored without sign-in secrets", () => {
     const audit = (code: string) =>
       auditPostCompaction(vault, {
         sessionId: `session-${code}`,
+        workspaceDir: null,
         messages: [
           { role: "user", content: `${DEFAULT_SUMMARY_MARKERS[0]} Your sign-in code is ${code}` },
         ],

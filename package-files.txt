@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 10283116 bytes
-# Maximum unpacked size: 35482181 bytes
+# Maximum packed size: 10390870 bytes
+# Maximum unpacked size: 35845156 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -32,13 +32,17 @@ hooks/lib/backlog-nudge-state.ts
 hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
 hooks/lib/capture-audit.ts
+hooks/lib/capture-brain.ts
 hooks/lib/capture-leftovers.ts
 hooks/lib/capture-observed.ts
+hooks/lib/capture-start.ts
 hooks/lib/capture-suppressed.ts
 hooks/lib/capture-worker.ts
+hooks/lib/child-session.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
 hooks/lib/device-audit-dir.ts
+hooks/lib/headless-start.ts
 hooks/lib/hook-vault.ts
 hooks/lib/host-context-ceiling.ts
 hooks/lib/hygiene-digest-state.ts
@@ -51,14 +55,22 @@ hooks/lib/outdated-session.ts
 hooks/lib/process-ceiling.ts
 hooks/lib/pulse-ask-check.ts
 hooks/lib/pulse-watch-start.ts
+hooks/lib/quote-check-record.ts
+hooks/lib/reground-marks.ts
+hooks/lib/reground-queue.ts
 hooks/lib/resume-reads.ts
+hooks/lib/rules-for-reader.ts
 hooks/lib/session-end-part.ts
 hooks/lib/session-state.ts
 hooks/lib/settled-writes.ts
 hooks/lib/standing-block.ts
+hooks/lib/start-lanes.ts
 hooks/lib/stdin.ts
 hooks/lib/stop-advisory-handover.ts
+hooks/lib/subagent-delivery.ts
+hooks/lib/tool-answer.ts
 hooks/lib/transcript.ts
+hooks/lib/unlinked-pointer.ts
 hooks/lib/waiting-ends.ts
 hooks/log-catchup.ts
 hooks/nav-inject.ts
@@ -253,6 +265,7 @@ src/cli/brain/verbs/payload.ts
 src/cli/brain/verbs/pending.ts
 src/cli/brain/verbs/permissions.ts
 src/cli/brain/verbs/pin.ts
+src/cli/brain/verbs/pinned-note.ts
 src/cli/brain/verbs/post-compact-audit.ts
 src/cli/brain/verbs/pre-compact-extract.ts
 src/cli/brain/verbs/pre-extract.ts
@@ -434,6 +447,7 @@ src/cli/store-partition.ts
 src/cli/store-path.ts
 src/cli/store-shard.ts
 src/cli/store.ts
+src/cli/tool-profile-price.ts
 src/cli/topic.ts
 src/cli/transport-reach.ts
 src/cli/uninstall.ts
@@ -1090,6 +1104,7 @@ src/core/delivery/anticipatory-prune.ts
 src/core/delivery/anticipatory-queue.ts
 src/core/delivery/attention-flows.ts
 src/core/delivery/capture-entry.ts
+src/core/delivery/capture-place.ts
 src/core/delivery/context-density.ts
 src/core/delivery/context-lanes.ts
 src/core/delivery/context-pack-evidence.ts
@@ -1109,7 +1124,7 @@ src/core/delivery/inject-governor.ts
 src/core/delivery/nav-inject.ts
 src/core/delivery/navmap.ts
 src/core/delivery/pin.ts
-src/core/delivery/pinned.ts
+src/core/delivery/pinned-project.ts
 src/core/delivery/post-compact-audit.ts
 src/core/delivery/pre-compact-extract.ts
 src/core/delivery/pre-compress-pack.ts
@@ -1265,6 +1280,7 @@ src/core/install/env.ts
 src/core/install/friction.ts
 src/core/install/grok-asset.ts
 src/core/install/grok-config.ts
+src/core/install/headless-hosts.ts
 src/core/install/host-kinds.ts
 src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
@@ -1565,6 +1581,7 @@ src/core/rules/preferences-collect.ts
 src/core/rules/restore.ts
 src/core/rules/retention.ts
 src/core/rules/retire-siblings.ts
+src/core/rules/rule-choice.ts
 src/core/rules/rule-classify.ts
 src/core/rules/rule-state-place.ts
 src/core/rules/rule-subject-place.ts
@@ -1616,6 +1633,7 @@ src/core/runtime/pulse-command.ts
 src/core/runtime/quote-check-modes.ts
 src/core/runtime/run-program.ts
 src/core/runtime/secret-invocation.ts
+src/core/runtime/session-role.ts
 src/core/runtime/vault-path-field.ts
 src/core/scope-key.ts
 src/core/search/activation/decay.ts
@@ -1994,6 +2012,7 @@ src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
 src/core/store-migration/dry-run.ts
+src/core/store-migration/export-kinds.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/freeze-carry.ts
 src/core/store-migration/gate-decision.ts
@@ -2092,13 +2111,16 @@ src/core/store/own-appends.ts
 src/core/store/partition-leave.ts
 src/core/store/partition-view.ts
 src/core/store/preference-fields.ts
+src/core/store/prefix-yield.ts
 src/core/store/private-page.ts
 src/core/store/private-region.ts
 src/core/store/process-lock.ts
+src/core/store/read/continuity-costs.ts
 src/core/store/read/events-mark.ts
 src/core/store/read/ledger-rows.ts
 src/core/store/read/log-events.ts
 src/core/store/read/memory-ids.ts
+src/core/store/read/newest-events.ts
 src/core/store/read/pinned.ts
 src/core/store/read/preferences.ts
 src/core/store/read/protection-store.ts
@@ -2331,6 +2353,7 @@ src/mcp/brain/brief-view-tools.ts
 src/mcp/brain/calendar-tools.ts
 src/mcp/brain/changes-tools.ts
 src/mcp/brain/context-active-tools.ts
+src/mcp/brain/context-digest.ts
 src/mcp/brain/context-pinned-tools.ts
 src/mcp/brain/context-session-tools.ts
 src/mcp/brain/context-tools.ts
@@ -2416,6 +2439,8 @@ src/mcp/error-redaction.ts
 src/mcp/frozen-refusal.ts
 src/mcp/hydrate-tool.ts
 src/mcp/index.ts
+src/mcp/instruction-bodies.ts
+src/mcp/instruction-claude-code.ts
 src/mcp/instruction-segments.ts
 src/mcp/instructions.ts
 src/mcp/output-contract.ts

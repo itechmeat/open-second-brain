@@ -74,8 +74,8 @@ import type {
 import { BrainParseError } from "../core/brain/parse-error.ts";
 import { DreamReplayBehindError } from "../core/dream/replay/behind.ts";
 import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
-import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
-import { PinnedBatchError } from "../core/delivery/pinned.ts";
+import type { PinnedBatchErrorCode } from "../core/delivery/pinned-project.ts";
+import { PinnedBatchError } from "../core/delivery/pinned-project.ts";
 import { BrainSettingError } from "../core/brain/policy/settings-write.ts";
 import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/answers/response-checks.ts";
 import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/answers/response-shape.ts";
@@ -313,6 +313,11 @@ const PINNED_BATCH_CODES = exhaustiveMembers<PinnedBatchErrorCode>()([
   "invalid_operation",
   "replace_target_missing",
   "budget_exceeded",
+  "expiry_out_of_range",
+  "no_project",
+  "ambiguous_project",
+  "not_on_store",
+  "incomplete_read",
 ]);
 
 const BRAIN_SETTING_CODES = exhaustiveMembers<BrainSettingErrorCode>()([

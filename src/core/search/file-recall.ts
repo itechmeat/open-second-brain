@@ -126,6 +126,7 @@ export async function fileContextRecall(
   const outcome = await search(config, {
     query,
     limit,
+    withoutPinnedNotes: true,
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
     backgroundBuild: opts.backgroundBuild,

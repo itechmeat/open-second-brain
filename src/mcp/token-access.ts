@@ -214,25 +214,27 @@ export interface ServedSurface {
 
 /**
  * `surface` as a server started to read only offers it: the tools with at
- * least one reading form, the others withheld in the report with the reason.
+ * least one reading form, the others withheld in the report with the reason
+ * and without a way to them, which would write.
  */
 export function readingSurface(surface: ServedSurface): ServedSurface {
-  const { report } = surface;
+  const { withheld_remedy: _way, ...report } = surface.report;
   const tools = surface.tools.filter(hasReadingForm);
   const kept = new Set(tools.map((tool) => tool.name));
   const advertised = tools.filter((tool) => tool.hidden !== true).length;
   const { host_ceiling: ceiling } = report;
+  const available = report.available.filter((entry) => kept.has(entry.name));
   return {
     tools,
     report: {
       ...report,
-      available_tool_count: tools.length,
+      available_tool_count: available.length,
       advertised_tool_count: advertised,
       host_ceiling:
         ceiling.max_tools === null
           ? ceiling
           : { ...ceiling, within_ceiling: advertised <= ceiling.max_tools },
-      available: report.available.filter((entry) => kept.has(entry.name)),
+      available,
       withheld: [
         ...report.withheld,
         ...report.available

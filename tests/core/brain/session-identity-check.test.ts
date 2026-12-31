@@ -339,8 +339,8 @@ const UNCONDITIONAL_STAMP_RE = /(?:session_id|\[CONTINUITY_SESSION_ID_KEY\]): [A
  */
 const CONDITIONAL_STAMP_RE = /\? \{ (?:\[CONTINUITY_SESSION_ID_KEY\]|session_id\b)/;
 
-/** The Stop hook that writes `reply_presence`, outside src. */
-const HOOK_WRITER = "../hooks/answer-quote-check.ts";
+/** What builds `reply_presence` for the Stop hook, outside src. */
+const HOOK_WRITER = "../hooks/lib/quote-check-record.ts";
 
 /**
  * Every kind the census classifies, with the module(s) whose code shapes
@@ -457,7 +457,7 @@ const KIND_WRITERS: ReadonlyArray<{
   {
     // The verified-delivery wave's additive kind (t_f8510c55): the
     // answer-quote-check Stop hook's per-turn fold of per-injected-note
-    // verdicts. Written ONLY by the Stop hook, outside src - the one
+    // verdicts. Built ONLY for the Stop hook, outside src - the one
     // kind whose writer lives past the src root, named with its root so
     // the writer-shape check reads it where it lives. The hook appends
     // the record only when the host names a session, and stamps the key

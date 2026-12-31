@@ -17,7 +17,8 @@
 import { TOOL_SCOPE, type ToolScope } from "../core/serving/index.ts";
 import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/delivery/digest-brief.ts";
-import type { TransportReach } from "../core/paths/index.ts";
+import { HARNESS_ID, type HarnessId, type TransportReach } from "../core/paths/index.ts";
+import { loadSessionRole } from "../core/runtime/index.ts";
 import { withTrustedVerifiedPrefixes } from "../core/store/verified-prefixes.ts";
 import type { BoardStoreSource } from "../core/board/index.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
@@ -67,6 +68,11 @@ export interface BuildInstructionsOpts {
   readonly reach?: TransportReach;
   /** What the vault is for, one line as the caller may see it (`purposeLine`); absent: nothing is said. */
   readonly purpose?: string | null;
+  /**
+   * The host the launch names (`--harness`). Claude Code reads texts of its
+   * own, which end before its cut (`instruction-claude-code.ts`).
+   */
+  readonly harness?: HarnessId | null;
 }
 
 /**
@@ -106,27 +112,68 @@ function identityLine(agent: string | Error): string {
  */
 export function buildInstructions(opts: BuildInstructionsOpts): string {
   const scope = opts.scope ?? TOOL_SCOPE.full;
-  // The digest lookup reads the whole store `log` stream, which on a
-  // large store is most of the time to the `initialize` answer. It runs
-  // under the scoped trust of the verified-prefix memory, the same trust
-  // the session start hook reads this notice under; the scope is off
-  // again before this returns, so no tool call runs under it.
+  // The digest lookup takes what the verified prefixes of the store `log`
+  // stream yielded and reads what was appended since; only without that
+  // memory does it read the whole stream. It runs under the scoped trust
+  // of the verified-prefix memory, the same trust the session start hook
+  // reads this notice under; the scope is off again before this returns,
+  // so no tool call runs under it.
   const { boardSource, vault } = opts;
   if (vault) requirePolicyOperations(boardSource, ["look", "foldTopics"], "buildInstructions");
-  const digest = vault
-    ? withTrustedVerifiedPrefixes(() =>
-        pendingDreamDigest(vault, opts.configPath ?? undefined, opts.reach, {
-          source: boardSource!,
-        }),
-      )
-    : null;
+  // On Claude Code the writer's text alone announces it.
+  const announces = opts.harness !== HARNESS_ID.claudeCode || scope === TOOL_SCOPE.writer;
+  const digest =
+    vault && announces
+      ? withTrustedVerifiedPrefixes(() =>
+          pendingDreamDigest(vault, opts.configPath ?? undefined, opts.reach, {
+            source: boardSource!,
+          }),
+        )
+      : null;
   const announcement = digest
     ? "A dream digest is available: read o2b://digest/latest or call brain_brief with view=digest."
     : "";
   return [
     identityLine(opts.agent),
-    renderScopeBody(scope, opts.capabilities, opts.purpose ?? null),
+    renderScopeBody(scope, opts.capabilities, opts.purpose ?? null, opts.harness ?? null),
     announcement,
+  ]
+    .filter(Boolean)
+    .join(PARAGRAPH_BREAK);
+}
+
+/** How a child looks something up: each sentence stands where its tool is served. */
+const LOOKING_UP: ReadonlyArray<readonly [tool: string, text: string]> = [
+  ["brain_context", "Call brain_context when this session opened without the rules of the vault."],
+  ["brain_search", "brain_search finds notes and sessions by meaning or words."],
+  ["brain_query", "brain_query answers from the rules and the topics of the vault."],
+  ["brain_read_note", "brain_read_note reads one note whole."],
+  ["brain_artifact_get", "brain_artifact_get fetches a result that was too long to show."],
+];
+
+/**
+ * The text of a declared child session's server, or `null` for every other
+ * session: who it is here, who reads its report and how to look something
+ * up. It holds no duty of recording, and it says that tools are withheld
+ * without naming one: a name teaches the tool.
+ */
+export async function childInstructions(
+  agent: string | Error,
+  capabilities: ToolCapabilityReport,
+): Promise<string | null> {
+  const { isChildSession, REPORTING_LINE } = await loadSessionRole();
+  if (!isChildSession()) return null;
+  const served = new Set(capabilities.available.map(({ name }) => name));
+  const lookingUp = LOOKING_UP.filter(([tool]) => served.has(tool)).map(([, text]) => text);
+  return [
+    typeof agent === "string"
+      ? `You are @${agent} on this Open Second Brain vault.`
+      : `Your identity on this Open Second Brain vault is unresolved: ${agent.message}`,
+    REPORTING_LINE,
+    lookingUp.join(" "),
+    capabilities.withheld.length > 0
+      ? "This server withholds its other tools from a session that works for another one."
+      : "",
   ]
     .filter(Boolean)
     .join(PARAGRAPH_BREAK);

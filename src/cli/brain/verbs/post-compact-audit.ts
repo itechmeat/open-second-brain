@@ -14,7 +14,7 @@ import { inspect } from "node:util";
  * post-compaction conversation (a `{ session_id, messages }` JSON
  * document) from stdin — the shape a host hook hands a context-event
  * hook — detects the Hermes compaction, and re-asserts only the drifted
- * anchors.
+ * anchors, in the pinned note of the project it is run in.
  *
  * Gated by `post_compact_survival_audit` (default OFF): when the operator
  * has not opted in, the verb is a no-op that reports `enabled: false` and
@@ -62,6 +62,7 @@ export async function cmdBrainPostCompactAudit(argv: string[]): Promise<number> 
   const result = auditPostCompaction(vault, {
     sessionId,
     messages,
+    workspaceDir: process.cwd(),
     ...(flags["no-reassert"] === true ? { reassert: false } : {}),
   });
 

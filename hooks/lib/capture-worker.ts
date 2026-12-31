@@ -41,12 +41,13 @@ import {
   restrictToOwner,
 } from "../../src/core/runtime/index.ts";
 import type { MaintenanceProgramsGroup } from "../../src/core/maintenance/index.ts";
-import { recordSkippedWrite } from "../../src/core/store/store-write.ts";
+import { recordSkippedWrite, StoreWriteError } from "../../src/core/store/store-write.ts";
 import {
   flushVerifiedPrefixes,
   trustVerifiedPrefixes,
 } from "../../src/core/store/verified-prefixes.ts";
 import { auditCapture, errorName } from "./capture-audit.ts";
+import { brainOf, isStoreOf } from "./capture-brain.ts";
 import { sweepLeftovers } from "./capture-leftovers.ts";
 import {
   type HookTarget,
@@ -238,6 +239,9 @@ function stepsUntil(
       look = null;
       leaveGoneFolder(entry.cwd);
       const target = targetOfWaitingEvent();
+      if (entry.record !== undefined) {
+        return writeHandedRecord(entry, entry.record, target, context);
+      }
       refuseAnotherVault(entry, target);
       const goneProject = goneProjectOf(entry);
       if (target === null) return { refused: false, resumed: context.resumed() };
@@ -277,19 +281,64 @@ function stepsUntil(
   };
 }
 
+/**
+ * Write the record an entry holds, once, into the brain it was made in. With
+ * another one here the entry waits as for a busy store: its own may be served
+ * again. A record refused for where it belongs is counted where every skipped
+ * hook write is; any other failure is thrown, and the entry waits or is tried
+ * again.
+ */
+async function writeHandedRecord(
+  entry: CapturableEntry,
+  record: NonNullable<CapturableEntry["record"]>,
+  target: HookTarget | null,
+  context: CaptureContext,
+): Promise<{ refused: boolean; resumed: false }> {
+  const { writeRecordOnce } = await import("./quote-check-record.ts");
+  if (target === null || !isRecordedVault(entry, target) || !isStoreOf(entry, target.vault)) {
+    if (context.crowded()) throw new RecordedVaultGone("a record was made in another brain");
+    return { refused: true, resumed: false };
+  }
+  try {
+    writeRecordOnce(target.vault, record, entry.private);
+  } catch (error) {
+    // A machine without the partition the record belongs to never takes it.
+    const { reason } = error instanceof StoreWriteError ? error : { reason: null };
+    if (reason !== "partition-unavailable" && reason !== "shared-only") throw error;
+    recordSkippedWrite(error);
+  }
+  return { refused: false, resumed: false };
+}
+
 /** The vault an event was recorded for cannot be resolved: it is captured in no other one. */
 class RecordedVaultGone extends Error {
   override readonly name = "RecordedVaultGone";
 }
 
 /**
- * Throws unless `target` is the vault `entry` was recorded for. A switched
- * machine without it serves its brain from the store, which is the same one.
+ * Whether `target` is the vault `entry` was recorded for, or it names none. A
+ * switched machine without it serves its brain from the store, which is the
+ * same one.
  */
-function refuseAnotherVault({ vault }: CapturableEntry, target: HookTarget | null): void {
-  if (vault === undefined || target?.unreachable !== undefined) return;
-  const same = target?.hasVault === true && target.missing === undefined && target.vault === vault;
-  if (!same) throw new RecordedVaultGone("the vault an event was recorded for is gone");
+function isRecordedVault({ vault }: CapturableEntry, target: HookTarget | null): boolean {
+  if (vault === undefined || target?.unreachable !== undefined) return true;
+  return target?.hasVault === true && target.missing === undefined && target.vault === vault;
+}
+
+/** Throws unless `target` is the vault `entry` was recorded for. */
+function refuseAnotherVault(entry: CapturableEntry, target: HookTarget | null): void {
+  if (isRecordedVault(entry, target)) return;
+  throw new RecordedVaultGone("the vault an event was recorded for is gone");
+}
+
+/** The brain this process writes to; none where that cannot be told, and its records are captured apart. */
+function servedBrain(): ReturnType<typeof brainOf> {
+  try {
+    const target = resolveHookTarget();
+    return target === null ? {} : brainOf(target.vault, target.hasVault);
+  } catch {
+    return {};
+  }
 }
 
 /** The recorded project of `entry`, when the folder of its session is gone. */
@@ -439,7 +488,7 @@ export async function runWorker(outbox: string, cwd: string): Promise<void> {
         ...steps,
         afterwards,
         captureApart,
-        own,
+        own: { ...own, serves: servedBrain() },
       });
       if (faults.length > 0) {
         auditCapture("capture_outbox_fault", { errors: faults.map(errorName) });

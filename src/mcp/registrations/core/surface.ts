@@ -28,6 +28,6 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     brain: true,
   },
   { tool: "list_skills", from: SKILL_TOOLS, position: 124 },
-  { tool: "get_skill", from: SKILL_TOOLS, position: 125 },
-  { tool: "skills_attach", from: SKILL_TOOLS, position: 126 },
+  { tool: "get_skill", from: SKILL_TOOLS, position: 125, windows: { working: 33 } },
+  { tool: "skills_attach", from: SKILL_TOOLS, position: 126, windows: { working: 34 } },
 ];

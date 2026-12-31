@@ -40,10 +40,13 @@ export interface CaptureMachine extends StoreEnv {
  * variables of this process that say where a brain lies, so a test can read
  * what the hook left; `cleanup` restores them.
  */
-export function makeCaptureMachine(brain: "store" | "vault"): CaptureMachine {
+export function makeCaptureMachine(
+  brain: "store" | "vault",
+  partitions: ReadonlyArray<"shared" | "private"> = ["shared", "private"],
+): CaptureMachine {
   const env = makeStoreEnv(
     `o2b-capture-${brain}-`,
-    brain === "store" ? { legacyTree: false } : { dualWrite: false },
+    brain === "store" ? { legacyTree: false, partitions } : { dualWrite: false, partitions },
   );
   const home = join(env.parent, "home");
   const temp = join(env.parent, "temp");

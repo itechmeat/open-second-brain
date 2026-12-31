@@ -8,7 +8,8 @@
  * sorted catalog (name, one-line description, group), and with a
  * `names` batch it returns the full input/output schemas for exactly
  * the requested tools. Unknown names are reported per-name; one typo
- * never fails the batch.
+ * never fails the batch. A tool the capability window withholds is marked,
+ * and the answer names the way to it that the window's profile states.
  *
  * The MCP server is static per process (no `listChanged`), so hydrated
  * schemas arrive as tool-result data rather than a mutated tools/list -
@@ -34,7 +35,7 @@ export function buildHydrateTool(getTable: () => ReadonlyArray<ToolDefinition>):
     name: TOOL_HYDRATE_NAME,
     kind: "read",
     description:
-      "Two-pass tool discovery: no arguments returns the compact tool catalog (name, one-line description, group); names returns full schemas for the requested tools. Hidden tools stay callable via tools/call.",
+      "Two-pass tool discovery: no arguments returns the compact tool catalog (name, one-line description, group); names returns full schemas for the requested tools. A hidden tool stays callable via tools/call; one marked withheld does not.",
     inputSchema: {
       type: "object",
       properties: {
@@ -46,8 +47,15 @@ export function buildHydrateTool(getTable: () => ReadonlyArray<ToolDefinition>):
       },
       additionalProperties: false,
     },
-    handler: (_ctx, args) => {
+    handler: (ctx, args) => {
       const table = getTable();
+      const report = ctx.capabilityReport;
+      const withheld = new Set(report?.withheld.map((entry) => entry.name));
+      const mark = (name: string) => (withheld.has(name) ? { withheld: true } : {});
+      const way = (shown: ReadonlyArray<{ readonly name: string }>) =>
+        report?.withheld_remedy !== undefined && shown.some(({ name }) => withheld.has(name))
+          ? { withheld_remedy: report.withheld_remedy }
+          : {};
       const names = coerceStrList(args, "names");
       if (names.length === 0) {
         const catalog = toolDescriptors(table);
@@ -57,11 +65,13 @@ export function buildHydrateTool(getTable: () => ReadonlyArray<ToolDefinition>):
             name: d.name,
             description: d.description,
             group: d.group,
+            ...mark(d.name),
           })),
+          ...way(catalog),
         };
       }
       const byName = new Map(table.map((t) => [t.name, t]));
-      const hydrated: Record<string, unknown>[] = [];
+      const hydrated: Array<{ readonly name: string } & Record<string, unknown>> = [];
       const unknown: string[] = [];
       for (const name of names) {
         const tool = byName.get(name);
@@ -74,9 +84,10 @@ export function buildHydrateTool(getTable: () => ReadonlyArray<ToolDefinition>):
           description: tool.description,
           inputSchema: tool.inputSchema,
           ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+          ...mark(tool.name),
         });
       }
-      return { tools: hydrated, unknown };
+      return { tools: hydrated, unknown, ...way(hydrated) };
     },
   };
 }

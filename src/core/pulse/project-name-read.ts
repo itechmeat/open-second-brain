@@ -7,10 +7,8 @@
  * project key.
  */
 
-import { SETTING_PULSE_PROJECT_NAMES } from "../store/constants.ts";
 import type { StoreRecord } from "../store-engine/index.ts";
-import { foldSettings, settingValue } from "../store/fold-settings.ts";
-import { pulseNameEntryProblem, splitPulseNameEntry } from "./name-rule.ts";
+import { projectDisplayNames } from "../store/fold-settings.ts";
 
 /**
  * The display names in force, by project key, from the records of the
@@ -19,13 +17,5 @@ import { pulseNameEntryProblem, splitPulseNameEntry } from "./name-rule.ts";
 export function pulseProjectNamesOf(
   records: ReadonlyArray<StoreRecord>,
 ): ReadonlyMap<string, string> {
-  const value = settingValue(foldSettings(records), SETTING_PULSE_PROJECT_NAMES);
-  const names = new Map<string, string>();
-  if (!Array.isArray(value)) return names;
-  for (const entry of value) {
-    if (pulseNameEntryProblem(entry, true) !== null) continue;
-    const { key, name } = splitPulseNameEntry(entry as string);
-    if (name !== null && !names.has(key)) names.set(key, name);
-  }
-  return names;
+  return projectDisplayNames(records);
 }

@@ -20,6 +20,8 @@
  *    the real Bun, and
  *    stands in for test runs: a run writes the timings and observed files
  *    of what it was asked to run and exits with the scenario's code.
+ *  - `git fetch` does nothing, for the workspace has no remote; every other
+ *    git command is the real one.
  *  - the actions that set up tools or check out the tree do nothing; the
  *    workspace is the scenario's temporary repository.
  *  - a job a scenario does not execute takes its result, outputs and
@@ -246,6 +248,14 @@ printf '%s\x1f' "${name}" "$@" >> "$HARNESS_LOG"; printf '\n' >> "$HARNESS_LOG"
 exit 0
 `;
 
+const STUB_GIT = `#!/usr/bin/env bash
+if [ "$1" = fetch ]; then
+  printf '%s\x1f' "git" "$@" >> "$HARNESS_LOG"; printf '\n' >> "$HARNESS_LOG"
+  exit 0
+fi
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$(dirname "$0")" | paste -sd: -)" exec git "$@"
+`;
+
 /** The status of a job's `if`: its direct needs. */
 function jobStatus(
   needs: ReadonlyArray<string>,
@@ -349,6 +359,7 @@ export class WorkflowRun {
       pwsh: STUB_RECORDER("pwsh"),
       sudo: STUB_RECORDER("sudo"),
       gh: STUB_RECORDER("gh"),
+      git: STUB_GIT,
       // Polling loops (the test watchdog's) wait a moment, not seconds.
       sleep: '#!/usr/bin/env bash\nexec "$(PATH=/usr/bin:/bin command -v sleep)" 0.05\n',
     };

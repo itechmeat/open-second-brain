@@ -388,7 +388,8 @@ describe("every module that takes a lock is under a scanned root", () => {
     ["core/brain/link-graph/hallways.ts", "Brain"],
     ["core/brain/link-graph/orphan-repair.ts", "Brain"],
     ["core/brain/payload-registry.ts", "Brain"],
-    ["core/delivery/pinned.ts", "Brain"],
+    // device-local state as well: the note lies in the store, not in the vault
+    ["core/delivery/pinned-project.ts", "Brain"],
     ["core/commitments/pledge-intake.ts", "Brain"],
     ["core/commitments/pledges.ts", "Brain"],
     ["core/rules/preference-txn.ts", "Brain"],

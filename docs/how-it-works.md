@@ -268,7 +268,7 @@ commit id and the device. Neither a branch name nor a host, an owner or a
 path of a remote is stored, the state of the checkout (not the project)
 is part of neither the content hash nor the dedupe key of a digest and is
 not shown in an answer about one, and below local reach none is recorded. A page
-derived again keeps the state it was written with. Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
+derived again keeps the state it was written with. Alongside the pinned note of a project, scoped
 current-intention chains live at `Brain/intentions/<scope>.md`
 (`o2b brain intention set|show|list|move`, MCP `brain_intention`): every
 update bumps `version` and appends the superseded text to an in-file history
@@ -308,6 +308,8 @@ An event leaves the outbox when its capture is complete:
 2. When a worker is killed, the next one repeats the event. Nothing is stored twice: facts and signals are recognised by their content, and the line in the log by the event's id.
 3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text. Doctor also says how old the oldest is, and names waiting events once one has waited for more than ten minutes, longer than any capture takes.
 4. Waiting and parked events are kept for 14 days, 256 of each at most. When a worker cannot be started, the hook captures the event itself, and one the store refuses waits. When no file can be kept (the outbox is full, the event is larger than 1 MiB), the hook tries once: what the store refuses then is lost, and only a refused signal, fact or log line is counted as a skipped write.
+
+The worker also writes the record of the quote check at the end of a turn (`answer-quote-check`), which names the notes and what became of them, never the answer. The hook leaves the finished record in the outbox and then prints its advice; the worker writes it once, also when it was stopped in between. Its file has a form of its own: after a return to 2.7.1 it waits there unread for up to 14 days; an update within that time records it, after it 2.7.1 removes the file and says so in a notice. When the outbox takes nothing or no worker starts, the hook writes the record itself.
 
 At the end of a session the same worker writes the handoff note when it is on, ends the session's lines on the pulse board and promotes knowledge gaps when that is on. So a host that stops its end hooks early, as Codex does after 3 seconds, loses none of them once the event is written. A session that ends and is resumed at once keeps its lines. `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` turns the hand-over off: the hook then does all of it before it returns, with one try as above, and no card comes from the work itself, because a host would wait for git.
 
@@ -541,7 +543,7 @@ flowchart LR
     Active -- "SessionStart hook<br/>(startup | resume | clear | compact)" --> ClaudeStart["Claude Code / Codex<br/>session start + after /compact"]
     Active -- "o2b://preferences/active" --> MCPHost["MCP host (Hermes, others)"]
     Active -- "brain_context tool" --> PullRT["Aider / raw API<br/>(no SessionStart hook)"]
-    Pinned[Brain/pinned.md] -- "brain_context tool" --> PullRT
+    Pinned[pinned note of the project] -- "brain_context tool" --> PullRT
 ```
 
 - **`Brain/active.md`** is a derived Markdown digest: confirmed
@@ -601,7 +603,22 @@ flowchart LR
   the body as `additionalContext` so the agent sees current rules at
   the start of every session and again after `/compact` - the
   `compact` matcher replaced the former PostCompact injection, whose
-  event no longer exists in current Claude Code. The injected body is
+  event no longer exists in current Claude Code. The rules are chosen
+  first, for the session's project and for who reads them. A rule about
+  another project is left out when that is certain: its project is known
+  by the pulse board or by the scope of a topic, a group of an older version
+  that the owner joined to a project counts as that project, the rule's name fits no
+  second one, and every record the choice rests on was read. Outside every
+  project the rules about known projects are left out. A subagent and a
+  declared child session also go without the rules about the owner's
+  identity, tone and personal projects; a rule about how the owner works
+  reaches them. Everything else is delivered, a rule in doubt included,
+  and `Brain/active.md` keeps the rules of all projects. What was left out
+  is counted in the last line of the text, with a call and a command that
+  show it. When rules about another project are among it, the line also asks
+  to read them before work in the folder of that project. The last-good copy
+  a failed assembly falls back to belongs to
+  one project and one kind of reader. The chosen body is then
   budgeted (`active.inject_budget_chars`, default 8,000 chars):
   sections first degrade to headline tiers - a section below the
   keep-guard priority (the preamble and the confirmed rules are
@@ -612,7 +629,8 @@ flowchart LR
   retired first, then quarantine, then most-applied). A one-line
   notice names the sections that were reduced to headlines and the
   sections that were dropped, how many characters survived out of how
-  many, and points the agent at `brain_context` for the full set.
+  many, and points the agent at `brain_context` for the rules of its
+  session and at `o2b brain export --format llms-txt` for every rule.
   When `Brain/lessons.md` exists, its body is appended so the unified
   lessons corpus loads on the same surface; it takes what the active
   body leaves of the room the two share. Everything the hook emits in
@@ -628,9 +646,10 @@ flowchart LR
   `active.topic_heads_max_chars`, default 1600, whole lines lowest-ranked
   first, with a cut line naming how many more topics exist and the
   `o2b topic list` / `brain_topic` commands that show them) and the
-  pinned context (neutralised, capped by `active.pinned_max_chars`,
+  pinned note of the session's project (neutralised, capped by `active.pinned_max_chars`,
   default 1200; a cut is counted in the digest's one truncation note,
-  whose `brain_context` call returns the whole pinned context). Both
+  whose `brain_context` call returns the whole note; a note that ended
+  is one line that says when). Both
   ride the untrusted fence as stored, agent-authored text, and each
   block fits its cap whole - heading, fence and cut line included. The
   two together take at most half of what the budget leaves after the
@@ -716,7 +735,9 @@ flowchart LR
   delivers the same composition - the operator standing-rules block,
   the scoped rules and the budgeted active/lessons digest - on the
   `SubagentStart` event, before the sub-agent's first prompt, and
-  again if the sub-agent compacts; on runtimes without that event the
+  again with each later message to it, of which the host takes only the
+  one that follows a compaction (a compaction inside a sub-agent also fires
+  a `SessionStart` with its `agent_id`, which gets the same text); on runtimes without that event the
   same hook falls back to the write-shaped PostToolUse call, once per
   sub-agent per session (the delivery ledger keeps the most recent 200
   agent ids, so a session that spawns more than that re-delivers to an
@@ -745,14 +766,54 @@ flowchart LR
   capability so clients know to enumerate them.
 - **`brain_context` MCP tool** (v0.10.10) lives in the always-loaded
   writer-scope MCP server. Runtimes that lack a `SessionStart` hook
-  _and_ do not auto-load MCP resources (Aider, raw Claude API) can fetch the same `active.md` body, pinned current-task context,
-  and active-preference counts with a single tool call. The standing-rules
+  _and_ do not auto-load MCP resources (Aider, raw Claude API) can fetch the rules, the pinned note
+  and the counts of active preferences with a single tool call. It answers for
+  the project of the folder its caller works in, by the same choice as a session
+  start, says how many rules it left out and when those about another project
+  are needed, in the words of the start text, and returns those of every project with
+  `scope` `all`. The standing-rules
   block leads that content too, and rides an optional `standing_rules`
   key (path, content, truncated) omitted when the file is absent.
-- **`Brain/pinned.md`** is a transient scratchpad for current-task facts.
-  Agents update it through `brain_pinned_context` when a fact should survive
-  context rotation but should not become a durable preference. Clearing it
-  leaves the permanent Brain history untouched.
+- **The pinned note** of a project holds current-task facts. Agents update
+  it through `brain_pinned_context` when a fact should survive context
+  rotation but should not become a durable preference. It is kept in the
+  brain store and belongs to the project of the folder the agent works in,
+  worktrees and clones of one remote included: no session of another project
+  gets it, neither at its start nor through automatic recall, the prior work
+  on a file or a topic dossier. It ends by
+  itself, after 14 days or the `expires_in_days` of the write (1 to 90), and
+  every write sets the date anew. An ended note is still read by the tool; an
+  append to it starts a new text without the ended one, and the answer says so.
+  A note the owner pinned from a shell holds over an agent's until it ends or
+  the owner replaces it; an agent's write meanwhile is kept, answers with
+  `in_force: false` and how the owner changes that, and follows once the
+  owner's note has ended. An append or a replace meanwhile builds on that kept
+  text of the agent, or on nothing, and never on the owner's. A part of a note
+  marked private stays as it is when the text around it changes. A declared child
+  session writes as an agent from its shell too. A note older than the ended one
+  never comes back.
+  A clear, or a write that leaves no text, removes the note that is there and
+  keeps no later one out, whoever cleared it. Only a note of the owner that
+  holds stays when an agent clears: that clear waits, as an agent's write does.
+  A machine that holds the private partition reads both: the owner's note holds
+  in whichever of the two it stands, and among notes of one authority the one in
+  the private partition goes first. One that ended or was cleared there hides no
+  later one in the shared partition. The owner's clear in the shared partition,
+  or a note of the owner there once it has ended, also ends an older note of an
+  agent in the private partition of another machine, and that machine does not
+  say so. `o2b brain pinned-note show` prints the
+  note with the day it ends. While a part of the store cannot be read, that
+  command says that a note may be missing (`--json` gives
+  `incomplete: true`, and `reason: "incomplete_read"` when it found none) and
+  does not say that there is none.
+  An explicit search finds the current notes of all projects, each named by
+  its project. A folder that belongs to no project has no note.
+- **The shared note of an earlier version** (up to 2.7.1, one text for all
+  projects, in the store or in `Brain/pinned.md`) reaches no session any
+  more. It stays where it is and `o2b brain pinned-note show --shared`
+  prints it; what still matters is pinned again in its project. No command
+  of this version clears it. While a machine still runs 2.7.1, this does,
+  2.7.1 only: `o2b tool-call brain_pinned_context --tool-arg operation=clear`.
 
 `active.md` is **not** edited by hand — `o2b brain dream` and pin /
 unpin re-derive it from `preferences/` and `retired/`. Deleting the
@@ -956,8 +1017,8 @@ are mirrored in MCP; destructive operations are CLI-only by design.
 | Consolidation pass         | `o2b brain dream`                                                       | `brain_dream`                  | mutates preferences/retired, atomic snapshot, regenerates `Brain/active.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Record application         | `o2b brain apply-evidence`                                              | `brain_apply_evidence`         | appends log event; `result ∈ {applied, violated, outdated}`; artifact supports `[[file:120-145]]` ranges                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Record milestone           | `o2b brain note <text>`                                                 | `brain_note`                   | appends one `note` log event to `Brain/log/<today>.md` plus the JSONL sidecar. Multi-line collapses to one line. CLI mirror exists for cron / shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Pin current-task context   | — (use MCP)                                                             | `brain_pinned_context`         | writes/appends/clears `Brain/pinned.md`; transient context, not a learned preference                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Pull active context        | — (use MCP)                                                             | `brain_context`                | read-only; returns `Brain/active.md` body, pinned context + counts. Always-loaded on the writer MCP server so runtimes without a `SessionStart` hook (Aider, raw Claude API) can fetch it at session start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Pin current-task context   | `o2b brain pinned-note show` (read only)                                | `brain_pinned_context`         | writes/appends/clears the pinned note of the project, which ends by itself; transient context, not a learned preference                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Pull active context        | — (use MCP)                                                             | `brain_context`                | read-only; returns the rules chosen for the caller's project (`scope` `all`: of every project), its pinned note and counts. Always-loaded on the writer MCP server so runtimes without a `SessionStart` hook (Aider, raw Claude API) can fetch it at session start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Render summary             | `o2b brain digest [--window Nd]`                                        | `brain_brief` (`view=digest`)  | read-only; includes `top_applied`, `top_referenced`, and `agent_summary` sections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Pre-dream intent review    | `o2b brain intent-review`                                               | `brain_intent_review`          | read-only; classifies active signal clusters as ready, needing evidence, or conflicted before the next `dream`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Lifecycle retention review | `o2b brain retention`                                                   | `brain_retention`              | read-only; recommends keep / improve / park / prune for retired preferences and processed signals; no artifact is deleted or moved                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1503,6 +1564,59 @@ graph LR
 - **OpenClaw** runs tools natively in the plugin's Node.js process
   (no subprocess, by security-scanner requirement).
 
+## Sessions that work for another session
+
+An agent often starts a second agent session from its shell: a headless run
+that does one task and hands back a report. Such a session does not answer
+to the owner, and the text a main session starts with is mostly about the
+owner. Whoever starts it says so in its environment:
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child claude -p "<task>"
+```
+
+Only the exact value `child` counts. Without the variable, or with any
+other value, a session is a main session, also when it runs headless: the
+product never guesses the role, since a headless run may be the only
+session that answers to the owner.
+
+What the variable changes:
+
+|                                                  | A main session                                                          | A child session                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Start text                                       | rules, lessons, the pulse board, topics, notices, requests to the agent | rules without those on the owner's identity, tone and personal projects, lessons, and one line: put outcomes, findings and questions for the owner into the report |
+| Hooks at a prompt, an edit and the end of a turn | reminders and recalled context                                          | nothing but the answer to a line with an item's token; the hooks that protect files and refuse commands of the owner stay, and so does the check of quotes |
+| Server instructions                              | the whole text                                                          | who the agent is, where its report goes, how to look something up                                            |
+| Tools                                            | the profile in force                                                    | six for looking up on the full server, `brain_context` alone on the writer server                            |
+| Pulse board                                      | written by the agent                                                    | every write refused with `child-session`                                                                     |
+| Session capture                                  | recorded                                                                | recorded the same way                                                                                        |
+
+`--tool-profile`, `OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE` or a window flag of
+the server's own launch replaces the child's tools. `mcp_tool_profile` in
+the machine config does not, and neither does the profile `o2b install` wrote
+into the start command of a host: it stands there beside `--host-target`. What
+the memory provider of Hermes calls by itself works in a child whose server was
+started with `--harness hermes`, and is in no list. The variable reaches a hook
+or a server only where the host hands its environment on: see
+[the pulse board's child sessions](mcp.md#the-pulse-board) for the hosts that do not.
+
+**One session reports to the owner.** Whoever starts a child arranges a
+session or a person that reads its report and tells the owner the outcome,
+once per subject. Nothing in Open Second Brain covers these cases:
+
+1. a parent that ends first, or ignores the report;
+2. a launcher that is no session, such as a timer or a script;
+3. a child on another device;
+4. a child that is killed before it reports.
+
+A launcher learns of the variable in three places: here and in the pages of
+`install/`, in the `session_role` line of `o2b doctor`, and from the hook
+`pulse-gate`, which tells a main session once when its shell command starts
+an agent host headless without the variable. That line never refuses the
+command. It is not given for a start inside a script file, through a
+package's name after a package runner, by a word the shell computes, or in
+the text of a Windows shell.
+
 ## Full-text search
 
 v0.10.0 adds a deterministic search layer over the entire vault — not
@@ -1689,7 +1803,9 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   (`search_cache_enabled`, `search_cache_ttl_seconds`) serves an identical
   request while the corpus generation (embedding model + dimension +
   schema + a content-reindex revision) is unchanged; cache reads and
-  writes are best-effort. `brain_context_pack` additionally accepts
+  writes are best-effort. An answer is not kept when a record of the
+  brain store could not be read while it was made, or when the pinned note of
+  a project ends within the time it would be kept. `brain_context_pack` additionally accepts
   per-memory and total character caps, and `brain_pre_compress_pack`
   returns a budgeted top-preferences-plus-active.md addendum for
   pre-compression injection.
@@ -2474,14 +2590,13 @@ Set `store_dual_write: true` in the machine config, or set the environment
 variable `OPEN_SECOND_BRAIN_STORE_DUAL_WRITE=1`, which wins over the config.
 While it is on, the existing writers also append the same data to the store:
 
-| Legacy write                                                 | Store record                                             |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| A signal (feedback, inline and extracted signals)            | `signal` in `events`                                     |
-| A Brain log event (notes, apply-evidence, every other event) | `log-event` in `log`                                     |
-| A preference write, retire or pin                            | `preference-set` in `events`                             |
-| Apply-evidence                                               | `preference-evidence` in `events`, besides its log event |
-| Pinned context write, append, batch or clear                 | `pinned-set` or `pinned-clear` in `events`               |
-| A row of a per-device ledger                                 | `ledger-row` in `ledgers/<name>`                         |
+| Legacy write                                                 | Store record                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| A signal (feedback, inline and extracted signals)            | `signal` in `events`                                       |
+| A Brain log event (notes, apply-evidence, every other event) | `log-event` in `log`                                       |
+| A preference write, retire or pin                            | `preference-set` in `events`                               |
+| Apply-evidence                                               | `preference-evidence` in `events`, besides its log event   |
+| A row of a per-device ledger                                 | `ledger-row` in `ledgers/<name>`                           |
 
 Preference and pinned records carry who decided them. An operator running
 `o2b` decides as `human`; an agent calling a tool, a bulk import and the

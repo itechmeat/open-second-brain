@@ -11,6 +11,7 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     replaces: true,
     startsPrograms: true,
     brain: true,
+    windows: { working: 6 },
   },
   { tool: "brain_health", from: HEALTH_TOOLS, position: 35, startsPrograms: true, brain: true },
 ];

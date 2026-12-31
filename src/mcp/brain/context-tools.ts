@@ -13,6 +13,7 @@ import { VAULT_PATH_OUTPUT_SCHEMA } from "../vault-path-field.ts";
 import { toolBrainWriteSession } from "./context-session-tools.ts";
 import { toolBrainPinnedContext } from "./context-pinned-tools.ts";
 import { toolBrainContext } from "./context-active-tools.ts";
+import type { ContextScope } from "./context-digest.ts";
 
 /**
  * One agent-facing surface for the write-session kernel: `op`
@@ -27,20 +28,33 @@ import { toolBrainContext } from "./context-active-tools.ts";
 
 // ----- brain_digest --------------------------------------------------------
 
+/** What an answer says of a pinned note besides its text. */
+const PINNED_FACTS = {
+  present: { type: "boolean" },
+  path: { type: "string" },
+  absolute_path: { type: "string" },
+  project: { type: "string" },
+  expires_at: { type: "string" },
+  ended: { type: "boolean" },
+} as const;
+
 const PINNED_CONTEXT_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
   type: "object",
   required: ["present", "path", "absolute_path", "content"],
   properties: {
     operation: { type: "string", enum: ["read", "write", "append", "clear"] },
-    present: { type: "boolean" },
-    path: { type: "string" },
-    absolute_path: { type: "string" },
+    ...PINNED_FACTS,
     content: { type: "string" },
+    notice: { type: "string" },
     done: { type: "boolean" },
     operations_applied: { type: "integer" },
+    in_force: { type: "boolean" },
   },
   additionalProperties: false,
 };
+
+/** The values of `scope`, spelled here so that the table loads no more than it did. */
+const CONTEXT_SCOPES: ReadonlyArray<ContextScope> = ["project", "all"];
 
 const BRAIN_CONTEXT_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
   type: "object",
@@ -71,7 +85,32 @@ const BRAIN_CONTEXT_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> =
       additionalProperties: false,
     },
     generated_at: {},
-    pinned: PINNED_CONTEXT_OUTPUT_SCHEMA,
+    // Whose rules `content` holds, how many it leaves out, and how to get the
+    // others (`context-digest.ts`). Absent where there is no digest to choose from.
+    rules: {
+      type: "object",
+      required: ["scope", "left_out", "note"],
+      properties: {
+        scope: { type: "string", enum: CONTEXT_SCOPES },
+        // `string | null`: `null` outside every project, absent when not known.
+        project: {},
+        left_out: {
+          type: "object",
+          required: ["other_project", "role"],
+          properties: { other_project: { type: "integer" }, role: { type: "integer" } },
+          additionalProperties: false,
+        },
+        note: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+    // The note's text stands in `content`, once.
+    pinned: {
+      type: "object",
+      required: ["present", "path", "absolute_path"],
+      properties: PINNED_FACTS,
+      additionalProperties: false,
+    },
     // `boolean | null` (empty schema, matching `generated_at` above): a
     // cheap, bounded proxy over the single newest `Brain/log/` day only -
     // `null` when there is no log history yet or the newest day could
@@ -206,7 +245,7 @@ export const CONTEXT_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_pinned_context",
     kind: "write",
     description:
-      "Read, write, append, or clear the transient current-task scratchpad (pinned context). Use for facts that should survive context rotation but should not become permanent preferences. Pass `operations` to apply an ordered batch atomically (all-or-nothing).",
+      "Read, write, append, or clear the current-task note (pinned context) of your project. Use for facts that should survive context rotation but should not become permanent preferences. It ends after 14 days; a write starts them anew. Pass `operations` to apply an ordered batch atomically.",
     inputSchema: {
       type: "object",
       properties: {
@@ -219,6 +258,12 @@ export const CONTEXT_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         content: {
           type: "string",
           description: "Pinned context body for write/append operations.",
+        },
+        expires_in_days: {
+          type: "integer",
+          minimum: 1,
+          maximum: 90,
+          description: "After how many days a written note ends (default 14).",
         },
         operations: {
           type: "array",
@@ -255,10 +300,17 @@ export const CONTEXT_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     // one shared file beside each other on the stdio read path.
     kind: "write",
     description:
-      "Pull the active-preferences digest, pinned current-task context, and active-preference counts. Use at session start when no digest opened the context: no SessionStart hook (Cursor, Aider, raw Claude API), or untrusted ones (codex exec). Regenerates the digest when absent or stale.",
+      "Pull the active-preferences digest of the caller's project, its pinned note, and preference counts. Use at session start when no digest opened the context: no SessionStart hook (Cursor, Aider, raw Claude API), or untrusted ones (codex exec). Regenerates the digest when absent or stale.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        scope: {
+          type: "string",
+          enum: CONTEXT_SCOPES,
+          description:
+            "Whose rules: `project` (default), those for the project of the caller's folder; `all`, those of every project.",
+        },
+      },
       additionalProperties: false,
     },
     outputSchema: BRAIN_CONTEXT_OUTPUT_SCHEMA,

@@ -36,7 +36,13 @@
  * set always wins, and after an explicit unset the next seed holds again.
  */
 
-import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "./setting-grammar.ts";
+import {
+  isPulseGroupKey,
+  PULSE_NAMES_MAX,
+  pulseNameEntryProblem,
+  pulseNamesValueProblem,
+  splitPulseNameEntry,
+} from "./setting-grammar.ts";
 import {
   countsOwnersRecordsOnly,
   SETTING_PULSE_TURN_REMINDER,
@@ -399,4 +405,22 @@ export function settingsFingerprint(fold: SettingsFold): unknown {
     out[key] = { value: state.value, removed: state.removed, winner: state.winner.record.id };
   }
   return { settings: out, rejected: fold.rejected.map((r) => r.id) };
+}
+
+/**
+ * The display names of the projects in force (`pulse.project_names`), by
+ * project key, from the records of the `settings` stream; an entry that breaks
+ * the rule of a name is left out. The board and the choice of rules both ask
+ * here.
+ */
+export function projectDisplayNames(records: Iterable<StoreRecord>): ReadonlyMap<string, string> {
+  const value = settingValue(foldSettings(records), SETTING_PULSE_PROJECT_NAMES);
+  const names = new Map<string, string>();
+  if (!Array.isArray(value)) return names;
+  for (const entry of value) {
+    if (pulseNameEntryProblem(entry, true) !== null) continue;
+    const { key, name } = splitPulseNameEntry(entry as string);
+    if (name !== null && !names.has(key)) names.set(key, name);
+  }
+  return names;
 }

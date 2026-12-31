@@ -55,6 +55,19 @@ refused. Later installs and updates keep the choice, and `--allow-writes
 --apply`, at your own terminal, takes it back. What it does not stop:
 [CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
 
+## A session that works for another one
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child kiro-cli chat --no-interactive "<task>"
+```
+
+A session that starts this host headless to work for it sets the variable.
+The Open Second Brain servers it starts then offer only the tools for looking
+something up, with a short instruction text, where this host hands them the
+variable. Without the variable it is a main session. Whoever starts it
+arranges a reader for its report. The whole list, and the cases nothing
+covers: [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
+
 ## Uninstall
 
 ```bash

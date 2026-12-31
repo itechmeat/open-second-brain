@@ -12,12 +12,13 @@ import { resolveMcpToolProfile } from "../../src/core/config.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 
-test("the five named profiles exist", () => {
+test("the six named profiles exist", () => {
   expect(toolSurfaceProfileNames().toSorted()).toEqual([
     "catalog",
     "full",
     "minimal",
     "recall",
+    "working",
     "writer",
   ]);
 });

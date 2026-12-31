@@ -80,6 +80,7 @@ import {
   type PartitionedRecord,
   type ReplacedFields,
   replacedText,
+  projectNotesShown,
 } from "./forgotten.ts";
 import {
   completePendingRecord,
@@ -92,6 +93,7 @@ import {
   rewriteRecordText,
   writeLeftOut,
 } from "./ingest.ts";
+import type { NoteRow } from "../../store/fold-pinned.ts";
 import type { IndexedStore } from "../../store/index-location.ts";
 import { settleOrphans, type Orphans } from "./orphans.ts";
 import { prefixHash } from "./prefix-hash.ts";
@@ -517,6 +519,9 @@ const FOLD_BODY_FIELDS = [
   "into",
   "items",
   "record",
+  "project",
+  "origin",
+  "expires_at",
 ] as const;
 
 /** The long texts among them, kept as empty strings: a fold only checks that they are strings. */
@@ -566,6 +571,8 @@ export interface StoreVisibility {
   readonly hiddenRefs: ForgottenRefs;
   /** What later versions replaced of the records' texts (`forgotten.ts`, `replacedText`). */
   readonly replaced: ReadonlyMap<string, ReplacedFields>;
+  /** The pinned notes of the projects by record id (`forgotten.ts`), whose end who asks judges. */
+  readonly notes: ReadonlyMap<string, NoteRow>;
   /**
    * The streams of which a file is missing from what the folds read: it
    * could not be opened or read at all (permissions, a sharing violation),
@@ -629,11 +636,13 @@ function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>
     if (read.diagnostics.some((d) => d.kind === "not-a-file")) gaps.add(shard.stream);
   }
   const { ids, refs } = forgetting(slim.map((r) => r.record));
+  const { notes, replaced } = projectNotesShown(slim);
   return {
     hidden: ids,
     hiddenRefs: refs,
     known: new Set(records.filter((r) => !r.pending).map((r) => r.id)),
-    replaced: replacedText(slim),
+    replaced: new Map([...replacedText(slim), ...replaced]),
+    notes,
     records,
     failed,
     gaps,

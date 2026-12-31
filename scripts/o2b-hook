@@ -42,6 +42,83 @@ if [[ -z $HOOK_NAME ]]; then
 fi
 shift
 
+# Whether the feature of this hook is proven off, so that Bun need not start.
+# Two hooks run at every tool call or prompt and are off by default. Off is
+# only: the variable is absent or blank, and the config file the product would
+# read (src/core/paths/config-file.ts) is absent or was read to its end and
+# holds the name of the setting nowhere. Every doubt starts the hook, which
+# decides as before: the name in a comment, a config that cannot be read, a
+# path this shell might resolve otherwise than the product does (`~`, a
+# relative one, `..`, the layout of Windows), options for Bun that may set a
+# variable. Builtins only: a program started here would cost what this saves.
+feature_off() {
+  # Bytes, not characters: a config with broken text is searched all the same.
+  local LC_ALL=C variable setting config text doubt at
+  case "$1" in
+    pretool-orient) variable=OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED setting=hook_strict_enabled ;;
+    reground-deliver) variable=OPEN_SECOND_BRAIN_REGROUND_PARTS_ENABLED setting=reground_parts_enabled ;;
+    *) return 1 ;;
+  esac
+  [[ ${!variable:-} != *[![:space:]]* && -z ${BUN_OPTIONS:-} ]] || return 1
+  case "${OSTYPE:-}" in
+    msys* | cygwin* | win32*) return 1 ;;
+  esac
+
+  if [[ -n ${OPEN_SECOND_BRAIN_CONFIG:-} ]]; then
+    config=$OPEN_SECOND_BRAIN_CONFIG
+  elif [[ -n ${XDG_CONFIG_HOME:-} ]]; then
+    config=$XDG_CONFIG_HOME/open-second-brain/config.yaml
+  elif [[ -n ${HOME:-} ]]; then
+    config=$HOME/.config/open-second-brain/config.yaml
+  else
+    return 1
+  fi
+  [[ $config == /* && $config != */..* ]] || return 1
+
+  if [[ ! -e $config && ! -L $config ]]; then
+    # Absent only when the nearest folder above can be searched: without that
+    # right a config that is there looks the same.
+    at=$config
+    until [[ -e $at || -L $at ]]; do
+      at=${at%/*}
+      at=${at:-/}
+    done
+    [[ -d $at && -x $at ]]
+    return
+  fi
+  [[ -f $config ]] || return 1
+  # `read` ends with 0 at a zero byte, before the rest of the file, and with 1
+  # at the end. It ends with 1 at a read error too and then says so.
+  { doubt=$({
+    IFS= read -r -d '' text && printf 'cut short'
+    if [[ $text == *"$setting"* ]]; then printf 'named'; fi
+  } 2>&1 <"$config"); } 2>/dev/null || return 1
+  [[ -z $doubt ]]
+}
+
+# Read the input to its end: a host that still writes a large one reports a
+# closed pipe as a failed hook. A terminal, and a host that leaves the input
+# open, never end it, so each read here waits three seconds at most. A timed
+# `read` takes byte by byte, which is quick for the usual input and slow for a
+# large one, so the rest of that goes to `cat`; macOS has no `timeout`. Its Bash
+# (3.2) has no `read -N`, only the slower `-n`.
+drain_input() {
+  [[ ! -t 0 ]] || return 0
+  local LC_ALL=C size=-n part
+  ((BASH_VERSINFO[0] < 5)) || size=-N
+  IFS= read -r -t 3 -d '' "$size" 4096 part || return 0
+  if command -v timeout; then
+    timeout 3 cat || :
+  else
+    while IFS= read -r -t 3 -d '' "$size" 65536 part; do :; done
+  fi
+} >/dev/null 2>&1
+
+if feature_off "$HOOK_NAME"; then
+  drain_input
+  exit 0
+fi
+
 # Resolve the checkout root that actually contains this hook.
 resolve_root() {
   local cand

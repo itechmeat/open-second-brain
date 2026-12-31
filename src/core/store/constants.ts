@@ -82,6 +82,10 @@ export const PREFERENCE_EVIDENCE_KIND = "preference-evidence";
 export const PINNED_SET_KIND = "pinned-set";
 export const PINNED_CLEAR_KIND = "pinned-clear";
 
+/** The pinned note of one project (`events` stream): a replacement and a clear. */
+export const PINNED_PROJECT_SET_KIND = "pinned-project-set";
+export const PINNED_PROJECT_CLEAR_KIND = "pinned-project-clear";
+
 /** Shared setting records (`settings` stream): a value and its removal. */
 export const SETTING_SET_KIND = "setting-set";
 export const SETTING_UNSET_KIND = "setting-unset";
@@ -651,13 +655,14 @@ export const STATE_DIGEST_FOLDS = Object.freeze([
   "pinned",
   "settings",
   "topics",
+  "pinned-projects",
 ] as const);
 export type StateDigestFold = (typeof STATE_DIGEST_FOLDS)[number];
 
 /**
- * The folds every digest carries. `topics` came later: a digest an older
- * release published has no `topics` hash, and a pair of digests is
- * compared on a fold only when both carry it.
+ * The folds every digest carries. `topics` and `pinned-projects` came
+ * later: a digest an older release published lacks their hashes, and a pair
+ * of digests is compared on a fold only when both carry it.
  */
 export const STATE_DIGEST_REQUIRED_FOLDS: ReadonlyArray<StateDigestFold> = Object.freeze([
   "preferences",

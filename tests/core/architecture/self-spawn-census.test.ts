@@ -45,8 +45,8 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
     "the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`), started through the detached-launch port",
   "src/core/maintenance/ensure-current.ts":
     "the automatic store migration worker, the self-heal upgrade and the self-heal reindex",
-  "hooks/session-capture.ts":
-    "the worker of the capture outbox (`--worker`), which outlives the hook",
+  "hooks/lib/capture-start.ts":
+    "the worker of the capture outbox (`--worker`), which outlives the hook that starts it",
   "hooks/lib/capture-worker.ts":
     "children of that worker it waits for: the capture of an entry of other settings (`--entry`) and the two other parts of a session end (`--end-part`)",
   "hooks/view-render.ts": "the hourly view pass of a session start (`--pass`)",

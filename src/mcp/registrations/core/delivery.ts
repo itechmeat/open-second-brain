@@ -34,7 +34,7 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     from: PACK_TOOLS,
     position: 16,
     brain: true,
-    windows: { recall: 3 },
+    windows: { recall: 3, working: 4 },
   },
   { tool: "brain_context_presets", from: PACK_TOOLS, position: 19, brain: true },
   { tool: "brain_pre_compress_pack", from: PACK_TOOLS, position: 20, brain: true },
@@ -60,8 +60,16 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     replaces: false,
     startsPrograms: true,
     brain: true,
+    windows: { working: 7 },
   },
-  { tool: "brain_analytics", from: ANALYTICS_TOOLS, position: 39, replaces: false, brain: true },
+  {
+    tool: "brain_analytics",
+    from: ANALYTICS_TOOLS,
+    position: 39,
+    replaces: false,
+    brain: true,
+    windows: { working: 8 },
+  },
   { tool: "brain_foresight", from: KNOWLEDGE_TOOLS, position: 42, brain: true },
   {
     tool: "brain_deep_synthesis",
@@ -77,5 +85,6 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     position: 61,
     replaces: false,
     brain: true,
+    windows: { working: 37 },
   },
 ];

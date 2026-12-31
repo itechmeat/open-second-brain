@@ -266,6 +266,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "onOffWord",
       "sharedForwarderPath",
       "sharedWatchWanted",
+      "toolProfilePrice",
       "readLabels",
       "QUOTE_VARIANT_FOLD_TARGET",
       "QUOTE_VARIANT_FOLD_TARGET_DOUBLE",

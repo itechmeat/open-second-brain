@@ -13,13 +13,15 @@ import {
   appendPinnedContext,
   applyPinnedOperations,
   clearPinnedContext,
+  type PinnedCaller,
   readPinnedContext,
   writePinnedContext,
-} from "../../src/core/delivery/pinned.ts";
+} from "../../src/core/delivery/pinned-project.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { toolBrainPinnedContext } from "../../src/mcp/brain/context-pinned-tools.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
+import { repository } from "../helpers/pinned-note.ts";
 import { writeSharedSettingEntries } from "../helpers/policy-capabilities.ts";
 import { refuseDocumentDenyWithTestPolicy } from "../helpers/rule-policy.ts";
 import {
@@ -63,41 +65,55 @@ async function leavesOther<T>(brains: TwoBrains, act: () => T | Promise<T>): Pro
 describe("the pinned context", () => {
   const TEXT = "Kept beside the task";
 
+  /** A session of the project `alpha`, on the given brain or on the other. */
+  function callers(two: TwoBrains): {
+    readonly caller: PinnedCaller;
+    readonly other: PinnedCaller;
+  } {
+    const workspaceDir = repository(join(dirname(dirname(two.given.vault)), "alpha"));
+    const { vault, configPath } = two.given;
+    return {
+      caller: { vault, workspaceDir, configPath },
+      other: { vault: two.other.vault, workspaceDir },
+    };
+  }
+
   test("goes to the private partition the given brain holds", async () => {
     const two = onePrivate("given");
-    const { vault, configPath } = two.given;
-    const written = await leavesOther(two, () => writePinnedContext(vault, TEXT, configPath));
-    expect(written.path).toBe("store:private/pinned");
+    const { caller } = callers(two);
+    const written = await leavesOther(two, () => writePinnedContext(caller, TEXT));
+    expect(written.path).toBe("store:private/pinned/alpha");
     expect(filesHolding(two.given, "private", TEXT)).toHaveLength(1);
     expect(filesHolding(two.given, "shared", TEXT)).toEqual([]);
-    expect(readPinnedContext(vault, configPath)).toMatchObject({ content: TEXT, present: true });
-    expect(readPinnedContext(two.other.vault).present).toBe(false);
+    expect(readPinnedContext(caller)).toMatchObject({ content: TEXT, present: true });
+    expect(readPinnedContext(callers(two).other).present).toBe(false);
   });
 
   test("goes to the shared partition of a given brain that holds no private one", async () => {
     const two = onePrivate("other");
-    const { vault, configPath } = two.given;
-    const written = await leavesOther(two, () => writePinnedContext(vault, TEXT, configPath));
-    expect(written.path).toBe("store:shared/pinned");
+    const { caller } = callers(two);
+    const written = await leavesOther(two, () => writePinnedContext(caller, TEXT));
+    expect(written.path).toBe("store:shared/pinned/alpha");
     expect(filesHolding(two.given, "shared", TEXT)).toHaveLength(1);
   });
 
   test("is extended, changed in a batch and cleared in the given brain", async () => {
     const two = onePrivate("given");
-    const { vault, configPath } = two.given;
+    const { caller } = callers(two);
     await leavesOther(two, () => {
-      writePinnedContext(vault, TEXT, configPath);
-      appendPinnedContext(vault, "and more", configPath);
+      writePinnedContext(caller, TEXT);
+      appendPinnedContext(caller, "and more");
       const batch = [{ op: "replace", find: "more", replace: "less" }] as const;
-      expect(applyPinnedOperations(vault, batch, configPath).content).toBe(`${TEXT}\n\nand less`);
-      clearPinnedContext(vault, configPath);
+      expect(applyPinnedOperations(caller, batch).content).toBe(`${TEXT}\n\nand less`);
+      clearPinnedContext(caller);
     });
-    expect(readPinnedContext(vault, configPath).content).toBe("");
+    expect(readPinnedContext(caller).content).toBe("");
   });
 
   test("the tool given a brain writes there", async () => {
     const two = onePrivate("given");
-    const ctx = { vault: two.given.vault, configPath: two.given.configPath } as never;
+    const { vault, configPath, workspaceDir } = callers(two).caller;
+    const ctx = { vault, configPath, callerFolder: workspaceDir } as never;
     await leavesOther(two, () =>
       toolBrainPinnedContext(ctx, { operation: "write", content: TEXT }),
     );

@@ -358,7 +358,7 @@ export const BOARD_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "This machine's private task board, at local reach only: show, open, why, export, check; capture; accept, dismiss, move, close, reopen, defer, edit, merge, claim, release, note, ack, undo. Writes are yours (agent). Pass workspace, your working directory.",
+      "This machine's private task board, at local reach only: show, open, why, export, check; capture; accept, dismiss, move, close, reopen, defer, edit, merge, claim, release, note, ack, undo. Writes are yours (agent). Pass workspace, your working directory. Claim a card before work; note progress.",
     inputSchema: {
       type: "object",
       properties: {

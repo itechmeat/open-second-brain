@@ -316,6 +316,7 @@ o2b brain - Brain memory verbs:
   brain lessons                 Operator-approved lesson promotion: candidates | approve <pref-id> | deny <pref-id> | refresh-blocks
       flags: --vault --target
   brain redaction               Words the owner declares to be hidden in exports and stored rows
+  brain pinned-note             Show the pinned note of this project, or the shared one of an earlier version
 
 o2b brain writes - Recorded note writes: list (default), destinations, revert, prune-images:
   brain writes list          Recorded note writes, newest first
@@ -518,6 +519,10 @@ o2b brain redaction - Words the owner declares to be hidden in exports and store
       flags: --config --json
   brain redaction check   Show what the list hides in a text
       flags: --config --json
+
+o2b brain pinned-note - Show the pinned note of this project, or the shared one of an earlier version:
+  brain pinned-note show  Print the note; --shared prints the one of an earlier version
+      flags: --shared --vault --json
 
 o2b decision-model - Inspect the optional decision-model feature (off unless enabled with a key):
   decision-model check       Show the decision-model config, the key variable's name and whether it is set; --ping sends one synthetic request

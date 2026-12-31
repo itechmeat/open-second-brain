@@ -225,6 +225,7 @@ export function listSpellingCandidates(
   count: number = PULSE_REPLY_CANDIDATES,
   cut: number = PULSE_REPLY_CANDIDATE_SUMMARY,
   names: ReadonlyMap<string, string> = new Map(),
+  more: (n: number) => string = strings.replyMore,
 ): string {
   const listed = items
     .slice(0, count)
@@ -237,8 +238,8 @@ export function listSpellingCandidates(
         cutText(asData(e.summary), cut),
       ),
     );
-  const more = items.length - listed.length;
-  if (more > 0) listed.push(strings.replyMore(more));
+  const left = items.length - listed.length;
+  if (left > 0) listed.push(more(left));
   return listed.join("; ");
 }
 
@@ -323,7 +324,9 @@ const whole = (line: string, fits: Fits): string | null => (fits.room(line) ? li
  * summary is quoted as data after a fixed label. A line that does not
  * `fit` lists fewer candidates (at least one while one fits, else none,
  * only their count) or cuts its summary, and keeps its closing
- * instruction; `null` when it cannot fit at all.
+ * instruction; `null` when it cannot fit at all. A declared `child`
+ * session writes no board, so each form asks it for what it puts into its
+ * report, and says when nothing is to be recorded.
  */
 function renderReplyLine(
   snapshot: PulseSnapshot,
@@ -332,18 +335,29 @@ function renderReplyLine(
   reply: ReplyLine,
   found: SpellingResolution,
   fits: Fits,
+  child: boolean,
 ): string | null {
   const { spelling, form } = reply;
   const strings = PULSE_STRINGS;
   // The display names of the projects the snapshot shows (change
   // pulse-project-names, D6); the index of spellings names keys only.
   const names = displayNames(snapshot);
-  if (found.kind === "unknown") return whole(strings.replyUnknown(spelling), fits);
+  const report = child ? ` ${strings.replyForChild.report}` : "";
+  if (found.kind === "unknown") {
+    return whole(`${strings.replyUnknown(spelling)}${report}`, fits);
+  }
   if (found.kind === "several") {
     const several = (count: number, cut: number): string =>
-      strings.replySeveral(
+      (child ? strings.replyForChild.several : strings.replySeveral)(
         spelling,
-        listSpellingCandidates(found.items, strings, count, cut, names),
+        listSpellingCandidates(
+          found.items,
+          strings,
+          count,
+          cut,
+          names,
+          child ? strings.replyForChild.more : strings.replyMore,
+        ),
       );
     if (fits.least === true) return several(0, 0);
     for (const test of [fits.share, fits.room]) {
@@ -366,7 +380,7 @@ function renderReplyLine(
           pulseGroupLabel(entry.project, strings, names.get(entry.project) ?? null),
           entry.raised_at,
           summary,
-        )}`,
+        )}${report}`,
       entry.summary,
       PULSE_REPLY_SUMMARY,
       fits,
@@ -375,6 +389,22 @@ function renderReplyLine(
   const { item, project } = named;
   const label = pulseGroupLabel(project, strings, named.old ? null : (names.get(project) ?? null));
   const own = ownItem(named, group, folderKey);
+  if (child) {
+    const state = strings.state[item.state];
+    const asks = childAsks(form, own, isClosed(item), {
+      token: item.number,
+      id: item.id,
+      state,
+      project: label,
+    });
+    const kind = strings.kind[item.kind];
+    return withSummary(
+      (summary) => strings.replyChild(item.number, kind, state, label, summary, asks),
+      item.summary,
+      PULSE_REPLY_SUMMARY,
+      fits,
+    );
+  }
   if (!own && form === "reply") return whole(strings.replyOtherProject(item.number, label), fits);
   // The item's line with the tail of the form: its words never cut, its summary cut to fit.
   const line = (make: (summary: string) => string, tail = ""): string | null =>
@@ -395,6 +425,20 @@ function renderReplyLine(
     (summary) => strings.replyOwn(item.number, kind, state, label, summary),
     isClosed(item) ? strings.replyClosed(state) : "",
   );
+}
+
+/** What a line of `form` asks of a declared child: the choice {@link renderReplyLine} makes for a main session. */
+function childAsks(
+  form: ReplyLine["form"],
+  own: boolean,
+  closed: boolean,
+  item: Readonly<Record<"token" | "id" | "state" | "project", string>>,
+): string {
+  const asks = PULSE_STRINGS.replyForChild;
+  if (form === "show") return asks.show;
+  if (own) return closed ? asks.ownClosed(item.state) : asks.own;
+  if (form === "reply") return asks.otherProject(item.token);
+  return closed ? asks.insistClosed(item.state, item.project) : asks.insist(item.id);
 }
 
 /** The reply lines once each, by spelling and form, in the order given. */
@@ -443,6 +487,7 @@ function contextLines(
   replies: ReadonlyArray<ReplyLine>,
   folderKey: string | null,
   room: Room | null,
+  child = false,
 ): string[] {
   const planned = distinct(replies).map((reply, order) => {
     const found = resolveSpelling(reply.spelling, index);
@@ -452,7 +497,7 @@ function contextLines(
     .toSorted((a, b) => a.rank - b.rank || a.order - b.order)
     .slice(0, PULSE_REPLY_LINES_MAX);
   const render = (p: (typeof kept)[number], fits: Fits): string | null =>
-    renderReplyLine(snapshot, group, folderKey, p.reply, p.found, fits);
+    renderReplyLine(snapshot, group, folderKey, p.reply, p.found, fits, child);
   // The least form of each kept line: what a line ahead of it leaves it at least.
   const least =
     room === null
@@ -488,16 +533,16 @@ function contextLines(
     }
     return out;
   };
-  const strings = PULSE_STRINGS;
+  const dropLine = child ? PULSE_STRINGS.replyForChild.dropped : PULSE_STRINGS.replyDropped;
   let lines = fill(room === null ? null : room.room);
   if (lines.length < planned.length && room !== null) {
     // Room for the line that names the lines not read, and its line break:
     // its count is at most every reply line, and the line grows with it.
-    lines = fill(room.room - room.measure(strings.replyDropped(planned.length)) - 1);
+    lines = fill(room.room - room.measure(dropLine(planned.length)) - 1);
   }
   const ordered = lines.toSorted((a, b) => a.order - b.order).map((l) => l.line);
   const dropped = planned.length - lines.length;
-  return dropped > 0 ? [...ordered, strings.replyDropped(dropped)] : ordered;
+  return dropped > 0 ? [...ordered, dropLine(dropped)] : ordered;
 }
 
 /**
@@ -539,7 +584,7 @@ export interface ReplyBudget {
  * and asks the agent to have the owner send them again. The lines come
  * in prompt order; none names a language (change pulse-writing-language).
  * The session is in `group`, and its folder had the key `folderKey` under
- * 2.2.0 (`null` when unknown).
+ * 2.2.0 (`null` when unknown); `child` says that it is a declared child.
  */
 export function renderReplyContext(
   snapshot: PulseSnapshot,
@@ -548,15 +593,14 @@ export function renderReplyContext(
   replies: ReadonlyArray<ReplyLine>,
   budget: ReplyBudget,
   folderKey: string | null = null,
+  child = false,
 ): string {
   // The fence escapes tag-like text in the body, line by line, so a line
   // is measured as the fence writes it.
   const measure = (line: string): number => budget.measure(neutralizeUntrustedText(line));
   const fence = budget.measure(fenceUntrustedContent("", PULSE_BLOCK_ORIGIN));
-  const lines = contextLines(snapshot, index, group, replies, folderKey, {
-    measure,
-    room: budget.ceiling - fence,
-  });
+  const room = { measure, room: budget.ceiling - fence };
+  const lines = contextLines(snapshot, index, group, replies, folderKey, room, child);
   return fenceUntrustedContent(lines.join("\n"), PULSE_BLOCK_ORIGIN);
 }
 
@@ -564,8 +608,10 @@ export function renderReplyContext(
  * The prompt hook's context when the board could not be read just now
  * (its refresh lock stayed busy past the hook's budget and no snapshot is
  * on disk; review of step S5): one line telling the agent to read the
- * item with `brain_pulse` before acting on the owner's line.
+ * item with `brain_pulse` before acting on the owner's line, or a declared
+ * `child` to report it.
  */
-export function renderReplyBusy(): string {
-  return fenceUntrustedContent(PULSE_STRINGS.replyBoardBusy, PULSE_BLOCK_ORIGIN);
+export function renderReplyBusy(child = false): string {
+  const line = child ? PULSE_STRINGS.replyForChild.boardBusy : PULSE_STRINGS.replyBoardBusy;
+  return fenceUntrustedContent(line, PULSE_BLOCK_ORIGIN);
 }

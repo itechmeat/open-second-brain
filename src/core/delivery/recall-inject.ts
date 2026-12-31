@@ -1121,6 +1121,7 @@ export function defaultRecallRetriever(
       platformDirsEnv,
       searchOperations,
       skipDecisionModelRerank: true,
+      withoutPinnedNotes: true,
       backgroundBuild,
       ...(filter.pathPrefix !== undefined ? { pathPrefix: filter.pathPrefix } : {}),
       ...(types.length > 0 ? { properties: new Map([["type", types]]) } : {}),

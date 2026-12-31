@@ -19,7 +19,10 @@ import {
   removeLanePage,
   writeLaneText,
 } from "../../../../src/core/store/lane-pages.ts";
+import { pinnedRecord } from "../../../../src/core/store/dual-write-records.ts";
+import { authorityFromOrigin } from "../../../../src/core/store/dual-write.ts";
 import { foldLaneEntries, migratedMark } from "../../../../src/core/store/lane-records.ts";
+import { storeWrite } from "../../../../src/core/store/store-write.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { makeFleet, type Fleet, type Machine } from "./fleet.ts";
 import { runMigration } from "./migrate.ts";
@@ -123,6 +126,10 @@ export const write = (m: Machine, content: string, rel = PAGE): void =>
   void writeLaneText(m.vault, join(m.vault, rel), content);
 export const remove = (m: Machine, rel = PAGE): void =>
   void removeLanePage(m.vault, join(m.vault, rel), SNAPSHOT_GATE);
+
+/** The shared pinned note as a version before the notes of the projects wrote it. */
+export const writeOlderNote = (m: Machine, words: string): void =>
+  void storeWrite(() => pinnedRecord(words, authorityFromOrigin(), false), { vault: m.vault });
 
 /** The versions the store holds of the page, as words. */
 export const versions = (m: Machine): string[] =>

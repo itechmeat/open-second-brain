@@ -45,6 +45,12 @@ export interface TransportRuntime {
   readonly sendNotification?: (notification: JsonRpcNotification) => void;
   /** The reach the transport established for every caller it accepts. */
   readonly reach?: TransportReach;
+  /**
+   * Set where one server answers clients of several projects and no request
+   * says in which folder its caller works (HTTP): the folder the server was
+   * started in is then no caller's.
+   */
+  readonly callerFolderUnknown?: true;
 }
 
 /** One server, as much of it as a transport uses. */

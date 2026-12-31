@@ -385,7 +385,7 @@ export const PREVIEW_BUDGET_EXEMPT: Readonly<Record<string, string>> = Object.fr
   second_brain_status:
     "diagnostic contract; callers need full brain/search/config blocks, not a preview envelope",
   brain_context:
-    "session bootstrap; deliberately returns the full preference set - it is the full-view target the budgeted SessionStart injection points at",
+    "session bootstrap; deliberately returns the rules of the caller's project uncut - it is the target the budgeted SessionStart injection points at",
   brain_pre_compress_pack: "self-budgeting; enforces its own char budget internally",
   brain_artifact_get: "the preview-budget escape hatch; truncating it would defeat itself",
   brain_health: "fixed-shape counters",

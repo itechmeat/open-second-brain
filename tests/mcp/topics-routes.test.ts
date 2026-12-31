@@ -42,26 +42,29 @@ interface Route {
 }
 
 const ROUTES: ReadonlyArray<Route> = [
-  { label: "brain_topic", args: { action: "list" }, answer: DONE, pin: 1036, base: 1449 },
-  { label: "brain_topic", args: { action: "review" }, answer: DONE, pin: 1041, base: 1450 },
+  // The server loads four files more for the handshake every session begins with: the bodies
+  // of the instructions, those for Claude Code, and the two that look for the dream digest
+  // line in what is new of the log.
+  { label: "brain_topic", args: { action: "list" }, answer: DONE, pin: 1040, base: 1449 },
+  { label: "brain_topic", args: { action: "review" }, answer: DONE, pin: 1045, base: 1450 },
   {
     label: "brain_topic",
     args: { action: "show", topic: ABSENT },
     answer: { isError: true, code: "topic_invalid" },
-    pin: 1043,
+    pin: 1047,
     base: 1449,
   },
   {
     label: "brain_note",
     args: { text: "x", topic: "route-pin" },
     answer: { isError: true, code: "invalid_params" },
-    pin: 1038,
+    pin: 1042,
     base: 1449,
   },
-  { label: "brain_brief", args: { view: "digest" }, answer: DONE, pin: 1056, base: 1464 },
-  { label: "brain_dream", args: { dry_run: true }, answer: DONE, pin: 1156, base: 1496 },
-  { label: `o2b://topic/${ABSENT}`, answer: DONE, pin: 1049, base: 1458 },
-  { label: "o2b://digest/latest", answer: DONE, pin: 1051, base: 1465 },
+  { label: "brain_brief", args: { view: "digest" }, answer: DONE, pin: 1060, base: 1464 },
+  { label: "brain_dream", args: { dry_run: true }, answer: DONE, pin: 1159, base: 1496 },
+  { label: `o2b://topic/${ABSENT}`, answer: DONE, pin: 1053, base: 1458 },
+  { label: "o2b://digest/latest", answer: DONE, pin: 1055, base: 1465 },
 ];
 
 let template: Fixture;

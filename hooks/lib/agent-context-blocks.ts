@@ -203,7 +203,11 @@ async function buildBoard(
 function buildPinned(options: AgentContextBlocksOptions): { block: string } {
   try {
     const pinned = buildPinnedBlock({
-      vault: options.vault,
+      caller: {
+        vault: options.vault,
+        workspaceDir: options.workspaceDir,
+        configPath: options.configPath,
+      },
       maxChars: options.limits.pinnedMaxChars,
       ...(options.measure !== undefined ? { measure: options.measure } : {}),
     });

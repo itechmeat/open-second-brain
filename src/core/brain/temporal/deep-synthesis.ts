@@ -404,6 +404,7 @@ export async function deepSynthesis(
     query: topic,
     limit: rawLimit,
     keywordOnly: true,
+    withoutPinnedNotes: true,
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
     backgroundBuild: opts.backgroundBuild,

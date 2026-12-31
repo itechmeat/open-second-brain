@@ -44,7 +44,7 @@ import {
 import { BOARD_SETTINGS, invalidVaultMapValue, VAULT_MAP_SETTING } from "../../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { brainConfigKey, brainKeyHome, setCommandCall } from "./settings-keys.ts";
-import { brainSettingKey } from "../../text/index.ts";
+import { brainSettingKey, toolProfilePrice } from "../../text/index.ts";
 import type { YamlSettingValue } from "./settings-yaml-edit.ts";
 
 /** Who writes a setting: the operator at the CLI, or an agent over MCP. */
@@ -366,12 +366,18 @@ export function resolveSettingName(raw: string): SettingTarget {
   return { block, field, name, key: brainSettingKey(block, field) };
 }
 
-/** The device-key refusal, with the value filled in when one is known. */
+/**
+ * The device-key refusal, with the value filled in when one is known, and
+ * what that value costs where the setting is the tool profile.
+ */
 export function withDeviceValue(err: unknown, value: unknown): unknown {
   if (!(err instanceof BrainSettingError) || err.code !== "device_setting") return err;
+  const said = err.message.replace("<JSON value>", JSON.stringify(value));
+  const price =
+    err.configKey === brainConfigKey("install", "tool_profile") ? toolProfilePrice(value) : null;
   return new BrainSettingError(
     "device_setting",
-    err.message.replace("<JSON value>", JSON.stringify(value)),
+    price === null ? said : `${said}. ${price}`,
     err.configKey,
   );
 }

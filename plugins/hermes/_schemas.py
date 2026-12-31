@@ -250,10 +250,11 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                            'required': ['text'],
                            'additionalProperties': False}},
     {   'name': 'brain_pinned_context',
-        'description': 'Read, write, append, or clear the transient current-task scratchpad '
-                       '(pinned context). Use for facts that should survive context rotation '
-                       'but should not become permanent preferences. Pass `operations` to '
-                       'apply an ordered batch atomically (all-or-nothing).',
+        'description': 'Read, write, append, or clear the current-task note (pinned context) '
+                       'of your project. Use for facts that should survive context rotation '
+                       'but should not become permanent preferences. It ends after 14 days; a '
+                       'write starts them anew. Pass `operations` to apply an ordered batch '
+                       'atomically.',
         'inputSchema': {   'type': 'object',
                            'properties': {   'operation': {   'type': 'string',
                                                               'enum': [   'read',
@@ -272,6 +273,15 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                            'body for '
                                                                            'write/append '
                                                                            'operations.'},
+                                             'expires_in_days': {   'type': 'integer',
+                                                                    'minimum': 1,
+                                                                    'maximum': 90,
+                                                                    'description': 'After how '
+                                                                                   'many days '
+                                                                                   'a written '
+                                                                                   'note ends '
+                                                                                   '(default '
+                                                                                   '14).'},
                                              'operations': {   'type': 'array',
                                                                'description': 'Ordered batch '
                                                                               'applied '
@@ -319,12 +329,22 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                             'additionalProperties': False}}},
                            'additionalProperties': False}},
     {   'name': 'brain_context',
-        'description': 'Pull the active-preferences digest, pinned current-task context, and '
-                       'active-preference counts. Use at session start when no digest opened '
-                       'the context: no SessionStart hook (Cursor, Aider, raw Claude API), or '
-                       'untrusted ones (codex exec). Regenerates the digest when absent or '
-                       'stale.',
-        'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False}},
+        'description': "Pull the active-preferences digest of the caller's project, its pinned "
+                       'note, and preference counts. Use at session start when no digest '
+                       'opened the context: no SessionStart hook (Cursor, Aider, raw Claude '
+                       'API), or untrusted ones (codex exec). Regenerates the digest when '
+                       'absent or stale.',
+        'inputSchema': {   'type': 'object',
+                           'properties': {   'scope': {   'type': 'string',
+                                                          'enum': ['project', 'all'],
+                                                          'description': 'Whose rules: '
+                                                                         '`project` (default), '
+                                                                         'those for the '
+                                                                         'project of the '
+                                                                         "caller's folder; "
+                                                                         '`all`, those of '
+                                                                         'every project.'}},
+                           'additionalProperties': False}},
     {   'name': 'brain_context_pack',
         'description': 'Return the highest-tier, most recent vault slice under `max_tokens` - '
                        'derived from the model context window when omitted, refused when '
@@ -990,7 +1010,8 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
         'description': "This machine's private task board, at local reach only: show, open, "
                        'why, export, check; capture; accept, dismiss, move, close, reopen, '
                        'defer, edit, merge, claim, release, note, ack, undo. Writes are yours '
-                       '(agent). Pass workspace, your working directory.',
+                       '(agent). Pass workspace, your working directory. Claim a card before '
+                       'work; note progress.',
         'inputSchema': {   'type': 'object',
                            'properties': {   'action': {   'type': 'string',
                                                            'enum': [   'show',

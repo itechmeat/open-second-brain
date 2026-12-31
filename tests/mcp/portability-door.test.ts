@@ -56,6 +56,9 @@ interface Route {
 }
 
 const ROUTES: ReadonlyArray<Route> = [
+  // The server loads four files more for the handshake every session begins with: the bodies
+  // of the instructions, those for Claude Code, and the two that look for the dream digest
+  // line in what is new of the log.
   {
     label: "brain_sources",
     name: "brain_sources",
@@ -66,7 +69,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return { ...report };
     },
     opens: true,
-    pin: 1028,
+    pin: 1032,
     base: 1618,
   },
   {
@@ -79,7 +82,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return { active, profiles };
     },
     opens: true,
-    pin: 1028,
+    pin: 1032,
     base: 1618,
   },
   {
@@ -103,7 +106,7 @@ const ROUTES: ReadonlyArray<Route> = [
       };
     },
     opens: true,
-    pin: 1029,
+    pin: 1033,
     base: 1618,
   },
 ];

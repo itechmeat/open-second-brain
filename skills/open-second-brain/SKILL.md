@@ -32,6 +32,12 @@ Open Second Brain keeps everything the agent generates on its own in its brain m
 5. After producing a durable artifact, check applicable preferences and record evidence via `brain_apply_evidence` (see the `brain-memory` skill).
 6. For read access to vault pages by title, use `second_brain_query`.
 
+## Starting another agent session
+
+When you start an agent host headless from a shell (`claude -p`, `codex exec` and the like) and that session works for yours, set `OPEN_SECOND_BRAIN_SESSION_ROLE=child` in its environment. It then gets the rules without the owner's pulse board, the reminders and, where the host hands its servers the variable, the tools that write (Codex does so only when `env_vars` of both server entries names it); it puts outcomes, findings and questions for the owner into its report. Without the variable it is a main session, headless or not.
+
+You arrange who reads that report: read it yourself and tell the owner the outcome once per subject. Nothing covers a parent that ends first or ignores the report, a launcher that is no session (a timer, a script), a child on another device, or a child that is killed; in those cases read the child's work, not only its report, or do not hand the task over. In a session that carries the variable, write nothing to the pulse board: report.
+
 ## Search surfaces
 
 Name the surface a question is shaped for, and route to it explicitly:

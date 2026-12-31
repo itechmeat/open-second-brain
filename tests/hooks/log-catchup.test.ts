@@ -200,6 +200,17 @@ describe("log-catchup hook (SessionStart)", () => {
     expect(again.stdout).toBe("");
   });
 
+  test("a compaction inside a subagent gets nothing and leaves the lines to the session", async () => {
+    seed("agent-a", "line of the other agent");
+    const inside = { ...SESSION_START, source: "compact", agent_id: "agent-0001" };
+    const silent = await runHook(inside, flagOn("agent-b"));
+    expect(silent).toMatchObject({ exit: 0, stdout: "" });
+    expect(existsSync(cursorPath())).toBe(false);
+    expect(emitted(await runHook(SESSION_START, flagOn("agent-b")))).toContain(
+      "line of the other agent",
+    );
+  });
+
   test("the cursor survives as a (date, shardId, line) watermark in the derived store", async () => {
     seed("agent-a", "watermark me");
     await runHook(SESSION_START, flagOn("agent-b"));

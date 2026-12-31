@@ -48,6 +48,7 @@ function newMeter(): InjectionMeter {
     budgetChars: null,
     scopedRulesChars: 0,
     cuts: [],
+    leftOut: { otherProject: 0, role: 0 },
   };
 }
 

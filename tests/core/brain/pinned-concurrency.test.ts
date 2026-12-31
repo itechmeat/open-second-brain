@@ -1,22 +1,20 @@
 /**
- * `Brain/pinned.md` under concurrent writers.
+ * The pinned note of a project under concurrent writers.
  *
- * Every pinned operation is a read-modify-write of one file. The atomic
- * rename guarantees no reader sees a torn file, and nothing about a
- * second writer that read the same "before" state: without a lock two
- * agents appending at once lose one append. These tests spawn real
+ * Every pinned operation reads the text and writes the whole new one, so
+ * without a lock two agents of a project appending at once lose one append. These tests spawn real
  * `bun` children, the same discipline as
  * `tests/core/brain/ingest/concurrent-shared-writes.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { brainPinnedPath } from "../../../src/core/brain/paths.ts";
-import { readPinnedContext } from "../../../src/core/delivery/pinned.ts";
+import { readPinnedContext } from "../../../src/core/delivery/pinned-project.ts";
+import { repository } from "../../helpers/pinned-note.ts";
+import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -29,15 +27,17 @@ const SPAWN_TIMEOUT_MS = 60_000;
 const BARRIER_LEAD_MS = 1_500;
 
 let root: string;
-let vault: string;
+let project: string;
+let store: TestStore;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "o2b-pinned-race-"));
-  vault = join(root, "vault");
-  bootstrapBrain(vault);
+  project = repository(join(root, "alpha"));
+  store = makeTestStore();
 });
 
 afterEach(() => {
+  store.cleanup();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -50,7 +50,8 @@ async function runWriters(lines: readonly string[]): Promise<void> {
   writeFileSync(
     script,
     [
-      "const [vault, tag, count, startAt] = process.argv.slice(2);",
+      "const [workspaceDir, tag, count, startAt] = process.argv.slice(2);",
+      "const caller = { vault: null, workspaceDir };",
       "while (Date.now() < Number(startAt)) Bun.sleepSync(1);",
       ...lines,
     ].join("\n"),
@@ -58,7 +59,7 @@ async function runWriters(lines: readonly string[]): Promise<void> {
   );
   const startAt = String(Date.now() + BARRIER_LEAD_MS);
   const procs = Array.from({ length: WRITERS }, (_, index) =>
-    Bun.spawn([process.execPath, script, vault, `w${index}`, String(PER_WRITER), startAt], {
+    Bun.spawn([process.execPath, script, project, `w${index}`, String(PER_WRITER), startAt], {
       stdout: "pipe",
       stderr: "pipe",
       env: { ...process.env },
@@ -88,14 +89,13 @@ describe("pinned context concurrent writers", () => {
     "every append from concurrent processes lands",
     async () => {
       await runWriters([
-        `import { appendPinnedContext } from ${JSON.stringify(srcModule("core/delivery/pinned.ts"))};`,
-        "for (let i = 0; i < Number(count); i++) appendPinnedContext(vault, `note-${tag}-${i}`);",
+        `import { appendPinnedContext } from ${JSON.stringify(srcModule("core/delivery/pinned-project.ts"))};`,
+        "for (let i = 0; i < Number(count); i++) appendPinnedContext(caller, `note-${tag}-${i}`);",
       ]);
 
-      const content = readPinnedContext(vault).content;
+      const content = readPinnedContext({ vault: null, workspaceDir: project }).content;
       const missing = expectedTokens().filter((token) => !content.includes(token));
       expect(missing).toEqual([]);
-      expect(existsSync(`${brainPinnedPath(vault)}.lock`)).toBe(false);
     },
     SPAWN_TIMEOUT_MS,
   );
@@ -104,13 +104,13 @@ describe("pinned context concurrent writers", () => {
     "every batch append from concurrent processes lands",
     async () => {
       await runWriters([
-        `import { applyPinnedOperations } from ${JSON.stringify(srcModule("core/delivery/pinned.ts"))};`,
+        `import { applyPinnedOperations } from ${JSON.stringify(srcModule("core/delivery/pinned-project.ts"))};`,
         "for (let i = 0; i < Number(count); i++) {",
-        "  applyPinnedOperations(vault, [{ op: 'append', content: `note-${tag}-${i}` }]);",
+        "  applyPinnedOperations(caller, [{ op: 'append', content: `note-${tag}-${i}` }]);",
         "}",
       ]);
 
-      const content = readPinnedContext(vault).content;
+      const content = readPinnedContext({ vault: null, workspaceDir: project }).content;
       const missing = expectedTokens().filter((token) => !content.includes(token));
       expect(missing).toEqual([]);
     },

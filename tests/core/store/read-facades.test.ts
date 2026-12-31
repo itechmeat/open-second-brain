@@ -9,12 +9,12 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { writePinnedContext, appendPinnedContext } from "../../../src/core/delivery/pinned.ts";
+import { brainPinnedPath } from "../../../src/core/brain/paths.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { readQueryDemand, recordQueryDemand } from "../../../src/core/search/query-demand.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
@@ -28,6 +28,7 @@ import { readPreferences, readRetired } from "../../../src/core/store/read/prefe
 import { preferencePageProse } from "../../../src/core/rules/preference-body.ts";
 import { readSource, type ReadContext } from "../../../src/core/store/read/read-context.ts";
 import { readSignals, signalPagePath } from "../../../src/core/store/read/signals.ts";
+import { writeSharedNote } from "../../helpers/pinned-note.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 let env: StoreEnv;
@@ -88,8 +89,10 @@ beforeEach(() => {
     },
     { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
-  writePinnedContext(env.vault, "first line");
-  appendPinnedContext(env.vault, "second line");
+  // The shared note of an earlier version, which wrote both sides.
+  const olderNote = "first line\n\nsecond line";
+  writeFileSync(brainPinnedPath(env.vault), `${olderNote}\n`);
+  writeSharedNote(env.storeRoot, olderNote, { partition: "private" });
   appendLogEvent(env.vault, {
     timestamp: "2026-11-06T10:01:00Z",
     eventType: "note",
