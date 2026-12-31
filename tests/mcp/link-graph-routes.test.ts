@@ -39,12 +39,15 @@ const TOOLS: ReadonlyArray<{
   readonly pin: number;
   readonly base: number;
 }> = [
+  // The server loads four files more for the handshake every session begins with: the bodies
+  // of the instructions, those for Claude Code, and the two that look for the dream digest
+  // line in what is new of the log.
   {
     label: "brain_bridges accept",
     name: "brain_bridges",
     args: { operation: "accept", source: "alpha.md", target: "beta.md" },
     answer: { isError: false, code: null },
-    pin: 1031,
+    pin: 1035,
     base: 1621,
   },
   {
@@ -52,7 +55,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "list" },
     answer: { isError: false, code: null },
-    pin: 1025,
+    pin: 1029,
     base: 1618,
   },
   {
@@ -61,7 +64,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_moc_audit",
     args: { id: "hub" },
     answer: { isError: true, code: "invalid_params" },
-    pin: 1031,
+    pin: 1035,
     base: 1618,
   },
   {
@@ -69,7 +72,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_backlinks",
     args: { id: "pref-hub" },
     answer: { isError: false, code: null },
-    pin: 1029,
+    pin: 1033,
     base: 1618,
   },
   {
@@ -77,7 +80,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_clusters",
     args: { operation: "list" },
     answer: { isError: false, code: null },
-    pin: 1025,
+    pin: 1029,
     base: 1618,
   },
   {
@@ -85,7 +88,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_unlinked_mentions",
     args: { id: "pref-hub" },
     answer: { isError: false, code: null },
-    pin: 1030,
+    pin: 1034,
     base: 1618,
   },
   {
@@ -94,7 +97,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_note_links",
     args: { path: "alpha.md" },
     answer: { isError: true, code: "INDEX_MISSING" },
-    pin: 1065,
+    pin: 1069,
     base: 1618,
   },
 ];

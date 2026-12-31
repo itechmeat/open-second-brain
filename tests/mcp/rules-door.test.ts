@@ -36,14 +36,17 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each tool loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  brain_feedback: 1041,
-  brain_apply_evidence: 1035,
-  brain_expire: 1033,
-  brain_retention: 1025,
-  brain_audit: 1027,
-  brain_extract_signals: 1040,
-  brain_lifecycle: 1034,
-  brain_rules: 1025,
+  // The server loads four files more for the handshake every session begins with: the bodies
+  // of the instructions, those for Claude Code, and the two that look for the dream digest
+  // line in what is new of the log.
+  brain_feedback: 1045,
+  brain_apply_evidence: 1039,
+  brain_expire: 1037,
+  brain_retention: 1029,
+  brain_audit: 1031,
+  brain_extract_signals: 1044,
+  brain_lifecycle: 1038,
+  brain_rules: 1029,
 };
 
 /** The resolved files each tool loaded on the base, before the door. */

@@ -136,6 +136,36 @@ describe("capture over MCP (design D27.5, D27.6)", () => {
 });
 
 /*
+ * The text for Claude Code ends before the board's last sentences (change
+ * lighter-faster-context, design D11): the answers say what those say.
+ */
+describe("what the instructions for Claude Code leave to the answers", () => {
+  test("show says where a capture goes, and a capture what happened to each item", async () => {
+    const { e, sb } = setup("o2b-board-capture-tool-answers-");
+    const workspace = sb.repo("app");
+    const shown = await call(e, { action: "show", workspace });
+    expect(shown.text).toStartWith("captures go to project app");
+    const items = [item("Fix the parser")];
+    const first = await call(e, { workspace, items });
+    const again = await call(e, { workspace, items });
+    expect(first.answer?.results[0]).toMatchObject({ result: "created", project: "app" });
+    expect(again.answer?.results[0]).toMatchObject({ result: "duplicate", project: "app" });
+    for (const answer of [first, again]) {
+      expect(answer.text).toContain(answer.answer!.results[0]!.result);
+      expect(answer.text).toContain("app");
+    }
+  });
+
+  test("a title that is too long is refused with the limit, and no card is written", async () => {
+    const { e, sb } = setup("o2b-board-capture-tool-title-");
+    const workspace = sb.repo("app");
+    const answer = await call(e, { workspace, items: [item("t".repeat(201))] });
+    expect(JSON.stringify(answer)).toContain("a one-line title of at most 200 characters");
+    expect(privateBoard(e.storeRoot)).toEqual([]);
+  });
+});
+
+/*
  * Lead ruling 11 on the review of the WP8 fixes: no tool, command or hook
  * surface accepts a turn list from its caller. The tool's capture gets no
  * turns at all (a live capture is relayed, design D6.7); the checkpoint's

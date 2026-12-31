@@ -11,5 +11,6 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     replaces: false,
     startsPrograms: true,
     brain: true,
+    windows: { working: 25 },
   },
 ];

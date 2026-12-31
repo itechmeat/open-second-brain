@@ -10,9 +10,10 @@
  * still running at teardown. So the work is split:
  *
  *   1. The producers (`stop-log-guardrail`, `answer-quote-check`,
- *      `hygiene-digest`) stay synchronous. They do all the reading and every
- *      durable write (the quote check's `reply_presence` record and its
- *      `enforce` Brain-log event, the hygiene digest's hash ledger), print
+ *      `hygiene-digest`) stay synchronous. They do all the reading and leave
+ *      behind what lasts (the quote check's `enforce` Brain-log event, the
+ *      hygiene digest's hash ledger; the quote check's `reply_presence`
+ *      record goes to the worker of the capture outbox), print
  *      nothing, and leave their advisory text - or an explicit "nothing" - in
  *      one small file here.
  *   2. The async `stop-advisory-deliver` hook waits for those files, removes

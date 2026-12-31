@@ -265,7 +265,7 @@ async function scenario(
   )
     .openNotes()
     .log();
-  const { writePinnedContext } = await import("../src/core/delivery/pinned.ts");
+  const { writePinnedContext } = await import("../src/core/delivery/pinned-project.ts");
   const { setBrainSetting } = await import("../src/core/brain/policy/settings-write.ts");
   const { runTopicAction } = await import("../src/core/topics/actions.ts");
   const { recordDeadEnd } = await import("../src/core/claims/dead-ends.ts");
@@ -335,7 +335,17 @@ async function scenario(
     agent: GOLDEN_AGENT,
     configPath,
   });
-  writePinnedContext(vault, "Current task: the compatibility baseline.");
+  // The note of a project whose repository has a remote, so its origin is no matter of the path.
+  const project = join(places.root, "alpha");
+  mkdirSync(join(project, ".git"), { recursive: true });
+  writeFileSync(
+    join(project, ".git", "config"),
+    '[remote "origin"]\n\turl = "https://git.example/org/alpha.git"\n',
+  );
+  writePinnedContext(
+    { vault, workspaceDir: project, configPath },
+    "Current task: the compatibility baseline.",
+  );
   setBrainSetting(
     {
       vault,

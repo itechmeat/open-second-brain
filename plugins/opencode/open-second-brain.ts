@@ -34,6 +34,7 @@
  *    V2 `tool.hook("execute.after")` appends the standard
  *    logging nudge to the output of file-mutating tools so the model
  *    sees it, matching the Claude Code post-write-reminder contract.
+ *    A declared child session gets none.
  *
  * 4. Tool gating: V1 `tool.execute.before` /
  *    V2 `tool.hook("execute.before")` relays the opt-in PreToolUse
@@ -248,6 +249,9 @@ const POST_WRITE_NUDGE =
   "Open Second Brain: artifact written. If a taste signal or scoped " +
   "preference applies, call brain_feedback / brain_apply_evidence / " +
   "brain_note (full contract earlier in this session).";
+
+/** A declared child session records nothing (`src/core/runtime/session-role.ts`). */
+const isChildSession = (): boolean => process.env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child";
 
 interface SpoolTurn {
   readonly type: "turn";
@@ -1010,7 +1014,7 @@ const openSecondBrainV1 = async (pluginInput: {
     "tool.execute.after": async (input: { tool?: string }, output: { output?: unknown }) => {
       try {
         const tool = typeof input?.tool === "string" ? input.tool.toLowerCase() : "";
-        if (!MUTATING_TOOLS.has(tool)) return;
+        if (!MUTATING_TOOLS.has(tool) || isChildSession()) return;
         if (output && typeof output.output === "string") {
           output.output = `${output.output}\n\n${POST_WRITE_NUDGE}`;
         }
@@ -1147,7 +1151,7 @@ export default {
       ctx.tool.hook("execute.after", (event) => {
         try {
           if (event.status !== "completed" || !MUTATING_TOOLS.has(event.tool.toLowerCase())) return;
-          if (!event.result || !Array.isArray(event.result.content)) return;
+          if (!event.result || !Array.isArray(event.result.content) || isChildSession()) return;
           event.result = {
             ...event.result,
             content: [...event.result.content, { type: "text", text: POST_WRITE_NUDGE }],

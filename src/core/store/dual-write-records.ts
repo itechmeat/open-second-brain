@@ -27,6 +27,8 @@ import {
   LEDGER_ROW_KIND,
   LOG_EVENT_KIND,
   PINNED_CLEAR_KIND,
+  PINNED_PROJECT_CLEAR_KIND,
+  PINNED_PROJECT_SET_KIND,
   PINNED_SET_KIND,
   PREFERENCE_COUNTER_FIELDS,
   PREFERENCE_EVIDENCE_KIND,
@@ -226,34 +228,51 @@ export function preferenceEvidenceRecord(input: {
 export const MERGED_FROM_FIELD = "merged_from";
 
 /**
- * The pinned context after a legacy write: its full text, or `null` for a
- * clear. Pinned facts are often drawn from the notes an agent is working
- * on, so the record goes to `private` when this machine holds it and to
- * `shared` when it does not. A text that carries a `<private>` region or
- * names a private page (`pinnedTextIsPrivate` in `reference-privacy.ts`)
- * goes to `private` only; a clear is judged by the text it clears, so it
- * lands where that text's set did.
- *
- * `partition` is the register its caller decided (change
- * `lane-reach-residuals`, design R1): `private-when-held` at local reach,
- * `shared` below it, `private` for a text judged private. The boolean form
- * keeps its meaning: `true` gives `private`, `false` gives
- * `private-when-held`.
+ * The shared pinned context of an earlier version, as the import of its
+ * file writes it: its full text, or `null` for a clear. Pinned facts are
+ * often drawn from the notes an agent is working on, so the record goes to
+ * `private` when this machine holds it and to `shared` when it does not. A
+ * text that carries a `<private>` region or names a private page
+ * (`pinnedTextIsPrivate` in `reference-privacy.ts`), as `isPrivate` says,
+ * goes to `private` only.
  */
 export function pinnedRecord(
   content: string | null,
   authority: Authority,
-  partition: boolean | RowPartition,
+  isPrivate: boolean,
 ): DualWriteRecord {
   const body: RecordBody =
     content === null ? { [AUTHORITY_FIELD]: authority } : { [AUTHORITY_FIELD]: authority, content };
-  const decided: RowPartition =
-    typeof partition === "boolean" ? (partition ? "private" : "private-when-held") : partition;
   return {
     stream: "events",
     kind: content === null ? PINNED_CLEAR_KIND : PINNED_SET_KIND,
-    ...partitionOf(decided),
+    ...partitionOf(isPrivate ? "private" : "private-when-held"),
     body,
+  };
+}
+
+/**
+ * The pinned note of one project (change lighter-faster-context, design
+ * D14): its full text and when it ends, or `null` for a clear. `partition`
+ * is the register its writer decided: `private-when-held` at local reach,
+ * `shared` below it, `private` for a text judged private.
+ */
+export function pinnedProjectRecord(
+  key: { readonly project: string; readonly origin: string | null },
+  note: { readonly content: string; readonly expiresAt: string } | null,
+  authority: Authority,
+  partition: RowPartition,
+): DualWriteRecord {
+  return {
+    stream: "events",
+    kind: note === null ? PINNED_PROJECT_CLEAR_KIND : PINNED_PROJECT_SET_KIND,
+    ...partitionOf(partition),
+    body: {
+      [AUTHORITY_FIELD]: authority,
+      project: key.project,
+      origin: key.origin,
+      ...(note === null ? {} : { content: note.content, expires_at: note.expiresAt }),
+    },
   };
 }
 

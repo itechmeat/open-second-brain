@@ -38,6 +38,7 @@ import {
 } from "./install/install.ts";
 import { connectionFailed, connectionWord, seatField, type Seated } from "./install/render.ts";
 import { copyLines } from "./output.ts";
+import { launchPrice } from "./tool-profile-price.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";
@@ -81,6 +82,8 @@ interface SetupReport extends Seated {
     readonly command: string;
     readonly args: ReadonlyArray<string>;
   } | null;
+  /** What the profile of the registered command costs; absent when it costs nothing. */
+  readonly note?: string;
   readonly verification: ReadonlyArray<{
     readonly name: string;
     readonly status: string;
@@ -194,6 +197,14 @@ function pathsFromApply(result: ApplyResult, env: InstallEnv): string[] {
   ];
 }
 
+/** The registered command, with what its profile costs where it costs something. */
+function commandFields(
+  registeredCommand: SetupReport["registeredCommand"],
+): Pick<SetupReport, "registeredCommand" | "note"> {
+  const note = launchPrice(registeredCommand?.args ?? []);
+  return { registeredCommand, ...(note === null ? {} : { note }) };
+}
+
 function textReport(report: SetupReport): string {
   const lines = [`Open Second Brain setup for ${report.target}`];
   if (report.read_only === true) lines.push("seat: read-only");
@@ -205,6 +216,7 @@ function textReport(report: SetupReport): string {
     lines.push(
       `registered command: ${report.registeredCommand.command} ${report.registeredCommand.args.join(" ")}`,
     );
+    if (report.note !== undefined) lines.push(report.note);
   }
   for (const verification of report.verification) {
     lines.push(`verified ${verification.name}: ${verification.status}`);
@@ -474,7 +486,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       ...(adapter && seatField(adapter, env)),
       steps,
       writtenPaths,
-      registeredCommand,
+      ...commandFields(registeredCommand),
       verification,
       remainingActions,
     };
@@ -653,7 +665,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     steps,
     writtenPaths: [...new Set(writtenPaths)],
     ...(copies && copies.length > 0 && { copies }),
-    registeredCommand,
+    ...commandFields(registeredCommand),
     verification,
     remainingActions,
   };

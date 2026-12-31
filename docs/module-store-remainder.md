@@ -53,7 +53,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/compare.ts | portable | * | core/text | file-gone | Code unit comparison; its move to text is a separate relocation |
 | src/core/store/constants.ts | domain | LEDGER_ROW_KIND, LOG_EVENT_KIND | core/audit | symbols-gone | Log event and ledger row record kinds |
 | src/core/store/constants.ts | domain | SETTING_BOARD_CAPTURE, SETTING_BOARD_DONE_WINDOW_DAYS, SETTING_BOARD_DUE_SOON_DAYS, SETTING_BOARD_INBOX_EXPIRY_DAYS, SETTING_BOARD_OBLIGATION_LEAD_DAYS, SETTING_BOARD_QUIET_DAYS, SETTING_BOARD_SESSION_CARDS, SETTING_BOARD_TRIGGER_DAILY_CAP, SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_CAP, SETTING_BOARD_VAULT_NOTES | core/board | symbols-gone | Board setting keys |
-| src/core/store/constants.ts | domain | PINNED_CLEAR_KIND, PINNED_SET_KIND | core/delivery | symbols-gone | Pinned context record kinds |
+| src/core/store/constants.ts | domain | PINNED_CLEAR_KIND, PINNED_PROJECT_CLEAR_KIND, PINNED_PROJECT_SET_KIND, PINNED_SET_KIND | core/delivery | symbols-gone | Pinned context record kinds |
 | src/core/store/constants.ts | domain | SETTING_REPAIRS_OFF | core/repairs | symbols-gone | Repairs setting key |
 | src/core/store/constants.ts | host | STORE_DUAL_WRITE_CONFIG_KEY, STORE_DUAL_WRITE_ENV, STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV | core/runtime | symbols-gone | Configuration keys and environment names the host reads |
 | src/core/store/constants.ts | domain | AGENT_VALUES_KEPT, DERIVED_FIELDS, EVIDENCE_RESULTS, EvidenceResult, MACHINE_COMMAND_SETTINGS, OPERATOR_ONLY_SETTINGS, OWNER_CALL_HELP, OWNER_SETTINGS, OWNER_STATEMENT_FLAG, OWNER_VERBS, OWNER_VERB_SWITCHES, OwnerVerb, OwnerVerbFound, PREFERENCE_COUNTER_FIELDS, PREFERENCE_EVIDENCE_KIND, PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND, PULSE_OWNER_SETTINGS, SETTING_DREAM_APPLY_DRAFTS, SETTING_DREAM_AUTO, SETTING_ENTRY_KIND, SETTING_KEYS, SETTING_PULSE_PROJECT_NAMES, SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_TURN_REMINDER, SETTING_RULES_STRIKE_LIMIT, SETTING_SET_KIND, SETTING_UNSET_KIND, SIGNAL_KIND, SettingKey, countsOwnersRecordsOnly, isOperatorOnlySetting, ownerVerbIn | core/store-engine | symbols-gone | Shared setting record kinds, the setting key list, the daily pass keys, the commands and settings only the owner writes, and the pulse names the settings writer and fold read; storage folds the file itself for its digests and entity reads and never depends on the board |
@@ -68,7 +68,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/digest-streams.ts | portable | * | core/store-engine | file-gone | Stream refs of a partition and the digest cut entry type; ledger names read from the partition folder |
 | src/core/store/dual-write-records.ts | domain | DUAL_WRITE_LEDGERS, auditRowRecord, ledgerRowRecord, logEventRecord | core/audit | symbols-gone | Log, audit and ledger row builders |
 | src/core/store/dual-write-records.ts | domain | truthClaimRowRecord | core/claims | symbols-gone | Truth claim row builder |
-| src/core/store/dual-write-records.ts | domain | pinnedRecord | core/delivery | symbols-gone | Pinned context dual-write builder |
+| src/core/store/dual-write-records.ts | domain | pinnedProjectRecord, pinnedRecord | core/delivery | symbols-gone | Pinned context record builders |
 | src/core/store/dual-write-records.ts | domain | MERGED_FROM_FIELD, RowPartition, SIGNAL_RAW_SHAPE_FIELD, SignalRawShape, fieldsReserve, isInPrivateSkill, isPrivateFrontmatter, isPrivatePageFile, isPrivatePreference, preferenceEvidenceRecord, preferenceFields, preferenceSetRecord, signalRawShape, signalRecord | core/store-engine | symbols-gone | Row placement and private content decisions; storage folds the file itself for its digests and entity reads |
 | src/core/store/dual-write.ts | domain | authorityFromOrigin | core/audit | symbols-gone | Attribution from the origin channel |
 | src/core/store/dual-write.ts | domain | Located, SharedOnlyWriteError, failedOnlyInShared | core/store-engine | symbols-gone | Placement of a record and the privacy of a failure report |
@@ -77,7 +77,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/fold-pinned.ts | domain | * | core/delivery | unit-declared:core/delivery | Pinned context fold |
 | src/core/store/fold-preferences.ts | domain | * | core/store-engine | file-gone | Preference fold; keeps a fold cache; storage folds the file itself for its digests and entity reads |
 | src/core/store/fold-setting-lists.ts | domain | * | core/store-engine | file-gone | List setting fold of the shared setting decisions |
-| src/core/store/fold-settings.ts | domain | PULSE_PROJECT_ORDER_MAX, SETTING_KEY_RE, SETTING_RULES, SettingsFold, foldSettings, isPulseOrderId, settingSeeded, settingValue, settingsFingerprint | core/store-engine | symbols-gone | Setting fold and validators of the shared setting decisions; the pulse names stay with it, for the settings writer and the fold of settings read them and the storage never depends on the board |
+| src/core/store/fold-settings.ts | domain | PULSE_PROJECT_ORDER_MAX, SETTING_KEY_RE, SETTING_RULES, SettingsFold, foldSettings, isPulseOrderId, projectDisplayNames, settingSeeded, settingValue, settingsFingerprint | core/store-engine | symbols-gone | Setting fold and validators of the shared setting decisions; the pulse names stay with it, for the settings writer and the fold of settings read them and the storage never depends on the board |
 | src/core/store/fold-settings.ts | portable | SILENT_DEVICE_DAYS_MAX | core/store-engine | symbols-gone | Bound of the silent device setting of the roster |
 | src/core/store/fold-signals.ts | domain | * | core/store-engine | file-gone | Signal fold and lifecycle; storage folds the file itself for its digests and entity reads |
 | src/core/store/fold.ts | compatibility | * | core/store-engine | file-gone | Record preparation shared with the door and the register machinery folds use |
@@ -110,13 +110,16 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/partition-leave.ts | portable | LeavePartitionResult, PartitionDepartureMissingError, PartitionLeaveRefusal, leavePartition | core/store-engine | symbols-gone | Partition leave with its supplied cleanup operations |
 | src/core/store/partition-view.ts | portable | * | core/store-engine | file-gone | Record by record view of one held partition for the store checks |
 | src/core/store/preference-fields.ts | domain | * | core/store-engine | file-gone | Record representation of a preference that storage readers use today; storage folds the file itself for its digests and entity reads |
+| src/core/store/prefix-yield.ts | portable | * | core/store-engine | file-gone | What the verified prefix of a shard yielded for one question, kept in the device-local state |
 | src/core/store/private-page.ts | domain | * | core/store-engine | file-gone | Private page rule |
 | src/core/store/private-region.ts | domain | * | core/store-engine | file-gone | Private region test of dual writes |
 | src/core/store/process-lock.ts | host | * | core/runtime | file-gone | Process locks with holder metadata and process probes |
+| src/core/store/read/continuity-costs.ts | domain | * | core/audit | unit-declared:core/audit | What the continuity records of one kind cost since an instant, over the kept yields |
 | src/core/store/read/events-mark.ts | domain | * | core/store-engine | file-gone | Time-window mark of events |
 | src/core/store/read/ledger-rows.ts | domain | * | core/audit | unit-declared:core/audit | Ledger row projection |
 | src/core/store/read/log-events.ts | domain | * | core/audit | unit-declared:core/audit | Log event projection |
 | src/core/store/read/memory-ids.ts | domain | * | core/store-engine | file-gone | Fail-closed decision on an incomplete memory fold; storage folds the file itself for its digests and entity reads |
+| src/core/store/read/newest-events.ts | domain | * | core/audit | unit-declared:core/audit | The newest log event a caller accepts, over the kept yields |
 | src/core/store/read/pinned.ts | domain | * | core/delivery | unit-declared:core/delivery | Typed read of pinned context |
 | src/core/store/read/preferences.ts | domain | * | core/store-engine | file-gone | Typed read of preferences; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/protection-store.ts | domain | * | core/store-engine | file-gone | Fail-closed protection read; an unavailable shared partition is never an empty result |

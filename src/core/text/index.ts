@@ -126,6 +126,7 @@ export {
   sharedForwarderPath,
   sharedWatchWanted,
   splitCompoundSchemaKey,
+  toolProfilePrice,
 } from "./shared-names.ts";
 export {
   DECISION_SIMILARITY_THRESHOLD,

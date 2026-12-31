@@ -31,9 +31,10 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * Brain-log event per turn with the unverified spans, so findings survive
  * the session - and never blocks.
  *
- * Channel. This hook is synchronous and does every read and every durable
- * write itself (the `reply_presence` record and the `enforce` Brain-log
- * event below). On Claude Code with the default
+ * Channel. This hook is synchronous and does every read itself, and the
+ * `enforce` Brain-log event below; the `reply_presence` record goes to the
+ * worker of the capture outbox (`lib/quote-check-record.ts`), and is there
+ * before the annotation goes out. On Claude Code with the default
  * `stop_advisory_delivery: "async"` it prints nothing: the annotation -
  * worded as a finding about "the previous answer" - is handed over
  * (hooks/lib/stop-advisory-handover.ts) to the async `stop-advisory-deliver`
@@ -49,32 +50,25 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * trail as the one finding surface that survives the session.
  *
  * Switch. `quote_check_enabled: "false"` (machine config, env
- * `OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED`) turns the whole hook off
- * before any read: no annotation, no Brain-log event, no presence record.
+ * `OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED`) turns the whole hook off before any
+ * read: no annotation, no Brain-log event, no presence record.
  *
- * Reply presence (t_f8510c55). Wherever a transcript exists - annotation
- * rendering or not - every checked turn also appends exactly one
- * `reply_presence` continuity record: per injected note, whether a
- * quoted span verified against it, its strongest miss verdict, `absent`
- * when no span was ever measured against it, or `note-unavailable` when
- * the budget cut the walk before the note could be measured. A span
- * that verified is measured against the note that carries it alone, so
- * the per-note verdicts hold whichever way the candidates sort. The
- * record is keyed by session id and joined to the session's context
- * receipts on read; identifiers and verdicts only, never answer text.
- * The presence record rides the same per-phase modes: every phase `off`
- * writes nothing.
+ * Reply presence (t_f8510c55). Wherever a transcript exists, every checked turn
+ * leaves exactly one `reply_presence` continuity record: per injected note,
+ * whether a quoted span verified against it, its strongest miss verdict,
+ * `absent` when no span was ever measured against it, or `note-unavailable` when
+ * the budget cut the walk before that. A span that verified is measured against
+ * the note that carries it alone, so the verdicts hold whichever way the
+ * candidates sort. The record is keyed by session id and joined to the context
+ * receipts on read; identifiers and verdicts only, never answer text. It rides
+ * the per-phase modes: every phase `off` writes nothing.
  *
- * Bounded, fail-open. The step reads at most
- * {@link ANSWER_QUOTE_TAIL_BYTES} of the transcript, the last
- * {@link ANSWER_QUOTE_MAX_MESSAGES} assistant messages of the turn,
- * {@link ANSWER_QUOTE_MAX_CHARS} characters of each, and gives up by
- * checking nothing further once {@link ANSWER_QUOTE_BUDGET_MS} have
- * passed - unchecked spans are dropped rather than run long. Every error
- * path exits 0 with exactly one stderr audit line, producing nothing.
- * Fires at most once per turn: when the runtime reports
- * `stop_hook_active === true` (this turn was already continued by a Stop
- * hook) the hook exits 0 silently.
+ * Bounded, fail-open. The step reads at most {@link ANSWER_QUOTE_TAIL_BYTES} of
+ * the transcript, the last {@link ANSWER_QUOTE_MAX_MESSAGES} assistant messages
+ * of the turn, {@link ANSWER_QUOTE_MAX_CHARS} characters of each, and checks
+ * nothing further once {@link ANSWER_QUOTE_BUDGET_MS} have passed. Every error
+ * path exits 0 with exactly one stderr audit line. Fires at most once per turn:
+ * with `stop_hook_active` (a Stop hook continued this turn) it exits 0 silently.
  */
 
 import {
@@ -86,7 +80,6 @@ import {
   readSync,
   statSync,
 } from "node:fs";
-import { createHash } from "node:crypto";
 
 import {
   resolveAgentName,
@@ -121,8 +114,6 @@ import { neutralizeUntrustedText } from "../src/core/text/index.ts";
 import { appendLogEvent } from "../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../src/core/paths/index.ts";
 import { isoSecondAt } from "../src/core/paths/index.ts";
-import { appendContinuityRecord } from "../src/core/audit/continuity/store.ts";
-import { CONTINUITY_SESSION_ID_KEY } from "../src/core/audit/continuity/types.ts";
 import { ensureInsideVault } from "../src/core/path-safety.ts";
 import { asHookPayload, type HookPayloadBase, readHookInput } from "./lib/stdin.ts";
 import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
@@ -144,6 +135,7 @@ import {
   trustVerifiedPrefixes,
 } from "../src/core/store/verified-prefixes.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import type { CheckedTurn } from "./lib/quote-check-record.ts";
 
 /**
  * The last assistant messages of the turn the check reads. Everything
@@ -1113,60 +1105,78 @@ async function main(): Promise<void> {
   try {
     payload = asHookPayload(await readHookInput());
   } catch (err) {
-    // An unparseable payload is a host fault: one audit line, the same
-    // prefix as every other error arm, and never a block.
+    // An unparseable payload is a host fault: one audit line, never a block.
     process.stderr.write(`${AUDIT_PREFIX} ${err instanceof Error ? err.message : String(err)}\n`);
     return;
   }
-  // Once per turn: the runtime already continued this turn on a Stop
-  // hook's output, so re-annotating would loop.
+  // Once per turn: annotating a turn a Stop hook continued would loop.
   if (payload.stop_hook_active === true) return;
   if (!resolveQuoteCheckEnabled()) return;
-  // Claude Code with the default async delivery: every read and every
-  // durable write happens here, in the synchronous hook, and only the text
-  // goes to the async `stop-advisory-deliver` hook - which a `claude -p`
-  // teardown may kill without losing a record.
+  // Claude Code with the default async delivery: only the text goes to the async
+  // `stop-advisory-deliver` hook, which a `claude -p` teardown may kill without
+  // losing a record.
   const handsOver = await stopAdvisoryHandsOver(payload);
-  let text: string | null = null;
+  let { text, owed }: TurnCheck = NOTHING;
+  let leaveRecord: (() => Promise<void>) | null = null;
   try {
-    text = checkTurn(payload, handsOver, await quoteCheckReads());
+    ({ text, owed } = checkTurn(payload, handsOver, await quoteCheckReads()));
+    // In the outbox or the brain before the advice is out: a hook killed after it lost none.
+    if (owed !== null) leaveRecord = await stageRecord(owed);
   } finally {
-    // What this run verified is kept now, not at exit: a hook killed at
-    // the host's time limit keeps it.
+    // Kept now, not at exit: a hook killed at the host's time limit keeps it.
     flushVerifiedPrefixes();
-    // Past the switch the deliver hook waits for this producer, so the
-    // hand-over is written on every path, "nothing" and a crash included.
+    // The deliver hook waits for this producer, so the hand-over is written on
+    // every path, "nothing" and a crash included.
     if (handsOver) writeStopAdvisoryHandover(payload, "answer-quote-check", text);
   }
-  if (handsOver || text === null) return;
-  process.stdout.write(
-    `${JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "Stop",
-        additionalContext: fitHostContextFor(payload, text),
-      },
-    })}\n`,
-  );
+  if (!handsOver && text !== null) {
+    process.stdout.write(
+      `${JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "Stop",
+          additionalContext: fitHostContextFor(payload, text),
+        },
+      })}\n`,
+    );
+  }
+  await leaveRecord?.();
 }
 
+/** Stage the record of `owed`, and answer the rest of its way. A failure is told there, after the advice. */
+async function stageRecord(owed: CheckedTurn): Promise<() => Promise<void>> {
+  try {
+    // Loaded only for a record.
+    return await (await import("./lib/quote-check-record.ts")).stageCheckedTurn(owed);
+  } catch (error) {
+    return () => Promise.reject(error);
+  }
+}
+
+/** What the check of a turn came to: the annotation, and the turn a record is owed for. */
+interface TurnCheck {
+  readonly text: string | null;
+  readonly owed: CheckedTurn | null;
+}
+
+const NOTHING: TurnCheck = { text: null, owed: null };
+
 /**
- * The check itself: the reads, the `reply_presence` record and the
- * `enforce` Brain-log event. Returns the annotation, worded for the next
- * turn when `deferred`, or null when there is nothing to report.
+ * The check itself: the reads and the `enforce` Brain-log event. Returns
+ * the annotation, worded for the next turn when `deferred`, and the turn its
+ * `reply_presence` record is owed for; null for what there is none of.
  */
 function checkTurn(
   payload: HookPayloadBase,
   deferred: boolean,
   reads: AnswerQuoteCheckReads,
-): string | null {
+): TurnCheck {
   const transcriptPath = payload.transcript_path;
-  if (typeof transcriptPath !== "string" || transcriptPath.length === 0) return null;
-  // A transcript the host has not created yet is a fresh session, not an
-  // error: silence, like every other empty-handed arm.
-  if (!existsSync(transcriptPath)) return null;
+  if (typeof transcriptPath !== "string" || transcriptPath.length === 0) return NOTHING;
+  // One the host has not created yet is a fresh session, not an error: silence.
+  if (!existsSync(transcriptPath)) return NOTHING;
   // With no vault the hook does its store-side part (design D14, task 2.10).
   const target = resolveHookTarget();
-  if (target === null) return null;
+  if (target === null) return NOTHING;
   const vault = target.vault;
   const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;
   const started = Date.now();
@@ -1178,10 +1188,9 @@ function checkTurn(
   // gone after `--remove-legacy`).
   const modes: Readonly<Record<AnswerQuoteCheckPhase, AnswerQuoteCheckMode>> =
     resolveAnswerQuoteCheckModes(vault, defaultConfigPath(), reads);
-  // Every phase `off` reports nothing and enforces nothing, so the run
-  // pays no ledger read at all: the injection ledgers - whose member
-  // strings are prose that gets path-scanned - stay unopened.
-  if (ANSWER_QUOTE_CHECK_PHASES.every((phase) => modes[phase] === "off")) return null;
+  // Every phase `off` reports and enforces nothing, so the injection ledgers,
+  // whose member strings are prose that gets path-scanned, stay unopened.
+  if (ANSWER_QUOTE_CHECK_PHASES.every((phase) => modes[phase] === "off")) return NOTHING;
   const ledgerNotes: Readonly<Record<AnswerQuoteCheckPhase, ReturnType<typeof ledgerCandidates>>> =
     {
       recall: ledgerCandidates(vault, sessionId, "recall", now),
@@ -1203,7 +1212,7 @@ function checkTurn(
   const running = ANSWER_QUOTE_CHECK_PHASES.filter(
     (phase) => gates[phase] && modes[phase] !== "off",
   );
-  if (running.length === 0) return null;
+  if (running.length === 0) return NOTHING;
   const candidates = mergeCandidateViews(
     ANSWER_QUOTE_CHECK_PHASES.filter((phase) => gates[phase]).map((phase) => ledgerNotes[phase]),
   );
@@ -1283,39 +1292,28 @@ function checkTurn(
   // A turn with no injected candidate writes nothing: with no note to
   // report on, an empty verdict list would say nothing the absence of a
   // record does not say already - and the session id rides every record,
-  // since the ledger candidates are unreachable without one. Fail-open
-  // like every arm: a failed append names itself on the audit line and
-  // the annotation still goes out.
-  if (candidates.length > 0 && sessionId !== null) {
-    try {
-      appendContinuityRecord(vault, {
-        kind: "reply_presence",
-        createdAt: isoSecondAt({ nowMs: Date.now() }),
-        payload: {
-          [CONTINUITY_SESSION_ID_KEY]: sessionId,
+  // since the ledger candidates are unreachable without one.
+  const owed: CheckedTurn | null =
+    candidates.length === 0 || sessionId === null
+      ? null
+      : {
+          vault,
+          hasVault: target.hasVault,
+          session: sessionId,
+          prompt: payload.prompt_id,
+          at: Date.now(),
           checked,
-          per_note: foldReplyPresence(
+          perNote: foldReplyPresence(
             candidates,
             presenceOutcomes,
             budgetExhausted,
             messages.length > 0,
           ),
-          // The hash binds the verdicts to the exact answer text checked;
-          // it carries no answer text itself.
-          ...(messages.length > 0
-            ? {
-                source_hash: createHash("sha256").update(messages.join("\n"), "utf8").digest("hex"),
-              }
-            : {}),
-        },
-      });
-    } catch (err) {
-      process.stderr.write(`${AUDIT_PREFIX} ${err instanceof Error ? err.message : String(err)}\n`);
-    }
-  }
+          messages,
+        };
 
   const unique = dedupeFindings(findings);
-  if (unique.length === 0) return null;
+  if (unique.length === 0) return { text: null, owed };
 
   if (enforceable > 0) {
     // Exactly one Brain-log event per turn, best-effort: a failed append
@@ -1346,7 +1344,7 @@ function checkTurn(
     }
   }
 
-  return annotation(unique, deferred);
+  return { text: annotation(unique, deferred), owed };
 }
 
 // Run only as the hook process itself (the `o2b-hook` shim execs this

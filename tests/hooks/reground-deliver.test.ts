@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { LEDGER_KEY_REGROUND, beginInjectionEpoch } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath, readHookStamp } from "../../hooks/lib/session-state.ts";
 import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
+import { NO_PROJECT } from "../helpers/reground-queue.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -116,6 +117,7 @@ function seedQueue(sessionId: string = SESSION): void {
     epoch: EPOCH,
     emittedPaths: ["Brain/preferences/pref-b.md"],
     regroundParts: [PART_2, PART_3],
+    regroundMarks: NO_PROJECT,
     partCeilingChars: 9000,
   });
   expect(ok).toBe(true);
@@ -326,6 +328,7 @@ plugin({
       epoch: EPOCH,
       emittedPaths: [],
       regroundParts: ["x".repeat(2500)],
+      regroundMarks: NO_PROJECT,
       partCeilingChars: 2000,
     });
     expect(ok).toBe(true);
@@ -391,6 +394,7 @@ plugin({
           epoch: "compact:1760000000001",
           emittedPaths: [],
           regroundParts: [PART_2, PART_3],
+          regroundMarks: NO_PROJECT,
           partCeilingChars: 9000,
         }),
       ).toBe(true);

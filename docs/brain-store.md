@@ -46,13 +46,20 @@ the commands should exit; a Markdown viewer does not show it.
   Its `verified-prefixes-*.json` remembers, per shard, the bytes this
   machine has already verified (their length, sha256 and file stamp), so
   the hooks check only what changed since and finish inside the host's
-  time limit on a large store. Only the `active-inject` and `view-render`
-  hooks use it: `o2b doctor` and every other command check every record.
+  time limit on a large store. The hooks use it (`active-inject`,
+  `subagent-inject` and `view-render` among them), and a server does when it
+  looks for a pending digest to announce: `o2b doctor` and every other
+  command check every record.
   It is kept across updates as long as the rules a record is checked by
   stay the same (a new release that changes them checks every record
   once more), and it is written as soon as a hook has read the log, so a
   hook stopped at the host's time limit keeps what it verified.
   Deleting the file only costs the next hook one full read.
+  Its `prefix-yield-*.json` files remember what such bytes answered to one
+  question each, so that only what was appended since is parsed: what the
+  paid model calls of the day cost, and where the last dream passes that
+  changed rules lie. They hold ids, instants and numbers, no text of a
+  record, and deleting one costs one full read.
 - **The human view** is the only part meant for people. It is written by one
   machine, the view writer, and can live inside your vault or anywhere else.
 
@@ -2543,11 +2550,14 @@ migration records) stay in the store, and the report lists them. Ledger
 rows written after the switch (idempotency receipts, continuity, truth
 claims and the other ledgers) are not written back either: they stay in
 the store only, so the old release does not see them, and the report
-warns with their count per ledger (`ledger_rows_kept` in `--json`). A
-record another process writes while the rollback runs is written back too.
-One that arrives in the last moment stays in the store: the report names it
-(`only_in_store` in `--json`), and you write it again or run the migration
-again. An interrupted rollback resumes without writing anything twice, whatever point
+warns with their count per ledger (`ledger_rows_kept` in `--json`). The
+pinned notes of projects stay there as well, and the report warns with the
+number of projects that have one, as a session gets it (`project_notes_kept`
+in `--json`):
+`Brain/pinned.md` holds the one note all projects share. A record another
+process writes while the rollback runs is written back too. One that arrives
+in the last moment stays in the store: the report names it (`only_in_store`
+in `--json`), and you write it again or run the migration again. An interrupted rollback resumes without writing anything twice, whatever point
 of the restore it stopped at. Files that a rollback of 2.6.4 or earlier left
 half copied are taken out and restored whole from the snapshot; the tree as
 it stood is kept first, and the report names the copy (`legacy_tree_kept`

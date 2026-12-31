@@ -8,7 +8,13 @@ import type { ToolRegistration } from "../../compose.ts";
 export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
   { tool: "brain_session_grep", from: RECALL_TOOLS, position: 63, brain: true },
   { tool: "brain_session_describe", from: RECALL_TOOLS, position: 64, brain: true },
-  { tool: "brain_session_expand", from: RECALL_TOOLS, position: 65, brain: true },
+  {
+    tool: "brain_session_expand",
+    from: RECALL_TOOLS,
+    position: 65,
+    brain: true,
+    windows: { working: 10 },
+  },
   {
     tool: "brain_session_summary",
     from: SYNTHESIS_TOOLS,

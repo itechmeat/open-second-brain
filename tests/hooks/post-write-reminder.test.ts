@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +32,7 @@ interface RunResult {
   readonly exit: number;
 }
 
-async function runHook(payload: unknown): Promise<RunResult> {
+async function runHook(payload: unknown, env: Record<string, string> = {}): Promise<RunResult> {
   const proc = Bun.spawn(["bun", "run", HOOK], {
     stdin: "pipe",
     stdout: "pipe",
@@ -40,7 +40,7 @@ async function runHook(payload: unknown): Promise<RunResult> {
     // Bun hands a child without `env` the environment this process STARTED
     // with, not the live `process.env`: pass it so the child sees the
     // throwaway config tests/setup.ts installs, not the operator's real one.
-    env: { ...process.env },
+    env: { ...process.env, ...env },
   });
   proc.stdin.write(JSON.stringify(payload));
   await proc.stdin.end();
@@ -91,6 +91,42 @@ describe("post-write-reminder hook", () => {
     expect(out.hookSpecificOutput.additionalContext).toContain("brain_feedback");
     expect(out.hookSpecificOutput.additionalContext).toContain("brain_apply_evidence");
     expect(out.hookSpecificOutput.additionalContext).not.toContain("event_log_append");
+  });
+
+  test("a child session is not reminded, and leaves no mark; any other value of the role is", async () => {
+    const payload = {
+      hook_event_name: "PostToolUse",
+      session_id: "child-edit",
+      transcript_path: "/tmp/.claude/projects/x/session.jsonl",
+      tool_name: "Write",
+      tool_input: { file_path: "/tmp/foo.md" },
+    };
+    const as = (role: string) => ({
+      OPEN_SECOND_BRAIN_SESSION_ROLE: role,
+      O2B_REMINDER_STATE_DIR: join(tmp, "markers"),
+    });
+    expect(await runHook(payload, as("child"))).toEqual({ stdout: "", exit: 0 });
+    expect(existsSync(join(tmp, "markers"))).toBe(false);
+    expect((await runHook(payload, as("main"))).stdout).toContain("brain_apply_evidence");
+  });
+
+  test("a subagent's edit is not reminded and leaves no mark; the main session's first edit after it gets the whole reminder", async () => {
+    const env = { O2B_REMINDER_STATE_DIR: join(tmp, "markers") };
+    const payload = {
+      hook_event_name: "PostToolUse",
+      session_id: "delegating",
+      transcript_path: "/tmp/.claude/projects/x/session.jsonl",
+      tool_name: "Write",
+      tool_input: { file_path: "/tmp/foo.md" },
+    };
+    const said = async (extra: object) => (await runHook({ ...payload, ...extra }, env)).stdout;
+    expect(await said({ agent_id: "a1b2c3", agent_type: "general-purpose" })).toBe("");
+    expect(existsSync(join(tmp, "markers"))).toBe(false);
+    // A main session started with an agent of its own names a type and no id.
+    expect(await said({ agent_type: "reviewer" })).toContain("`Write`");
+    // The reminder of the main session is steady now, and a subagent still gets none.
+    expect(await said({})).toContain(JSON.stringify(postWriteNudge()).slice(1, -1));
+    expect(await said({ agent_id: "a1b2c3" })).toBe("");
   });
 
   test("emits additionalContext for Codex apply_patch with patch body", async () => {

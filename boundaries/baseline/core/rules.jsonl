@@ -6,9 +6,6 @@
 {"rule":"D1","file":"hooks/lib/active-context.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"hooks/lib/standing-block.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"hooks/neighbour-updates.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"hooks/subagent-inject.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"hooks/subagent-inject.ts","target":"src/core/rules/standing-rules.ts"}
-{"rule":"D1","file":"scripts/measure-token-surface.ts","target":"src/core/rules/active-budget.ts"}
 {"rule":"D1","file":"scripts/store-golden.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"scripts/store-golden.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/cli/advisory-claim-truth.test.ts","target":"src/core/rules/signal.ts"}

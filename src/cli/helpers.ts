@@ -533,7 +533,7 @@ const AGENT_CALL_MARKS: ReadonlyArray<string> = [
  * `PULSE_CHILD_ROLE` of the board, written out because that module would be
  * one more file for every command.
  */
-const inChildSession = (env: NodeJS.ProcessEnv): boolean =>
+export const inChildSession = (env: Readonly<Record<string, string | undefined>>): boolean =>
   env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child";
 
 /** Whether this process runs at a terminal that no agent host opened. */

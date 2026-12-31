@@ -380,15 +380,6 @@ describe("every refusal, atomic for the batch", () => {
     );
   });
 
-  test("a predecessor the owner ended between the agent's read and its write is closed", () => {
-    const old = raised(notice("Merged: the import fix"));
-    ok(write({ changes: [{ action: "close", number: old }] }, owner));
-    refusalOf(
-      { changes: [notice("Merged: the export fix", { replaces: [old] })] },
-      { reason: "closed", field: "replaces", message: `${old} was already ended.` },
-    );
-  });
-
   test("the successor named in its own list is invalid", () => {
     const next = raised(notice("Merged: the export fix"));
     refusalOf(
@@ -857,5 +848,183 @@ describe("the answer and the board document", () => {
     expect(replaced.replaced_by).toBe(next);
     expect(replaced.replaces).toEqual([]);
     expect(Date.parse(successor.replaces[0]!.replaced_at!)).toBe(item(a).close!.at);
+  });
+});
+
+describe("a predecessor that ended without a successor", () => {
+  /** A notice the owner ended, and its token. */
+  const ended = (summary = "Merged: the import fix"): string => {
+    const token = raised(notice(summary));
+    ok(write({ changes: [{ action: "close", number: token }] }, owner));
+    return token;
+  };
+
+  test("is left out of a raise, named under already_ended, and unchanged", () => {
+    const old = ended();
+    const open = raised(notice("Merged: the export fix"));
+    const was = item(old);
+    const before = count();
+    const answer = ok(
+      write({ changes: [notice("Merged: both fixes", { replaces: [old, open] })] }),
+    );
+    const next = answer.results[0]!;
+    expect(next).toMatchObject({ outcome: "recorded", state: "open", already_ended: [old] });
+    expect(count()).toBe(before + 1);
+    expect(item(old)).toEqual(was);
+    expect(item(open).replacedBy).toBe(item(next.token!).id);
+    expect(item(next.token!).replaces.map((r) => r.item)).toEqual([item(open).id]);
+  });
+
+  test("the owner's mark as seen ends it the same way", () => {
+    const old = raised(notice("Merged: the import fix"));
+    withDeviceId(BOARD_DEVICE, () =>
+      pulseMarkSeen(
+        board.handle,
+        { configPath: defaultConfigPath(), agent: "owner", view: PULSE_VIEW_OPERATIONS },
+        { item: item(old).id, seen: item(old).diff.at(-1)!.id },
+      ),
+    );
+    expect(item(old).state).toBe("done");
+    const answer = ok(write({ changes: [notice("Merged: more of it", { replaces: [old] })] }));
+    expect(answer.results[0]).toMatchObject({ outcome: "recorded", already_ended: [old] });
+  });
+
+  test("a result without one has no already_ended", () => {
+    const open = raised(notice("Merged: the export fix"));
+    const answer = ok(write({ changes: [notice("Merged: both fixes", { replaces: [open] })] }));
+    expect(answer.results[0]).not.toHaveProperty("already_ended");
+  });
+
+  test("beside a replaced one, the write is refused for the replaced one", () => {
+    const old = ended();
+    const first = raised(notice("Merged: the export fix"));
+    const next = raised(notice("Merged: the export fix and its tests", { replaces: [first] }));
+    for (const replaces of [
+      [old, first],
+      [first, old],
+    ])
+      refusalOf(
+        { changes: [notice("Merged: both fixes", { replaces })] },
+        {
+          reason: "closed",
+          field: "replaces",
+          message: `${first} was replaced by ${next}. Read ${next} in full, then retry against current open notices.`,
+        },
+      );
+  });
+
+  test("beside an unknown, a foreign or an answered one, the write is refused for that one", () => {
+    const old = ended();
+    const foreign = raised(notice("Merged: the other project's fix"), agent("beta"));
+    const answered = raised(notice("Merged: the export fix"));
+    ok(write({ changes: [{ action: "answer", number: answered, text: "noted" }] }, owner));
+    for (const [token, reason, says] of [
+      ["al99", "unknown-number", "no item has the number al99"],
+      [foreign, "other-project", `item ${foreign} belongs to project ${item(foreign).project}.`],
+      [answered, "invalid", `${answered} holds an answer of the owner`],
+    ] as const) {
+      const before = count();
+      const answer = refused(
+        write({ changes: [notice("Merged: both fixes", { replaces: [old, token] })] }),
+      );
+      expect(answer.refusals.map((r) => [r.reason, r.field])).toEqual([[reason, "replaces"]]);
+      expect(answer.refusals[0]!.message).toStartWith(says);
+      expect(count()).toBe(before);
+    }
+  });
+
+  test("named twice in one list or in two changes of a batch is refused", () => {
+    const old = ended();
+    refusalOf(
+      { changes: [notice("Merged: both fixes", { replaces: [old, old] })] },
+      { reason: "invalid", field: "replaces", message: `replaces names ${old} twice` },
+    );
+    const before = count();
+    const answer = refused(
+      write({
+        changes: [
+          notice("Merged: the import fix and its tests", { replaces: [old] }),
+          notice("Merged: the export fix and its tests", { replaces: [old] }),
+        ],
+      }),
+    );
+    expect(answer.refusals.map((r) => [r.index, r.reason, r.field, r.message])).toEqual([
+      [1, "invalid", "replaces", `replaces names ${old} twice`],
+    ]);
+    expect(count()).toBe(before);
+  });
+
+  test("one ended by an earlier change of the batch is refused", () => {
+    const old = raised(notice("Merged: the import fix"));
+    const before = count();
+    const answer = refused(
+      write(
+        {
+          changes: [
+            { action: "close", number: old },
+            { ...notice("Merged: both fixes", { replaces: [old] }), project: "alpha" },
+          ],
+        },
+        { ...owner, project: repoProject("alpha") },
+      ),
+    );
+    expect(answer.refusals.map((r) => [r.index, r.reason, r.field, r.message])).toEqual([
+      [1, "closed", "replaces", `${old} was already ended.`],
+    ]);
+    expect(count()).toBe(before);
+    expect(item(old).state).toBe("open");
+  });
+
+  test("an edit and a repeated raise of ended ones alone write and announce nothing", () => {
+    const old = ended();
+    const next = raised(notice("Merged: both fixes"));
+    const keyed = raised(notice("Deployed: the staging host", { key: "staging-1" }));
+    const before = count();
+    // The time the change command's document takes a new change from.
+    const changedAt = readPulseSnapshot(board.handle)?.last_change_at;
+    for (const [change, token] of [
+      [{ action: "edit", number: next, replaces: [old] }, next],
+      [notice("Merged: both fixes", { replaces: [old] }), next],
+      [notice("Deployed: the staging host", { key: "staging-1", replaces: [old] }), keyed],
+    ] as const) {
+      const answer = ok(write({ changes: [change] }));
+      expect(answer.results).toHaveLength(1);
+      expect(answer.results[0]).toMatchObject({
+        token,
+        outcome: "already_recorded",
+        already_ended: [old],
+      });
+    }
+    expect(count()).toBe(before);
+    expect(readPulseSnapshot(board.handle)?.last_change_at).toEqual(changedAt);
+  });
+
+  test("an edit that also sets a field is recorded without it, and its retry writes nothing", () => {
+    const old = ended();
+    const next = raised(notice("Merged: both fixes"));
+    const call = {
+      changes: [{ action: "edit", number: next, details: "Two commits.", replaces: [old] }],
+    };
+    expect(ok(write(call)).results[0]).toMatchObject({ outcome: "recorded", already_ended: [old] });
+    expect(item(next)).toMatchObject({ replaces: [], fields: { details: "Two commits." } });
+    const before = count();
+    expect(ok(write(call)).results[0]).toMatchObject({
+      outcome: "already_recorded",
+      already_ended: [old],
+    });
+    expect(count()).toBe(before);
+  });
+
+  test("a retried raise answers already_recorded with the same already_ended", () => {
+    const old = ended();
+    const call = { changes: [notice("Merged: both fixes", { replaces: [old] })] };
+    const first = ok(write(call)).results[0]!;
+    const before = count();
+    expect(ok(write(call)).results[0]).toMatchObject({
+      token: first.token,
+      outcome: "already_recorded",
+      already_ended: [old],
+    });
+    expect(count()).toBe(before);
   });
 });

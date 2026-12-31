@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { discoverConfig } from "../../../src/core/config.ts";
 
 import { dream } from "../../helpers/dream.ts";
-import { readPinnedContext } from "../../../src/core/delivery/pinned.ts";
+import { readPinnedContext } from "../../../src/core/delivery/pinned-project.ts";
 import {
   resolveDecisionModelConfig,
   decisionModelModeFor,
@@ -52,6 +52,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import * as viewRender from "../../../src/core/view/render.ts";
+import { repository } from "../../helpers/pinned-note.ts";
 import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 // The functions of the view with the operations of the topics as production fills them.
@@ -171,7 +172,7 @@ describe("folds never call a model", () => {
       expect(topics.unreadable).toEqual([]);
       foldPreferences(records);
       foldSettings(partitionRecords(read, "shared"));
-      readPinnedContext(vault);
+      readPinnedContext({ vault, workspaceDir: repository(join(vault, "..", "alpha")) });
       reviewTopics(fold, AUTO_NOW, 30);
       buildPages(store, read);
       expect(

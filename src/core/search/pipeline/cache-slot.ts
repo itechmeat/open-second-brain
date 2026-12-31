@@ -10,6 +10,7 @@
 import { canonicalSourceSetKey } from "../../scope-key.ts";
 import { sha256Hex, canonicalJson } from "../../integrity/index.ts";
 import { activationStateFingerprint } from "../activation/store.ts";
+import { judgedUnseen, nextNoteEnd, projectNotesHeld } from "../brain-store/entity-filter.ts";
 import { effectiveInputWindowTokens, queryPrefixSentByProvider } from "../embeddings/presets.ts";
 import { queryMayBeShortened, type LaneText } from "../embeddings/query-embed.ts";
 import { learnedWeightsFingerprint } from "../feedback.ts";
@@ -391,6 +392,8 @@ export interface CacheSlot {
   readonly key: string;
   readonly generation: string;
   readonly ttlMs: number;
+  /** When the query was looked up (Unix ms): the notes its answer is judged by. */
+  readonly askedAtMs: number;
 }
 
 export interface CacheProbe {
@@ -434,6 +437,16 @@ function reservedEntitiesSuffix(ids: ReadonlyArray<string>): string {
  * answer computed under an older one is served.
  */
 const QUERY_FOCUS_KEY = "qf:1";
+
+/**
+ * How long an answer is kept, as a key segment, where the index holds a note
+ * of a project; empty elsewhere, whose keys keep their layout. Whether such a
+ * note ends within that time is judged when the answer is kept, so one judged
+ * for a shorter time is not served under a longer one set since, and none of a
+ * release that knows no such notes is served at all.
+ */
+const keptForSuffix = (store: Store, ttlMs: number): string =>
+  projectNotesHeld(store).length === 0 ? "" : `|kept:${ttlMs}`;
 
 /**
  * The key segment of a query the vector lane may embed by a part of it;
@@ -497,11 +510,15 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
       planHash,
       // The iterative fields join the suffix only when the mode is on,
       // so off-mode keys (and every pre-wave row) stay byte-identical.
-      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(input) : ""}`,
+      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(input) : ""}${keptForSuffix(store, ttlMs)}`,
     );
-    const hit = getCachedOutcome(store, key, generation, ttlMs, Date.now());
+    const askedAtMs = Date.now();
+    const hit = getCachedOutcome(store, key, generation, ttlMs, askedAtMs);
+    // An answer made while a note cannot be read is not kept, though it can be
+    // read again by the time the answer is there.
+    if (hit === null && nextNoteEnd(store, askedAtMs) === null) return { slot: null, hit: null };
     return {
-      slot: { key, generation, ttlMs },
+      slot: { key, generation, ttlMs, askedAtMs },
       hit: hit?.outcome ?? null,
       rankedInstants: hit?.rankedInstants,
     };
@@ -510,7 +527,13 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
   }
 }
 
-/** Write the computed outcome back. Best-effort: never fails a search. */
+/**
+ * Write the computed outcome back. Best-effort: never fails a search. One
+ * within whose time a project's note ends is not kept: the note that then
+ * holds may belong in it, and nothing in the row would tell. Nor is one kept
+ * while the store cannot say when that is, or whose records could not all be
+ * seen when they were filtered, though they can be by now.
+ */
 export function persistCachedOutcome(
   store: Store,
   slot: CacheSlot,
@@ -518,13 +541,17 @@ export function persistCachedOutcome(
   rankedInstants: () => string | undefined,
 ): void {
   try {
-    store.queryCacheSweep(slot.generation, Date.now() - slot.ttlMs);
+    const now = Date.now();
+    store.queryCacheSweep(slot.generation, now - slot.ttlMs);
+    if (judgedUnseen(store)) return;
+    const end = nextNoteEnd(store, slot.askedAtMs);
+    if (end === null || end <= now + slot.ttlMs) return;
     putCachedOutcome(
       store,
       slot.key,
       slot.generation,
       { outcome, rankedInstants: rankedInstants() },
-      Date.now(),
+      now,
     );
   } catch {
     // Cache persistence is best-effort; never fail a search on it.

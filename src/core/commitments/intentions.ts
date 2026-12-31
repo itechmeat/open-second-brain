@@ -6,8 +6,8 @@
  * superseded text to an in-file `## History` trail, and `move`
  * retires the whole chain into `Brain/intentions/history/` so the
  * active directory only ever shows live work. Markdown first - the
- * chain is operator-readable without any tooling. `Brain/pinned.md`
- * stays untouched as the scope-free scratchpad.
+ * chain is operator-readable without any tooling. The pinned
+ * note of a project is a register of its own and stays untouched.
  */
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";

@@ -10,7 +10,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { renderOutcome } from "../../../../src/cli/brain/verbs/migrate-store.ts";
-import { readPinnedContext, writePinnedContext } from "../../../../src/core/delivery/pinned.ts";
+import { readPinned } from "../../../../src/core/store/read/pinned.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../../src/core/store/caller-reach.ts";
@@ -45,6 +45,7 @@ import {
   sync,
   text,
   write,
+  writeOlderNote,
 } from "./left-files.ts";
 import { migrateStore, rollback } from "./outcome.ts";
 
@@ -118,7 +119,7 @@ const page = (m: Machine, rel = PAGE): string | null => wordOf(read(m, rel));
 /** The page for its owner, and for a caller below local reach. */
 const pageAndRemote = (m: Machine): unknown => [page(m), withPrivateWithheld(true, () => page(m))];
 const bothPages = (m: Machine): unknown => [page(m), page(m, OTHER)];
-export const pinned = (m: Machine): string => readPinnedContext(m.vault).content.trim();
+export const pinned = (m: Machine): string => readPinned({ vault: m.vault }).content.trim();
 
 type Step = (m: Machine) => void;
 
@@ -244,7 +245,7 @@ const shared = (m: Machine, word: string): boolean =>
 const pins =
   (words: string): Step =>
   (m) =>
-    void writePinnedContext(m.vault, words);
+    void writeOlderNote(m, words);
 const pinnedLeft =
   (words: string, ms: number): Step =>
   (m) =>

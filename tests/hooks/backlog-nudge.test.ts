@@ -174,6 +174,36 @@ describe("backlog-nudge hook (SessionStart)", () => {
     expect((await runHook(SESSION_START, flagOn())).stdout).not.toBe("");
   });
 
+  test.each([
+    ["a child session", SESSION_START, { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" }],
+    ["a subagent", { ...SESSION_START, source: "compact", agent_id: "a1b2c3d4" }, {}],
+  ])(
+    "%s is told nothing and reads nothing of the brain; the count waits for another start",
+    async (_, payload, env) => {
+      await seedBacklog(1);
+      const log = join(configHome, "opened.txt");
+      const recorded = {
+        ...flagOn(),
+        BUN_OPTIONS: `--preload=${join(import.meta.dir, "fixtures", "record-opens-preload.ts")}`,
+        RECORD_OPENS_TO: log,
+      };
+      const inVault = (): string[] => {
+        const folder = vault.split("\\").join("/");
+        return readFileSync(log, "utf8")
+          .split("\n")
+          .filter((path) => path.startsWith(folder));
+      };
+      expect(await runHook(payload, { ...recorded, ...env })).toMatchObject({
+        exit: 0,
+        stdout: "",
+      });
+      expect(inVault()).toEqual([]);
+      expect(existsSync(statePath())).toBe(false);
+      expect((await runHook(SESSION_START, recorded)).stdout).not.toBe("");
+      expect(inVault()).not.toEqual([]);
+    },
+  );
+
   test("an unchanged count stays silent", async () => {
     await seedBacklog(1);
     expect((await runHook(SESSION_START, flagOn())).stdout).not.toBe("");

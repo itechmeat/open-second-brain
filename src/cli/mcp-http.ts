@@ -6,13 +6,11 @@
  *
  * The manager holds the process: systemd as a transient unit, launchd as an
  * agent whose definition lies in the state folder, so no login loads it.
- * Only `start` and `restart` bring the server up. Nothing enables it, and
- * it does not come back after a crash or a boot. What the manager and the
- * record mean together is decided in `core/serving/network-server.ts`.
+ * Only `start` and `restart` bring the server up; nothing does after a crash or
+ * a boot. `core/serving/network-server.ts` says what manager and record mean.
  *
- * No shared key, token or passphrase reaches the service: `start` hands on
- * a closed list of variables and refuses `--api-key` by name, since a key
- * would lie in the service's definition.
+ * No secret reaches the service: `start` hands on a closed list of variables
+ * and refuses `--api-key`, since a key would lie in the service's definition.
  */
 
 import { existsSync, mkdirSync, realpathSync, rmdirSync, rmSync, statSync } from "node:fs";
@@ -43,6 +41,7 @@ import type { CheckResult } from "../core/types.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { CliError, parseFlags, type FlagsSchema } from "./argparse.ts";
 import type { UnitCommandRunner } from "./install/pulse-watch-unit.ts";
+import { launchPrice } from "./tool-profile-price.ts";
 
 const {
   NETWORK_SERVER_PORT,
@@ -80,17 +79,17 @@ const {
   xmlText,
 } = await import("./install/pulse-watch-unit.ts");
 
+const TOOL_PROFILE_ENV = "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE";
 const API_KEY_ENV = "OPEN_SECOND_BRAIN_MCP_API_KEY";
 const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";
 
 /**
- * The server's own rules of access that may be set in the environment
- * alone: a server started without them would let in, or offer, more than
- * the foreground server of the same shell.
+ * The rules of access that may be set in the environment alone: without them
+ * the server would let in, or offer, more than the shell's foreground server.
  */
 const ACCESS_RULE_ENV = [
   "OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED",
-  "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE",
+  TOOL_PROFILE_ENV,
   "OPEN_SECOND_BRAIN_MCP_READ_ONLY",
 ] as const;
 
@@ -577,9 +576,8 @@ function drainDeadlineMs(env: Readonly<Record<string, string | undefined>>): num
 type Definition = Pick<NetworkServerRecord, "arguments" | "folder" | "environment">;
 
 /**
- * Whether the server of `args` would be refused: the exit code, its reason
- * written. What the foreground server refuses is refused before anything
- * starts or stops.
+ * The exit code, its reason written, where the foreground server refuses
+ * `args`: asked before anything starts or stops.
  */
 async function refusedLaunch(
   host: McpHttpHost,
@@ -712,6 +710,8 @@ async function bringUp(
           "(`loginctl enable-linger` keeps it)",
       );
     }
+    const price = launchPrice(definition.arguments, definition.environment[TOOL_PROFILE_ENV]);
+    if (price !== null) host.out(price);
     return 0;
   }
   // What an earlier run left must not be taken for this one's by a later restart. Not removed
@@ -1017,8 +1017,8 @@ function recordedEnvironment(dirs: PlatformDirsEnv): Record<string, string> {
 const USAGE =
   "usage: o2b mcp http <start|stop|restart|status|logs>\n" +
   "  start [--host <host>] [--port <port>] [--vault <path>] [--config <path>] [--scope <scope>]\n" +
-  "  status [--json]\n" +
-  "  logs [--lines <n>] [--follow]";
+  `        [--tool-profile <name>]; ${launchPrice([], "working")}\n` +
+  "  status [--json]\n  logs [--lines <n>] [--follow]";
 
 /** What runs, in the words of an error line. */
 function whatRuns(host: McpHttpHost): string {

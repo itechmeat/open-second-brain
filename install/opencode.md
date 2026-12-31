@@ -244,6 +244,20 @@ refused. Later installs and updates keep the choice, and `--allow-writes
 --apply`, at your own terminal, takes it back. What it does not stop:
 [CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
 
+## A session that works for another one
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child opencode run "<task>"
+```
+
+A session that starts this host headless to work for it sets the variable.
+Its hooks then give the started session the rules and a line about its
+report, no reminders and no pulse board. The servers offer only the tools for
+looking something up, with a short instruction text, where this host hands
+them the variable. Without the variable it is a main session. Whoever starts it
+arranges a reader for its report. The whole list, and the cases nothing
+covers: [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
+
 ## Uninstall
 
 ```bash
@@ -268,7 +282,7 @@ when a declared divergence outlives the gap it excuses.
 | `Stop:hygiene-digest`                   | opencode exposes no stop hook to surface pending hygiene findings on turn end                                                                                                                                              |
 | `Stop:stop-advisory-deliver`            | opencode exposes no stop hook, so no end-of-turn advisory is handed over for a background hook to deliver                                                                                                                  |
 | `SubagentStart:subagent-inject`         | opencode has no subagent spawn hook; there is no subagent lifecycle event to deliver context to                                                                                                                            |
-| `PreToolUse:nudge-channel`              | opencode tool calls carry no additionalContext channel, so the orient allow-verdict nudge passes silently; only a structured deny is relayed                                                                               |
+| `PreToolUse:nudge-channel`              | opencode tool calls carry no additionalContext channel, so the orient allow-verdict nudge passes silently; only a structured deny is relayed. The plugin runs `pulse-gate` for `brain_pulse` alone, so its line about a headless start is never made                                                                               |
 | `PreToolUse:payload-mapping`            | the gate translates the host's lowercase tool names and camelCase argument keys onto the Claude Code payload shapes the shim decision cores parse, so the audit trail records the translated spellings, not the host's own |
 | `UserPromptSubmit:pre-admission-caveat` | the prompt hook observes before durable prompt admission, so shim context rides the context hook's per-turn queue instead of the prompt event                                                                              |
 | `PostToolUse:subagent-inject`           | opencode tool events carry no agent_id, so the subagent/main-thread discrimination the PostToolUse fallback carrier relies on does not exist                                                                               |

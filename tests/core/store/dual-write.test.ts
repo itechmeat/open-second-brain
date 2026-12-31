@@ -11,7 +11,6 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -27,12 +26,6 @@ import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
-import {
-  appendPinnedContext,
-  clearPinnedContext,
-  readPinnedContext,
-  writePinnedContext,
-} from "../../../src/core/delivery/pinned.ts";
 import {
   moveToRetired,
   preferencePrivacy,
@@ -50,7 +43,6 @@ import { appendDecisionChangeReceipt } from "../../../src/core/commitments/decis
 import { appendDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { recordQueryDemand } from "../../../src/core/search/query-demand.ts";
 import { readVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
-import { brainPinnedPath } from "../../../src/core/brain/paths.ts";
 import {
   LEDGER_ROW_KIND,
   LOG_EVENT_KIND,
@@ -64,11 +56,9 @@ import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import { preferenceFields } from "../../../src/core/store/dual-write-records.ts";
 import { isPrivateFrontmatter, isPrivatePageFile } from "../../../src/core/store/private-page.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
-import { foldPinned } from "../../../src/core/store/fold-pinned.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { deviceStateDirFor, dualWriteStatusPath } from "../../../src/core/store/store-paths.ts";
-import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { forgetHeldPartitions, moveNeverHeld, neverHeld } from "../../helpers/held-partitions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
@@ -202,18 +192,6 @@ describe("flag on: each legacy write lands in both places with matching content"
       body: JSON.parse(JSON.stringify(legacy[0]!.body)),
       vault_id: readVaultIdentity(vault)!.vault_id,
     });
-  });
-
-  test("pinned context folds to the legacy file through write, append and clear", () => {
-    writePinnedContext(vault, "first");
-    appendPinnedContext(vault, "second");
-    expect(foldPinned(storeRecords("private")).content).toBe(readPinnedContext(vault).content);
-    expect(foldPinned(storeRecords("private")).content).toBe("first\n\nsecond");
-    clearPinnedContext(vault);
-    const fold = foldPinned(storeRecords("private"));
-    expect(fold.cleared).toBe(true);
-    expect(fold.content ?? "").toBe(readPinnedContext(vault).content);
-    expect(fold.rejected).toEqual([]);
   });
 
   test("a preference write, evidence and a retire fold to the legacy state", () => {
@@ -392,7 +370,6 @@ describe("flag off", () => {
     delete process.env[STORE_DUAL_WRITE_ENV];
     writeSampleSignal();
     writeSampleLogEvent();
-    writePinnedContext(vault, "pinned");
     seedPreference("off");
     expect(storeRecords("shared")).toEqual([]);
     expect(storeRecords("private")).toEqual([]);
@@ -425,10 +402,9 @@ describe("store failures never fail the legacy write", () => {
     const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
       writeSampleLogEvent();
-      writePinnedContext(vault, "kept");
+      writeSampleSignal();
       const pref = seedPreference("kept");
       expect(readLogDay(vault, "2026-11-06").entries.length).toBe(1);
-      expect(readPinnedContext(vault).content).toBe("kept");
       expect(existsSync(pref)).toBe(true);
     } finally {
       stderr.mockRestore();
@@ -608,7 +584,7 @@ function receiptSubjects(partition: "shared" | "private"): unknown[] {
   );
 }
 
-describe("privacy of ledger rows and pinned context", () => {
+describe("privacy of ledger rows", () => {
   test("a continuity record flagged private lands in private, an open one in shared", () => {
     appendTurn("open turn");
     appendTurn("before <private>a secret</private> after");
@@ -663,46 +639,6 @@ describe("privacy of ledger rows and pinned context", () => {
     appendDecisionLedger(vault, row);
     expect(ledgerRows("shared", "permissions").length).toBe(1);
   });
-
-  test("pinned text with a private region or a link to a private page is private only", () => {
-    seedPreference("hush", { visibility: ["private"] });
-    dropPrivatePartition();
-    writePinnedContext(vault, "plain facts");
-    writePinnedContext(vault, "facts <private>secret</private>");
-    writePinnedContext(vault, "see [[pref-hush]]");
-    const contents = storeRecords("shared").map((r) => r.body["content"]);
-    expect(contents).toEqual(["plain facts"]);
-    expect(readDualWriteStatus().failures).toBe(2);
-  });
-
-  test("a pinned clear goes where a set of the text it clears goes", () => {
-    writePinnedContext(vault, "facts <private>secret</private>");
-    clearPinnedContext(vault);
-    expect(storeRecords("private").map((r) => r.kind)).toEqual(["pinned-set", "pinned-clear"]);
-
-    dropPrivatePartition();
-    writePinnedContext(vault, "plain facts");
-    clearPinnedContext(vault);
-    expect(storeRecords("shared").map((r) => r.kind)).toEqual(["pinned-set", "pinned-clear"]);
-    writePinnedContext(vault, "facts <private>secret</private>");
-    clearPinnedContext(vault);
-    expect(storeRecords("shared").map((r) => r.kind)).toEqual(["pinned-set", "pinned-clear"]);
-    expect(readDualWriteStatus().failures).toBe(2);
-  });
-
-  // POSIX modes only, and root reads a 0000 file anyway.
-  test.skipIf(CHMOD_CANNOT_DENY)(
-    "a pinned clear whose old text cannot be read is judged private",
-    () => {
-      dropPrivatePartition();
-      writePinnedContext(vault, "plain facts");
-      chmodSync(brainPinnedPath(vault), 0o000);
-      clearPinnedContext(vault);
-      expect(readFileSync(brainPinnedPath(vault), "utf8")).toBe("");
-      expect(storeRecords("shared").map((r) => r.kind)).toEqual(["pinned-set"]);
-      expect(readDualWriteStatus().failures).toBe(1);
-    },
-  );
 });
 
 describe("vault identity", () => {
@@ -710,9 +646,8 @@ describe("vault identity", () => {
     const id = readVaultIdentity(vault)!.vault_id;
     writeSampleSignal();
     writeSampleLogEvent();
-    writePinnedContext(vault, "facts");
     const all = [...storeRecords("shared"), ...storeRecords("private")];
-    expect(all.length).toBeGreaterThan(2);
+    expect(all).toHaveLength(2);
     for (const record of all) expect(record.body["vault_id"]).toBe(id);
   });
 });

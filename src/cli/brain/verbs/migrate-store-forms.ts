@@ -146,6 +146,15 @@ function ledgerWarning(kept: Readonly<Record<string, number>>): string[] {
   ];
 }
 
+/** The warning line for the pinned notes of projects the legacy page cannot hold, or none. */
+function projectNotesWarning(projects: number): string[] {
+  if (projects === 0) return [];
+  return [
+    `warning: the pinned notes of ${projects} project(s) stay in the brain store only: ` +
+      "Brain/pinned.md holds the one note all projects share",
+  ];
+}
+
 /** The records a rollback could only name: another process wrote them after its last read. */
 export function onlyInStoreWarning(
   records: ReadonlyArray<{ readonly id: string; readonly kind: string }> | null,
@@ -237,6 +246,7 @@ export async function runRollback(
       `kept in the store only (no legacy form): ${kept || "none"}`,
       `refused (a path that leaves the brain tree): ${result.refused.length} record(s)`,
       ...result.refused.map((r) => `  ${r.id} ${r.kind}: ${r.reason}`),
+      ...projectNotesWarning(result.project_notes_kept),
       ...ledgerWarning(result.ledger_rows_kept),
       ...onlyInStoreWarning(result.only_in_store),
       ...(result.device_tokens_aside === null

@@ -12,6 +12,7 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     replaces: true,
     startsPrograms: true,
     brain: true,
+    windows: { working: 2 },
   },
   {
     tool: "brain_dream_owner",
@@ -19,5 +20,6 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     position: 109,
     replaces: false,
     brain: true,
+    windows: { working: 24 },
   },
 ];

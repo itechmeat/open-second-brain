@@ -36,7 +36,15 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     position: 81,
     replaces: false,
     brain: true,
+    windows: { working: 13 },
   },
   { tool: "brain_lifecycle", from: LIFECYCLE_TOOLS, position: 99, replaces: true, brain: true },
-  { tool: "brain_rules", from: RULES_TOOLS, position: 112, replaces: false, brain: true },
+  {
+    tool: "brain_rules",
+    from: RULES_TOOLS,
+    position: 112,
+    replaces: false,
+    brain: true,
+    windows: { working: 26 },
+  },
 ];

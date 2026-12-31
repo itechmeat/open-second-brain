@@ -694,6 +694,29 @@ with `bun run scripts/pulse-web-icons.ts` (it needs `resvg` and
 ImageMagick 7). An installed application takes a new name, colour or icon
 when its browser next checks the manifest.
 
+## A picture of the page with made-up data
+
+A picture for a post or the README, or a look at a change of the page,
+needs no real board. From a checkout, write a scene and run:
+
+```
+bun run scripts/pulse-shot.ts <scene.json> <out.png>
+```
+
+`scripts/pulse-shot.example.json` is a scene with every field: projects,
+their items and their work lines. A field the tool does not know, a text or a
+list of work lines longer than the board takes, and an open ask with neither
+`blocked` nor `meanwhile` are refused with their place in the file.
+The page is the packaged one, served on a free loopback port for the
+moment of the picture. The tool opens no brain, no vault and no
+configuration, so nothing of a real board can reach the picture. Every
+item is shown open, without the notification button and the footer.
+
+`--width` sets the width in pixels (1000), `--scale` the pixel density (2),
+and `--light` takes the light theme in place of the dark one. The tool
+needs Bun 1.4 or newer and an installed Chrome, Chromium, Edge or Brave;
+`BUN_CHROME_PATH` names one it does not find. The package does not ship it.
+
 ## Browser notifications
 
 A "Notify me" button asks the browser for the permission to show

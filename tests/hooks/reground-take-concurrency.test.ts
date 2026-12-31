@@ -15,6 +15,7 @@ import {
   hookStateFilePath,
   readHookStamp,
 } from "../../hooks/lib/session-state.ts";
+import { NO_PROJECT } from "../helpers/reground-queue.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -37,7 +38,7 @@ const [vault, session, now, startAt] = process.argv.slice(-4);
 while (Date.now() < Number(startAt)) {}
 const got = [];
 for (let i = 0; i < 2000; i++) {
-  const take = takeRegroundPart(vault, session, Number(now));
+  const take = takeRegroundPart(vault, session, JSON.parse(process.env.MARKS), Number(now));
   if (take.status === "part") got.push(take.index);
   else if (take.status === "empty") break;
 }
@@ -59,7 +60,11 @@ async function race(): Promise<number[]> {
   const children = Array.from({ length: CHILDREN }, () =>
     Bun.spawn(
       [process.execPath, "-e", CHILD_SCRIPT, vault, SESSION, String(NOW), String(startAt)],
-      { env: { ...process.env, LEDGER_MODULE }, stdout: "pipe", stderr: "pipe" },
+      {
+        env: { ...process.env, LEDGER_MODULE, MARKS: JSON.stringify(NO_PROJECT) },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
     ),
   );
   const outputs = await Promise.all(
@@ -87,7 +92,13 @@ function seed(): void {
     beginInjectionEpoch(
       vault,
       SESSION,
-      { epoch: "ep-race", emittedPaths: [], regroundParts: QUEUED, partCeilingChars: 9000 },
+      {
+        epoch: "ep-race",
+        emittedPaths: [],
+        regroundParts: QUEUED,
+        regroundMarks: NO_PROJECT,
+        partCeilingChars: 9000,
+      },
       NOW,
     ),
   ).toBe(true);

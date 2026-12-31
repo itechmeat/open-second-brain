@@ -28,7 +28,9 @@ import { OWNER_STATEMENT_FLAG } from "../core/store/constants.ts";
  * instead of waiting (`src/core/pulse/ask-rule.ts`), the notice rule,
  * taken from its one definition, the one instruction on the language of
  * the board's texts (change pulse-writing-language), the
- * rule for child sessions and subagents, closed by the parent's duty, and
+ * rule for child sessions and subagents, closed by the duty of the parent,
+ * which answers to the owner for what the report holds (change
+ * lighter-faster-context, design D16), and
  * the rule that keeps the verb's writing subcommands, the two pulse
  * settings and the page's writes the owner's. It ends at or before
  * character 2048 of the whole text in every scope and profile.
@@ -48,8 +50,8 @@ export const PULSE_CORE_TEXT =
   `close it. ${PULSE_ASK_RULE.instruction} ` +
   `${PULSE_NOTICE_RULE.instruction} ` +
   `${PULSE_LANGUAGE_RULE} ` +
-  "A child session or a subagent never writes the board: it reads it and puts " +
-  `its questions for the owner into its report, ${PULSE_ASK_RULE.parent}. ` +
+  "A child session or a subagent never writes the board: it puts outcomes and " +
+  `questions for the owner into its report, ${PULSE_ASK_RULE.parent}. ` +
   "From a shell no agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, " +
   "rename, name, order, adopt or move, nor o2b brain settings set or unset of pulse.project_names or " +
   "pulse.project_order, nor posts to the pulse page: they record the owner's authority.";
@@ -74,6 +76,23 @@ export const PULSE_GUARDS_TEXT =
   "owner ends notices outright; agents edit or replace them. An answer is recorded only with " +
   "the owner's own words.";
 
+const OWNER_COMMAND_RULE =
+  "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +
+  "its project, adopting a group, naming or ordering projects), do not stop at saying you " +
+  "cannot: give the owner the exact command to type, with the token and the project filled in, " +
+  `with ${OWNER_STATEMENT_FLAG} before any -- (never yours to type).`;
+
+const SEVERAL_ITEMS_RULE =
+  "A token that names several items selects none: its answer lists them; ask the owner which " +
+  "one is meant and record the answer with an answer change naming that item's id.";
+
+const CHANGE_TEXT_RULES =
+  "Any item or lines change carries change_text: one short plain sentence telling the owner " +
+  "what changed and for what. A change text is read aloud to the owner: on a raise it is the " +
+  "item's gist in one sentence, and it holds no address, e-mail address, file path or file " +
+  "name, item token, identifier, hash, call or flag, and no reference to earlier messages; " +
+  "name each in words.";
+
 /**
  * The tail: the rarer mechanics, each of which the tool repeats where it
  * applies (the refusal of a token that names several items, the description
@@ -85,22 +104,36 @@ export const PULSE_GUARDS_TEXT =
  * owner's phone reads it aloud, a raise's is the gist of the item, and
  * the refusal names what else it may not hold, by category.
  * It ends at or before character 4096 in the always-loaded writer scope of a
- * vault without a purpose; a purpose moves its last sentences past it.
+ * vault without a purpose; a purpose moves its last sentences past it. On
+ * Claude Code {@link PULSE_CLAUDE_CODE_TAIL_TEXT} takes its place.
  */
-export const PULSE_TAIL_TEXT =
-  "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +
-  "its project, adopting a group, naming or ordering projects), do not stop at saying you " +
-  "cannot: give the owner the exact command to type, with the token and the project filled in, " +
-  `with ${OWNER_STATEMENT_FLAG} before any -- (never yours to type). ` +
-  `${PULSE_ASK_RULE.boundary} ` +
-  "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing. A token that " +
-  "names several items selects none: its answer lists them; ask the owner which one is meant " +
-  "and record the answer with an answer change naming that item's id. Any item or lines " +
-  "change carries change_text: one short plain sentence telling the owner what changed and " +
-  "for what. A change text is read " +
-  "aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no " +
-  "address, e-mail address, file path or file name, item token, identifier, hash, call or " +
-  "flag, and no reference to earlier messages; name each in words. Every change also carries " +
-  "spoken_text: one short sentence for the ear on what changed and what it concerns, with " +
-  "numbers and names in words and no address, file, token, code or mark. On a write, " +
-  "owner_language may name the tag of the language you write in, such as en or en-GB.";
+export const PULSE_TAIL_TEXT = [
+  OWNER_COMMAND_RULE,
+  PULSE_ASK_RULE.boundary,
+  "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing.",
+  SEVERAL_ITEMS_RULE,
+  CHANGE_TEXT_RULES,
+  "Every change also carries spoken_text: one short sentence for the ear on what changed and " +
+    "what it concerns, with numbers and names in words and no address, file, token, code or mark.",
+  "On a write, owner_language may name the tag of the language you write in, such as en or en-GB.",
+].join(" ");
+
+/**
+ * The guards for Claude Code, whose two servers share the core and the
+ * guards alone (change lighter-faster-context, design D11): the showing form
+ * of a reply stands here, so an agent that sees one of them knows all three.
+ */
+export const PULSE_CLAUDE_CODE_GUARDS_TEXT =
+  `${PULSE_GUARDS_TEXT} ` + "=o2b4 ? or a bare =o2b4: show the item, record nothing.";
+
+/**
+ * The tail for Claude Code, in the writer's text alone. The descriptions of
+ * `spoken_text` and `owner_language` state the two rules it leaves out;
+ * that of `change_text` does not hold all of its rules, so they stay.
+ */
+export const PULSE_CLAUDE_CODE_TAIL_TEXT = [
+  OWNER_COMMAND_RULE,
+  PULSE_ASK_RULE.boundary,
+  SEVERAL_ITEMS_RULE,
+  CHANGE_TEXT_RULES,
+].join(" ");

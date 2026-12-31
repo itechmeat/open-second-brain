@@ -242,6 +242,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/fold-pinned.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/fold-preferences.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

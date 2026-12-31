@@ -32,6 +32,7 @@ import type {
   VerifyResult,
 } from "../../core/install/index.ts";
 import { copyLines } from "../output.ts";
+import { launchPrice } from "../tool-profile-price.ts";
 import type { PulseWatchUnitResult } from "./pulse-watch-unit.ts";
 
 /**
@@ -81,6 +82,19 @@ export type SeatedVerify = VerifyResult & Seated;
 export function seatField(adapter: InstallAdapter, env: InstallEnv): Seated {
   const reading = adapter.readsOnly?.(env) === true;
   return reading || env.seat !== undefined ? { read_only: reading } : {};
+}
+
+/** An apply, with what the profile of the registered server costs where it costs something. */
+export type AppliedInstall = SeatedApply & { readonly note?: string };
+
+/** The seat of the program of `adapter`, and the price of the profile its file names now. */
+export function appliedFields(
+  adapter: InstallAdapter,
+  env: InstallEnv,
+): Seated & { note?: string } {
+  const prices = (adapter.registeredCommands?.(env) ?? []).map(({ args }) => launchPrice(args));
+  const note = prices.find((price) => price !== null);
+  return { ...seatField(adapter, env), ...(note ? { note } : {}) };
 }
 
 export interface DetectTableRow {
@@ -180,7 +194,7 @@ export function renderPlan(plan: SeatedPlan, opts: { readonly consent?: boolean 
   return lines.join("\n");
 }
 
-export function renderApplyResult(result: SeatedApply, consent: LaneConsentVerdict): string {
+export function renderApplyResult(result: AppliedInstall, consent: LaneConsentVerdict): string {
   const m = result.manifest;
   const lines: string[] = [];
   lines.push(`o2b install --target ${result.target} --apply — done`);
@@ -199,6 +213,7 @@ export function renderApplyResult(result: SeatedApply, consent: LaneConsentVerdi
   lines.push(`  applied at:  ${m.applied_at}`);
   lines.push(`  steps:       ${result.steps_executed}`);
   for (const line of copyLines(result.copies)) lines.push(`  ${line}`);
+  if (result.note !== undefined) lines.push(`  note:        ${result.note}`);
   lines.push("");
   return lines.join("\n");
 }
@@ -247,7 +262,7 @@ export interface ApplyInstructionBlockOutcome {
 }
 
 export function renderApplyJson(
-  result: SeatedApply,
+  result: AppliedInstall,
   ownership: DataOwnership,
   consent: LaneConsentVerdict,
   instructionBlock: ApplyInstructionBlockOutcome,

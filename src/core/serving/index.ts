@@ -22,7 +22,12 @@ export type { DrainOutcome, DrainState, InFlightRequest } from "./drain-state.ts
 export { isToolScope, TOOL_SCOPE, TOOL_SCOPES } from "./scopes.ts";
 export type { ToolScope } from "./scopes.ts";
 export type { McpFaultCounts, RuntimeCapabilityWindow } from "./serving-types.ts";
-export { resolveToolProfile, TOOL_PROFILES, toolProfileNames } from "./tool-profiles.ts";
+export {
+  resolveLaunchProfile,
+  resolveToolProfile,
+  TOOL_PROFILES,
+  toolProfileNames,
+} from "./tool-profiles.ts";
 export type {
   ResolvedToolProfile,
   ResolveToolProfileOptions,

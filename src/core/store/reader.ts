@@ -184,6 +184,14 @@ function receiver({ partitionRoot, dirs }: ReadShardOptions): (hlc: string) => v
 }
 
 /**
+ * Receive the clock `hlc` of a record that this machine read before and a
+ * memory answers for now (`prefix-yield.ts`), as if its line had been read.
+ */
+export function noteReadClock(options: ReadShardOptions, hlc: string): void {
+  receiver(options)(hlc);
+}
+
+/**
  * What a function of a reader's caller threw, on its way out of a shard
  * scan. A reader names a shard as unreadable for any failure of a scan;
  * a caller's error says nothing about the shard, so it is carried past

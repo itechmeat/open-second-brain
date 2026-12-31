@@ -22,12 +22,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  beginInjectionEpoch,
-  readActiveEmittedPaths,
-  takeRegroundPart,
-} from "../../hooks/lib/injection-ledger.ts";
+import { beginInjectionEpoch, readActiveEmittedPaths } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
+import { NO_PROJECT, takeOwnPart } from "../helpers/reground-queue.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -160,7 +157,7 @@ function writeSmallVault(): void {
 function drainQueue(): Array<{ part: string; index: number; total: number; epoch: string }> {
   const out: Array<{ part: string; index: number; total: number; epoch: string }> = [];
   for (;;) {
-    const take = takeRegroundPart(vault, SESSION);
+    const take = takeOwnPart(vault, SESSION);
     if (take.status !== "part") {
       expect(take.status).toBe("empty");
       return out;
@@ -404,6 +401,7 @@ describe("active-inject chunked re-delivery", () => {
         emittedPaths: [],
         regroundParts: ["[Open Second Brain context - part 2 of 2]\n\nold"],
         partCeilingChars: 9000,
+        regroundMarks: NO_PROJECT,
       }),
     ).toBe(true);
     const off = await runHook(claudePayload());

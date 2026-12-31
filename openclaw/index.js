@@ -3138,7 +3138,8 @@ var init_policy_vocabulary = __esm(() => {
     "writer",
     "catalog",
     "recall",
-    "minimal"
+    "minimal",
+    "working"
   ]);
   BRAIN_INSTALL_DEFAULTS = Object.freeze({
     hook_timeout_seconds: INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
@@ -3301,7 +3302,7 @@ function isInBrainLane(relPath, lanes) {
     return laneTail.every((segment, i) => foldSegment(segment) === foldSegment(tail[i]));
   });
 }
-var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, SWITCHED_SKILLS_DIR = "skills", BRAIN_SKILLS_REL, SKILL_FILE_NAME = "SKILL.md", BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_CONFIG_FILE = "_brain.yaml", BRAIN_MANUAL_FILE = "_BRAIN.md", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, SWITCHED_SKILLS_DIR = "skills", BRAIN_SKILLS_REL, SKILL_FILE_NAME = "SKILL.md", BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_CONFIG_FILE = "_brain.yaml", BRAIN_MANUAL_FILE = "_BRAIN.md", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_PINNED_FILE = "pinned.md", BRAIN_PINNED_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
@@ -3363,6 +3364,7 @@ var init_path_constants = __esm(() => {
     posix6.join(BRAIN_ROOT_REL, "dream"),
     posix6.join(BRAIN_ROOT_REL, "triggers")
   ]);
+  BRAIN_PINNED_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_PINNED_FILE);
   BRAIN_INDEX_REL = posix6.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
   BRAIN_PAGE_LANES_REL = Object.freeze([
     BRAIN_SOURCES_REL,
@@ -3382,7 +3384,7 @@ function isOwnersSetting(word) {
 function settingName2(given) {
   return given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
 }
-var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", MACHINE_COMMAND_SETTINGS, AGENT_VALUES_KEPT, BLOCKS_OF_OPERATOR_SETTINGS, OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
+var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", PINNED_PROJECT_SET_KIND = "pinned-project-set", PINNED_PROJECT_CLEAR_KIND = "pinned-project-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", MACHINE_COMMAND_SETTINGS, AGENT_VALUES_KEPT, BLOCKS_OF_OPERATOR_SETTINGS, OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
 var init_constants = __esm(() => {
   AUTHORITIES = Object.freeze(["human", "agent", "model"]);
   EVIDENCE_RESULTS = Object.freeze(["applied", "violated", "outdated"]);
@@ -3560,7 +3562,8 @@ var init_constants = __esm(() => {
     "preferences",
     "pinned",
     "settings",
-    "topics"
+    "topics",
+    "pinned-projects"
   ]);
   STATE_DIGEST_REQUIRED_FOLDS = Object.freeze([
     "preferences",
@@ -16635,11 +16638,128 @@ function foldPinned(input) {
     rejected
   };
 }
-var KEY = "pinned";
+function pinnedProjectKeyOf(record) {
+  const { project, origin } = record.body;
+  if (typeof project !== "string" || project === "")
+    return null;
+  if (origin !== null && !(typeof origin === "string" && ORIGIN_RE.test(origin)))
+    return null;
+  return { project, origin };
+}
+function projectRejection(record) {
+  if (recordAuthority(record) === null)
+    return "missing or invalid authority";
+  if (pinnedProjectKeyOf(record) === null)
+    return "missing or invalid project or origin";
+  if (record.kind === PINNED_PROJECT_CLEAR_KIND)
+    return null;
+  const { content, expires_at: end } = record.body;
+  if (typeof content !== "string")
+    return "content must be a string";
+  if (typeof end !== "string" || !ISO_TIME_RE.test(end) || Number.isNaN(Date.parse(end))) {
+    return "expires_at must be an ISO 8601 time";
+  }
+  return null;
+}
+function successionOf(...registers) {
+  const row = [];
+  for (let left = registers;; ) {
+    const rank = left.flat().reduce((top, { authority }) => Math.max(top, authorityRank(authority)), -1);
+    const best = left.map((texts) => texts.findLast(({ authority }) => authorityRank(authority) === rank)).find((entry) => entry !== undefined);
+    if (best === undefined)
+      return row;
+    row.push(best);
+    left = left.map((texts) => texts.filter(({ record }) => compareRecords(record, best.record) > 0));
+  }
+}
+function foldPinnedProjects(input) {
+  const { records } = prepareRecords(input);
+  const registers = new RegisterSet;
+  const owners = new Map;
+  const rejected = [];
+  for (const record of records) {
+    if (!PINNED_PROJECT_KINDS.has(record.kind))
+      continue;
+    const reason = projectRejection(record);
+    if (reason !== null) {
+      rejected.push({ id: record.id, kind: record.kind, reason });
+      continue;
+    }
+    const owner = pinnedProjectKeyOf(record);
+    const key = registerKey(owner.project, owner.origin);
+    owners.set(key, owner);
+    registers.offer(key, {
+      record,
+      authority: recordAuthority(record),
+      value: record.kind === PINNED_PROJECT_CLEAR_KIND ? TOMBSTONE : {
+        content: record.body["content"],
+        expiresAt: record.body["expires_at"]
+      }
+    });
+  }
+  const byKey = new Map;
+  for (const key of registers.keys()) {
+    const state = registers.get(key);
+    byKey.set(key, {
+      ...owners.get(key),
+      content: state.value?.content ?? null,
+      expiresAt: state.value?.expiresAt ?? null,
+      cleared: state.removed,
+      authority: state.winner.authority,
+      winner: state.winner.record.id,
+      succession: successionOf(state.history),
+      history: state.history
+    });
+  }
+  return {
+    notes: [...byKey.values()],
+    note: (project, origin) => byKey.get(registerKey(project, origin)),
+    rejected
+  };
+}
+function noteInForce({ succession }, now = Date.now()) {
+  let last = null;
+  for (const { record, authority, value } of succession) {
+    const held = { authority, winner: record.id };
+    if (value === TOMBSTONE) {
+      last = { ...held, text: null, ended: true, end: Number.NEGATIVE_INFINITY };
+      continue;
+    }
+    const end = Date.parse(value.expiresAt);
+    if (end > now)
+      return { ...held, text: value, ended: false };
+    if (last === null || end > last.end)
+      last = { ...held, text: value, ended: true, end };
+  }
+  const { end: _end, ...ended } = last;
+  return ended;
+}
+var KEY = "pinned", PINNED_PROJECT_KINDS, ORIGIN_RE, ISO_TIME_RE, registerKey = (project, origin) => JSON.stringify([project, origin]), noteOver = (registers) => ({
+  succession: successionOf(...registers.map((note) => note?.history ?? []))
+}), ProjectNotes;
 var init_fold_pinned = __esm(() => {
   init_constants();
   init_store_engine();
   init_fold();
+  PINNED_PROJECT_KINDS = new Set([
+    PINNED_PROJECT_SET_KIND,
+    PINNED_PROJECT_CLEAR_KIND
+  ]);
+  ORIGIN_RE = /^[0-9a-f]{64}$/;
+  ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T/;
+  ProjectNotes = class ProjectNotes extends Map {
+    missed = new Set;
+    held(partitions, { project, origin }, strongest = "human") {
+      const noteOf = (partition) => this.get(partition)?.note(project, origin);
+      const succession = noteOver(partitions.map(noteOf)).succession.filter(({ authority }) => authorityRank(authority) <= authorityRank(strongest));
+      if (succession.length === 0)
+        return null;
+      const current = noteInForce({ succession });
+      const isIts = ({ record }) => record.id === current.winner;
+      const partition = partitions.find((one) => noteOf(one)?.history.some(isIts) === true);
+      return { partition, current };
+    }
+  };
 });
 
 // src/core/store/fold-signals.ts
@@ -17090,6 +17210,7 @@ function build(store, checkpoint, until, view) {
   const all = [];
   const unreadable = [];
   const pinned = new Map;
+  const pinnedProjects = new ProjectNotes;
   let skippedPending = false;
   const pendingBlobs = [];
   let pendingSignalLifecycle = 0;
@@ -17112,6 +17233,10 @@ function build(store, checkpoint, until, view) {
     for (const record of read.records)
       all.push({ record, partition });
     pinned.set(partition, foldPinned(read.records.filter((r) => r.kind === PINNED_SET_KIND || r.kind === PINNED_CLEAR_KIND)));
+    pinnedProjects.set(partition, foldPinnedProjects(read.records.filter((r) => PINNED_PROJECT_KINDS.has(r.kind))));
+    if (read.unreadable.length > 0 || [...PINNED_PROJECT_KINDS].some((kind) => (read.pendingKinds.get(kind) ?? 0) > 0)) {
+      pinnedProjects.missed.add(partition);
+    }
   }
   const degraded = unreadable.length > 0;
   const readWhole = !degraded && !skippedPending;
@@ -17151,6 +17276,7 @@ function build(store, checkpoint, until, view) {
     preferences,
     signals,
     pinned,
+    pinnedProjects,
     unreadable,
     skippedPending,
     pendingBlobs,
@@ -17255,6 +17381,7 @@ var init_store_entities = __esm(() => {
     SIGNAL_REMOVED_KIND,
     PINNED_SET_KIND,
     PINNED_CLEAR_KIND,
+    ...PINNED_PROJECT_KINDS,
     ...RULE_SUBJECT_RECORD_KINDS
   ]);
   viewedCache = new Map;
@@ -17541,7 +17668,7 @@ var init_held_ledger = __esm(() => {
 });
 
 // package.json
-var version = "2.7.1";
+var version = "2.8.0";
 var init_package = () => {};
 
 // src/core/version.ts

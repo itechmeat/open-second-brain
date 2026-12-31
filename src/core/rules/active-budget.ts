@@ -55,11 +55,12 @@ const PREAMBLE_KEY = "preamble";
 
 /**
  * The shared tail of every truncation notice: the pointer from the
- * budgeted view back to the full preference set. Spelled out once so
- * the drop notice and the tier notice can never drift apart.
+ * budgeted view to the uncut rules of the session, and to every rule:
+ * `brain_context` answers for one project. Spelled out once so the drop
+ * notice and the tier notice can never drift apart.
  */
 const FULL_VIEW_POINTER =
-  " Call `brain_context` (or run `o2b brain export --format llms-txt`) for the full preference set._";
+  " Call `brain_context` for this session's rules (every rule: `o2b brain export --format llms-txt`)._";
 
 /**
  * The truncation notice, built from the budgeter's own report.

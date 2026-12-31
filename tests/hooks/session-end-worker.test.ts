@@ -24,8 +24,10 @@ import { sessionKey } from "../../src/core/text/index.ts";
 import { bindVaultToStore } from "../../src/core/vault-adapter/vault-binding.ts";
 import { logLines } from "../core/brain/fixtures/event-capture.ts";
 import { parkedIn, put, waitingIn } from "../core/delivery/fixtures/outbox.ts";
+import { END_PART_FLAG } from "../../hooks/lib/session-end-part.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
+import { windowsProcesses } from "../helpers/windows-processes.ts";
 import {
   CAPTURE_HOOK,
   type CaptureMachine,
@@ -170,6 +172,23 @@ const workerPid = (at: CaptureMachine): number =>
   (JSON.parse(readFileSync(join(at.outbox, "locks", "worker.holder"), "utf8")) as { pid: number })
     .pid;
 
+/**
+ * Whether the worker `pid` has started a part of the end: it then only waits
+ * for that process and holds no lock of the store. The line of the end alone
+ * does not say so, since it can be read before its writer gives its locks back.
+ */
+function waitsForPart(pid: number): boolean {
+  if (IS_WINDOWS) {
+    return windowsProcesses().some(
+      ({ parent, program }) => parent === pid && /^bun/i.test(program),
+    );
+  }
+  const listed = Bun.spawnSync(["ps", "-A", "-o", "ppid=", "-o", "args="]).stdout.toString();
+  return listed
+    .split("\n")
+    .some((line) => Number.parseInt(line, 10) === pid && line.includes(END_PART_FLAG));
+}
+
 describe("one command at the end of a session", () => {
   test("the worker writes the line, ends the board's lines and promotes the gaps", async () => {
     const at = machine();
@@ -214,7 +233,9 @@ describe("one command at the end of a session", () => {
     const release = holdBoard(at);
     await runHook(at, end(at));
     expect(await waitFor(() => events(at).length > 0)).toBe(true);
-    process.kill(workerPid(at), "SIGKILL");
+    const worker = workerPid(at);
+    expect(await waitFor(() => waitsForPart(worker))).toBe(true);
+    process.kill(worker, "SIGKILL");
     await processesEnded(at.env);
     expect(waitingIn(at.outbox)).toEqual([expect.stringMatching(/-a1\.json$/)]);
     expect(whole(at)).toEqual({ events: ["SessionEnd"], shown: ["ending", "staying"], gaps: [] });

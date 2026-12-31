@@ -263,17 +263,21 @@ describe("active-inject scoped rules - budget", () => {
 });
 
 describe("active-inject scoped rules - gaps closed by the test audit", () => {
-  test("a cached memory body never replays another project's rules", async () => {
+  test("a cached memory body holds no scoped rules, and another project gets nothing of it", async () => {
     // Prime the fail-open cache in project X, then break the memory layer
-    // (a directory in active.md's place) so project Y is served the cache.
-    // A scoped block that rode inside the cached body would replay X here.
-    writeScoped("project", "proj-x", MARKER);
+    // (a directory in active.md's place) and take the scoped file away: X is
+    // served its copy, without the block, and Y none of it.
+    const scoped = writeScoped("project", "proj-x", MARKER);
     await runHook({ hook_event_name: "SessionStart", cwd: projectX });
     rmSync(join(vault, "Brain", "active.md"));
     mkdirSync(join(vault, "Brain", "active.md"));
-    const context = injected(await runHook({ hook_event_name: "SessionStart", cwd: projectY }));
-    expect(context).toContain(ACTIVE_HEAD);
-    expect(context).not.toContain(MARKER);
+    rmSync(scoped);
+    const own = injected(await runHook({ hook_event_name: "SessionStart", cwd: projectX }));
+    expect(own).toContain(ACTIVE_HEAD);
+    expect(own).not.toContain(MARKER);
+    const other = injected(await runHook({ hook_event_name: "SessionStart", cwd: projectY }));
+    expect(other).not.toContain(ACTIVE_HEAD);
+    expect(other).not.toContain(MARKER);
   });
 
   test("a payload cwd outside every linked project matches no project file", async () => {

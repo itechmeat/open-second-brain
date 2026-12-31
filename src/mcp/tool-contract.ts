@@ -79,6 +79,8 @@ export interface ToolCapabilityReport {
   readonly host_ceiling: HostCeilingReport;
   readonly available: ToolCapabilityEntry[];
   readonly withheld: ToolCapabilityEntry[];
+  /** How to reach a withheld tool, where the window says it and withholds one. */
+  readonly withheld_remedy?: string;
 }
 
 /**
@@ -231,6 +233,8 @@ export interface ServerContext {
    * no harness, so a hand-built context matches no scoped file.
    */
   readonly ruleScope?: RuleScopeSources;
+  /** The folder the caller works in; `null` or absent where the transport cannot tell. */
+  readonly callerFolder?: string | null;
 }
 
 /**

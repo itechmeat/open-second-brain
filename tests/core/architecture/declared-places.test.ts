@@ -78,7 +78,7 @@ const PLACES: Readonly<Record<string, Answer>> = {
     "it waits on this device alone; the rows made from it take the list, and a rule keeps its words",
   ],
   "src/core/delivery/handoff.ts": ["no", MEMORY],
-  "src/core/delivery/pinned.ts": ["no", MEMORY],
+  "src/core/delivery/pinned-project.ts": ["no", MEMORY],
   "src/core/delivery/post-compact-audit.ts": ["no", "the store of the row it makes hides them"],
   "src/core/install/adapters/_json-mcp.ts": ["no", "a plan shown at the owner's machine"],
   "src/core/install/wire-probe.ts": ["no", "a finding shown at the owner's machine"],

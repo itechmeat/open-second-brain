@@ -25,6 +25,7 @@
     "tests/**/*.ts",
     "scripts/**/*.ts",
     "hooks/**/*.ts",
+    "benchmarks/**/*.ts",
     "plugins/opencode/**/*.ts"
   ]
 }

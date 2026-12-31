@@ -44,6 +44,7 @@ import {
   resolveCounterpartyBriefEnabled,
   resolveCounterpartyBriefTriggers,
 } from "../src/core/config.ts";
+import { childSession } from "./lib/child-session.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
@@ -51,7 +52,7 @@ import { armHookLockWait } from "./lib/lock-wait.ts";
  * and is off by default, so none of it is loaded before the flag.
  */
 async function loadBrief() {
-  const [audit, brief, statePaths, ledger, ceiling, stdin, events, hookVault, context] =
+  const [audit, brief, statePaths, ledger, ceiling, stdin, events, hookVault, context, rules] =
     await Promise.all([
       import("../src/core/reliability/audit.ts"),
       import("../src/core/commitments/counterparty-brief.ts"),
@@ -62,6 +63,7 @@ async function loadBrief() {
       import("./lib/context-events.ts"),
       import("./lib/hook-vault.ts"),
       import("./lib/host-context-ceiling.ts"),
+      import("./lib/rules-for-reader.ts"),
     ]);
   return {
     ...audit,
@@ -73,6 +75,7 @@ async function loadBrief() {
     ...events,
     ...hookVault,
     ...context,
+    ...rules,
   };
 }
 
@@ -111,6 +114,7 @@ async function main(): Promise<void> {
   // Fast opt-out FIRST: default OFF is an immediate no-op, no process
   // ceiling armed, no payload read, no output, nothing of the brief loaded.
   if (!resolveCounterpartyBriefEnabled() || promptMemoryDeferred()) return;
+  if ((await childSession()) !== null) return;
   const loaded = await loadBrief();
   const {
     armProcessCeiling,
@@ -125,6 +129,7 @@ async function main(): Promise<void> {
     buildCounterpartyBrief,
     renderCounterpartyBrief,
     fitHostContextFor,
+    rulesForReader,
   } = loaded;
   const audit = (vault: string, ok: boolean, details: Record<string, unknown>): void =>
     auditDecision(loaded, vault, ok, details);
@@ -189,7 +194,15 @@ async function main(): Promise<void> {
       return;
     }
 
-    const brief = buildCounterpartyBrief(vault, { text: prompt, triggers, now: new Date() });
+    const { cwd } = payload;
+    const folder = typeof cwd === "string" && cwd.length > 0 ? cwd : process.cwd();
+    const { leftOut } = await rulesForReader(vault, folder, "main");
+    const brief = buildCounterpartyBrief(vault, {
+      text: prompt,
+      triggers,
+      now: new Date(),
+      leftOut,
+    });
     // A typed abstention names its cause, so the audit line says WHY the
     // brief did not fire instead of one blanket reason.
     if ("abstain" in brief) {

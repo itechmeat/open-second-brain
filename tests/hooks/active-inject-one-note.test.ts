@@ -8,14 +8,14 @@
  * room. Each lane is now budgeted without a note of its own, the note's
  * room comes off the ceiling before the lanes are sized, and the payload
  * ends in one note that says what was cut in total, how many rule lines
- * and sections and how much pinned context are missing, and which call
- * returns the full set. The same holds for a Codex session, whose
+ * and sections and how much pinned context are missing, and how
+ * to read the rest. The same holds for a Codex session, whose
  * SessionStart runs the same hook.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -80,8 +80,7 @@ function rules(prefix: string, count: number, phrase: string): string[] {
 
 /**
  * The field's shape: a few hundred confirmed rules and two more sections,
- * a pinned context twenty times its cap, and standing rules large enough
- * that the host's room, not the product budget, binds the memory body.
+ * and standing rules large enough that the host's room, not the product budget, binds the memory body.
  */
 function writeFieldVault(phrase: string = ENGLISH): void {
   writeFileSync(
@@ -108,7 +107,6 @@ function writeFieldVault(phrase: string = ENGLISH): void {
       "",
     ].join("\n"),
   );
-  writeFileSync(join(vault, "Brain", "pinned.md"), "pinned context words ".repeat(1000));
   writeFileSync(
     join(vault, "Brain", "standing-rules.md"),
     Array.from({ length: 40 }, (_, i) => `- STANDING-PROBE-${i}: never skip the review.`).join(
@@ -160,8 +158,9 @@ function expectOneHonestNote(context: string): void {
   expect(delivered).toBeGreaterThan(0);
   const all = RULES + 10 + 40;
   expect(note).toContain(`Not shown: ${all - delivered} of ${all} rule lines, 2 of 3 sections`);
-  expect(note).toMatch(/\d+ of 20999 characters of pinned context/);
-  expect(note).toContain("Call `brain_context` for the full preference set and the pinned context");
+  expect(note).toContain(
+    "Call `brain_context` for this session's rules and pinned note (every rule: ",
+  );
   // The operator's rules and the first confirmed rules still reach the model.
   expect(context).toContain("STANDING-PROBE-39");
   expect(context).toContain("`pref-confirmed-0`");
@@ -178,6 +177,19 @@ describe("the session start digest ends in one truncation note", () => {
       transcript_path: `/home/u/.claude/projects/p/one-note-claude.jsonl`,
     });
     expectOneHonestNote(context);
+  });
+
+  test("a declared child session, which is given no pinned note, is told of none", async () => {
+    writeFieldVault();
+    const payload = { hook_event_name: "SessionStart", source: "startup", cwd: projectDir };
+    const noteOf = (context: string) => context.slice(context.lastIndexOf(NOTE_OPEN));
+    const child = await runHook(
+      { ...payload, session_id: "one-note-child" },
+      { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
+    );
+    expect(noteOf(child)).toContain("Call `brain_context` for this session's rules (every rule: ");
+    const main = await runHook({ ...payload, session_id: "one-note-main" });
+    expect(noteOf(main)).toContain("Call `brain_context` for this session's rules and pinned note");
   });
 
   test("a Codex SessionStart gets the same single note under the same limit", async () => {
@@ -282,7 +294,7 @@ describe("the session start digest ends in one truncation note", () => {
     expectOneHonestNote(cached);
   });
 
-  test("a host cut that removes only the cached cut note keeps the memory path emitted", async () => {
+  test("a cached text the whole note does not fit beside ends in the short one, and the memory path stays emitted", async () => {
     writeFieldVault();
     const payload = {
       hook_event_name: "SessionStart",
@@ -292,19 +304,22 @@ describe("the session start digest ends in one truncation note", () => {
       transcript_path: `/home/u/.claude/projects/p/one-note-claude.jsonl`,
     };
     const fresh = await runHook(payload);
-    const raw = readInjectCache(vault, "active");
+    const [name] = readdirSync(join(vault, ".open-second-brain", "inject-cache"));
+    const key = basename(name!, ".txt");
+    const raw = readInjectCache(vault, key);
     expect(raw).not.toBeNull();
     const snapshot = JSON.parse(raw!) as { version: number; context: string; cuts: unknown[] };
     const padding = HOST_CONTEXT_CEILING_CHARS + 1 - fresh.length;
     expect(padding).toBeGreaterThan(0);
     snapshot.context += "x".repeat(padding);
-    writeInjectCache(vault, "active", JSON.stringify(snapshot));
+    writeInjectCache(vault, key, JSON.stringify(snapshot));
     rmSync(join(vault, "Brain", "active.md"));
     mkdirSync(join(vault, "Brain", "active.md"));
 
     const cached = await runHook(payload);
     expect(cached.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
-    expect(cached).toContain("to fit the host's context limit");
+    expect(cached).toContain("x".repeat(padding));
+    expect(cached.split("\n").at(-1)).toStartWith(`${NOTE_OPEN} not shown `);
     expect(readActiveEmittedPaths(vault, "one-note-claude").has("Brain/active.md")).toBe(true);
   });
 });

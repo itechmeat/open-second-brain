@@ -21,7 +21,7 @@ import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts"
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 import {
   formatFrontmatter,
@@ -40,16 +40,16 @@ import { regenerateLessons } from "../../../../src/core/rules/lessons.ts";
 import { applyDreamPlan } from "../../../../src/core/dream/dream-apply.ts";
 import { emptyPlan } from "../../../../src/core/dream/dream-plan.ts";
 import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
-import { writePinnedContext } from "../../../../src/core/delivery/pinned.ts";
 import { loadBrainConfig } from "../../../../src/core/brain/policy/config-exports.ts";
 import { moveToRetired, writePreference } from "../../../../src/core/rules/preference.ts";
-import { preferencePath } from "../../../../src/core/brain/paths.ts";
+import { brainPinnedPath, preferencePath } from "../../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { deviceMintTag } from "../../../../src/core/brain/record-name.ts";
 import { isStoreOnly } from "../../../../src/core/store/store-only.ts";
 import { retireSignal } from "../../../../src/core/rules/signal-retire.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { makeTestDreamWindow } from "../../../helpers/dream-window.ts";
+import { writeSharedNote } from "../../../helpers/pinned-note.ts";
 import { switchDevice as switchDeviceAt } from "../store-only/fixtures.ts";
 
 export { applyDreamPlan, emptyPlan };
@@ -128,6 +128,12 @@ const pref = (
   ...(status === "confirmed" ? { confirmed_at: "2026-10-02T00:00:00Z" } : {}),
   ...extra,
 });
+
+/** The shared note of an earlier version, where each kind of machine keeps it. */
+function writeOlderNote(env: StoreEnv, text: string): void {
+  if (isStoreOnly({ vault: env.vault })) writeSharedNote(env.storeRoot, text);
+  else writeFileSync(brainPinnedPath(env.vault), `${text}\n`);
+}
 
 /** Run the fixture's writers against `env`. */
 export function writeMemoryFixture(env: StoreEnv): void {
@@ -233,7 +239,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
     configPath: defaultConfigPath(),
   });
   writeOperatorRecords(vault);
-  writePinnedContext(vault, FIXTURE.pinned);
+  writeOlderNote(env, FIXTURE.pinned);
   stampLegacyCounters(vault);
   // What the dream pass ends with: the compiled digests, written to the
   // vault on an unswitched machine and to the device-local cache once

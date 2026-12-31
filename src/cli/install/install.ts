@@ -93,6 +93,7 @@ import {
 import type { InstructionBlockPlan } from "../../core/install/index.ts";
 import { RULES_BLOCK_ERROR_KIND, RulesBlockError } from "../../core/install/rules-block.ts";
 import {
+  appliedFields,
   connectionFailed,
   renderApplyJson,
   type ApplyInstructionBlockOutcome,
@@ -120,8 +121,7 @@ import {
   pulseWatchUnitLeftAlone,
   pulseWatchUnitUpkeep,
 } from "./pulse-watch-unit.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, restrictToOwner } from "../../core/runtime/index.ts";
 
 /**
  * Every code this verb can return, named once so the docblock above, the
@@ -745,6 +745,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
     const ownership = await measureOwnership(env);
+    // A dry run changed no file, so the one of the host tells the price of another profile.
+    const fields = opts.dryRun ? seatField(adapter, env) : appliedFields(adapter, env);
+    const told = { ...result, ...fields };
     if (args.json) {
       // The instruction-block outcome rides the apply payload (the
       // uninstall payload has carried the same-named field since its step
@@ -767,17 +770,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               backup_path: instructionApply?.backupPath ?? null,
               skipped_reason: null,
             };
-      process.stdout.write(
-        renderApplyJson(
-          { ...result, ...seatField(adapter, env) },
-          ownership,
-          consent,
-          instructionBlock,
-          watchUnit,
-        ),
-      );
+      process.stdout.write(renderApplyJson(told, ownership, consent, instructionBlock, watchUnit));
     } else {
-      process.stdout.write(renderApplyResult({ ...result, ...seatField(adapter, env) }, consent));
+      process.stdout.write(renderApplyResult(told, consent));
       // The instruction write is invisible in the adapter's own summary
       // (its step count is the adapter's), so one line says what this
       // lane did with the operator's consent. The line is derived from

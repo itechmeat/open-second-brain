@@ -37,7 +37,13 @@
  * a signal's in its frontmatter (FORMAT.md, `log-event` and `signal`).
  */
 
-import { type GoneProject, goneProjectPlaceOf, projectKeyOf } from "./project-identity.ts";
+import {
+  type GoneProject,
+  goneProjectPlaceOf,
+  projectKeyOf,
+  projectOriginOf,
+  projectPlaceOf,
+} from "./project-identity.ts";
 import { writerSessionKey } from "../text/index.ts";
 import { scopedRuleKey } from "../store/setting-grammar.ts";
 
@@ -89,6 +95,34 @@ export function recordOriginOf(
     ...(project !== null ? { project } : {}),
     ...(sessionOk ? { session: id } : {}),
   };
+}
+
+/** Whose pinned note a folder names; not `certain` where the project's origin is not. */
+export type NoteOwner =
+  | {
+      readonly certain: true;
+      readonly key: { readonly project: string; readonly origin: string | null };
+    }
+  | { readonly certain: false };
+
+/**
+ * The project and the origin that a pinned note of a caller working in
+ * `workspaceDir` belongs to (change lighter-faster-context, design D14):
+ * `null` for a folder of no project. `device` is this machine's device id,
+ * which the origin of a repository without a usable remote names.
+ */
+export function noteOwnerOf(
+  workspaceDir: string | null | undefined,
+  vault: string | null,
+  configPaths: ReadonlyArray<string>,
+  device: string,
+): NoteOwner | null {
+  const place = projectPlaceOf(workspaceDir, vault, { configPaths });
+  if (place === null) return null;
+  const origin = projectOriginOf(place, { device });
+  return origin.certain
+    ? { certain: true, key: { project: place.identity.key, origin: origin.hash } }
+    : { certain: false };
 }
 
 /**

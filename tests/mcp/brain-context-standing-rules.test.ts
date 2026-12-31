@@ -125,14 +125,6 @@ describe("brain_context standing_rules field", () => {
     expect(content.indexOf(RULES)).toBeLessThan(content.indexOf("Active Brain Preferences"));
   });
 
-  test("the block precedes the pinned-context append", async () => {
-    writeRules(RULES);
-    writeFileSync(join(vault, "Brain", "pinned.md"), "Deploy window is Tuesday.\n", "utf8");
-    const content = (await callContext())["content"] as string;
-    expect(content.startsWith(STANDING_RULES_HEADER)).toBe(true);
-    expect(content.indexOf(RULES)).toBeLessThan(content.indexOf("Pinned context"));
-  });
-
   test("an over-cap file reports truncated and carries the loud notice", async () => {
     writeFileSync(
       join(vault, "Brain", "_brain.yaml"),

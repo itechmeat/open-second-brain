@@ -19,7 +19,8 @@
  *  - `lane-entry` / `lane-entry-remove`: the entry's page (or JSON file) at
  *    the path it was imported from, else `Brain/<lane>/<entry>.md`.
  *
- * Every other kind has no legacy form and is only counted. Exporters
+ * Every other kind has no legacy form and is only counted
+ * (`export-kinds.ts`). Exporters
  * write the legacy tree directly: this module is a legacy exporter.
  *
  * The records come from every device of every held partition, and a synced
@@ -66,74 +67,22 @@ import { brainRelOfEntry, lanePlaceOf } from "../store/lane-paths.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
 import { signalPagePath } from "../store/read/signals.ts";
 import {
-  LANE_ENTRY_KIND,
-  LANE_ENTRY_REMOVE_KIND,
   LANE_NAME_RE,
   foldLaneEntries,
   isLaneEntryId,
   laneEntryKey,
   type LaneFold,
 } from "../store/lane-records.ts";
-import {
-  LOG_EVENT_KIND,
-  PINNED_CLEAR_KIND,
-  PINNED_SET_KIND,
-  PREFERENCE_EVIDENCE_KIND,
-  PREFERENCE_REMOVE_KIND,
-  PREFERENCE_SET_KIND,
-  SIGNAL_KIND,
-  VAULT_ID_FIELD,
-} from "../store/constants.ts";
+import { LOG_EVENT_KIND, SIGNAL_KIND, VAULT_ID_FIELD } from "../store/constants.ts";
 import type { StoreRecord } from "../store-engine/index.ts";
 import { foldPinned } from "../store/fold-pinned.ts";
-import {
-  foldSignals,
-  SIGNAL_REMOVED_KIND,
-  SIGNAL_STATE_KIND,
-  type SignalsFold,
-} from "../store/fold-signals.ts";
+import { foldSignals, SIGNAL_REMOVED_KIND, type SignalsFold } from "../store/fold-signals.ts";
 import { foldPreferences } from "../store/fold-preferences.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter, parseFrontmatterWithNotices } from "../vault.ts";
+import { LANE_KINDS, PINNED_KINDS, PREFERENCE_KINDS, SIGNAL_FAMILY } from "./export-kinds.ts";
 import { migratedMark, type MigratedMark } from "./migration-records.ts";
-
-/** Kinds an exporter writes back. */
-export const EXPORTED_KINDS: ReadonlySet<string> = new Set([
-  SIGNAL_KIND,
-  SIGNAL_STATE_KIND,
-  SIGNAL_REMOVED_KIND,
-  LOG_EVENT_KIND,
-  PREFERENCE_SET_KIND,
-  PREFERENCE_REMOVE_KIND,
-  PREFERENCE_EVIDENCE_KIND,
-  PINNED_SET_KIND,
-  PINNED_CLEAR_KIND,
-  LANE_ENTRY_KIND,
-  LANE_ENTRY_REMOVE_KIND,
-]);
-
-export const PREFERENCE_KINDS: ReadonlySet<string> = new Set([
-  PREFERENCE_SET_KIND,
-  PREFERENCE_REMOVE_KIND,
-  PREFERENCE_EVIDENCE_KIND,
-]);
-const PINNED_KINDS = new Set([PINNED_SET_KIND, PINNED_CLEAR_KIND]);
-export const LANE_KINDS: ReadonlySet<string> = new Set([LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND]);
-
-/**
- * Whether the exporters' folds read records of `kind`: signals,
- * preferences, pinned context and lane entries. {@link ExportPlan.all}
- * needs no other record.
- */
-export function exportFoldsKind(kind: string): boolean {
-  return (
-    SIGNAL_FAMILY.has(kind) ||
-    PREFERENCE_KINDS.has(kind) ||
-    PINNED_KINDS.has(kind) ||
-    LANE_KINDS.has(kind)
-  );
-}
 
 /** A record the exporters would not write back, and why. */
 export interface RefusedRecord {
@@ -256,12 +205,6 @@ const SIGNAL_PAGE_DIRS = [
   BRAIN_RETIRED_REL,
   BRAIN_PENDING_REL,
 ];
-
-const SIGNAL_FAMILY: ReadonlySet<string> = new Set([
-  SIGNAL_KIND,
-  SIGNAL_STATE_KIND,
-  SIGNAL_REMOVED_KIND,
-]);
 
 /** The signal id a signal-family record belongs to. */
 function signalIdOf(record: StoreRecord): unknown {
@@ -570,7 +513,7 @@ export interface ExportPlan {
   /** Records to write back, in fold order; read once, so they may come one at a time. */
   readonly records: Iterable<StoreRecord>;
   /**
-   * The records the folds read ({@link exportFoldsKind}): every signal and
+   * The records the folds read (`exportFoldsKind`): every signal and
    * pinned context record, and every record of each lane entry and
    * preference that `records` names (each of those folds reads an entry's
    * own records only); more records change nothing.

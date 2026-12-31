@@ -39,7 +39,7 @@ import {
   ref,
   slotRec,
 } from "../core/pulse/fixtures/records.ts";
-import { replyLines } from "../../src/core/pulse/reply.ts";
+import { renderReplyBusy, replyLines } from "../../src/core/pulse/reply.ts";
 import { ideographs } from "../helpers/unicode-samples.ts";
 
 /** An ideograph: one UTF-16 unit, three UTF-8 bytes. */
@@ -288,4 +288,27 @@ describe("a cut keeps the owner's insistence and its item's id (review of step S
       "Pulse: 2 reply lines of the owner were not read. Tell the owner to send them again.",
     );
   });
+});
+
+test("a declared child is told to report the lines about several items, unread lines and a busy board", () => {
+  const board = crowded(5);
+  const child = (ceiling: number) =>
+    renderReplyContext(
+      board.snapshot,
+      board.index,
+      "alpha",
+      replies(SPELLINGS),
+      { measure: utf16Length, ceiling },
+      null,
+      true,
+    )
+      .split("\n")
+      .slice(1, -1);
+  const lines = child(HOST_CONTEXT_CEILING_CHARS);
+  expect(lines).toHaveLength(5);
+  for (const line of lines) {
+    expect(line).toEndWith("Put the question which one is meant into your report.");
+  }
+  expect(child(500).at(-1)).toMatch(/^Pulse: \d+ reply lines? .* Say so in your report\.$/);
+  expect(renderReplyBusy(true)).toContain("into your report, and that its item was not read.");
 });

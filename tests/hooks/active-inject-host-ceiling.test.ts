@@ -5,7 +5,7 @@
  * and gives the model only a path and a preview, so a 13,600-character
  * digest delivered no active preferences at all. Everything one
  * active-inject run emits - the standing and scoped rules, the topic
- * heads, the pinned context, the runtime notices, the active and lessons
+ * heads, the runtime notices, the active and lessons
  * bodies, their framing and the separators - stays under
  * `HOST_CONTEXT_CEILING_CHARS`, with the usual truncation notice, while
  * the confirmed preferences still reach the model.
@@ -26,7 +26,7 @@ import {
   utf8Bytes,
 } from "../../hooks/lib/host-context-ceiling.ts";
 import { splitRegroundParts } from "../../src/core/delivery/reground-parts.ts";
-import { takeRegroundPart } from "../../hooks/lib/injection-ledger.ts";
+import { takeOwnPart } from "../helpers/reground-queue.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -156,7 +156,6 @@ function writeOperatorRules(): void {
     join(scoped, "o2b.md"),
     Array.from({ length: 60 }, (_, i) => `- Project rule ${i}: run the full gate.`).join("\n"),
   );
-  writeFileSync(join(vault, "Brain", "pinned.md"), "pinned context words ".repeat(1000));
 }
 
 function seedTopics(count: number): void {
@@ -198,27 +197,25 @@ describe("active-inject under the host's context cap", () => {
     expect(HOST_CONTEXT_CEILING_CHARS).toBeLessThan(HOST_CONTEXT_CAP_CHARS);
   });
 
-  test("a large vault state with every lane filled stays under the ceiling and keeps the preferences", async () => {
+  test("a large vault state with rules, topics and digests stays under the ceiling and keeps the preferences", async () => {
     writeLargeActive();
     writeOperatorRules();
     seedTopics(30);
     const context = injected(await runHook(startPayload()));
     expect(context.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
-    // Every lane still speaks.
+    // Each of them still speaks.
     expect(context).toContain("Standing rule 0");
     expect(context).toContain("Project rule 0");
     expect(context).toContain("Topic number");
-    expect(context).toContain("pinned context words");
     expect(context).toContain("## Confirmed (260)");
     expect(context).toContain("`pref-confirmed-0`");
-    // The body was cut with the usual notice pointing at the full set.
+    // The body was cut with the usual notice pointing at the call that holds more.
     expect(context).toContain("Injection truncated to budget");
     expect(context).toContain("`brain_context`");
   });
 
-  test("the field case: no operator rules, a large digest, lessons and pinned context", async () => {
+  test("the field case: no operator rules, a large digest and lessons", async () => {
     writeLargeActive();
-    writeFileSync(join(vault, "Brain", "pinned.md"), "pinned context words ".repeat(1000));
     const context = injected(await runHook(startPayload()));
     expect(context.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
     expect(context).toContain("`pref-confirmed-0`");
@@ -236,7 +233,6 @@ describe("active-inject under the host's context cap", () => {
         "  inject_budget_chars: 60000",
         "  standing_rules_max_chars: 20000",
         "  scoped_rules_max_chars: 20000",
-        "  pinned_max_chars: 20000",
         "",
       ].join("\n"),
     );
@@ -251,6 +247,9 @@ describe("active-inject under the host's context cap", () => {
     expect(context.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
     expect(context).toContain("Standing rule 0");
     expect(context).toContain("Injection truncated to budget");
+    expect(context.slice(context.lastIndexOf("\n\n"))).toContain(
+      "Call `brain_context` for this session's rules (every rule: `o2b brain export --format llms-txt`).",
+    );
   });
 
   test("with the split re-delivery on, part 1 fits its ceiling and the rest is queued, not cut", async () => {
@@ -270,7 +269,7 @@ describe("active-inject under the host's context cap", () => {
     expect(context).toContain("[Open Second Brain context - part 1 of");
     const queued: string[] = [];
     for (;;) {
-      const take = takeRegroundPart(vault, session);
+      const take = takeOwnPart(vault, session);
       if (take.status !== "part") break;
       queued.push(take.part);
     }
@@ -296,7 +295,7 @@ describe("active-inject under the host's context cap", () => {
     expect(first.length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
     const parts = [first];
     for (;;) {
-      const take = takeRegroundPart(vault, session);
+      const take = takeOwnPart(vault, session);
       if (take.status !== "part") break;
       expect(take.partCeilingChars).toBe(HOST_CONTEXT_CEILING_CHARS);
       parts.push(take.part);

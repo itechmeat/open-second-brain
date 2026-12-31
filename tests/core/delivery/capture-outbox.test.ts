@@ -21,6 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
 import {
   CAPTURE_ENTRY_MAX_BYTES,
   CAPTURE_OUTBOX_MAX_ENTRIES,
@@ -32,6 +33,7 @@ import {
   captureWaitingEntry,
   captureWorkerWanted,
   inspectCaptureOutbox,
+  handOverRecord,
   writeCaptureEntry,
 } from "../../../src/core/delivery/anticipatory-queue.ts";
 import { captureSettingsOf, readCaptureEntry } from "../../../src/core/delivery/capture-entry.ts";
@@ -41,6 +43,7 @@ import { readStoreWriteStatus } from "../../../src/core/store/store-write.ts";
 import { sessionKey } from "../../../src/core/text/index.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { readCaptureEntryOf271 } from "./fixtures/capture-entry-2-7-1.ts";
 import { endPartsOf, linesOf, standInSteps } from "./fixtures/capture-stand-in.ts";
 import {
   type Attempt,
@@ -439,7 +442,7 @@ describe("an event that cannot be captured", () => {
 
   test("an entry of a later version is left alone, not set aside, and holds nothing up", async () => {
     const { entry, name } = await put(outbox);
-    const later = JSON.stringify({ version: 2, shape: "unknown to this version" });
+    const later = JSON.stringify({ version: 3, shape: "unknown to this version" });
     writeFileSync(join(outbox, name), later);
     await put(outbox, { at: T0 + SECOND, prompt: "ours" });
     const { prompts, capture } = recording();
@@ -462,6 +465,118 @@ describe("an event that cannot be captured", () => {
     const result = await drain(outbox, { capture });
     expect(prompts).toEqual(["ours"]);
     expect(result.faults).toHaveLength(1);
+  });
+});
+
+describe("an entry that holds a built record", () => {
+  const RECORD: ContinuityRecord = {
+    schema: "o2b.continuity.v1",
+    id: "ctn_20261225100000_0123456789abcdef",
+    originChannel: "unset",
+    kind: "reply_presence",
+    createdAt: "2026-12-25T10:00:00Z",
+    sourceRefs: [],
+    payload: { session_id: "s1", checked: 1, per_note: [{ path: "a.md", verdict: "absent" }] },
+    private: false,
+    redacted: false,
+  };
+  const hand = (record: ContinuityRecord = RECORD, at = T0, env: NodeJS.ProcessEnv = {}) =>
+    handOverRecord(outbox, {
+      record,
+      session: "s1",
+      cwd: OWN.cwd,
+      env: { VAULT_DIR: "/vault/a", ...env },
+      now: new Date(at),
+    });
+
+  test("is written, claimed and finished here, under the settings of its session", async () => {
+    const write = await hand();
+    expect(write.written).toBe(true);
+    const [name] = waitingIn(outbox);
+    expect(name).toStartWith(`${T0}-event-none-`);
+    const seen: unknown[] = [];
+    const result = await drain(outbox, {
+      capture: async (entry, context) => {
+        seen.push([entry.version, entry.record, entry.settings["VAULT_DIR"], context.name]);
+        return "done";
+      },
+    });
+    expect(seen).toEqual([[2, RECORD, "/vault/a", name!.replace(".json", "-a1.json")]]);
+    expect(result).toMatchObject({ captured: 1, parked: 0, faults: [] });
+    expect(waitingIn(outbox)).toEqual([]);
+  });
+
+  test("waits while the store refuses it, and spends no attempt", async () => {
+    await hand();
+    const before = waitingIn(outbox);
+    expect(await drain(outbox, { capture: refuse })).toMatchObject({ refused: 1 });
+    expect(waitingIn(outbox)).toEqual(before);
+  });
+
+  test("is no sign that its session went on, waiting or set aside", async () => {
+    const env = { OPEN_SECOND_BRAIN_SESSION_ID: "launched-1" };
+    const end = await put(outbox, { event: "SessionEnd", env });
+    await hand(RECORD, T0 + SECOND, env);
+    await hand(RECORD, T0 + 2 * SECOND, env);
+    const [, aside] = waitingIn(outbox);
+    mkdirSync(join(outbox, "parked"));
+    renameSync(join(outbox, aside!), join(outbox, "parked", aside!));
+    expect(inspectCaptureOutbox(outbox).ends).toEqual([
+      { session: captureSessionKey("s1"), at: T0 },
+    ]);
+    const looks: unknown[] = [];
+    const look: Attempt = async (_, context) => {
+      if (context.name.startsWith(end.name.slice(0, 20))) {
+        looks.push(context.othersAt(), context.resumed(), context.relaunched());
+      }
+      return "done";
+    };
+    await drain(outbox, { capture: look, captureApart: look });
+    expect(looks).toEqual([[], false, false]);
+  });
+
+  test("a worker of 2.7.1 takes it for one of a later version, and every other entry for its own", async () => {
+    await hand();
+    const [name] = waitingIn(outbox);
+    expect(readCaptureEntryOf271(readFileSync(join(outbox, name!), "utf8"))).toEqual({
+      kind: "newer",
+    });
+    for (const event of ["UserPromptSubmit", "PostToolUse", "Stop", "SubagentStop", "SessionEnd"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one outbox
+      const { entry, name: own } = await put(outbox, { event });
+      const text = readFileSync(join(outbox, own), "utf8");
+      expect(JSON.parse(text)).toMatchObject({ version: 1 });
+      expect(readCaptureEntryOf271(text)).toEqual({
+        kind: "entry",
+        entry: { ...entry, payload: entry.payload! },
+      });
+    }
+  });
+
+  test("one whose record is none is set aside, and a version 1 entry holds no record", async () => {
+    await hand();
+    const [name] = waitingIn(outbox);
+    const valid = JSON.parse(readFileSync(join(outbox, name!), "utf8")) as Record<string, unknown>;
+    expect(readCaptureEntry(JSON.stringify(valid)).kind).toBe("entry");
+    const bad: ReadonlyArray<Record<string, unknown>> = [
+      { record: undefined },
+      { record: "x" },
+      { record: { ...RECORD, id: "../up" } },
+      { record: { ...RECORD, kind: "recall" } },
+      { record: { ...RECORD, createdAt: "yesterday" } },
+      { record: { ...RECORD, payload: [] } },
+      { record: { ...RECORD, sourceRefs: null } },
+      { record: { ...RECORD, private: "no" } },
+      { record: { ...RECORD, redacted: undefined } },
+      { payload: null },
+      { version: 1 },
+    ];
+    for (const change of bad) {
+      expect([change, readCaptureEntry(JSON.stringify({ ...valid, ...change }))]).toEqual([
+        change,
+        { kind: "malformed" },
+      ]);
+    }
   });
 });
 

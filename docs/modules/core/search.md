@@ -10,6 +10,8 @@ The group `annotations` lists what the notes carry beside their text: the frontm
 
 The date range of a search is applied before the caller's own filters, so what it says about a page passes `admitOutsideRange` first. `SearchOutcome.beforeWindow` holds the notes from before the start. Answers with a window are not cached.
 
+The pinned note of a project is shown only while it is the one in force, judged by the clock at the time of the search. `SearchOptions.withoutPinnedNotes` leaves the notes of every project out; a caller that searches without having been asked for a text sets it. An answer is not cached when a store record could not be read while it was judged, or when a note ends within the time the answer would be kept.
+
 `prepareQueryEmbed` is the one gate before a query is embedded. It chooses the part of a long query that is sent, and the cache key of such a query says so, so an answer of an older rule is not served.
 
 The walk over the vault reports a path that is there and cannot be read. Only a path proven gone removes its notes from the index, and a rebuild that would lose notes it could not read is refused with `INDEX_SOURCE_UNREADABLE` unless the caller accepts the loss.

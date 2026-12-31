@@ -4,7 +4,9 @@
  * task 1.1): with the marker in its environment, `scripts/o2b-hook`
  * exits 0 before it runs any hook file. One row per hook name of
  * `hooks/hooks.json`, each against a temp home and a temp plugin root
- * whose hook file would write a sentinel.
+ * whose hook file would write a sentinel. A hook the launcher leaves out
+ * while its setting is off (`pretool-orient`, `reground-deliver`) is
+ * switched on for every row, so that the marker alone keeps it from running.
  *
  * `bin/o2b-hook.js` (the registry launcher) is not in this branch.
  */
@@ -36,6 +38,8 @@ function runHook(name: string, marker: boolean): boolean {
     PATH: process.env["PATH"] ?? "",
     HOME: home,
     CLAUDE_PLUGIN_ROOT: plugin,
+    OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED: "true",
+    OPEN_SECOND_BRAIN_REGROUND_PARTS_ENABLED: "true",
     ...(marker ? { OPEN_SECOND_BRAIN_DREAM_RUN: "0b0c3a2e-1111-4222-8333-444455556666" } : {}),
   };
   const result = Bun.spawnSync(["bash", LAUNCHER, name], { env, stdin: "ignore" });

@@ -452,6 +452,17 @@ export interface RulesMirrorGroup extends Pick<
   "mirrorSignal" | "resolveSharedNamespace"
 > {}
 
+/** The choice of the rules one receiver gets. */
+export interface RulesChoiceGroup extends Pick<
+  typeof import("./rule-choice.ts"),
+  | "RULE_CHOICE_VERSION"
+  | "chooseDigestRules"
+  | "chooseRules"
+  | "readProjectTable"
+  | "rulesIn"
+  | "rulesLeftOut"
+> {}
+
 /** The prefilter operation group. */
 export interface RulesPrefilterGroup extends Pick<
   typeof import("./extract-signals-prefilter.ts"),
@@ -674,6 +685,7 @@ export interface RulesGroups {
   readonly standing: RulesStandingGroup;
   readonly trust: RulesTrustGroup;
   readonly mirror: RulesMirrorGroup;
+  readonly choice: RulesChoiceGroup;
   readonly prefilter: RulesPrefilterGroup;
   readonly retrieval: RulesRetrievalGroup;
   readonly recordReads: RulesRecordReadsGroup;
@@ -726,6 +738,7 @@ export interface RulesHandle {
   standing(): Promise<RulesStandingGroup>;
   trust(): Promise<RulesTrustGroup>;
   mirror(): Promise<RulesMirrorGroup>;
+  choice(): Promise<RulesChoiceGroup>;
   prefilter(): Promise<RulesPrefilterGroup>;
   retrieval(): Promise<RulesRetrievalGroup>;
   recordReads(): Promise<RulesRecordReadsGroup>;
@@ -1265,6 +1278,17 @@ export function openRules(): RulesHandle {
       return {
         mirrorSignal: sharedNamespace.mirrorSignal,
         resolveSharedNamespace: sharedNamespace.resolveSharedNamespace,
+      };
+    },
+    async choice(): Promise<RulesChoiceGroup> {
+      const ruleChoice = await import("./rule-choice.ts");
+      return {
+        RULE_CHOICE_VERSION: ruleChoice.RULE_CHOICE_VERSION,
+        chooseDigestRules: ruleChoice.chooseDigestRules,
+        chooseRules: ruleChoice.chooseRules,
+        readProjectTable: ruleChoice.readProjectTable,
+        rulesIn: ruleChoice.rulesIn,
+        rulesLeftOut: ruleChoice.rulesLeftOut,
       };
     },
     async prefilter(): Promise<RulesPrefilterGroup> {

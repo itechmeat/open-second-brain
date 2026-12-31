@@ -13,7 +13,7 @@ import { CHOICE_MAX_OPTIONS } from "./answers.ts";
 import { DECISION_MODEL_USES, isDecisionModelUse, type DecisionModelUse } from "./contract.ts";
 import { resolveDecisionModelConfig } from "./config.ts";
 import { resolvedProviderEntries } from "./provider-entries.ts";
-import type { ResolvedDecisionModelConfig } from "./config-types.ts";
+import type { ResolveDecisionSecret, ResolvedDecisionModelConfig } from "./config-types.ts";
 import { makeEntryDecisionProvider } from "./provider.ts";
 import { DECISION_MODEL_UNPRICED_ADAPTERS } from "./presets.ts";
 import type { DecisionProvider } from "./contract.ts";
@@ -32,7 +32,6 @@ import { decisionEvalSpecFor, decisionEvalSpecHash, type DecisionEvalSpec } from
 import { validatedTuningMark } from "./eval/mark.ts";
 import type { OwnerProtection } from "../brain/secrets/index.ts";
 import { USE_REPORTS, type ReportReads } from "./reports/index.ts";
-import type { ResolveDecisionSecret } from "./config-types.ts";
 
 /**
  * Warnings the vault's `_brain.yaml` parser raised about its
@@ -426,7 +425,8 @@ export async function buildDecisionModelCheck(
   let todaySpend: number | null = null;
   if (cfg.enabled && opts.vault !== null) {
     try {
-      todaySpend = todaySpendUsd(opts.vault, opts.now ?? new Date());
+      const { readContinuityCosts } = await import("../store/read/continuity-costs.ts");
+      todaySpend = todaySpendUsd(opts.vault, opts.now ?? new Date(), readContinuityCosts);
     } catch {
       todaySpend = null;
     }

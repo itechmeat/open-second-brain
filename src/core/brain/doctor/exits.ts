@@ -520,9 +520,9 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
   {
     code: "config-warning",
     reason:
-      "the resolver reports a key in Brain/_brain.yaml it could not honour. The repair is an " +
-      "edit to that file and the value to write is a policy choice; the resolver fell back to " +
-      "a default rather than guessing, and so does this",
+      "a key in Brain/_brain.yaml was not honoured here, and the resolver took a default, or an " +
+      "earlier version on another machine refuses its value. The repair is an edit to that file, " +
+      "and the value to write is a policy choice, so this guesses none",
   },
   {
     code: "invalid-capture-pattern",

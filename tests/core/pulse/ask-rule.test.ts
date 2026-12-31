@@ -109,7 +109,7 @@ describe("the definition", () => {
       "Raise every question, approval or action you need from the owner as an item with brain_pulse before your turn ends, and name its token on the chat line that asks it.",
       "Raise an item for what is the owner's: an irreversible or outward step (deleting data, a merge, a release, a deploy, a message to a third party), new scope, or a real ambiguity about what was ordered.",
       "When a decision holds up only part of the work, raise it as continuing with your assumption and go on; blocked only when no safe work remains.",
-      "A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report, which its parent raises as items or decides.",
+      "A child session or a subagent never writes the board: it puts outcomes and questions for the owner into its report, which its parent raises as items or decides.",
     ])
       expect(text, words).toContain(words);
     expect(text).not.toContain("!");
@@ -147,8 +147,8 @@ describe("the server instructions", () => {
       expect(text.split(PULSE_ASK_RULE.instruction).length - 1).toBe(1);
       expect(text).toContain(PULSE_ASK_RULE.boundary);
       expect(text).toContain(
-        "A child session or a subagent never writes the board: it reads it and puts its questions " +
-          `for the owner into its report, ${PULSE_ASK_RULE.parent}.`,
+        "A child session or a subagent never writes the board: it puts outcomes and questions for " +
+          `the owner into its report, ${PULSE_ASK_RULE.parent}.`,
       );
     },
   );

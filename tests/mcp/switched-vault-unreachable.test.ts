@@ -16,6 +16,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, renameSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
@@ -23,6 +24,7 @@ import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { repository } from "../helpers/pinned-note.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -237,25 +239,26 @@ for (const { shape, skip, cutOff } of UNREACHABLE)
       `at ${reach} reach every store-backed tool answers while the vault is ${shape}`,
       async () => {
         const { env: e } = switchedMachine(`o2b-mcp-switched-sweep-${shape}-${reach}-`);
-        const server = new MCPServer({ vault: e.vault, configPath: e.configPath }, { reach });
+        const workspaceDir = repository(join(dirname(e.vault), "alpha"));
+        const server = new MCPServer(
+          { vault: e.vault, configPath: e.configPath },
+          { reach, workspaceDir },
+        );
         cutOff(e.vault);
-        // A scratchpad with content, written while the vault is gone, so the
-        // read below hands out stored text.
+        // A note with content, written while the vault is gone, so the read
+        // below hands out stored text.
         if (reach === "remote") {
-          // Below local reach the pinned register is `shared` (change
-          // `lane-reach-residuals`, requirement "A machine register and the
-          // receipt ledger follow the lane rule below local reach"): the
-          // remote caller's own text, written before the `private` register
-          // holds a record, lands there and is what its read below hands out.
-          const shared = await call(server, "brain_pinned_context", {
+          // A remote caller names no folder of this machine, so it has no
+          // project and no note of one: its write is refused.
+          const refused = await request(server, "brain_pinned_context", {
             operation: "write",
             content: "Heron rota.",
           });
-          expect(errorCode(shared)).toBeNull();
+          expect(refused.error?.data?.code).toBe("no_project");
         }
         const local = new MCPServer(
           { vault: e.vault, configPath: e.configPath },
-          { reach: "local" },
+          { reach: "local", workspaceDir },
         );
         await call(local, "brain_pinned_context", {
           operation: "write",
@@ -285,20 +288,14 @@ for (const { shape, skip, cutOff } of UNREACHABLE)
         expect(text(scoped.result!)).toContain(RULE);
         const pinned = text(await call(server, "brain_pinned_context", { operation: "read" }));
         if (reach === "remote") {
-          // The remote read answers the `shared` register, and names
-          // nothing of the pin the local writer put into `private`, in the
-          // scratchpad or in the session context that embeds it; a local
-          // read still returns that pin.
-          expect(pinned).toContain("Heron rota.");
-          expect(pinned).toContain("store:shared/pinned");
+          // The remote read names nothing of the note the local writer
+          // pinned in its project, in the tool or in the session context; a
+          // local read still returns it.
           expect(pinned).not.toContain("Otter rota.");
-          expect(pinned).not.toContain("store:private/pinned");
-          expect(context).toContain("Heron rota.");
           expect(context).not.toContain("Otter rota.");
+          expect(context).toContain("unverified provenance (no derivable stamps)");
           const own = text(await call(local, "brain_pinned_context", { operation: "read" }));
           expect(own).toContain("Otter rota.");
-          // Absent provenance is fenced at remote reach, never delivered bare.
-          expect(pinned).toContain("unverified provenance (no derivable stamps)");
         } else {
           expect(pinned).toContain("Otter rota.");
         }

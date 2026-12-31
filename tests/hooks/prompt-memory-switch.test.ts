@@ -17,21 +17,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { openClaims } from "../../src/core/claims/index.ts";
-import { addPledge } from "../../src/core/commitments/pledges.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
-import { processDirsEnv } from "../../src/core/runtime/index.ts";
-import { openSearch } from "../../src/core/search/index.ts";
-import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { hookNames } from "../helpers/hook-names.ts";
-import { homeConfig } from "../helpers/link-project.ts";
-import { homeEnv } from "../helpers/platform.ts";
-import { makeConfig } from "../helpers/search-fixtures.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
+import { contextOf as laneContext, LANES, START } from "./fixtures/prompt-lanes.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -57,37 +49,13 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-/** The text one hook hands to the agent, or `null` when it says nothing. */
-async function contextOf(
+/** The text one hook hands to the agent over the vault of the test, or over `of`. */
+const contextOf = (
   hook: string,
   payload: Record<string, unknown>,
   env: Record<string, string>,
   of: string = vault,
-): Promise<string | null> {
-  const home = join(root, "home");
-  mkdirSync(home, { recursive: true });
-  const proc = Bun.spawn([process.execPath, "run", join(HOOKS_DIR, `${hook}.ts`)], {
-    cwd: home,
-    stdin: Buffer.from(JSON.stringify(payload)),
-    stdout: "pipe",
-    stderr: "ignore",
-    env: {
-      PATH: process.env["PATH"] ?? "",
-      ...homeEnv(home),
-      TMPDIR: root,
-      TEMP: root,
-      TMP: root,
-      VAULT_DIR: of,
-      OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false",
-      ...env,
-    },
-  });
-  const stdout = await new Response(proc.stdout).text();
-  expect(await proc.exited).toBe(0);
-  if (stdout.trim() === "") return null;
-  return (JSON.parse(stdout) as { hookSpecificOutput: { additionalContext: string } })
-    .hookSpecificOutput.additionalContext;
-}
+): Promise<string | null> => laneContext({ root, vault: of }, hook, payload, env);
 
 /** What the rules of the operator, the learned memory and the last dream give a session start. */
 function seedStart(withRules: boolean): void {
@@ -108,125 +76,6 @@ function seedStart(withRules: boolean): void {
     '{"phase":"started"}\n{"phase":"finalized"}\n',
   );
 }
-
-const START = { hook_event_name: "SessionStart", source: "startup", session_id: "start-1" };
-
-interface Lane {
-  readonly hook: string;
-  readonly payload: Record<string, unknown>;
-  readonly env?: Record<string, string>;
-  /** A part of what the lane says without the switch. */
-  readonly says: string;
-  readonly seed: () => void | Promise<void>;
-}
-
-const PROMPT = { hook_event_name: "UserPromptSubmit", session_id: "prompt-1" };
-
-const LANES: ReadonlyArray<Lane> = [
-  {
-    hook: "nav-inject",
-    payload: { ...PROMPT, prompt: "orient me" },
-    env: { OPEN_SECOND_BRAIN_NAV_TIER_ENABLED: "true" },
-    says: "a.md",
-    seed: async () => {
-      writeFileSync(join(vault, "a.md"), "# A\n\nSee [[b]].\n");
-      writeFileSync(join(vault, "b.md"), "# B\n\nSee [[a]].\n");
-      const dbPath = join(vault, ".open-second-brain", "brain.sqlite");
-      const { indexVault } = await openSearch().index();
-      await indexVault(makeConfig({ vault, dbPath }));
-    },
-  },
-  {
-    hook: "gap-agenda",
-    payload: START,
-    env: {
-      OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED: "true",
-      OPEN_SECOND_BRAIN_GAP_LOOP_THRESHOLD: "2",
-    },
-    says: "alpha topic",
-    seed: async () => {
-      const { emitRecallTelemetry } = await openSearch().recallTelemetry();
-      for (const day of [1, 2, 3]) {
-        emitRecallTelemetry(vault, {
-          host: "test",
-          channel: RECALL_CHANNEL.cli,
-          mode: "search",
-          status: "empty",
-          durationMs: 0,
-          resultCount: 0,
-          gaps: ["alpha topic"],
-          createdAt: `2026-05-2${day}T09:00:00.000Z`,
-        });
-      }
-      await contextOf(
-        "gap-promote",
-        { hook_event_name: "SessionEnd" },
-        { OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED: "true", OPEN_SECOND_BRAIN_GAP_LOOP_THRESHOLD: "2" },
-      );
-    },
-  },
-  {
-    hook: "log-catchup",
-    payload: START,
-    env: { OPEN_SECOND_BRAIN_LOG_CATCHUP_ENABLED: "true", VAULT_AGENT_NAME: "agent-b" },
-    says: "agent a did a thing",
-    seed: () => {
-      appendLogEvent(
-        vault,
-        {
-          timestamp: NOW.toISOString(),
-          eventType: BRAIN_LOG_EVENT_KIND.note,
-          agent: "agent-a",
-          body: { text: "agent a did a thing" },
-        },
-        { deviceId: "" },
-      );
-    },
-  },
-  {
-    hook: "counterparty-brief",
-    payload: { ...PROMPT, prompt: "meet Ada Lovelace tomorrow to plan the launch" },
-    env: { OPEN_SECOND_BRAIN_COUNTERPARTY_BRIEF_ENABLED: "true" },
-    says: "Ship the parser",
-    seed: async () => {
-      const { upsertEntity } = await openClaims().entities();
-      const config = homeConfig(join(root, "home"));
-      mkdirSync(dirname(config), { recursive: true });
-      writeFileSync(config, "counterparty_brief_triggers: meet, call\n");
-      const { entity } = upsertEntity(vault, {
-        category: "people",
-        name: "Ada Lovelace",
-        agent: "test-agent",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      });
-      mkdirSync(join(vault, "notes"));
-      writeFileSync(join(vault, "notes", "scratch.md"), "The promise was made in prose here.\n");
-      addPledge(vault, {
-        title: "Ship the parser",
-        due: "2026-06-05",
-        source: "notes/scratch.md",
-        evidence: ["The promise was made in prose here."],
-        counterparties: [entity.id],
-        agent: "test-agent",
-        now: NOW,
-      });
-    },
-  },
-  {
-    hook: "post-write-reminder",
-    payload: {
-      hook_event_name: "PostToolUse",
-      tool_name: "Write",
-      session_id: "write-1",
-      transcript_path: "/tmp/.claude/projects/x/session.jsonl",
-      tool_input: { file_path: "/tmp/x.md" },
-      tool_response: {},
-    },
-    says: "brain_",
-    seed: () => {},
-  },
-];
 
 describe("the memory of the prompt side, deferred", () => {
   test("a session start keeps the operator's rules and drops the rest; the next ordinary start still announces the digest", async () => {
@@ -296,7 +145,7 @@ describe("the memory of the prompt side, deferred", () => {
 
   for (const lane of LANES) {
     test(`${lane.hook} says nothing, and its text waits for an ordinary run`, async () => {
-      await lane.seed();
+      await lane.seed({ root, vault });
       const env = lane.env ?? {};
       expect(await contextOf(lane.hook, lane.payload, { ...env, [SWITCH]: "deferred" })).toBeNull();
       expect(await contextOf(lane.hook, lane.payload, { ...env, [SWITCH]: "on" })).toContain(
@@ -331,13 +180,18 @@ const NOT_ASKED: Readonly<Record<string, string>> = {
   "view-render": "starts a render, says nothing",
 };
 
+/** The file behind an entry that loads its work on demand, where the switch is asked. */
+const WORK_OF: Readonly<Record<string, string>> = { "subagent-inject": "lib/subagent-delivery" };
+
 describe("every hook that runs has its place in the switch", () => {
   test("it asks the switch and has a case, or it is listed with what it does", () => {
     const here = ["active-inject", "subagent-inject", ...LANES.map((lane) => lane.hook)];
     const asked = [...here, ...Object.keys(LANES_ELSEWHERE)];
     expect([...asked, ...Object.keys(NOT_ASKED)].toSorted()).toEqual(hookNames());
     const asks = (hook: string): boolean =>
-      readFileSync(join(HOOKS_DIR, `${hook}.ts`), "utf8").includes("promptMemoryDeferred(");
+      readFileSync(join(HOOKS_DIR, `${WORK_OF[hook] ?? hook}.ts`), "utf8").includes(
+        "promptMemoryDeferred(",
+      );
     expect(asked.filter((hook) => !asks(hook))).toEqual([]);
     expect(Object.keys(NOT_ASKED).filter(asks)).toEqual([]);
     for (const file of Object.values(LANES_ELSEWHERE)) {

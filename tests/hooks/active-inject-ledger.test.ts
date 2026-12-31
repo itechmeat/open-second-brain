@@ -30,8 +30,8 @@ import {
   readActiveEmittedPaths,
   readRecallInjected,
   recordRecallInjected,
-  takeRegroundPart,
 } from "../../hooks/lib/injection-ledger.ts";
+import { NO_PROJECT, takeOwnPart } from "../helpers/reground-queue.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -168,6 +168,7 @@ describe("active-inject injection ledger", () => {
         epoch: "startup:1",
         emittedPaths: ["Brain/preferences/pref-old.md"],
         regroundParts: ["[Open Second Brain context - part 2 of 2]\n\nold"],
+        regroundMarks: NO_PROJECT,
         partCeilingChars: 9000,
       }),
     ).toBe(true);
@@ -177,7 +178,7 @@ describe("active-inject injection ledger", () => {
     );
     expect(r.exit).toBe(0);
     expect(r.stdout).toBe("");
-    expect(takeRegroundPart(vault, SESSION)).toEqual({ status: "empty" });
+    expect(takeOwnPart(vault, SESSION)).toEqual({ status: "empty" });
     expect(readActiveEmittedPaths(vault, SESSION).size).toBe(0);
   });
 
@@ -207,6 +208,7 @@ describe("active-inject injection ledger", () => {
         epoch: "startup:1",
         emittedPaths: ["Brain/preferences/pref-old.md"],
         regroundParts: ["[Open Second Brain context - part 2 of 2]\n\nold"],
+        regroundMarks: NO_PROJECT,
         partCeilingChars: 9000,
       }),
     ).toBe(true);
@@ -219,7 +221,7 @@ describe("active-inject injection ledger", () => {
     expect(r.stdout).toBe("");
     expect([...readRecallInjected(vault, SESSION)]).toEqual(["k"]);
     expect([...readActiveEmittedPaths(vault, SESSION)]).toEqual(["Brain/preferences/pref-old.md"]);
-    const take = takeRegroundPart(vault, SESSION);
+    const take = takeOwnPart(vault, SESSION);
     expect(take.status).toBe("part");
     if (take.status === "part") expect(take.epoch).toBe("startup:1");
   });

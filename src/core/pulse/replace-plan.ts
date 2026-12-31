@@ -16,8 +16,11 @@
  *    answered, never the successor, never named twice in one batch. The
  *    refusals use the reasons those cases have today (`unknown-number`,
  *    the ambiguity answer, `other-project`), `invalid` for a predecessor
- *    that is no notice or that holds an answer, and `closed` for one no
- *    longer open, naming what ended it;
+ *    that is no notice or that holds an answer, and `closed` for one
+ *    another item replaced, naming it, or one an earlier change of the
+ *    batch ended. One that ended before the write without a successor (the
+ *    owner's mark) refuses nothing: once every token was checked it is
+ *    left out and named in the result (`already_ended`);
  *  - {@link replacesHint}: the fixed sentence the answer carries when a
  *    new notice meets other open notices of its project (design D9.3).
  *
@@ -72,14 +75,23 @@ type Refuse = (
 /** What a `replaces` list comes to. */
 export type ReplacePlan =
   | { readonly refusal: ChangeRefusal }
-  | { readonly refusal: null; readonly predecessors: ReadonlyArray<FoldedItem> };
+  | {
+      readonly refusal: null;
+      readonly predecessors: ReadonlyArray<FoldedItem>;
+      /** The named notices that had ended without a successor: left out of the record. */
+      readonly alreadyEnded: ReadonlyArray<FoldedItem>;
+    };
+
+/** Whether `item` ended and no other item replaced it. */
+const endedAlone = (item: FoldedItem): boolean =>
+  (item.state === "done" || item.state === "withdrawn") && item.replacedBy === null;
 
 /**
  * Resolve the `replaces` of `change` against the board as the write read
  * it (`ctx.board`, else the working copy). `successor` is the item the
  * change raises or edits: its id (`null` for a new item) and its project.
  * `ctx.replaced`, when given, holds the ids replaced by the earlier
- * changes of the batch.
+ * changes of the batch, or named by them after they had ended.
  */
 export function planReplaces(
   ctx: PlanContext,
@@ -88,10 +100,11 @@ export function planReplaces(
   successor: { readonly id: string | null; readonly project: string | null },
 ): ReplacePlan {
   const given = change["replaces"];
-  if (given === undefined) return { refusal: null, predecessors: [] };
+  if (given === undefined) return { refusal: null, predecessors: [], alreadyEnded: [] };
   const board = ctx.board ?? ctx.view;
   const index = buildSpellingIndex(board);
   const predecessors: FoldedItem[] = [];
+  const alreadyEnded: FoldedItem[] = [];
   const seen = new Set<string>();
   for (const token of given as ReadonlyArray<unknown>) {
     const text = String(token);
@@ -139,6 +152,11 @@ export function planReplaces(
         `${text} holds an answer of the owner: act on it and close it, do not replace it.`,
         "replaces",
       );
+    seen.add(item.id);
+    if (endedAlone(item) && endedAlone(current)) {
+      alreadyEnded.push(item);
+      continue;
+    }
     if (item.state !== "open" || current.state !== "open") {
       const closed = item.state !== "open" ? item : current;
       const by =
@@ -151,10 +169,9 @@ export function planReplaces(
         "replaces",
       );
     }
-    seen.add(item.id);
     predecessors.push(item);
   }
-  return { refusal: null, predecessors };
+  return { refusal: null, predecessors, alreadyEnded };
 }
 
 /** Maximum tokens carried in `hint_tokens` (design D9.3 point 4). */

@@ -33,7 +33,7 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   removal: 31,
   removalWorker: 43,
   report: 13,
-  rollback: 34,
+  rollback: 35,
   run: 38,
   state: 3,
   transition: 21,

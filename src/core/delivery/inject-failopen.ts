@@ -19,12 +19,14 @@
  * followed (see `readRegularFileNoFollow`).
  */
 
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../fs/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
+import { privateWithheld } from "../store/caller-reach.ts";
 
 const INJECT_CACHE_DIR = ".open-second-brain";
 const INJECT_CACHE_SUBDIR = "inject-cache";
@@ -40,6 +42,27 @@ function cacheRoot(vault: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** For whom a kept text was made: what its key is built from, with the caller's reach. */
+export interface CopyReceiver {
+  /** The project's key, `null` outside every project, `undefined` when it is not known. */
+  readonly project: string | null | undefined;
+  readonly receiver: string;
+  /** The version of the choice of rules the text was made by. */
+  readonly choiceVersion: number;
+}
+
+/**
+ * The cache key of the copy of `surface` made for one receiver. A text holds
+ * what was chosen for its project, its receiver, its reach and by one version
+ * of the choice, so each has a copy of its own and none is given to another.
+ */
+export function injectCopyKey(surface: string, copy: CopyReceiver): string {
+  const project = copy.project === undefined ? "unknown" : [copy.project];
+  const reach = privateWithheld() ? "remote" : "local";
+  const marks = JSON.stringify([copy.choiceVersion, copy.receiver, reach, project]);
+  return `${surface}-${createHash("sha256").update(marks).digest("hex").slice(0, 32)}`;
 }
 
 /**

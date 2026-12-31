@@ -67,6 +67,9 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   orient: {
     "./pretool-orient.ts": ["decideOrient"],
   },
+  headless: {
+    "./headless-hosts.ts": ["HEADLESS_HOSTS", "headlessHostOf"],
+  },
   versions: {
     "./installed-version.ts": [
       "applyingEntry",
@@ -176,6 +179,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "InstallGroups",
     "InstallGroupsOf",
     "InstallHandle",
+    "InstallHeadlessGroup",
     "InstallInstructionsGroup",
     "InstallLaunchersGroup",
     "InstallOrientGroup",

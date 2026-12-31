@@ -75,6 +75,11 @@ own `~/.aider.conf.yml` content above and below the block stays.
 
 ## Notes
 
+- `OPEN_SECOND_BRAIN_SESSION_ROLE=child`, which declares a session that works
+  for another one (`aider --message`), changes nothing in what Aider shows the
+  session: it runs no hook and no server of Open Second Brain. It holds for the
+  commands: a write of the pulse board from such a session is refused. See
+  [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
 - If you also set a project-local `read:` list elsewhere in
   `~/.aider.conf.yml`, Aider's YAML loader treats duplicate
   top-level keys as ambiguous. Merge the two `read:` lists by hand

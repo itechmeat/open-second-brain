@@ -13,11 +13,11 @@
  * reports it in `unknownProfile`, and `o2b mcp` refuses to start on it
  * (exit 2, on stdio and HTTP alike) rather than serve the full surface:
  * a typo in a profile meant to narrow an agent's tools must not widen
- * them. Hard-window profiles (`recall`, `minimal`) always retain the
+ * them. Hard-window profiles (`recall`, `minimal`, `working`) always retain the
  * `second_brain_capabilities` diagnostic, which reports every withheld
- * tool with its reason; schema hydration via `tool_hydrate` stays on
- * the `catalog` and `full` surfaces, where every catalogued tool is
- * actually callable.
+ * tool with its reason. Schema hydration via `tool_hydrate` stays on the
+ * `catalog` and `full` surfaces, where every catalogued tool is actually
+ * callable, and on `working`, whose withheld tools a shell can run.
  */
 
 import {

@@ -71,6 +71,8 @@ function hookEnv(e: StoreEnv): Record<string, string> {
     // The synchronous form prints the annotation from the Stop hook itself.
     OPEN_SECOND_BRAIN_STOP_ADVISORY_DELIVERY: "sync",
     OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "false",
+    // The quote check writes its record itself, so it can be read right after.
+    OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
   };
 }
 

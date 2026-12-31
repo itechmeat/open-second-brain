@@ -92,9 +92,7 @@ import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { withoutReferenceJudging } from "../store/reference-privacy.ts";
 import { appendRecord } from "../store/appender.ts";
 import { AUTHORITY_FIELD } from "../store-engine/index.ts";
-import { LEDGER_ROW_KIND } from "../store/constants.ts";
-import { type StoreRecord } from "../store-engine/index.ts";
-import { parseHlc } from "../store-engine/index.ts";
+import { parseHlc, type StoreRecord } from "../store-engine/index.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { clearSwitchMarker, deviceSwitchedHere } from "../store/store-only.ts";
 import { unbindVaultFromStore } from "../vault-adapter/vault-binding.ts";
@@ -120,10 +118,15 @@ import { itemRecords, migrationCatalogue, recordDestination } from "./catalogue.
 import { contentKey, fileCopyVerdicts, itemKey, itemSum, recordsSignature } from "./convert.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import {
-  EXPORTED_KINDS,
   exportFoldsKind,
+  exportsKind,
   LANE_KINDS,
   PREFERENCE_KINDS,
+  type StoreOnlyCounts,
+  StoreOnlyRecords,
+  type AbsentRecord,
+} from "./export-kinds.ts";
+import {
   exportRecords,
   type RefusedRecord,
   type BeforeReplace,
@@ -210,21 +213,12 @@ export interface RollbackHooks {
   readonly afterLastRead?: () => void;
 }
 
-export interface RollbackResult {
+export interface RollbackResult extends StoreOnlyCounts {
   readonly device: string;
   readonly restored_files: number;
   readonly restored_backups: number;
   /** Ids of the records written back this run, in fold order. */
   readonly replayed: ReadonlyArray<string>;
-  /** Records left in the store because their kind has no legacy form, by kind. */
-  readonly no_legacy_form: Readonly<Record<string, number>>;
-  /**
-   * Ledger rows written after the switch (or arrived late) that stay in the
-   * store only, by ledger: the legacy ledgers do not get them back, so the
-   * old release does not see them (idempotency receipts, continuity,
-   * truth claims). Reported as a warning.
-   */
-  readonly ledger_rows_kept: Readonly<Record<string, number>>;
   /**
    * Records not written back because a path they name leaves `Brain/` (or
    * a log timestamp is no date, a preference id no slug), with the reason:
@@ -694,7 +688,7 @@ interface ReplayPlan {
    * from the scratch, one at a time: there is one per record written
    * after the switch.
    */
-  absent(): IterableIterator<{ readonly record: StoreRecord; readonly ledger: string | null }>;
+  absent(): IterableIterator<AbsentRecord>;
   /**
    * The held records the exporters' folds need: every signal and pinned
    * context record, and the lane entry and preference records of the
@@ -781,7 +775,7 @@ function recordsToReplay(
     if (!inTree) absent.set(key, held);
   };
   let seq = 0;
-  const unseen = forEachHeldRecord(store, (_partition, record, _pending, shard) => {
+  const unseen = forEachHeldRecord(store, (partition, record, _pending, shard) => {
     seq += 1;
     const key = foldOrderKey(record, seq);
     if (exportFoldsKind(record.kind)) {
@@ -790,7 +784,7 @@ function recordsToReplay(
       else entities.set(key, JSON.stringify([entity, record]));
     }
     const ledger = shard.stream === "ledgers" ? (shard.rel.split("/")[1] ?? "unknown") : null;
-    const held = JSON.stringify([ledger, record]);
+    const held = JSON.stringify({ ledger, record, partition } satisfies AbsentRecord);
     const mark = migratedMark(record);
     if (mark !== null) {
       const own = sameJournalVault(markVault(scope, mark.vault, record), scope.vault);
@@ -805,7 +799,7 @@ function recordsToReplay(
   });
   refuseUnseen(unseen, done, deviceSwitchedHere(store, store.device));
   for (const [key, held] of unmarked.sortedEntries()) {
-    const [, record] = JSON.parse(held) as [string | null, StoreRecord];
+    const { record } = JSON.parse(held) as AbsentRecord;
     const content = contentKey(record.kind, record.body);
     const left = Number(contents.get(content) ?? "0");
     // One judged absent is in the tree's contents only once it was written back.
@@ -816,7 +810,7 @@ function recordsToReplay(
   // The folds need only the entries and preferences an absent record names.
   const named = new Set<string>();
   for (const [, held] of absent.sortedEntries()) {
-    const [, record] = JSON.parse(held) as [string | null, StoreRecord];
+    const { record } = JSON.parse(held) as AbsentRecord;
     const entity = foldEntityOf(record);
     if (entity !== null) named.add(entity);
   }
@@ -827,8 +821,7 @@ function recordsToReplay(
   return {
     *absent() {
       for (const [, held] of absent.sortedEntries()) {
-        const [ledger, record] = JSON.parse(held) as [string | null, StoreRecord];
-        yield { record, ledger };
+        yield JSON.parse(held) as AbsentRecord;
       }
     },
     folded,
@@ -1328,7 +1321,7 @@ export function rollbackMigration(
     edits = kept;
     // Read back from the scratch in fold order, one record at a time.
     function* exported(of: ReplayPlan): IterableIterator<StoreRecord> {
-      for (const { record } of of.absent()) if (EXPORTED_KINDS.has(record.kind)) yield record;
+      for (const { record } of of.absent()) if (exportsKind(record.kind)) yield record;
     }
     let lead = journal.cut ? "\n" : "";
     const journalLine = (line: string): void => {
@@ -1337,8 +1330,7 @@ export function rollbackMigration(
     };
     const refused: RefusedRecord[] = [];
     // Absent from the restored tree with no exporter: they stay in the store.
-    const noLegacy: Record<string, number> = {};
-    const ledgerKept: Record<string, number> = {};
+    const storeOnly = new StoreOnlyRecords();
     let unswitched = "";
     const writeBack = (of: ReplayPlan): void => {
       const left = exportRecords(
@@ -1361,13 +1353,10 @@ export function rollbackMigration(
         options.preferenceText,
       );
       refused.push(...left);
-      for (const { record, ledger } of of.absent()) {
-        if (EXPORTED_KINDS.has(record.kind) || record.id === unswitched) continue;
-        noLegacy[record.kind] = (noLegacy[record.kind] ?? 0) + 1;
-        if (record.kind === LEDGER_ROW_KIND) {
-          const name = ledger ?? "unknown";
-          ledgerKept[name] = (ledgerKept[name] ?? 0) + 1;
-        }
+      for (const absent of of.absent()) {
+        const { kind, id } = absent.record;
+        if (exportsKind(kind) || id === unswitched) continue;
+        storeOnly.add(absent);
       }
     };
     writeBack(plan);
@@ -1442,8 +1431,7 @@ export function rollbackMigration(
       restored_files: state.restored_files,
       restored_backups: state.restored_backups,
       replayed,
-      no_legacy_form: noLegacy,
-      ledger_rows_kept: ledgerKept,
+      ...storeOnly.counts(),
       refused,
       unswitched,
       device_tokens_aside: tokensAside,

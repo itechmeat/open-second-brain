@@ -785,6 +785,12 @@ export interface PulseResult {
    */
   readonly kind?: PulseItemKind;
   readonly state?: PulseState;
+  /**
+   * The tokens of its `replaces` whose notices had ended without a
+   * successor, by the owner's mark for one: left out of the replacement,
+   * and unchanged. Absent when there are none.
+   */
+  readonly already_ended?: ReadonlyArray<string>;
 }
 
 /** What the page names of one outdated server besides its versions. */

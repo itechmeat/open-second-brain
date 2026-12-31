@@ -71,6 +71,20 @@ zcode -p "Call second_brain_status on the open-second-brain MCP server and repor
 The answer names the vault from step 2. ZCode exposes the tools as
 `mcp__open-second-brain__<tool>` and `mcp__open-second-brain-writer__<tool>`.
 
+## A session that works for another one
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child zcode -p "<task>" --mode <mode>
+```
+
+A session that starts the ZCode CLI headless to work for it sets the variable.
+ZCode starts its servers with the environment it was started with, so they
+offer the session only the tools for looking something up, with a short
+instruction text that sends its outcomes into its report. Without the variable
+it is a main session. Whoever starts it arranges a reader for its report. The
+whole list, and the cases nothing covers:
+[Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
+
 ## Plugin marketplace
 
 ZCode can also install this repository as a plugin from its marketplace.

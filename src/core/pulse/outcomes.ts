@@ -210,6 +210,23 @@ function resolveItem(
 
 const isClosed = (item: FoldedItem): boolean => item.state === "done" || item.state === "withdrawn";
 
+/**
+ * Why an ended item takes no edit, close or withdrawal: how it ended,
+ * and the two ways on. A bare "reopen it" sent agents to reopen what the
+ * owner had ended when they only had news of the same subject.
+ */
+function endedMessage(view: PulseFold, item: FoldedItem): string {
+  const successor = item.replacedBy === null ? undefined : view.items.get(item.replacedBy);
+  const how =
+    successor !== undefined
+      ? `was replaced by ${successor.number}`
+      : `is ${item.state}${item.close?.authority === "human" ? ", ended by the owner" : ""}`;
+  return (
+    `item ${item.number} ${how}. When something new happened, raise a new item; when its ` +
+    "question is open again, reopen this one with a reason."
+  );
+}
+
 /** Plan one change at `index` against the working copy. */
 export function planChange(ctx: PlanContext, change: PulseChangeInput, index: number): ChangePlan {
   const number = typeof change["number"] === "string" ? (change["number"] as string) : null;
@@ -288,7 +305,13 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
       if (plan.refusal !== null) return plan;
       const replaced = plan.predecessors;
       if (Object.keys(fields).length === 0 && replaced.length === 0) {
-        return { refusal: null, outcome: "already_recorded", number: same.number, records: [] };
+        return {
+          refusal: null,
+          outcome: "already_recorded",
+          number: same.number,
+          records: [],
+          ...endedField(plan.alreadyEnded),
+        };
       }
       return {
         refusal: null,
@@ -305,6 +328,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
           }),
         ],
         ...(replaced.length > 0 ? { replaces: replaced } : {}),
+        ...endedField(plan.alreadyEnded),
       };
     }
   } else {
@@ -316,7 +340,13 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
       if (plan.refusal !== null) return plan;
       const replaced = plan.predecessors;
       if (replaced.length === 0) {
-        return { refusal: null, outcome: "already_recorded", number: same.number, records: [] };
+        return {
+          refusal: null,
+          outcome: "already_recorded",
+          number: same.number,
+          records: [],
+          ...endedField(plan.alreadyEnded),
+        };
       }
       return {
         refusal: null,
@@ -333,6 +363,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
           }),
         ],
         replaces: replaced,
+        ...endedField(plan.alreadyEnded),
       };
     }
   }
@@ -359,6 +390,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
       },
     ],
     ...(plan.predecessors.length > 0 ? { replaces: plan.predecessors } : {}),
+    ...endedField(plan.alreadyEnded),
   };
 }
 
@@ -391,6 +423,12 @@ const seesOf = (item: FoldedItem): string | null =>
 /** The `replaces` field of a record when the change replaces notices, else nothing. */
 const replacesField = (predecessors: ReadonlyArray<FoldedItem>): Record<string, unknown> =>
   predecessors.length > 0 ? { replaces: predecessors.map((p) => p.id) } : {};
+
+/** The plan field of the notices `replaces` named that had already ended, when there are any. */
+const endedField = (
+  alreadyEnded: ReadonlyArray<FoldedItem>,
+): { readonly alreadyEnded?: ReadonlyArray<FoldedItem> } =>
+  alreadyEnded.length > 0 ? { alreadyEnded } : {};
 
 /** The fields of `next` that differ from `current`. */
 function changedFields(current: ItemFields, next: Partial<ItemFields>): Record<string, unknown> {
@@ -475,14 +513,14 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
       // A retry that changes nothing is already recorded, even on a closed item (as before D9).
       if (Object.keys(fields).length === 0 && change["replaces"] === undefined)
         return ok("already_recorded");
-      if (isClosed(item))
-        return refuse("closed", `item ${shown} is ${item.state}; reopen it with a reason first`);
+      if (isClosed(item)) return refuse("closed", endedMessage(ctx.view, item));
       // The item is the successor of the `replaces` it carries (design D9.1); an edit that
       // replaces need not set a field.
       const plan = planReplaces(ctx, change, refuse, { id: item.id, project: item.project });
       if (plan.refusal !== null) return plan;
       const replaced = plan.predecessors;
-      if (Object.keys(fields).length === 0 && replaced.length === 0) return ok("already_recorded");
+      if (Object.keys(fields).length === 0 && replaced.length === 0)
+        return { ...ok("already_recorded"), ...endedField(plan.alreadyEnded) };
       return {
         ...ok("recorded", [
           transition(ctx, item.id, "edited", {
@@ -494,6 +532,7 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
           }),
         ]),
         ...(replaced.length > 0 ? { replaces: replaced } : {}),
+        ...endedField(plan.alreadyEnded),
       };
     }
     case "close":
@@ -501,7 +540,7 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
       const state = change.action === "close" ? "done" : "withdrawn";
       if (item.state === state) return ok("already_recorded");
       if (isClosed(item) && ctx.authority === "agent") {
-        return refuse("closed", `item ${shown} is ${item.state}; reopen it with a reason first`);
+        return refuse("closed", endedMessage(ctx.view, item));
       }
       // Judged last: only the owner ends a notice (design D4 of change pulse-notices).
       if (ctx.authority === "agent") {

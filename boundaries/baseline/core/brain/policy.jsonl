@@ -5,7 +5,6 @@
 {"rule":"D1","file":"scripts/feature-catalog.ts","target":"src/core/brain/policy/settings-keys.ts"}
 {"rule":"D1","file":"scripts/feature-catalog.ts","target":"src/core/brain/policy/settings-names.ts"}
 {"rule":"D1","file":"scripts/feature-catalog.ts","target":"src/core/brain/policy/validate.ts"}
-{"rule":"D1","file":"scripts/measure-token-surface.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"scripts/store-golden.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"tests/cli/advisory-rail.test.ts","target":"src/core/brain/policy/signals/registry.ts"}
 {"rule":"D1","file":"tests/cli/brain-architect-progress.test.ts","target":"src/core/brain/policy/safeguard.ts"}

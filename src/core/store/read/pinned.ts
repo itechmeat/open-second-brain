@@ -1,7 +1,9 @@
 /**
- * Read facade for pinned context (design D4, D14, task 2.10): the pinned
+ * Read facade for the shared pinned context of an earlier version, which
+ * this one neither writes nor delivers (change lighter-faster-context,
+ * design D14; before it design D4, D14, task 2.10): the pinned
  * register on a store-only machine, `Brain/pinned.md` on an unswitched
- * one, in the shape `readPinnedContext` returns minus its path.
+ * one, as its text.
  *
  * The two partition registers are not merged (FORMAT.md, "Pinned
  * context"): a machine that holds `private` writes its pinned context

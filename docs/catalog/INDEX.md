@@ -29,7 +29,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 ## delivery - Context delivery (delivery.json)
 
 - `active-preferences` — Sessions start with confirmed rules, recent retirements, topic heads and pinned context; subagents skip the last two. | kw: memory injection, custom instructions, session bootstrap, system prompt, provenance trust ordering
-- `pinned-context` — A current-task scratchpad that survives context rotation and never becomes a preference. | kw: working memory, scratchpad, memory block, task notes, sticky context
+- `pinned-context` — A current-task note of one project that survives context rotation, ends by itself and is no preference. | kw: working memory, scratchpad, memory block, task notes, sticky context
 - `standing-rules` — Operator-written rules, vault-wide or scoped to a project, harness or host, delivered to every session. | kw: custom instructions, system prompt, project rules, agent rules file, constitution
 - `context-packs` — Packs preference and retired-rule pages by tier and recency into a token budget, with a size report. | kw: context packing, token budget, context window management, context engineering, retrieval budget
 - `prompt-recall` [optional] — Optional hooks add a bounded recall brief per prompt or a link-graph map on a cadence; a warm session cache. | kw: proactive recall, automatic retrieval, prompt augmentation, retrieval-augmented generation, context injection

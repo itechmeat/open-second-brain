@@ -127,6 +127,7 @@ describe("active-inject on a store-only machine", () => {
     const first = await runHook(e);
     expect(first.context).toContain("principle alpha");
     expect(first.counters.log.storeReads).toBe(1);
+    // The dream digest notice, the active and the lessons digests share it.
     expect(first.counters.log.cacheHits).toBeGreaterThanOrEqual(2);
   });
 
@@ -151,7 +152,8 @@ describe("active-inject on a store-only machine", () => {
         timestamp: "2026-11-04T08:00:00Z",
       });
     }
-    // The second start verifies the notes, the third trusts them.
+    // The second start verifies the notes, once for all its readers; the
+    // third trusts them.
     const second = await runHook(e);
     const third = await runHook(e);
     expect(second.counters.parsedNotes).toBe(5);

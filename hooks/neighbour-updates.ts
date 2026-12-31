@@ -73,6 +73,7 @@ import { inspectStore } from "../src/core/store/store-inspect.ts";
 import { resolveConfiguredStoreRoot } from "../src/core/store/store-paths.ts";
 import { Database } from "bun:sqlite";
 import { readTopicsOf } from "../src/core/topics/read.ts";
+import { childSession } from "./lib/child-session.ts";
 import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookStamp, updateHookState } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -104,6 +105,7 @@ async function main(): Promise<void> {
   const startedAt = Date.now();
   try {
     if (!resolveNeighbourUpdatesEnabled() || promptMemoryDeferred()) return;
+    if ((await childSession()) !== null) return;
     const target = resolveHookTarget();
     if (target === null) return;
 

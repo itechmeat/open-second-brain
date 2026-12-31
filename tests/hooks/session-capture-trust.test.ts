@@ -198,7 +198,11 @@ describe("answer-quote-check trusts the verified-prefix memory", () => {
 
   test("the second run on a store trusts the lines the first verified, with the same output", async () => {
     storeEnvWithContinuityRecords("o2b-quote-trust-");
-    const hookEnv = { OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true" };
+    const hookEnv = {
+      OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true",
+      // The hook that writes its record itself; a worker does it otherwise.
+      OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
+    };
     const first = await runHook(QUOTE_CHECK, stopPayload(), hookEnv);
     expect(first.exit).toBe(0);
     expect(first.stderr).toBe("");

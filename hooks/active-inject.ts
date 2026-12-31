@@ -74,13 +74,11 @@ import {
 import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
-import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
 import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
-import { BRAIN_LOG_EVENT_KIND, TRANSPORT_REACH } from "../src/core/paths/index.ts";
-import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../src/core/paths/index.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { loadInjectContextFailOpen } from "../src/core/delivery/inject-failopen.ts";
-import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
+import { injectCopyKey, loadInjectContextFailOpen } from "../src/core/delivery/inject-failopen.ts";
+import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { asHookPayload, readHookInput, type HookPayloadBase } from "./lib/stdin.ts";
 import {
@@ -95,16 +93,13 @@ import {
   renderStandingBlock,
   type InjectionMeter,
 } from "./lib/standing-block.ts";
-import { buildAgentContextBlocks, buildPulseBlock } from "./lib/agent-context-blocks.ts";
 import { deliveryWithoutBoard, receiptWithoutBoard } from "./lib/board-receipt.ts";
 import {
   blocksForDelivery,
   boardPayloadParts,
   recordNoticeDelivered,
-  sessionStartBoard,
 } from "./lib/board-session.ts";
 import {
-  agentContextLimits,
   assembleActiveContext,
   BLOCK_SEPARATOR,
   createInjectionMeter,
@@ -113,12 +108,18 @@ import {
   renderScopedBlock,
   resolveInjectionLimits,
   scopedSectionCap,
+  separated,
   SOURCE_ACTIVE_BODY,
   SOURCE_DIGEST_CUT_NOTE,
   SOURCE_LESSONS_BODY,
-  SOURCE_SESSION_NOTICES,
 } from "./lib/active-context.ts";
+import { childSession } from "./lib/child-session.ts";
+import { assertSameProject, certainRegroundMarks } from "./lib/reground-marks.ts";
+import type { RegroundMarks } from "./lib/reground-queue.ts";
+import { rulesForReader } from "./lib/rules-for-reader.ts";
+import { mainSessionLanes, NO_LANES } from "./lib/start-lanes.ts";
 import { pruneHookStateFiles } from "./lib/session-state.ts";
+import { unlinkedPointerMessage } from "./lib/unlinked-pointer.ts";
 import { startPulseWatchAtSessionStart } from "./lib/pulse-watch-start.ts";
 import {
   outdatedLineReserve,
@@ -150,20 +151,17 @@ import {
 } from "./lib/host-context-ceiling.ts";
 import {
   DIGEST_CUT_NOTE_RESERVE,
-  type DigestCut,
-  parseDigestCuts,
+  DIGEST_CUT_NOTE_SHORT_RESERVE,
+  HOST_CUT_POINTER,
+  parseMemorySnapshot,
   renderDigestCutNote,
+  serializeMemorySnapshot,
 } from "../src/core/delivery/agent-context/digest-cut-note.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
-import {
-  machinePlace,
-  promptMemoryDeferred,
-  resolveAgentName,
-  unlinkedPointerNotice,
-} from "../src/core/config.ts";
+import { machinePlace, promptMemoryDeferred, resolveAgentName } from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/index.ts";
 import { processDirsEnv } from "../src/core/runtime/index.ts";
 
@@ -188,23 +186,6 @@ function ruleSubjectNotices(
     ];
   } catch {
     return [];
-  }
-}
-
-/**
- * What the host shows its user at a session start when the project's own
- * link to a brain is not followed (`unlinkedPointerNotice`): Claude Code and
- * Codex show `systemMessage` to the person and keep it from the model, so
- * only they are handed it. Said once per link; empty on any failure.
- */
-function unlinkedPointerMessage(payload: unknown): { systemMessage?: string } {
-  try {
-    const runtime = detectHookRuntime(payload);
-    if (runtime !== "claudecode" && runtime !== "codex") return {};
-    const line = unlinkedPointerNotice(defaultConfigPath(), process.cwd());
-    return line === null ? {} : { systemMessage: `Open Second Brain: ${line}` };
-  } catch {
-    return {};
   }
 }
 
@@ -317,6 +298,16 @@ async function main(): Promise<void> {
     // and echoes the full payload back as a validation error - the
     // post-compaction path is the SessionStart `compact` matcher.
     if (!isContextEventName(hookEventName)) return;
+
+    // A compaction inside a sub-agent arrives as a session start that names
+    // the sub-agent (design D7). It gets the text of its start, and nothing
+    // of the main session is touched: no epoch, no receipt, no notice shown.
+    // `agent_type` alone marks no sub-agent (see `subagent-inject`).
+    if (typeof payload.agent_id === "string" && payload.agent_id.length > 0) {
+      const { deliverToSubagent } = await import("./lib/subagent-delivery.ts");
+      await deliverToSubagent({ ...payload, hook_event_name: hookEventName }, payload.agent_id);
+      return;
+    }
 
     // Keep the launcher of a plugin-cache install on SessionStart only
     // (design D2.5, D2.9): move its pointer under the rule of a session
@@ -431,20 +422,29 @@ async function main(): Promise<void> {
       target.unreachable,
     );
 
-    // The scoped operator rules for the project this session runs in (the
-    // payload's `cwd`, else this process's) and for this device. Outside
-    // the fail-open boundary and never cached, like the constitution; but
-    // CHARGED: its length comes off the budget the memory body gets, and
-    // the whole block - header and notices included - fits that budget:
-    // the cap over its sections is what is left once they are reserved.
     const workspaceDir =
       typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
+    // Whose text the parts that wait are is settled before anything of a project is
+    // read; where that is not certain, or the rules go out alone, there is one part.
+    const startsEpoch = hookEventName === "SessionStart";
+    const rulesAlone = promptMemoryDeferred();
+    const child = rulesAlone ? null : await childSession();
+    const marks =
+      startsEpoch && !rulesAlone && child === null && regroundSplitApplies(payload)
+        ? certainRegroundMarks(workspaceDir, vault)
+        : null;
+    const splits = marks !== null;
+    // The scoped operator rules for the project this session runs in (the
+    // payload's `cwd`, else this process's) and for this device. Outside the
+    // fail-open boundary and never cached, like the constitution; but CHARGED:
+    // its length comes off the budget the memory body gets, and the whole block with
+    // header and notices fits that budget: the cap over its sections is the rest.
     const scopedBlock = renderScopedBlock(vault, workspaceDir, scopedSectionCap(limits), meter);
 
     // Without memory in the prompt (`promptMemoryDeferred`) the operator's
     // rules go out alone. Nothing else is rendered, and nothing is marked
     // delivered, so the next ordinary session still shows its notices.
-    if (promptMemoryDeferred()) {
+    if (rulesAlone) {
       unshowDayNote("");
       await deliverRulesAlone({
         vault,
@@ -457,45 +457,13 @@ async function main(): Promise<void> {
       });
       return;
     }
-    // The topic heads and pinned context of this session (task 4.2): both
-    // charged against the injection budget, between the scoped rules and
-    // the memory context. Fail-open: without a store, a project, topics
-    // or pinned context the digest is byte-identical to before.
     // The host takes at most HOST_CONTEXT_CEILING_CHARS of context from one
     // hook (hooks/lib/host-context-ceiling.ts), so everything this run
-    // emits - the operator's rules, the topic heads, the pinned context,
-    // the notices and both memory bodies - shares that one ceiling. Only a
-    // payload the re-delivery lane will split may run past it: each part
-    // fits its own ceiling there.
-    const startsEpoch = hookEventName === "SessionStart";
-    const splits = startsEpoch && regroundSplitApplies(payload);
-    // This device's board, read once and only where the notice or the block can show it.
-    const startBoard = startsEpoch
-      ? await sessionStartBoard(vault, await boardStoreSource(target.config?.path))
-      : null;
-    const sessionBoard = startBoard?.board;
-    const pendingDigest = startsEpoch
-      ? pendingDreamDigest(vault, undefined, TRANSPORT_REACH.local, sessionBoard)
-      : null;
-    const dayNotice =
-      dayNote === null
-        ? []
-        : [{ code: DREAM_DAY_NOTICE_CODE, severity: "info" as const, message: dayNote }];
-    // Whom the rules are about (change about-me): at a session start, the
-    // rules that await classification and this agent's strikes, from the
-    // small summary the nightly pass keeps; never a read of the store.
-    const ruleNotice = startsEpoch ? ruleSubjectNotices(target.config?.path) : [];
-    const renderNotices = (withDigest: boolean): string => {
-      const notices = [
-        ...(withDigest && pendingDigest !== null
-          ? [{ code: "dream-digest", severity: "info" as const, message: pendingDigest.text }]
-          : []),
-        ...dayNotice,
-        ...ruleNotice,
-      ];
-      return notices.length === 0 ? "" : renderRuntimeNotices(notices);
-    };
-    const candidateDigestBlock = renderNotices(true);
+    // emits - the operator's rules, the lanes of the session, the notices
+    // and both memory bodies - shares that one ceiling. Only a payload the
+    // re-delivery lane will split may run past it: each part fits its own
+    // ceiling there. A declared child (design D8) gets the rules under the
+    // line that says who reads its report, in one part, and no other lane.
     // The payload ends in one note for every lane the budgets cut
     // (src/core/delivery/agent-context/digest-cut-note.ts). Its room comes off the
     // ceiling before any lane is sized, so the lanes fill what is left
@@ -505,75 +473,51 @@ async function main(): Promise<void> {
     // or UTF-8 bytes for Codex, whose cap counts bytes (the note is ASCII,
     // so its length is its measure in both).
     const measure = hostMeasureFor(detectHookRuntime(payload));
-    const ceiling =
-      HOST_CONTEXT_CEILING_CHARS -
-      separated(DIGEST_CUT_NOTE_RESERVE) -
-      outdatedLineReserve(outdatedLine, measure);
-    const hostRoom = splits ? null : Math.max(0, ceiling - separated(measure(standingBlock)));
-    const fits = (block: string): boolean =>
-      block.length > 0 &&
-      separated(measure(joinBlocks([standingBlock, block]))) <= ceiling &&
-      (hostRoom === null || separated(measure(block)) <= hostRoom);
-    // The digest and the day note share one notices block; a digest too
-    // long for the room left still lets the one-line note through.
-    const noteOnlyBlock = renderNotices(false);
-    const digestBlock = fits(candidateDigestBlock)
-      ? candidateDigestBlock
-      : fits(noteOnlyBlock)
-        ? noteOnlyBlock
-        : "";
-    if (digestBlock.length > 0) {
-      meter.sources.unshift({
-        // Its own id: this block rides the payload beside the memory
-        // context, not inside it, so it is not one of the memory
-        // sub-bodies the injection ledger's attribution joins over.
-        name: SOURCE_SESSION_NOTICES,
-        text: digestBlock,
-        lane: LANE_UNBUDGETED,
-        outsideBoundary: false,
-      });
-    }
-    // The pulse block of the session's group (design D11): delivered
-    // only when it fits beside the standing rules, the scoped rules and the
-    // notices under the ceiling, and charged before the heads and the
-    // pinned context are sized, so they shrink to make room for it.
-    const pulseCandidate = await buildPulseBlock({ vault, workspaceDir, measure });
-    const pulseBlock =
-      pulseCandidate.length > 0 &&
-      (hostRoom === null ||
-        separated(measure(joinBlocks([standingBlock, scopedBlock, digestBlock, pulseCandidate]))) <=
-          ceiling)
-        ? pulseCandidate
-        : "";
-    if (pulseBlock.length > 0) {
-      meter.sources.push({
-        name: "pulse-board",
-        text: pulseBlock,
-        lane: LANE_BUDGETED,
-        outsideBoundary: false,
-      });
-    }
-    // The head_select wait ends at half the ceiling, so the memory
-    // context and the output still fit before the ceiling exits. Measured
-    // here, after the pulse block (which opens the store and may wait
-    // for its refresh lock), so the wait is what is really left.
-    const remainingMs = decisionWaitMs(resolveHookCeilingMs(), Date.now() - hookStartedAtMs);
-    const agentBlocks = await buildAgentContextBlocks({
-      vault,
-      workspaceDir,
-      limits: agentContextLimits(
-        limits,
-        scopedBlock.length + pulseBlock.length + digestBlock.length,
-        hostRoom,
-      ),
-      meter,
-      remainingMs,
-      measure,
-      ...(sessionBoard !== undefined ? { board: sessionBoard } : {}),
-    });
-    const headsBlock = agentBlocks.headsBlock;
-    const pinnedBlock = agentBlocks.pinnedBlock;
-    const boardBlock = agentBlocks.boardBlock;
+    const hostCeiling = HOST_CONTEXT_CEILING_CHARS - outdatedLineReserve(outdatedLine, measure);
+    const roomyCeiling = hostCeiling - separated(DIGEST_CUT_NOTE_RESERVE);
+    const opening = joinBlocks([child?.REPORTING_LINE ?? "", standingBlock]);
+    // The topic heads and pinned context of this session (task 4.2) are
+    // charged against the injection budget, between the scoped rules and
+    // the memory context, as is the pulse block before them. Fail-open:
+    // without a store, a project, topics or pinned context the digest is
+    // byte-identical to before.
+    const {
+      digestBlock,
+      noteOnlyBlock,
+      pulseBlock,
+      headsBlock,
+      pinnedBlock,
+      boardBlock,
+      ceiling,
+      pendingDigest,
+      startBoard,
+    } =
+      child !== null
+        ? { ...NO_LANES, ceiling: roomyCeiling }
+        : await mainSessionLanes({
+            vault,
+            workspaceDir,
+            startsEpoch,
+            startedAtMs: hookStartedAtMs,
+            limits,
+            meter,
+            measure,
+            ceiling: roomyCeiling,
+            tightCeiling: hostCeiling - separated(DIGEST_CUT_NOTE_SHORT_RESERVE),
+            splits,
+            opening,
+            scopedBlock,
+            boardStore: () => boardStoreSource(target.config?.path),
+            notices: [
+              ...(dayNote === null
+                ? []
+                : [{ code: DREAM_DAY_NOTICE_CODE, severity: "info" as const, message: dayNote }]),
+              // Whom the rules are about (change about-me): at a session start,
+              // the rules that await classification and this agent's strikes, from
+              // the small summary the nightly pass keeps; never a read of the store.
+              ...(startsEpoch ? ruleSubjectNotices(target.config?.path) : []),
+            ],
+          });
     const memoryBudget = Math.max(
       0,
       limits.injectBudgetChars -
@@ -585,26 +529,18 @@ async function main(): Promise<void> {
         digestBlock.length,
     );
     // What the blocks ahead of the memory context leave of the ceiling.
-    const memoryRoom =
-      hostRoom === null
-        ? undefined
-        : Math.max(
-            0,
-            ceiling -
-              separated(
-                measure(
-                  joinBlocks([
-                    standingBlock,
-                    scopedBlock,
-                    pulseBlock,
-                    headsBlock,
-                    pinnedBlock,
-                    boardBlock,
-                    digestBlock,
-                  ]),
-                ),
-              ),
-          );
+    const ahead = [
+      opening,
+      scopedBlock,
+      pulseBlock,
+      headsBlock,
+      pinnedBlock,
+      boardBlock,
+      digestBlock,
+    ];
+    const memoryRoom = splits
+      ? undefined
+      : Math.max(0, ceiling - separated(measure(joinBlocks(ahead))));
 
     // Fail-open context load: assemble the injected body inside a guard that
     // degrades to the last-good cache (or empty) on any error, never emitting
@@ -620,9 +556,11 @@ async function main(): Promise<void> {
       .groups("deadEnds");
     const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } =
       await (await import("../src/core/search/index.ts")).openSearch().groups("config", "progress");
+    const receiver = child === null ? "main" : "child";
+    const { chooseRules, copy } = await rulesForReader(vault, workspaceDir, receiver);
     const loadedMemory = await loadInjectContextFailOpen({
       vault,
-      key: "active",
+      key: injectCopyKey("active", copy),
       assemble: () => {
         const context = assembleActiveContext(
           vault,
@@ -630,17 +568,16 @@ async function main(): Promise<void> {
           meter,
           {
             listDeadEnds,
+            chooseRules,
             searchOperations,
-            startsSession: hookEventName === "SessionStart",
+            startsSession: startsEpoch && child === null,
             ...(memoryRoom !== undefined ? { roomChars: memoryRoom, measure } : {}),
             ...(target.missing !== undefined ? { missing: target.missing } : {}),
           },
           { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
         );
         const cuts = meter.cuts.filter((cut) => cut.source !== "pinned-context");
-        return context.length === 0 && cuts.length === 0
-          ? ""
-          : JSON.stringify({ version: 1, context, cuts });
+        return serializeMemorySnapshot({ context, cuts, leftOut: meter.leftOut });
       },
       audit: (degradedSource) =>
         auditHook(vault, "inject_failopen_degraded", {
@@ -660,7 +597,11 @@ async function main(): Promise<void> {
     // cut is always this run's.
     const pinnedCuts = meter.cuts.filter((cut) => cut.source === "pinned-context");
     const memoryCuts = snapshot?.cuts ?? [];
-    const cutNote = renderDigestCutNote([...pinnedCuts, ...memoryCuts]);
+    const noteRoom = splits
+      ? undefined
+      : hostCeiling - separated(measure(joinBlocks([...ahead, memoryContext])));
+    const cuts = [...pinnedCuts, ...memoryCuts];
+    const cutNote = renderDigestCutNote(cuts, snapshot?.leftOut, noteRoom, receiver);
     if (cutNote.length > 0) {
       meter.sources.push({
         name: SOURCE_DIGEST_CUT_NOTE,
@@ -676,20 +617,10 @@ async function main(): Promise<void> {
       digest: pendingDigest,
     });
     // No board content in a part the re-delivery lane keeps (hooks/lib/board-session.ts).
-    const built = [
-      standingBlock,
-      scopedBlock,
-      pulseBlock,
-      headsBlock,
-      pinnedBlock,
-      boardBlock,
-      digestBlock,
-      memoryContext,
-      cutNote,
-    ];
+    const built = [...ahead, memoryContext, cutNote];
     const blocks = blocksForDelivery(built, boardParts, (planned) =>
-      startsEpoch
-        ? planDelivery(payload, planned, joinBlocks(planned), measure).parts
+      startsEpoch && child === null
+        ? planDelivery(payload, splits, planned, joinBlocks(planned), measure).parts
         : [joinBlocks(planned)],
     );
     const context = joinBlocks(blocks);
@@ -700,6 +631,7 @@ async function main(): Promise<void> {
     // injects unsplit and leaves the ledger alone.
     const epochInput: RecordInjectionEpochInput = {
       sessionId: payload.session_id,
+      ...(marks !== null ? { queue: { marks, workspaceDir } } : {}),
       quoteCheckReads: startsEpoch ? await ledgerSettingReads() : null,
       startSource: payload.source,
       loaderSource: source,
@@ -729,8 +661,8 @@ async function main(): Promise<void> {
     // to the ledger BEFORE stdout: if the queue cannot be written, parts
     // 2..n would be lost, so the hook emits the whole payload instead.
     let delivery: Delivery = fitDelivery(
-      startsEpoch
-        ? planDelivery(payload, blocks, context, measure)
+      startsEpoch && child === null
+        ? planDelivery(payload, splits, blocks, context, measure)
         : { parts: [context], partsDropped: 0, droppedChars: 0, partCeilingChars: 0, meter: null },
       context,
       measure,
@@ -777,8 +709,9 @@ async function main(): Promise<void> {
         deliveryWithoutBoard(delivery, boardParts),
       );
     }
+    // Scope files of long-gone sessions, once per new session that uses the ledger.
     if (ledgerWritten === true && startSourceOf(payload.source) === "startup") {
-      pruneHookStateFilesSafe(vault);
+      pruneHookStateFiles(vault);
     }
 
     // Measure LAST, so the injected context is already on stdout before the
@@ -855,7 +788,7 @@ async function deliverRulesAlone(rules: {
     delivery,
   );
   if (ledgerWritten && startSourceOf(payload.source) === "startup") {
-    pruneHookStateFilesSafe(vault);
+    pruneHookStateFiles(vault);
   }
 }
 
@@ -863,6 +796,8 @@ async function deliverRulesAlone(rules: {
 
 interface RecordInjectionEpochInput {
   readonly sessionId: unknown;
+  /** Whose text a queue holds, and the folder it was made in; a delivery that is never split names none. */
+  readonly queue?: { readonly marks: RegroundMarks; readonly workspaceDir: string };
   /** The reads of the quote check's modes; null for an event that starts no epoch, and when they could not be had. */
   readonly quoteCheckReads: AnswerQuoteCheckReads | null;
   /** The SessionStart `source` (startup, resume, clear, compact), when sent. */
@@ -919,6 +854,11 @@ function recordInjectionEpoch(
     if (!ledgerHasConsumer(vault, input.quoteCheckReads)) return false;
     const startSource = startSourceOf(input.startSource);
     const committed = delivery.parts.join(BLOCK_SEPARATOR);
+    const queued = delivery.parts.slice(1);
+    const { queue } = input;
+    if (queued.length > 0 && queue !== undefined) {
+      assertSameProject(queue.marks, queue.workspaceDir, vault);
+    }
     return beginInjectionEpoch(vault, input.sessionId, {
       epoch: `${startSource}:${Date.now()}`,
       emittedPaths: digestNotePaths({
@@ -927,7 +867,8 @@ function recordInjectionEpoch(
         lessonsBodyEmitted: bodyEmitted(input, SOURCE_LESSONS_BODY, delivery),
       }),
       delivered: digestDeliveredText({ emittedText: committed, sourceText: input.fullContext }),
-      regroundParts: delivery.parts.slice(1),
+      regroundParts: queued,
+      regroundMarks: queue?.marks ?? null,
       partCeilingChars: delivery.partCeilingChars,
     });
   } catch (error) {
@@ -973,19 +914,6 @@ function startSourceOf(source: unknown): string {
 }
 
 /**
- * Drop scope files of long-gone sessions. Called on a `startup` that just
- * wrote the ledger, so the sweep is paid once per new session and only by
- * installs that use the ledger.
- */
-function pruneHookStateFilesSafe(vault: string): void {
-  try {
-    pruneHookStateFiles(vault);
-  } catch {
-    // best-effort housekeeping
-  }
-}
-
-/**
  * Whether a memory sub-body reached the payload. A fresh assembly says so
  * through the meter; a body served from the last-good cache cannot be
  * attributed, so any non-empty cached memory counts as delivered - the
@@ -1010,27 +938,6 @@ function bodyEmitted(input: RecordInjectionEpochInput, name: string, delivery: D
   if (end === null) return false;
   const droppedMemoryChars = Math.max(0, delivery.droppedChars - input.tailAfterMemoryChars);
   return input.memoryContext.length - end >= droppedMemoryChars;
-}
-
-interface MemorySnapshot {
-  readonly context: string;
-  readonly cuts: DigestCut[];
-}
-
-/** Parse one atomic cache snapshot; legacy bodies cannot be paired with unrelated cuts. */
-function parseMemorySnapshot(text: string): MemorySnapshot | null {
-  try {
-    const value: unknown = JSON.parse(text);
-    if (value === null || typeof value !== "object") return null;
-    const snapshot = value as Record<string, unknown>;
-    if (snapshot["version"] !== 1 || typeof snapshot["context"] !== "string") return null;
-    if (!Array.isArray(snapshot["cuts"])) return null;
-    const cuts = parseDigestCuts(JSON.stringify(snapshot["cuts"]));
-    if (cuts.length !== snapshot["cuts"].length) return null;
-    return { context: snapshot["context"], cuts };
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -1058,7 +965,7 @@ function bodyEndInMemory(input: RecordInjectionEpochInput, name: string): number
 /** Receipt fields for the re-delivery lane, under `extra.injection`. */
 interface RegroundMeter {
   readonly utf16_chars: number;
-  /** `null` on a runtime without the `reground-deliver` carrier. */
+  /** `null` where nothing is split: a runtime without the carrier, or a project that is not certain. */
   readonly part_ceiling_chars: number | null;
   readonly parts_total: number;
   readonly parts_dropped: number;
@@ -1097,10 +1004,12 @@ interface Delivery {
  * have the carrier registered, so only they are split; every other
  * runtime, and any payload that fits the ceiling, gets the single
  * payload exactly as without this lane. A host that sends no session id
- * cannot have a queue, so it is never split either.
+ * cannot have a queue, so it is never split either, nor is a text whose
+ * project is not certain: `splits` says so ({@link regroundSplitApplies}).
  */
 function planDelivery(
   payload: HookPayloadBase,
+  splits: boolean,
   blocks: ReadonlyArray<string>,
   context: string,
   measure: HostMeasure,
@@ -1115,7 +1024,7 @@ function planDelivery(
   try {
     if (!resolveRegroundPartsEnabled()) return single;
     const runtime = detectHookRuntime(payload);
-    if ((runtime !== "claudecode" && runtime !== "codex") || !isRealSessionId(payload.session_id)) {
+    if (!splits || (runtime !== "claudecode" && runtime !== "codex")) {
       return {
         ...single,
         meter: {
@@ -1157,8 +1066,8 @@ function planDelivery(
 /**
  * Whether the re-delivery lane will split this payload when it runs past
  * the part ceiling: the lane is on, the host is one with the carrier
- * registered, and it sent a session id. The same test `planDelivery`
- * makes, asked before the assembly so the blocks are sized for it.
+ * registered, and it sent a session id. Asked before the assembly, so the
+ * blocks are sized for it.
  */
 function regroundSplitApplies(payload: HookPayloadBase): boolean {
   try {
@@ -1169,14 +1078,6 @@ function regroundSplitApplies(payload: HookPayloadBase): boolean {
     return false;
   }
 }
-
-/** `chars` plus the separator that joins one more block after them, when there are any. */
-function separated(chars: number): number {
-  return chars > 0 ? chars + BLOCK_SEPARATOR.length : 0;
-}
-
-/** Where the notice of a payload cut to the host's ceiling points. */
-const HOST_CUT_POINTER = " Call `brain_context` for the full preference set.";
 
 /**
  * The last guard: a single payload that still runs past the host's

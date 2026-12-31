@@ -175,8 +175,11 @@ describe("the hooks' shared lock budget", () => {
   test("every hook arms it before its work", () => {
     const hooks = readdirSync(HOOKS).filter((name) => name.endsWith(".ts"));
     expect(hooks.length).toBeGreaterThan(20);
+    const arms = (path: string): boolean =>
+      /\barmHookLockWait\(/.test(readFileSync(join(HOOKS, path), "utf8"));
+    // The one hook whose whole work is a file it loads on demand, and which waits for no lock itself.
     const unarmed = hooks.filter(
-      (name) => !/\barmHookLockWait\(/.test(readFileSync(join(HOOKS, name), "utf8")),
+      (name) => !arms(name === "subagent-inject.ts" ? "lib/subagent-delivery.ts" : name),
     );
     expect(unarmed).toEqual([]);
   });

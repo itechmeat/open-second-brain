@@ -168,7 +168,7 @@
       "capabilities": [
         "Serves MCP over stdio by default or Streamable HTTP on 127.0.0.1 with a Host/Origin DNS-rebinding guard",
         "`--read-only` or its variable refuses every writing call and lists only the tools that can read",
-        "Tool profiles full, writer (5 always-loaded tools), catalog, recall, minimal; an unknown profile exits 2",
+        "Tool profiles full, writer, catalog, recall, minimal, working; an unknown profile exits 2",
         "Returns the compact tool catalog or the full schemas of named tools (`tool_hydrate`)",
         "Narrows the served tools with `--allow-tool`, `--disable-tool` and `--max-tools`",
         "`second_brain_capabilities` lists available and withheld tools with reasons and the host tool-count ceiling",

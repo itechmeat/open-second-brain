@@ -2,7 +2,7 @@
  * Kernel 2: atomic multi-operation write core.
  *
  * Generalises the validate-project-commit shape of
- * {@link applyPinnedOperations} (pinned.ts) into a core that executes an
+ * {@link applyPinnedOperations} (pinned-project.ts) into a core that executes an
  * ordered list of typed write operations all-or-nothing. Every operation
  * is validated and projected against the current disk state in memory
  * FIRST; only if every operation passes does the core commit them, in

@@ -26,6 +26,7 @@
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
+import type { readContinuityCosts } from "../store/read/continuity-costs.ts";
 import type {
   DecisionCallOrigin,
   DecisionModelMode,
@@ -437,9 +438,19 @@ function noteSpend(vault: string, createdAt: string, costUsd: number): void {
   if (entry !== undefined && entry.day === createdAt.slice(0, 10)) entry.total += costUsd;
 }
 
-function readDaySpend(vault: string, now: Date): number {
+/** The reader of the store's costs, which a caller imports on demand: a command that asks for no spend loads none of it. */
+type StoredCostsReader = typeof readContinuityCosts;
+
+function readDaySpend(vault: string, now: Date, readStored?: StoredCostsReader): number {
+  const since = utcDayStart(now);
   let total = 0;
-  for (const record of listDecisionModelCalls(vault, utcDayStart(now))) {
+  // On the store: what its shards yielded before, and what was appended since.
+  const stored = readStored?.({ kind: DECISION_MODEL_CALL_KIND, since }, { vault }) ?? null;
+  if (stored !== null) {
+    for (const cost of stored) total += cost;
+    return total;
+  }
+  for (const record of listDecisionModelCalls(vault, since)) {
     const cost = record.payload["cost_usd"];
     if (typeof cost === "number" && Number.isFinite(cost) && cost > 0) total += cost;
   }
@@ -453,9 +464,16 @@ function readDaySpend(vault: string, now: Date): number {
  * process's own records are added as they are written; other processes'
  * records show up on the next reload, which keeps the gate a soft limit
  * across processes. A log that cannot be read throws, and the caller
- * decides what that means (the gate treats it as over the limit).
+ * decides what that means (the gate treats it as over the limit). With
+ * `readStored` a load reads what is new; without it, the month's whole
+ * ledger, where a shard that cannot be read adds nothing. Every caller of
+ * the product passes it.
  */
-export function todaySpendUsd(vault: string, now: Date = new Date()): number {
+export function todaySpendUsd(
+  vault: string,
+  now: Date = new Date(),
+  readStored?: StoredCostsReader,
+): number {
   const day = now.toISOString().slice(0, 10);
   const nowMs = now.getTime();
   const entry = SPEND_CACHE.get(vault);
@@ -467,7 +485,7 @@ export function todaySpendUsd(vault: string, now: Date = new Date()): number {
   ) {
     return entry.total;
   }
-  const total = readDaySpend(vault, now);
+  const total = readDaySpend(vault, now, readStored);
   SPEND_CACHE.set(vault, { day, total, loadedAtMs: nowMs });
   return total;
 }

@@ -789,7 +789,12 @@ function cacheKeysOf(
   wantSemantic = true,
 ): { readonly now: string; readonly before: string } {
   const config = makeConfig({ vault: tmp, dbPath: join(tmp, "x.sqlite"), semantic });
-  const store = { corpusGeneration: () => "1", queryCacheGet: () => null };
+  const noNotes = () => ({ query: () => ({ all: () => [] }) });
+  const store = {
+    corpusGeneration: () => "1",
+    queryCacheGet: () => null,
+    brainRecordsConnection: noNotes,
+  };
   const probe = probeQueryCache({
     store: store as unknown as Parameters<typeof probeQueryCache>[0]["store"],
     config,

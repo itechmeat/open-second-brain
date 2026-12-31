@@ -14,6 +14,7 @@ import { STORE_CATCH_UP_INTERVAL_ENV } from "../../src/core/search/brain-store/c
 import { readStoreId } from "../../src/core/store/store-inspect.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";
+import { repository } from "../helpers/pinned-note.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;
@@ -32,7 +33,7 @@ function serverWithoutVault(prefix: string): MCPServer {
   // Local reach: the stdio transport an agent on this machine uses.
   return new MCPServer(
     { vault: null, configPath: env.configPath },
-    { reach: TRANSPORT_REACH.local },
+    { reach: TRANSPORT_REACH.local, workspaceDir: repository(join(env.parent, "alpha")) },
   );
 }
 

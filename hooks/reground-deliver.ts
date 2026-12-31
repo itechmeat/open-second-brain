@@ -22,6 +22,10 @@
  * Emits only for an exact `PostToolUse` or `UserPromptSubmit`, the two
  * events registered for it: emitting under an event whose schema does not
  * accept `additionalContext` echoes the payload into a validation error.
+ * A part goes only to work in the project it was made for: an event from
+ * another project's folder leaves the queue waiting (`reground-marks.ts`). A
+ * queue an earlier version wrote names no project; it is dropped, and one
+ * line says so. A declared child session gets no part.
  * A user prompt carries a part rather than cancelling the queue - after a
  * manual `/compact` the very next event is a prompt, and cancelling there
  * would drop parts 2..n almost every time.
@@ -29,7 +33,8 @@
  * Cheap when off: the flag is checked before the vault is resolved or any
  * state is read, because this runs after every tool call on every install,
  * and the ledger, lock and audit modules are imported only after it, so a
- * default-off run never loads them.
+ * default-off run never loads them; the project of the event's folder is
+ * asked for only while a queue waits.
  * The take is try-once under the scope lock: on contention the event
  * passes silently and the next one delivers. The cursor advances before
  * the part is printed, so a crash in between loses that part and never
@@ -64,6 +69,11 @@ const HOOK_NAME = "reground-deliver";
 
 /** The events this hook is registered on; any other emits nothing. */
 const CARRIER_EVENTS: ReadonlySet<string> = new Set(["PostToolUse", "UserPromptSubmit"]);
+
+/** Said once for a queue an earlier version left; the pointer to the rules follows it. */
+const OUTDATED_LINE =
+  "[Open Second Brain] The rest of this session's start text was kept by an earlier version " +
+  "and is not delivered.";
 
 const UTF8 = new TextEncoder();
 
@@ -143,6 +153,11 @@ function firstTakeFailureOfEpoch(vault: string, sessionId: string, epoch: string
   return true;
 }
 
+function emitContext(hookEventName: string, additionalContext: string): void {
+  const out = { hookSpecificOutput: { hookEventName, additionalContext } };
+  process.stdout.write(JSON.stringify(out) + "\n");
+}
+
 async function main(): Promise<void> {
   armHookLockWait();
   let audit: HookAuditor | null = null;
@@ -171,7 +186,13 @@ async function main(): Promise<void> {
     // sends it on the main thread of a session started with `--agent`.
     if (typeof payload.agent_id === "string" && payload.agent_id.length > 0) return;
 
-    const { isRealSessionId, takeRegroundPart } = await import("./lib/injection-ledger.ts");
+    // A declared child gets no part: its own start is never split, and the
+    // parts of a session it was started from are the owner's session's.
+    const { childSession } = await import("./lib/child-session.ts");
+    if ((await childSession()) !== null) return;
+
+    const { isRealSessionId, regroundWaits, takeRegroundPart } =
+      await import("./lib/injection-ledger.ts");
     if (!isRealSessionId(payload.session_id)) return;
 
     // With no vault the hook does its store-side part (design D14, task 2.10).
@@ -179,27 +200,32 @@ async function main(): Promise<void> {
     const target = resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
+    if (!regroundWaits(vault, payload.session_id)) return;
     audit = await loadAuditor(vault);
 
     // Loaded before the take, which moves the cursor: a load that fails
     // leaves the part queued.
     const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
-    const take = takeRegroundPart(vault, payload.session_id);
+    const { HOST_CUT_POINTER } =
+      await import("../src/core/delivery/agent-context/digest-cut-note.ts");
+    const { regroundMarks } = await import("./lib/reground-marks.ts");
+    const { cwd } = payload;
+    const folder = typeof cwd === "string" && cwd.length > 0 ? cwd : process.cwd();
+    const take = takeRegroundPart(vault, payload.session_id, regroundMarks(folder, vault));
     if (take.status === "failed") {
       if (firstTakeFailureOfEpoch(vault, payload.session_id, take.epoch)) {
         audit("reground_take_failed", hookEventName, false, { epoch: take.epoch });
       }
       return;
     }
+    if (take.status === "outdated") {
+      emitContext(hookEventName, `${OUTDATED_LINE}${HOST_CUT_POINTER}`);
+      audit("reground_queue_dropped", hookEventName, true, { epoch: take.epoch });
+      return;
+    }
     if (take.status !== "part") return;
 
-    const out = {
-      hookSpecificOutput: {
-        hookEventName,
-        additionalContext: fitHostContextFor(payload, take.part),
-      },
-    };
-    process.stdout.write(JSON.stringify(out) + "\n");
+    emitContext(hookEventName, fitHostContextFor(payload, take.part));
 
     audit("reground_part_delivered", hookEventName, true, {
       part: take.index,

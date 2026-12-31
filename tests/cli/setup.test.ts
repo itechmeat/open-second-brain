@@ -18,6 +18,7 @@ import { openInstall } from "../../src/core/install/index.ts";
 import { captureStdout, cmdSetup } from "../../src/cli/setup.ts";
 import { cmdInit, runMcpProbe } from "../../src/cli/dispatch.ts";
 import { main } from "../../src/cli/main.ts";
+import { toolProfilePrice } from "../../src/core/text/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { runCli } from "../helpers/run-cli.ts";
@@ -254,6 +255,18 @@ describe("o2b setup", () => {
     expect(report.steps[0].outcome).toBe("failed");
     expect(report.steps[0].output).toContain("--vault or --no-vault");
     expect(snapshot(root)).toEqual(baseline);
+  });
+
+  test("a registration with the profile `working` says what it costs", async () => {
+    const price = toolProfilePrice("working")!;
+    mkdirSync(join(root, "xdg-config", "open-second-brain"), { recursive: true });
+    const identity = "agent_name: Setup Test\ntimezone: UTC\n";
+    writeFileSync(configPath, identity);
+    expect((await runSetup(["--target", "cursor"])).out).not.toContain(price);
+    writeFileSync(configPath, `${identity}mcp_tool_profile: "working"\n`);
+    expect((await runSetup(["--target", "cursor"])).out).toContain(price);
+    const { out } = await runSetup(["--target", "cursor", "--json"]);
+    expect(JSON.parse(out).note).toBe(price);
   });
 
   test("a vault flag that contradicts configuration is refused without writes", async () => {

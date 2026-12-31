@@ -31,6 +31,8 @@ import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import { appendForeignItem } from "../core/pulse/fixtures/foreign-item.ts";
 import { homeConfig, linkProject } from "../helpers/link-project.ts";
+import { storeSetting } from "../helpers/pinned-note.ts";
+import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -242,11 +244,29 @@ describe("the pulse block at session start", () => {
   });
 
   test("with a block the heads and the pinned context get the smaller caps", async () => {
-    writeFileSync(
-      join(vault, "Brain", "_brain.yaml"),
-      "schema_version: 1\nactive:\n  inject_budget_chars: 3000\n  pinned_max_chars: 1500\n  topic_heads_max_chars: 1500\n",
-    );
-    writeFileSync(join(vault, "Brain", "pinned.md"), "pinned context words ".repeat(400));
+    ensureStore();
+    // A pinned note lives on the store, where the settings are records too.
+    switchDevice(storeRoot, TEST_DEVICE_ID);
+    for (const [key, value] of [
+      ["brain.active.inject_budget_chars", 3000],
+      ["brain.active.pinned_max_chars", 1500],
+      ["brain.active.topic_heads_max_chars", 1500],
+    ] as const) {
+      storeSetting(storeRoot, key, value, TEST_DEVICE_ID);
+    }
+    appendRecord(openStore({ root: storeRoot, device: TEST_DEVICE_ID }), {
+      partition: "private",
+      stream: "events",
+      kind: "pinned-project-set",
+      agent: "seed",
+      body: {
+        authority: "agent",
+        project: "o2b",
+        origin: null,
+        content: "pinned context words ".repeat(400),
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      },
+    });
     seedTopics(40);
     const before = injected(await runHook(start()));
     const without = fencedBlock(before, "pinned-context");

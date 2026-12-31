@@ -48,6 +48,10 @@
       "until": "core/egress claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/read/continuity-costs.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/validate.ts",
       "until": "core/paths claims this file and the import uses its door"
     },

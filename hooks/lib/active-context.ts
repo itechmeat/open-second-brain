@@ -35,7 +35,7 @@ import { parseFrontmatterText } from "../../src/core/vault.ts";
 import { activeDigestPathForRead } from "../../src/core/rules/active.ts";
 import { lessonsDigestPathForRead } from "../../src/core/rules/lessons.ts";
 import { budgetActiveBodyContent, wholeBodyCut } from "../../src/core/rules/active-budget.ts";
-import type { BudgetedBody } from "../../src/core/rules/index.ts";
+import type { BodyCut, BudgetedBody, ChosenDigests } from "../../src/core/rules/index.ts";
 import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
 import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import {
@@ -59,6 +59,7 @@ import {
   collectRuntimeNotices,
   renderRuntimeNotices,
 } from "../../src/core/brain/runtime-notices.ts";
+import { NO_RULES_LEFT_OUT } from "../../src/core/delivery/agent-context/digest-cut-note.ts";
 import { LANE_BUDGETED, LANE_UNBUDGETED, type InjectionMeter } from "./standing-block.ts";
 import {
   consumeAutoMigrationNotice,
@@ -111,31 +112,9 @@ export function joinBlocks(blocks: ReadonlyArray<string>): string {
   return blocks.filter((block) => block.length > 0).join(BLOCK_SEPARATOR);
 }
 
-/**
- * Set one budgeted memory body under the light untrusted framing header:
- * the header line, then the body. A full fence is deliberately not used
- * here - the wrapper pair would be charged to `inject_budget_chars` and
- * the tier ladder would answer by evicting sections - so the provenance
- * rides as the shared one-line header instead. The clause is the MEMORY
- * lanes' binding clause, not the foreign lanes' records-not-instructions
- * disclaimer: these bodies ARE the product's rules lane, and a preamble
- * telling the model to read them as data would have it ignore the
- * preferences the lane exists to deliver. The header line IS part of the
- * metered source, so per-source attribution names the guarded bytes.
- */
-function frameMemoryBody(origin: string, body: string): string {
-  return `${untrustedBindingFramingHeader(origin)}\n${body}`;
-}
-
-/**
- * The characters one framed body costs beyond its inner body: the header
- * line plus the newline that carries the body. Charged against the
- * injection budget before the tier ladder runs (the recall-inject
- * fenceOverhead precedent), so the ladder never evicts a section merely
- * to pay for the framing.
- */
-function framingOverhead(origin: string): number {
-  return untrustedBindingFramingHeader(origin).length + 1;
+/** `chars` plus the separator that joins one more block after them, when there are any. */
+export function separated(chars: number): number {
+  return chars > 0 ? chars + BLOCK_SEPARATOR.length : 0;
 }
 
 /** A fresh, empty meter for one assembly run. */
@@ -146,6 +125,7 @@ export function createInjectionMeter(configuredBudgetChars: number): InjectionMe
     budgetChars: null,
     scopedRulesChars: 0,
     cuts: [],
+    leftOut: NO_RULES_LEFT_OUT,
   };
 }
 
@@ -273,17 +253,41 @@ export function scopedSectionCap(limits: InjectionLimits): number {
 }
 
 /**
- * Render the scoped operator rules for this session's project and this
- * device, or "" when none applies.
+ * The scoped operator rules of this session's project and this device.
  *
- * Project and host only: a harness file renders on the MCP surfaces,
- * where the harness comes from the packaged `--harness`. Both injection
- * lanes are shared by Claude Code and Codex through one `o2b-hook` shim
- * and have no harness signal of their own, so the harness resolves to
- * nothing and matches no harness file.
- *
- * Never throws: a failure to resolve the scope or read the directory
- * must not take the constitution and the memory context down with it.
+ * Project and host only: a harness file renders on the MCP surfaces, where
+ * the harness comes from `--harness`. Claude Code and Codex share both
+ * injection lanes, which have no harness signal and match no such file.
+ */
+export function readSessionScopedRules(vault: string, workspaceDir: string, maxChars: number) {
+  let host: { readonly host: string | null; readonly unreadable: boolean };
+  try {
+    const device: HostDeviceInput = (() => {
+      try {
+        return { kind: "resolved", deviceId: resolveDeviceId(undefined) };
+      } catch (err) {
+        if (err instanceof ConfigReadError) return { kind: "unreadable" };
+        throw err;
+      }
+    })();
+    host = resolveHostScope(device);
+  } catch {
+    host = { host: null, unreadable: true };
+  }
+  return readScopedRules(
+    vault,
+    {
+      project: projectKeyOf(workspaceDir, vault, { configPaths: callerLinkConfigPaths() }),
+      harness: null,
+      host: host.host,
+    },
+    { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
+  );
+}
+
+/**
+ * Render {@link readSessionScopedRules}, or "" when none applies. Never
+ * throws: a failure must not take the constitution and the memory down.
  */
 export function renderScopedBlock(
   vault: string,
@@ -293,29 +297,7 @@ export function renderScopedBlock(
 ): string {
   let block: string;
   try {
-    let host: { readonly host: string | null; readonly unreadable: boolean };
-    try {
-      const device: HostDeviceInput = (() => {
-        try {
-          return { kind: "resolved", deviceId: resolveDeviceId(undefined) };
-        } catch (err) {
-          if (err instanceof ConfigReadError) return { kind: "unreadable" };
-          throw err;
-        }
-      })();
-      host = resolveHostScope(device);
-    } catch {
-      host = { host: null, unreadable: true };
-    }
-    block = readScopedRules(
-      vault,
-      {
-        project: projectKeyOf(workspaceDir, vault, { configPaths: callerLinkConfigPaths() }),
-        harness: null,
-        host: host.host,
-      },
-      { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
-    ).text;
+    block = readSessionScopedRules(vault, workspaceDir, maxChars).text;
   } catch {
     return "";
   }
@@ -333,6 +315,50 @@ export function renderScopedBlock(
   return block;
 }
 
+/** What {@link assembleActiveContext} is given beside the budget. */
+export interface AssembleOptions {
+  /**
+   * What a resolution of the search configuration takes; the hook entry
+   * composes it and passes it on to the runtime notices.
+   */
+  readonly searchOperations: SearchConfigOperations;
+  readonly startsSession?: boolean;
+  /**
+   * The most characters the whole memory context may take - the runtime
+   * notices, the active body and the lessons body with the separators
+   * between them - so the payload it joins stays under the host's
+   * per-hook context cap. Each body still answers to `budget` too, and
+   * the two bodies share this room instead of each taking `budget`.
+   * Absent: each body takes `budget` on its own, as before.
+   */
+  readonly roomChars?: number;
+  /**
+   * How `roomChars` is measured: the host's unit. UTF-16 code units by
+   * default; UTF-8 bytes for Codex, whose hook context cap counts bytes.
+   * The configured budget stays in characters.
+   */
+  readonly measure?: (text: string) => number;
+  /**
+   * The configured vault's folder is not there, on a machine that has not
+   * switched: the notice rides the runtime notices, so the session is
+   * told the brain is not a fresh installation before anything else says
+   * what an empty vault looks like.
+   */
+  readonly missing?: { readonly vault: string; readonly notice: string };
+  /**
+   * The dead-ends reader of the claims door, which the lessons digest
+   * reads when it renders on demand (a store-only machine). The hook
+   * entry loads the claims door at its demand point and passes the
+   * reader here; a render on demand without it is refused.
+   */
+  readonly listDeadEnds?: DeadEndsReader;
+  /**
+   * Chooses the rules of the receiver from the bodies of both digests
+   * (`rules-for-reader.ts`). Absent: every rule is delivered.
+   */
+  readonly chooseRules?: (bodies: ReadonlyArray<string>) => ChosenDigests;
+}
+
 /**
  * Assemble the injected context body. Returns an empty string when there is
  * legitimately nothing to inject (no active.md, empty body); throws on a
@@ -345,43 +371,7 @@ export function assembleActiveContext(
   vault: string,
   budget: number,
   meter: InjectionMeter,
-  opts: {
-    /**
-     * What a resolution of the search configuration takes; the hook entry
-     * composes it and passes it on to the runtime notices.
-     */
-    readonly searchOperations: SearchConfigOperations;
-    readonly startsSession?: boolean;
-    /**
-     * The most characters the whole memory context may take - the runtime
-     * notices, the active body and the lessons body with the separators
-     * between them - so the payload it joins stays under the host's
-     * per-hook context cap. Each body still answers to `budget` too, and
-     * the two bodies share this room instead of each taking `budget`.
-     * Absent: each body takes `budget` on its own, as before.
-     */
-    readonly roomChars?: number;
-    /**
-     * How `roomChars` is measured: the host's unit. UTF-16 code units by
-     * default; UTF-8 bytes for Codex, whose hook context cap counts bytes.
-     * The configured budget stays in characters.
-     */
-    readonly measure?: (text: string) => number;
-    /**
-     * The configured vault's folder is not there, on a machine that has not
-     * switched: the notice rides the runtime notices, so the session is
-     * told the brain is not a fresh installation before anything else says
-     * what an empty vault looks like.
-     */
-    readonly missing?: { readonly vault: string; readonly notice: string };
-    /**
-     * The dead-ends reader of the claims door, which the lessons digest
-     * reads when it renders on demand (a store-only machine). The hook
-     * entry loads the claims door at its demand point and passes the
-     * reader here; a render on demand without it is refused.
-     */
-    readonly listDeadEnds?: DeadEndsReader;
-  },
+  opts: AssembleOptions,
   {
     SEARCH_CONFIG_MEMBERS,
     resolveSearchConfig,
@@ -444,7 +434,7 @@ export function assembleActiveContext(
     );
   }
   const activeBody = existsSync(activePath)
-    ? readActiveBody(vault, activePath, budget, meter, measure, bodyRoom, opts.listDeadEnds)
+    ? readBodies(vault, activePath, budget, meter, measure, bodyRoom, opts)
     : "";
 
   // Consumed only once the body is assembled: a read that throws sends the
@@ -468,6 +458,33 @@ export function assembleActiveContext(
     });
   }
   return joinBlocks([noticesBlock, activeBody]);
+}
+
+/**
+ * Set one budgeted memory body under the light untrusted framing header:
+ * the header line, then the body. A full fence is deliberately not used
+ * here - the wrapper pair would be charged to `inject_budget_chars` and
+ * the tier ladder would answer by evicting sections - so the provenance
+ * rides as the shared one-line header instead. The clause is the MEMORY
+ * lanes' binding clause, not the foreign lanes' records-not-instructions
+ * disclaimer: these bodies ARE the product's rules lane, and a preamble
+ * telling the model to read them as data would have it ignore the
+ * preferences the lane exists to deliver. The header line IS part of the
+ * metered source, so per-source attribution names the guarded bytes.
+ */
+function frameMemoryBody(origin: string, body: string): string {
+  return `${untrustedBindingFramingHeader(origin)}\n${body}`;
+}
+
+/**
+ * The characters one framed body costs beyond its inner body: the header
+ * line plus the newline that carries the body. Charged against the
+ * injection budget before the tier ladder runs (the recall-inject
+ * fenceOverhead precedent), so the ladder never evicts a section merely
+ * to pay for the framing.
+ */
+function framingOverhead(origin: string): number {
+  return untrustedBindingFramingHeader(origin).length + 1;
 }
 
 /**
@@ -510,132 +527,108 @@ function fitFramedBody(
   return best;
 }
 
+/** One memory body, neutralized, fitted and framed, and what the budget cut of it. */
+interface FittedBody {
+  /** "" when not even one line fits. */
+  readonly block: string;
+  readonly cut: BodyCut | null;
+}
+
 /**
- * Read + budget the active.md / lessons.md body. Returns an empty string when
- * the body is empty; throws on a genuine read error (permissions, fs stall) so
- * the fail-open loader degrades to the last-good cache.
+ * Fit the untrusted vault text `body` into `budget` characters, framing
+ * included. It is neutralized (control/bidi/zero-width strip, tag-like token
+ * escape) BEFORE budgeting, and the header's overhead comes out of its budget
+ * first, so the tier ladder works on the room that is actually left. The
+ * block carries no note of its own: the payload ends in ONE line for every
+ * lane that was cut (src/core/delivery/agent-context/digest-cut-note.ts). A
+ * budget that cannot hold the header and one line skips the body whole (a bare
+ * header would name bytes that never reached the payload), which is a cut of
+ * the whole body.
  */
-function readActiveBody(
+function fitMemoryBody(
+  origin: string,
+  body: string,
+  budget: number,
+  room: number | undefined,
+  measure: (text: string) => number,
+): FittedBody {
+  const neutral = neutralizeUntrustedText(body);
+  const overhead = framingOverhead(origin);
+  if (budget > overhead) {
+    const { content, cut } = fitFramedBody(origin, neutral, budget - overhead, room, measure);
+    if (content.length > 0) return { block: frameMemoryBody(origin, content), cut };
+  }
+  return { block: "", cut: wholeBodyCut(neutral) };
+}
+
+/**
+ * Choose, budget and frame the active.md / lessons.md bodies. Returns an empty
+ * string when both are empty; throws on a genuine read error of the first
+ * (permissions, fs stall) so the fail-open loader degrades to the last-good
+ * cache.
+ */
+function readBodies(
   vault: string,
   activePath: string,
   configuredBudget: number,
   meter: InjectionMeter,
   measure: (text: string) => number,
   room: number | undefined,
-  listDeadEnds: DeadEndsReader | undefined,
+  opts: Pick<AssembleOptions, "listDeadEnds" | "chooseRules">,
 ): string {
-  // With a shared room the active body takes at most the room, and the
-  // lessons body what the active body leaves of it.
-  const budget = room === undefined ? configuredBudget : Math.min(configuredBudget, room);
-  const body = readFileSync(activePath, "utf8");
+  // The frontmatter (`kind: brain-active / generated_at`) carries no signal
+  // for the agent, only provenance for tooling.
+  const wholeActive = parseFrontmatterText(readFileSync(activePath, "utf8"))[1].trim();
+  if (wholeActive.length === 0) return "";
+  const wholeLessons = readLessons(vault, opts.listDeadEnds);
 
-  // Drop the `kind: brain-active / generated_at` frontmatter - it
-  // carries no signal for the agent, only provenance for tooling.
-  const [, fmBody] = parseFrontmatterText(body);
-  const trimmed = fmBody.trim();
-  if (trimmed.length === 0) return "";
+  // The rules of this receiver are chosen first and fitted afterwards, so a
+  // rule about this project is never crowded out by those about another.
+  let [active, lessons] = [wholeActive, wholeLessons];
+  if (opts.chooseRules !== undefined) {
+    const chosen = opts.chooseRules([wholeActive, wholeLessons]);
+    [active, lessons] = [chosen.bodies[0]!.trim(), chosen.bodies[1]!.trim()];
+    meter.leftOut = { otherProject: chosen.otherProject, role: chosen.role };
+  }
 
   // Injection budget (token-diet): a large preference set must not flood
   // the session preamble. Resolved once in `resolveInjectionLimits`,
   // which also carries the reasoning for why a config failure lands on
-  // the default here rather than raising. Recorded on the meter only
-  // once a body emitted, because a vault with no `active.md` charged
-  // nothing against it and a receipt naming a budget nothing was
-  // measured under would be a number with no measurement behind it. The
-  // CONFIGURED ceiling is recorded, not the `budget` argument: that is
-  // what is left after the scoped rules were charged, and the receipt
-  // reports the two separately (`inject_budget_chars`,
-  // `scoped_rules_chars`).
-  //
-  // The lessons digest is auto-loaded alongside active.md so the agent
-  // gets the unified, signed, recency-scored corpus (preferences +
-  // dead-ends) on the same SessionStart surface. Fail-soft and budgeted
-  // separately: a missing / unreadable / oversized lessons file must
-  // never disturb the active-preferences injection.
-  //
-  // Untrusted vault content: neutralize (control/bidi/zero-width strip,
-  // tag-like token escape) BEFORE budgeting, and set under the light
-  // framing header. The header's overhead comes out of this body's budget
-  // first, so the tier ladder works on the room that is actually left and
-  // the framed whole stays within the budget it is charged against.
-  //
-  // The body carries no truncation note of its own: what the budget cut
-  // is recorded on the meter, and the payload ends in ONE note for every
-  // lane it cut (src/core/delivery/agent-context/digest-cut-note.ts). The content
-  // alone fits the budget, so no byte of it goes to a note, and a payload
-  // sized to the host's limit is never cut a second time for one.
-  //
-  // A budget that cannot hold even the framing header skips the source
-  // whole (a bare header would name bytes that never reached the
-  // payload), and the skip is recorded as a cut of the whole body. The
-  // lessons body still gets its own chance below.
-  const neutral = neutralizeUntrustedText(trimmed);
-  const overhead = framingOverhead(SOURCE_ACTIVE_BODY);
-  let activeBlock = "";
-  if (budget > overhead) {
-    const budgeted = fitFramedBody(SOURCE_ACTIVE_BODY, neutral, budget - overhead, room, measure);
-    if (budgeted.cut !== null) meter.cuts.push({ source: SOURCE_ACTIVE_BODY, ...budgeted.cut });
-    if (budgeted.content.length > 0) {
-      activeBlock = frameMemoryBody(SOURCE_ACTIVE_BODY, budgeted.content);
-    }
-  } else {
-    meter.cuts.push({ source: SOURCE_ACTIVE_BODY, ...wholeBodyCut(neutral) });
-  }
-  // The room the active body leaves the lessons body, in the host's measure.
-  const lessonsRoom =
-    room === undefined
-      ? undefined
-      : room - measure(activeBlock) - (activeBlock.length > 0 ? BLOCK_SEPARATOR.length : 0);
-  const lessonsBudget =
-    lessonsRoom === undefined ? configuredBudget : Math.min(configuredBudget, lessonsRoom);
-  const lessonsBody = readLessonsBody(
-    vault,
-    lessonsBudget,
-    meter,
-    measure,
-    lessonsRoom,
-    listDeadEnds,
-  );
-  if (activeBlock.length > 0) {
-    meter.sources.push({
-      name: SOURCE_ACTIVE_BODY,
-      text: activeBlock,
-      lane: LANE_BUDGETED,
-      outsideBoundary: false,
-    });
-  }
-  if (lessonsBody !== null) {
-    meter.sources.push({
-      name: SOURCE_LESSONS_BODY,
-      text: lessonsBody,
-      lane: LANE_BUDGETED,
-      outsideBoundary: false,
-    });
+  // the default here rather than raising. With a shared room the active
+  // body takes at most the room, and the lessons body what it leaves.
+  const blocks: string[] = [];
+  let left = room;
+  for (const [source, text] of [
+    [SOURCE_ACTIVE_BODY, active],
+    [SOURCE_LESSONS_BODY, lessons],
+  ] as const) {
+    if (text.length === 0) continue;
+    const budget = left === undefined ? configuredBudget : Math.min(configuredBudget, left);
+    const { block, cut } = fitMemoryBody(source, text, budget, left, measure);
+    if (cut !== null) meter.cuts.push({ source, ...cut });
+    if (block.length === 0) continue;
+    blocks.push(block);
+    if (left !== undefined) left -= measure(block) + BLOCK_SEPARATOR.length;
+    meter.sources.push({ name: source, text: block, lane: LANE_BUDGETED, outsideBoundary: false });
   }
   // A budgeted source was measured under the configured ceiling, so the
-  // receipt carries the budget block whenever any memory body emitted -
-  // a lessons-only assembly measured itself against the same number.
-  if (activeBlock.length > 0 || lessonsBody !== null) {
-    meter.budgetChars = meter.configuredBudgetChars;
-  }
-  return joinBlocks([activeBlock, lessonsBody ?? ""]);
+  // receipt carries the budget block whenever any memory body emitted, and
+  // only then: a receipt naming a budget nothing was measured under would be
+  // a number with no measurement behind it. The CONFIGURED ceiling is
+  // recorded, not `configuredBudget`: that is what is left after the scoped
+  // rules were charged, and the receipt reports the two separately
+  // (`inject_budget_chars`, `scoped_rules_chars`).
+  if (blocks.length > 0) meter.budgetChars = meter.configuredBudgetChars;
+  return joinBlocks(blocks);
 }
 
 /**
- * Read and budget the `Brain/lessons.md` body for injection. Returns
- * `null` on any failure mode (missing file, unreadable, empty body) so
- * the caller falls back to injecting active.md alone. The body is
- * neutralized and framed like the active body, with the same
- * budget-charged header overhead.
+ * The body of the lessons digest: the signed, recency-scored corpus
+ * (preferences and dead ends) that rides beside active.md. Fail-soft: a
+ * missing or unreadable file yields "" and never disturbs the active
+ * preferences.
  */
-function readLessonsBody(
-  vault: string,
-  budget: number,
-  meter: InjectionMeter,
-  measure: (text: string) => number,
-  room: number | undefined,
-  listDeadEnds: DeadEndsReader | undefined,
-): string | null {
+function readLessons(vault: string, listDeadEnds: DeadEndsReader | undefined): string {
   try {
     // Rendered on demand on a store-only machine; a failure is the same
     // fail-soft skip as an unreadable file, apart from a render reached
@@ -643,37 +636,11 @@ function readLessonsBody(
     const lessonsPath = lessonsDigestPathForRead(vault, defaultConfigPath(), {
       policy: { loadBrainConfig, listDeadEnds: listDeadEnds ?? refuseMissingDeadEndsReader },
     });
-    if (!existsSync(lessonsPath)) return null;
-    const raw = readFileSync(lessonsPath, "utf8");
-    const [, body] = parseFrontmatterText(raw);
-    const trimmed = body.trim();
-    if (trimmed.length === 0) return null;
-    const neutral = neutralizeUntrustedText(trimmed);
-    // The active body's floor, applied to this header: a body whose
-    // framing cannot fit, or whose budgeted remainder is empty, is
-    // skipped rather than emitted over budget, and the skip is recorded
-    // as a cut for the digest's one note.
-    const overhead = framingOverhead(SOURCE_LESSONS_BODY);
-    if (budget <= overhead) {
-      meter.cuts.push({
-        source: SOURCE_LESSONS_BODY,
-        ...wholeBodyCut(neutral),
-      });
-      return null;
-    }
-    const budgeted = fitFramedBody(SOURCE_LESSONS_BODY, neutral, budget - overhead, room, measure);
-    if (budgeted.content.length === 0) {
-      meter.cuts.push({
-        source: SOURCE_LESSONS_BODY,
-        ...wholeBodyCut(neutral),
-      });
-      return null;
-    }
-    if (budgeted.cut !== null) meter.cuts.push({ source: SOURCE_LESSONS_BODY, ...budgeted.cut });
-    return frameMemoryBody(SOURCE_LESSONS_BODY, budgeted.content);
+    if (!existsSync(lessonsPath)) return "";
+    return parseFrontmatterText(readFileSync(lessonsPath, "utf8"))[1].trim();
   } catch (err) {
     if (err instanceof MissingDeadEndsReaderError) throw err;
-    return null;
+    return "";
   }
 }
 

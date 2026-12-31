@@ -1,14 +1,13 @@
 /**
  * A machine register and the receipt ledger follow the lane rule below
  * local reach (change `lane-reach-residuals`, package 1, design R1): the
- * pinned register held in `private` is neither read back, named nor
- * written over by a caller below local reach, a remote pinned write with
- * no private register goes to `shared` (judged on what the caller may
- * read, so a text naming a private page lands there too) or, when its
- * text carries a private region, is refused before anything is written,
- * and a keyed call that meets a
- * receipt held in `private`, or a `private` ledger that may miss a row,
- * gets the fixed answer.
+ * pinned note held in `private` is neither read back, named nor written
+ * over by a caller below local reach, of whose folder and so of whose
+ * project nothing is known (change lighter-faster-context, design D14;
+ * what the note itself refuses at that reach is in
+ * `tests/core/delivery/pinned-project.test.ts`), and a keyed call that
+ * meets a receipt held in `private`, or a `private` ledger that may miss a
+ * row, gets the fixed answer.
  *
  * The machine under test is store-only and holds both partitions. A
  * server with no reach minted is a caller below local reach; a server at
@@ -16,26 +15,24 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, readdirSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { lookupKey } from "../../src/core/brain/idempotency-ledger.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
-import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { DUAL_WRITE_LEDGERS } from "../../src/core/store/dual-write-records.ts";
 import {
   LEDGER_ROW_KIND,
-  PINNED_CLEAR_KIND,
-  PINNED_SET_KIND,
+  PINNED_PROJECT_CLEAR_KIND,
+  PINNED_PROJECT_SET_KIND,
   SIGNAL_KIND,
 } from "../../src/core/store/constants.ts";
-import { appendRecord } from "../../src/core/store/appender.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
-import { openStore } from "../../src/core/store/store-open.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
-import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { repository } from "../helpers/pinned-note.ts";
 import {
   REGION,
   call,
@@ -75,7 +72,7 @@ function rawRecords(e: LaneEnv): string {
 function pinnedRecords(e: LaneEnv, partition: "shared" | "private"): Record<string, unknown>[] {
   return readPartition(join(e.env.storeRoot, partition))
     .flatMap((shard) => shard.all)
-    .filter((r) => r.kind === PINNED_SET_KIND || r.kind === PINNED_CLEAR_KIND)
+    .filter((r) => r.kind === PINNED_PROJECT_SET_KIND || r.kind === PINNED_PROJECT_CLEAR_KIND)
     .map((r) => r.body);
 }
 
@@ -100,9 +97,16 @@ function receiptRows(e: LaneEnv, partition: "shared" | "private"): Record<string
     .map((r) => r.body["row"] as Record<string, unknown>);
 }
 
+/** A session at this machine that works in the project `alpha`. */
+const sessionServer = (e: LaneEnv): MCPServer =>
+  new MCPServer(
+    { vault: e.vault, configPath: e.env.configPath },
+    { reach: TRANSPORT_REACH.local, workspaceDir: repository(join(e.env.parent, "alpha")) },
+  );
+
 /** A local caller pins `LOCAL_PIN`; it is held in the `private` register. */
 async function pinLocally(e: LaneEnv): Promise<void> {
-  const written = await call(localServer(e), "brain_pinned_context", {
+  const written = await call(sessionServer(e), "brain_pinned_context", {
     operation: "write",
     content: LOCAL_PIN,
   });
@@ -113,7 +117,9 @@ async function pinLocally(e: LaneEnv): Promise<void> {
 
 /** The pinned text a local read answers. */
 async function localPinned(e: LaneEnv): Promise<unknown> {
-  return (await callJson(localServer(e), "brain_pinned_context", { operation: "read" }))["content"];
+  return (await callJson(sessionServer(e), "brain_pinned_context", { operation: "read" }))[
+    "content"
+  ];
 }
 
 const CHECKPOINT = {
@@ -158,23 +164,6 @@ function dropPrivateLedgers(e: LaneEnv): void {
   for (const shard of shards) rmSync(shard.path, { force: true });
 }
 
-/** A `private` pinned record whose body is a blob that has not arrived. */
-function pendingPrivatePin(e: LaneEnv): void {
-  appendRecord(openStore({ root: e.env.storeRoot, device: "dev-a" }), {
-    partition: "private",
-    stream: "events",
-    kind: PINNED_SET_KIND,
-    agent: "o2b",
-    body: { authority: "human", content: `zqpinpending ${"x".repeat(200_000)}` },
-  });
-  const blobs = join(e.env.storeRoot, "private", "blobs");
-  for (const prefix of readdirSync(blobs)) {
-    for (const blob of readdirSync(join(blobs, prefix))) {
-      rmSync(join(blobs, prefix, blob), { force: true });
-    }
-  }
-}
-
 describe("pinned register below local reach", () => {
   test("a remote pinned read does not return the private register", async () => {
     const e = env();
@@ -193,7 +182,7 @@ describe("pinned register below local reach", () => {
     const e = env();
     await pinLocally(e);
     expect(await localPinned(e)).toBe(LOCAL_PIN);
-    expect(await call(localServer(e), "brain_context", {})).toContain(LOCAL_PIN);
+    expect(await call(sessionServer(e), "brain_context", {})).toContain(LOCAL_PIN);
   });
 
   const writes: ReadonlyArray<[string, Record<string, unknown>]> = [
@@ -226,7 +215,7 @@ describe("pinned register below local reach", () => {
       await pinLocally(e);
       const before = rawRecords(e);
       const answer = await call(server(e), "brain_pinned_context", args);
-      expect(answer).toContain(WITHHELD);
+      expect(answer).toContain("does not say in which folder");
       expect(answer).not.toContain("zqpinlocal");
       expect(rawRecords(e)).toBe(before);
       expect(await localPinned(e)).toBe(LOCAL_PIN);
@@ -236,153 +225,28 @@ describe("pinned register below local reach", () => {
   test("local control: a local pinned batch replaces the private register", async () => {
     const e = env();
     await pinLocally(e);
-    const answer = await call(localServer(e), "brain_pinned_context", {
+    const answer = await call(sessionServer(e), "brain_pinned_context", {
       operations: [{ op: "replace", find: "zqpinlocal", replace: "zqpinlocal2" }],
     });
     expect(answer).not.toContain("error");
     expect(await localPinned(e)).toBe(LOCAL_PIN.replace("zqpinlocal", "zqpinlocal2"));
   });
 
-  test("a remote pinned write with no private register goes to shared", async () => {
+  test("a remote pinned write with no private register is refused too", async () => {
     const e = env();
-    expect(pinnedRecords(e, "private")).toEqual([]);
-    const remote = server(e);
-    const written = await call(remote, "brain_pinned_context", {
-      operation: "write",
-      content: REMOTE_PIN,
-    });
-    expect(written).not.toContain("error");
-    expect({
-      shared: JSON.stringify(pinnedRecords(e, "shared")).includes(REMOTE_PIN),
-      private: JSON.stringify(pinnedRecords(e, "private")).includes(REMOTE_PIN),
-    }).toEqual({ shared: true, private: false });
-    // A read below local reach is shaped for delivery (wrapped as stored
-    // text of unverified provenance); the text itself is answered.
-    expect(
-      String((await callJson(remote, "brain_pinned_context", { operation: "read" }))["content"]),
-    ).toContain(REMOTE_PIN);
-    expect(await localPinned(e)).toBe(REMOTE_PIN);
-  });
-
-  test("a remote pinned write whose text carries a private region is refused before anything is written", async () => {
-    const e = env();
-    expect(pinnedRecords(e, "private")).toEqual([]);
-    const privateText = `zqpinprivate facts of the remote session ${REGION}`;
-    const remote = server(e);
-    const before = rawRecords(e);
-    const written = await call(remote, "brain_pinned_context", {
-      operation: "write",
-      content: privateText,
-    });
-    expect(written).toContain(WITHHELD);
-    expect(written).not.toContain("zqpinprivate");
-    expect(rawRecords(e)).toBe(before);
-    const batch = await call(remote, "brain_pinned_context", {
-      operations: [{ op: "write", content: privateText }],
-    });
-    expect(batch).toContain(WITHHELD);
-    expect(rawRecords(e)).toBe(before);
-  });
-
-  test("a remote pinned write whose text names a private page goes to shared, as one naming an open page does", async () => {
-    const e = env();
-    const held = join(e.vault, "Brain", "decisions", "zqpinheld.md");
-    writeLanePage(e.vault, held, { kind: "note" }, `# held\n\n${REGION}\n`);
-    expect(laneEntryInPrivate(e.vault, held)).toBe(true);
-    writeLanePage(
-      e.vault,
-      join(e.vault, "Brain", "decisions", "zqpinopen.md"),
-      { kind: "note" },
-      "# open\n",
-    );
-    expect(pinnedRecords(e, "private")).toEqual([]);
-    const remote = server(e);
-    const outcome = async (target: string) => {
-      const text = `zqpinnames the page [[Brain/decisions/${target}]]`;
-      const written = await call(remote, "brain_pinned_context", {
-        operation: "write",
-        content: text,
-      });
-      const read = await call(remote, "brain_pinned_context", { operation: "read" });
-      const next = await call(remote, "brain_pinned_context", {
-        operation: "append",
-        content: `zqpinnext ${target}`,
-      });
-      return {
-        written: written.includes("error"),
-        shared: JSON.stringify(pinnedRecords(e, "shared")).includes(target),
-        private: JSON.stringify(pinnedRecords(e, "private")).includes(target),
-        read: read.includes(target),
-        next: next.includes("error") || next.includes(WITHHELD),
-      };
-    };
-    const expected = { written: false, shared: true, private: false, read: true, next: false };
-    expect(await outcome("zqpinheld")).toEqual(expected);
-    expect(await outcome("zqpinopen")).toEqual(expected);
-  });
-
-  test("a remote pinned write while the private register holds a record whose blob has not arrived is refused", async () => {
-    const e = env();
-    pendingPrivatePin(e);
     const before = rawRecords(e);
     const answer = await call(server(e), "brain_pinned_context", {
       operation: "write",
       content: REMOTE_PIN,
     });
-    expect(answer).toContain(WITHHELD);
+    expect(answer).toContain("does not say in which folder");
     expect(rawRecords(e)).toBe(before);
-  });
-
-  test.skipIf(CHMOD_CANNOT_DENY)(
-    "a remote pinned write while a private events shard cannot be read is refused",
-    async () => {
-      const e = env();
-      await pinLocally(e);
-      const shards = listShards(join(e.env.storeRoot, "private"), { stream: "events" });
-      expect(shards.length).toBeGreaterThan(0);
-      for (const shard of shards) chmodSync(shard.path, 0o000);
-      try {
-        const answer = await call(server(e), "brain_pinned_context", {
-          operation: "write",
-          content: REMOTE_PIN,
-        });
-        expect(answer).toContain(WITHHELD);
-        expect(JSON.stringify(pinnedRecords(e, "shared"))).not.toContain(REMOTE_PIN);
-      } finally {
-        for (const shard of shards) chmodSync(shard.path, 0o644);
-      }
-    },
-  );
-
-  test("a local clear after a remote write empties what a local reader sees, and a remote write is then refused", async () => {
-    const e = env();
-    const remote = server(e);
-    expect(
-      await call(remote, "brain_pinned_context", { operation: "write", content: REMOTE_PIN }),
-    ).not.toContain("error");
-    expect(await localPinned(e)).toBe(REMOTE_PIN);
-    expect(
-      await call(localServer(e), "brain_pinned_context", { operation: "clear" }),
-    ).not.toContain("error");
-    const local = await callJson(localServer(e), "brain_pinned_context", { operation: "read" });
-    const next = await call(remote, "brain_pinned_context", {
-      operation: "write",
-      content: "zqpinafter",
-    });
-    expect({
-      present: local["present"],
-      content: local["content"],
-      next: next.includes(WITHHELD),
-    }).toEqual({
-      present: false,
-      content: "",
-      next: true,
-    });
+    expect(await localPinned(e)).toBe("");
   });
 
   test("local control: a local pinned write lands in the private register", async () => {
     const e = env();
-    const written = await call(localServer(e), "brain_pinned_context", {
+    const written = await call(sessionServer(e), "brain_pinned_context", {
       operation: "write",
       content: REMOTE_PIN,
     });

@@ -172,9 +172,10 @@ function errorRate(fails: number, n: number): number | null {
  * by name instead of throwing past the measurement and the grade record
  * the run has already written.
  */
-function spendAtOrOverGate(vault: string, now: Date, gate: number): boolean {
+async function spendAtOrOverGate(vault: string, now: Date, gate: number): Promise<boolean> {
   try {
-    return todaySpendUsd(vault, now) >= gate;
+    const { readContinuityCosts } = await import("../../store/read/continuity-costs.ts");
+    return todaySpendUsd(vault, now, readContinuityCosts) >= gate;
   } catch {
     return true;
   }
@@ -506,7 +507,7 @@ export async function runDecisionModelEval(
   } else if (
     cfg.vault !== null &&
     cfg.dailyCostGateUsd > 0 &&
-    spendAtOrOverGate(cfg.vault, now, cfg.dailyCostGateUsd)
+    (await spendAtOrOverGate(cfg.vault, now, cfg.dailyCostGateUsd))
   ) {
     markNote =
       `today's recorded spend reached the daily cost gate (${cfg.dailyCostGateUsd} USD) ` +

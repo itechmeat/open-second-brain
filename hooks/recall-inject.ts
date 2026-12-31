@@ -89,6 +89,7 @@ import {
   RECALL_TELEMETRY_STATUS,
   type RecallTelemetryStatus,
 } from "../src/core/audit/continuity/telemetry-facts.ts";
+import { childSession } from "./lib/child-session.ts";
 import {
   isRealSessionId,
   readActiveEmittedPaths,
@@ -378,6 +379,7 @@ async function main(): Promise<void> {
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
   if (!resolveRecallInjectEnabled() || promptMemoryDeferred()) return;
+  if ((await childSession()) !== null) return;
 
   const startedAt = Date.now();
   const ceilingMs = resolveHookCeilingMs();

@@ -6,7 +6,7 @@
  */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -132,17 +132,19 @@ test("a server started before a rollback writes the vault again, and sees its fr
     "Brain/_brain.yaml": "schema_version: 1\n",
     "Brain/pinned.md": "pinned before\n",
   });
-  const pinned = join(machine.vault, "Brain", "pinned.md");
-  const pin = (content: string): Promise<string> =>
-    machine!.call("brain_pinned_context", { operation: "write", content });
+  const inbox = join(machine.vault, "Brain", "inbox");
+  const signals = (): string[] => (existsSync(inbox) ? readdirSync(inbox) : []);
+  const record = (topic: string): Promise<string> =>
+    machine!.call("brain_feedback", { topic, signal: "positive", principle: `Keep ${topic}.` });
   machine.o2b("store", "init");
   machine.o2b("brain", "migrate-store", "--vault", machine.vault);
   await machine.serve();
-  expect(await pin("while switched")).toContain("store:private/pinned");
+  expect(await record("while-switched")).toContain("sig-");
+  expect(signals().join()).not.toContain("while-switched");
   machine.o2b("brain", "migrate-store", "--rollback", "--vault", machine.vault);
-  await pin("after the rollback");
-  expect(readFileSync(pinned, "utf8")).toContain("after the rollback");
+  await record("after-the-rollback");
+  expect(signals().join()).toContain("after-the-rollback");
   machine.o2b("brain", "freeze", "--vault", machine.vault, "--reason", "hold");
-  expect(await pin("while frozen")).toContain("vault_frozen");
-  expect(readFileSync(pinned, "utf8")).toContain("after the rollback");
+  expect(await record("while-frozen")).toContain("vault_frozen");
+  expect(signals().join()).not.toContain("while-frozen");
 });

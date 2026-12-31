@@ -108,6 +108,8 @@ test("the ledger is written outside the vault", async () => {
   };
   // With the prompt memory deferred nothing is said, and the findings wait.
   expect(await runHook({ OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred" })).toBe("");
+  // A declared child session is told nothing either.
+  expect(await runHook({ OPEN_SECOND_BRAIN_SESSION_ROLE: "child" })).toBe("");
   expect(await runHook()).toContain("Open Second Brain hygiene:");
   expect(existsSync(join(vault, ".open-second-brain"))).toBe(false);
   // The ledger landed in the device-local state, outside the vault ...

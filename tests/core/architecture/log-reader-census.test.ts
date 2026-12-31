@@ -43,6 +43,7 @@ const LOG_READER_NAMES: ReadonlyArray<string> = Object.freeze([
   "storeLogDays",
   "readStoreLogEvents",
   "readStoreLogEventsReport",
+  "storeLogEvents",
   "readLogEvents",
   "readLogEventsReport",
   "logDaysWithDevices",

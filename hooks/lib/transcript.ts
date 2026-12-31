@@ -48,6 +48,8 @@ export interface ToolCall {
    * raised only from a result that confirms it.
    */
   readonly result?: ToolResult | null;
+  /** Set for a call of a subagent whose records the host keeps in this transcript. */
+  readonly subagent?: true;
 }
 
 export interface TurnSignal {
@@ -171,6 +173,8 @@ interface ClaudeRecord {
   readonly type?: string;
   /** A record the host wrote, not the person: a loaded skill, a hook's feedback. */
   readonly isMeta?: boolean;
+  /** A record of a subagent the host keeps beside the session's own. */
+  readonly isSidechain?: boolean;
   /** The summary a compaction left in place of the earlier turns. */
   readonly isCompactSummary?: boolean;
   /** Who wrote the record, where the host says so: `human` for the person. */
@@ -183,7 +187,7 @@ interface ClaudeRecord {
 
 function parseClaude(lines: readonly string[]): TurnSignal {
   // Walk from the end backward to find the boundary index of the last
-  // user message. Then collect tool_use entries from records strictly
+  // user message of the session itself (a subagent's prompt starts no turn). Then collect tool_use entries from records strictly
   // after that index.
   const records: ClaudeRecord[] = [];
   for (const line of lines) {
@@ -196,6 +200,7 @@ function parseClaude(lines: readonly string[]): TurnSignal {
   let boundary = -1;
   for (let i = records.length - 1; i >= 0; i--) {
     const r = records[i]!;
+    if (r.isSidechain === true) continue;
     if (r.type === "user" && r.message?.role === "user" && !isToolResultOnly(r)) {
       boundary = i;
       break;
@@ -231,8 +236,9 @@ function parseClaude(lines: readonly string[]): TurnSignal {
         input: block.input,
         ...(typeof cmd === "string" ? { command: cmd } : {}),
         result: typeof block.id === "string" ? (results.get(block.id) ?? null) : null,
+        ...(r.isSidechain === true ? { subagent: true } : {}),
       });
-      if (typeof cmd === "string") bashCommands.push(cmd);
+      if (typeof cmd === "string" && r.isSidechain !== true) bashCommands.push(cmd);
     }
   }
   return { toolCalls, bashCommands, userPrompt: claudeUserPrompt(records[boundary]!) };

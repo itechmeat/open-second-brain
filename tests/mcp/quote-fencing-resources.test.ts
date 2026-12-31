@@ -3,8 +3,7 @@ import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Whole-document surfaces at remote reach (delivery-trust, lane A).
  *
- * `brain_context`'s active body, `brain_pinned_context`'s scratchpad and
- * the o2b:// resource readers for preference, topic, active and lessons
+ * `brain_context`'s active body and the o2b:// resource readers for preference, topic, active and lessons
  * deliver whole stored-record documents. At remote reach each delivered
  * markdown carries the `<untrusted_source>` fence naming the page's
  * derived provenance; at local reach every byte is the pre-wave shape.
@@ -51,7 +50,6 @@ let vault: string;
 let configPath: string;
 
 const contextTool = () => CONTEXT_TOOLS.find((t) => t.name === "brain_context")!;
-const pinnedTool = () => CONTEXT_TOOLS.find((t) => t.name === "brain_pinned_context")!;
 
 function serverCtx(reach: TransportReach): ServerContext {
   return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null, reach };
@@ -179,7 +177,7 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-describe("brain_context and brain_pinned_context", () => {
+describe("brain_context", () => {
   test("the active body is fenced at remote and byte-raw at local", async () => {
     const local = (await contextTool().handler(serverCtx(TRANSPORT_REACH.local), {})) as {
       content: string;
@@ -192,22 +190,6 @@ describe("brain_context and brain_pinned_context", () => {
     // The active body (both listed principles) sits inside one closed
     // span, with no raw stored text outside it.
     expectClosedFenceSpan(remote.content, LEGACY_LABEL, PRINCIPLE);
-  });
-
-  test("a pinned scratchpad body is fenced at remote, untouched at local", async () => {
-    const PINNED_BODY = "zzpinnednotezz the operator keeps at hand";
-    (await pinnedTool().handler(serverCtx(TRANSPORT_REACH.local), {
-      operation: "write",
-      content: PINNED_BODY,
-    })) as { content: string };
-    const local = (await pinnedTool().handler(serverCtx(TRANSPORT_REACH.local), {
-      operation: "read",
-    })) as { content: string };
-    const remote = (await pinnedTool().handler(serverCtx(TRANSPORT_REACH.remote), {
-      operation: "read",
-    })) as { content: string };
-    expect(local.content).toBe(PINNED_BODY);
-    expect(remote.content).toBe(fenced(LEGACY_LABEL, PINNED_BODY));
   });
 });
 

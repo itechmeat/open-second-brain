@@ -6,13 +6,14 @@
  * refuses every append (spec `store-door`). Each case first proves
  * that the writer appends on a machine without the gate.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
+import type { PulseCaller, PulseChangeInput } from "../../../src/core/pulse/index.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
@@ -21,7 +22,8 @@ import { openView } from "../../../src/core/view/index.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { boardFiles } from "./fixtures/host-record.ts";
-import { raiseOn } from "./fixtures/machines.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
+import { machines, raiseOn, writeOn, type Machine } from "./fixtures/machines.ts";
 import {
   boardRecords,
   PULSE_WRITERS,
@@ -193,4 +195,63 @@ test("a frozen store still shows its board", async () => {
   await freeze(m);
   const { snapshot } = refreshPulse(m.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
   expect(JSON.stringify(snapshot)).toContain("Raised on a");
+});
+
+describe("a change of an ended item says how it ended and names both ways on", () => {
+  const WAYS =
+    "When something new happened, raise a new item; when its question is open again, " +
+    "reopen this one with a reason.";
+  let m: Machine;
+  beforeEach(() => {
+    [m] = machines(stores, "dev-a") as [Machine];
+  });
+  const agent = WRITERS_CALLER;
+  const owner: PulseCaller = { ...agent, session: null, authority: "human" };
+  const send = (change: PulseChangeInput, caller: PulseCaller = agent) =>
+    writeOn(m, caller, withChangeText({ changes: [change] }));
+  const raise = (kind: "question" | "notice", summary: string, extra = {}): string => {
+    const answer = send({
+      action: "raise",
+      kind,
+      summary,
+      ...(kind === "question" ? { waiting: "blocked" } : {}),
+      ...extra,
+    });
+    if (answer.status !== "ok") throw new Error(JSON.stringify(answer));
+    return answer.results[0]!.token!;
+  };
+  /** The refusal of `change`, which appends nothing. */
+  const refusalOf = (change: PulseChangeInput) => {
+    const before = boardRecords(m.root);
+    const answer = send(change);
+    if (answer.status !== "refused") throw new Error(JSON.stringify(answer));
+    expect(boardRecords(m.root)).toEqual(before);
+    expect(answer.refusals).toHaveLength(1);
+    expect(answer.refusals[0]!.reason).toBe("closed");
+    return answer.refusals[0]!.message;
+  };
+
+  test("an edit and a withdraw of a question that is done", () => {
+    const token = raise("question", "Which schema do we keep");
+    expect(send({ action: "close", number: token }).status).toBe("ok");
+    const message = `item ${token} is done. ${WAYS}`;
+    expect(refusalOf({ action: "edit", number: token, details: "More" })).toBe(message);
+    expect(refusalOf({ action: "withdraw", number: token })).toBe(message);
+  });
+
+  test("a close of a question the owner withdrew", () => {
+    const token = raise("question", "Which port do we use");
+    expect(send({ action: "withdraw", number: token }, owner).status).toBe("ok");
+    expect(refusalOf({ action: "close", number: token })).toBe(
+      `item ${token} is withdrawn, ended by the owner. ${WAYS}`,
+    );
+  });
+
+  test("an edit and a close of a notice another one replaced", () => {
+    const old = raise("notice", "Merged: the import fix");
+    const next = raise("notice", "Merged: the import fix and its tests", { replaces: [old] });
+    const message = `item ${old} was replaced by ${next}. ${WAYS}`;
+    expect(refusalOf({ action: "edit", number: old, details: "More" })).toBe(message);
+    expect(refusalOf({ action: "close", number: old })).toBe(message);
+  });
 });

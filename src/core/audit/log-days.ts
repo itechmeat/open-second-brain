@@ -26,7 +26,13 @@ import { statSync } from "node:fs";
 
 import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { ownAppendCount } from "../store/own-appends.ts";
-import { readStoreLogEvents, readStoreLogEventsReport } from "../store/read/log-events.ts";
+import {
+  logEventsSince,
+  readStoreLogEvents,
+  readStoreLogEventsReport,
+  storeLogEvents,
+  type LogMonths,
+} from "../store/read/log-events.ts";
 import { readSource } from "../store/read/read-context.ts";
 import { listShards } from "../store/shard-list.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
@@ -47,6 +53,28 @@ export interface LogDay {
   readonly entries: ReadonlyArray<BrainLogEntry>;
 }
 
+/**
+ * One reading of the store log for the readers of one piece of work (a
+ * `brain_context` call): the first ask reads the log from its date on, a
+ * later one is answered from that, and an ask for older days adds the
+ * shards that were not read yet, so no shard is read twice.
+ *
+ * The caller that opens it hands it to its readers and drops it with the
+ * work. A read pass is not that: it belongs to the whole process, and in a
+ * server the requests beside this one would be answered from it.
+ */
+export interface LogReading {
+  /**
+   * The events from the date `from` (`YYYY-MM-DD`) on, of every type,
+   * oldest first; `null` on an unswitched machine, whose readers keep the
+   * day files.
+   */
+  since(
+    from: string,
+    context: { readonly vault: string | null; readonly configPath?: string },
+  ): ReadonlyArray<BrainLogEntry> | null;
+}
+
 /** Where to read: the machine config of the store root and device id. */
 export interface LogDaysContext {
   readonly configPath?: string;
@@ -58,6 +86,8 @@ export interface LogDaysContext {
    * so a reader still filters by type itself. Absent, every event.
    */
   readonly eventTypes?: ReadonlySet<string>;
+  /** The caller's own reading, which a store-only machine's days are taken from. */
+  readonly reading?: LogReading;
 }
 
 /** Every date a store log can name; the facade reads only the shards of held months. */
@@ -180,6 +210,17 @@ function typesRead(asked: ReadonlySet<string> | undefined): ReadonlySet<string> 
   return asked !== undefined && [...asked].every((type) => named.has(type)) ? named : asked;
 }
 
+/**
+ * Whether a read of the events of `types` is served from the one read of the
+ * whole log the open pass makes ({@link withWholeLogReadPass}). A reader with
+ * a cheaper way of its own leaves it there: the pass reads the log anyway.
+ */
+export function wholeLogPassServes(types: ReadonlySet<string>): boolean {
+  if (passCache === null || !passReadsWhole) return false;
+  const named = passTypes;
+  return named === null || [...types].every((type) => named.has(type));
+}
+
 function logFingerprint(store: StoreInspection): string {
   const parts: string[] = [store.storeId];
   for (const partition of STORE_PARTITIONS) {
@@ -199,18 +240,19 @@ function logFingerprint(store: StoreInspection): string {
 }
 
 function readDays(
-  readContext: { vault: string | null; configPath?: string },
+  store: StoreInspection | null,
   eventTypes: ReadonlySet<string> | undefined,
 ): LogDay[] {
   stats.storeReads += 1;
-  // The store-only facade, never the one that falls back to the day files:
-  // a vault that grew a `Brain/` since the caller resolved the source would
-  // otherwise walk every date of WHOLE_LOG one day file at a time.
-  const events =
-    readStoreLogEvents(WHOLE_LOG, readContext, eventTypes !== undefined ? { eventTypes } : {}) ??
-    [];
+  // From the store the caller resolved: asking for the source again would read
+  // the settings once more, and could answer otherwise by now.
+  const { dated } = storeLogEvents(
+    WHOLE_LOG,
+    store,
+    eventTypes !== undefined ? { eventTypes } : {},
+  );
   // Frozen: a read pass hands the same days to every reader in it.
-  return Object.freeze([...groupByDay(events.map((e) => e.entry)).values()]) as LogDay[];
+  return Object.freeze([...groupByDay(dated.map((e) => e.entry)).values()]) as LogDay[];
 }
 
 /**
@@ -253,7 +295,10 @@ export function storeLogDays(vault: string | null, context: LogDaysContext = {})
   const source = readSource(readContext);
   if (source.kind === "legacy") return null;
   const asked = context.eventTypes;
-  if (passCache === null || source.store === null) return readDays(readContext, asked);
+  if (context.reading !== undefined) {
+    return daysHeld(context.reading, WHOLE_LOG.from, readContext, asked);
+  }
+  if (passCache === null || source.store === null) return readDays(source.store, asked);
   // A pass that reads the whole log serves a typed read from its one read.
   const types = typesRead(asked);
   // A read of some types is cached apart from the whole read.
@@ -271,7 +316,7 @@ export function storeLogDays(vault: string | null, context: LogDaysContext = {})
     stats.cacheHits += 1;
     days = cached.days;
   } else {
-    days = readDays(readContext, types);
+    days = readDays(source.store, types);
     if (!passCache.has(key) && passCache.size >= PASS_CACHE_LIMIT) {
       const oldest = passCache.keys().next().value;
       if (oldest !== undefined) passCache.delete(oldest);
@@ -279,6 +324,17 @@ export function storeLogDays(vault: string | null, context: LogDaysContext = {})
     passCache.set(key, { fingerprint, ownAppends: ownAppendCount(), days });
   }
   return types === asked ? days : daysOfTypes(days, asked!);
+}
+
+/** The days from `from` on out of a caller's own reading, cut to `types` when given. */
+function daysHeld(
+  reading: LogReading,
+  from: string,
+  context: Parameters<LogReading["since"]>[1],
+  types: ReadonlySet<string> | undefined,
+): LogDay[] {
+  const days = groupLogDays(reading.since(from, context) ?? []);
+  return types === undefined ? days : daysOfTypes(days, types);
 }
 
 /** The days of `days` cut to the events of `types`; a day left empty is dropped. */
@@ -290,6 +346,37 @@ function daysOfTypes(days: ReadonlyArray<LogDay>, types: ReadonlySet<string>): L
       out.push(Object.freeze({ date: day.date, entries: Object.freeze(entries) }));
   }
   return Object.freeze(out) as LogDay[];
+}
+
+/**
+ * Open a {@link LogReading}. As in a pass that reads the whole log, what
+ * another process appends meanwhile is left to the next reading, and an
+ * append of this process ends what is held: the next ask reads again.
+ */
+export function openLogReading(): LogReading {
+  let held: { readonly key: string; readonly months: LogMonths } | null = null;
+  return {
+    since(from, context) {
+      const source = readSource(context);
+      if (source.kind === "legacy") return null;
+      const { store } = source;
+      if (store === null) return [];
+      const range = { from, to: WHOLE_LOG.to };
+      if (activeStoreReadView() !== null) {
+        // A dream window reads another log than the one held here.
+        stats.storeReads += 1;
+        const seen = readStoreLogEvents(range, context) ?? [];
+        return seen.map(({ entry }) => entry);
+      }
+      const key = `${store.storeId}\u0000${store.root}\u0000${ownAppendCount()}`;
+      const before = held?.key === key ? held.months : null;
+      const { entries, held: months } = logEventsSince(range, store, before);
+      if (months === before) stats.cacheHits += 1;
+      else stats.storeReads += 1;
+      held = { key, months };
+      return entries;
+    },
+  };
 }
 
 /** The operational log, read one day at a time. */
@@ -381,7 +468,11 @@ export function logDayReader(
   let byDate: Map<string, LogDay> | null = null;
   const load = (): Map<string, LogDay> => {
     if (byDate !== null) return byDate;
-    if (windowed && passCache === null) {
+    if (options.reading !== undefined) {
+      const { reading, from = WHOLE_LOG.from, eventTypes } = options;
+      const days = daysHeld(reading, from, readContext, eventTypes);
+      byDate = new Map(days.map((d) => [d.date, d] as const));
+    } else if (windowed && passCache === null) {
       stats.storeReads += 1;
       const range = { from: options.from ?? WHOLE_LOG.from, to: options.to ?? WHOLE_LOG.to };
       byDate = groupByDay(

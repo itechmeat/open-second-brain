@@ -22,63 +22,23 @@
  * the short route loads no part of it.
  */
 
-import { homedir } from "node:os";
-
-import {
-  captureOutboxDir,
-  captureWorkerWanted,
-  handOverEvent,
-} from "../src/core/delivery/anticipatory-queue.ts";
+import { captureOutboxDir, handOverEvent } from "../src/core/delivery/anticipatory-queue.ts";
 import { selfCommand, spawnSelfDetached } from "../src/core/maintenance/o2b-command.ts";
+import {
+  auditHandOver as audit,
+  ensureWorker,
+  handOverEnabled,
+  WORKER_FLAG,
+  workingFolder,
+} from "./lib/capture-start.ts";
 import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { normalizeHookPayload, readHookInput } from "./lib/stdin.ts";
 
-const WORKER_FLAG = "--worker";
 const ENTRY_FLAG = "--entry";
-
-/** How long the start of a worker may take: less than the shortest limit of a host, three seconds. */
-const WORKER_START_LIMIT_MS = 2_000;
 
 const capture = (): Promise<typeof import("./lib/capture-worker.ts")> =>
   import("./lib/capture-worker.ts");
-
-async function audit(action: string, error?: unknown): Promise<void> {
-  try {
-    const { auditCapture, errorName } = await import("./lib/capture-audit.ts");
-    auditCapture(action, error === undefined ? {} : { error: errorName(error) });
-  } catch {
-    // Its files can be gone too, when the checkout is being replaced.
-  }
-}
-
-function handOverEnabled(): boolean {
-  return process.env["OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER"]?.trim() !== "0";
-}
-
-/** The folder the event belongs to; a deleted one cannot be named any more. */
-function workingFolder(): string {
-  try {
-    return process.cwd();
-  } catch {
-    return homedir();
-  }
-}
-
-/** Start a worker unless one runs. False when it was needed and could not be started. */
-async function ensureWorker(outbox: string): Promise<boolean> {
-  if (!captureWorkerWanted(outbox)) return true;
-  try {
-    // Detached under the runtime of this process, outside its tree.
-    spawnSelfDetached([...selfCommand(import.meta.path), WORKER_FLAG], {
-      startLimitMs: WORKER_START_LIMIT_MS,
-    });
-    return true;
-  } catch (error) {
-    await audit("capture_worker_not_started", error);
-    return false;
-  }
-}
 
 /** Hand the event over, or capture it here when that fails. */
 async function captureOrHandOver(payload: unknown, ceilingAt: number): Promise<void> {
@@ -95,7 +55,7 @@ async function captureOrHandOver(payload: unknown, ceilingAt: number): Promise<v
   if (entry === null) return;
   // The entry is written before this look at the worker: one that is about
   // to leave finds it in its last look.
-  const worker = await ensureWorker(outbox);
+  const worker = await ensureWorker(outbox, () => ({ selfCommand, spawnSelfDetached }));
   if (!entry.written) {
     await audit(`capture_outbox_${entry.reason}`, entry.error);
     return (await capture()).captureNow(payload, ceilingAt);

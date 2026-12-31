@@ -162,7 +162,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       ? `(${describeBaseDir("state", "win32")})\\open-second-brain\\stores\\capture-outbox\\`
       : "${XDG_STATE_HOME:-~/.local/state}/open-second-brain/stores/capture-outbox/",
     carries_memory: true,
-    created_by: "the session-capture hook, for each event it hands to a background worker",
+    created_by: "the session-capture and answer-quote-check hooks, for their background worker",
     removed_by:
       "the worker, which deletes an event's file once it is captured, and one that waits or was " +
       "set aside 14 days after it was recorded; of those set aside it keeps the newest 256. " +
@@ -649,7 +649,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "it as a project; the records of observed work are written by src/core/board/observed-record.ts",
   ],
   [
-    "hooks/session-capture.ts",
+    "hooks/lib/capture-start.ts",
     "it names the home folder only as the folder an event is recorded under when the working " +
       "folder is gone; the outbox it writes to is built in src/core/delivery/anticipatory-queue.ts",
   ],
@@ -759,6 +759,12 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
     "a maintainer and CI script: it unpacks a release tarball into a temp-rooted scratch " +
       "directory to check its file list and removes that directory; it never runs on a user's " +
       "machine as part of the product",
+  ],
+  [
+    "scripts/pulse-shot.ts",
+    "a maintainer script: it names the temp variable only in the hint of an error message, where " +
+      "a browser did not start; the one file it writes is the picture, at the path given on its " +
+      "command line, and it never runs on a user's machine as part of the product",
   ],
   [
     "scripts/pulse-web-icons.ts",

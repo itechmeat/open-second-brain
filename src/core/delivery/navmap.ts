@@ -13,6 +13,7 @@
  * ({@link buildNavmap}) so the render is unit-testable without an index.
  */
 
+import { BRAIN_PINNED_REL } from "../brain/path-constants.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
 import type { GraphStats } from "../brain/link-graph/index.ts";
 import { SearchError, type SearchConfigOperations, type Store } from "../search/index.ts";
@@ -120,8 +121,13 @@ export async function buildNavmap(
     )
       .openLinkGraph()
       .graphStats();
-    const stats = graphStats(store, { top: opts.topHubs ?? NAVMAP_DEFAULT_TOP_HUBS });
-    const navmap = deriveNavmap(stats);
+    // The page of the shared pinned note of an earlier version belongs to no
+    // project, and no session is told of it: one more hub is asked for, so
+    // that leaving it out costs no other its place.
+    const top = opts.topHubs ?? NAVMAP_DEFAULT_TOP_HUBS;
+    const stats = graphStats(store, { top: top + 1 });
+    const hubs = stats.topByDegree.filter((hub) => hub.path !== BRAIN_PINNED_REL).slice(0, top);
+    const navmap = deriveNavmap({ ...stats, topByDegree: hubs });
     return navmap.hubs.length > 0 ? navmap : null;
   } finally {
     await store.close();

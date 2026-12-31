@@ -22,6 +22,7 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     replaces: true,
     startsPrograms: true,
     brain: true,
+    windows: { working: 11 },
   },
   { tool: "brain_storage", from: STORAGE_TOOLS, position: 104, brain: true },
   { tool: "brain_watchdog", from: WATCHDOG_TOOLS, position: 123, replaces: true },

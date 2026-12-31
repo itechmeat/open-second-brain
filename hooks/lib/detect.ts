@@ -17,6 +17,7 @@ import type { ToolCall } from "./transcript.ts";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
+import { boardWriteRecorded, decisionRecorded } from "./tool-answer.ts";
 import { OWNER_STATEMENT_FLAG, OWNER_VERBS, ownerVerbIn } from "../../src/core/store/constants.ts";
 
 // Canonical tool names that mutate files across runtimes.
@@ -134,12 +135,40 @@ export function isBrainEventToolName(name: string): boolean {
   return BRAIN_EVENT_NAME_SUFFIX.test(name);
 }
 
+/** Whether `name` is the tool of the pulse board, in any runtime's form. */
+export const isBoardToolName = (name: string): boolean => /(?:^|__)brain_pulse$/u.test(name);
+
+/** Whether `name` is the decision tool, in any runtime's form. */
+const isDecisionToolName = (name: string): boolean => /(?:^|__)brain_decision$/u.test(name);
+
+/**
+ * Whether a call recorded an item of the board or a decision, as a tool or
+ * through the shell bridge, by what it answered (change lighter-faster-context,
+ * design D15). The command names the tool and the answer says what it did, so
+ * a read, a refused call and a write that changed nothing are no record, and
+ * neither is an answer some other command printed.
+ */
+function recordedByAnswer(call: ToolCall): boolean {
+  if (boardWriteRecorded(call.result)) {
+    return (
+      isBoardToolName(call.name) || (call.command !== undefined && runsPulseToolWrite(call.command))
+    );
+  }
+  return (
+    decisionRecorded(call.result) &&
+    (isDecisionToolName(call.name) ||
+      (call.command !== undefined && causeIn(call.command, DECISION_MATCHER) !== null))
+  );
+}
+
 export interface TurnSummary {
   readonly hadArtifact: boolean;
   /**
    * True when any of `brain_feedback`, `brain_apply_evidence`, or
    * `brain_note` (MCP call or CLI invocation) landed in this turn.
-   * §32 (v0.10.8): `event_log_append` no longer counts.
+   * §32 (v0.10.8): `event_log_append` no longer counts. A board write and a
+   * decision that recorded something count as well. A subagent's call counts
+   * for none of them.
    */
   readonly hadBrainEvent: boolean;
 }
@@ -152,7 +181,8 @@ export function summarizeTurn(
   let hadBrainEvent = false;
   for (const tc of toolCalls) {
     if (isArtifactToolName(tc.name)) hadArtifact = true;
-    if (isBrainEventToolName(tc.name)) hadBrainEvent = true;
+    if (tc.subagent === true) continue;
+    if (isBrainEventToolName(tc.name) || recordedByAnswer(tc)) hadBrainEvent = true;
   }
   if (!hadBrainEvent) {
     for (const cmd of bashCommandsThisTurn) {
@@ -1471,16 +1501,15 @@ function windowsShellHoldsToolWrite(text: string): boolean {
  * coarse rule for the text of a Windows shell call.
  */
 interface VerbMatcher {
-  /**
-   * What the words, from `at` on, run (`binary`: what counts as the binary
-   * besides `o2b` itself, see {@link BinaryAlso}).
-   */
+  /** What the words, from `at` on, run; `binary`: see {@link BinaryAlso}. */
   readonly verb: (
     words: ReadonlyArray<ShellWord>,
     at: number,
     binary: BinaryAlso,
   ) => VerbMatch | null;
   readonly windows: (text: string) => VerbMatch | null;
+  /** The matcher for the string that the shell or `eval` at `at` runs; without it this one. */
+  readonly inside?: (words: ReadonlyArray<ShellWord>, at: number) => VerbMatcher;
   /** The verb as a refusal names it. */
   readonly name: string;
 }
@@ -1658,15 +1687,17 @@ const COMPUTED_OP = Symbol("computed op");
 const LITERAL_ARG_NAME_RE = /^[A-Za-z_][A-Za-z0-9_-]*=/;
 
 /**
- * The effective `op` of the words after `o2b tool-call` when its tool is
- * `brain_pulse`, read as the command's flag parser reads them (item 6 of the
- * header); `undefined` for another tool, one the shell computes,
- * no `op`, or words the parser refuses (an unknown flag, a value flag with
- * no value), which write nothing. A computed `--tool-arg` value whose name
- * is `op`, or is itself computed, gives {@link COMPUTED_OP}, which may be
- * `write`; a later written-out `op` still decides.
+ * The tool and the effective `op` of the words after `o2b tool-call`, read as
+ * the command's flag parser reads them (item 6 of the header); `undefined`
+ * for a tool the shell computes and for words the parser refuses (an unknown
+ * flag, a value flag with no value), which call nothing. A computed
+ * `--tool-arg` value whose name is `op`, or is itself computed, gives
+ * {@link COMPUTED_OP}, which may be `write`; a later written-out `op` still
+ * decides.
  */
-function pulseToolCallOp(args: ReadonlyArray<ShellWord>): unknown {
+function bridgeCallOf(
+  args: ReadonlyArray<ShellWord>,
+): { readonly tool: string; readonly op: unknown } | undefined {
   let tool: ShellWord | null = null;
   let op: unknown = undefined;
   for (let i = 0; i < args.length; i += 1) {
@@ -1697,7 +1728,18 @@ function pulseToolCallOp(args: ReadonlyArray<ShellWord>): unknown {
       op = decodedToolArg(value.slice(split + 1));
     }
   }
-  return tool !== null && !tool.computed && tool.value === "brain_pulse" ? op : undefined;
+  return tool === null || tool.computed ? undefined : { tool: tool.value, op };
+}
+
+/** The call of the bridge the words run from `at` on, `tool-call` and the tool written out. */
+function bridgeCallAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso) {
+  const program = words[at];
+  const call = words[at + 1];
+  if (program === undefined || call === undefined || call.computed) return null;
+  if (call.value !== "tool-call" || !mayBeBinary(program, binary)) return null;
+  spend(words.length - at);
+  const called = bridgeCallOf(words.slice(at + 2));
+  return called === undefined ? null : { program, ...called };
 }
 
 /**
@@ -1709,12 +1751,9 @@ function toolWriteAt(
   at: number,
   binary: BinaryAlso,
 ): VerbMatch | null {
-  const program = words[at];
-  const call = words[at + 1];
-  if (program === undefined || call === undefined || call.computed) return null;
-  if (call.value !== "tool-call" || !mayBeBinary(program, binary)) return null;
-  spend(words.length - at);
-  const op = pulseToolCallOp(words.slice(at + 2));
+  const call = bridgeCallAt(words, at, binary);
+  if (call === null || call.tool !== "brain_pulse") return null;
+  const { program, op } = call;
   if (op !== "write" && op !== COMPUTED_OP) return null;
   return {
     words: `${shownProgram(program)} tool-call brain_pulse`,
@@ -1738,6 +1777,22 @@ const BRIDGE_MATCHER: VerbMatcher = {
       ? { words: "o2b tool-call brain_pulse", computed: false, at: null }
       : null,
   name: "a write through o2b tool-call brain_pulse",
+};
+
+/**
+ * A call of `brain_decision` through the bridge, for the guard that asks for a
+ * record. Nothing is denied by it: what the call did, its answer says. A
+ * command inside a Windows shell is not looked for.
+ */
+const DECISION_MATCHER: VerbMatcher = {
+  verb: (words, at, binary) => {
+    const call = bridgeCallAt(words, at, binary);
+    return call?.tool === "brain_decision"
+      ? { words: "o2b tool-call brain_decision", computed: false, at: call.program.at }
+      : null;
+  },
+  windows: () => null,
+  name: "a decision through o2b tool-call",
 };
 
 /**
@@ -1881,6 +1936,7 @@ function commandRunsWrite(scan: CommandScan): VerbMatch | null {
   }
 
   const program = programOf(words[i]!);
+  const inner = m.inside?.(words, i) ?? m;
   // A Windows shell: coarse, its whole text after the program is read.
   if (WINDOWS_SHELLS.has(program)) return m.windows(joinedFrom(i + 1));
   // A package runner in front of the binary or the package.
@@ -1909,10 +1965,10 @@ function commandRunsWrite(scan: CommandScan): VerbMatch | null {
   if (WRAPPING_SHELLS.has(program)) {
     const input = inputAfterShell(values, i + 1);
     if (input === null) return null;
-    if (input !== "stdin") return writeInString(input.script, depth, stdin, m);
-    return firstMatch(stdin, (script) => writeInString(script, depth, [], m));
+    if (input !== "stdin") return writeInString(input.script, depth, stdin, inner);
+    return firstMatch(stdin, (script) => writeInString(script, depth, [], inner));
   }
-  if (program === "eval") return writeInString(joinedFrom(i + 1), depth, stdin, m);
+  if (program === "eval") return writeInString(joinedFrom(i + 1), depth, stdin, inner);
   return m.verb(words, i, "none");
 }
 
@@ -2427,7 +2483,7 @@ const EXCEEDED_CAUSE =
   "time, so it is refused without a match. If it runs none of these, split it into shorter commands.";
 
 /** The sentence for what `m` finds in `command`, or null when it finds nothing. */
-const causeIn = (command: string, m: VerbMatcher): string | null =>
+export const causeIn = (command: string, m: VerbMatcher): string | null =>
   judged(() => {
     const match = writeIn(command, 0, [], m);
     return match === null ? null : causeOf(command, match, m);

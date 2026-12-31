@@ -55,6 +55,8 @@ export interface EventOf {
   readonly transcript?: string;
   readonly vault?: string;
   readonly cwd?: string;
+  /** More of the environment the event is recorded under. */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 export async function entryOf(event: EventOf = {}): Promise<CaptureEntry> {
@@ -68,7 +70,7 @@ export async function entryOf(event: EventOf = {}): Promise<CaptureEntry> {
     },
     {
       cwd: event.cwd ?? OWN.cwd,
-      env: { VAULT_DIR: event.vault ?? "/vault/a" },
+      env: { VAULT_DIR: event.vault ?? "/vault/a", ...event.env },
       now: new Date(event.at ?? T0),
       suppressed: () => false,
     },

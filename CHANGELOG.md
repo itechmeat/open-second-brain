@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-31
+
+An agent gets less text it has no use for, and waits less at several points; the start of a main session takes about as long as before. A session that works for another session can say so and then gets what such work needs. The start text of every session holds the rules that fit its project and names how many it left out. The pinned note belongs to one project and ends by itself. The note you pinned with an earlier version is no longer delivered, so read the second step below before you rely on it.
+
+### After the update
+
+1. **Install the new version on every machine that shares the brain, and restart what is running.** [Updating](docs/updating.md#for-operators) has the commands. Run `o2b update`, then quit and start every agent session that is open; a reconnect or a resume is not enough. Restart the gateway of Hermes (`hermes gateway restart`) and of OpenClaw (`openclaw gateway restart`), and every server you started yourself with `o2b mcp --transport http`. Until then such a process works by the rules of 2.7.1. The hooks are registered as in 2.7.1, so Codex asks for no new trust; when you come from an older version, trust them again (`/hooks` in the Codex CLI). The plugin file of OpenCode changed in one point: it adds no reminder after a write in a session declared to work for another one.
+2. **Look at the note you had pinned.** Up to 2.7.1 there was one pinned note for all projects. No session gets it any more. `o2b brain pinned-note show --shared` prints it. What still matters, let an agent pin again in its project. Nothing moves the note for you, and no command of this version clears it. While a machine still runs 2.7.1, this clears it there: `o2b tool-call brain_pinned_context --tool-arg operation=clear`. Do not type that with this version to clear the old note: here the same command clears the note of the project you are in.
+3. **Move a machine that keeps its memory in files under `Brain/`, if you use pinned notes there.** Such a machine takes no new pinned note, and says so. `o2b brain migrate-store` moves it to the brain store. `Brain/pinned.md` stays readable with the command of step 2.
+4. **Say which sessions work for another session.** Only when you, a script or an agent start agent sessions that hand their result to someone else: set `OPEN_SECOND_BRAIN_SESSION_ROLE=child` in their environment. Without it nothing changes for them. See that somebody reads their report: a session declared this way does not write to the pulse board.
+5. **Adjust scripts that call `brain_context`.** It answers with the rules for the project it is called in. A script that needs the rules of all projects passes `scope` `all`. The field `pinned` no longer holds the text of the pinned note: read it in `content`, or call `brain_pinned_context`, which returns it alone.
+
+### Before a return to 2.7.1
+
+1. **Set the tool profile back.** Only when you chose the new profile `working`. 2.7.1 and earlier refuse it: their servers do not start, and `o2b install`, `o2b brain doctor` and commands that write can fail. Set `full` wherever you chose `working`, then run `o2b install --target <host> --apply` for each host. [The working profile](docs/mcp.md#the-working-profile) lists the places. For the same reason keep `working` out of the `Brain/_brain.yaml` of a shared vault while one machine is on 2.7.1 or earlier; `o2b brain doctor` warns of it there.
+2. **Expect the old pinned note again.** 2.7.1 delivers it to every session, unless you cleared it there. The notes of projects stay in the store. 2.7.1 delivers none of them, but finds them when somebody searches for their words.
+3. **Update again within 14 days, if you can.** A record of the check of quotes that was still waiting is not read by 2.7.1. It keeps the file for 14 days, then removes it and says so in a notice. An update before that records it.
+
+### Added
+
+- **Sessions that work for another session.** With `OPEN_SECOND_BRAIN_SESSION_ROLE=child` a session starts with the rules for its work and one line that sends its outcomes, findings and questions into its report. It gets no pulse board and no reminders. Its full server lists six tools for looking things up, its writer server one, also where `o2b install` wrote a tool profile into the start command. Hermes keeps its recall and goes on storing the turns of such a session. The hooks that protect files and refuse the owner's commands stay. `o2b doctor` shows the role, and a main session that starts an agent without the variable is told of it once. [Sessions that work for another session](docs/how-it-works.md#sessions-that-work-for-another-session) says what the variable changes, and which cases nobody covers.
+- **A pinned note for each project.** `brain_pinned_context` writes the note of the project it is called in, and only sessions of that project get it. It ends after 14 days, or after the number of days the write names (`expires_in_days`, 1 to 90). `o2b brain pinned-note show` prints it with the day it ends. While a part of the store cannot be read, a session and that command say that a newer note may exist, and nothing can be appended to the older one. No write of an agent takes the place of a note you pinned from a shell, in whichever partition of the store it stands, until yours ends; the answer to that agent says that its text waits. An agent that adds to its note under yours changes its own waiting text, not yours, and a declared child session writes as an agent from its shell too. Adding to a note that has ended starts a new text, and the answer says so. Outside a project, and for a client over HTTP or on another machine, there is no note to read or write, and a write says so. An explicit search still finds the notes of every project.
+- **The tool profile `working`.** It lists only the tools that the texts and skills of Open Second Brain name. It is meant for a host that sends the list of all tools with every request. A host cannot call the other tools from that server; `o2b tool-call <name>` still runs them from a shell, and `tool_hydrate` marks them as withheld. A server started with `--read-only`, or with a flag that switches tools off or limits their number, names no way to them. What the Hermes plugin calls by itself keeps working where the server was started with `--harness hermes`, as the plugin does. The background server of `o2b mcp http start` takes no `--harness`: give it the profile `full` or `catalog` when Hermes uses it. It is a choice: the default stays `full`.
+
+### Changed
+
+- **The start text holds the rules of the project.** A rule that is certainly about another project is left out, and so are the rules about known projects in a session outside every project. A group of an older version that you joined to a project on the board counts as that project. A subagent and a declared child session also go without the rules on who you are, how you want to be spoken to and your personal projects. A rule in doubt is delivered, and so is every rule on a machine that keeps its memory in files under `Brain/`. The text says how many rules were left out and how to see them, and asks the agent to read those of another project before it works in that project's folder. The brief about a counterparty, when you turned it on, chooses in the same way.
+- **`brain_context` answers for the project it is called in,** with the rules and the pinned note of that project. It says what it left out in the same way, and `scope` `all` returns the rules of all projects.
+- **A subagent gets a text of its own.** It is told to put outcomes and questions into its report, and no longer reads about the pulse board. It gets no reminder at an edit, and after a compaction it gets its own text and not the one of the main session.
+- **The end of a turn reminds the agent less often to record something.** A write to the pulse board and a recorded decision now count as the record of the turn.
+- On Claude Code the text of each of the two servers now ends before the place where that host cuts it, so no rule in it is lost. The texts are shorter for that. No saving was measured for them.
+- With `reground_parts_enabled`, the parts of a start text that still wait go only to a session in the project they were made for. Parts an earlier version left waiting are dropped, and the session is told how to get its rules.
+- `o2b brain migrate-store --rollback` says how many pinned notes of projects stay in the store.
+
+What a session gets, counted in characters on a made-up brain with 60 rules, 24 of them about two other projects, 2.7.1 against 2.8.0:
+
+| | 2.7.1 | 2.8.0 |
+| --- | --- | --- |
+| Start text of a main session in a project | 8,698 | 5,111 |
+| Start text of a subagent | 8,771 | 4,233 |
+| Start text of a declared child session | 8,698 | 4,233 |
+| Reminder at each prompt of a declared child session | 562 | 0 |
+| Tools the full server lists to a declared child session | 132 | 6 |
+
+The start text of a main session gets shorter where the brain holds rules of other projects. So does that of a subagent. On a brain without such rules the text of a main session keeps its length, 6,716, that of a subagent is 5,620 after 5,590, and that of a declared child session 5,620 after 6,716. The descriptions of the tools grew a little: 201,180 characters after 200,339 for the full server, 15,904 after 15,136 for the writer server.
+
+Whole sessions with a model were measured too, eight for each version in each of 25 tasks. Over 24 of them the sessions read about as many tokens and took about as long as with 2.7.1. In the task that reached into another project the agent mostly made one request more, to read the rules of that project. In the task of a declared child session it read 85,100 tokens from the cache after 162,200, and took 16 s after 22 s.
+
+### Faster
+
+Times on a made-up store of 109 MB, on a machine with 16 cores, as middle values, with both versions taken in turns. Yours differ with the size of your brain and the machine.
+
+- The start of a subagent waits less: 321 ms after 2,019 ms, and 1,224 ms after 2,110 ms the first time, when nothing is kept from an earlier start.
+- An edit in a main session waits less for its hooks: 12 ms after 25 ms before the edit, and 17 ms after 70 ms behind it.
+- Two hooks whose features are off no longer start Bun, unless the configuration of the machine names their setting: 4 ms each after 25 and 28 ms.
+- The end of a turn that quotes a note no longer waits until the check of the quotes is recorded: 163 ms after 190 ms, over thirty turns. Any other turn ends as fast as before, after 85 ms.
+- The first call of `brain_context` takes 705 ms after 1,207 ms, a later one 666 ms after 1,104 ms.
+- The full server lists its tools after 173 ms, where it took 342 ms, and after 176 ms the first time, where it took 1,197 ms. The writer server takes 177 ms after 340 ms. Only its first start takes longer, 1,291 ms after 1,214 ms, because it notes then what makes every later start shorter.
+
+The start of a main session takes about as long as before: 480 ms after 476 ms, and 1,410 ms after 1,387 ms the first time. On a store of 4 MB these are 297 ms after 296 ms, and 479 ms after 474 ms. The rounds of the two versions overlap in all four.
+
+### Fixed
+
+- A write to the pulse board that replaces a notice you had already ended was refused, and the news in it was lost. It is now recorded, and the answer names the notice that had ended.
+- The refusal to change an item that has ended now says what to do instead.
+- **The daily limit of the decision model holds when a part of its ledger is missing.** Only when you use a decision model on a machine with the brain store: a file of the ledger that could not be read, or was gone, counted as nothing spent, so paid requests could go on past `decision_model_cost_gate_usd`. Now none is sent until that file can be read again, and `o2b decision-model check` shows the spend of today as unknown. The files of a device you retired are not missed. See [Accounting](docs/decision-models.md#accounting).
+- With the query cache on (`search_cache_enabled`), a search made while a part of the brain store could not be read kept its answer, and the same search went on missing those records until the answer aged out. Such an answer is no longer kept.
+- The text of a pinned note is checked as a whole after an append or a batch of changes, as a written one is.
+- Where a host keeps the records of a subagent in the transcript of the session, the end of the turn no longer asks for a record that was made before the subagent began.
+- When the digest or a scoped rules file was cut in the start text of a subagent, the check of quotes no longer takes the missing part as read.
+
 ## [2.7.1] - 2026-12-27
 
 What runs on a machine is now said on that machine: a command that a setting names counts from its own configuration, and what a stored secret may start is confirmed there. Every machine needs the first two steps below; the third is for you only when you run commands with stored secrets. The rest are small corrections: a setting you wrote by hand keeps its meaning, a turn that Codex starts for a goal is not taken for your words, and the removal of the old folder says what it deleted.
@@ -9978,6 +10049,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.8.0]: https://github.com/itechmeat/open-second-brain/compare/v2.7.1...v2.8.0
 [2.7.1]: https://github.com/itechmeat/open-second-brain/compare/v2.7.0...v2.7.1
 [2.7.0]: https://github.com/itechmeat/open-second-brain/compare/v2.6.4...v2.7.0
 [2.6.4]: https://github.com/itechmeat/open-second-brain/compare/v2.6.3...v2.6.4

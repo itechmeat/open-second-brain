@@ -35,7 +35,7 @@ function offenders(): string[] {
     for (const match of imports.matchAll(/\bimport\s+([\s\S]*?)\s+from\s*["']([^"']+)["']\s*;?/g)) {
       const clause = match[1] ?? "";
       const modulePath = match[2] ?? "";
-      if (/\b(?:logDayReader|readStoreLogEvents)\b/.test(clause)) {
+      if (/\b(?:logDayReader|readStoreLogEvents|storeLogEvents)\b/.test(clause)) {
         found.push(`${path}: evidence log reader import`);
       }
       if (modulePath.endsWith("/evidence-read.ts")) found.push(`${path}: evidence-read import`);

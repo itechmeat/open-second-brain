@@ -24,7 +24,7 @@
  * tables, four times the size of the legacy index of the same content.
  */
 
-import { MIGRATED_FIELD } from "../../store/constants.ts";
+import { MIGRATED_FIELD, PINNED_PROJECT_SET_KIND } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
 
 export { MIGRATED_FIELD } from "../../store/constants.ts";
@@ -52,6 +52,10 @@ function oneLine(value: string): string {
 
 function titleOf(record: StoreRecord, pending: boolean): string {
   if (!pending) {
+    // Its text is no title, and a hit names the project whose note it is.
+    if (record.kind === PINNED_PROJECT_SET_KIND && typeof record.body["project"] === "string") {
+      return `Pinned note of the project ${oneLine(record.body["project"])}`;
+    }
     for (const field of TITLE_FIELDS) {
       const value = record.body[field];
       if (typeof value === "string" && value.trim() !== "") {
@@ -70,13 +74,16 @@ function titleOf(record: StoreRecord, pending: boolean): string {
  *  - `h` and `prev`: the Brain log's hash chain (`LOG_CHAIN_FIELDS` in
  *    `brain/log.ts`), sha256, 64;
  *  - `vault_id`: the vault identity marker's id (`brain/vault-identity.ts`,
- *    16 random bytes), 32.
+ *    16 random bytes), 32;
+ *  - `origin`: which project of a name a pinned note belongs to
+ *    (`projectOriginOf` in `brain/project-identity.ts`), sha256, 64.
  * A value of another length, or under another name, is not one of them.
  */
 export const PRODUCT_DIGESTS: ReadonlyMap<string, number> = new Map([
   ["h", 64],
   ["prev", 64],
   ["vault_id", 32],
+  ["origin", 64],
 ]);
 
 const HEX_RE = /^[0-9a-f]+$/;

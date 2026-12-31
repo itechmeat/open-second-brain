@@ -10,6 +10,9 @@
  * process holds). Only those leftovers fail the check; `o2b update`
  * removes them.
  *
+ * Beside it stand two more lines of the same report: the network server in
+ * the background, and the variable that declares a session a child.
+ *
  * On the CLI side, not in `core/doctor.ts`: it opens a socket, and the core
  * doctor is bundled into the OpenClaw artifact.
  */
@@ -34,6 +37,7 @@ import { type PlatformDirsEnv, stateRootDir } from "../core/paths/index.ts";
 import type { CheckResult } from "../core/types.ts";
 import { compareVersions } from "../core/text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
+import { inChildSession } from "./helpers.ts";
 export interface SharedMcpOps {
   readonly control: (
     socketPath: string,
@@ -212,4 +216,27 @@ export async function networkMcpResults(dirs: PlatformDirsEnv): Promise<CheckRes
   if (!networkServerKnown(stateRootDir(dirs), dirs)) return [];
   const { checkNetworkMcp } = await import("./mcp-http.ts");
   return [checkNetworkMcp()];
+}
+
+/**
+ * The `session_role` line: how whoever starts an agent session declares that
+ * it works for another one, and what this shell declares. Never a fault.
+ */
+export async function checkSessionRole(
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<CheckResult> {
+  const value = env["OPEN_SECOND_BRAIN_SESSION_ROLE"];
+  const here = inChildSession(env)
+    ? "this shell declares a child session"
+    : value === undefined || value === ""
+      ? "this shell declares none"
+      : `this shell sets it to ${JSON.stringify(value)}, which declares nothing`;
+  return {
+    name: "session_role",
+    ok: true,
+    message:
+      "OPEN_SECOND_BRAIN_SESSION_ROLE=child, set for an agent session that works for another one, " +
+      "gives it the rules without the owner's board, the reminders and the tools that write, and has it " +
+      `report to the session that started it, whose agent tells the owner; ${here}`,
+  };
 }

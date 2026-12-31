@@ -14,6 +14,8 @@ The group `vaultMap` holds the vault map readers a note walk takes, and the grou
 
 The group `personRules` repeats three members of `subjects` over the one file that declares them, for a page about the person. The names of the view's pages and the checks of a page path are facts of `core/paths`, whose door exports them; no group of the rules handle holds them.
 
+The group `choice` chooses the rules one receiver gets, a main session, a subagent or a declared child session, from the digests that hold the rules of every project. It leaves a rule out only for a certain reason, that it is about another known project or that the receiver has no use for it, and says how many it left out. A rule in doubt is delivered, and so is every rule while a record the choice rests on cannot be read. The choice is never written. `tests/core/rules/rule-choice.test.ts` and `tests/core/rules/entry-borders.test.ts` hold it.
+
 Two read groups serve the dream pass, which plans with rules it does not own and takes every operation from its caller: `dreamScan` holds the parsers and folds of one scan of the memory pages, `dreamPass` what a pass plans and writes rules with, among it the read of every preference in one look (`storePreferenceEntries`), so the plan of a pass looks at the store once whatever the number of rules. Each repeats members of other groups over the files a pass needs, so a pass loads nothing it does not run.
 
 The read group `preferenceText` holds `preferencePageBody` and `withPreferenceProse` of `preference-body.ts` and loads that file alone. The store migration takes both from its caller, for the preference pages it imports and writes back.

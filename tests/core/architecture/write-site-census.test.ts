@@ -2035,8 +2035,10 @@ const DIRECT_WRITE_ROWS = 107;
  * (`src/core/upkeep/maintenance/journal.ts`) writes through the shared atomic writer.
  * 140 -> 141: the record of the secrets confirmed on this machine
  * (`src/core/brain/secrets/store.ts`), in the state folder of the machine.
+ * 141 -> 140: the pinned note of a project is a store record, so the
+ * page `Brain/pinned.md` is written no more.
  */
-const SHARED_HELPER_ROWS = 141;
+const SHARED_HELPER_ROWS = 140;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2372,8 +2374,9 @@ const UNSTAMPED_DIRECT_ROWS = 106;
  * 136 -> 135: a write session writes its pages through the lane page store alone.
  * 135 -> 136: the cap sweep of the maintenance journal, a record of runs and no note.
  * 136 -> 137: the secrets confirmed on this machine, device-local, and no note.
+ * 137 -> 136: the page `Brain/pinned.md` is written no more.
  */
-const UNSTAMPED_SHARED_ROWS = 137;
+const UNSTAMPED_SHARED_ROWS = 136;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

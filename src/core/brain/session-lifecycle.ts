@@ -256,8 +256,9 @@ interface NormalizedPayload {
   /** What names the project in place of {@link cwd}, whose folder is gone. */
   readonly goneProject?: GoneProject;
   /**
-   * Host-assigned id of the delegated sub-agent a `SubagentStop` event is
-   * closing (Claude Code delivers `agent_id` on that event and no other).
+   * Host-assigned id of the sub-agent an event belongs to. A compaction fires
+   * `SubagentStop` too, for the agent that wrote the summary, with an id no
+   * start announced: a count of ends must match them with the starts it saw.
    * Its sibling `agent_transcript_path` is deliberately NOT lifted: it is
    * a machine-local host path, this vault syncs between devices, and the
    * sub-agent's turns reach memory through `o2b brain import-session`,
@@ -509,11 +510,10 @@ async function captureEvent(
     dedup = await loadDedupIndex(vault, dedupOpts);
   }
 
-  // Delegation boundary (t_0c6f31ee): `SubagentStop` is the one event that
-  // names a sub-agent, and a sub-agent reuses its parent's session id - so
-  // without a distinct identity here the dispatched worker's observation
-  // reads as the orchestrator's own and the roster cannot tell them apart.
-  // Every other event resolves to `opts.agent` exactly as before.
+  // Delegation boundary (t_0c6f31ee): an event of a sub-agent carries its
+  // parent's session id - so without a distinct identity here the dispatched
+  // worker's observation reads as the orchestrator's own and the roster cannot
+  // tell them apart. An event that names none resolves to `opts.agent`.
   const capturingAgent =
     normalized.agentId !== undefined
       ? delegatedAgentName(opts.agent, normalized.agentId)

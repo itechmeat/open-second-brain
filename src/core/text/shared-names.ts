@@ -2,8 +2,9 @@
  * Names that more than one module spells and that must stay the same in
  * each of them: the form of a schema token and of its compound key, the
  * key of a store setting, the commands that a refusal and a finding
- * both tell the operator to run, the switch of the shared MCP process with
- * the words that turn it on and off, and what an automated run is.
+ * both tell the operator to run, what the tool profile `working` costs, the
+ * switch of the shared MCP process with the words that turn it on and off,
+ * and what an automated run is.
  */
 
 /** The normal form of a schema vocabulary token. */
@@ -47,6 +48,20 @@ export const ENTITY_QUOTE_VARIANT_COLLISION_COMMAND = "o2b brain entity archive 
  * is the operator's act.
  */
 export const WRITE_REFUSAL_NEXT_COMMAND = "o2b brain permissions show";
+
+/**
+ * What the choice of the tool profile `profile` costs, in one sentence, or
+ * null when it costs nothing. An earlier version does not know the profile
+ * `working` and refuses it wherever it stands, and no later one can repair
+ * that, so every place where a user chooses it says so in these words.
+ */
+export function toolProfilePrice(profile: unknown): string | null {
+  if (profile !== "working") return null;
+  return (
+    "Open Second Brain 2.7.1 and earlier refuse `working`: set `full` before you return to one " +
+    "of them, and keep it out of the `_brain.yaml` of a shared vault while a machine stays on one."
+  );
+}
 
 /**
  * Whether `CI` names an automated run: set to anything but an empty or false

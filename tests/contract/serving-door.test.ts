@@ -66,7 +66,12 @@ const VALUES: Names = {
     "prepareSharedFolder",
     "sharedControlRequest",
   ],
-  "./tool-profiles.ts": ["TOOL_PROFILES", "resolveToolProfile", "toolProfileNames"],
+  "./tool-profiles.ts": [
+    "TOOL_PROFILES",
+    "resolveLaunchProfile",
+    "resolveToolProfile",
+    "toolProfileNames",
+  ],
   "./transport-contract.ts": ["TRANSPORT_NAME", "TransportAssemblyMissingError", "requireAssembly"],
 };
 

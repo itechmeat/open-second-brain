@@ -118,24 +118,6 @@ describe("below local reach", () => {
     ["a distillation", "brain_distill_source", claims("first"), claims("second")],
     ["a report", "brain_research_report", report("first"), report("second")],
     ["a source summary", "brain_ingest_source", ingest("first"), ingest("second")],
-    [
-      "the pinned text",
-      "brain_pinned_context",
-      { operation: "write", content: "first" },
-      { operation: "write", content: "second" },
-    ],
-    [
-      "the pinned text, cleared",
-      "brain_pinned_context",
-      { operation: "write", content: "first" },
-      { operation: "clear" },
-    ],
-    [
-      "the pinned text, in part",
-      "brain_pinned_context",
-      { operation: "write", content: "first" },
-      { operations: [{ op: "replace", find: WORD.slice(0, 6), replace: "" }] },
-    ],
   ])("%s is not written again", async (_, name, first, second) => {
     const made = await call(remote, name, first);
     expect(made.refused, made.text).toBe(false);
@@ -147,20 +129,6 @@ describe("below local reach", () => {
     for (const [abs, text] of before.filter(([abs]) => !abs.includes("log"))) {
       expect(readFileSync(abs, "utf8"), abs).toBe(text);
     }
-  });
-
-  test("a replacement in the pinned text gets one answer, whatever it looks for", async () => {
-    await call(local, "brain_pinned_context", { operation: "write", content: "open" });
-    addRegions();
-    const [present, absent] = await Promise.all(
-      [WORD, "zznowhere"].map((find) =>
-        call(remote, "brain_pinned_context", {
-          operations: [{ op: "replace", find, replace: "" }],
-        }),
-      ),
-    );
-    expect(present?.text).toContain("marked private");
-    expect(present?.text).toBe(absent?.text ?? "");
   });
 
   test("a write session neither opens on such a page nor commits over one", async () => {
@@ -288,26 +256,6 @@ describe("at local reach", () => {
       }),
     );
     expect(read(NOTE)).toBe(HEAD + TRIP);
-  });
-
-  test("the pinned text is changed around the part as the refusal says", async () => {
-    await call(local, "brain_pinned_context", { operation: "write", content: "open" });
-    const page = addRegions().find((abs) => abs.endsWith("pinned.md"))!;
-    const content = `closed\n\n${REGION}`;
-    const held = await call(local, "brain_pinned_context", { operation: "write", content });
-    expectHeld(held);
-    expect(held.text).toContain("`replace`");
-    expect(held.text).toContain("`append`");
-    for (const operation of [
-      { op: "replace", find: "open", replace: "closed" },
-      { op: "append", content: "added" },
-    ]) {
-      // oxlint-disable-next-line no-await-in-loop -- the second follows the first
-      const done = await call(local, "brain_pinned_context", { operations: [operation] });
-      expect(done.refused, done.text).toBe(false);
-    }
-    const text = readFileSync(page, "utf8");
-    for (const part of ["closed", "added", REGION]) expect(text).toContain(part);
   });
 
   test("the owner changes the part, drops it, and may name the placeholder", async () => {

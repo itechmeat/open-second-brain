@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { brainPinnedPath } from "../../../src/core/brain/paths.ts";
 import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   auditPostCompaction,
@@ -11,20 +11,34 @@ import {
   detectCompaction,
   REASSERT_HEADER,
 } from "../../../src/core/delivery/post-compact-audit.ts";
-import { readPinnedContext, writePinnedContext } from "../../../src/core/delivery/pinned.ts";
+import {
+  appendPinnedContext,
+  readPinnedContext,
+  writePinnedContext,
+} from "../../../src/core/delivery/pinned-project.ts";
+import { recordsOfKind, repository, writeSharedNote } from "../../helpers/pinned-note.ts";
+import { makeLaneEnv, type LaneEnv, type LaneMode } from "../lanes/fixtures/lane-env.ts";
 
+let lane: LaneEnv;
 let vault: string;
+let workspaceDir: string;
 
-beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "o2b-post-compact-audit-"));
-  // A legacy tree: these tests pin the page layout of an unswitched
-  // machine (a vault with no `Brain/` is store-only, task 2.10).
-  mkdirSync(join(vault, "Brain"), { recursive: true });
-});
+function start(mode: LaneMode): void {
+  lane?.cleanup();
+  lane = makeLaneEnv(mode, "o2b-post-compact-audit-");
+  vault = lane.vault;
+  workspaceDir = repository(join(lane.env.parent, "work", "alpha"));
+}
+beforeEach(() => start("store"));
+afterEach(() => lane.cleanup());
 
-afterEach(() => {
-  rmSync(vault, { recursive: true, force: true });
-});
+const note = () => readPinnedContext({ vault, workspaceDir });
+const pinHere = (content: string, expiresInDays?: number) =>
+  writePinnedContext({ vault, workspaceDir }, content, { expiresInDays });
+const noteKinds = (...kinds: string[]) =>
+  (["shared", "private"] as const).flatMap((partition) =>
+    recordsOfKind(lane.env.storeRoot, partition, ...kinds),
+  );
 
 // A conversation where the "deployment freeze" anchor was demoted into the
 // compaction summary, while the "telemetry opt-in" anchor is still alive in
@@ -73,14 +87,14 @@ describe("deriveProbes", () => {
 
 describe("auditPostCompaction", () => {
   test("re-asserts the drifted anchor and leaves the survivor untouched", () => {
-    writePinnedContext(
-      vault,
+    pinHere(
       ["- Maintain the deployment freeze window.", "- Keep telemetry opt-in for presets."].join(
         "\n",
       ),
     );
 
     const result = auditPostCompaction(vault, {
+      workspaceDir,
       sessionId: "session-a",
       messages: driftedConversation(),
       createdAt: "2026-06-24T12:00:00.000Z",
@@ -96,15 +110,16 @@ describe("auditPostCompaction", () => {
     // The survivor is NOT in the reminder block — survivors cost zero tokens.
     expect(result.reminderBlock).not.toContain("telemetry");
 
-    const pinned = readPinnedContext(vault).content;
+    const pinned = note().content;
     expect(pinned).toContain(REASSERT_HEADER);
     expect(pinned).toContain("Maintain the deployment freeze window.");
   });
 
   test("an anchor with a one-time code is looked for as it was written and shown without the code", () => {
-    writePinnedContext(vault, "- Use OTP: 482913");
+    pinHere("- Use OTP: 482913");
     const audit = (sessionId: string, summary: string, active: string) =>
       auditPostCompaction(vault, {
+        workspaceDir,
         sessionId,
         messages: [{ content: `${DEFAULT_SUMMARY_MARKERS[0]} ${summary}` }, { content: active }],
         reassert: false,
@@ -121,9 +136,10 @@ describe("auditPostCompaction", () => {
   });
 
   test("two anchors that differ only in their code are looked for one by one", () => {
-    writePinnedContext(vault, "- Use OTP: 482913\n- Use OTP: 731946");
+    pinHere("- Use OTP: 482913\n- Use OTP: 731946");
     const audit = (sessionId: string, summary: string, active: string) =>
       auditPostCompaction(vault, {
+        workspaceDir,
         sessionId,
         messages: [{ content: `${DEFAULT_SUMMARY_MARKERS[0]} ${summary}` }, { content: active }],
         reassert: false,
@@ -136,8 +152,9 @@ describe("auditPostCompaction", () => {
   });
 
   test("records a post_compact_audit continuity record idempotently per summary", () => {
-    writePinnedContext(vault, "- Maintain the deployment freeze window.");
+    pinHere("- Maintain the deployment freeze window.");
     const input = {
+      workspaceDir,
       sessionId: "session-b",
       messages: driftedConversation(),
       createdAt: "2026-06-24T12:00:00.000Z",
@@ -156,8 +173,9 @@ describe("auditPostCompaction", () => {
   });
 
   test("does not re-assert when reassert is false (dry run)", () => {
-    writePinnedContext(vault, "- Maintain the deployment freeze window.");
+    pinHere("- Maintain the deployment freeze window.");
     const result = auditPostCompaction(vault, {
+      workspaceDir,
       sessionId: "session-dry",
       messages: driftedConversation(),
       reassert: false,
@@ -166,12 +184,13 @@ describe("auditPostCompaction", () => {
     expect(result.drifted).toHaveLength(1);
     expect(result.reminderBlock).not.toBeNull();
     expect(result.reasserted).toBe(false);
-    expect(readPinnedContext(vault).content).not.toContain(REASSERT_HEADER);
+    expect(note().content).not.toContain(REASSERT_HEADER);
   });
 
   test("no compaction marker is a zero-cost no-op", () => {
-    writePinnedContext(vault, "- Maintain the deployment freeze window.");
+    pinHere("- Maintain the deployment freeze window.");
     const result = auditPostCompaction(vault, {
+      workspaceDir,
       sessionId: "session-none",
       messages: [{ content: "no summary here" }],
     });
@@ -183,6 +202,7 @@ describe("auditPostCompaction", () => {
 
   test("fail-open on a malformed conversation, still bounded", () => {
     const result = auditPostCompaction(vault, {
+      workspaceDir,
       sessionId: "session-bad",
       messages: undefined as unknown as never,
     });
@@ -196,6 +216,7 @@ describe("auditPostCompaction", () => {
     // No pinned content; the drifted anchor is supplied as a static
     // (config-reseeded) anchor.
     const result = auditPostCompaction(vault, {
+      workspaceDir,
       sessionId: "session-static",
       staticAnchors: ["Maintain the deployment freeze window."],
       messages: driftedConversation(),
@@ -203,5 +224,68 @@ describe("auditPostCompaction", () => {
     });
     expect(result.drifted).toHaveLength(1);
     expect(result.anchors[0]!.source).toBe("static");
+  });
+});
+
+describe("whose note the audit reads and extends", () => {
+  const audit = (sessionId: string, folder: string | null, staticAnchors: string[] = []) =>
+    auditPostCompaction(vault, {
+      sessionId,
+      workspaceDir: folder,
+      staticAnchors,
+      messages: driftedConversation(),
+    });
+  const FREEZE = "Maintain the deployment freeze window.";
+
+  test("the reminder is added to the project's note and its end date is kept", () => {
+    const { expiresAt } = pinHere(`- ${FREEZE}`, 3);
+    expect(audit("session-kept-date", workspaceDir).reasserted).toBe(true);
+    expect(note().content).toContain(REASSERT_HEADER);
+    expect(note().expiresAt).toBe(expiresAt!);
+    // A session's own append sets the date anew.
+    appendPinnedContext({ vault, workspaceDir }, "more");
+    expect(note().expiresAt).not.toBe(expiresAt!);
+    expect(noteKinds("pinned-set", "pinned-clear")).toEqual([]);
+  });
+
+  test("another project, no project and no known folder check the fixed anchors alone", () => {
+    pinHere(`- ${FREEZE}`);
+    writeSharedNote(lane.env.storeRoot, "- Telemetry deployment freeze window holidays", {
+      partition: "private",
+    });
+    const held = noteKinds("pinned-project-set", "pinned-set").length;
+    const beta = repository(join(lane.env.parent, "work", "beta"));
+    for (const folder of [beta, lane.env.parent, null]) {
+      const none = audit(`session-none-${folder}`, folder);
+      expect([none.anchors.length, none.reasserted, none.errors.length]).toEqual([0, false, 0]);
+      const fixed = audit(`session-fixed-${folder}`, folder, [FREEZE]);
+      expect(fixed.drifted).toEqual([FREEZE]);
+      expect(fixed.reminderBlock).toContain(FREEZE);
+      expect(fixed.reasserted).toBe(false);
+    }
+    expect(noteKinds("pinned-project-set", "pinned-set", "pinned-clear")).toHaveLength(held);
+  });
+
+  test("an ended note is neither checked nor written again", () => {
+    pinHere(`- ${FREEZE}`, 1);
+    const realNow = Date.now;
+    Date.now = () => realNow() + 2 * 24 * 60 * 60 * 1000;
+    try {
+      const ended = audit("session-ended", workspaceDir);
+      expect([ended.anchors.length, ended.reasserted]).toEqual([0, false]);
+      expect(note()).toMatchObject({ content: `- ${FREEZE}`, ended: true });
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test("a machine not on the store writes no note and leaves its file", () => {
+    start("legacy");
+    writeFileSync(brainPinnedPath(vault), `- ${FREEZE}\n`);
+    const off = audit("session-legacy", workspaceDir, [FREEZE]);
+    expect(off.anchors.map((anchor) => anchor.source)).toEqual(["static"]);
+    expect([off.reasserted, off.errors.length]).toEqual([false, 0]);
+    expect(readFileSync(brainPinnedPath(vault), "utf8")).toBe(`- ${FREEZE}\n`);
+    expect(noteKinds("pinned-project-set", "pinned-set")).toEqual([]);
   });
 });

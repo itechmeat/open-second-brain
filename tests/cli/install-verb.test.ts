@@ -47,6 +47,7 @@ import { INSTALL_EXIT, exitCodeForVerify, triedNow } from "../../src/cli/install
 import { renderVerifyJson } from "../../src/cli/install/render.ts";
 import { openInstall } from "../../src/core/install/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
+import { toolProfilePrice } from "../../src/core/text/index.ts";
 import type { InstallEnv, VerifyResult } from "../../src/core/install/types.ts";
 
 // The install/uninstall adapters resolve the target home directory from the
@@ -180,6 +181,35 @@ describe("o2b install --target X --apply", () => {
     const parsed = JSON.parse(readFileSync(cfgPath, "utf8"));
     expect(parsed.mcpServers["open-second-brain"]).toBeDefined();
     expect(parsed.mcpServers["open-second-brain-writer"]).toBeDefined();
+  });
+
+  test("an apply that registers the profile `working` says what it costs, in text and in JSON", async () => {
+    const price = toolProfilePrice("working")!;
+    // The programs of the hosts are left out, but for one that lies beside Bun. Without
+    // `codex` its adapter names the file it wrote itself.
+    const env = envBase({ PATH: dirname(process.execPath) });
+    const codexFile = join(home, ".codex", "config.toml");
+    const wroteItself = `codex: wrote the MCP servers to ${codexFile} (file-fallback mode)\n`;
+    const apply = async (target: string, ...more: string[]) => {
+      const args = ["install", "--target", target, "--apply", "--yes", ...more];
+      const run = await runCli(args, { env });
+      const said = target === "codex" ? run.stderr.replace(wroteItself, "") : run.stderr;
+      expect([said, run.returncode]).toEqual(["", 0]);
+      return run.stdout;
+    };
+    expect(await apply("cursor")).not.toContain(price);
+    expect(JSON.parse(await apply("kiro", "--json"))).not.toHaveProperty("note");
+    writeFileSync(configPath, `${readFileSync(configPath, "utf8")}mcp_tool_profile: "working"\n`);
+    expect(await apply("cursor")).toContain(price);
+    for (const target of ["kiro", "opencode", "codex", "grok"]) {
+      expect([target, JSON.parse(await apply(target, "--json")).note]).toEqual([target, price]);
+    }
+    // A dry run leaves the file as it was, so it tells no price of the profile there.
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, "utf8").replace(/^mcp_tool_profile.*$/mu, ""),
+    );
+    expect(JSON.parse(await apply("kiro", "--dry-run", "--json"))).not.toHaveProperty("note");
   });
 
   test("user hand-edit + re-apply without --force exits 4", async () => {

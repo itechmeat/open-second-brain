@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,6 +24,8 @@ import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 afterEach(() => rmSync(stopAdvisoryHandoverDir(), { recursive: true, force: true }));
+
+const HOOKS = join(import.meta.dir, "..", "..", "hooks");
 
 const PAYLOAD = {
   hook_event_name: "Stop",
@@ -106,6 +116,40 @@ describe("the hook that delivers the advisories", () => {
       );
       expect(run.exitCode).toBe(0);
       expect(run.stdout.toString()).toContain("nudge");
+      expect(Date.now() - started).toBeLessThan(DELIVER_WAIT_MS);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test(
+    "in a child session waits for the quote check alone: the other producers hand nothing over",
+    async () => {
+      const child = {
+        ...process.env,
+        CLAUDECODE: "1",
+        CLAUDE_PLUGIN_ROOT: join(import.meta.dir, "..", ".."),
+        OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true",
+        OPEN_SECOND_BRAIN_SESSION_ROLE: "child",
+      };
+      const run = async (hook: string): Promise<string> => {
+        const argv = [process.execPath, "run", join(HOOKS, `${hook}.ts`)];
+        const proc = Bun.spawn(argv, {
+          stdin: Buffer.from(JSON.stringify(PAYLOAD)),
+          env: child,
+          stdout: "pipe",
+        });
+        const said = await new Response(proc.stdout).text();
+        expect(await proc.exited).toBe(0);
+        return said;
+      };
+      expect(await Promise.all(["stop-log-guardrail", "hygiene-digest"].map(run))).toEqual([
+        "",
+        "",
+      ]);
+      expect(existsSync(stopAdvisoryHandoverDir())).toBe(false);
+      writeStopAdvisoryHandover(PAYLOAD, "answer-quote-check", "a quote to check");
+      const started = Date.now();
+      expect(await run("stop-advisory-deliver")).toContain("a quote to check");
       expect(Date.now() - started).toBeLessThan(DELIVER_WAIT_MS);
     },
     CLI_SPAWN_BUDGET_MS,

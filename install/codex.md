@@ -289,6 +289,25 @@ refused. Later installs and updates keep the choice, and `--allow-writes
 --apply`, at your own terminal, takes it back. What it does not stop:
 [CLI reference](../docs/cli-reference.md#a-host-that-may-only-read).
 
+## A session that works for another one
+
+```bash
+OPEN_SECOND_BRAIN_SESSION_ROLE=child codex exec "<task>"
+```
+
+A session that starts this host headless to work for it sets the variable.
+Its hooks then give the started session the rules and a line about its
+report, no reminders and no pulse board. The servers offer only the tools for
+looking something up, with a short instruction text, where this host hands
+them the variable. Codex hands a server only what its
+entry names, so list the variable in `env_vars` of both server entries.
+The installer takes any `env_vars` line in them for a change by hand:
+`o2b install --check` then reports drift, and a later install refuses until it
+gets `--force`, which removes the line. Add it again after such an install.
+Without the variable it is a main session. Whoever starts it
+arranges a reader for its report. The whole list, and the cases nothing
+covers: [Sessions that work for another session](../docs/how-it-works.md#sessions-that-work-for-another-session).
+
 ## Machine-enforce write protection (optional)
 
 ```bash

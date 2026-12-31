@@ -165,6 +165,8 @@ async function runHook(
         ...process.env,
         VAULT_DIR: vault,
         OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true",
+        // The hook writes its record itself, so it can be read right after.
+        OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
         ...envOverrides,
       },
     },

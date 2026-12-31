@@ -155,7 +155,7 @@ export async function startHttp<R extends TransportRuntime>(
   // reason `sendNotification` is on stdio: a runtime option must not be
   // able to claim a reach this bind did not establish.
   const reach = httpBindReach(host);
-  const mcp = ops.createServer(ctx, runtimeOpts, { reach });
+  const mcp = ops.createServer(ctx, runtimeOpts, { reach, callerFolderUnknown: true });
   const drain = new RequestDrain();
   const deadlineMs = opts.drainDeadlineMs ?? resolveDrainDeadlineMs(process.env);
   const server = createServer(async (req, res) => {

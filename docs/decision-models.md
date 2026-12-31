@@ -655,7 +655,11 @@ read again after a minute, so other processes' spend shows up with that
 delay. Separate processes share only the recorded spend, so the gate is a
 soft limit that the requests in flight elsewhere can pass by a few requests.
 If the log cannot be read, the gate treats the spend as over the limit and
-sends nothing; if a record cannot be written, the request still returns and
+sends nothing. On the brain store that also holds when one file of the ledger
+cannot be read, or was read on this machine before and is gone: `check` then
+shows today's spend as `unknown`. A file of a retired device
+(`o2b store device retire`) or one that a compaction replaced is not missed.
+If a record cannot be written, the request still returns and
 that spend is missing from the total.
 
 A request only has a cost when the route reports one or a price is known.

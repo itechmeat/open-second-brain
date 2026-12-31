@@ -491,6 +491,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "brain pending reject": u("fixtureState"),
   "brain permissions ledger": r,
   "brain permissions show": r,
+  "brain pinned-note show": r,
   "brain pin": w(V, ["brain", "pin", "--id", "pref-shared"]),
   "brain post-compact-audit": r,
   "brain pre-compact-extract": u("inputs"),
@@ -929,7 +930,9 @@ export const MCP_CENSUS: Readonly<Record<string, McpRow>> = Object.freeze({
   brain_note_links: { kind: "reader" },
   brain_obligation: { kind: "writer", guard: V },
   brain_observed_use: { kind: "writer", guard: V, undriven: true },
-  brain_pinned_context: { kind: "writer", guard: V },
+  // A note of a project is a store record, and the census fixture keeps its
+  // brain in files, where a write is refused.
+  brain_pinned_context: { kind: "writer", guard: V, undriven: true },
   brain_pledge: { kind: "writer", guard: V },
   brain_pre_compact_extract: { kind: "writer", guard: V, undriven: true },
   brain_pre_compress_pack: { kind: "reader" },
@@ -1142,7 +1145,8 @@ export interface SpawnSite {
 }
 
 export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.freeze({
-  "hooks/session-capture.ts": {
+  // For the session capture and the quote check, which hand their work over.
+  "hooks/lib/capture-start.ts": {
     calls: 1,
     starts: ["capture outbox worker (session-capture --worker)"],
   },

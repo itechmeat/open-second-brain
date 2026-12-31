@@ -32,8 +32,12 @@
  *     either, so working in a dotfiles home or a scratch folder files
  *     nothing under a project.
  *
- * Only the key and the name leave this module, never a path, a host, a
- * user name or a remote URL. The key is the scoped-rule key of the name
+ * Two repositories can carry one name. What keeps them apart where it
+ * matters (the pinned note of a project) is the project's origin
+ * ({@link projectOriginOf}), a hash.
+ *
+ * Only the key, the name and that hash leave this module, never a path, a
+ * host, a user name or a remote URL. The key is the scoped-rule key of the name
  * (`scoped-rule-key.ts`), the key records, topic scopes, scoped rules and
  * the pulse board compare.
  *
@@ -41,6 +45,7 @@
  * project, or the next step's.
  */
 
+import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -249,10 +254,16 @@ function configValue(raw: string): string {
  * remote, else `null`; a remote an `[include]` file defines counts too.
  */
 export function remoteNameOfGitDir(gitDir: string, home: string = homedir()): string | null {
+  const url = remoteUrlOfGitDir(gitDir, home);
+  return url === null ? null : remoteRepositoryName(url);
+}
+
+/** The URL of `gitDir`'s remote `origin`, else of its only remote, else `null`. */
+function remoteUrlOfGitDir(gitDir: string, home: string): string | null {
   const remotes = remotesOfFile(join(gitDir, "config"), home);
   const chosen =
     remotes.find((r) => r.name === "origin") ?? (remotes.length === 1 ? remotes[0] : undefined);
-  return chosen === undefined ? null : remoteRepositoryName(chosen.url);
+  return chosen?.url ?? null;
 }
 
 /**
@@ -345,6 +356,114 @@ function repositoryPlace(
   }
   const key = scopedRuleKey(name);
   return key === null ? null : { identity: { key, name, via: "repository" }, root: folder };
+}
+
+/**
+ * What keeps two projects of one name apart (change lighter-faster-context,
+ * design D14). `hash` is `null` where a link or a given name declares the
+ * identity. An origin that is not `certain` is a remote that names a
+ * repository at no certain address: such a project is nobody's but unknown,
+ * so what is kept by origin is neither read nor written there.
+ */
+export type ProjectOrigin =
+  | { readonly certain: true; readonly hash: string | null }
+  | { readonly certain: false };
+
+export interface ProjectOriginOptions {
+  /** This machine's device id: a folder is the same one on one machine only. */
+  readonly device: string;
+  /** The home folder; the user's home when absent. */
+  readonly homeDir?: string;
+}
+
+/** The port a protocol uses when its URL names none. */
+const DEFAULT_PORTS: Readonly<Record<string, number>> = {
+  ftp: 21,
+  ftps: 990,
+  git: 9418,
+  "git+ssh": 22,
+  http: 80,
+  https: 443,
+  ssh: 22,
+  "ssh+git": 22,
+};
+
+/** Host and port of a URL's authority without its user; an address in brackets keeps them. */
+const HOST_PORT_RE = /^(\[[^\]]+\]|[^:[\]]+)(?::(.*))?$/;
+
+/** Host (lower case), port (`null` for the protocol's default) and path as written. */
+type RemoteAddress = readonly [host: string, port: number | null, path: string];
+
+/**
+ * The address of a remote {@link remoteRepositoryName} names a repository
+ * for, equal for every protocol that reaches one place; `null` when it is
+ * not certain: no host, a port that is no port number, `.` or `..` in the
+ * path, or a query or fragment, which can select the repository.
+ */
+function remoteAddress(url: string): RemoteAddress | null {
+  const value = url.trim().replace(/^["']|["']$/g, "");
+  const scheme = SCHEME_RE.exec(value);
+  let authority: string;
+  let path: string;
+  let defaultPort: number | undefined;
+  if (scheme !== null) {
+    const rest = value.slice(scheme[0].length);
+    const slash = rest.indexOf("/");
+    if (slash === -1) return null;
+    authority = rest.slice(0, slash);
+    path = rest.slice(slash);
+    defaultPort = DEFAULT_PORTS[scheme[0].slice(0, -"://".length).toLowerCase()];
+  } else {
+    const scp = SCP_RE.exec(value);
+    if (scp === null) return null;
+    path = scp[1]!;
+    authority = value.slice(0, value.length - path.length - 1);
+  }
+  if (/[?#]/.test(authority + path)) return null;
+  if (path.split(/[/\\]+/).some((segment) => segment === "." || segment === "..")) return null;
+  const found = HOST_PORT_RE.exec(authority.slice(authority.lastIndexOf("@") + 1));
+  if (found === null) return null;
+  const digits = found[2] ?? "";
+  if (!/^\d{0,5}$/.test(digits)) return null;
+  const port = digits === "" ? defaultPort : Number(digits);
+  if (port !== undefined && (port < 1 || port > 65_535)) return null;
+  // One slash or none before the path is one place (`host:org/x`, `ssh://host/org/x`).
+  const bare = path
+    .replace(/^\//, "")
+    .replace(/\/+$/, "")
+    .replace(/\.git$/i, "");
+  return [found[1]!.toLowerCase(), port === undefined || port === defaultPort ? null : port, bare];
+}
+
+const originHash = (parts: ReadonlyArray<string | number | null>): string =>
+  createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+
+/**
+ * The origin of the project at `place` (see {@link ProjectOrigin}): none for
+ * a link or a given name, a hash of the remote's address for a repository
+ * its remote names, else a hash of the device and the real path of the main
+ * repository folder. No origin holds a readable address or path.
+ */
+export function projectOriginOf(place: ProjectPlace, options: ProjectOriginOptions): ProjectOrigin {
+  const { root } = place;
+  switch (place.identity.via) {
+    case "linked":
+    case "named":
+      return { certain: true, hash: null };
+    case "repository":
+      return {
+        certain: true,
+        hash: originHash(["folder", options.device, realOrResolved(root)]),
+      };
+    case "remote": {
+      const gitDir = (bareRepositoryRoot(root) ?? repositoryRoot(root))?.gitDir ?? null;
+      const url = gitDir === null ? null : remoteUrlOfGitDir(gitDir, options.homeDir ?? homedir());
+      const address = url === null ? null : remoteAddress(url);
+      return address === null
+        ? { certain: false }
+        : { certain: true, hash: originHash(["remote", ...address]) };
+    }
+  }
 }
 
 /** A project as an event recorded it, for a working folder that is gone since. */

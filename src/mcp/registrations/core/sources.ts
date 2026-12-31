@@ -8,7 +8,14 @@ import type { ToolRegistration } from "../compose.ts";
 
 export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
   { tool: "brain_intake_entities", from: NER_TOOLS, position: 75, replaces: true, brain: true },
-  { tool: "brain_ingest_source", from: INGEST_TOOLS, position: 76, replaces: true, brain: true },
+  {
+    tool: "brain_ingest_source",
+    from: INGEST_TOOLS,
+    position: 76,
+    replaces: true,
+    brain: true,
+    windows: { working: 12 },
+  },
   { tool: "brain_search_by_source", from: INGEST_TOOLS, position: 77, brain: true },
   { tool: "brain_delete_by_source", from: INGEST_TOOLS, position: 78, replaces: true, brain: true },
   {
@@ -25,5 +32,6 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     position: 83,
     replaces: true,
     brain: true,
+    windows: { working: 14 },
   },
 ];

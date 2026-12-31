@@ -74,6 +74,8 @@ async function main(): Promise<void> {
   try {
     const payload = asHookPayload(await readHookInput());
     if (payload.hook_event_name !== "SessionStart" || payload.source === "compact") return;
+    // An event inside a subagent: the lane speaks to the main session.
+    if (typeof payload.agent_id === "string" && payload.agent_id.length > 0) return;
     const cwd = typeof payload.cwd === "string" && payload.cwd !== "" ? payload.cwd : null;
     const fresh = NEW_SESSION.has(String(payload.source ?? "startup"));
     const block =

@@ -127,6 +127,7 @@ export function gapScopedRecallRetriever(
         protectToOwner,
         platformDirsEnv,
         searchOperations,
+        withoutPinnedNotes: true,
         backgroundBuild,
       },
       config,

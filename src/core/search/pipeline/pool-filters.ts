@@ -29,7 +29,7 @@ import {
 import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import type { Store } from "../store.ts";
 import { documentSourceFor, type DocumentSource } from "../brain-store/constants.ts";
-import { applyStoreEntityFilter } from "../brain-store/entity-filter.ts";
+import { applyStoreEntityFilter, pinnedNoteJudge } from "../brain-store/entity-filter.ts";
 import { documentSources } from "../store/brain-records.ts";
 import type { DegreePredicate } from "../property-filter.ts";
 import type { BrainSearchResult } from "../search-result.ts";
@@ -69,6 +69,8 @@ export interface PoolFilters {
   readonly scopeFilter: ReturnType<typeof normalizeScopeFilter> | null;
   /** The document source the caller limited the search to, or null for both. */
   readonly source: DocumentSource | null;
+  /** Whether pinned notes are left out; see {@link SearchOptions.withoutPinnedNotes}. */
+  readonly withoutPinnedNotes: boolean;
   /**
    * True when at least one requested filter can drop a ranked row, which
    * is what makes the candidate pool overfetch up front.
@@ -134,6 +136,7 @@ export function resolvePoolFilters(opts: SearchOptionsBase): PoolFilters {
     agentScope,
     scopeFilter,
     source,
+    withoutPinnedNotes: opts.withoutPinnedNotes === true,
     canDropRows:
       source !== null ||
       properties !== null ||
@@ -207,9 +210,12 @@ export function applyPoolFilters(
   // show it is the ingest's own rule over the store as it is now, asked
   // here, fail-closed (`brain-store/entity-filter.ts`).
   const pageStatusFiltered = applyStatusFilter(sourced, ctx.vault, ctx.frontmatterCache);
-  const statusFiltered = applyStoreEntityFilter(pageStatusFiltered, ctx.store);
+  const shownRecords = applyStoreEntityFilter(pageStatusFiltered, ctx.store);
+  const pinnedNote = filters.withoutPinnedNotes ? pinnedNoteJudge(ctx.store) : null;
+  const statusFiltered =
+    pinnedNote === null ? shownRecords : shownRecords.filter((r) => !pinnedNote(r.path));
   // Store records the rule withheld (stale rows of an index that has not
-  // caught up yet) are counted for the backfill below, never for the
+  // caught up yet), and the pinned notes an unasked search leaves out, are counted for the backfill below, never for the
   // trail: like the reserved-token rule, the count would tell the caller
   // the index holds records it may not see.
   const entityWithheld = pageStatusFiltered.length - statusFiltered.length;
